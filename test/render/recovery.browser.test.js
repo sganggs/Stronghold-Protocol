@@ -2,6 +2,8 @@ import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { DEFAULT_VERSION } from '../../shared/versions.js';
+import { seedReleaseRead } from '../helpers/releaseNotes.js';
 
 const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const enabled = process.env.RENDER_E2E === '1' && existsSync(CHROME);
@@ -12,7 +14,10 @@ describe('renderer recovery after transient resource failures', { skip: !enabled
     const { startServer } = await import('../../server/index.js');
     const { Match } = await import('../../server/match/Match.js');
     class RecoveryMatch extends Match { constructor(opts) { super({ ...opts, clientCombat: !serverRun }); } }
-    srv = await startServer({ port: 0, host: '127.0.0.1', quiet: true, MatchClass: RecoveryMatch, seedFn: () => 123 });
+    // rooms default to 第二期下半, the version these battles (band_bldsk, act2autochess_m01) were written on; a stock
+    // server defaults to 规程
+    srv = await startServer({ port: 0, host: '127.0.0.1', quiet: true, MatchClass: RecoveryMatch, seedFn: () => 123,
+      versions: { default: DEFAULT_VERSION } });
     const P = (await import('puppeteer-core')).default;
     browser = await P.launch({ executablePath: CHROME, headless: true,
       args: ['--no-first-run', '--no-proxy-server', ...(process.platform === 'darwin' ? ['--use-angle=metal'] : []), '--enable-gpu', '--ignore-gpu-blocklist'] });
@@ -28,6 +33,7 @@ describe('renderer recovery after transient resource failures', { skip: !enabled
       page.on('request', req => {
         if (failing && new URL(req.url()).pathname === '/vendor/pixi.min.js') void req.abort('failed'); else void req.continue();
       });
+      await seedReleaseRead(page); // a returning player: no entry film over the lobby
       await page.evaluateOnNewDocument(() => { localStorage.setItem('sp.name', 'Recovery'); sessionStorage.setItem('sp.entered', '1'); });
       // Match readiness is asserted below; unrelated title art/audio must not hold the page's load event open.
       await page.goto(`http://127.0.0.1:${srv.port}/?board=2d`, { waitUntil: 'domcontentloaded' });
@@ -92,6 +98,7 @@ describe('renderer recovery after transient resource failures', { skip: !enabled
         if (pixi) pixiRequests++;
         if (pixi && failing) void req.abort('failed'); else void req.continue();
       });
+      await seedReleaseRead(page); // no entry film over the title the harness renders into
       await page.goto(`http://127.0.0.1:${srv.port}/?${forced ? 'render=fallback&' : ''}board=2d`);
       await page.evaluate(async () => {
         const { render, h } = await import('/vendor/preact.module.js');

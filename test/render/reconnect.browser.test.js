@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { DEFAULT_VERSION } from '../../shared/versions.js';
+import { seedReleaseRead } from '../helpers/releaseNotes.js';
 
 const executable = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const art = existsSync(new URL('../../data/local-assets.json', import.meta.url)) &&
@@ -18,8 +20,10 @@ for (const delayed of [false, true]) test(`closing and reopening a real match re
 }, async t => {
   const { startServer } = await import('../../server/index.js');
   const puppeteer = (await import('puppeteer-core')).default;
-  // This fixture tests renderer recovery, not the background hash scan of every installed art file.
-  const server = await startServer({ port: 0, host: '127.0.0.1', quiet: true, assetIndex: false, seedFn: () => 123 });
+  // This fixture tests renderer recovery, not the background hash scan of every installed art file. Rooms default to
+  // 第二期下半, the version these steps (band_bldsk) were written on; a stock server defaults to 规程.
+  const server = await startServer({ port: 0, host: '127.0.0.1', quiet: true, assetIndex: false, seedFn: () => 123,
+    versions: { default: DEFAULT_VERSION } });
   const base = `http://127.0.0.1:${server.port}`;
   console.info(`[reconnect] Testing ${base}`);
   const browser = await puppeteer.launch({ executablePath: executable, headless: true,
@@ -38,6 +42,9 @@ for (const delayed of [false, true]) test(`closing and reopening a real match re
     p.on('pageerror', error => diagnostics.push(error.message));
     p.on('requestfailed', request => diagnostics.push(`${new URL(request.url()).pathname}: ${request.failure()?.errorText}`));
     p.on('response', response => { if (response.status() >= 400) diagnostics.push(`HTTP ${response.status()} ${new URL(response.url()).pathname}`); });
+    // a returning player: no entry film over the lobby, where it would take the click on 恢复本机对局 below (when the seat
+    // is not restored at once)
+    await seedReleaseRead(p);
     if (delayed) await p.evaluateOnNewDocument(() => {
       // Delay this real script's start, without intercepting unrelated module/data requests or changing visibility.
       const append = Node.prototype.appendChild;
