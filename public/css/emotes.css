@@ -46,9 +46,11 @@
 
 /* ---- panel: one page per theme ----------------------------------------------------------------------------- */
 /* emoji_bkg is 313×231 with a soft shadow margin; its opaque plate spans x 15–297, y 13–212. The cells, the pager
-   and the CSS fallback plate all use that geometry. */
+   and the CSS fallback plate all use that geometry. The open panel stacks above the team panel's 同盟盟约速查 strip
+   (.team__fly, z-index 6 in the same HUD layer): on a 640×360 phone the strip runs down over the panel's top row and
+   took the taps on its middle emote. */
 .ewheel__panel {
-  position: absolute; left: -.15rem; bottom: calc(100% + .02rem); z-index: 5;
+  position: absolute; left: -.15rem; bottom: calc(100% + .02rem); z-index: 7;
   width: 3.13rem; height: 2.31rem; padding: 0; box-sizing: border-box;
   background: none; border: 0; border-radius: 0; box-shadow: none;
   transform-origin: .45rem 100%;
