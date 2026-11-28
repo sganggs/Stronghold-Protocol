@@ -1008,7 +1008,7 @@ lookups of the data (干员调配, 干员持有, `useGameData`,
 统计数据) key them by `data.contentId()` as well as the language, so an open one follows a version switch. A change of `room.version` toasts 「同盟已切换到「{version}」」 (never on entering
 a room) and closes a result of the old version still on screen (`main.js onRoomState`). When the room's version is not
 the lobby's, a banner says leaving restores it (a short screen gives the line up: the pill's tooltip says it). The plugin
-panel disables the gameplay switches in a version room (「改变玩法的插件只能在第二期下半使用」) and shows only a
+panel disables a gameplay switch whose manifest does not declare the room's version (the row says 「插件未声明支持当前游戏版本」; a missing `versions` list means 第二期下半 only) and shows only a
 `kind: 'plugins'` set's download state.
 
 **Settings by operator.** Chess ids are reused for other operators across versions (第一期下半's `chess_char_1_02_a` is
