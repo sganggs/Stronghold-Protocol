@@ -151,6 +151,14 @@ def safe_stem(name):
     return SAFE.sub('_', str(name)).strip('._')[:120] or 'unnamed'
 
 
+def strip_suffix(text, suffix):
+    """str.removesuffix for Python 3.8 (the method arrived in 3.9)."""
+    text = str(text)
+    if suffix and text.endswith(suffix):
+        return text[:-len(suffix)]
+    return text
+
+
 # The sampler fields every texture record carries: the texture's own `m_TextureSettings` wrap/filter plus its
 # own pixel size, which is not the sprite rect a record's `w`/`h` hold (measured from the client's Texture2D
 # records; public/js/render/shop/cardStage.js applies them).
@@ -1394,7 +1402,7 @@ class SpriteBook:
         if not official_or_name:
             return None
         stem = str(official_or_name).replace('\\', '/').split('/')[-1]
-        stem = stem.lower().removesuffix('.png').removesuffix('.webp')
+        stem = strip_suffix(strip_suffix(stem.lower(), '.png'), '.webp')
         hits = self.by_name.get(stem) or []
         if not hits:
             return None
@@ -1560,7 +1568,7 @@ def index_prefabs(env, objects):
 
 def match_prefab(index, official_path):
     stem = str(official_path or '').replace('\\', '/').split('/')[-1].lower()
-    stem = stem.removesuffix('.prefab')
+    stem = strip_suffix(stem, '.prefab')
     hits = index.get(stem) or []
     if not hits:
         return None
@@ -1677,7 +1685,7 @@ def export_text_spines(env, dest_dir):
         page_tex = []
         missing = False
         for page in pages:
-            tex = textures.get(page.lower().removesuffix('.png')) or textures.get(Path(page).stem.lower())
+            tex = textures.get(strip_suffix(page.lower(), '.png')) or textures.get(Path(page).stem.lower())
             if tex is None:
                 missing = True
                 break

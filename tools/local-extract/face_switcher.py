@@ -64,8 +64,11 @@ def main():
     if not ab_root or not (ab_root / 'chararts').exists():
         sys.exit('face_switcher: no local client found (pass --game <install directory or AB root>)')
 
-    import aklz4  # noqa: F401  (registers the client's block compression)
-    import UnityPy
+    try:
+        import aklz4  # noqa: F401  (registers the client's block compression)
+        import UnityPy
+    except ImportError as err:
+        sys.exit(f'face_switcher: missing extractor dependency: {err}')
 
     if args.only:
         files = [ab_root / 'chararts' / f'{c.strip()}.ab' for c in args.only.split(',') if c.strip()]
@@ -76,7 +79,11 @@ def main():
         if not f.exists():
             print(f'missing: {f.name}', file=sys.stderr)
             continue
-        found[f.stem] = face_switcher_fields(UnityPy.load(str(f)))
+        try:
+            found[f.stem] = face_switcher_fields(UnityPy.load(str(f)))
+        except Exception as err:  # noqa: BLE001  one unreadable bundle must not abort the scan
+            print(f'FAIL {f.name}: {type(err).__name__}: {err}', file=sys.stderr)
+            continue
     if args.json:
         print(json.dumps(found, indent=1, sort_keys=True))
         return

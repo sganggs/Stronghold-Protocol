@@ -142,7 +142,7 @@ if __name__ == '__main__':
     args = ap.parse_args()
     try:
         enrich_theme(args.theme_dir, args.game)
-    except RuntimeError as err:
+    except (RuntimeError, ImportError) as err:
         print(f'FAIL: {err}', file=sys.stderr)
         raise SystemExit(1)
     raise SystemExit(0)

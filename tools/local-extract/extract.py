@@ -1055,7 +1055,9 @@ def write_spine(objects, sda, sub, name, out_root, manifest, log, rename=None):
         return 0
     ta = skel.read()
     if rename is None:
-        stem = safe_name(getattr(ta, 'm_Name', '') or name).removesuffix('.skel')
+        raw_name = safe_name(getattr(ta, 'm_Name', '') or name)
+        # str.removesuffix is 3.9; the default spine path still has to run on 3.8.
+        stem = raw_name[:-5] if raw_name.endswith('.skel') else raw_name
     else:
         raw = str(getattr(ta, 'm_Name', '') or name)
         stem = rename('skel', raw[:-5] if raw.endswith('.skel') else raw)

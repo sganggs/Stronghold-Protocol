@@ -10,6 +10,12 @@ import tempfile
 from pathlib import Path
 
 
+def local_rel(url):
+    """A manifest URL under /assets/local/ as a path relative to that folder (str.removeprefix is 3.9; this runs on 3.8)."""
+    url = str(url)
+    return url[len('/assets/local/'):] if url.startswith('/assets/local/') else url
+
+
 def publish(source, target):
     target = Path(target)
     if target.exists():
@@ -97,12 +103,12 @@ def export(ab_root, out_root, groups, log, root):
         for cid, char in chars.items():
             for slot in ('avatar', 'avatarE2', 'portrait', 'portraitE2'):
                 if char.get(slot):
-                    src = stage / char[slot].removeprefix('/assets/local/')
+                    src = stage / local_rel(char[slot])
                     kind = 'avatar' if slot.startswith('avatar') else 'portrait'
                     count += publish(src, out_root.parent / 'char' / kind / src.name)
             for face, model in char.get('spine', {}).items():
                 for url in [model['skel'], model['atlas']] + model['textures']:
-                    src = stage / url.removeprefix('/assets/local/')
+                    src = stage / local_rel(url)
                     count += publish(src, out_root.parent / 'spine/op' / cid / face / src.name)
         staged_groups = {}
         export_enemy_spines(ab_root, stage, staged_groups, log, jobs['enemies'])

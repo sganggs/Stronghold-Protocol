@@ -665,3 +665,81 @@ test('bundle_paths: PersistentData, then StreamingAssets/AB/Windows, then a hand
   assert.deepEqual(result.gameData, [true, true],
     'path_ids.game_data accepts both an Arknights_Data and a bare AB root');
 });
+
+test('shopdocs CLIs: a missing client is FAIL on stderr, not a traceback', { skip: !PY && 'no python' }, () => {
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'sp-shopdocs-'));
+  try {
+    for (const script of ['path_ids.py', 'theme_particles.py']) {
+      const r = spawnSync(PY, ['-B', path.join(TOOL, script), '--game', work, '--theme-dir', work], {
+        encoding: 'utf8', env: ENV,
+      });
+      assert.equal(r.status, 1, script);
+      assert.match(r.stderr, /^FAIL: missing current bundles: /, script);
+      assert.doesNotMatch(`${r.stdout}${r.stderr}`, /Traceback/, script);
+    }
+  } finally {
+    fs.rmSync(work, { recursive: true, force: true });
+  }
+});
+
+test('theme_particles_impl: a bundle without the pinned roots does not traceback and releases the theme JSON', { skip: !PY && 'no python' }, () => {
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'sp-particles-'));
+  try {
+    const driver = `
+import json, sys, types
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+sys.modules['aklz4'] = types.ModuleType('aklz4')
+unity = types.ModuleType('UnityPy')
+class Env:
+    objects = []
+def load(path):
+    if str(path).endswith('bad.bin'):
+        raise RuntimeError('not a unity bundle')
+    return Env()
+unity.load = load
+sys.modules['UnityPy'] = unity
+import theme_particles_impl as impl
+work = Path(sys.argv[2])
+for name in ('shop.json', 'card.json'):
+    (work / name).write_text('{}', encoding='utf-8')
+(work / 'theme.bin').write_bytes(b't')
+(work / 'battle.bin').write_bytes(b'b')
+impl.BUNDLES = {'theme': str(work / 'theme.bin'), 'battle': str(work / 'battle.bin')}
+impl.THEME = str(work)
+impl.OUT_JSON = str(work / '_particles.json')
+impl.BACKUP = str(work / '.particle-backup')
+impl.main()
+shop = json.loads((work / 'shop.json').read_text(encoding='utf-8'))
+card = json.loads((work / 'card.json').read_text(encoding='utf-8'))
+dump = json.loads((work / '_particles.json').read_text(encoding='utf-8'))
+impl.BUNDLES = {'theme': str(work / 'bad.bin'), 'battle': str(work / 'battle.bin')}
+(work / 'bad.bin').write_bytes(b'nope')
+try:
+    impl.main()
+    raised = ''
+except RuntimeError as err:
+    raised = str(err)
+print(json.dumps({
+  'shop': shop,
+  'card': card,
+  'errors': sorted(name for name, rec in dump['prefabs'].items() if 'error' in rec),
+  'bak': sorted(p.name for p in (work / '.particle-backup').iterdir()),
+  'raised': raised,
+}))
+`;
+    const file = path.join(work, 'driver.py');
+    fs.writeFileSync(file, driver);
+    const r = spawnSync(PY, ['-B', file, TOOL, work], { encoding: 'utf8', env: ENV });
+    assert.equal(r.status, 0, r.stderr);
+    assert.doesNotMatch(`${r.stdout}\n${r.stderr}`, /Traceback/);
+    const out = JSON.parse(r.stdout.trim().split('\n').pop());
+    assert.deepEqual(out.shop, {});
+    assert.deepEqual(out.card, {});
+    assert.deepEqual(out.errors, ['autochess_main_money_item', 'autochess_shop_card_item', 'panel_shop_main']);
+    assert.deepEqual(out.bak, ['card.json.bak', 'shop.json.bak']);
+    assert.match(out.raised, /^cannot read bundle theme: RuntimeError: not a unity bundle$/);
+  } finally {
+    fs.rmSync(work, { recursive: true, force: true });
+  }
+});

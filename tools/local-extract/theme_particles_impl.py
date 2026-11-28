@@ -229,7 +229,10 @@ def main():
     out = {"generatedBy": "_tools/extract_shop_particles.py",
            "sourceBundles": {}, "prefabs": {}}
     for label, path in BUNDLES.items():
-        env = UnityPy.load(path)
+        try:
+            env = UnityPy.load(path)
+        except Exception as err:  # noqa: BLE001  a different client is a message, not a traceback
+            raise RuntimeError(f'cannot read bundle {label}: {type(err).__name__}: {err}') from None
         envs[label] = (env, {o.path_id: o for o in env.objects})
         out["sourceBundles"][label] = {"path": path, "size": os.path.getsize(path), "sha256": sha256(path)}
     for name, (label, root_id) in PREFABS.items():
@@ -247,17 +250,21 @@ def main():
             "byPath": {s["path"]: s["pathId"] for s in systems},
         }
         print(name, "systems", len(systems))
-    json.dump(out, open(OUT_JSON, "w", encoding="utf-8"), indent=1, ensure_ascii=False)
+    with open(OUT_JSON, "w", encoding="utf-8") as fh:
+        json.dump(out, fh, indent=1, ensure_ascii=False)
     print("wrote", OUT_JSON)
 
     # ---- additive enrichment of the extracted theme JSONs (backup first)
     by_prefix = {}
     for name, (label, root_id) in PREFABS.items():
-        by_prefix[name] = {s["path"]: s for s in out["prefabs"][name]["systems"]}
+        # A different client has the bundles but not these path ids. That record has no
+        # systems; missing systems stay untouched (theme_particles.py).
+        by_prefix[name] = {s["path"]: s for s in out["prefabs"][name].get("systems") or []}
     for fname, prefabs in (("shop.json", ["panel_shop_main", "autochess_main_money_item"]),
                            ("card.json", ["autochess_shop_card_item"])):
         p = os.path.join(THEME, fname)
-        doc = json.load(open(p, encoding="utf-8"))
+        with open(p, encoding="utf-8") as fh:
+            doc = json.load(fh)
         if os.path.isfile(p) and not os.path.isfile(os.path.join(BACKUP, fname + ".bak")):
             import shutil
             shutil.copyfile(p, os.path.join(BACKUP, fname + ".bak"))
@@ -287,7 +294,8 @@ def main():
                     comp["pathId"] = s["pathId"]
                     changed += 1
                 comp.setdefault("modules", {})["emission"] = s["emission"]
-        json.dump(doc, open(p, "w", encoding="utf-8", newline="\n"), indent=1, ensure_ascii=False)
+        with open(p, "w", encoding="utf-8", newline="\n") as fh:
+            json.dump(doc, fh, indent=1, ensure_ascii=False)
         print("patched", p, "changed entries", changed)
 
 

@@ -203,6 +203,32 @@ print(json.dumps({
     assert.equal(out.first, 'sprites/bg_1.webp');
   });
 
+  test('sprite and prefab stems drop suffixes without str.removesuffix (Python 3.8)', () => {
+    const out = py(`
+book = t.SpriteBook()
+book.add({'name': 'plate', 'file': 'sprites/plate.webp', 'w': 8, 'h': 8})
+index = {'panel': [('ui/panel', None, 'assets/ui/panel.prefab')]}
+slash = chr(92)
+print(json.dumps({
+  'png': book.resolve('dir' + slash + 'Plate.png')['file'],
+  'webp': book.resolve('dir/Plate.webp')['file'],
+  'bare': book.resolve('Plate')['file'],
+  'both': t.strip_suffix(t.strip_suffix('foo.png.webp', '.png'), '.webp'),
+  'pngOnly': t.strip_suffix(t.strip_suffix('foo.png', '.png'), '.webp'),
+  'prefab': t.match_prefab(index, 'UI/Panel.prefab')[0],
+  'page': t.strip_suffix('Hero.PNG'.lower(), '.png'),
+  'keep': t.strip_suffix('hero.skel', '.png'),
+}))`);
+    assert.equal(out.png, 'sprites/plate.webp');
+    assert.equal(out.webp, 'sprites/plate.webp');
+    assert.equal(out.bare, 'sprites/plate.webp');
+    assert.equal(out.both, 'foo.png', 'only the trailing suffix goes, same as chained removesuffix');
+    assert.equal(out.pngOnly, 'foo');
+    assert.equal(out.prefab, 'ui/panel');
+    assert.equal(out.page, 'hero');
+    assert.equal(out.keep, 'hero.skel');
+  });
+
   test('a tight mesh is placed back inside the sprite rect from the bottom-left offset', () => {
     const out = py(`print(json.dumps({
   'ready': t.tight_origin(164, 77, 148, 59, 8.076, 11.076),

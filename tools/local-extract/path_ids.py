@@ -94,7 +94,10 @@ def enrich_theme(theme_dir, game, log=print):
 
     by_id = {}
     for path in (theme, battle):
-        env = UnityPy.load(str(path))
+        try:
+            env = UnityPy.load(str(path))
+        except Exception as err:  # noqa: BLE001  a different client is a message, not a traceback
+            raise RuntimeError(f'cannot read bundle {path.name}: {type(err).__name__}: {err}') from None
         for obj in env.objects:
             by_id[obj.path_id] = obj
 
@@ -204,7 +207,11 @@ def main():
         dest.mkdir(parents=True, exist_ok=True)
         for name in ('shop.json', 'card.json'):
             shutil.copyfile(Path(args.theme_dir) / name, dest / name)
-    enrich_theme(dest, args.game, print)
+    try:
+        enrich_theme(dest, args.game, print)
+    except (RuntimeError, ImportError) as err:
+        print(f'FAIL: {err}', file=sys.stderr)
+        raise SystemExit(1)
 
 
 if __name__ == '__main__':

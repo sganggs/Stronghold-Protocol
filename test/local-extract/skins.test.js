@@ -366,6 +366,20 @@ print(json.dumps({'n': [n1, n2], 'files': sorted(m1['r']), 'atlas': open(${JSON.
     assert.equal(got.pages, 'A.PNG\nsize: 1,1\n\nB.PNG\nsize: 1,1\nregion\n  xy: 0,0');
   });
 
+  test('write_spine strips a trailing .skel (Python 3.8 has no str.removesuffix)', { skip: !PIL && 'no Pillow' }, (t) => {
+    const f = fxFixture(t);
+    const got = py(`${FAKE}${PIL_FAKE}
+b = Bundle()
+sda = spine(b, 'hero', b'{"skeleton":1}', [('hero', solid(2, 2, (1, 2, 3, 255)), None)])
+objs = {o.path_id: o for o in b.objects}
+m, logs = {}, []
+n = ex.write_spine(objs, sda.tt, 'plain', 'hero', ${JSON.stringify(f.root)}, m, logs.append)
+print(json.dumps({'n': n, 'files': sorted(m.get('plain', {})), 'logs': logs}))`);
+    assert.equal(got.n, 3);
+    assert.deepEqual(got.files, ['hero.atlas', 'hero.png', 'hero.skel']);
+    assert.deepEqual(got.logs, []);
+  });
+
   test('extract.py: --only skins / library are opt-in, narrow by operator or kind, and never touch the manifest', (t) => {
     const f = fxFixture(t);
     f.put('table.json', { charSkins: {

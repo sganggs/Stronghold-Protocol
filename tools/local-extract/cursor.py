@@ -13,15 +13,25 @@ KNOWN_BUNDLE = 'f7bcd64480c4566f25d65d642f5fba95.bin'
 
 
 def client_data(ab_root):
+    """Arknights_Data above an .../StreamingAssets/AB/Windows root.
+
+    The last three directory names are compared case-insensitively. Windows keeps
+    the caller's spelling in Path.parts, so an install typed in another case is
+    still that client.
+    """
     root = Path(ab_root).resolve()
-    return root.parents[2] if root.parts[-3:] == ('StreamingAssets', 'AB', 'Windows') else None
+    tail = tuple(part.casefold() for part in root.parts[-3:])
+    if tail != ('streamingassets', 'ab', 'windows') or len(root.parents) < 3:
+        return None
+    return root.parents[2]
 
 
-def find_prefab(root, unity):
+def find_prefab(root, unity, log=None):
     """Initial PC resources are anonymous bundles, outside the gameplay hot-update list.
 
     Prefer the installed current-client location, then discover by the embedded bundle identity.
     The known hash is only a fast path, never the resource's identity or a silent tutorial fallback.
+    One anon bundle the loader cannot read is skipped; the search continues.
     """
     dirs = [root / 'PersistentData/Bundles/anon', root / 'StreamingAssets/AB/Windows/anon']
     for directory in dirs:
@@ -31,7 +41,12 @@ def find_prefab(root, unity):
             paths.remove(known)
             paths.insert(0, known)
         for src in paths:
-            env = unity.load(str(src))
+            try:
+                env = unity.load(str(src))
+            except Exception as err:  # noqa: BLE001  an unreadable anon file is not the cursor prefab
+                if log is not None:
+                    log(f'skip PC cursor bundle {src.name}: {type(err).__name__}: {err}')
+                continue
             if any(o.type.name == 'AssetBundle' and o.read_typetree().get('m_Name') == PREFAB for o in env.objects):
                 return src, env
             del env
@@ -43,13 +58,25 @@ def export(root, out_root, manifest, log):
     if root is None:
         log('skip PC cursor (no Windows client)')
         return 0
-    import aklz4  # noqa: F401
-    import UnityPy
-    from PIL import Image
-    src, env = find_prefab(Path(root), UnityPy)
+    try:
+        import aklz4  # noqa: F401
+        import UnityPy
+        from PIL import Image
+    except ImportError as err:
+        log(f'skip PC cursor (missing extractor dependency: {err})')
+        return 0
+    src, env = find_prefab(Path(root), UnityPy, log)
     if src is None:
         log('skip PC cursor (original PC prefab not installed)')
         return 0
+    try:
+        return _compose_cursor(src, env, out_root, manifest, log, Image)
+    except (ValueError, KeyError, StopIteration, IndexError, TypeError, AttributeError) as err:
+        log(f'skip PC cursor (this client does not match the expected PC cursor layout: {err})')
+        return 0
+
+
+def _compose_cursor(src, env, out_root, manifest, log, Image):
     objects = {o.path_id: o for o in env.objects}
     records = {i: o.read_typetree() for i, o in objects.items()
                if o.type.name in ('GameObject', 'RectTransform', 'MonoBehaviour', 'AnimationClip')}
