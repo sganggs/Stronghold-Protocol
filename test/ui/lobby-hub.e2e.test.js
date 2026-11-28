@@ -66,7 +66,14 @@ describe('hub lobby (real server, headless Chrome)', { skip: !ENABLED && 'set SP
     const problems = [];
     page.on('console', (m) => { if (m.type() === 'error') problems.push(`console: ${m.text()}`); });
     page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
-    page.on('requestfailed', (r) => { if (!/fonts\.(googleapis|gstatic)/.test(r.url())) problems.push(`requestfailed: ${r.url()} ${r.failure()?.errorText}`); });
+    page.on('requestfailed', (r) => {
+      const err = r.failure()?.errorText || '';
+      if (/fonts\.(googleapis|gstatic)/.test(r.url())) return;
+      // an <img> or a media element unmounted or re-pointed while it loads (the lobby re-renders on every size and 文字大小
+      // here): the browser cancels the request — not a failure of the page, as in test/e2e/client.mjs
+      if (err === 'net::ERR_ABORTED' && /\.(mp3|ogg|wav|m4a|png|webp|jpe?g|gif|svg)(\?|$)/.test(r.url())) return;
+      problems.push(`requestfailed: ${r.url()} ${err}`);
+    });
     page.on('response', (r) => { if (r.status() >= 400) problems.push(`http ${r.status()}: ${r.url()}`); });
     await page.evaluateOnNewDocument((l, ts) => {
       localStorage.setItem('sp.name', '大厅测试');
