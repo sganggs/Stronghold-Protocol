@@ -213,6 +213,16 @@ describe('impostor boxes and slot clipping in headless Chrome (GitHub #542)', { 
   });
 
   test('a clip too large for the box (野鬃\'s deploy drop) is drawn directly while it plays, then the impostor is back', async () => {
+    // A (re)deployment faces its deploy direction again (DESIGN §37.329): an operator the crowd's attacks turned to its
+    // back model swaps back to the front one on onDeploy, a new skeleton with a new slot. Start from the deploy
+    // direction's model, so the deploy clip is the only change this case watches.
+    const ready = await page.evaluate(async () => {
+      const v = window.__demo.view.debug.views.get(6);
+      if (v.face) { v.face.reset(v.dir); v._modelDirty = true; }
+      for (let i = 0; i < 100 && !(v.spineReady && !v._modelDirty && v.imp?.slot && !v.imp.bypass); i++) await new Promise((ok) => setTimeout(ok, 50));
+      return { spineReady: !!v.spineReady, slot: !!v.imp?.slot, back: !!v.entryBack };
+    });
+    assert.deepEqual(ready, { spineReady: true, slot: true, back: false }, 'the front model in its slot before the deploy');
     const r = await page.evaluate(async () => {
       const v = window.__demo.view.debug.views.get(6);
       const over = [...v._box.over];
