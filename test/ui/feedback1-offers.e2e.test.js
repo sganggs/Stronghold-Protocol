@@ -128,7 +128,8 @@ describe('player report #6: 凯瑟琳\'s three free items after a level-up (real
         detail: document.querySelector('.dpanel')?.textContent || '',
       }));
       assert.equal(armed.armed, want, 'the tapped card is armed');
-      assert.match(armed.strip || '', /确认选择/);
+      // every shop card's first tap says 确认购买, free reward cards too, as in the official client (§37.369, PR #1016)
+      assert.match(armed.strip || '', /确认购买/);
       assert.ok(armed.detail.includes(want), 'the detail card shows the item');
       await c.shot('armed');
       await c.click('.shopbar__reward .scard.is-armed');
