@@ -331,7 +331,8 @@ function BandPopup({ band, onClose }) {
 
 /**
  * 「同盟盟约速查」: the window, opened by a tap on a teammate's avatar (the official flow has no toggle of its own; the
- * owner, 2026-11-29). A row is a three-column grid — bonds 1fr, on-field operators 1fr,
+ * owner, 2026-11-29), one panel with every seat's row on it (the owner, 2026-11-29: no row-by-row black bars).
+ * A row is a three-column grid — bonds 1fr, on-field operators 1fr,
  * the strategy square — so both halves take the same width and the strategy always shares its row. Rows mirror the
  * roster heights (`rowH`, measured by TeamPanel), so expanding a 「前往查看」 row does not shift the rest. Every cell
  * pans sideways on its own (mouse drag or native touch pan); each close/reopen starts at the leftmost bond again.
@@ -401,6 +402,11 @@ function BondsFlyout({ players, myId, open, onBond = null, flyOps = null, seatBo
     e.preventDefault();
     e.stopPropagation();
   };
+  // one panel (the owner, 2026-11-29): the official battle panel ground behind every row and the band board under each
+  // strategy when the local art has them (game.css .team__fly-window, [ASSUMED] sprites)
+  const panelArt = localAsset('ui/battle', 'detail_bg');
+  const boardArt = localAsset('ui/battle', 'band_info_board');
+  const artVars = [panelArt && `--fly-panel:url("${panelArt}")`, boardArt && `--fly-board:url("${boardArt}")`].filter(Boolean).join(';');
   const cell = (cls, empty, children) => html`<div class=${cx('team__fly-cell', cls, empty && 'is-empty')}>
     <div class="team__fly-track">${empty ? null : children}</div>
   </div>`;
@@ -415,7 +421,8 @@ function BondsFlyout({ players, myId, open, onBond = null, flyOps = null, seatBo
     </div>`;
   };
   return html`<div class=${cx('team__fly', open && 'is-open')}>
-    ${open ? html`<div class="team__fly-window" id="team-bonds" role="region" aria-label=${t('同盟盟约速查')}>
+    ${open ? html`<div class=${cx('team__fly-window', panelArt && 'has-panel', boardArt && 'has-board')} id="team-bonds" role="region"
+        aria-label=${t('同盟盟约速查')} style=${artVars || undefined}>
       <div class="team__fly-rows" ref=${rows} onPointerDown=${down} onPointerMove=${move}
         onPointerUp=${up} onPointerCancel=${up} onClickCapture=${clickCapture}>${players.map(row)}</div>
     </div>` : null}

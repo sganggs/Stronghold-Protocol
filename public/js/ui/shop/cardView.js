@@ -298,7 +298,11 @@ export class AutoChessBattleShopCardView {
     // switch it back on or the image below is uploaded but never drawn.
     if (equipIcon) equipIcon.active = true;
     if (equipIcon && this.model.iconFile) {
-      equipIcon.image = { ...(equipIcon.image || {}), file: this.model.iconFile, sprite: this.model.icon };
+      // fitCanvas: the trimmed mirror icon sits in the official 160 px canvas at its own aspect (render/shop/cardStage.js);
+      // 0 for the padded export, which is that canvas already
+      equipIcon.image = {
+        ...(equipIcon.image || {}), file: this.model.iconFile, sprite: this.model.icon, fitCanvas: Number(this.model.iconCanvas) || 0,
+      };
     }
     const equipName = findNode(tree, 'eqiup_name');
     if (equipName) {

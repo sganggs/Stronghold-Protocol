@@ -11,6 +11,15 @@ import { ownStandIn } from '../../gameLogic/standIn.js';
 import { DEFAULT_SKIN_COLORS } from '../../../../../shared/uiTheme.js';
 import { AutoChessBattleShopSlot, AutoChessBattleShopViewModel } from '../model.js';
 
+/**
+ * The official canvas of a shop item icon, px a side: every sprite's serialized m_Rect is 160 × 160 with the tight art at
+ * its textureRectOffset inside (tools/local-extract/extract.py `padRect`), and the card's 93 × 93 `equip` Image
+ * (m_PreserveAspect 0) draws that square canvas with UV 0..1. The fetched mirror icon is the tight art alone (at most
+ * 160 px a side, e.g. 104 × 148): drawn across the node it was stretched (+40 % wider on that one), so the card fits it
+ * into this canvas at its own aspect, centred [ASSUMED: the mirror copy has no textureRectOffset].
+ */
+export const ITEM_ICON_CANVAS = 160;
+
 /** Official card garrison tint: normal -> colour 1, tier 5 -> colour 2, tier 6 -> colour 3. */
 export function garrisonTintFor(colors, tier) {
   const garrisonColors = [(colors || {}).garrisonIconColor1, (colors || {}).garrisonIconColor2, (colors || {}).garrisonIconColor3];
@@ -62,6 +71,7 @@ export function cardModelFromSlot(slot, index, priv, opts = {}) {
     ? ownStandIn(baseRecord, priv, data.get('backups'))
     : null;
   const record = diyRecord || standIn || baseRecord;
+  const paddedIcon = kind === 'item' && record ? localItemIconUrl(local, record) : null;
   const colors = { ...DEFAULT_SKIN_COLORS, ...(opts.colors || {}) };
   const tier = Number((record && record.tier) || 1);
   const price = Number(slot && slot.price) || 0;
@@ -109,7 +119,9 @@ export function cardModelFromSlot(slot, index, priv, opts = {}) {
     armedAt: armed ? Number(opts.armedAt) || 0 : 0,
     bonds: kind !== 'item',
     icon: kind === 'item' && record ? (record.iconId || record.trapId || '') : '',
-    iconFile: kind === 'item' && record ? (localItemIconUrl(local, record) || itemIconUrl(m, record)) : null,
+    iconFile: kind === 'item' && record ? (paddedIcon || itemIconUrl(m, record)) : null,
+    // the trimmed fallback (no padded export) is fitted into the official canvas, never stretched (cardView.renderEquip)
+    iconCanvas: kind === 'item' && record && !paddedIcon ? ITEM_ICON_CANVAS : 0,
     // Content the card view paints (all URLs resolved from data + assetUrls, never from a theme path).
     profession,
     portraitFile: kind === 'chess' ? cardPortraitFile(m, record, portraitSkin) : null,

@@ -2,7 +2,9 @@
 // supplies; the renderer never resizes it. The official Image is Simple with m_PreserveAspect=0 and _RenderEquip
 // only calls Image.set_sprite (EQUIP-AUDIT.md §2.2/§2.4), and the official sprite is a padded m_Rect canvas, so
 // drawing it in the prefab rect with UV 0..1 is the uGUI result (§2.3/§6.1). The equip node keeps its prefab
-// rect and only takes the sprite from the model, on the first frame too.
+// rect and only takes the sprite from the model, on the first frame too. A trimmed fallback icon (no padded export)
+// carries `fitCanvas` (the model's iconCanvas, 160): the stage fits it into that canvas at its own aspect instead of
+// stretching it (render/shop/cardStage.js; test/ui/shop-card-stage.test.js).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -67,6 +69,18 @@ test('the equip node keeps the prefab rect and only receives the model file/spri
   assert.equal(equip.image.type, 'simple');
   assert.equal('preserveAspect' in equip.image, false, 'official m_PreserveAspect=0: the renderer must not set it');
   assert.equal('uvRect' in equip.image, false, 'the stage draws UV 0..1 of the padded sprite');
+});
+
+test('a trimmed fallback icon asks the stage to fit it into the official canvas', () => {
+  const tree = treeWithEquip();
+  const { equip } = nodes(tree);
+  const view = viewFor({ iconFile: IMAGE_A, icon: 'trap_1041_acarm041', iconCanvas: 160 });
+  view.renderEquip(tree);
+  assert.equal(equip.image.fitCanvas, 160, 'the trimmed art keeps its aspect inside the 160 px canvas');
+  assert.deepEqual(equip.rect.sizeDelta, PREFAB_BOX, 'the node itself keeps the prefab box');
+  view.model = { iconFile: '/assets/local/item/trap_1042_acarm042.png', icon: 'trap_1042_acarm042', iconCanvas: 0 };
+  view.renderEquip(tree);
+  assert.equal(equip.image.fitCanvas, 0, 'a padded icon is the canvas already: UV 0..1 across the node');
 });
 
 test('re-rendering and switching items never resize the node', () => {

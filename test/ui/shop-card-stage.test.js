@@ -6,7 +6,8 @@
 // 3. a create() that gives up releases the context and the listener the same way, so a failed mount cannot
 //    leave a live context behind (the host builds a fresh canvas per mount);
 // 4. the sampler state of a texture record reaches the GL and the texture cache key, and a record without
-//    TextureSettings keeps the bare URL as its key.
+//    TextureSettings keeps the bare URL as its key;
+// 5. an image with `fitCanvas` (the shop card's trimmed item icon) draws at its own aspect in that canvas, centred.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -302,4 +303,71 @@ test('the per-record uniforms are reset and the AlphaBlend tint is applied once'
     assert.deepEqual(lastBefore('uTint', draws[0])[2], [0.5, 1, 1, 1]);
     stage.destroy();
   });
+});
+
+// The shop card's equip icon without the padded export is the trimmed mirror copy (e.g. 104 × 148): drawn across the
+// 93 × 93 node with UV 0..1 it came out 40 % too wide (the owner, 2026-11-29). With `fitCanvas` the stage draws it at
+// its own aspect inside the official 160 px canvas, centred in the node, once the image's size is known.
+test('an image with fitCanvas draws at its own aspect, centred in the node', () => {
+  const fitted = {
+    active: true,
+    node: { name: 'equip', image: { file: 'trap_1116.png', color: '#FFFFFF', fitCanvas: 160 } },
+    abs: { x: 0, y: 17, w: 93, h: 93 },
+    pose: {},
+  };
+  const plain = {
+    active: true,
+    node: { name: 'equip2', image: { file: 'padded.png', color: '#FFFFFF' } },
+    abs: { x: 0, y: 17, w: 93, h: 93 },
+    pose: {},
+  };
+  const images = [];
+  const had = Object.prototype.hasOwnProperty.call(globalThis, 'Image');
+  const previous = globalThis.Image;
+  globalThis.Image = class LoadableImage {
+    constructor() { images.push(this); }
+
+    set src(value) { this.currentSrc = String(value); }
+
+    get src() { return this.currentSrc; }
+  };
+  try {
+    const { stage, calls } = makeStage({ records: [fitted, plain] });
+    const rectsPerDraw = () => {
+      const out = [];
+      let rects = [];
+      for (const entry of calls.seq) {
+        if (entry[0] === 'u4f' && entry[1] === 'uRect') rects.push(entry[2]);
+        if (entry[0] === 'draw') { out.push(rects); rects = []; }
+      }
+      return out;
+    };
+    stage.draw(0);
+    const before = rectsPerDraw();
+    assert.equal(before.length, 2, 'both records drew');
+    assert.equal(before[0].length, 1, 'until the size is known the node rect stands (the placeholder is transparent)');
+    for (const image of images) {
+      image.naturalWidth = /trap_1116/.test(image.currentSrc) ? 104 : 160;
+      image.naturalHeight = /trap_1116/.test(image.currentSrc) ? 148 : 160;
+      image.onload();
+    }
+    calls.seq.length = 0;
+    stage.draw(0);
+    const [fit, pad] = rectsPerDraw();
+    assert.equal(fit.length, 2, 'the node rect, then the fitted one');
+    const [x, y, w, h] = fit[0];
+    const k = w / 160;
+    const [fx, fy, fw, fh] = fit[1];
+    const near = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-6, `${what}: ${a} vs ${b}`);
+    near(fw, 104 * k, 'width at the canvas scale');
+    near(fh, 148 * k, 'height at the canvas scale');
+    near(fw / fh, 104 / 148, 'the art keeps its aspect');
+    near(fx + fw / 2, x + w / 2, 'centred across');
+    near(fy + fh / 2, y + h / 2, 'centred down');
+    assert.equal(pad.length, 1, 'an image without fitCanvas keeps the node rect (UV 0..1)');
+    stage.destroy();
+  } finally {
+    if (had) globalThis.Image = previous;
+    else delete globalThis.Image;
+  }
 });

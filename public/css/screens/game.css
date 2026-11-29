@@ -590,30 +590,43 @@
    A row is a three-column grid — bonds 1fr, on-field operators 1fr, the strategy square — so the strategy always
    shares its row and the two scrolling halves are equally wide. TeamPanel measures the roster's right edge, the
    square and the right-hand 指令 column (--fly-left / --fly-square / --fly-w), so the window runs from the widest
-   row (the eye badge included) to the command column's left edge. */
-.team__fly { --fly-ico: .52rem; position: absolute; top: 0; bottom: 0; left: var(--fly-left, 100%); z-index: 6; width: 0; pointer-events: none; }
+   row (the eye badge included) to the command column's left edge.
+   The window is ONE panel (the owner, 2026-11-29: 「做成官方那样一整个面板，不要一行一行的黑条」): one ground behind every
+   row, a little taller than the roster (--fly-pad), seats parted by hairlines in the roster's row gap and the two
+   halves by a thin rule; no box of its own around a cell. With the local art the ground is the official battle panel
+   ground (ui/battle detail_bg, 90 % opaque) and each strategy sits on the official band board (band_info_board)
+   [ASSUMED: no recording at hand shows the official flyout's sprites; both come from the same battle UI bundle]. */
+.team__fly { --fly-ico: .52rem; --fly-pad: .07rem; position: absolute; top: 0; bottom: 0; left: var(--fly-left, 100%); z-index: 6; width: 0; pointer-events: none; }
 .team__fly-window {
-  position: absolute; left: 0; top: 0; bottom: 0; pointer-events: auto;
-  width: var(--fly-w, calc(100vw - 4rem)); padding: 0 6px;
+  position: absolute; left: 0; top: calc(-1 * var(--fly-pad)); bottom: calc(-1 * var(--fly-pad)); pointer-events: auto;
+  width: var(--fly-w, calc(100vw - 4rem)); padding: var(--fly-pad) .1rem;
+  background: rgba(11, 15, 13, .9); border: 1px solid var(--line-2); border-radius: 3px;
+  box-shadow: 0 .1rem .3rem rgba(0, 0, 0, .55);
 }
+.team__fly-window.has-panel { background: var(--fly-panel) center / cover no-repeat; }
 .team__fly-rows { display: flex; flex-direction: column; gap: .14rem; height: 100%; overflow: hidden; }
 .team__fly-row {
+  position: relative;
   display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) var(--fly-square, .86rem);
   column-gap: 6px; align-items: center; height: var(--fly-row-h, .8rem); flex: none;
 }
-/* A row's height mirrors the roster (a 「前往查看」 row is taller), but the three boxes keep the square size and the
-   row's align-items centres them, so a grown bond/operator cell never outgrows the strategy square beside it. */
+/* the hairline between two seats, in the middle of the .14rem row gap, fading out towards the strategy column */
+.team__fly-row + .team__fly-row::before {
+  content: ''; position: absolute; left: 0; right: 0; top: calc(-.07rem - .5px); height: 1px; pointer-events: none;
+  background: linear-gradient(90deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, .07) 70%, rgba(255, 255, 255, .03));
+}
+/* A row's height mirrors the roster (a 「前往查看」 row is taller), but the cells keep the square size and the row's
+   align-items centres them, so a grown bond/operator cell never outgrows the strategy square beside it. */
 .team__fly-cell {
   box-sizing: border-box; min-width: 0; height: var(--fly-square, .86rem); display: flex; align-items: center; padding: 0 6px;
-  background: rgba(6, 10, 9, .86); border-radius: 3px;
   overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; touch-action: pan-x;
   scrollbar-width: none; cursor: grab;
 }
 .team__fly-cell::-webkit-scrollbar { width: 0; height: 0; }
 .team__fly-cell.is-dragging { cursor: grabbing; user-select: none; }
-/* An empty cell keeps the same backing: the three columns must still read as three boxes, so a seat with nothing in
-   this column cannot lose its cell edge (fork/main fix, owner request 2026-11-13). */
 .team__fly-cell.is-empty { padding: 0; }
+/* the operators' half starts at a thin rule, so the two halves still read as columns on the one ground */
+.team__fly-ops { border-left: 1px solid rgba(255, 255, 255, .1); }
 .team__fly-track { display: flex; align-items: center; gap: .1rem; width: max-content; }
 .team__fly-bonds .bond { --disc: var(--fly-ico); }
 /* a count with temporary layers reads gold, as on the strip (bond.css .bslot.has-temp-layers) */
@@ -633,12 +646,13 @@
 .team__fly-band {
   display: flex; align-items: center; justify-content: center;
   width: var(--fly-square, .86rem); height: var(--fly-square, .86rem);
-  background: rgba(6, 10, 9, .86); border-radius: 3px;
+  background: rgba(255, 255, 255, .04); border: 1px solid rgba(255, 255, 255, .16); border-radius: 2px;
 }
+.team__fly-window.has-board .team__fly-band { background: var(--fly-board) center / 100% 100% no-repeat; border-color: transparent; }
 .team__fly-band .bandicon { --bi: calc(var(--fly-square, .86rem) - max(8px, .1rem)); background: transparent; }
 .team__fly-band .bandicon img { object-fit: contain; }
 /* a picked strategy is a button: it opens the band card beside the flyout */
-.team__fly-band.is-clickable { appearance: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; }
+.team__fly-band.is-clickable { appearance: none; padding: 0; color: inherit; font: inherit; cursor: pointer; }
 .team__fly-band.is-clickable:hover { outline: 2px solid var(--mint-400); outline-offset: -2px; }
 .team__fly-band.is-clickable:focus-visible { outline: 2px solid var(--mint-400); outline-offset: -2px; }
 /* fixed on purpose: the bond / operator cells are horizontal scrollers and would clip an absolutely placed card */

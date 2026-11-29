@@ -455,6 +455,9 @@ export function create(canvas, card, view, options = {}) {
       try {
         gl.bindTexture(gl.TEXTURE_2D, tex);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+        // the source size, for an image drawn at its own aspect (`image.fitCanvas`, the trimmed item icon)
+        entry.w = imgW;
+        entry.h = imgH;
         entry.ready = true;
       } catch (err) {
         // A cross-origin or zero-sized image makes texImage2D throw; keep the placeholder, report it.
@@ -1187,6 +1190,17 @@ export function create(canvas, card, view, options = {}) {
       } else if (image && (image.file || image.color)) {
 
         const tex = image.file ? loadTexture(image.file, image) : whiteTexture();
+        // An image fitted into a square canvas of `fitCanvas` px (the shop card's trimmed item icon, ui/shop/adapter
+        // ITEM_ICON_CANVAS) draws at its own aspect, centred in the node, at the scale that canvas would have —
+        // instead of stretched across the node with UV 0..1. The pivot stays the node's, so a posed scale still turns
+        // around the node's centre.
+        const fit = Number(image.fitCanvas) || 0;
+        if (fit > 0 && tex && tex.ready && tex.w > 0 && tex.h > 0) {
+          const k = Math.min(w, h) / Math.max(fit, tex.w, tex.h);
+          const fw = tex.w * k;
+          const fh = tex.h * k;
+          gl.uniform4f(U.uRect, x + (w - fw) / 2, y + (h - fh) / 2, fw, fh);
+        }
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, tex ? tex.tex : null);
         gl.uniform1i(U.uBase, 0);
