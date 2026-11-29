@@ -1,6 +1,9 @@
 // 规程's 「协议启动！」 and the loading screen after it, as the official 规程 pre-game shows them (recording BV1hmWL6fEmQ,
 // 规程 co-op 终极, 1280 × 720 — the owner, 2026-11-30: 「照着录像把进入游戏的这整个流程都复刻一下」):
-//   * 2:09.5 协议启动！: the stage as a green holographic map in a large ring in the middle; the doctors (avatar + name) top
+//   * 2:06.4–2:07.8 the map fly-through: the screen goes black, the stage's green holographic map rushes in as a bright
+//     close-up, tilted, and the view pulls back over it into the ring while a green wash brings the rest in (css
+//     rboot-fly / rboot-wash; BOOT_FLY_MS).
+//   * 协议启动！: the stage as a green holographic map in a large ring in the middle; the doctors (avatar + name) top
 //     left, the drawn special enemies (name + icon) top right; at the bottom the doctors' 名片干员 as battle chibis on the
 //     left, facing the special enemies' display models and the leader on the right; 协议启动！ over a teal STRONGHOLD
 //     PROTOCOL bar; 正在连接… bottom right.
@@ -19,8 +22,15 @@ import { t } from '../../../shared/i18n.js';
 
 const cx = (...p) => p.flat().filter(Boolean).join(' ');
 
+/**
+ * How much longer than BOOT_MIN_MS 规程's 协议启动！ stays (screens/game.js): its entrance starts with the map fly-through,
+ * so it ends later (css/screens/protocol-boot.css, the rboot-* rules end by BOOT_MIN_MS + BOOT_FLY_MS). The loading screen
+ * gives the time back (BOOT_LOADING_MS), so the boot still leaves 回合开始 the same 1.85 s after BATTLE_CHECK. [ASSUMED]
+ */
+export const BOOT_FLY_MS = 400;
+
 /** How long the loading screen stays after 协议启动！ (screens/game.js keeps the boot mounted meanwhile). [ASSUMED] */
-export const BOOT_LOADING_MS = 1500;
+export const BOOT_LOADING_MS = 1100;
 
 /** The 规程 pre-game (config.version.family), not a bond id. */
 export function regBootFamily(config) {

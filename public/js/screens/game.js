@@ -147,7 +147,7 @@ import { BandDraftScreen } from './bandDraft.js';
 import { DiyCheckScreen } from './diyCheck.js';
 import { ResultScreen } from './settle.js';
 import { ProtocolBoot, preloadBootArt, bootArtReady, BOOT_LEAVE_MS } from '../ui/protocolBoot.js';
-import { RegulationBoot, regBootFamily, BOOT_LOADING_MS } from '../ui/regulationBoot.js';
+import { RegulationBoot, regBootFamily, BOOT_LOADING_MS, BOOT_FLY_MS } from '../ui/regulationBoot.js';
 import { net } from '../net.js';
 import { store, useStore, shallowEqual, serverNow, isSpectating } from '../store.js';
 import { battleRunner } from '../battle/runner.js';
@@ -1065,7 +1065,8 @@ function MatchScreen() {
   const bootDone = !!boot && phase !== PHASE.BATTLE_CHECK;
   const [bootLeaving, setBootLeaving] = useState(false);
   // 规程: the official loading screen (OPERATION / the mode code / its name) between 协议启动！ and the board, BOOT_LOADING_MS
-  // (ui/regulationBoot.js) — the round plate and the HUD entry wait for the fade, as they wait for 协议启动！ itself
+  // (ui/regulationBoot.js) — the round plate and the HUD entry wait for the fade, as they wait for 协议启动！ itself;
+  // 协议启动！ itself stays BOOT_FLY_MS longer (its map fly-through), which the loading screen gives back
   const regBoot = regBootFamily(data.get('config'));
   const [bootLoading, setBootLoading] = useState(false);
   useEffect(() => {
@@ -1078,7 +1079,7 @@ function MatchScreen() {
     };
     const id = setTimeout(() => {
       if (regBoot) { setBootLoading(true); load = setTimeout(leave, BOOT_LOADING_MS); } else leave();
-    }, Math.max(0, (boot.at || 0) + BOOT_MIN_MS - Date.now()));
+    }, Math.max(0, (boot.at || 0) + BOOT_MIN_MS + (regBoot ? BOOT_FLY_MS : 0) - Date.now()));
     return () => { clearTimeout(id); clearTimeout(out); clearTimeout(load); };
   }, [bootDone]);
   // 进场 (PR #827; the maintainer's decision of 2026-10-21): the HUD waits hidden only while 协议启动！ is on screen and

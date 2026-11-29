@@ -168,27 +168,33 @@
    协议启动！ over a teal STRONGHOLD PROTOCOL bar, 正在连接… bottom right; then OPERATION / the mode code / the mode name
    over the mode's loading art. */
 .pboot--reg { background: radial-gradient(ellipse at 50% 42%, #0a1e1a, #030807 72%); }
+/* the map fly-through first (2:06.4–2:07.8): black, then the map rushes in as a bright tilted close-up and the view pulls
+   back over it into the ring; a green wash brings the rest in. Every rboot-* entrance ends by BOOT_MIN_MS + BOOT_FLY_MS
+   (ui/regulationBoot.js; test/ui/protocol-boot.test.js). */
+.pboot--reg .pboot__veil { animation: pboot-veil 200ms 150ms ease-out both; }
 .rboot { position: absolute; inset: 0; transition: opacity 300ms ease-out; }
 .rboot > * { position: absolute; }
+/* the green wash is .pboot::after's (the whole screen, also beside a phone's 16:9 stage), at the end of the fly-through */
+.pboot--reg::after { animation: rboot-wash 650ms 1050ms ease-out both; }
 .pboot--reg.is-loading .rboot { opacity: 0; }
 .rboot__ring {
   left: calc(510 * var(--px)); top: calc(30 * var(--px)); width: calc(900 * var(--px)); height: calc(900 * var(--px)); border-radius: 50%;
   border: calc(3 * var(--px)) solid rgba(63, 214, 180, .16); box-shadow: inset 0 0 calc(60 * var(--px)) rgba(63, 214, 180, .08);
-  animation: pboot-in 500ms both;
+  animation: rboot-in 500ms 1000ms both;
 }
 .rboot__map {
   left: 50%; top: calc(470 * var(--px)); width: calc(var(--cols) * 34 * var(--px)); height: calc(var(--rows) * 34 * var(--px));
   display: grid; grid-template-columns: repeat(var(--cols), 1fr); grid-template-rows: repeat(var(--rows), 1fr); gap: calc(2 * var(--px));
-  transform: translate(-50%, -50%) perspective(calc(1400 * var(--px))) rotateX(52deg) rotateZ(-32deg);
-  filter: drop-shadow(0 0 calc(10 * var(--px)) rgba(63, 214, 180, .45));
-  animation: rboot-map 900ms cubic-bezier(.2, .8, .3, 1) both;
+  transform: translate(-50%, -50%) perspective(calc(1400 * var(--px))) rotateX(52deg) rotateZ(-32deg) translate(0, 0) scale(1);
+  filter: brightness(1) drop-shadow(0 0 calc(10 * var(--px)) rgba(63, 214, 180, .45));
+  animation: rboot-fly 1250ms cubic-bezier(.3, .65, .25, 1) 100ms both;
 }
 .rboot__cell.is-h { background: rgba(70, 230, 190, .72); }
 .rboot__cell.is-l { background: rgba(50, 190, 160, .3); outline: 1px solid rgba(70, 230, 190, .25); outline-offset: -1px; }
-.rboot__tag { font-size: calc(18 * var(--px)); letter-spacing: .12em; color: rgba(63, 214, 180, .55); animation: pboot-in 300ms 400ms both; }
+.rboot__tag { font-size: calc(18 * var(--px)); letter-spacing: .12em; color: rgba(63, 214, 180, .55); animation: rboot-in 300ms 1400ms both; }
 .rboot__tag--l { left: calc(800 * var(--px)); top: calc(285 * var(--px)); }
 .rboot__tag--r { left: calc(1300 * var(--px)); top: calc(272 * var(--px)); }
-.rboot__doctors, .rboot__specials { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: calc(12 * var(--px)); animation: pboot-in 300ms 200ms both; }
+.rboot__doctors, .rboot__specials { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: calc(12 * var(--px)); animation: rboot-in 300ms 1100ms both; }
 .rboot__doctors { left: calc(18 * var(--px)); top: calc(36 * var(--px)); }
 .rboot__doctors li { display: grid; grid-template-columns: calc(68 * var(--px)) auto; grid-template-rows: auto auto; column-gap: calc(12 * var(--px)); align-items: center; }
 .rboot__face { grid-row: 1 / 3; width: calc(68 * var(--px)); height: calc(68 * var(--px)); }
@@ -200,20 +206,33 @@
 .rboot__specials li { display: flex; align-items: center; gap: calc(14 * var(--px)); }
 .rboot__specials b { font-size: calc(26 * var(--px)); font-weight: 500; color: #e9eeec; white-space: nowrap; }
 .rboot__specials img, .rboot__specials i { width: calc(48 * var(--px)); height: calc(48 * var(--px)); object-fit: contain; border-radius: 50%; background: rgba(255, 255, 255, .08); }
-.rboot__chibis { left: 0; right: 0; top: calc(540 * var(--px)); height: calc(440 * var(--px)); animation: pboot-in 400ms 300ms both; }
+.rboot__chibis { left: 0; right: 0; top: calc(540 * var(--px)); height: calc(440 * var(--px)); animation: rboot-in 400ms 1200ms both; }
 .rboot__title {
   left: 0; right: 0; top: calc(700 * var(--px)); margin: 0; text-align: center; white-space: nowrap;
   font-size: calc(88 * var(--px)); font-weight: 900; color: var(--teal); letter-spacing: .02em;
   text-shadow: 0 0 calc(18 * var(--px)) rgba(63, 214, 180, .45), 0 calc(3 * var(--px)) 0 #04201a;
-  animation: pboot-title 600ms 500ms both;
+  animation: rboot-title 600ms 1300ms both;
 }
 .rboot__sub {
   left: 50%; top: calc(822 * var(--px)); transform: translateX(-50%); padding: calc(4 * var(--px)) calc(46 * var(--px));
   font-size: calc(26 * var(--px)); letter-spacing: .14em; color: #062a22; background: var(--teal); white-space: nowrap;
-  animation: pboot-in 300ms 800ms both;
+  animation: rboot-in 300ms 1600ms both;
 }
-.pboot--reg .pboot__conn { right: calc(60 * var(--px)); top: auto; bottom: calc(40 * var(--px)); font-size: calc(32 * var(--px)); color: var(--teal); }
-@keyframes rboot-map { from { opacity: 0; transform: translate(-50%, -50%) perspective(calc(1400 * var(--px))) rotateX(52deg) rotateZ(-32deg) scale(1.6); } }
+.pboot--reg .pboot__conn { right: calc(60 * var(--px)); top: auto; bottom: calc(40 * var(--px)); font-size: calc(32 * var(--px)); color: var(--teal); animation: rboot-in 200ms 2300ms both; }
+@keyframes rboot-in { from { opacity: 0; } }
+@keyframes rboot-title { 0% { opacity: 0; transform: scale(1.3); filter: brightness(2) blur(3px); } 40% { opacity: 1; } 100% { transform: none; filter: none; } }
+@keyframes rboot-wash { 0% { opacity: 0; } 35% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes rboot-fly {
+  0% { opacity: 0; transform: translate(-50%, -50%) perspective(calc(1400 * var(--px))) rotateX(52deg) rotateZ(-32deg) translate(16%, -10%) scale(5.2);
+    filter: brightness(2.4) drop-shadow(0 0 calc(10 * var(--px)) rgba(63, 214, 180, .45)); }
+  14% { opacity: 1; }
+  30% { transform: translate(-50%, -50%) perspective(calc(1400 * var(--px))) rotateX(52deg) rotateZ(-32deg) translate(6%, -4%) scale(3.4);
+    filter: brightness(1.7) drop-shadow(0 0 calc(10 * var(--px)) rgba(63, 214, 180, .45)); }
+  82% { transform: translate(-50%, -50%) perspective(calc(1400 * var(--px))) rotateX(52deg) rotateZ(-32deg) translate(0, 0) scale(1.35);
+    filter: brightness(1.15) drop-shadow(0 0 calc(10 * var(--px)) rgba(63, 214, 180, .45)); }
+  100% { opacity: 1; transform: translate(-50%, -50%) perspective(calc(1400 * var(--px))) rotateX(52deg) rotateZ(-32deg) translate(0, 0) scale(1);
+    filter: brightness(1) drop-shadow(0 0 calc(10 * var(--px)) rgba(63, 214, 180, .45)); }
+}
 .rload { inset: 0; display: grid; place-items: center; background: #050505; animation: pboot-in 300ms ease-out both; }
 .rload > * { position: absolute; }
 .rload__art { left: 50%; top: 50%; height: 100%; width: auto; max-width: none; transform: translate(-50%, -50%); opacity: .95; }

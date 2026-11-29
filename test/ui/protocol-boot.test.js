@@ -48,8 +48,9 @@ test('screens/game.js: the screen at BATTLE_CHECK once its art is in, else the b
   assert.match(g, /<\$\{ProtocolBoot\} key=\$\{boot\.key\} players=\$\{players\} myId=\$\{myId\} leaving=\$\{bootLeaving\} \/>/);
   assert.match(g, /<\$\{RegulationBoot\} key=\$\{boot\.key\} players=\$\{players\} myId=\$\{myId\} pub=\$\{pub\} seats=\$\{roomSeats\} leaving=\$\{bootLeaving\} loading=\$\{bootLoading\} \/>/);
   assert.match(g, /setBootLeaving\(true\);\n\s+out = setTimeout\(\(\) => \{ setBoot\(null\); setBootLeaving\(false\); setBootLoading\(false\); \}, BOOT_LEAVE_MS\);/);
-  // 规程 holds the loading screen BOOT_LOADING_MS first (ui/regulationBoot.js, §37.388); the wait is still BOOT_MIN_MS
-  assert.match(g, /if \(regBoot\) \{ setBootLoading\(true\); load = setTimeout\(leave, BOOT_LOADING_MS\); \} else leave\(\);\n\s+\}, Math\.max\(0, \(boot\.at \|\| 0\) \+ BOOT_MIN_MS - Date\.now\(\)\)\);/);
+  // 规程 holds the loading screen BOOT_LOADING_MS first (ui/regulationBoot.js, §37.388), and its 协议启动！ BOOT_FLY_MS
+  // longer than BOOT_MIN_MS (the map fly-through, §37.394)
+  assert.match(g, /if \(regBoot\) \{ setBootLoading\(true\); load = setTimeout\(leave, BOOT_LOADING_MS\); \} else leave\(\);\n\s+\}, Math\.max\(0, \(boot\.at \|\| 0\) \+ BOOT_MIN_MS \+ \(regBoot \? BOOT_FLY_MS : 0\) - Date\.now\(\)\)\);/);
   // the round plate comes in as it starts to leave (under it: z-index), inside 回合开始's 2 s
   // (and with the HUD's entry: never over the hidden top bar — PR #827, the maintainer's decision 5)
   assert.match(g, /\$\{roundPop && !hasOffers && \(!boot \|\| bootLeaving\) && hudIn !== 'wait' \? html`<\$\{RoundPopup\}/);
@@ -77,6 +78,24 @@ test('the pre-game end fits the official 3 s BATTLE_CHECK: the held draft + 协�
   assert.equal(Number(dur) + Number(delay), hold);
   // the held screen is only to look at
   assert.match(read('public/js/screens/bandDraft.js'), /inert=\$\{held \? true : undefined\}/);
+});
+
+test('规程: the map fly-through and 协议启动！ end by BOOT_MIN_MS + BOOT_FLY_MS; the loading screen gives that back inside 回合开始', async () => {
+  const g = read('public/js/screens/game.js');
+  const min = Number(g.match(/export const BOOT_MIN_MS = (\d+);/)[1]);
+  const { BOOT_FLY_MS, BOOT_LOADING_MS } = await import('../../public/js/ui/regulationBoot.js');
+  const { BOOT_LEAVE_MS } = await import('../../public/js/ui/protocolBoot.js');
+  const css = read('public/css/screens/protocol-boot.css');
+  // every rboot-* entrance: duration [timing function] delay (the map's rboot-fly has a cubic-bezier between them)
+  const ends = [...css.matchAll(/animation: rboot-[a-z-]+ (\d+)ms (?:[a-z-]+\([^)]*\) |[a-z-]+ )?(\d+)ms/g)].map((m) => Number(m[1]) + Number(m[2]));
+  assert.ok(ends.length >= 8, ends.join(','));
+  assert.ok(Math.max(...ends) <= min + BOOT_FLY_MS, `the 规程 entrance ends by ${Math.max(...ends)} ms, BOOT_MIN_MS + BOOT_FLY_MS ${min + BOOT_FLY_MS}`);
+  assert.match(css, /\.rboot__map \{[^}]*animation: rboot-fly /, 'the map flies in');
+  // after BATTLE_CHECK: the extra 协议启动！ time, the loading screen and the fade fit 回合开始 (server match/common.js 2 s)
+  const common = read('server/match/match/common.js');
+  const roundStart = Number(common.match(/ROUND_START: (\d+),/)[1]);
+  assert.ok(BOOT_FLY_MS + BOOT_LOADING_MS + BOOT_LEAVE_MS <= roundStart, `${BOOT_FLY_MS} + ${BOOT_LOADING_MS} + ${BOOT_LEAVE_MS} ms inside 回合开始 ${roundStart} ms`);
+  assert.ok(BOOT_LOADING_MS >= 1000, 'the loading screen stays long enough to read');
 });
 
 test('screens/bandDraft.js: the 请选择策略 band and the 轮到你 sound, co-op and solo alike (the maintainer, 2026-10-21), once the art is in — at most TURN_BANNER_LATE_MS late — never with reduced motion', () => {
