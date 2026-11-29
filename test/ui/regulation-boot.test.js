@@ -64,3 +64,13 @@ test('RegulationBoot: 协议启动！ with the doctors and the specials; the loa
   assert.ok(hasClass(loading, 'is-loading'));
   assert.ok([...walk(loading)].some((v) => v.type?.name === 'LoadingStage'), 'the loading stage is mounted');
 });
+
+// 规程 「准备就绪！」 cards over the briefing's first moments (ui/readyCards.js, §37.389; recording BV1hmWL6fEmQ 0:06.5)
+test('readyCardsDue: once per match key; a clocked briefing only in its first seconds, an untimed co-op briefing always once', async () => {
+  const { readyCardsDue, READY_MS } = await import('../../public/js/ui/readyCards.js');
+  assert.equal(READY_MS, 1600);
+  assert.equal(readyCardsDue('', 0), false, 'no key');
+  assert.equal(readyCardsDue('k1', 400), true);
+  assert.equal(readyCardsDue('k1', 9000), false, 'a reconnect late in a clocked briefing');
+  assert.equal(readyCardsDue('k1', NaN), true, 'co-op: no deadline');
+});

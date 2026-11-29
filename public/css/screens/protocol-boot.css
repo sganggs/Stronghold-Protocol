@@ -202,7 +202,7 @@
 .rboot__specials img, .rboot__specials i { width: calc(48 * var(--px)); height: calc(48 * var(--px)); object-fit: contain; border-radius: 50%; background: rgba(255, 255, 255, .08); }
 .rboot__chibis { left: 0; right: 0; top: calc(540 * var(--px)); height: calc(440 * var(--px)); animation: pboot-in 400ms 300ms both; }
 .rboot__title {
-  left: 50%; top: calc(700 * var(--px)); transform: translateX(-50%); margin: 0; white-space: nowrap;
+  left: 0; right: 0; top: calc(700 * var(--px)); margin: 0; text-align: center; white-space: nowrap;
   font-size: calc(88 * var(--px)); font-weight: 900; color: var(--teal); letter-spacing: .02em;
   text-shadow: 0 0 calc(18 * var(--px)) rgba(63, 214, 180, .45), 0 calc(3 * var(--px)) 0 #04201a;
   animation: pboot-title 600ms 500ms both;
@@ -225,3 +225,37 @@
 @media (prefers-reduced-motion: reduce) {
   .rboot__ring, .rboot__map, .rboot__tag, .rboot__doctors, .rboot__specials, .rboot__chibis, .rboot__title, .rboot__sub, .rload { animation: none; }
 }
+
+/* ---- 规程 「准备就绪！」 over the briefing's first READY_MS (ui/readyCards.js; recording BV1hmWL6fEmQ 0:06.5, the frame
+   scaled to 1920 × 1080): four tall seat cards (≈ 345 × 765, 75 apart) with the name bar at the bottom, 准备就绪！ and
+   STRONGHOLD PROTOCOL under them; then it fades into the briefing. */
+.rcards {
+  --px: min(.01rem, calc(100vw / 1920), calc(100vh / 1080));
+  position: fixed; inset: 0; z-index: 70; pointer-events: none; overflow: hidden;
+  background: radial-gradient(ellipse at 50% 40%, #0b1f1b, #030807 75%);
+  animation: rcards-out 300ms ease-in 1300ms forwards;
+}
+.rcards > * { position: absolute; }
+.rcards__row { left: 50%; top: calc(45 * var(--px) + (100vh - 1080 * var(--px)) / 2); transform: translateX(-50%); display: flex; gap: calc(75 * var(--px)); }
+.rcards__card {
+  position: relative; width: calc(345 * var(--px)); height: calc(765 * var(--px)); overflow: hidden;
+  border: calc(2 * var(--px)) solid rgba(63, 214, 180, .35); background: #0b1512;
+  animation: rcards-in 420ms cubic-bezier(.2, .8, .3, 1) calc(var(--i) * 70ms) both;
+}
+.rcards__art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%; }
+.rcards__bar {
+  position: absolute; left: 0; right: 0; bottom: 0; height: calc(92 * var(--px)); display: flex; align-items: center;
+  gap: calc(12 * var(--px)); padding: 0 calc(12 * var(--px)); background: rgba(8, 14, 12, .88);
+}
+.rcards__face { flex: none; width: calc(68 * var(--px)); height: calc(68 * var(--px)); }
+.rcards__face .pavatar { --pa: calc(68 * var(--px)); }
+.rcards__bar b { min-width: 0; font-size: calc(28 * var(--px)); color: #f2f5f4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rcards__title {
+  left: 0; right: 0; top: calc(845 * var(--px) + (100vh - 1080 * var(--px)) / 2); margin: 0; text-align: center; white-space: nowrap;
+  font-size: calc(96 * var(--px)); font-weight: 900; color: #3fd6b4; text-shadow: 0 0 calc(18 * var(--px)) rgba(63, 214, 180, .45);
+  animation: pboot-title 500ms 250ms both;
+}
+.rcards__sub { left: 50%; top: calc(975 * var(--px) + (100vh - 1080 * var(--px)) / 2); transform: translateX(-50%); font-size: calc(26 * var(--px)); letter-spacing: .14em; color: rgba(63, 214, 180, .8); white-space: nowrap; }
+@keyframes rcards-in { from { opacity: 0; transform: translateY(calc(60 * var(--px))); } }
+@keyframes rcards-out { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .rcards, .rcards__card, .rcards__title { animation: none; } }
