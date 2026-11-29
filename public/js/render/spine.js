@@ -258,6 +258,43 @@ export const CLIP_BOUNDS_BUDGET_MS = 2.5;
 const ATT_REGION = 0, ATT_MESH = 2;      // pixi-spine AttachmentType
 const boundsOf = new WeakMap();          // skeleton data → { data, Skeleton, skel, rects: Map<clip, rect|null|false>, todo, job, users, failed }
 const boundsQueue = [];                  // records with clips still to sample, oldest request first
+const downHoldOf = new WeakMap();        // skeleton data → Map(death clip → downHoldTime)
+
+/** Drawn alpha of `skel`'s pose: Σ slot alpha × attachment alpha over its region and mesh slots (poseRect's test). */
+function poseAlpha(skel) {
+  let a = 0;
+  for (const slot of skel.drawOrder) {
+    if (!slot.bone || slot.bone.active === false) continue;
+    const att = typeof slot.getAttachment === 'function' ? slot.getAttachment() : slot.attachment;
+    if (att && (att.type === ATT_REGION || att.type === ATT_MESH)) a += (slot.color ? slot.color.a : 1) * (att.color ? att.color.a : 1);
+  }
+  return a;
+}
+
+/**
+ * The time of death clip `name` a knocked-down operator lies in (SpineActor.holdDown, render/units.js): the clip's end,
+ * unless that frame draws less than 90 % of the clip's first frame — then the last frame (30 Hz, from the end) that still
+ * does. 2 of the 275 death clips fade the whole model out: 暴躁铁皮's robot breaks apart and is gone at 0.93 s of 0.967 s
+ * (held at 0.80 s), 魔王 dissolves after 0.13 s (held there). Measured once per skeleton data on a scratch skeleton of the
+ * runtime (`Skeleton`, as the clip bounds); the end when it cannot be posed. [ASSUMED] the 90 %.
+ */
+export function downHoldTime(data, name, Skeleton) {
+  const anim = data && name && typeof data.findAnimation === 'function' ? data.findAnimation(name) : null;
+  const d = anim && Number.isFinite(anim.duration) ? anim.duration : 0;
+  if (!(d > 0)) return d;
+  let held = downHoldOf.get(data);
+  if (!held) downHoldOf.set(data, (held = new Map()));
+  if (held.has(name)) return held.get(name);
+  let t = d;
+  try {
+    const skel = new Skeleton(data);
+    const alphaAt = (x) => { skel.setToSetupPose(); anim.apply(skel, x, x, false, null, 1, 0, 0); return poseAlpha(skel); };
+    const full = alphaAt(0);
+    if (full > 0 && alphaAt(d) < 0.9 * full) { t = 0; for (let x = d; x > 0; x -= 1 / 30) if (alphaAt(x) >= 0.9 * full) { t = x; break; } }
+  } catch { t = d; }
+  held.set(name, t);
+  return t;
+}
 const nowMs = () => (globalThis.performance ? globalThis.performance.now() : Date.now());
 const emptyRect = () => [Infinity, Infinity, -Infinity, -Infinity];
 const rectOk = (r) => !!r && Number.isFinite(r[0]) && Number.isFinite(r[1]) && Number.isFinite(r[2]) && Number.isFinite(r[3]) && r[0] <= r[2] && r[1] <= r[3];
@@ -998,6 +1035,14 @@ export class SpineActor {
     const e = tracks[0];
     if (!e || e.loop || e.mixingFrom) return false;
     return e.timeScale === 0 || e.trackTime >= e.animationEnd - e.animationStart;
+  }
+
+  /** Knocked down (render/units.js): the death clip stops at downHoldTime instead of its end (no-op once it does). */
+  holdDown() {
+    const e = this.mode === 'die' ? this.spine.state.tracks[0] : null;
+    if (!e || e.loop || !e.animation || e.animation.name !== this.dieClip()) return;
+    const t = downHoldTime(this.spine.spineData, e.animation.name, this.spine.skeleton.constructor);
+    if (t < e.animationEnd - 1e-6) { e.animationEnd = t; this._applied = false; }
   }
 
   /** Revive (redeploy after death). */

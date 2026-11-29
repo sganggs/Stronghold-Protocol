@@ -36,7 +36,9 @@
 // col])` keeps a dead operator on the tile it lies on (row / col: where it fell, or its home — sim Battle._layBody,
 // player report F5 after 0.1.0) in its knocked-down pose — the Spine Die clip played once and held on its last
 // frame (the collapsed / kneeling pose with closed eyes; the Front model's for one facing UP unless its Back skeleton has its own Die clip, see above), slightly
-// greyed — with a redeploy ring above its head:
+// greyed — or, for a Die clip that fades the whole model out (暴躁铁皮's robot breaking apart, 魔王 dissolving), on its
+// last frame that still draws 90 % of the model (spine.js downHoldTime, SpineActor.holdDown; DESIGN §37.393) — with a
+// redeploy ring above its head:
 // a dark disc, a mint arc filling as the respawn timer runs and the seconds left; once the timer is done and it still
 // waits, a full amber ring with "DP" (not enough DP) or a red ring with "!" (its tile is taken). `onDeploy` (the
 // redeploy) plays the deploy clip and restores the normal look; `setDown(null)` on a dead view lets it fade out.
@@ -2083,7 +2085,9 @@ export class UnitView {
     // Spawn metadata can precede a first snapshot: an immediately loaded passenger is absent from it.
     let alpha = this._seen === false ? 0 : this.fadeIn;
     if (this.down) {
-      // knocked down: the Die clip ends and holds its last frame (the actor keeps its clock), no fade
+      // knocked down: the Die clip ends and holds its last frame (the actor keeps its clock), no fade; a clip that fades
+      // the whole model out holds its last visible frame instead (spine.js downHoldTime: 暴躁铁皮, 魔王)
+      this.actor?.holdDown?.();
       this.dieT += dt;
       alpha *= DOWN_LOOK.alpha;
     } else if (this.dying > 0) {

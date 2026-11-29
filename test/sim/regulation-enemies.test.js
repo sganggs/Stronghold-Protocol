@@ -174,10 +174,7 @@ test('鳍 holds a damage cut while it is not blocked', () => {
 test('矩兽 tramples on its interval, overloads below half health, and 后兽 drops untargetable when 矩兽 dies', () => {
   const h = fight({ units: [{ chessId: 't_gun', row: 9, col: 9 }] });
   put(h, BEAST, [9, 10]);
-  const tail = h.enemy(TAIL);
-  assert.ok(tail);
-  assert.equal(Math.round(tail.x), 11);
-  assert.equal(tail.s.flags.untargetable, true);
+  assert.equal(h.enemy(TAIL), null, 'level_act3autochess_h07_11 / _s name no 后兽: 矩兽 comes alone');
   h.step(1);
   const gun = h.allies()[0];
   assert.ok(gun);
@@ -196,12 +193,29 @@ test('矩兽 tramples on its interval, overloads below half health, and 后兽 d
 
   const h3 = fight();
   const b3 = put(h3, BEAST, [9, 10]);
-  const t3 = h3.enemy(TAIL);
+  const t3 = put(h3, TAIL, [9, 11]);
   assert.equal(t3.s.flags.untargetable, true);
   h3.b.kill(b3, null);
   assert.equal(t3.alive, true);
   assert.equal(b3.alive, false);
   assert.ok(!t3.s.flags.untargetable);
+});
+
+test('矩兽 alone: escorts walking past it are not 退场ed, and nothing reaches an operator outside its 1.6 trample while it lives', () => {
+  const far = chessRec({ id: 't_far', profession: 'SNIPER', projectile: 'none', stats: { atk: 0, maxHp: 1e7, def: 0, res: 0, blockCnt: 0 }, rangeGrid: [[0, 0]], skill: null });
+  const h = fight({
+    defs: { enemies: V.enemies, chess: { ...CHESS, t_far: far } }, units: [{ chessId: 't_far', row: 12, col: 3 }],
+    enemies: [{ key: 'enemy_1000_gopro_2', time: 1, count: 4, interval: 2, route: { motion: 'WALK', start: [9, 12], end: [9, 2], checkpoints: [] } }],
+  });
+  put(h, BEAST, [9, 10]);
+  const dust = [];
+  h.b.on('lpLoss', (c) => { if (c.reason === 'returnToDust') dust.push(c); });
+  const u = h.unit('t_far');
+  const start = u.hp;
+  h.run(25);
+  assert.equal(living(h, TAIL).length, 0);
+  assert.equal(dust.length, 0, 'no 【自化】 exits');
+  assert.equal(u.hp, start, '尚同 is a radius-1.6 area, not 全场');
 });
 
 test('寄生者 summons one 大君之赐 per nearby knock-down and does not chain off the gift', () => {

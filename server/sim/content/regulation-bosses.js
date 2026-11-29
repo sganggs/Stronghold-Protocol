@@ -10,7 +10,7 @@ import { COLS } from '../constants.js';
 import { DIR_VEC } from '../dir.js';
 import { hypot } from '../detmath.js';
 import {
-  hurt, elem, areaAllies, allTargets, remainingRoute, lpLoss, canCast, castSlot, watchDeaths,
+  hurt, elem, areaAllies, allTargets, lpLoss, canCast, castSlot, watchDeaths,
 } from './enemies/helpers.js';
 import { skill, blinkForward } from './enemies/archetypes.js';
 
@@ -615,15 +615,12 @@ function kitBeast(ab) {
   const combat = ab.sk.CombatAoe;
   return [
     {
+      // 矩兽 comes alone: level_act3autochess_h07_11 / _s name no 后兽 (enemyDbRefs, waves, branches). Spawning one here
+      // (from the handbook link only) gave the field its 【自化】: every escort it touched hit all allies (全场) + 1 LP.
       spawn(b, e) {
         e.profile.noAttack = true;
         const v = -(tv(ab, 'Huge.one_minus_status_resistance', -0.8));
         b.applyStatus(e, 'resist', { source: e, value: v > 0 ? Math.min(1, v) : 0.5 });
-        if (!b.aliveEnemies().some((o) => o !== e && o.defId === TAIL)) {
-          const route = remainingRoute(e);
-          route.start = [e.y, e.x + 1];
-          b.spawnEnemy(TAIL, partOpts(e, [e.y, e.x + 1], route));
-        }
       },
       tick(b, e, a, dt) {
         // No hp_ratio key on this record: overload once below half health [ASSUMED].

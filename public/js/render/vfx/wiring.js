@@ -1054,7 +1054,7 @@ export class FxWiring {
    */
   _bbShot(src, group, shot) {
     if (!shot || !src?.isEnemy || !src.info) return shot;
-    let rec = null;
+    let rec;
     try { rec = typeof this.opts.record === 'function' ? this.opts.record(src.info) || null : null; } catch { rec = null; }
     const bb = rec?.talents?.bb;
     const name = String(group?.node || '').split('/').pop();

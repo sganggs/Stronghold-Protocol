@@ -23,6 +23,11 @@ function acrbot(_bb, chess, def) {
   const { skills, skill } = kitSkills(chess, def, (id, rec, sbb) => {
     if (id === S1) return {
       id, kind: 'duration', duration: posDur(rec),
+      // 技能开启 with an enemy in range — the basic strategy, DEFAULT — not the data's 重装 row (TAKE_DAMAGE: "受到伤害时释放
+      // 技能"), a deliberate deviation as 瑕光 S3's (round 92, DESIGN §37.393). Sources: an official 规程 screenshot on PR
+      // #1007 (2026-11-29: every enemy melee, the 大丑 nobody could reach had cast) and the owner's playtest of 2026-11-30
+      // (in 联防 her full bar never dropped: few leaks reach her, and her swing kills them before they strike).
+      trigger: 'DEFAULT',
       mods: {
         batPct: batMod(sbb.base_attack_time, chess, descOf(rec)),
         atkPct: num(sbb.atk),

@@ -608,8 +608,8 @@
       "combat": "client",
       "boost": null,
       "setup": {"stageId":"act3autochess_m06","bossId":"boss_17","hiddenBossId":"boss_16","factions":["DOT","REFLECTION","CRITIC"]},
-      "end": {"victory":false,"roundsPassed":13,"hiddenReached":false,"hiddenCleared":false,"reason":"defeat","teamLp":0,"bossPoolLeft":1644164,"virtualMs":137200},
-      "rng": {"setup":29,"shop":990,"waves":0,"draft":82,"bots":38254,"meta":19},
+      "end": {"victory":false,"roundsPassed":13,"hiddenReached":false,"hiddenCleared":false,"reason":"defeat","teamLp":0,"bossPoolLeft":935412,"virtualMs":137200},
+      "rng": {"setup":29,"shop":990,"waves":0,"draft":82,"bots":38275,"meta":19},
       "errors": {"engine":0,"logged":0,"sim":0,"dispatcher":0},
       "rounds": [
         {
@@ -729,8 +729,8 @@
           "title": {"id":"comment_2","name":"坚实盟约","picId":"comment_icon_1_1","text":"激活的盟约层数总和最高"},
           "trophies": 3,
           "reward": 0,
-          "stats": {"activatedLayers":268,"bossDamage":305836,"dmgDealt":7019545,"gold":144,"itemsEquipped":3,"kills":197,"leaks":81,"lpLost":31,"merges":6,"perfectRounds":8,"refreshes":25},
-          "lineup": ["2_09_b@11,6","2_10_b@10,4","3_15_b@10,5[3_09_e_a+3_06_e_a]","6_12_a@10,6","4_23_b@9,4","5_diy1_b@9,5","6_20_a@9,6","4_15_a@9,7"],
+          "stats": {"activatedLayers":268,"bossDamage":1014588,"dmgDealt":8264079,"gold":144,"itemsEquipped":3,"kills":204,"leaks":81,"lpLost":31,"merges":6,"perfectRounds":8,"refreshes":25},
+          "lineup": ["2_10_b@12,6","4_15_a@12,8","6_12_a@11,5","2_09_b@10,4","3_15_b@10,5[3_09_e_a+3_06_e_a]","6_20_a@9,4","5_diy1_b@9,5","4_23_b@9,8"],
           "bonds": ["deputShip 1/44","indomShip 0/6","maniShip 1/0","skillfulShip 1/87","soloShip 1/0","steadShip 0/28","suntShip 2/0","victoriaShip 2/72","yanShip 1/65"]
         },
         "ai_2": {

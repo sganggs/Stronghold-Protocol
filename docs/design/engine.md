@@ -446,6 +446,11 @@ until the cast clip ends too. `attackTurnSkill` returns the selected ability or 
 attack range, even at full HP. The official TAKE_DAMAGE row remains rawRule for provenance. The maintainer accepted
 the author video BV1UdAHzNEVj and their recall on 2026-10-24; other guardian skills keep their class rule.
 
+“暴躁铁皮” S1 大丑的愤怒 (规程, `ver-acrbot.js`) is the same exception for a 重装 skill (§37.393): DEFAULT, with an enemy in
+her attack range, not the data's TAKE_DAMAGE row (kept as rawRule). Sources: an official 规程 screenshot on PR #1007 (every
+enemy melee, the 大丑 nobody could reach had cast) and the owner's playtest of 2026-11-30 (in 联防 her full bar never
+dropped). Other 重装 skills keep the class rule, but the six of §21.29.
+
 ### Regulation MAP09 concealment tiles
 
 The existing four-tile L on each normal/joint half and both Boss groups uses `tile_duel_grassland`, not plain floor.

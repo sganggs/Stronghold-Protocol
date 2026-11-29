@@ -110,7 +110,7 @@ describe('自制投石机 official attack (wiring.js)', () => {
   });
 
   test('the blackboard only counts for enemies and needs both keys', async () => {
-    const { w } = await setup((info) => ({ talents: { bb: { 'Attack.attack@times': 3 } } }));
+    const { w } = await setup(() => ({ talents: { bb: { 'Attack.attack@times': 3 } } }));
     const shot = { mount: null, mountGroup: null, times: 1, delta: 0, additional: [] };
     const group = { node: 'Modes/Default/Body/Attack' };
     assert.equal(w._bbShot({ isEnemy: true, info: { defId: 'e' } }, group, shot), shot, 'times without hit_interval');

@@ -952,3 +952,30 @@ test('the ten operators fight for 60s without a sim error', () => {
   }
   h.invariants();
 });
+
+test('acrbot S1 opens with an enemy in range before any hit, in a battle and in 联防 (§37.393: DEFAULT over the 重装 row)', () => {
+  // The data's 重装 row is TAKE_DAMAGE ("受到伤害时释放技能"): a full bar waited for a hit, so in 联防 — few leaks, killed
+  // before they strike — her bar never dropped (owner playtest 2026-11-30; official screenshot on PR #1007).
+  assert.equal(rec('acrbot').skills[0].trigger?.rawRule ?? 'TAKE_DAMAGE', 'TAKE_DAMAGE');
+  for (const kind of ['normal', 'unite']) {
+    const h = makeBattle({
+      kind, seed: 1, autoFinish: false, timeLimit: 40, data: new DataSource(V3), flags: { dpInit: 0, dpPerSec: 0 },
+      units: [{ uid: 1, chessId: ID.acrbot, row: 9, col: 5, skillIndex: 0, carryState: { sp: 21, hpPct: 1 } }],
+    });
+    const e = foe(h.battle, 9, 6, { hp: 1e7, atk: 0 });
+    let opened = null;
+    for (let t = 0; t < 12 && opened == null; t += 0.5) {
+      h.run(0.5);
+      if (h.unit(1).skill.active) opened = h.battle.time;
+    }
+    const u = h.unit(1);
+    assert.ok(opened != null, `${kind}: S1 opened with ${e.key ?? 'an enemy'} in range`);
+    assert.equal(u.hp, u.s.maxHp, `${kind}: no hit taken`);
+  }
+  // nobody in range: the full bar keeps (the basic strategy needs an enemy)
+  const idle = battle([op(1, ID.acrbot, 5, 0)]);
+  foe(idle.battle, 9, 9, { hp: 1e7, atk: 0 });
+  idle.battle.on('battleStart', () => idle.unit(1).skill.gainSp(9999, 'test'));
+  idle.run(6);
+  assert.equal(idle.unit(1).skill.active, false);
+});
