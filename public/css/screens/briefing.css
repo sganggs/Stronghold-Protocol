@@ -301,8 +301,11 @@
 .brief--reg .reg-chip__txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .brief--reg .reg-htools { margin-left: auto; display: inline-flex; gap: .04rem; flex: none; }
 .brief--reg .reg-htools i { width: .16rem; height: .16rem; background: rgba(255, 255, 255, .35); }
+/* the solo choice's two core groups side by side, each wide enough for its 4–5 discs in one row at the official
+   1.29rem pitch (with the official-size discs a 3.2rem track stacked them into one column and pushed 激活第 N 组
+   under the 重刷本局 bar) */
 .brief--reg .reg-panels {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 3.2rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.8rem), 1fr));
   align-items: start; gap: .12rem;
 }
 .brief--reg .reg-panels > .reg-h,
