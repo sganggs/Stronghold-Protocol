@@ -138,8 +138,16 @@ test('the owned pips and 可晋升 share the progress switch', () => {
   assert.ok(off.skill, 'the skill mark is a different group');
 });
 
-test('the 卡面标记 switches default on and only an explicit false turns one off', () => {
-  for (const key of ['shopMarkSkill', 'shopMarkStandIn', 'shopMarkProgress']) {
+test('the 卡面标记 switches default on and only an explicit false turns one off; the skill icon is opt-in', () => {
+  // 卡面技能图标展示 (shopSkillIcon): off by default, only a stored true turns it on; the old on-by-default
+  // shopMarkSkill is not read (most profiles stored it true) — the owner, 2026-11-29
+  assert.equal(DEFAULT_SETTINGS.shopSkillIcon, false);
+  assert.equal(sanitizeSettings({}).shopSkillIcon, false);
+  assert.equal(sanitizeSettings({ ...DEFAULT_SETTINGS, shopSkillIcon: true }).shopSkillIcon, true);
+  for (const junk of ['true', 1, null]) assert.equal(sanitizeSettings({ ...DEFAULT_SETTINGS, shopSkillIcon: junk }).shopSkillIcon, false, `shopSkillIcon ${JSON.stringify(junk)}`);
+  assert.equal(sanitizeSettings({ shopMarkSkill: true }).shopSkillIcon, false, 'the old key does not carry over');
+  assert.equal(Object.hasOwn(sanitizeSettings({ shopMarkSkill: true }), 'shopMarkSkill'), false, 'the old key is dropped');
+  for (const key of ['shopMarkStandIn', 'shopMarkProgress']) {
     assert.equal(DEFAULT_SETTINGS[key], true, key);
     assert.equal(sanitizeSettings({})[key], true, key);
     assert.equal(sanitizeSettings({ ...DEFAULT_SETTINGS, [key]: false })[key], false, key);
@@ -176,4 +184,18 @@ test('the overlay elements keep the draw order, classes, tooltips and the pip/ic
   assert.deepEqual(cardMarkElements(null), []);
   assert.deepEqual(cardMarkElements({ skill: null, pips: null, standIn: null, diy: null, merge: null }), [],
     'an all-off model draws nothing');
+});
+
+test('设置 → 外观: 卡面技能图标展示 is offered with every theme (it drives the DOM bar too); the other marks stay canvas-only', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../../public/js/ui/settings.js', import.meta.url), 'utf8');
+  const own = src.indexOf("{ id: 'shopSkillIcon', category: 'appearance'");
+  const gated = src.indexOf("{ id: 'shopMarks', category: 'appearance'");
+  assert.ok(own > 0 && gated > own, 'its own entry, before the canvas-only one');
+  const ownBody = src.slice(own, gated);
+  assert.doesNotMatch(ownBody, /shopCapability/, 'not behind the canvas-shop gate');
+  assert.match(ownBody, /updateSettings\(\{ shopSkillIcon: v \}\)/);
+  const gatedBody = src.slice(gated, src.indexOf("{ id: 'hotkeys'", gated));
+  assert.doesNotMatch(gatedBody, /shopSkillIcon/);
+  assert.match(gatedBody, /shopMarkStandIn/);
 });

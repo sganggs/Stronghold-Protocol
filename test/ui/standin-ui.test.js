@@ -30,6 +30,15 @@ const { installOwnershipSync, SYNC_DEBOUNCE_MS } = await import('../../public/js
 const { createStore } = await import('../../public/js/store.js');
 const G = await import('../../public/js/ui/gameLogic.js');
 const { ChessCard } = await import('../../public/js/ui/shopBar.js');
+
+// 设置 → 外观「卡面技能图标展示」 (shopSkillIcon) is off by default since 2026-11-29 (the official cards have no skill
+// icon): a test of the badge draws the card with it on, and checks that it is gone by default
+const { settingsStore } = await import('../../public/js/ui/settingsStore.js');
+const withSkillIcon = (fn) => {
+  const prev = settingsStore.get().shopSkillIcon;
+  settingsStore.set({ shopSkillIcon: true });
+  try { return fn(); } finally { settingsStore.set({ shopSkillIcon: prev }); }
+};
 const { ChessDetail, resolveDetail } = await import('../../public/js/ui/detailPanel.js');
 const { BondPopup } = await import('../../public/js/ui/bondStrip.js');
 const { ownerBoard } = await import('../../public/js/ui/watchBonds.js');
@@ -245,8 +254,9 @@ describe('match UI of a not-owned chess', () => {
 
   test('shop / reward card: the stand-in\'s portrait, name, class and skill; the chess\'s bonds and price; a small 「替补」 mark', () => {
     const slot = { kind: 'chess', id: SILVER, price: 3, basePrice: 3 };
-    const card = ChessCard({ slot, idx: 0, priv, onBuy() {}, onDetail() {} });
+    const card = withSkillIcon(() => ChessCard({ slot, idx: 0, priv, onBuy() {}, onDetail() {} }));
     const nodes = [...walk(card)];
+    assert.equal([...walk(ChessCard({ slot, idx: 0, priv, onBuy() {}, onDetail() {} }))].find((v) => v?.type && v.props?.lo), undefined, 'no skill badge by default');
     const badge = nodes.find((v) => hasClass(v, 'scard__standin'));
     assert.ok(badge, 'the mark');
     assert.deepEqual([badge.props['data-standin'], badge.props['data-for'], badge.props.children], [SHARP, SILVER, '替补']);

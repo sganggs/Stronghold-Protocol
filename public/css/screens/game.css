@@ -586,23 +586,14 @@
 .abadge--boss.is-still .abadge__scan { animation: none; top: 35%; opacity: .7; }
 @media (prefers-reduced-motion: reduce) { .abadge--boss.is-css .abadge__scan { animation: none; top: 35%; opacity: .7; } }
 
-/* 「同盟盟约速查」 flyout: a 44px toggle bar at the roster's right edge and a window of one row per seat.
+/* 「同盟盟约速查」 flyout: a window of one row per seat beside the roster, opened by a tap on a teammate's avatar (no toggle bar: the owner, 2026-11-29).
    A row is a three-column grid — bonds 1fr, on-field operators 1fr, the strategy square — so the strategy always
    shares its row and the two scrolling halves are equally wide. TeamPanel measures the roster's right edge, the
    square and the right-hand 指令 column (--fly-left / --fly-square / --fly-w), so the window runs from the widest
    row (the eye badge included) to the command column's left edge. */
-.team__fly { --fly-bar: max(.2rem, 32px, calc(44px * var(--sp-ui, 1))); --fly-ico: .52rem; position: absolute; top: 0; bottom: 0; left: var(--fly-left, 100%); z-index: 6; width: 0; pointer-events: none; }
-.team__bonds-toggle {
-  position: absolute; left: 0; top: 0; bottom: 0; width: var(--fly-bar); pointer-events: auto;
-  display: flex; align-items: center; justify-content: center; padding: 0;
-  color: var(--text-md); background: linear-gradient(90deg, rgba(8, 11, 10, .92), rgba(8, 11, 10, .62));
-  border: 1px solid var(--line-2); border-left: 0; border-radius: 0 3px 3px 0; cursor: pointer;
-  transition: background var(--t-fast), color var(--t-fast);
-}
-.team__bonds-toggle:hover, .team__bonds-toggle.is-open { color: var(--mint-400); background: rgba(13, 44, 36, .92); }
-.team__bonds-toggle .icon { width: .16rem; height: .16rem; }
+.team__fly { --fly-ico: .52rem; position: absolute; top: 0; bottom: 0; left: var(--fly-left, 100%); z-index: 6; width: 0; pointer-events: none; }
 .team__fly-window {
-  position: absolute; left: var(--fly-bar); top: 0; bottom: 0; pointer-events: auto;
+  position: absolute; left: 0; top: 0; bottom: 0; pointer-events: auto;
   width: var(--fly-w, calc(100vw - 4rem)); padding: 0 6px;
 }
 .team__fly-rows { display: flex; flex-direction: column; gap: .14rem; height: 100%; overflow: hidden; }

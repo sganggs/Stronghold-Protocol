@@ -27,12 +27,12 @@
    our bottom-left controls at five slots. The scale is a transform, so the deploy fold's scale(.7) still applies. */
 .shopbar--reg .shopbar__cluster {
   display: flex; flex-direction: column; align-items: flex-end;
-  max-width: 100%; pointer-events: none;
+  max-width: none; pointer-events: none;
   --reg-k-max: 1.3;
   transform: scale(var(--reg-k, var(--reg-k-max))); transform-origin: bottom right;
 }
 .shopbar--reg .shopbar__row {
-  width: max-content; max-width: 100%;
+  width: max-content; max-width: none;
   align-items: flex-end; justify-content: center;
   gap: .06rem; padding: 0;
   background: transparent; border: 0; box-shadow: none;
@@ -354,8 +354,7 @@
 /* The right detail card ends above the 规程 shop: its top (剩余可放置角色 included) is 4.36rem up at the full 1.3×, 2.84rem on a
    short landscape phone (gameLogic/panel.js PANEL_RIGHT_BOTTOM_SHOP_REG / _SHORT). It used to stop at the 盟约 bar's 3.78rem, so the
    armed card's raised bar covered the card's stats and the 冻结 / 刷新 buttons sat on it. */
-.gm.gm--reg .dpanel--right.is-shop { bottom: 4.44rem; }
-@media (max-height: 430px) { .gm.gm--reg .dpanel--right.is-shop { bottom: 2.92rem; } }
+.gm.gm--reg .dpanel--right.is-shop { --dp-b: 4.44rem; }
 
 /* Bond discs under the middle of the top bar. The discs stay the hit targets. */
 .gm.gm--reg .gm__bonds {
@@ -364,32 +363,13 @@
   transform: translateX(-50%);
 }
 
-/* Short landscape (844×390 → 1rem = 40px). One row of 1.55rem cards is 62px and fits;
-   wrap is the overflow safety. Touch targets stay at least --tap-min. */
-@media (max-width: 900px) {
-  .shopbar--reg .shopbar__cluster { width: 100%; --reg-k-max: 1; }
-  .shopbar--reg .shopbar__cards,
-  .shopbar--reg .shopbar__rwcards { flex-wrap: wrap; justify-content: center; }
-  /* The row spans the whole bar here, so a centred row floats the cards and the character card (its last
-     item) towards the middle of the screen: the funds then sit left of the right edge with a blank band
-     under the tools. Keep the row flush right instead, as in the scaled layout. */
-  .shopbar--reg .shopbar__row { width: 100%; flex-wrap: wrap; justify-content: flex-end; }
-}
-@media (max-height: 430px) {
-  .shopbar--reg .shopbar__cluster { --reg-k-max: 1; }
-  /* The scroll box clips: the armed card lifts .16rem and grows 8 % (game-shop.css .scard.is-armed), so its top — the
-     tier mark and the cost — was cut on short landscape phones (GitHub #963). The band above the cards keeps it inside;
-     the band lets taps through to the field (only the row's children take them). */
-  .shopbar--reg .shopbar__row {
-    max-height: 46vh; overflow-x: hidden; overflow-y: auto;
-    padding-top: .3rem; margin-top: -.3rem; pointer-events: none;
-  }
-  .shopbar--reg .shopbar__row > * { pointer-events: auto; }
-  .shopbar--reg .scard { width: 1.2rem; height: 1.45rem; }
-  /* the upgrade stage at the cards' height (1.45 / 1.9) */
-  .shopbar--reg .lvcard.lvcard--up { --up-k: .763; }
-  .shopbar--reg .funds.funds--reg { --fw: 1.4rem; --fh: 1.6rem; }
-}
+/* Phones and narrow windows keep the desktop composition (the owner, 2026-11-29: the 规程 shop on a phone was far
+   smaller than before). Round 73 capped the cluster at 1× below 900 px wide and shrank the cards to 1.2rem × 1.45rem
+   below 430 px high (60 % of the desktop proportion) with a wrapping, scrolling row; now the cluster is scaled to the
+   room right of the corner buttons like on a desktop — up to 1.3×, and below 1× (to .6) where a narrow phone is
+   short of width (shopBar.js useRegFit) — so the row never wraps and nothing scrolls or clips (GitHub #963's armed
+   card lift included). The cards keep their width: a flex row must not squeeze them. */
+.shopbar--reg .shopbar__cards > *, .shopbar--reg .shopbar__row > * { flex-shrink: 0; }
 .sp-coarse .shopbar--reg .toolbtn,
 .sp-coarse .shopbar--reg .funds__collapse,
 .sp-coarse .shopbar--reg .lvcard,

@@ -414,8 +414,10 @@ languages' templates do (en drops the verb). The hotspot's aria-label carries th
 colours: they follow the card box every frame, keep their `title` tooltips, enter the card's accessible name, and
 grow to the right so the four languages fit. Positions are the owner's PSD percentages of the visible card box
 (156 × 200 design units) converted to the overlay's own box — the card prefab's root, 157 × 207 — with
-`x' = (0.5 + x·156)/157` and `y' = y·200/207`, and 设置 → 外观 has three switches (`shopMarkSkill`, `shopMarkStandIn`,
-`shopMarkProgress` — 可晋升 and the owned-copy pips share the last — all on by default). The marks never take the two
+`x' = (0.5 + x·156)/157` and `y' = y·200/207`. 设置 → 外观 has `shopSkillIcon` (卡面技能图标展示: the skill badge, off by
+default since 2026-11-29 — the official cards have none — and shared with the DOM bar, so offered with every theme) and
+two canvas-only switches (`shopMarkStandIn`, `shopMarkProgress` — 可晋升 and the owned-copy pips share the last — on by
+default). The marks never take the two
 taps or the right-click detail away. A folded shop folds the reward control away with refresh/freeze; 设置 → 操作 → 折叠商店时保留奖励按钮
 (default off) keeps a copy of the same prefab pill on the folded tab while an offer is pending, and clicking it
 unfolds and shows the reward row.

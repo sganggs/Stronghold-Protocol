@@ -193,6 +193,14 @@ export class ImpostorAtlas {
     this.stats.drawn = drawn;
   }
 
+  /**
+   * The WebGL context was lost and restored (render/app.js, Pixi's contextChange): the pages' framebuffers are new and
+   * hold no pixels, so each page is cleared on its next render; the units redraw their slots (app.js marks them dirty).
+   */
+  contextLost() {
+    for (const page of this.pages) { page.cleared = false; page.queued = 0; }
+  }
+
   destroy() {
     for (const page of this.pages) {
       for (const box of page.boxes.children) for (const b of [...box.children]) if (b !== box.mask) box.removeChild(b);

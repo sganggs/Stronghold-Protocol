@@ -402,6 +402,8 @@ export class OfficialFx {
   renderPass(pass, renderer, selectedItems = null) {
     if (!this.active || (!this.effects.length && !this.warmQueue.length)) return;
     const gl = renderer.gl;
+    // a lost context draws nothing (a phone's screen off): its objects are dropped when Pixi restores it (contextLost)
+    if (gl && typeof gl.isContextLost === 'function' && gl.isContextLost()) return;
     if (!this.glr) {
       if (!gl || renderer.context?.webGLVersion !== 2) { this.unsupported = true; return; }
       try {
@@ -436,7 +438,12 @@ export class OfficialFx {
   /** Per-frame counters reset (draw counts are per frame). */
   frameStats() { if (this.glr) { this.glr.stats.draws = 0; this.glr.stats.tris = 0; } }
 
-  /** The GL context was lost / restored: drop GPU objects (rebuilt lazily). */
+  /**
+   * The GL context was lost / restored: drop GPU objects (rebuilt lazily). Called by render/app.js from Pixi's
+   * contextChange runner: the programs, buffers, VAOs and textures of FxGL belong to the lost context, and drawing with
+   * them after a restore bound stale vertex arrays over whatever texture Pixi had bound — sprites of the operators'
+   * atlases smeared over the field (the owner's report of 2026-11-29, after the phone's screen went off).
+   */
   contextLost() {
     this.glr = null;
     this.lib.dropImages();

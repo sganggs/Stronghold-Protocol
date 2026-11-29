@@ -177,6 +177,33 @@ export function currentBattle() {
   try { return battleSource ? battleSource() || null : null; } catch { return null; }
 }
 
+let renderSource = null;
+/**
+ * The field view on screen registers its render figures here (render/app.js), for the report's `render:` line: the
+ * board (3D / 2D), WebGL context losses of the Pixi canvas and the 3D board, the impostor atlas, the official effects'
+ * tier and the adaptive load level — what a report of garbled sprites needs (2026-11-29).
+ * @param {(() => any) | null} fn
+ */
+export function setRenderSource(fn) { renderSource = typeof fn === 'function' ? fn : null; }
+/** A destroyed field view drops its own source only (a newer view may have registered since). @param {() => any} fn */
+export function clearRenderSource(fn) { if (renderSource === fn) renderSource = null; }
+/** The render figures on screen, or null. */
+export function currentRender() {
+  try { return renderSource ? renderSource() || null : null; } catch { return null; }
+}
+
+/** The report's `render:` line from a field view's figures (render/app.js stats), or null. @param {any} r */
+export function renderLine(r) {
+  if (!r || typeof r !== 'object') return null;
+  const b3 = r.board3d || {};
+  const a = r.impostorAtlas || {};
+  const fx = r.officialFx || {};
+  return join(b3.on ? 'board 3d' : 'board 2d', Number(r.glLost) > 0 ? `gl lost ${r.glLost}` : null, Number(b3.losses) > 0 ? `3d lost ${b3.losses}` : null,
+    Number(r.impostor) > 0 ? `impostors 1/${r.impostor} (${a.pages ?? 0} pages, ${a.slots ?? 0} slots${a.full ? `, ${a.full} full` : ''})` : null,
+    fx.tier && fx.tier !== 'off' ? `official fx ${fx.tier}` : null, Number(r.lod) > 0 ? `load ${r.lod}` : null,
+    Number.isFinite(r.units) ? `${r.units} units` : null) || null;
+}
+
 /** Secrets worth replacing: non-empty strings, later pair winning when the same value is listed twice. */
 function secretMap(pairs) {
   const map = new Map();
@@ -295,7 +322,8 @@ export function contentLine(state, personal = []) {
  * `state` are whole tokens in the prose and exact string values in the JSON.
  * @param {{ state: any, env?: any, settings?: any, battle?: any, entries?: any[], dropped?: number, total?: number,
  *   now?: number, pageStart?: number, version?: string, traffic?: ReturnType<typeof trafficSummary> | null,
- *   personal?: { id: string }[] }} input personal: the player's own cosmetic plugins the page applies (contentLine)
+ *   personal?: { id: string }[], render?: any }} input personal: the player's own cosmetic plugins the page applies
+ *   (contentLine); render: the field view's figures (renderLine)
  */
 export function buildDiagnostics(input) {
   const { state = {}, env = {}, settings = null, battle = null, traffic: trafficTotals = null } = input;
@@ -327,6 +355,8 @@ export function buildDiagnostics(input) {
   if (settings) {
     lines.push(`settings: ${join(`quality ${settings.quality}`, settings.damageNumbers ? 'damage numbers' : null, settings.officialDamageNumbers ? 'official damage numbers' : null, settings.ammoEnergyCount ? 'ammo and energy counts' : null, settings.bondTimers ? 'bond timers' : null, settings.combatMetrics ? 'combat metrics' : null, settings.officialFx && settings.officialFx !== 'auto' ? `official fx ${settings.officialFx}` : null, settings.muted ? 'muted' : null, settings.prepDeployFold === false ? 'deploy fold off' : null)}`);
   }
+  const rl = renderLine(input.render ?? null);
+  if (rl) lines.push(`render: ${rl}`);
   const tl = trafficLine(trafficTotals);
   if (tl) lines.push(`traffic: ${tl}`);
   const shown = entries.slice().reverse();
@@ -386,5 +416,5 @@ export function browserEnv() {
  * @param {{ state: any, settings?: any, attachBattle?: boolean }} opts
  */
 export function diagnosticsText({ state, settings = null, attachBattle = false, personal = [] }) {
-  return buildDiagnostics({ state, settings, env: browserEnv(), battle: attachBattle ? currentBattle() : null, traffic: trafficSummary(), personal });
+  return buildDiagnostics({ state, settings, env: browserEnv(), battle: attachBattle ? currentBattle() : null, traffic: trafficSummary(), personal, render: currentRender() });
 }

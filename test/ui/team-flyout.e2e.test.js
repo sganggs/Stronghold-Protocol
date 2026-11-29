@@ -1,6 +1,6 @@
 // 「同盟盟约速查」 flyout in the mock harness (PR #922, §37.347): a teammate's bond popup steps ‹ › through THAT
 // teammate's row and keeps the flyout open, the teammates' operators arrive through g.peek (with the elite frame),
-// no g.peek is sent before the flyout was ever opened, the toggle uses defined colour tokens, and on a short viewport
+// no g.peek is sent before the flyout was ever opened, a teammate's avatar opens it (no toggle bar), and on a short viewport
 // the window stays clear of 冻结 / 刷新.
 // Unit counterparts: test/ui/team-flyout.test.js (bondPopupNav, flyOpsFor), test/match/peek.test.js (the channel).
 //
@@ -39,12 +39,10 @@ describe('同盟盟约速查 flyout (PR #922)', { skip: !ENABLED && 'set SP_E2E=
       const peeks = await page.evaluate(() => globalThis.__MOCK__.S().requests.filter(([t]) => t === 'g.peek'));
       assert.deepEqual(peeks, [['g.peek', { open: true }]], 'one open, no mount-time { open: false }');
       assert.ok(await page.$('.team__fly-row:nth-child(2) .team__fly-ops .uthumb.is-golden'), 'the teammate\'s elite operator keeps its frame');
-      // the toggle's colour has a 150 ms transition from --text-md: finish it, or a fast load reads a colour mid-way
-      const toggleColor = await page.$eval('.team__bonds-toggle', (el) => {
-        for (const a of el.getAnimations()) a.finish();
-        return getComputedStyle(el).color;
-      });
-      assert.equal(toggleColor, 'rgb(89, 244, 202)', 'the open toggle is --mint-400 (the undefined --mint-300 left it the inherited white)');
+      // no toggle bar beside the roster (the owner, 2026-11-29): the mock opened the window with a tap on a teammate's avatar
+      assert.equal(await page.$('.team__bonds-toggle'), null, 'no 同盟盟约速查 toggle beside the avatars');
+      assert.equal(await page.$eval('.team__row:not(.is-self) .team__btn', (el) => el.getAttribute('aria-expanded')), 'true',
+        'the teammate whose avatar opened the window reads as expanded');
 
       const row = 2;
       const mate = await page.$eval(`.team__row:nth-child(${row}) .team__name`, (el) => el.textContent.trim());

@@ -2,6 +2,8 @@
 // tower, status glyph (… acting / ✓ ready / ⌛ deciding / ⚔ combat / door left / ✕ dead), AI badge, "you" marker, the
 // field being watched (eye badge), and emote bubbles. In a boss round the viewer's pair is framed in green from the
 // round's start (gameLogic teamFrameIds; community report of 2026-10-06, item 51).
+// A tap on a teammate's avatar also opens 「同盟盟约速查」 beside the roster (a second tap on the same avatar closes it;
+// there is no toggle of its own — the owner, 2026-11-29, as in the official client).
 // Observing (client-side combat, `observe` prop — the official flow): tapping a teammate's avatar expands a mint
 // "前往查看" button under the row (when that teammate can be observed now; otherwise the reason is toasted through
 // onWatch); while observing, the own row shows a "返回战场" button. Without `observe` (server-run combat) a click
@@ -327,21 +329,14 @@ function BandPopup({ band, onClose }) {
   </div>`;
 }
 
-function BondsToggle({ open, onToggle }) {
-  const label = open ? t('收起同盟盟约速查') : t('展开同盟盟约速查');
-  return html`<button type="button" class=${cx('team__bonds-toggle', open && 'is-open')}
-    aria-expanded=${String(open)} aria-controls="team-bonds" title=${label} aria-label=${label}
-    onKeyDown=${(e) => { if (e.key === ' ') e.stopPropagation(); }}
-    onClick=${onToggle}><${Icon} name=${open ? 'chevronLeft' : 'chevronRight'} /></button>`;
-}
-
 /**
- * 「同盟盟约速查」: the toggle bar and the window. A row is a three-column grid — bonds 1fr, on-field operators 1fr,
+ * 「同盟盟约速查」: the window, opened by a tap on a teammate's avatar (the official flow has no toggle of its own; the
+ * owner, 2026-11-29). A row is a three-column grid — bonds 1fr, on-field operators 1fr,
  * the strategy square — so both halves take the same width and the strategy always shares its row. Rows mirror the
  * roster heights (`rowH`, measured by TeamPanel), so expanding a 「前往查看」 row does not shift the rest. Every cell
  * pans sideways on its own (mouse drag or native touch pan); each close/reopen starts at the leftmost bond again.
  */
-function BondsFlyout({ players, myId, open, onToggle, onBond = null, flyOps = null, seatBonds = null, onOp = null, rowH = null, layersDisabled = false }) {
+function BondsFlyout({ players, myId, open, onBond = null, flyOps = null, seatBonds = null, onOp = null, rowH = null, layersDisabled = false }) {
   const rows = useRef(null);
   const drag = useRef(null);
   const dragged = useRef(false);
@@ -420,7 +415,6 @@ function BondsFlyout({ players, myId, open, onToggle, onBond = null, flyOps = nu
     </div>`;
   };
   return html`<div class=${cx('team__fly', open && 'is-open')}>
-    <${BondsToggle} open=${open} onToggle=${onToggle} />
     ${open ? html`<div class="team__fly-window" id="team-bonds" role="region" aria-label=${t('同盟盟约速查')}>
       <div class="team__fly-rows" ref=${rows} onPointerDown=${down} onPointerMove=${move}
         onPointerUp=${up} onPointerCancel=${up} onClickCapture=${clickCapture}>${players.map(row)}</div>
@@ -456,6 +450,8 @@ export function TeamPanel({ pub, myId, watching, bubbles, onWatch, compact = fal
   const aside = useRef(null);
   // the playerId whose avatar just called onWatch, so the other click of a double-click does not open the view again
   const askedAt = useRef(/** @type {{ id: string|null, at: number }} */ ({ id: null, at: 0 }));
+  // the teammate whose avatar opened 同盟盟约速查 and when (toggleFly below; a hook, so it sits above the early return)
+  const flyBy = useRef(/** @type {{ id: string|null, at: number }} */ ({ id: null, at: 0 }));
   const phaseKey = `${pub?.phase}:${pub?.round}`;
   useEffect(() => { setOpenPid(null); }, [phaseKey, watching, observe?.observing]);
   // 同盟盟约速查（g.peek）：浮窗展开 / 收起时告知服务端，由它回各座位的干员名单。挂载时（以及从未展开过时）
@@ -497,8 +493,7 @@ export function TeamPanel({ pub, myId, watching, bubbles, onWatch, compact = fal
       }
       return Math.round(widest);
     };
-    // closed: the bar sits at the roster's right edge (CSS `left: 100%`), which follows the 正在查看 eye badge by
-    // itself; the measured px anchor is only written while the window is open
+    // the measured px anchor is only written while the window is open
     if (!bondsOpen) {
       el.style.removeProperty('--fly-left');
       return undefined;
@@ -509,7 +504,6 @@ export function TeamPanel({ pub, myId, watching, bubbles, onWatch, compact = fal
     // operators) split what is left.
     const layout = (heights) => {
       const box = el.getBoundingClientRect();
-      const bar = el.querySelector('.team__bonds-toggle')?.getBoundingClientRect().width || 44;
       const vw = globalThis.innerWidth || document.documentElement.clientWidth || 1920;
       const square = heights.length ? Math.round(Math.min(...heights)) : 64;
       const left = anchor();
@@ -519,11 +513,11 @@ export function TeamPanel({ pub, myId, watching, bubbles, onWatch, compact = fal
       const reserve = fxRect && fxRect.width > 0 ? Math.round(vw - fxRect.left) + 8 : 18;
       el.style.setProperty('--fly-left', `${left}px`);
       el.style.setProperty('--fly-square', `${square}px`);
-      // the strategy square is a column of the window's row, so only the bar and the reserved gutter come off the width
-      let width = Math.round(vw - box.left - left - bar - reserve);
+      // the strategy square is a column of the window's row, so only the reserved gutter comes off the width
+      let width = Math.round(vw - box.left - left - reserve);
       // a short viewport (640×360) lifts the shop's 剩余可放置角色 / 冻结 / 刷新 into the roster's height: the window ends
       // left of them, so a tap there still reaches the button (and closes the flyout) instead of landing in `.team`
-      const start = box.left + left + bar;
+      const start = box.left + left;
       for (const tool of document.querySelectorAll('.shopbar__tools .toolbtn, .shopbar__tools .shopbar__remain')) {
         const r = tool.getBoundingClientRect();
         if (r.width > 0 && r.top < box.bottom && r.bottom > box.top && r.right > start) width = Math.min(width, Math.round(r.left - start - 8));
@@ -575,7 +569,18 @@ export function TeamPanel({ pub, myId, watching, bubbles, onWatch, compact = fal
   const frameArt = team.size ? localAsset('ui/battle', 'bg_team_border') : null;
   const askedRecently = (p) => askedAt.current.id === p?.playerId && Date.now() - askedAt.current.at < AVATAR_CLICK_GAP_MS;
   const noteAsked = (p) => { askedAt.current = { id: p.playerId, at: Date.now() }; };
+  // 同盟盟约速查 follows the teammate avatars (the owner, 2026-11-29: no toggle beside the avatar): a tap on a teammate
+  // opens it, a second tap on the same teammate closes it, a tap on another teammate keeps it open. The second click
+  // of a double-click (PREP: opens that field, GitHub #131) does not close it again.
+  const toggleFly = (p) => {
+    const now = Date.now();
+    const same = bondsOpen && flyBy.current.id === p.playerId;
+    if (same && now - flyBy.current.at < AVATAR_CLICK_GAP_MS) return;
+    flyBy.current = { id: same ? null : p.playerId, at: now };
+    setBondsOpen(!same);
+  };
   const click = (p, self) => {
+    if (!self) toggleFly(p);
     if (!observe) {
       // your own row still goes home; a teammate already on screen (or just opened by this double-click) does not
       if (self || teammateClickWatches({ watching, player: p, askedRecently: askedRecently(p) })) {
@@ -597,6 +602,7 @@ export function TeamPanel({ pub, myId, watching, bubbles, onWatch, compact = fal
     if (!prepDblClickWatches({ phase: pub?.phase, self, observe, watching, player: p, askedRecently: askedRecently(p) })) return;
     e.preventDefault();
     setOpenPid(null);
+    setBondsOpen(false);
     noteAsked(p);
     onWatch(p);
   };
@@ -617,7 +623,8 @@ export function TeamPanel({ pub, myId, watching, bubbles, onWatch, compact = fal
       const damageLevel = p.alive === false ? 0 : Math.trunc(Number(p.bossDamageLevel) || 0);
       const tip = [inTeam && !self ? `${title} · ${t('与你在同一战场')}` : title, ...avatarBadgeTips(p)].join('\n');
       return html`<div key=${p.playerId} data-pid=${p.playerId} class=${cx('team__row', self && 'is-self', inTeam && 'is-team', watched && 'is-watched', p.alive === false && 'is-dead', open && 'is-open')}>
-        <button type="button" class="team__btn" onClick=${() => click(p, self)} onDblClick=${(e) => dblClick(e, p, self)} title=${tip} aria-expanded=${observe && !self ? String(open) : undefined}>
+        <button type="button" class="team__btn" onClick=${() => click(p, self)} onDblClick=${(e) => dblClick(e, p, self)} title=${tip} aria-expanded=${!self ? String(bondsOpen && flyBy.current.id === p.playerId) : undefined}
+          aria-controls=${!self && bondsOpen ? 'team-bonds' : undefined}>
           <${PlayerAvatar} player=${p} self=${self} />
           ${damageLevel > 0 ? html`<${BossDamageBadge} pack=${badges?.pack || null} level=${damageLevel} still=${!!badges?.still} />` : null}
           ${inTeam ? html`<span class=${cx('team__frame', !frameArt && 'team__frame--plain')} style=${frameArt ? `--frame:url("${frameArt}")` : undefined} aria-hidden="true"></span>` : null}
@@ -651,7 +658,7 @@ export function TeamPanel({ pub, myId, watching, bubbles, onWatch, compact = fal
         ${bubble ? html`<${EmoteBubble} key=${bubble.seq} id=${bubble.id} class="team__bubble" />` : null}
       </div>`;
     })}
-    <${BondsFlyout} players=${players} myId=${myId} open=${bondsOpen} onToggle=${() => setBondsOpen((o) => !o)}
+    <${BondsFlyout} players=${players} myId=${myId} open=${bondsOpen}
       onBond=${onBond} flyOps=${flyOps} seatBonds=${seatBonds} onOp=${onOp} rowH=${rowH} layersDisabled=${layersDisabled} />
   </aside>`;
 }

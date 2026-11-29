@@ -9,28 +9,23 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (p) => readFileSync(path.join(ROOT, p), 'utf8');
 
-test('规程 shop on a short landscape screen: the scroll box leaves room for the armed card lift, the band passes taps (#963)', () => {
+test('规程 shop on a short landscape screen: one unclipped row at the desktop proportion, so the armed card lift is never cut (#963, 2026-11-29)', () => {
   const reg = read('public/css/screens/game-reghud.css');
-  const shop = read('public/css/screens/game-shop.css');
-  // the block that styles the shop row (an earlier one-line block of the same query moves the detail card)
-  const at = reg.indexOf('@media (max-height: 430px) {\n');
-  assert.ok(at >= 0, 'the short-landscape block exists');
-  const block = reg.slice(at, reg.indexOf('\n}\n', at));
-  const row = block.match(/\.shopbar--reg \.shopbar__row \{([^}]*)\}/)?.[1] ?? '';
-  assert.match(row, /overflow-y:\s*auto/, 'the row still scrolls (it clips)');
-  const pad = Number(row.match(/padding-top:\s*([\d.]+)rem/)?.[1] ?? 0);
-  const pull = Number(row.match(/margin-top:\s*-([\d.]+)rem/)?.[1] ?? 0);
-  assert.equal(pull, pad, 'the band reaches up without moving the cards');
-  const armed = shop.match(/\.scard\.is-armed \{([^}]*)\}/)?.[1] ?? '';
-  const lift = Number(armed.match(/translateY\(-([\d.]+)rem\)/)?.[1]);
-  const scale = Number(armed.match(/scale\(([\d.]+)\)/)?.[1]);
-  const cardH = Number(block.match(/\.shopbar--reg \.scard \{[^}]*height:\s*([\d.]+)rem/)?.[1]);
-  assert.ok(lift > 0 && scale > 1 && cardH > 0, 'read the lift, the scale and the card height');
-  // the lift, half the growth of the card, and its 2 px gold outline (about .05rem on a phone)
-  const need = lift + ((scale - 1) / 2) * cardH + 0.05;
-  assert.ok(pad >= need, `padding-top ${pad}rem ≥ ${need.toFixed(3)}rem`);
-  assert.match(row, /pointer-events:\s*none/, 'the transparent band does not take taps meant for the field');
-  assert.match(block, /\.shopbar--reg \.shopbar__row > \* \{\s*pointer-events:\s*auto;\s*\}/, 'the cards still take taps');
+  const bar = read('public/js/ui/shopBar.js');
+  const panel = read('public/js/ui/gameLogic/panel.js');
+  // #963: the short-screen scroll box clipped the armed card's lift. Since 2026-11-29 (the owner: the phone's 规程 shop
+  // was far smaller than before) there is no short-screen block at all: no scroll box, no 1.2rem cards, no 1× cap
+  assert.doesNotMatch(reg, /@media \(max-height: 430px\)/, 'no short-landscape block for the 规程 shop');
+  assert.doesNotMatch(reg, /@media \(max-width: 900px\)/, 'no narrow-screen cap or wrap');
+  assert.doesNotMatch(reg, /\.shopbar--reg \.shopbar__row \{[^}]*overflow-y:\s*auto/, 'the row never scrolls (so it never clips)');
+  assert.doesNotMatch(reg, /\.shopbar--reg \.scard \{\s*width:\s*1\.2rem/, 'the cards keep 1.55rem × 1.87rem');
+  assert.match(reg, /\.shopbar--reg \.shopbar__cards > \*, \.shopbar--reg \.shopbar__row > \* \{ flex-shrink: 0; \}/, 'a flex row does not squeeze the cards');
+  // the cluster's scale fits the room on every screen: up to --reg-k-max, below 1× on a narrow phone, never above a
+  // share of the height
+  assert.match(bar, /const REG_K_MIN = 0\.6;/);
+  assert.match(bar, /Math\.max\(REG_K_MIN, Math\.min\(kMax, avail \/ w, kH\)\)/);
+  assert.doesNotMatch(bar, /kMax <= 1/, 'no early return that left a narrow screen unscaled');
+  assert.doesNotMatch(panel, /_SHORT/, 'the detail card above the shop uses one inset');
 });
 
 /** The comma-separated layers of a CSS value, commas inside parentheses kept. */

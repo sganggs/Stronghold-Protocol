@@ -161,6 +161,7 @@ import { ImpostorAtlas } from './impostor.js';
 import { stepClipBounds } from './spine.js';
 import { loadThree, loadBoardPack, loadScenePack, webgl2Available, boardArtListed } from './board3d/load.js';
 import { BoardScene } from './board3d/scene.js';
+import { setRenderSource, clearRenderSource } from '../diag.js';
 import { layoutPen, penSignature, parsePenRect } from './pen.js';
 import { arenaField, arenaViewOf } from './arenaView.js';
 import { IDENTITY, bossPrepField, tilesToDisp, leaderStand } from './prepfield.js';
@@ -460,6 +461,34 @@ export async function createFieldView(host, options = {}) {
   const impostors = new ImpostorAtlas(app.renderer);
   setupCleanup.push(() => impostors.destroy());
   ctx.impostors = impostors;
+  // The Pixi canvas's WebGL context was lost and restored (a phone's screen going off, a GPU process restart — the
+  // owner's report of 2026-11-29: garbled sprites over the field after waking the phone). Pixi rebuilds its own objects
+  // (contextChange); the official effects draw into this context with objects of their own (render/vfx/gl.js) that
+  // belong to the lost one: they are dropped and rebuilt lazily. The impostor pages and the units' private render
+  // targets lost their pixels: the pages are cleared and every impostor is redrawn.
+  const onContextChange = {
+    contextChange() {
+      if (destroyed) return;
+      ofx.contextLost();
+      terrainOfx.contextLost();
+      impostors.contextLost();
+      for (const v of views.values()) if (v.imp) v.imp.dirty = true;
+      for (const v of penViews.values()) if (v.imp) v.imp.dirty = true;
+    },
+  };
+  try {
+    app.renderer.runners.contextChange.add(onContextChange);
+    setupCleanup.push(() => { try { app.renderer.runners.contextChange.remove(onContextChange); } catch { /* renderer gone */ } });
+  } catch { /* a renderer without runners: nothing to rebuild */ }
+  // losses of the Pixi canvas's context, for the diagnostics report (diag.js render line)
+  let glLost = 0;
+  /** @type {(() => any) | null} the diag.js render source of this view (set once it is ready) */
+  let renderSource = null;
+  const onGlLost = () => { glLost++; };
+  try {
+    app.view.addEventListener?.('webglcontextlost', onGlLost);
+    setupCleanup.push(() => { try { app.view.removeEventListener?.('webglcontextlost', onGlLost); } catch { /* ignore */ } });
+  } catch { /* no canvas events */ }
   tiles.setView(bandFor('prep'), camRect(), fieldRows('prep'));
   // the real board art of the local client (optional): wait briefly so the first frame already uses it; a late
   // arrival swaps the atlas in place
@@ -2334,6 +2363,7 @@ export async function createFieldView(host, options = {}) {
     destroy() {
       if (destroyed) return;
       destroyed = true;
+      if (renderSource) { clearRenderSource(renderSource); renderSource = null; }
       try { ro?.disconnect(); } catch { /* ignore */ }
       try { offAssets?.(); } catch { /* ignore */ }
       globalThis.document?.removeEventListener?.('visibilitychange', onVisible);
@@ -2365,7 +2395,7 @@ export async function createFieldView(host, options = {}) {
     },
     stats() {
       return {
-        fps: Math.round(fps * 10) / 10, frameMs: Math.round(frameMs * 100) / 100, cpuMs: Math.round(cpuMs * 100) / 100, renderMs: Math.round(renderMs * 100) / 100, mode, units: views.size, impostor: impInterval, impostorAtlas: { ...impostors.stats }, boardArt: !!tiles.atlas.art,
+        fps: Math.round(fps * 10) / 10, frameMs: Math.round(frameMs * 100) / 100, cpuMs: Math.round(cpuMs * 100) / 100, renderMs: Math.round(renderMs * 100) / 100, mode, units: views.size, glLost, impostor: impInterval, impostorAtlas: { ...impostors.stats }, boardArt: !!tiles.atlas.art,
         board3d: board3d ? { on: true, ...board3d.stats(), losses: recover.count } : { on: false, error: board3dError, recovering: !!recover.timer, losses: recover.count },
         pen: penViews.size, penHidden, prepField: prepXf.kind === 'bossPrep' ? prepXf.side : null, lod: loadLevel, culled: culledCount,
         ...fx.counts, officialFx: ofx.stats(), terrainFx: terrainOfx.stats(), spine: assets.spine?.stats ? assets.spine.stats() : null, renderT: interp.renderT, rate: interp.rate,
@@ -2390,6 +2420,9 @@ export async function createFieldView(host, options = {}) {
   await withTimeout(artPromise, 2500, signal);
   if (want3d) await withTimeout(boardReady, 6000, signal);
   signal?.throwIfAborted();
+  // the diagnostics report's render line (diag.js renderLine): this view's figures while it is on screen
+  renderSource = () => view.stats();
+  setRenderSource(renderSource);
   return view;
   } catch (err) {
     if (view) view.destroy();

@@ -822,7 +822,7 @@ function applyUiVariants() {
     tryPen();
   }
   if (VARIANTS.has('bond')) clickSel('.bslot .bond', 500);
-  if (VARIANTS.has('flyout')) clickSel('.team__bonds-toggle', 500);
+  if (VARIANTS.has('flyout')) clickSel('.team__row:not(.is-self) .team__btn', 500);
   if (VARIANTS.has('emote')) {
     clickSel('.ewheel__btn', 400);
     setTimeout(() => {

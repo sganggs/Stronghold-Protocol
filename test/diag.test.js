@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import {
   recordError, errorLog, errorCount, clearErrorLog, messageOf, stackOf, stripHosts, redact, redactValues, secretsOf, buildDiagnostics,
   setBattleSource, currentBattle, contentLine, LOG_MAX, STACK_LINES, recordResourceEntry, trafficSummary, trafficLine, clearTraffic, installTrafficMeter,
+  renderLine, setRenderSource, clearRenderSource, currentRender,
 } from '../public/js/diag.js';
 import { APP_VERSION } from '../shared/constants.js';
 
@@ -264,5 +265,29 @@ describe('the page\'s traffic (host bandwidth layer 0)', () => {
     assert.deepEqual(trafficSummary().code, { requests: 2, bytes: 147000, cached: 0 });
     assert.equal(installTrafficMeter(win), true, 'already installed');
     assert.equal(trafficSummary().code.requests, 2, 'not twice');
+  });
+});
+
+describe('the render line (2026-11-29: garbled sprites after the phone woke up)', () => {
+  test('board, context losses, impostors, effects tier, load level and units; quiet figures are left out', () => {
+    assert.equal(renderLine({ board3d: { on: true, losses: 0 }, glLost: 0, impostor: 0, impostorAtlas: { pages: 0, slots: 0, full: 0 }, officialFx: { tier: 'off' }, lod: 0, units: 12 }),
+      'board 3d | 12 units');
+    assert.equal(renderLine({ board3d: { on: false, losses: 2 }, glLost: 1, impostor: 3, impostorAtlas: { pages: 2, slots: 31, full: 4 }, officialFx: { tier: 'lite' }, lod: 2, units: 27 }),
+      'board 2d | gl lost 1 | 3d lost 2 | impostors 1/3 (2 pages, 31 slots, 4 full) | official fx lite | load 2 | 27 units');
+    assert.equal(renderLine(null), null);
+  });
+  test('the report carries it only when a field view is on screen; a destroyed view drops only its own source', () => {
+    const fig = { board3d: { on: true }, glLost: 1, units: 5 };
+    const text = buildDiagnostics({ state: {}, env: {}, render: fig, entries: [], total: 0, dropped: 0 });
+    assert.ok(text.split('\n').includes('render: board 3d | gl lost 1 | 5 units'));
+    assert.ok(!buildDiagnostics({ state: {}, env: {}, entries: [], total: 0, dropped: 0 }).includes('render:'));
+    const mine = () => fig, newer = () => ({ board3d: { on: false }, units: 1 });
+    setRenderSource(mine);
+    assert.equal(currentRender(), fig);
+    setRenderSource(newer);
+    clearRenderSource(mine);
+    assert.equal(currentRender()?.units, 1, 'the newer view keeps its source');
+    clearRenderSource(newer);
+    assert.equal(currentRender(), null);
   });
 });

@@ -53,7 +53,10 @@
 /* ---- detail panel ---- */
 .dpanel {
   --bk-c: var(--mint-500);
-  position: absolute; left: 2.3rem; top: 2.1rem; bottom: 1.02rem; width: 4.9rem; max-height: 8.4rem; z-index: 9;
+  /* --dp-b: the bottom inset of the slot (the right slot above an open shop, the phone's left slot above the corner
+     buttons: devices.css); the landscape-phone rule below sizes the scaled card from it */
+  --dp-b: 1.02rem;
+  position: absolute; left: 2.3rem; top: 2.1rem; bottom: var(--dp-b); width: 4.9rem; max-height: 8.4rem; z-index: 9;
   display: flex; flex-direction: column;
   background: rgba(11, 15, 13, .97); border: 1px solid var(--line-2); box-shadow: 0 .14rem .4rem rgba(0, 0, 0, .65);
   animation: panel-in var(--t-slow) var(--ease-out);
@@ -61,9 +64,37 @@
 @keyframes panel-in { from { opacity: 0; transform: translateX(-.3rem); } }
 /* docked right (the selected unit's underframe is on the left: gameLogic panelSide / panelSlots — keep the insets in
    sync with PANEL_RIGHT_GAP / PANEL_RIGHT_BOTTOM(_SHOP)); above the shop bar while it is open */
-.dpanel--right { left: auto; right: .9rem; bottom: 1.02rem; animation-name: panel-in-r; }
-.dpanel--right.is-shop { bottom: 3.78rem; }
+.dpanel--right { left: auto; right: .9rem; --dp-b: 1.02rem; animation-name: panel-in-r; }
+.dpanel--right.is-shop { --dp-b: 3.78rem; }
 @keyframes panel-in-r { from { opacity: 0; transform: translateX(.3rem); } }
+/* The detail card on a landscape phone (the owner, 2026-11-29: proportions off across the match UI): at the phone's 40 px
+   root the px floors below made the stats twice the size of the text around them, in two columns (a ≤ 430 px rule), with
+   the skill and the talent pushed out of view. Here the card keeps the desktop composition — the design's rem sizes,
+   four stat columns — drawn 1.3× from its docking corner (a transform: taps map); its layout height is the slot's
+   height divided by the factor, so the drawn card ends on the slot's bottom (--dp-b) as before, and the content scrolls
+   in .dpanel__scroll. The drawn width is 4.9rem × 1.3 — gameLogic/panel.js panelSlots widens the slots the same way
+   (PHONE_PANEL_K), so the card still moves aside for the selected unit. */
+@keyframes panel-in-phone { from { opacity: 0; transform: translateX(-.3rem) scale(1.3); } }
+@keyframes panel-in-r-phone { from { opacity: 0; transform: translateX(.3rem) scale(1.3); } }
+@media (max-height: 600px) and (pointer: coarse), (max-height: 600px) and (any-pointer: coarse) {
+  .dpanel {
+    transform: scale(1.3); transform-origin: 0 0;
+    bottom: auto; height: calc((100% - 2.1rem - var(--dp-b)) / 1.3); max-height: calc(8.4rem / 1.3);
+    animation-name: panel-in-phone;
+  }
+  .dpanel--right { transform-origin: 100% 0; animation-name: panel-in-r-phone; }
+  .dpanel .dstats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .dpanel .dhead__name { font-size: calc(.32 * var(--t)); }
+  .dpanel .dstat__k { font-size: calc(.13 * var(--t)); }
+  .dpanel .dstat__v { font-size: calc(.17 * var(--t)); }
+  .dpanel .dsec__title { font-size: calc(.18 * var(--t)); }
+  .dpanel .dtext { font-size: calc(.15 * var(--t)); }
+  .dpanel .sw-sec__head { height: .62rem; }
+  .dpanel .sw-sec__name { font-size: calc(.25 * var(--t)); }
+  /* the bond popup opened next to the card clears the wider drawn card (gameLogic/panel.js bondPopupPlace `k`) */
+  .bpop.bpop--beside { left: calc(7.32rem + 4.9rem * .3); }
+  .bpop.bpop--besideR { right: calc(5.92rem + 4.9rem * .3); }
+}
 .dpanel__close { position: absolute; right: .08rem; top: .08rem; z-index: 2; width: .38rem; height: .38rem; display: grid; place-items: center; background: rgba(0, 0, 0, .5); border: 1px solid var(--line-2); color: var(--text-lo); }
 .dpanel__close:hover { color: #fff; border-color: var(--line-3); }
 .dpanel__close .icon { width: .2rem; height: .2rem; }
@@ -239,6 +270,38 @@
 .edrawer__close { width: .34rem; height: .34rem; margin-bottom: .06rem; display: grid; place-items: center; background: none; border: 1px solid var(--line-2); color: var(--text-lo); }
 .edrawer__close .icon { width: .18rem; height: .18rem; }
 .edrawer__body { overflow: auto; padding: .14rem .18rem .18rem; display: flex; flex-direction: column; gap: .12rem; }
+/* 本局信息 / 敌方情报 on a landscape phone (the owner, 2026-11-29: its text, the banned-member counts and the banned
+   operators' tier marks were out of proportion). At the phone's 40 px root the px floors below (readable text, the tier
+   marks' 15–16 px) made those parts up to twice their neighbours — a tier mark covered most of its .54rem portrait — and
+   the room left for the shop cut the drawer to ~236 px. Here the drawer keeps the desktop composition: inside it every
+   size is the design's rem value again, and the whole drawer is drawn 1.4× (a transform, so taps and scrolling map),
+   its layout box divided by the same factor so the drawn box ends .15rem above the screen's bottom. */
+@keyframes drawer-in-phone { from { opacity: 0; transform: translate(-50%, -.2rem) scale(1.4); } }
+@media (max-height: 600px) and (pointer: coarse), (max-height: 600px) and (any-pointer: coarse) {
+  .edrawer {
+    transform: translateX(-50%) scale(1.4); transform-origin: 50% 0;
+    max-height: calc((100% - 1.23rem) / 1.4); width: min(7.4rem, calc((100% - .4rem) / 1.4));
+    animation-name: drawer-in-phone;
+  }
+  .edrawer .uthumb .uthumb__tier { --tier-h: .26rem; }
+  .edrawer .uthumb--sm .uthumb__tier { --tier-h: .24rem; }
+  .edrawer .uthumb--xs .uthumb__tier { --tier-h: .18rem; }
+  html[data-sp-slot~="chess_level_icon_1"] .edrawer .uthumb .uthumb__tier { --tier-h: .3rem; }
+  html[data-sp-slot~="chess_level_icon_1"] .edrawer .uthumb--xs .uthumb__tier { --tier-h: .22rem; }
+  html[data-sp-theme="ac_s_closur"][data-sp-slot~="chess_level_icon_1"] .edrawer .uthumb .uthumb__tier { --tier-h: .42rem; }
+  html[data-sp-theme="ac_s_closur"][data-sp-slot~="chess_level_icon_1"] .edrawer .uthumb--xs .uthumb__tier { --tier-h: .3rem; }
+  html[data-sp-theme="ac_n_iron"][data-sp-slot~="chess_level_icon_1"] .edrawer .uthumb .uthumb__tier { --tier-h: .2rem; }
+  .edrawer .iband__desc { font-size: calc(.15 * var(--t)); }
+  .edrawer .ihead { font-size: calc(.18 * var(--t)); }
+  .edrawer .ihead small { font-size: calc(.14 * var(--t)); }
+  .edrawer .ibond { min-height: .32rem; font-size: calc(.16 * var(--t)); }
+  .edrawer .ibond__ban { font-size: calc(.12 * var(--t)); }
+  .edrawer .ibond--disc { width: 1.05rem; min-height: .44rem; }
+  .edrawer .ibond--disc .bglyph { width: .62rem; height: .62rem; }
+  .edrawer .sw-sec__name { font-size: calc(.25 * var(--t)); }
+  .edrawer .edrawer__sum { font-size: calc(.16 * var(--t)); }
+  .edrawer .erow__name { font-size: calc(.18 * var(--t)); }
+}
 .edrawer__sum { display: flex; align-items: center; justify-content: space-between; gap: .12rem; flex-wrap: wrap; font-size: max(calc(.16 * var(--t)), 12px); color: var(--text-md); }
 .edrawer__sum b { font-size: calc(.19 * var(--t)); }
 .edrawer__empty { display: flex; align-items: center; gap: .08rem; justify-content: center; padding: .3rem; color: var(--text-dim); font-size: max(calc(.16 * var(--t)), 12px); }

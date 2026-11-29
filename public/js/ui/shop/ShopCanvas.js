@@ -359,16 +359,17 @@ export function pauseSpine(host, still) {
  * }} props
  */
 /**
- * The 卡面标记 switches (设置 → 外观) in the shape `filterCardMarks` reads: each group is on unless the player
- * switched it off, and 可晋升 / the owned pips both follow `progress`. Pure, so the settings → filter wiring is
+ * The 卡面标记 switches (设置 → 外观) in the shape `filterCardMarks` reads: the skill badge only when the player turned
+ * 卡面技能图标展示 on (shopSkillIcon, default off), the other groups unless switched off; 可晋升 / the owned pips both
+ * follow `progress`. Pure, so the settings → filter wiring is
  * testable without a mount.
- * @param {{ shopMarkSkill?: boolean, shopMarkStandIn?: boolean, shopMarkProgress?: boolean }|null|undefined} settings
+ * @param {{ shopSkillIcon?: boolean, shopMarkStandIn?: boolean, shopMarkProgress?: boolean }|null|undefined} settings
  * @returns {{ skill: boolean, standIn: boolean, progress: boolean }}
  */
 export function cardMarkSwitches(settings) {
   const s = settings || {};
   return {
-    skill: s.shopMarkSkill,
+    skill: s.shopSkillIcon === true,
     standIn: s.shopMarkStandIn,
     progress: s.shopMarkProgress,
   };
@@ -489,7 +490,7 @@ export function ShopCanvas(props) {
   // A 卡面标记 / 折叠奖励 switch changes only the overlay or the folded pill: repaint, no remount.
   useEffect(() => {
     pushView();
-  }, [settings.shopMarkSkill, settings.shopMarkStandIn, settings.shopMarkProgress, settings.shopFoldRewardHint]);
+  }, [settings.shopSkillIcon, settings.shopMarkStandIn, settings.shopMarkProgress, settings.shopFoldRewardHint]);
 
   // The host captures its renderer options at construction (createShopHost), so a motion-setting change
   // re-mounts it instead of mutating the live scene: the preloaded runtime is cached, only the scene/spine is
