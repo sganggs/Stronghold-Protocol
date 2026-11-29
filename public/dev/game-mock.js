@@ -822,7 +822,10 @@ function applyUiVariants() {
     tryPen();
   }
   if (VARIANTS.has('bond')) clickSel('.bslot .bond', 500);
-  if (VARIANTS.has('flyout')) clickSel('.team__row:not(.is-self) .team__btn', 500);
+  // 同盟盟约速查 opens on a teammate's avatar (no toggle bar since 2026-11-29). The mock runs the server-combat flow, where
+  // that tap also watches the teammate's field (teamPanel.js): the own avatar then brings the own field (and the shop)
+  // back, the flyout staying open
+  if (VARIANTS.has('flyout')) { clickSel('.team__row:not(.is-self) .team__btn', 500); clickSel('.team__row.is-self .team__btn', 900); }
   if (VARIANTS.has('emote')) {
     clickSel('.ewheel__btn', 400);
     setTimeout(() => {
