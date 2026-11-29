@@ -147,6 +147,7 @@ import { BandDraftScreen } from './bandDraft.js';
 import { DiyCheckScreen } from './diyCheck.js';
 import { ResultScreen } from './settle.js';
 import { ProtocolBoot, preloadBootArt, bootArtReady, BOOT_LEAVE_MS } from '../ui/protocolBoot.js';
+import { RegulationBoot, regBootFamily, BOOT_LOADING_MS } from '../ui/regulationBoot.js';
 import { net } from '../net.js';
 import { store, useStore, shallowEqual, serverNow, isSpectating } from '../store.js';
 import { battleRunner } from '../battle/runner.js';
@@ -271,6 +272,7 @@ function MatchScreen() {
   const conn = useStore((s) => s.connection, shallowEqual);
   const emotes = useStore((s) => s.emotes);
   const roomSolo = useStore((s) => s.room?.mode === 'solo');
+  const roomSeats = useStore((s) => s.room?.seats ?? null);
   const spectator = useStore((s) => isSpectating(s.room, s.me.playerId));
   const playerSettings = useSettings();
   const metricsSetting = playerSettings.combatMetrics === true;
@@ -1062,14 +1064,22 @@ function MatchScreen() {
   // 回合开始's 2 s
   const bootDone = !!boot && phase !== PHASE.BATTLE_CHECK;
   const [bootLeaving, setBootLeaving] = useState(false);
+  // 规程: the official loading screen (OPERATION / the mode code / its name) between 协议启动！ and the board, BOOT_LOADING_MS
+  // (ui/regulationBoot.js) — the round plate and the HUD entry wait for the fade, as they wait for 协议启动！ itself
+  const regBoot = regBootFamily(data.get('config'));
+  const [bootLoading, setBootLoading] = useState(false);
   useEffect(() => {
     if (!bootDone) return undefined;
     let out = 0;
-    const id = setTimeout(() => {
+    let load = 0;
+    const leave = () => {
       setBootLeaving(true);
-      out = setTimeout(() => { setBoot(null); setBootLeaving(false); }, BOOT_LEAVE_MS);
+      out = setTimeout(() => { setBoot(null); setBootLeaving(false); setBootLoading(false); }, BOOT_LEAVE_MS);
+    };
+    const id = setTimeout(() => {
+      if (regBoot) { setBootLoading(true); load = setTimeout(leave, BOOT_LOADING_MS); } else leave();
     }, Math.max(0, (boot.at || 0) + BOOT_MIN_MS - Date.now()));
-    return () => { clearTimeout(id); clearTimeout(out); };
+    return () => { clearTimeout(id); clearTimeout(out); clearTimeout(load); };
   }, [bootDone]);
   // 进场 (PR #827; the maintainer's decision of 2026-10-21): the HUD waits hidden only while 协议启动！ is on screen and
   // comes in as soon as it starts to leave (ProtocolBoot `leaving`), so the first round's 回合开始 kettles and plate play
@@ -2245,7 +2255,9 @@ function MatchScreen() {
         : html`<${TurnPopup} key=${turnVisual.key} onDone=${() => setTurnVisual((v) => v?.key === turnVisual.key ? null : v)} />`)
       : null}
 
-    ${boot && !hasOffers ? html`<${ProtocolBoot} key=${boot.key} players=${players} myId=${myId} leaving=${bootLeaving} />` : null}
+    ${boot && !hasOffers ? (regBoot
+      ? html`<${RegulationBoot} key=${boot.key} players=${players} myId=${myId} pub=${pub} seats=${roomSeats} leaving=${bootLeaving} loading=${bootLoading} />`
+      : html`<${ProtocolBoot} key=${boot.key} players=${players} myId=${myId} leaving=${bootLeaving} />`) : null}
     ${roundPop && !hasOffers && (!boot || bootLeaving) && hudIn !== 'wait' ? html`<${RoundPopup} key=${roundPop.key} round=${roundPop.round} gain=${roundGain} left=${roundPop.left} sub=${roundPop.sub}
       watching=${roundPop.watching} onDone=${() => setRoundPop(null)} pf=${pfBanners.roundStart ? { pack: pfPack, still: pfStill, spine: pfSpine } : null} />` : null}
     ${!hasOffers && banner?.plate && !roundPop

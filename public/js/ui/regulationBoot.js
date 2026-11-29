@@ -1,0 +1,207 @@
+// 规程's 「协议启动！」 and the loading screen after it, as the official 规程 pre-game shows them (recording BV1hmWL6fEmQ,
+// 规程 co-op 终极, 1280 × 720 — the owner, 2026-11-30: 「照着录像把进入游戏的这整个流程都复刻一下」):
+//   * 2:09.5 协议启动！: the stage as a green holographic map in a large ring in the middle; the doctors (avatar + name) top
+//     left, the drawn special enemies (name + icon) top right; at the bottom the doctors' 名片干员 as battle chibis on the
+//     left, facing the special enemies' display models and the leader on the right; 协议启动！ over a teal STRONGHOLD
+//     PROTOCOL bar; 正在连接… bottom right.
+//   * 2:25 the loading screen: the mode's official loading art (ui/loading loading_ac_*), OPERATION / the mode code
+//     (AC-MP-4) / the mode name (终极模拟) in the middle, Loading… bottom right. The official client loads the battle there;
+//     this one does not need to, so it shows for BOOT_LOADING_MS once 协议启动！ is over (screens/game.js), the round plate
+//     and the HUD entry after it. [ASSUMED] the official's general game tip under the title is left out (no tip table here).
+// The 盟约 versions keep the event's 协议启动！ (ui/protocolBoot.js). Styles: css/screens/protocol-boot.css (.pboot--reg).
+import { html } from './components.js';
+import { PlayerAvatar } from './gameComponents.js';
+import { uiUrl, factionIconUrl } from './assetUrls.js';
+import { cardOperators, cardContext, seatOperator } from './seatArt.js';
+import { useEffect, useRef } from '../../vendor/hooks.module.js';
+import { data } from '../data.js';
+import { t } from '../../../shared/i18n.js';
+
+const cx = (...p) => p.flat().filter(Boolean).join(' ');
+
+/** How long the loading screen stays after 协议启动！ (screens/game.js keeps the boot mounted meanwhile). [ASSUMED] */
+export const BOOT_LOADING_MS = 1500;
+
+/** The 规程 pre-game (config.version.family), not a bond id. */
+export function regBootFamily(config) {
+  return config?.version?.family === 'regulation';
+}
+
+/**
+ * The official loading art by the mode's difficulty, matched by colour [ASSUMED: the recording confirms 终极 = abyss; the
+ * mode colours — 标准 #f6a329, 险境 #e85a1a, 绝境 #e73118, 终极 #ff0024 — follow the four arts' tints].
+ */
+export const LOADING_ART = Object.freeze({ TRAINING: 'prototype', FUNNY: 'prototype', NORMAL: 'core', FAST: 'core', HARD: 'hard', ABYSS: 'abyss' });
+
+/** @param {any} mode a config mode record @returns {string} the ui asset key of its loading art */
+export function loadingArtKey(mode) {
+  return `loading/loading_ac_${LOADING_ART[mode?.difficulty] || 'prototype'}`;
+}
+
+/** A stable small hash (the room screen's default card choice, ui/seatArt.js hash32 — the same spread). */
+function hash32(s) {
+  let h = 2166136261;
+  for (const ch of String(s ?? '')) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+
+/**
+ * Who stands on the screen: each doctor's 名片干员 (the room's seat card — the pick, else the room screen's default from
+ * the pool; a bot, which has no card, gets one from the pool by its id [ASSUMED: the official co-op has no bots]), the
+ * drawn special enemies' official display models (factions.types[type].showEnemyId) and the leader (bosses[bossId].enemyKey).
+ * @param {{ players: any[], seats?: any[] | null, pub: any, chess?: any, backups?: any, factions?: any, bosses?: any, myId?: any }} o
+ * @returns {{ doctors: Array<{ playerId: any, name: string, charId: string | null }>, specials: Array<{ type: string, name: string, icon: string | null, enemyId: string | null }>, leader: string | null }}
+ */
+export function bootCast({ players, seats = null, pub, chess = null, backups = null, factions = null, bosses = null, myId = null }) {
+  const ctx = cardContext(cardOperators(Array.isArray(chess) ? chess : chess ? Object.values(chess) : [], backups));
+  const seatOf = (pid) => (Array.isArray(seats) ? seats.find((s) => s && s.playerId === pid) : null);
+  const doctors = (Array.isArray(players) ? players : []).slice(0, 6).map((p) => {
+    const seat = seatOf(p.playerId) || { playerId: p.playerId, isBot: !!p.isBot };
+    const op = seatOperator({ ...seat, isBot: false }, ctx, { myId });
+    const fallback = !op && ctx.pool.length ? ctx.pool[hash32(p.playerId) % ctx.pool.length] : null;
+    return { playerId: p.playerId, name: p.name || '', charId: op?.chess?.charId || fallback?.charId || null };
+  });
+  const types = factions?.types || {};
+  const specials = (Array.isArray(pub?.factions) ? pub.factions : []).map((type) => {
+    const rec = types[type] || {};
+    return { type, name: rec.name || type, icon: rec.icon || null, enemyId: rec.showEnemyId || null };
+  });
+  const boss = pub?.bossId && bosses ? bosses[pub.bossId] : null;
+  return { doctors, specials, leader: boss?.enemyKey || null };
+}
+
+/**
+ * The stage as the green holographic map: one cell per tile of `stage.rows`, bright for high ground, dimmer for the low
+ * ground, nothing for the forbidden tiles; the grid is tilted like the recording's map (CSS).
+ * @param {{ stage: any }} props
+ */
+export function HoloMap({ stage }) {
+  const rows = Array.isArray(stage?.rows) ? stage.rows : [];
+  const cols = rows.reduce((n, r) => Math.max(n, String(r).length), 0);
+  if (!rows.length || !cols) return html`<div class="rboot__map is-empty" aria-hidden="true"></div>`;
+  const tiles = stage.tiles || {};
+  const cells = [];
+  rows.forEach((row, r) => {
+    for (let c = 0; c < cols; c += 1) {
+      const tile = tiles[String(row)[c]];
+      const kind = !tile || tile.tileKey === 'tile_forbidden' || tile.tileKey === 'tile_empty' ? 'x'
+        : tile.height === 'HIGH' ? 'h' : 'l';
+      cells.push(html`<i key=${`${r}:${c}`} class=${`rboot__cell is-${kind}`}></i>`);
+    }
+  });
+  return html`<div class="rboot__map" aria-hidden="true" style=${`--cols:${cols};--rows:${rows.length}`}>${cells}</div>`;
+}
+
+/**
+ * The battle chibis in one transparent canvas: the doctors' 名片干员 on the left, the special enemies and the leader on the
+ * right (the default facings: operators face right, enemies left — as on the recording). Loaded with the battle's own
+ * Spine loader; a unit whose model is missing is simply left out. Disposed with the screen.
+ * @param {{ left: string[], right: string[], leader: string | null }} props
+ */
+function ChibiLine({ left, right, leader }) {
+  const host = useRef(null);
+  useEffect(() => {
+    const el = host.current;
+    if (!el) return undefined;
+    let dead = false;
+    let app = null;
+    (async () => {
+      try {
+        const { spineEntry, loadSpineData } = await import('../assets.js');
+        const { ensurePixi } = await import('../render/app/pixi.js');
+        const P = await ensurePixi();
+        if (dead || !P?.spine?.Spine) return;
+        const m = data.get('assets');
+        const local = data.get('local');
+        const width = Math.max(1, el.clientWidth);
+        const height = Math.max(1, el.clientHeight);
+        app = new P.Application({ width, height, backgroundAlpha: 0, resolution: Math.min(globalThis.devicePixelRatio || 1, 2), autoDensity: true });
+        const view = app.view;
+        view.style.width = '100%'; view.style.height = '100%'; view.style.pointerEvents = 'none';
+        view.setAttribute('aria-hidden', 'true');
+        el.appendChild(view);
+        // slots: the doctors across the left 40 %, the specials and the leader across the right 42 % (the leader last, larger)
+        // each unit also fits its slot's width: an enemy model with a long weapon or an effect is far wider than tall
+        const leftW = (0.36 * width) / Math.max(1, left.length);
+        const rightW = (0.22 * width) / Math.max(1, right.length);
+        const slots = [
+          ...left.map((id, i) => ({ id, x: width * 0.04 + leftW * (i + 0.5), h: 0.62, w: leftW })),
+          ...right.map((id, i) => ({ id, x: width * 0.62 + rightW * (i + 0.5), h: 0.56, w: rightW })),
+          ...(leader ? [{ id: leader, x: width * 0.92, h: 0.78, w: width * 0.15 }] : []),
+        ];
+        await Promise.all(slots.map(async (s) => {
+          const entry = spineEntry(m, s.id, { local });
+          if (!entry) return;
+          let sd;
+          try { sd = await loadSpineData(entry); } catch { return; }
+          if (dead || !sd || !app) return;
+          const actor = new P.spine.Spine(sd);
+          const names = new Set((sd.animations || []).map((a) => a?.name));
+          const idle = ['Idle', 'Default', 'Move_Loop', 'Relax'].find((n) => names.has(n)) || [...names][0];
+          if (idle) actor.state.setAnimation(0, idle, true);
+          actor.update?.(0);
+          const b = actor.getLocalBounds();
+          const k = Math.min(b.height > 0 ? (height * s.h) / b.height : 1, b.width > 0 ? (s.w * 0.96) / b.width : 1);
+          actor.scale.set(k);
+          actor.position.set(s.x, height * 0.96);
+          app.stage.addChild(actor);
+        }));
+      } catch { /* the screen stays without its chibis */ }
+    })();
+    return () => {
+      dead = true;
+      if (app) { try { app.destroy(true, { children: true, texture: false, baseTexture: false }); } catch { /* gone */ } app = null; }
+    };
+  }, [left.join(','), right.join(','), leader]);
+  return html`<div class="rboot__chibis" ref=${host} aria-hidden="true"></div>`;
+}
+
+/** The loading screen after 协议启动！. @param {{ mode: any }} props */
+function LoadingStage({ mode }) {
+  const art = uiUrl(data.get('assets'), loadingArtKey(mode));
+  return html`<div class="rload" data-testid="reg-loading" aria-label=${`OPERATION ${mode?.code || ''} ${mode?.name || ''}`}>
+    ${art ? html`<img class="rload__art" src=${art} alt="" draggable="false" />` : null}
+    <div class="rload__text">
+      <span class="rload__op">OPERATION</span>
+      <b class="rload__code">${mode?.code || ''}</b>
+      <span class="rload__name">${mode?.name || ''}</span>
+    </div>
+    <span class="rload__loading">Loading<i class="pboot__dots"></i></span>
+  </div>`;
+}
+
+/**
+ * 规程 「协议启动！」; with `loading` the loading screen over it; `leaving` fades both out (screens/game.js).
+ * @param {{ players: any[], myId: any, pub: any, seats?: any[] | null, leaving?: boolean, loading?: boolean }} props
+ */
+export function RegulationBoot({ players, myId, pub, seats = null, leaving = false, loading = false }) {
+  const config = data.get('config');
+  const mode = config?.modes?.[pub?.modeId] || null;
+  const stage = pub?.stageId && data.lookup ? data.lookup('stages', pub.stageId) : null;
+  const cast = bootCast({ players, seats, pub, chess: data.list ? data.list('chess') : data.get('chess'), backups: data.get('backups'), factions: data.get('factions'), bosses: data.get('bosses'), myId });
+  const m = data.get('assets');
+  const list = (Array.isArray(players) ? players : []).slice(0, 6);
+  return html`<div class=${cx('pboot', 'pboot--reg', leaving && 'is-leaving', loading && 'is-loading')} role="status" aria-live="polite"
+      aria-label=${t('协议启动！')} data-testid="protocol-boot" data-banner="gameStart">
+    <div class="pboot__stage">
+      <div class="rboot">
+        <i class="rboot__ring" aria-hidden="true"></i>
+        <${HoloMap} stage=${stage} />
+        <span class="rboot__tag rboot__tag--l" aria-hidden="true">STRONGHOLD PROTOCOL</span>
+        <span class="rboot__tag rboot__tag--r" aria-hidden="true">STRONGHOLD PROTOCOL</span>
+        <ul class="rboot__doctors">${list.map((p) => html`<li key=${p.playerId} class=${cx(p.playerId === myId && 'is-self')}>
+          <span class="rboot__face"><${PlayerAvatar} player=${p} self=${p.playerId === myId} /></span><b>${p.name || ''}</b><i class="rboot__bars"></i></li>`)}</ul>
+        <ul class="rboot__specials">${cast.specials.map((s) => {
+          const icon = s.icon ? factionIconUrl(m, s.icon) : null;
+          return html`<li key=${s.type}><b>${s.name}</b>${icon ? html`<img src=${icon} alt="" draggable="false" />` : html`<i></i>`}</li>`;
+        })}</ul>
+        <${ChibiLine} left=${cast.doctors.map((d) => d.charId).filter(Boolean)} right=${cast.specials.map((s) => s.enemyId).filter(Boolean)} leader=${cast.leader} />
+        <h2 class="rboot__title">${t('协议启动！')}</h2>
+        <span class="rboot__sub">STRONGHOLD PROTOCOL</span>
+        <span class="pboot__conn">${t('正在连接')}<i class="pboot__dots"></i></span>
+      </div>
+      ${loading ? html`<${LoadingStage} mode=${mode} />` : null}
+    </div>
+    <div class="pboot__veil" aria-hidden="true"></div>
+  </div>`;
+}

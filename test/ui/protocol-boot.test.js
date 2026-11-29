@@ -46,7 +46,10 @@ test('screens/game.js: the screen at BATTLE_CHECK once its art is in, else the b
   // from the match screen's first frame when it opens in BATTLE_CHECK (after the held draft screen): the board never shows first
   assert.match(g, /const \[boot, setBoot\] = useState\(\(\) => \(pub\?\.phase === PHASE\.BATTLE_CHECK && bootArtReady\(\) \? \{ key: `\$\{pub\.phase\}:\$\{pub\.round\}`, at: Date\.now\(\) \} : null\)\);/);
   assert.match(g, /<\$\{ProtocolBoot\} key=\$\{boot\.key\} players=\$\{players\} myId=\$\{myId\} leaving=\$\{bootLeaving\} \/>/);
-  assert.match(g, /setBootLeaving\(true\);\n\s+out = setTimeout\(\(\) => \{ setBoot\(null\); setBootLeaving\(false\); \}, BOOT_LEAVE_MS\);\n\s+\}, Math\.max\(0, \(boot\.at \|\| 0\) \+ BOOT_MIN_MS - Date\.now\(\)\)\);/);
+  assert.match(g, /<\$\{RegulationBoot\} key=\$\{boot\.key\} players=\$\{players\} myId=\$\{myId\} pub=\$\{pub\} seats=\$\{roomSeats\} leaving=\$\{bootLeaving\} loading=\$\{bootLoading\} \/>/);
+  assert.match(g, /setBootLeaving\(true\);\n\s+out = setTimeout\(\(\) => \{ setBoot\(null\); setBootLeaving\(false\); setBootLoading\(false\); \}, BOOT_LEAVE_MS\);/);
+  // 规程 holds the loading screen BOOT_LOADING_MS first (ui/regulationBoot.js, §37.388); the wait is still BOOT_MIN_MS
+  assert.match(g, /if \(regBoot\) \{ setBootLoading\(true\); load = setTimeout\(leave, BOOT_LOADING_MS\); \} else leave\(\);\n\s+\}, Math\.max\(0, \(boot\.at \|\| 0\) \+ BOOT_MIN_MS - Date\.now\(\)\)\);/);
   // the round plate comes in as it starts to leave (under it: z-index), inside 回合开始's 2 s
   // (and with the HUD's entry: never over the hidden top bar — PR #827, the maintainer's decision 5)
   assert.match(g, /\$\{roundPop && !hasOffers && \(!boot \|\| bootLeaving\) && hudIn !== 'wait' \? html`<\$\{RoundPopup\}/);
