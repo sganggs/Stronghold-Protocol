@@ -102,6 +102,12 @@ const FUNNEL = /Funnel/;
 /** A selectable group's sub-ability for a unit that blocks (its node 'Blocked…': BlockedMeleeAttack, BlockedRangedAttack). */
 const BLOCKED_NODE = /(?:^|\/)Blocked[A-Z]\w*$/;
 /**
+ * Sub-abilities (by projectile) whose trigger needs a state this mode never grants: 自制投石机's 入戏 shot (Attack/Special,
+ * ParacurveMovementWithRandomLocation; sim content/enemies/special.js catapultInPlay — no table grants 入戏). A trigger
+ * group passes over them, so the catapult's attack is its Normal ability (projectile_enemy_mnctpt, lockon_1).
+ */
+const NEVER_TRIGGERED = new Set(['projectile_enemy_mnctpt_offset']);
+/**
  * A mode name's facing variant (index.json modes: 'S2[Down]', 'S3[D]', 'S2+[DOWN]', 灰毫's 'S2(U)' / 'S2(D)' /
  * 'S2(LR)', 号角's 'S3(D)'): [1] the base name, [2] / [3] the facing.
  */
@@ -177,7 +183,9 @@ export function pickAttacks(a, kind, seed = 0, depth = 0, nth = 0, mem = null) {
     return [a, ...(main ? [main, ...subs.filter((x) => x !== main)] : subs).flatMap(next)];
   }
   const burst = Number.isInteger(sel?.burst) ? subs[sel.burst] : null;
-  const cand = burst && subs.length > 1 ? subs.filter((x) => x !== burst) : subs;
+  const live = subs.filter((x) => !NEVER_TRIGGERED.has(lc(x.projectileKey)));
+  const armed = live.length ? live : subs;
+  const cand = burst && armed.length > 1 ? armed.filter((x) => x !== burst) : armed;
   const fit = cand.filter((x) => abilityFits(x, kind));
   const held = fit.filter((x) => BLOCKED_NODE.test(x.node || ''));
   const free = fit.filter((x) => !BLOCKED_NODE.test(x.node || ''));
@@ -847,7 +855,7 @@ export class FxWiring {
           // a MultiHit emitter's own rows without a group give way to its groups unless it keeps them (none in this client)
         } else set.hit.push(r);
       }
-      if (!set.projectileKey && lc(x.projectileKey)) { set.projectileKey = lc(x.projectileKey); set.shot = shotOf(x, this.idx.projectiles); set.shotClass = x.class || null; }
+      if (!set.projectileKey && lc(x.projectileKey)) { set.projectileKey = lc(x.projectileKey); set.shot = this._bbShot(src, a, shotOf(x, this.idx.projectiles)); set.shotClass = x.class || null; }
     }
     return set;
   }
@@ -1034,6 +1042,28 @@ export class FxWiring {
     const sp = Number(proj?.movement?.speed);
     const speed = sp > 0 ? sp : this.opts.speed ? this.opts.speed('arrow') : 12;
     return Math.max(0.04, Math.min(1.5, Math.hypot(tgt.x - src.x, tgt.y - src.y) / speed));
+  }
+
+  /**
+   * An enemy's attack blackboard over the follow-up shots its index records (round 92, DESIGN §37.391):
+   * `<ability>.attack@times` shots in all, `<ability>.attack@hit_interval` s apart, the ability named by its node's last
+   * part ('…/Body/Attack' → 'Attack'). 自制投石机's MultiRangedAttack records one extra shot with no delay
+   * (`additionalTimes` 1, `triggerDelta` 0), which drew two stones at once; its talent blackboard (data/enemies.json
+   * `talents.bb`) says 3 stones 0.3 s apart, as the sim's volley lands them (content/enemies/special.js catapultVolley)
+   * [ASSUMED: the ability reads its blackboard at run time]. Both keys are needed; no other enemy of the data has them.
+   */
+  _bbShot(src, group, shot) {
+    if (!shot || !src?.isEnemy || !src.info) return shot;
+    let rec = null;
+    try { rec = typeof this.opts.record === 'function' ? this.opts.record(src.info) || null : null; } catch { rec = null; }
+    const bb = rec?.talents?.bb;
+    const name = String(group?.node || '').split('/').pop();
+    if (!bb || !name) return shot;
+    const n = Math.floor(Number(bb[`${name}.attack@times`])), d = Number(bb[`${name}.attack@hit_interval`]);
+    if (!(n >= 2) || !(d > 0)) return shot;
+    const times = Math.min(12, n - 1);
+    const additional = shot.additional.length ? Array.from({ length: times }, (_, i) => shot.additional[Math.min(i, shot.additional.length - 1)]) : [];
+    return { ...shot, times, delta: Math.min(2, d), additional };
   }
 
   /** The MountPointType a shot leaves from (a mount group's point in turn or at random by attack count), or null (muzzle). */

@@ -175,3 +175,12 @@ test('入戏 aims inside the side-6 square at radius 0.5 and does not force the 
   assert.ok(primaryHits < 17 * 3, 'the main target is not force-hit by every stone');
   assert.ok(clusterHits > 0, 'a stone still lands inside the square');
 });
+
+test('the volley goes out as a lob, so the client draws the stone and its impact', () => {
+  const { h, e } = field([{ uid: 1, id: 'pri', row: 10, col: 5, stats: { tauntLevel: 5 } }]);
+  assert.ok(h.runUntil(() => e.stats.attacks >= 1, 15));
+  const atk = h.eventsOf('atk').filter((ev) => ev[1] === e.id);
+  assert.equal(atk.length, 1, 'one attack event per volley');
+  assert.equal(atk[0][3], 'lob', "a deferred attack without profile.shot is sent as 'none' and drawn as a melee blow");
+  done(h);
+});

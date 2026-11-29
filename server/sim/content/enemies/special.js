@@ -521,7 +521,9 @@ export const SPECIAL_KITS = Object.freeze({
     // operator on the 排气格栅) is no target, so with nobody else in range it does not attack (the official game, community
     // report of 2026-10-06, item 24); it picks by 仇恨值, not its blocker first. The volley itself is the kit's
     // (profile.deferHit): three physical attacks `hit_interval` apart, each splashing, including after the target is lost.
-    spawn(b, e) { e.profile.blockFree = true; e.profile.deferHit = true; },
+    // Its 'atk' is a 'lob' (the stone's arc; projectile_enemy_mnctpt, ParacurveMovement speed 8 = PROJECTILE_SPEEDS.lob):
+    // a deferred attack without `profile.shot` goes out as 'none', which the client draws as a melee blow (no stone, no impact).
+    spawn(b, e) { e.profile.blockFree = true; e.profile.deferHit = true; e.profile.shot = 'lob'; },
     before(c, b, e) {
       e.profile.deferHit = true;
       const t = c.targets && c.targets[0];
