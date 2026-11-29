@@ -191,3 +191,9 @@ test('装备报告 is appended only for 规程; the three 盟约 tabs stay the b
   assert.match(src, /\$\{golden \? html/);
   assert.match(read('public/css/screens/sweep.css'), /grid-template-columns: repeat\(5, minmax\(0, 1fr\)\)/);
 });
+test('S.W.E.E.P. keeps within a phone\'s GPU tile memory: nothing loops, the lobby under the report is not drawn (rc8, §37.395)', () => {
+  const css = read('public/css/screens/sweep.css');
+  assert.doesNotMatch(css, /infinite/, 'no endless animation in the report (the mist drifted on its own GPU layer)');
+  assert.match(css, /\.lobby-hub\[data-covered\] > :not\(\.modal\) \{ visibility: hidden; \}/);
+  assert.match(read('public/js/screens/lobby.js'), /class="screen lobby-screen lobby-hub" data-season=\$\{season\} data-covered=\$\{sweepOpen \? 'sweep' : undefined\}>/);
+});

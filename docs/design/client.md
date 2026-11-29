@@ -460,9 +460,12 @@ version check shows 版本数据校验失败 and 重试 (§35.112).
 **S.W.E.E.P. animation independence (§35.113).** The report, enemy codex, their detail panels and their Modal veils
 show content immediately, with no opacity entry animation. Paused or disabled animations must leave the report,
 its loading/error state, all tiles and newly selected details visible. Ready-data notifications keep the mounted
-report and detail nodes; an ordinary update must not restart entry effects. The decorative mist may drift without
-affecting content visibility; reduced motion stops it and the tile hover transitions. Other screens' entry effects
-are inventoried in §35.113; this fix changes only S.W.E.E.P.
+report and detail nodes; an ordinary update must not restart entry effects. Nothing in the report loops: the mist is
+still, because an endless transform animation kept the mist, the survey lines, the body and the right column on GPU
+layers of their own, and at a phone's pixel density those tiles outran the GPU tile memory (blank bands with a sharp
+edge). While the report is open the lobby under it is not drawn (`data-covered`, visibility only). Reduced motion
+stops the tile hover transitions. Other screens' entry effects are inventoried in §35.113; this fix changes only
+S.W.E.E.P.
 
 The room footer's version and difficulty pills share their height, padding, font size and radius, including the
 short-screen text rules. The version's Tooltip wrapper carries the footer height so the child's percentage height

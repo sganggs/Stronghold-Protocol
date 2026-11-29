@@ -883,9 +883,10 @@ export function LobbyScreen() {
     store.set((s) => ({ session: { ...s.session, entered: false } }));
   };
 
-  // the lobby wears the look of its version's season (规程: data-season="act3autochess", lobby.css)
+  // the lobby wears the look of its version's season (规程: data-season="act3autochess", lobby.css); data-covered while the
+  // full-screen S.W.E.E.P. report is open: the lobby under it is not drawn (css/screens/sweep.css, its GPU tiles)
   const season = seasonOf(version);
-  return html`<div class="screen lobby-screen lobby-hub" data-season=${season}>
+  return html`<div class="screen lobby-screen lobby-hub" data-season=${season} data-covered=${sweepOpen ? 'sweep' : undefined}>
     <${HubBackdrop} season=${season} />
     <header class="topbar">
       <div class="topbar__left">

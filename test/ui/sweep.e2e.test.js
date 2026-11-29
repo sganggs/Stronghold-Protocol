@@ -193,6 +193,14 @@ test('S.W.E.E.P.: paused entry animations keep the report, selections and codex 
           if (mode === 'disabled') style = await c.page.addStyleTag({ content: '* { animation: none !important; transition: none !important; }' });
           if (mode === 'reduced-motion') await c.page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
           await c.click('.lobby-sweep');
+          // rc8 (§37.395): the lobby under the full-screen report is not drawn (its GPU tiles), the report itself is
+          const covered = await c.page.evaluate(() => {
+            const hub = document.querySelector('.lobby-hub');
+            const kids = [...hub.children].filter((el) => !el.classList.contains('modal'));
+            return { flag: hub.dataset.covered, hidden: kids.every((el) => getComputedStyle(el).visibility === 'hidden'),
+              report: getComputedStyle(document.querySelector('.sw')).visibility };
+          });
+          assert.deepEqual(covered, { flag: 'sweep', hidden: true, report: 'visible' });
           for (const [tab, label] of [['bands', '策略'], ['bonds', '盟约'], ['enemies', '敌方']]) {
             await c.click('.sw-tab', label);
             await c.page.waitForFunction((tab) => document.querySelector('.sw-body')?.dataset.tab === tab
@@ -244,6 +252,10 @@ test('S.W.E.E.P.: paused entry animations keep the report, selections and codex 
           await c.page.waitForFunction((name) => document.querySelector('.sw-cd__name')?.textContent.includes(name), {}, lastEnemy);
           await freeze();
           await assertPainted(c, '.sw-cd__name, .sw-stat');
+          // nothing in the report loops (rc8: the mist's endless drift kept large GPU layers alive); reduced motion and
+          // disabled leave no animation at all
+          assert.equal(await c.page.$eval('.sw', (el) => el.getAnimations({ subtree: true })
+            .filter((a) => a.effect?.getTiming?.().iterations === Infinity).length), 0, 'no looping animation');
           if (mode === 'reduced-motion' || mode === 'disabled') {
             assert.equal(await c.page.$eval('.sw', (el) => el.getAnimations({ subtree: true }).length), 0);
           }

@@ -7,8 +7,16 @@
    ========================================================================================== */
 /* the report and the codex are full-screen Modals (ui/components.js Modal: focus trap, Esc, focus restored) */
 /* Content must be visible even with a paused animation timeline (§35.113). Include the Modal veil: its shared
-   opacity fade would hide all descendants. Only the decorative mist animates; data/selection updates never fade. */
+   opacity fade would hide all descendants. Data/selection updates never fade, and nothing here loops either: the mist
+   used to drift (an endless transform on a layer 1.4× the screen each way), which kept it, the masked survey lines,
+   the body and the right column on GPU layers of their own; at a phone's pixel density those tiles outran the GPU
+   tile memory and whole bands stayed blank with a sharp edge (half a row of 领袖, no 附加盟约, an empty 图鉴 list —
+   §35.112's unexplained shots; rc8). */
 .modal.sw-veil { animation: none; }
+/* The report covers the whole screen, so the lobby under it is not drawn while it is open (lobby.js data-covered): its
+   layers — 规程's turning 170vmax rays, the hub's scene — no longer take the tiles the report needs. visibility, not
+   display: the lobby keeps its layout and its running animations, nothing starts over when the report closes. */
+.lobby-hub[data-covered] > :not(.modal) { visibility: hidden; }
 .modal__box.sw, .modal__box.sw-codex { position: fixed; inset: 0; width: auto; max-height: none; border: 0; box-shadow: none; animation: none; }
 .modal__box.sw::after, .modal__box.sw-codex::after, .sw > .modal__stripe, .sw-codex > .modal__stripe { display: none; }
 .sw > .modal__body, .sw-codex > .modal__body {
@@ -22,12 +30,10 @@
     radial-gradient(70% 80% at -6% 108%, rgba(8, 11, 11, .92), rgba(8, 11, 11, .4) 55%, transparent 75%),
     linear-gradient(90deg, rgba(10, 13, 13, .62), rgba(10, 13, 13, .4) 36%, transparent 50%),
     linear-gradient(180deg, #c9d0cf, #9aa4a3 48%, #6d7877); }
-/* a slow drift of mist and a few survey lines (drawn here, no picture) */
+/* mist and a few survey lines (drawn here, no picture). [ASSUMED] the mist stands still (see the header). */
 .sw__mist { position: absolute; inset: -20%; background:
     radial-gradient(30% 22% at 30% 40%, rgba(255, 255, 255, .18), transparent 70%),
-    radial-gradient(26% 20% at 70% 70%, rgba(255, 255, 255, .12), transparent 70%);
-  animation: sw-mist 38s ease-in-out infinite alternate; }
-@keyframes sw-mist { to { transform: translate3d(4%, -3%, 0); } }
+    radial-gradient(26% 20% at 70% 70%, rgba(255, 255, 255, .12), transparent 70%); }
 .sw__lines { position: absolute; inset: 0; opacity: .5; background:
     linear-gradient(rgba(255, 255, 255, .07) 1px, transparent 1px) 0 0 / 1.2rem 1.2rem,
     linear-gradient(90deg, rgba(255, 255, 255, .07) 1px, transparent 1px) 0 0 / 1.2rem 1.2rem;
@@ -302,7 +308,6 @@ button.sw-eth:hover { border-color: #fff; }
   .sw-sec__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .sw__mist { animation: none; }
   .sw-tile { transition: none; }
 }
 /* The report's own heads stay a centered grid. Reused captions in the detail card are a row, or the later
