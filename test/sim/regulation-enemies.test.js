@@ -728,7 +728,9 @@ test('规程 终极: a leader whose data attack speed is 0 (铳 / 管 / 弦) kee
   }
 });
 
-// Preview lists (路标档案馆 seq1), folded with the 11-05 client blackboards. null supply = no HP-only effect yet.
+// Preview lists (路标档案馆 seq1), folded with the 11-05 client blackboards. The CN co-op measurements of 2026-11-29
+// (§37.376: 标准 R1–R14, 险境 / 绝境 R1–R15) give the same HP and ATK in every round, and no ASPD or move speed.
+// null supply = no HP-only effect yet.
 const PREVIEW_SCALES = {
   // 绝境: 7, 7, —, 7, 2_2, 7, 7, —, 2_2, 2_2, 7, 2_3, 21, 21, 2
   mode_multi_hard: {
@@ -753,7 +755,7 @@ const PREVIEW_SCALES = {
   },
 };
 
-test('规程 co-op 标准 / 险境 / 绝境 round stats match the preview lists; solo stays on the stack table', () => {
+test('规程 co-op 标准 / 险境 / 绝境 round stats match the preview lists and the CN measurements; solo stays on the stack table', () => {
   for (const [mode, exp] of Object.entries(PREVIEW_SCALES)) {
     const scales = V.config.modes[mode].enemyScale;
     assert.equal(Object.keys(scales).length, exp.hp.length, mode);

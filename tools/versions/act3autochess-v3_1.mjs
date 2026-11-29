@@ -69,8 +69,11 @@ export default Object.freeze({
     // 2026-11-25 (m06 / m11), §37.353. 绝境 / 险境 / 标准: the same public spawn preview
     // (https://www.lubiao.wiki/tools/garrison-spawn-preview, data script https://www.lubiao.wiki/_nuxt/DQTTtovG.js,
     // key seq1). That file's covenant-lower.mode_multi_abyss matches 下半 co-op 终极 in data/config.json (research 01
-    // A3) on ATK, HP and move speed for all 15 rounds. [ASSUMED] each list applies on every battlefield of that
-    // co-op mode. Solo stays on 下半's stack counts: the preview has no solo list. Solo 规程等级15–20 share
+    // A3) on ATK, HP and move speed for all 15 rounds. CN co-op measurements reported 2026-11-29 (§37.376) read the
+    // same ordinary-enemy HP and ATK as these three lists in every round (标准 R1–R14, 险境 and 绝境 R1–R15, 绝境 R15
+    // from a second match whose R1–R14 agree), each round's new factor equal to that suffix's blackboard, and no ASPD
+    // or move speed. [ASSUMED] each list applies on every battlefield of that co-op mode (the measurements do not name
+    // the battlefields). Solo stays on 下半's stack counts: neither source has a solo list. Solo 规程等级15–20 share
     // level_event_1 with co-op 险境/标准, while 绝境 and 终极 both use level_event_2 and still differ, so the event
     // id does not give a solo list. 标准 is 14 rounds in the preview (no hidden round).
     enemyRoundEffects: Object.freeze({
