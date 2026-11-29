@@ -267,8 +267,11 @@ export function BannedThumb({ id }) {
 }
 
 /**
- * 规程 本局禁用干员: each bond that lost members, then those operators (tier order of `model.banned`).
- * [ASSUMED] an operator of two such bonds is listed under each. Ids in no bond's visibleMembers stay, with no invented header.
+ * 规程 本局禁用干员: each GREYED bond that lost members, then those operators (tier order of `model.banned`). Only a greyed
+ * bond (drawn or mode-off) gets a group, core rows first: the official briefing never lists a banned operator under a lit
+ * bond (recording BV1hmWL6fEmQ 0:13–0:40; the owner, 2026-11-30: 「灰掉的盟约可能不是全ban，但是没灰的一定不会有人被ban」)
+ * — an operator banned through its greyed cores (core-priority, §37.211) is not shown under its lit add-on. An operator of
+ * two greyed bonds is listed under each (the recording repeats them). Ids under no greyed bond stay, with no invented header.
  * Each operator is a BannedThumb and a bond of the drawn set keeps the official 阵容不完整 corner here as in its row
  * (recording BV1hmWL6fEmQ 0:13; until round 83 small dim avatars with no mark under a ✕ disc — GitHub report
  * 「没有显示ban了哪些」). The flat BannedOperators grid is unchanged (the draft dialog and every other version).
@@ -280,6 +283,7 @@ export function BannedByBond({ model, onBond }) {
   const claimed = new Set();
   const groups = [];
   for (const bond of [...(model?.core || []), ...(model?.addon || [])]) {
+    if (!model.stateOf?.(bond.bondId)) continue; // a lit bond lists nobody
     const members = (Array.isArray(bond.visibleMembers) ? bond.visibleMembers : [])
       .filter((id) => order.has(id))
       .sort((a, b) => order.get(a) - order.get(b));

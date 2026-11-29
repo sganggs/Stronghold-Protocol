@@ -279,7 +279,7 @@
 .brief--reg { min-width: 0; overflow: hidden; }
 .brief--reg .brief__split {
   position: relative; z-index: 1; flex: 1; min-height: 0; min-width: 0; overflow: hidden;
-  display: grid; grid-template-columns: minmax(0, 1fr) minmax(2.6rem, 4.2rem);
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(2.6rem, 4.95rem);
 }
 .brief--reg .brief__scroll, .brief--reg .brief__side { min-width: 0; min-height: 0; }
 .brief--reg .brief__scroll {
@@ -312,24 +312,32 @@
 .brief--reg .brief-bond-group > .brief-bonds { flex: 1 1 auto; min-width: 0; }
 .brief--reg .brief-bond-group .btn { min-width: 0; max-width: 100%; height: auto; min-height: .44rem; white-space: normal; text-align: center; }
 .brief--reg .reg-group__n { font-size: calc(.16 * var(--t)); font-weight: 700; letter-spacing: .06em; color: var(--text-dim); }
+/* The bond rows at the official proportions (recording BV1hmWL6fEmQ 0:10, 1280 × 720 = 66.7 px a rem): discs ≈ 62 px
+   (.93rem) in fixed columns 86 px apart (1.29rem; ten to a row on a 16:9 screen, more on a wider phone), names ≈ 16 px —
+   the same scale as the 本局禁用干员 groups below (disc 1.05rem, portraits 1.3rem), so the two parts no longer look cut
+   from different screens (the owner, 2026-11-30). The right column is the official ≈ 4.95rem. */
 .brief--reg .brief-bonds__row {
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(max(10%, .7rem), 1fr));
-  gap: .08rem .04rem; padding: .12rem .16rem;
+  display: grid; grid-template-columns: repeat(auto-fill, 1.29rem); justify-content: start;
+  gap: .16rem 0; padding: .16rem .2rem .12rem;
 }
 .brief--reg .brief-bond { min-width: 0; width: auto; }
-.brief--reg .brief-bond .bond { --disc: .62rem; }
-.brief--reg .brief-bond .bond__name { font-size: calc(.16 * var(--t)); }
+.brief--reg .brief-bond .bond { --disc: .93rem; }
+.brief--reg .brief-bond .bond__name { font-size: calc(.22 * var(--t)); }
 /* 本局禁用干员 at the official proportions (recording BV1hmWL6fEmQ 0:13, 1280×720: the bond disc ≈ 70 px, portraits ≈ 87 px
    in rows of at most 7, 14 px apart): each portrait grey in a light frame, the red 禁用 corner (ui/matchInfo.js
    BannedThumb, ui/outer img_chess_banned) over its top-right third, the tier mark on its bottom-left. */
-.brief--reg .reg-banned__group { display: flex; align-items: flex-start; gap: .2rem; min-width: 0; padding: .1rem .16rem; }
-.brief--reg .reg-banned__disc { flex: none; }
+/* each greyed bond's group: the disc and its name centred in a fixed column, a thin rule, then the portraits (the
+   recording: the disc column ≈ 130 px, the rule, the portraits 25 px further) */
+.brief--reg .reg-banned__group { display: flex; align-items: flex-start; gap: 0; min-width: 0; padding: .14rem .16rem; }
+.brief--reg .reg-banned__disc { flex: none; width: 1.95rem; display: flex; justify-content: center; padding-top: .08rem; }
 .brief--reg .reg-banned__disc .bond { --disc: 1.05rem; }
 .brief--reg .reg-banned__ops, .brief--reg .reg-banned__rest {
-  --ban-ut: 1.3rem; --ban-gap: .17rem;
-  display: grid; grid-template-columns: repeat(auto-fill, var(--ban-ut)); gap: var(--ban-gap);
-  flex: 1 1 auto; min-width: 0; max-width: calc(7 * var(--ban-ut) + 6 * var(--ban-gap));
+  --ban-ut: 1.3rem; --ban-gap: .22rem;
+  display: grid; grid-template-columns: repeat(auto-fill, var(--ban-ut)); gap: .4rem var(--ban-gap);
+  flex: 1 1 auto; min-width: 0; max-width: calc(7 * var(--ban-ut) + 6 * var(--ban-gap) + .37rem + 2px);
 }
+.brief--reg .reg-banned__ops { border-left: 1px solid rgba(255, 255, 255, .16); padding-left: .37rem; }
+.brief--reg .reg-banned__rest { padding-left: calc(1.95rem + .37rem); }
 .brief--reg .reg-banned__ops .uthumb, .brief--reg .reg-banned__rest .uthumb { --ut: var(--ban-ut); }
 .uthumb--banned .uthumb__art { clip-path: none; border-color: rgba(214, 220, 218, .6); box-shadow: 0 .03rem .06rem rgba(0, 0, 0, .55); }
 /* five classes: stays bottom-left under a theme's chess_level_icon_1 slot rule (ui-theme.css moves the chip to its own spot) */

@@ -146,7 +146,8 @@ test('规程 groups share one header; the covenant groups do not', () => {
 });
 
 test('BannedByBond groups operators by bond and repeats one who is in two', () => {
-  const view = BannedByBond({ model: bondModel(), onBond() {} });
+  // every bond greyed here (drawn): each one that lost members gets a group
+  const view = BannedByBond({ model: { ...bondModel(), stateOf: () => 'drawn' }, onBond() {} });
   const groups = [...walk(view)].filter((v) => hasClass(v, 'reg-banned__group'));
   assert.deepEqual(groups.map((v) => v.props['data-bond']), ['sargon', 'yan', 'extra']);
   const thumbs = (node) => [...walk(node)].filter((v) => v.type === BannedThumb).map((v) => v.props.id);
@@ -157,6 +158,21 @@ test('BannedByBond groups operators by bond and repeats one who is in two', () =
   assert.deepEqual(thumbs(rest), ['z']);
   const empty = BannedByBond({ model: { ...bondModel(), banned: [], perBond: new Map() } });
   assert.match(textOf(empty), /本局没有禁用干员/);
+});
+
+test('BannedByBond: a lit bond lists nobody; an operator banned through a greyed core is not shown under its lit add-on', () => {
+  // the official briefing (recording BV1hmWL6fEmQ) and the owner, 2026-11-30: 「没灰的一定不会有人被ban」 — in the list too
+  const model = { ...bondModel(), stateOf: (id) => (id === 'sargon' ? 'drawn' : null) };
+  const view = BannedByBond({ model, onBond() {} });
+  const groups = [...walk(view)].filter((v) => hasClass(v, 'reg-banned__group'));
+  assert.deepEqual(groups.map((v) => v.props['data-bond']), ['sargon'], 'yan and extra are lit: no group');
+  const thumbs = (node) => [...walk(node)].filter((v) => v.type === BannedThumb).map((v) => v.props.id);
+  assert.deepEqual(thumbs(groups[0]), ['a', 'b']);
+  const rest = [...walk(view)].find((v) => v.props?.['data-testid'] === 'banned-rest');
+  assert.deepEqual(thumbs(rest), ['c', 'z'], 'banned under no greyed bond: the headerless rest');
+  // nothing greyed: no groups at all, every banned operator in the rest
+  const none = BannedByBond({ model: { ...bondModel(), stateOf: () => null }, onBond() {} });
+  assert.equal([...walk(none)].filter((v) => hasClass(v, 'reg-banned__group')).length, 0);
 });
 
 test('a banned operator is the official grey portrait with the 禁用 corner; a drawn bond keeps its 阵容不完整 corner (round 83)', () => {
@@ -176,7 +192,7 @@ test('a banned operator is the official grey portrait with the 禁用 corner; a 
   assert.equal(byName.sargon.cross, false);
   assert.equal(byName.extra.cross, true);
   assert.equal(byName.extra.tag, null);
-  assert.equal(byName.yan.cross, false);
+  assert.equal(byName.yan, undefined, 'yan is lit: no group of its own (the official list, §37.387)');
   // no tier is reached before the match (§37.340 review): no disc carries one
   assert.deepEqual(discs.map((d) => d.props.tier), discs.map(() => undefined));
   // the CSS: portraits at the official proportions (rows of at most 7), tier mark bottom-left, the corner on the top-right
