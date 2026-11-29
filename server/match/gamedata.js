@@ -202,6 +202,20 @@ export class GameData {
 
   chess(id) { return own(this._chess, id); }
   item(id) { return own(this._items, id); }
+  /**
+   * The fused (二合一) items: every `canFuse` record's `fuseResult` (规程; empty in the 盟约 periods). The 同盟盟约速查
+   * row draws each operator's carried items as bars above its portrait — white for a normal item, yellow for a fused
+   * one (the owner, 2026-11-30, reading the official panel) — so MatchViews._boardOps sends only these 0/1 flags.
+   * Cached: the table is the version's and never changes.
+   * @returns {Set<string>}
+   */
+  fusedItemIds() {
+    if (!this._fusedItems) {
+      this._fusedItems = new Set();
+      for (const it of Object.values(this._items)) if (it && it.canFuse === true && typeof it.fuseResult === 'string') this._fusedItems.add(it.fuseResult);
+    }
+    return this._fusedItems;
+  }
   bond(id) { return own(this._bonds, id); }
   band(id) { return own(this.raw.bands, id); }
   garrison(id) { return own(this.raw.garrisons, id); }

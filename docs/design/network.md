@@ -46,10 +46,11 @@ S→C:
 - `m.layer {playerId, bondId, add}` — a positive prep layer gain, sent only to that player in ROUND_START / SP_DRAFT /
   PREP for audio feedback. No replay on reconnect/resync and no settlement backfill; battle audio uses `layer` tuples
   from the displayed field. Older clients can ignore this notification without changing gameplay.
-- `m.peek {seq, ops: {[playerId]: [{id, golden?}]}}` — the answer to `g.peek {open: true}` (the requester only): every
+- `m.peek {seq, ops: {[playerId]: [{id, golden?, eq?}]}}` — the answer to `g.peek {open: true}` (the requester only): every
   other seat's on-field operators as `m.private boardOps` has them (board chess only, the field-record char id + the
-  elite bit; `[]` for an eliminated seat). While the flyout stays open, `m.peek {seq, seat, ops}` replaces one seat when
-  its layout changes (an operator added / removed / made elite; a move sends nothing). The subscription ends on
+  elite bit + `eq`, the kinds of the items it carries in order: 0 a normal item, 1 a fused one — never an item id; `[]`
+  for an eliminated seat). While the flyout stays open, `m.peek {seq, seat, ops}` replaces one seat when its layout
+  changes (an operator added / removed / made elite, an item equipped or taken off; a move sends nothing). The subscription ends on
   `open: false`, a disconnect, a leave and the next round / phase boundary. Never in `m.public`, never on disk
   (docs/META.md §5, §37.347).
 - `m.unitStats {seq, round, units: [unitStatsEntry]}` — the answer to `g.unitStats` (`seq` echoed): every own board operator / summon by uid with `{id, uid, defId, hp, alive, maxHp, atk, def, res, interval, blockCnt, moveSpeed, range?, base: {…same}}` and `dir?` (shared/protocol.js `unitStatsEntry`; `range` = an ally's live range grid, facing RIGHT, never a target-selection grid, §21.16; `dir` = the unit's facing now, UP|RIGHT|DOWN|LEFT — the snapshot tuples carry none and UnitInfo `dir` is the facing at send time — which the detail card's range overlay rotates by, GitHub PR #281) as its next battle starts (§18.5)
@@ -80,7 +81,7 @@ bump; clients without these controls keep their existing messages.
   hand:  [ Piece | null ],   // length 10, index = hand slot
   temp:  [ Piece | null ],   // length >= 5: visible slots 0..4, queued overflow at 5+; render only the first five
   board: [ Piece & { row, col, dir } ],   // dir ∈ UP|RIGHT|DOWN|LEFT (§3; bench pieces carry none)
-  boardOps: [ { id, golden?: 1 } ],   // the 「同盟盟约速查」 flyout's own row (§37.347): the board's chess pieces only, as the field-record char id + the elite bit; [] once eliminated. The other seats' rows come from m.peek (§8.2); m.public players[] never carries one
+  boardOps: [ { id, golden?: 1, eq?: [0|1] } ],   // the 「同盟盟约速查」 flyout's own row (§37.347): the board's chess pieces only, as the field-record char id + the elite bit + the kinds of their items (0 normal / 1 fused, §37.386); [] once eliminated. The other seats' rows come from m.peek (§8.2); m.public players[] never carries one
   deployCap, deployCount,
   bonds: [ { bondId, count, active, tier, layers, harmony? /* 调和's +1 is in count, §21.26 */, thresholds, countsHand, effectId? } ],   // sorted: active first, then layers desc; an `off` entry (a bond the mode never activates, with members: count only, never active — the strip's grey 本局禁用 disc, bondsMeta.offBondCounts) comes last. `effectId` only when a 规程 command replaces that bond's effect (the same id the battle input uses). A mapped bond with no members is an extra `{ count: 0, active: false, tier: 0, layers: 0, effectId }` row (not `off`); the strip hides it. Default seasons omit `effectId` and that row.
   effects: [ { id, name, desc, iconKind: 'band'|'choice'|'team'|'item'|'garrison', iconId, counter?, counterText?, progress?: {current,total}, roundProgress?: {current,total} /* read-only preparation counters; a bounty's counterText: 还剩 N 场作战, §20.6 */ } ],

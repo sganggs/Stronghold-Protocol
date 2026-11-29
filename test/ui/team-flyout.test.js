@@ -3,8 +3,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { flyOpRec, flyOpsFor, flyOpChessId, mergeFlyOps, flyBondList, bondPopupNav } from '../../public/js/ui/teamPanel.js';
+import { flyOpRec, flyOpsFor, flyOpChessId, mergeFlyOps, flyBondList, bondPopupNav, fusedItemIds, FlyOps } from '../../public/js/ui/teamPanel.js';
 import { stripBondList } from '../../public/js/ui/gameLogic.js';
+import { withContent } from '../helpers/contentSet.js';
 
 const players = [
   { playerId: 'p_0', alive: true, fieldId: 'n:p_0' },
@@ -69,7 +70,8 @@ test('flyOpsFor: a running battle reads ownerOps, and the other group / a dead s
   };
   const recs = { chess_char_7_2: { charId: 'char_7', isGolden: true }, chess_char_8_1: { charId: 'char_8', isGolden: false } };
   const ops = flyOpsFor({ myId: 'p_0', field, players, cc: true, runner, lookup: (id) => recs[id] || null });
-  assert.deepEqual(ops, { p_2: [{ id: 'chess_char_7_2', golden: 1 }] }, 'p_1 is not on this field; p_3 is eliminated');
+  // the entry's item comes along as its kind flag (eq: 0, a normal item; test 'flyOpsFor: an on-screen field…' below)
+  assert.deepEqual(ops, { p_2: [{ id: 'chess_char_7_2', golden: 1, eq: [0] }] }, 'p_1 is not on this field; p_3 is eliminated');
   assert.equal(ops.p_3, undefined);
 });
 
@@ -210,3 +212,50 @@ test('wiring: a flyout disc opens its popup as `from: \'fly\'`, a spectator seat
   const panel = readFileSync(new URL('../../public/js/ui/teamPanel.js', import.meta.url), 'utf8');
   assert.match(panel, /closest\('\.team, \.bpop, \.bpop-nav, \.dpanel'\)/, 'the ‹ › arrows sit outside .bpop');
 });
+
+// The official row's equipment bars (the owner, 2026-11-30): one bar per carried item over the portrait, white for a
+// normal item, yellow for a fused (二合一) one. The server sends the flags (`eq`, test/match/flyout-equipment.test.js);
+// an on-screen field's units carry item ids, from which flyOpsFor derives the same flags.
+test('fusedItemIds: every canFuse record\'s fuseResult, cached per table', () => {
+  const table = {
+    a: { id: 'a', canFuse: true, fuseWith: 'b', fuseResult: 'ab' },
+    b: { id: 'b', canFuse: true, fuseWith: 'a', fuseResult: 'ab' },
+    c: { id: 'c', canFuse: false, fuseResult: 'never' },
+    ab: { id: 'ab' },
+  };
+  const set = fusedItemIds(table);
+  assert.deepEqual([...set], ['ab']);
+  assert.equal(fusedItemIds(table), set, 'the same table: the cached set');
+  assert.equal(fusedItemIds({}).size, 0);
+  assert.equal(fusedItemIds(null).size, 0);
+});
+
+test('flyOpsFor: an on-screen field\'s units bring their items as eq flags (0 normal, 1 fused)', () => {
+  const field = {
+    fieldId: 'n:p_1', prep: true,
+    units: [
+      { kind: 'op', ownerId: 'p_1', id: 'u1', avatar: 'char_1001', items: ['normal_1', 'ab'] },
+      { kind: 'op', ownerId: 'p_1', id: 'u2', avatar: 'char_1002', items: [] },
+      { kind: 'op', ownerId: 'p_1', id: 'u3', avatar: 'char_1003', items: [{ id: 'ab' }] },
+    ],
+  };
+  const ops = flyOpsFor({ myId: 'p_0', field, players, lookup: () => null, fused: new Set(['ab']) });
+  assert.deepEqual(ops.p_1, [{ id: 'char_1001', eq: [0, 1] }, { id: 'char_1002' }, { id: 'char_1003', eq: [1] }]);
+});
+
+test('FlyOps: one bar per item over the portrait, the fused ones yellow; the button names elite and equipment', () => withContent({
+  chess: { chess_a: { chessId: 'chess_a', charId: 'char_1001', name: '甲', tier: 3 } },
+}, () => {
+  const rows = FlyOps({ ops: [{ id: 'char_1001', golden: 1, eq: [0, 1] }, { id: 'char_1002' }], onOp: () => {} });
+  assert.equal(rows.length, 2);
+  const [first, second] = rows;
+  const bars = first.props.children[0];
+  assert.match(bars.props.class, /team__fly-eq/);
+  const pills = bars.props.children.flat().filter((x) => x && x.type === 'i');
+  assert.deepEqual(pills.map((p) => p.props.class || null), [null, 'is-fused'], 'white, then yellow');
+  assert.match(first.props['aria-label'], /·/, 'the label adds 精锐 and the equipment count');
+  assert.equal(second.props.children[0], null, 'no items: no bars');
+  const many = FlyOps({ ops: [{ id: 'char_1003', eq: [0, 0, 0, 1] }] })[0];
+  assert.match(many.props.children[0].props.class, /is-many/, 'four or more bars get narrower');
+}, 'flyops'));
+

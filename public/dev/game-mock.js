@@ -233,9 +233,13 @@ function buildState() {
       return { bondId: b.bondId, count, active: tier > 0, tier, layers: 12 + ((k * 7 + i * 5) % 40), thresholds };
     });
   });
-  priv.boardOps = priv.alive === false ? [] : board.filter((x) => x.kind === 'chess').map((x) => {
+  // `eq`: the kinds of the items each operator carries (0 normal, 1 fused — the official white / yellow bars), a fixed
+  // pattern so the screenshots show every case
+  const EQ = [[0], [], [0, 1], [1], [0, 0], [], [0, 0, 1]];
+  priv.boardOps = priv.alive === false ? [] : board.filter((x) => x.kind === 'chess').map((x, k) => {
     const rec = data.lookup('chess', x.id);
-    return { id: rec?.charId || x.id, ...(x.golden ? { golden: 1 } : {}) };
+    const eq = EQ[k % EQ.length];
+    return { id: rec?.charId || x.id, ...(x.golden ? { golden: 1 } : {}), ...(eq.length ? { eq } : {}) };
   });
 
   const pub = {
@@ -779,14 +783,17 @@ async function mockRequest(t, f = {}) {
       return {};
     }
     // 「同盟盟约速查」: like server/match/match/peek.js, an open answers m.peek's snapshot — every other seat's on-field
-    // operators as { id: charId, golden? } ([] for an eliminated seat); a close only drops the subscription
+    // operators as { id: charId, golden?, eq? } ([] for an eliminated seat); a close only drops the subscription
     case 'g.peek': {
       if (f.open) {
         const ops = {};
         pub.players.forEach((x, i) => {
           if (x.playerId === ME) return;
           ops[x.playerId] = x.alive === false ? [] : S.pool.slice(i * 6, i * 6 + 3 + (i % 3))
-            .map((c, k) => ({ id: c.charId, ...(k === 1 ? { golden: 1 } : {}) }));
+            .map((c, k) => {
+              const eq = [[0, 0], [1], [], [0, 1], [0]][(k + i) % 5];
+              return { id: c.charId, ...(k === 1 ? { golden: 1 } : {}), ...(eq.length ? { eq } : {}) };
+            });
         });
         store.patch('match', { peek: ops });
       }

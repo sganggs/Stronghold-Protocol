@@ -144,6 +144,23 @@ function charName(id) {
 }
 
 /**
+ * The fused (二合一) item ids of the loaded content: every `canFuse` record's `fuseResult` (server GameData.fusedItemIds).
+ * An on-screen field's units carry their item ids, so the flyout derives the same `eq` flags the server sends in
+ * boardOps / m.peek (0 normal, 1 fused). Cached per item table. Exported for the UI tests.
+ * @param {any} [items] the items table (data.get('items'))
+ * @returns {Set<string>}
+ */
+let fusedCache = { table: undefined, set: new Set() };
+export function fusedItemIds(items = data.get('items')) {
+  if (fusedCache.table !== items) {
+    const set = new Set();
+    for (const it of Object.values(items || {})) if (it && it.canFuse === true && typeof it.fuseResult === 'string') set.add(it.fuseResult);
+    fusedCache = { table: items, set };
+  }
+  return fusedCache.set;
+}
+
+/**
  * Build a chess-shaped record for the thumbnail when `boardOps` sends a char id (not a chess id, which UnitThumb
  * already knows how to look up). Exported for the UI tests.
  */
@@ -187,7 +204,7 @@ export function flyOpChessId(u, lookup = (id) => data.lookup('chess', id), chess
  * the row while that board is plainly on screen). A battle reads the runner's board in client combat, else the meta's.
  * Exported for the tests.
  */
-export function flyOpsFor({ myId, priv = null, field = null, players = null, cc = false, runner = null, lookup = (id) => data.lookup('chess', id) }) {
+export function flyOpsFor({ myId, priv = null, field = null, players = null, cc = false, runner = null, lookup = (id) => data.lookup('chess', id), fused = fusedItemIds() }) {
   const out = {};
   const own = priv?.boardOps;
   if (Array.isArray(own) && own.length) out[myId] = own;
@@ -211,7 +228,9 @@ export function flyOpsFor({ myId, priv = null, field = null, players = null, cc 
       // `golden`: the elite bit is the chess record's, as UnitThumb reads it — without it this on-screen row would win
       // over m.peek's `golden: 1` (mergeFlyOps) and drop the elite frame (PR #922 review)
       const golden = !!u.golden || (typeof u.defId === 'string' && !!lookup(u.defId)?.isGolden);
-      if (id) ops.push({ id, ...(golden ? { golden: 1 } : {}) });
+      // the kinds of its items, as boardOps / m.peek send them (0 normal, 1 fused): the field units carry item ids
+      const eq = Array.isArray(u.items) ? u.items.map((it) => (fused.has(typeof it === 'string' ? it : it?.id) ? 1 : 0)) : [];
+      if (id) ops.push({ id, ...(golden ? { golden: 1 } : {}), ...(eq.length ? { eq } : {}) });
     }
     if (ops.length) out[pid] = ops;
   }
@@ -289,17 +308,23 @@ export function FlyBonds({ bonds, ownerId, onBond = null, layersDisabled = false
 
 /**
  * The operators a seat has on its field; the cell around this list is the sideways scroller. A click opens that
- * operator's card (`onOp`), the same TeamDetailPanel a bench / hand operator opens.
+ * operator's card (`onOp`), the same TeamDetailPanel a bench / hand operator opens. As in the official row (the owner,
+ * 2026-11-30): an elite operator's portrait glows orange from the bottom (game.css), and one bar per carried item sits
+ * over the portrait — white for a normal item, yellow for a fused (二合一) one (`eq`, boardOps / m.peek / flyOpsFor).
+ * Exported for the UI tests.
  */
-function FlyOps({ ops, onOp = null }) {
+export function FlyOps({ ops, onOp = null }) {
   const list = Array.isArray(ops) ? ops : [];
-  const thumb = (u) => html`<${UnitThumb} kind="chess" id=${u.id} rec=${flyOpRec(u)} size="xs" golden=${!!u.golden} class="team__fly-op" />`;
   return list.map((u, i) => {
-    if (!onOp) return html`<${UnitThumb} key=${`${u.id}:${i}`} kind="chess" id=${u.id} rec=${flyOpRec(u)} size="xs"
-      golden=${!!u.golden} class="team__fly-op" />`;
+    const eq = Array.isArray(u.eq) ? u.eq : [];
+    const bars = eq.length ? html`<span class=${cx('team__fly-eq', eq.length > 3 && 'is-many')} aria-hidden="true">
+      ${eq.map((f, k) => html`<i key=${k} class=${f ? 'is-fused' : null}></i>`)}</span>` : null;
+    const thumb = html`<${UnitThumb} kind="chess" id=${u.id} rec=${flyOpRec(u)} size="xs" golden=${!!u.golden} class="team__fly-op" />`;
+    if (!onOp) return html`<span key=${`${u.id}:${i}`} class="team__fly-opcell">${bars}${thumb}</span>`;
     const name = data.lookup('chess', u.id)?.name || charName(u.id) || u.id;
-    return html`<button type="button" key=${`${u.id}:${i}`} class="team__fly-opbtn" title=${name} aria-label=${name}
-      onClick=${() => onOp(u)}>${thumb(u)}</button>`;
+    const label = [name, u.golden ? t('精锐') : null, eq.length ? `${t('装备')} ${eq.length}` : null].filter(Boolean).join(' · ');
+    return html`<button type="button" key=${`${u.id}:${i}`} class="team__fly-opcell team__fly-opbtn" title=${label} aria-label=${label}
+      onClick=${() => onOp(u)}>${bars}${thumb}</button>`;
   });
 }
 

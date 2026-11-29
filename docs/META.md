@@ -1180,10 +1180,12 @@ PREP ready/acting · COMBAT/boss combat/done · UNITE helping/done · others don
 (+ the player's bounty enemies, tag `bounty`; boss rounds: the player's boss field, tag `boss` — the leader's entry with its
 spawn tile `start`, where the boss-field prep shows it —, + its bounties).
 
-`m.private boardOps` = `ps.alive ? [{ id: charId, golden?: 1 }] : []` — the chess pieces on the player's own board
-(its field record char, so a 替补 / 自选 slot shows the operator it actually deploys), for the alliance-bond flyout
-(「同盟盟约速查」).
-Board only: the hand, the temp area, equipment, summons (tokens), coordinates and `standInFor` are not copied; `[]` once
+`m.private boardOps` = `ps.alive ? [{ id: charId, golden?: 1, eq?: [0|1, …] }] : []` — the chess pieces on the player's
+own board (its field record char, so a 替补 / 自选 slot shows the operator it actually deploys), for the alliance-bond
+flyout (「同盟盟约速查」). `eq` lists the kinds of the items the piece carries, in order: `0` a normal item, `1` a fused
+(二合一) one (a `canFuse` record's `fuseResult`, GameData.fusedItemIds) — the official row's white / yellow bars over
+the portrait; no item id is sent.
+Board only: the hand, the temp area, item ids, summons (tokens), coordinates and `standInFor` are not copied; `[]` once
 the seat is eliminated. It is per-viewer on purpose: `m.public players[]` has NO `boardOps` — that view is one
 broadcast for every seat and the spectator bench, so the field there would bypass `g.watch` (§1.4). A teammate's
 operators reach the flyout through `g.peek` / `m.peek` (below) while the flyout is open — the standing roster channel —

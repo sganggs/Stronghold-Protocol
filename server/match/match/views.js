@@ -212,8 +212,9 @@ export class MatchViews {
 
   /**
    * 「同盟盟约速查」浮窗：玩家棋盘上的棋子，精简——只含缩略图要画的棋子 id（座位场上记录的 char id，
-   * 使 补位 / 自选 槽位显示它实际出战的干员）与精英位。召唤物不是干员，排除；手牌、暂存、装备、召唤物与
-   * 坐标同样排除。这份名单发给两处：自己的座位在 m.private 的 boardOps 里，其余座位经 peek 通道
+   * 使 补位 / 自选 槽位显示它实际出战的干员）、精英位，和它身上装备的种类标记 `eq`（按装备顺序，0 = 普通装备，
+   * 1 = 二合一的进阶装备；官方在头像上方画白条 / 黄条，owner 2026-11-30）——只有这两种标记，不发装备 id。
+   * 召唤物不是干员，排除；手牌、暂存、召唤物与坐标同样排除。这份名单发给两处：自己的座位在 m.private 的 boardOps 里，其余座位经 peek 通道
    * （MatchPeek._peekOps → m.peek）发给除本人外的每个座位（观战席除外）。完整的棋盘仍只在 m.private
    * 与侦察 / 战场视图里。
    */
@@ -221,12 +222,15 @@ export class MatchViews {
     const ops = [];
     if (!ps || ps.alive === false) return ops;
     const gd = ps.gd || this.gd;
+    const fused = typeof gd.fusedItemIds === 'function' ? gd.fusedItemIds() : null;
     for (const { piece } of boardOrder(ps.board)) {
       if (piece.kind !== 'chess') continue;
       const rec = ps.fieldRecord(gd.chess(piece.id));
+      const eq = (Array.isArray(piece.items) ? piece.items : []).map((it) => (fused && it && fused.has(it.id) ? 1 : 0));
       ops.push({
         id: (rec && rec.charId) || piece.id,
         ...(rec && rec.isGolden ? { golden: 1 } : {}),
+        ...(eq.length ? { eq } : {}),
       });
     }
     return ops;

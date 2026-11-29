@@ -706,8 +706,9 @@ export const S2C = [
   'm.layer',
   // m.unitStats { seq, round, units: [unitStatsEntry] } — the answer to g.unitStats (the requester only)
   'm.unitStats',
-  // m.peek { seq, ops: { [playerId]: [{ id, golden? }] } } —— g.peek 的应答（只发给请求者）：除自己外所有座位的
-  // 干员名单，形状同 m.private boardOps。m.peek { seq, seat, ops } 替换单个座位。
+  // m.peek { seq, ops: { [playerId]: [{ id, golden?, eq? }] } } —— g.peek 的应答（只发给请求者）：除自己外所有座位的
+  // 干员名单，形状同 m.private boardOps（eq：身上装备按顺序的种类标记，0 普通 / 1 二合一进阶，不含装备 id）。
+  // m.peek { seq, seat, ops } 替换单个座位。
   'm.peek',
   // client-side combat (DESIGN §14): b.start { battleId, fieldId, kind, spec, authoritative, startAt, serverNow, elapsed,
   // speed, watch? } · b.pool { hp, max, teamLp, acked: { [fieldId]: cumulative boss damage counted } } ·

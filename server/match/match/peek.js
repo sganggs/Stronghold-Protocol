@@ -12,7 +12,8 @@
 // 准备期、自己的战斗进行中、boss 轮跨组皆然（名册在这些窗口内是静态的，且准备期侦察本就看得到）。已淘汰的座位给
 // `[]`（其 `_boardOps`）。观战席永远到不了本模块（MatchPlatform._handleSeatIntent 只放行 g.watch）。这里的内容不进
 // m.public，也不落盘。载荷与 m.private 的 boardOps 完全同形（MatchViews._boardOps）：只含场上棋子，精简为
-// `{ id, golden? }`，不含手牌 / 暂存 / 装备 / 召唤物 / 坐标。
+// `{ id, golden?, eq? }`（eq 只是身上装备的种类标记 0 普通 / 1 二合一进阶，官方头像上方的白条 / 黄条），不含手牌 /
+// 暂存 / 装备 id / 召唤物 / 坐标。
 //
 // 订阅生命周期：`open: true` 订阅“当前回合 + 当前阶段”并回一次快照；`open: false`、离场、断线都会解除，回合 /
 // 阶段变化也会在下一帧 flush 时解除（_flushPeek）——浮窗只是打开时那个准备 / 战斗窗口的一瞥，客户端在同一边界
@@ -77,16 +78,20 @@ export class MatchPeek {
     return !!ps && ps.playerId !== viewer.playerId;
   }
 
-  /** 该座位的浮窗名单：取 `_boardOps`（只含场上棋子，字段记录的 char id + 精英位），
+  /** 该座位的浮窗名单：取 `_boardOps`（只含场上棋子，字段记录的 char id + 精英位 + 装备种类标记 `eq`），
    *  并保持稳定顺序，使“同一个棋子挪到别的格子”仍是同一份名单。 */
   _peekOps(ps) {
-    const list = this._boardOps(ps).map((u) => (u.golden ? { id: u.id, golden: 1 } : { id: u.id }));
-    list.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : (a.golden ? 1 : 0) - (b.golden ? 1 : 0)));
+    const list = this._boardOps(ps).map((u) => ({
+      id: u.id, ...(u.golden ? { golden: 1 } : {}), ...(Array.isArray(u.eq) && u.eq.length ? { eq: u.eq.slice() } : {}),
+    }));
+    const eqKey = (u) => (u.eq ? u.eq.join('') : '');
+    list.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1
+      : ((a.golden ? 1 : 0) - (b.golden ? 1 : 0)) || (eqKey(a) < eqKey(b) ? -1 : eqKey(a) > eqKey(b) ? 1 : 0)));
     return list;
   }
 
-  /** 一个座位布局的身份：排序后的干员 id 与精英位（位置不参与）。 */
-  _peekSigOf(list) { return list.map((u) => (u.golden ? `${u.id}*` : u.id)).join(','); }
+  /** 一个座位布局的身份：排序后的干员 id、精英位与装备标记（位置不参与；装上 / 卸下装备算变化）。 */
+  _peekSigOf(list) { return list.map((u) => `${u.id}${u.golden ? '*' : ''}${u.eq ? `:${u.eq.join('')}` : ''}`).join(','); }
 
   /** 解除某座位的订阅（离场、断线）：不再向它推送，并遗忘它的 known 集合。 */
   _peekForget(playerId) {

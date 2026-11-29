@@ -39,7 +39,7 @@ test('g.peek: the snapshot names the other seats only, lean, and never goes to a
   assert.deepEqual(Object.keys(snap.ops).sort(), ['p_1', 'p_2'], 'the own seat is m.private boardOps, never here');
   for (const list of Object.values(snap.ops)) {
     assert.equal(list.length, 1);
-    for (const u of list) assert.deepEqual(Object.keys(u).sort().filter((k) => !['id', 'golden'].includes(k)), [], `${u.id}: lean`);
+    for (const u of list) assert.deepEqual(Object.keys(u).sort().filter((k) => !['id', 'golden', 'eq'].includes(k)), [], `${u.id}: lean`);
   }
   assert.equal(h.lastTo('p_1', 'm.peek'), null, 'a unicast: the mate got nothing');
   assert.equal(h.lastTo('p_2', 'm.peek'), null);

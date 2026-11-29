@@ -2,8 +2,8 @@
 //   * m.public 是面向所有座位与观战席的一条广播，绝不能携带按座位裁剪的名册
 //     （players[].boardOps 会送到观战席，而观战席只被 g.watch 接纳——test/match/watch-bonds.test.js 对
 //     players[].bonds 记录了同一规则）。
-//   * m.private（单席）携带自己的 boardOps：只含场上棋子，精简 { id, golden? }，不含手牌 / 暂存 / 装备 /
-//     召唤物 / 坐标 / standInFor，淘汰后为 []。
+//   * m.private（单席）携带自己的 boardOps：只含场上棋子，精简 { id, golden?, eq? }（eq 只是身上装备的种类标记，
+//     test/match/flyout-equipment.test.js），不含手牌 / 暂存 / 装备 id / 召唤物 / 坐标 / standInFor，淘汰后为 []。
 // 队友的名册改走状态通道（g.peek / m.peek，test/match/peek.test.js）；与屏上侦察 / 战场视图的合并在
 // test/ui/team-flyout.test.js。
 import { test } from 'node:test';
@@ -67,7 +67,7 @@ test('m.private.boardOps: board chess only, lean fields; hand / temp / items / s
 
   const ops = b.privateView().boardOps;
   assert.equal(ops.length, 2, 'board chess only: the hand operator, the item and the summon token are not operators on the field');
-  for (const u of ops) assert.deepEqual(Object.keys(u).sort().filter((k) => !['id', 'golden'].includes(k)), [], `${u.id}: lean`);
+  for (const u of ops) assert.deepEqual(Object.keys(u).sort().filter((k) => !['id', 'golden', 'eq'].includes(k)), [], `${u.id}: lean`);
   const goldenOp = ops.find((u) => u.golden);
   assert.ok(goldenOp, 'the elite bit is kept');
   assert.equal(goldenOp.id, h.m.gd.chess(goldenId).charId, 'the field record char id, not the chess id');

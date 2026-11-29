@@ -631,10 +631,37 @@
 /* a count with temporary layers reads gold, as on the strip (bond.css .bslot.has-temp-layers) */
 .team__fly-bonds .bond.has-temp-layers .bond__count { color: var(--gold-2); }
 .team__fly-ops .team__fly-track { gap: .08rem; }
-/* the official portraits fill about three quarters of the cell's height, the tier badge in the lower left corner (inside
-   the portrait: the cell clips what sticks out) and sized with the portrait, no px floor */
-.team__fly-ops .uthumb { --ut: calc(var(--fly-square, .86rem) * .76); flex: none; }
-.team__fly-ops .uthumb .uthumb__tier { --tier-h: calc(var(--ut) * .3); top: auto; bottom: 0; left: 0; }
+/* The official portraits (the owner's screenshot and notes, 2026-11-30): square, about three quarters of the cell's
+   height, on a light grey ground; the tier badge in the lower left corner (inside the portrait: the cell clips what
+   sticks out), sized with the portrait, no px floor. An ELITE operator glows orange from the bottom of its portrait
+   (behind the art, whose ground is mostly transparent, plus a soft overlay for the opaque ones) instead of our gold
+   frame. Over the portrait, one bar per carried item: white a normal item, yellow a fused (二合一) one. */
+.team__fly-ops { --fly-op: calc(var(--fly-square, .86rem) * .76); }
+.team__fly-opcell { position: relative; display: block; flex: none; line-height: 0; }
+.team__fly-ops .uthumb { --ut: var(--fly-op); flex: none; }
+.team__fly-ops .uthumb .uthumb__art {
+  clip-path: none; border: 1px solid rgba(255, 255, 255, .32);
+  background: linear-gradient(180deg, #d8dcde, #98a0a4);
+}
+.team__fly-ops .uthumb .uthumb__tier { --tier-h: calc(var(--ut) * .3); top: auto; bottom: 0; left: 0; z-index: 2; }
+.team__fly-ops .uthumb.is-golden .uthumb__art {
+  border-color: rgba(255, 176, 96, .8); box-shadow: none;
+  background: linear-gradient(0deg, #ff7a10 0%, #ff9a3a 34%, #f2c494 66%, #d8dcde 100%);
+}
+.team__fly-ops .uthumb.is-golden::after {
+  inset: 0; z-index: 1; border: 0; clip-path: none; mix-blend-mode: screen;
+  background: linear-gradient(0deg, rgba(255, 122, 16, .6), rgba(255, 122, 16, 0) 45%);
+}
+.team__fly-eq {
+  position: absolute; left: 50%; top: 0; z-index: 3; transform: translate(-50%, -55%);
+  display: flex; gap: calc(var(--fly-op) * .05); pointer-events: none;
+}
+.team__fly-eq i {
+  display: block; flex: none; width: calc(var(--fly-op) * .22); height: calc(var(--fly-op) * .085); border-radius: 999px;
+  background: #f2f4f5; box-shadow: 0 0 0 1px rgba(0, 0, 0, .55), 0 1px 2px rgba(0, 0, 0, .45);
+}
+.team__fly-eq i.is-fused { background: #ffcf33; }
+.team__fly-eq.is-many i { width: calc(var(--fly-op) * .16); }
 .team__fly-opbtn {
   flex: none; padding: 0; border: 0; background: none; line-height: 0; cursor: pointer;
   border-radius: 2px;
