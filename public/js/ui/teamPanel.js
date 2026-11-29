@@ -147,9 +147,13 @@ function charName(id) {
  * Build a chess-shaped record for the thumbnail when `boardOps` sends a char id (not a chess id, which UnitThumb
  * already knows how to look up). Exported for the UI tests.
  */
-export function flyOpRec(u, lookup = (id) => data.lookup('chess', id), nameOf = charName) {
+export function flyOpRec(u, lookup = (id) => data.lookup('chess', id), nameOf = charName, chess = () => data.get('chess')) {
   if (!u?.id || lookup(u.id)) return null;
-  return { charId: u.id, name: nameOf(u.id) || u.id, assets: { avatar: u.id }, isGolden: !!u.golden };
+  // the tier badge every portrait of the official rows carries: the tier of that char's chess record (golden first for a
+  // golden operator, flyOpChessId's rule); none when the table does not know the char
+  const cid = flyOpChessId(u, lookup, chess);
+  const tier = cid ? Number((chess() || {})[cid]?.tier ?? lookup(cid)?.tier) || 0 : 0;
+  return { charId: u.id, name: nameOf(u.id) || u.id, assets: { avatar: u.id }, isGolden: !!u.golden, ...(tier > 0 ? { tier } : {}) };
 }
 
 /**
@@ -259,11 +263,12 @@ export function bondPopupNav(open, { stripBonds = null, stripOwnerId = null, pla
   return { ids: [], ownerId: null };
 }
 
-/** The seat's bonds, icon only — no names, no empty-state copy (the reviewer's point against reusing BondStrip).
+/** The seat's bonds with their names under the discs, as the official rows show them (the owner's screenshot of the official
+ * panel, 2026-11-30); no empty-state copy (the reviewer's point against reusing BondStrip).
  * Each disc is the strip's disc for the same entry (bondStrip.js bondDisplay, §37.342): the ring by the version's rule
  * (盟约: N_N of the first threshold once active; 规程: the unbroken 1_1), the k-of-N member ring while inactive, the
  * stack count with the temporary layers (`total`, gold like the strip's: `has-temp-layers`), the tooltip's count over the first threshold (bondCountCap, the
- * popup's denominator). No stage numeral: the row is icon only. `bonds` are the entries the popup a disc opens reads
+ * popup's denominator). No stage numeral (the official rows have none). `bonds` are the entries the popup a disc opens reads
  * (game.js `flyBonds`: watchBonds.js playerBonds with the live / temporary layers), so the disc and the card agree.
  * `layersDisabled` (联防 / boss: layers no longer stack) freezes the pips as the top strip does.
  * Exported for the UI tests. */
@@ -277,7 +282,7 @@ export function FlyBonds({ bonds, ownerId, onBond = null, layersDisabled = false
     const title = `${name} ${count}/${cap ?? '-'}${b.harmony > 0 ? t('（含调和 +{harmony}）', { harmony: b.harmony }) : ''}`;
     return html`<${BondDisc} key=${b.bondId} name=${name} icon=${bondIconUrl(m, b.bondId)}
       layers=${rec?.noStack ? undefined : total} tier=${tier} members=${count} minCount=${th[0] ?? 0}
-      active=${!!b.active} phased=${phased} size="sm" showName=${false} layersDisabled=${layersDisabled} title=${title}
+      active=${!!b.active} phased=${phased} size="sm" layersDisabled=${layersDisabled} title=${title}
       class=${tempLayers > 0 ? 'has-temp-layers' : null} onClick=${onBond ? () => onBond(b.bondId, ownerId) : undefined} />`;
   });
 }
@@ -306,8 +311,10 @@ function FlyOps({ ops, onOp = null }) {
 function FlyBand({ bandId, owner = null, onOpen = null }) {
   const b = typeof bandId === 'string' && bandId ? data.lookup('bands', bandId) : null;
   if (!b) return html`<div class="team__fly-band" role="group" aria-label=${t('策略')}></div>`;
+  // the official square carries a magnifier in its lower right corner (it opens the strategy, as here)
   return html`<button type="button" class="team__fly-band is-clickable" aria-label=${t('策略')} title=${b.name || ''}
-    onClick=${(e) => onOpen?.(bandId, owner, e.currentTarget)}><${BandIcon} bandId=${bandId} /></button>`;
+    onClick=${(e) => onOpen?.(bandId, owner, e.currentTarget)}><${BandIcon} bandId=${bandId} />
+    <span class="team__fly-band__zoom" aria-hidden="true"><${Icon} name="search" /></span></button>`;
 }
 
 /** Band details anchored to the right of the flyout (fixed, so the per-cell scrollers cannot clip it). */
@@ -331,9 +338,10 @@ function BandPopup({ band, onClose }) {
 
 /**
  * 「同盟盟约速查」: the window, opened by a tap on a teammate's avatar (the official flow has no toggle of its own; the
- * owner, 2026-11-29), one panel with every seat's row on it (the owner, 2026-11-29: no row-by-row black bars).
- * A row is a three-column grid — bonds 1fr, on-field operators 1fr,
- * the strategy square — so both halves take the same width and the strategy always shares its row. Rows mirror the
+ * owner, 2026-11-29), laid out like the official panel (the owner's screenshot, 2026-11-30): one dark backdrop from the
+ * screen's left edge behind the roster (TeamPanel's `.team__fly-bg`) with each seat's grey cells on it. A row is a
+ * three-column grid — bonds, on-field operators (the official widths, about 0.63 : 1), the strategy square — so the
+ * strategy always shares its row. Rows mirror the
  * roster heights (`rowH`, measured by TeamPanel), so expanding a 「前往查看」 row does not shift the rest. Every cell
  * pans sideways on its own (mouse drag or native touch pan); each close/reopen starts at the leftmost bond again.
  */
@@ -402,11 +410,6 @@ function BondsFlyout({ players, myId, open, onBond = null, flyOps = null, seatBo
     e.preventDefault();
     e.stopPropagation();
   };
-  // one panel (the owner, 2026-11-29): the official battle panel ground behind every row and the band board under each
-  // strategy when the local art has them (game.css .team__fly-window, [ASSUMED] sprites)
-  const panelArt = localAsset('ui/battle', 'detail_bg');
-  const boardArt = localAsset('ui/battle', 'band_info_board');
-  const artVars = [panelArt && `--fly-panel:url("${panelArt}")`, boardArt && `--fly-board:url("${boardArt}")`].filter(Boolean).join(';');
   const cell = (cls, empty, children) => html`<div class=${cx('team__fly-cell', cls, empty && 'is-empty')}>
     <div class="team__fly-track">${empty ? null : children}</div>
   </div>`;
@@ -421,8 +424,7 @@ function BondsFlyout({ players, myId, open, onBond = null, flyOps = null, seatBo
     </div>`;
   };
   return html`<div class=${cx('team__fly', open && 'is-open')}>
-    ${open ? html`<div class=${cx('team__fly-window', panelArt && 'has-panel', boardArt && 'has-board')} id="team-bonds" role="region"
-        aria-label=${t('同盟盟约速查')} style=${artVars || undefined}>
+    ${open ? html`<div class="team__fly-window" id="team-bonds" role="region" aria-label=${t('同盟盟约速查')}>
       <div class="team__fly-rows" ref=${rows} onPointerDown=${down} onPointerMove=${move}
         onPointerUp=${up} onPointerCancel=${up} onClickCapture=${clickCapture}>${players.map(row)}</div>
     </div>` : null}
@@ -503,6 +505,7 @@ export function TeamPanel({ pub, myId, watching, bubbles, onWatch, compact = fal
     // the measured px anchor is only written while the window is open
     if (!bondsOpen) {
       el.style.removeProperty('--fly-left');
+      el.style.removeProperty('--fly-x0');
       return undefined;
     }
     let frame = null;
@@ -520,6 +523,8 @@ export function TeamPanel({ pub, myId, watching, bubbles, onWatch, compact = fal
       const reserve = fxRect && fxRect.width > 0 ? Math.round(vw - fxRect.left) + 8 : 18;
       el.style.setProperty('--fly-left', `${left}px`);
       el.style.setProperty('--fly-square', `${square}px`);
+      // the backdrop starts at the screen's left edge, behind the roster (game.css .team__fly-bg)
+      el.style.setProperty('--fly-x0', `${Math.max(0, Math.round(box.left))}px`);
       // the strategy square is a column of the window's row, so only the reserved gutter comes off the width
       let width = Math.round(vw - box.left - left - reserve);
       // a short viewport (640×360) lifts the shop's 剩余可放置角色 / 冻结 / 刷新 into the roster's height: the window ends
@@ -613,7 +618,7 @@ export function TeamPanel({ pub, myId, watching, bubbles, onWatch, compact = fal
     noteAsked(p);
     onWatch(p);
   };
-  return html`<aside ref=${aside} class=${cx('team', compact && 'team--compact')} aria-label=${t('同盟成员')}>
+  return html`<aside ref=${aside} class=${cx('team', compact && 'team--compact', bondsOpen && 'has-fly')} aria-label=${t('同盟成员')}>
     ${players.map((p) => {
       const self = p.playerId === myId;
       const status = p.alive === false ? 'dead' : p.status;
@@ -665,6 +670,7 @@ export function TeamPanel({ pub, myId, watching, bubbles, onWatch, compact = fal
         ${bubble ? html`<${EmoteBubble} key=${bubble.seq} id=${bubble.id} class="team__bubble" />` : null}
       </div>`;
     })}
+    ${bondsOpen ? html`<div class="team__fly-bg" aria-hidden="true"></div>` : null}
     <${BondsFlyout} players=${players} myId=${myId} open=${bondsOpen}
       onBond=${onBond} flyOps=${flyOps} seatBonds=${seatBonds} onOp=${onOp} rowH=${rowH} layersDisabled=${layersDisabled} />
   </aside>`;

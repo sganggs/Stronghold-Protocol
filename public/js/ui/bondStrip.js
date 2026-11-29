@@ -157,20 +157,20 @@ function BondScroller({ count, children }) {
   </div>`;
 }
 
-/** The numeral over the disc (gameLogic bondStage; nothing at 0). Use the original III sprite; crop out five-pixel stroke periods for I and II. */
+/**
+ * The phase level over the disc (gameLogic bondStage; nothing at 0), drawn as the official bond_level_1–3 sprites are:
+ * one to three white bars (client [uc]autochessbattle hud/autochess_hud_bond_item, 24 × 24 px: bars 3 × 12 px, 2 px
+ * apart, centred, in a soft dark halo; bond.css .bslot__stage-bars). Not the mirror's `hudBondItem/bond_level_3.png`:
+ * that file is a byte copy of the folder's select_frame (the selection bracket), and the old crop of it read as a thin
+ * mint line instead of Ⅰ / Ⅱ (the owner, 2026-11-30). A level above Ⅲ (none in the data) is the plain numeral.
+ */
 function BondStage({ stage }) {
-  const [badSrc, setBadSrc] = useState(null);
   if (!(stage > 0)) return null;
   const numeral = stageNumeral(stage);
   const label = t('阶段 {tier}', { tier: numeral });
-  const src = uiUrl(data.get('assets'), 'hudBondItem/bond_level_3');
-  if (stage > 3 || !src || badSrc === src) return html`<span class="bslot__stage" aria-label=${label}>${numeral}</span>`;
-  const left = stage === 1 ? .09 : stage === 2 ? .14 : .24;
+  if (stage > 3) return html`<span class="bslot__stage" aria-label=${label}>${numeral}</span>`;
   return html`<span class="bslot__stage" aria-label=${label} title=${label}>
-    <span class="bslot__stage-sprite" style=${`--stage-left: ${left}rem; --stage-width: ${stage === 3 ? .24 : left + .05}rem`} aria-hidden="true">
-      <span class="bslot__stage-left"><img src=${src} alt="" draggable=${false} onError=${() => setBadSrc(src)} /></span>
-      ${stage < 3 ? html`<span class="bslot__stage-right"><img src=${src} alt="" draggable=${false} onError=${() => setBadSrc(src)} /></span>` : null}
-    </span>
+    <span class="bslot__stage-bars" aria-hidden="true">${Array.from({ length: stage }, (_, i) => html`<i key=${i}></i>`)}</span>
   </span>`;
 }
 

@@ -22,6 +22,20 @@ test('flyOpRec: a chess id needs no composed record; a char id gets its name (th
   assert.equal(flyOpRec(null), null);
 });
 
+test('flyOpRec: the tier badge comes from the chess record of that char (golden first for a golden operator)', () => {
+  // the official rows show every portrait's tier (the owner's screenshot of the official panel, 2026-11-30)
+  const table = {
+    chess_a: { charId: 'char_1001', tier: 4, isGolden: false },
+    chess_a_g: { charId: 'char_1001', tier: 4, isGolden: true },
+    chess_b: { charId: 'char_2002', tier: 2 },
+  };
+  const none = () => null;
+  assert.equal(flyOpRec({ id: 'char_1001' }, none, () => '能天使', () => table).tier, 4);
+  assert.equal(flyOpRec({ id: 'char_1001', golden: 1 }, none, () => '能天使', () => table).tier, 4);
+  assert.equal(flyOpRec({ id: 'char_2002' }, none, () => null, () => table).tier, 2);
+  assert.equal('tier' in flyOpRec({ id: 'char_9999' }, none, () => null, () => table), false, 'an unknown char gets no badge');
+});
+
 test('flyOpsFor: the own seat is m.private.boardOps, nobody else is copied from the broadcast', () => {
   const ops = flyOpsFor({ myId: 'p_0', priv: { boardOps: [{ id: 'char_1' }, { id: 'char_2', golden: 1 }] }, field: null, players });
   assert.deepEqual(ops, { p_0: [{ id: 'char_1' }, { id: 'char_2', golden: 1 }] });

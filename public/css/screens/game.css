@@ -587,52 +587,54 @@
 @media (prefers-reduced-motion: reduce) { .abadge--boss.is-css .abadge__scan { animation: none; top: 35%; opacity: .7; } }
 
 /* 「同盟盟约速查」 flyout: a window of one row per seat beside the roster, opened by a tap on a teammate's avatar (no toggle bar: the owner, 2026-11-29).
-   A row is a three-column grid — bonds 1fr, on-field operators 1fr, the strategy square — so the strategy always
-   shares its row and the two scrolling halves are equally wide. TeamPanel measures the roster's right edge, the
-   square and the right-hand 指令 column (--fly-left / --fly-square / --fly-w), so the window runs from the widest
-   row (the eye badge included) to the command column's left edge.
-   The window is ONE panel (the owner, 2026-11-29: 「做成官方那样一整个面板，不要一行一行的黑条」): one ground behind every
-   row, a little taller than the roster (--fly-pad), seats parted by hairlines in the roster's row gap and the two
-   halves by a thin rule; no box of its own around a cell. With the local art the ground is the official battle panel
-   ground (ui/battle detail_bg, 90 % opaque) and each strategy sits on the official band board (band_info_board)
-   [ASSUMED: no recording at hand shows the official flyout's sprites; both come from the same battle UI bundle]. */
-.team__fly { --fly-ico: .52rem; --fly-pad: .07rem; position: absolute; top: 0; bottom: 0; left: var(--fly-left, 100%); z-index: 6; width: 0; pointer-events: none; }
-.team__fly-window {
-  position: absolute; left: 0; top: calc(-1 * var(--fly-pad)); bottom: calc(-1 * var(--fly-pad)); pointer-events: auto;
-  width: var(--fly-w, calc(100vw - 4rem)); padding: var(--fly-pad) .1rem;
-  background: rgba(11, 15, 13, .9); border: 1px solid var(--line-2); border-radius: 3px;
-  box-shadow: 0 .1rem .3rem rgba(0, 0, 0, .55);
+   Laid out like the official panel (the owner's screenshot of it, 2026-11-30): ONE dark backdrop that starts at the
+   screen's left edge and runs behind the roster to the window's right end (.team__fly-bg, a little taller than the rows:
+   --fly-pad), and on it each seat's row of grey cells — the bonds (discs with their names), the on-field operators
+   (portraits with their tier badge) and the strategy square (with a magnifier); the official widths are about
+   0.63 : 1 for bonds : operators. TeamPanel measures the roster's right edge, the square, the right-hand 指令 column and
+   the roster's left offset (--fly-left / --fly-square / --fly-w / --fly-x0), so the window runs from the widest row (the
+   eye badge included) to the command column's left edge. */
+.team__fly { --fly-ico: .44rem; --fly-pad: .07rem; position: absolute; top: 0; bottom: 0; left: var(--fly-left, 100%); z-index: 6; width: 0; pointer-events: none; }
+/* under the roster rows (z-index 0 against their 1 while the window is open; it comes after them in the aside, so the
+   rows keep their :nth-child places); a tap on it keeps the window open (it is inside .team) and never reaches the board
+   it covers */
+.team__fly-bg {
+  position: absolute; z-index: 0; left: calc(-1 * var(--fly-x0, .22rem)); top: calc(-1 * var(--fly-pad, .07rem)); bottom: calc(-1 * var(--fly-pad, .07rem));
+  width: calc(var(--fly-x0, .22rem) + var(--fly-left, 0px) + var(--fly-w, 0px));
+  background: rgba(9, 11, 12, .92); box-shadow: 0 .06rem .24rem rgba(0, 0, 0, .45); pointer-events: auto;
 }
-.team__fly-window.has-panel { background: var(--fly-panel) center / cover no-repeat; }
+.team.has-fly .team__row { z-index: 1; }
+.team__fly-window {
+  position: absolute; left: 0; top: 0; bottom: 0; pointer-events: auto;
+  width: var(--fly-w, calc(100vw - 4rem)); padding: 0 .1rem 0 .06rem;
+}
 .team__fly-rows { display: flex; flex-direction: column; gap: .14rem; height: 100%; overflow: hidden; }
 .team__fly-row {
-  position: relative;
-  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) var(--fly-square, .86rem);
-  column-gap: 6px; align-items: center; height: var(--fly-row-h, .8rem); flex: none;
-}
-/* the hairline between two seats, in the middle of the .14rem row gap, fading out towards the strategy column */
-.team__fly-row + .team__fly-row::before {
-  content: ''; position: absolute; left: 0; right: 0; top: calc(-.07rem - .5px); height: 1px; pointer-events: none;
-  background: linear-gradient(90deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, .07) 70%, rgba(255, 255, 255, .03));
+  display: grid; grid-template-columns: minmax(0, .63fr) minmax(0, 1fr) var(--fly-square, .86rem);
+  column-gap: .1rem; align-items: center; height: var(--fly-row-h, .8rem); flex: none;
 }
 /* A row's height mirrors the roster (a 「前往查看」 row is taller), but the cells keep the square size and the row's
    align-items centres them, so a grown bond/operator cell never outgrows the strategy square beside it. */
 .team__fly-cell {
-  box-sizing: border-box; min-width: 0; height: var(--fly-square, .86rem); display: flex; align-items: center; padding: 0 6px;
+  box-sizing: border-box; min-width: 0; height: var(--fly-square, .86rem); display: flex; align-items: center; padding: 0 .1rem;
+  background: rgba(255, 255, 255, .075); border-radius: 3px;
   overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; touch-action: pan-x;
   scrollbar-width: none; cursor: grab;
 }
 .team__fly-cell::-webkit-scrollbar { width: 0; height: 0; }
 .team__fly-cell.is-dragging { cursor: grabbing; user-select: none; }
 .team__fly-cell.is-empty { padding: 0; }
-/* the operators' half starts at a thin rule, so the two halves still read as columns on the one ground */
-.team__fly-ops { border-left: 1px solid rgba(255, 255, 255, .1); }
 .team__fly-track { display: flex; align-items: center; gap: .1rem; width: max-content; }
+.team__fly-bonds .team__fly-track { gap: .12rem; }
 .team__fly-bonds .bond { --disc: var(--fly-ico); }
+.team__fly-bonds .bond__name { font-size: .13rem; font-weight: 500; text-shadow: 0 1px 3px #000; }
 /* a count with temporary layers reads gold, as on the strip (bond.css .bslot.has-temp-layers) */
 .team__fly-bonds .bond.has-temp-layers .bond__count { color: var(--gold-2); }
-.team__fly-ops .team__fly-track { gap: 6px; }
-.team__fly-ops .uthumb { --ut: var(--fly-ico); flex: none; }
+.team__fly-ops .team__fly-track { gap: .08rem; }
+/* the official portraits fill about three quarters of the cell's height, the tier badge in the lower left corner (inside
+   the portrait: the cell clips what sticks out) and sized with the portrait, no px floor */
+.team__fly-ops .uthumb { --ut: calc(var(--fly-square, .86rem) * .76); flex: none; }
+.team__fly-ops .uthumb .uthumb__tier { --tier-h: calc(var(--ut) * .3); top: auto; bottom: 0; left: 0; }
 .team__fly-opbtn {
   flex: none; padding: 0; border: 0; background: none; line-height: 0; cursor: pointer;
   border-radius: 2px;
@@ -644,12 +646,18 @@
 .team__fly-opbtn:hover .uthumb { outline: 2px solid var(--mint-400); outline-offset: -2px; }
 .team__fly-opbtn:focus-visible { outline: 2px solid var(--mint-400); outline-offset: -2px; }
 .team__fly-band {
-  display: flex; align-items: center; justify-content: center;
+  position: relative; display: flex; align-items: center; justify-content: center;
   width: var(--fly-square, .86rem); height: var(--fly-square, .86rem);
-  background: rgba(255, 255, 255, .04); border: 1px solid rgba(255, 255, 255, .16); border-radius: 2px;
+  background: rgba(255, 255, 255, .075); border: 0; border-radius: 3px;
 }
-.team__fly-window.has-board .team__fly-band { background: var(--fly-board) center / 100% 100% no-repeat; border-color: transparent; }
-.team__fly-band .bandicon { --bi: calc(var(--fly-square, .86rem) - max(8px, .1rem)); background: transparent; }
+.team__fly-band .bandicon { --bi: calc(var(--fly-square, .86rem) * .88); background: transparent; }
+/* the official magnifier in the lower right corner */
+.team__fly-band__zoom {
+  position: absolute; right: calc(var(--fly-square, .86rem) * .04); bottom: calc(var(--fly-square, .86rem) * .04);
+  width: calc(var(--fly-square, .86rem) * .26); height: calc(var(--fly-square, .86rem) * .26); display: grid; place-items: center;
+  color: #fff; filter: drop-shadow(0 0 2px rgba(0, 0, 0, .9));
+}
+.team__fly-band__zoom .icon { width: 100%; height: 100%; }
 .team__fly-band .bandicon img { object-fit: contain; }
 /* a picked strategy is a button: it opens the band card beside the flyout */
 .team__fly-band.is-clickable { appearance: none; padding: 0; color: inherit; font: inherit; cursor: pointer; }
