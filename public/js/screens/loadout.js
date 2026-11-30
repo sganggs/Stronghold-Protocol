@@ -675,7 +675,7 @@ function nearestCard(deck, id, inset = 0) {
 
 /** The overlay screen. */
 function LoadoutScreen({ st }) {
-  const ready = useData('chess', 'bonds', 'assets', 'local', 'backups', 'garrisons', 'effects');
+  const ready = useData('chess', 'bonds', 'assets', 'local', 'backups', 'garrisons', 'effects', 'config'); // config: the version family (自选编队's look, §37.405)
   const phase = useStore((s) => s.match?.public?.phase || null);
   const inMatch = useStore((s) => !!s.room?.inMatch);
   // co-op briefing (INFO_CHECK, 25 s): the overlay covers the briefing's own countdown, so it shows the time left — the
@@ -752,6 +752,8 @@ function LoadoutScreen({ st }) {
   // the official picker belongs to the 自选编队 tab of 规程's official look: leaving either closes it (its draft dropped)
   useEffect(() => { if (tab !== 'diy' || !officialDiy) setDiyTier(null); }, [tab, officialDiy]);
   const lost = ready ? missingGameData(tab) : [];
+  // the official 自选编队 picker covers the whole overlay: what it hides is inert (no Tab stop behind it)
+  const diyPicking = tab === 'diy' && officialDiy && !!diyTier && !lost.length;
   const ownRoster = useOwnershipRoster(ready);
   const nNotOwned = notOwnedCount(st.notOwned, ownRoster);
   // 自选编队 (0.2.0 DIY): the stored picks, those the server would keep (the kit list of the last welcome)
@@ -994,7 +996,7 @@ function LoadoutScreen({ st }) {
   return html`<${Fragment}>
   <div class=${cx('lo', deck && 'lo--deck', deckIdx && (folded ? 'has-idx-folded' : 'has-idx'), deck && drawer && base && 'has-drawer')} role="dialog" aria-modal="true" aria-label=${t('干员调配')}>
     <div class="lo__bg" aria-hidden="true"></div>
-    <header class=${cx('lo-top', deck && 'lo-top--deck', deck && tab === 'loadout' && 'lo-top--official')}>
+    <header class=${cx('lo-top', deck && 'lo-top--deck', deck && tab === 'loadout' && 'lo-top--official')} inert=${diyPicking}>
       <div class="lo-top__left">
         ${deck && tab !== 'loadout'
           ? html`<${Button} variant="ghost" size="md" icon="chevronLeft" class="lo-back" onClick=${() => setTab('loadout')} title=${t('返回干员调配')}>${t('干员调配')}<//>`
@@ -1087,14 +1089,14 @@ function LoadoutScreen({ st }) {
       </div>`}
     </header>
     ${tab === 'diy'
-      ? html`<p class=${cx('lo-note', ownLocked && 'is-locked')}><${Icon} name="info" />${diyText}</p>`
+      ? html`<p class=${cx('lo-note', ownLocked && 'is-locked')} inert=${diyPicking}><${Icon} name="info" />${diyText}</p>`
       : tab === 'ownership'
       ? html`<p class=${cx('lo-note', ownLocked && 'is-locked')}><${Icon} name="info" />${ownText}</p>`
       : deck ? null
       : html`<p class=${cx('lo-note', locked && 'is-locked')}><${Icon} name="info" />${locked ? lockedText : fromText}</p>`}
     ${!ready ? html`<div class="lo-loading"><${Spinner} size="sm" />${t('正在载入干员数据（打开页面后仅载入一次）…')}</div>`
       : lost.length ? html`<${DataMissing} files=${lost} />` : tab === 'diy' && officialDiy
-      ? html`<${DiyOverview} m=${m} picks=${st.diy || {}} legal=${diyLegal} ops=${st.ops} onOpen=${setDiyTier}
+      ? html`<${DiyOverview} m=${m} picks=${st.diy || {}} legal=${diyLegal} ops=${st.ops} onOpen=${setDiyTier} inert=${diyPicking}
         pluginControl=${st.from === 'lobby' ? html`<${LobbyPluginTag} testId="diy-plugin-tag" onOpenDiy=${false} />` : null} />`
       : tab === 'diy'
       ? html`<${DiyPanel} m=${m} picks=${st.diy || {}} legal=${diyLegal} kitted=${st.diyKitted} onSet=${setDiySlot} ops=${st.ops} onOps=${setOpsOf}
@@ -1129,7 +1131,7 @@ function LoadoutScreen({ st }) {
         ${loadoutDetail}
       </div>
     </main>`}
-    ${tab === 'diy' && officialDiy && diyTier && !lost.length ? html`<${DiyDeckPicker} key=${diyTier} m=${m} tier=${diyTier} picks=${st.diy || {}}
+    ${diyPicking ? html`<${DiyDeckPicker} key=${diyTier} m=${m} tier=${diyTier} picks=${st.diy || {}}
       kitted=${st.diyKitted} ops=${st.ops} onOps=${setOpsOf} onSet=${setDiySlot} onClose=${() => setDiyTier(null)} />` : null}
   </div>
   ${help ? html`<${DeckHelp} onClose=${() => setHelp(false)} />` : null}

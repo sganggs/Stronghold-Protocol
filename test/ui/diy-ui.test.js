@@ -648,7 +648,9 @@ describe('自选编队 the official way (screens/diyDeck.js, §37.405)', () => {
     const src = readFileSync(path.join(ROOT, 'public/js/screens/loadout.js'), 'utf8');
     assert.match(src, /const officialDiy = ready && diyOfficial\(data\.get\('config'\), classicUi\);/);
     assert.match(src, /tab === 'diy' && officialDiy\s*\? html`<\$\{DiyOverview\}/);
-    assert.match(src, /\$\{tab === 'diy' && officialDiy && diyTier && !lost\.length \? html`<\$\{DiyDeckPicker\}/);
+    assert.match(src, /const diyPicking = tab === 'diy' && officialDiy && !!diyTier && !lost\.length;/);
+    assert.match(src, /\$\{diyPicking \? html`<\$\{DiyDeckPicker\}/, 'the picker over the whole overlay');
+    assert.match(src, /lo-top--official'\)\} inert=\$\{diyPicking\}>/, 'what it covers takes no Tab stop');
     assert.match(src, /document\.querySelector\('\.diy-pick, \.diy-dk'\)/);
     assert.match(src, /onDiy=\$\{\(tier\) => \{ setTab\('diy'\); if \(officialDiy && tier\) setDiyTier\(tier\); \}\}/, 'a 甄选干员 card opens its tier');
   });

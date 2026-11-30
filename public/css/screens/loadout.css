@@ -1041,7 +1041,7 @@
 .lo-ddstats .dstat__v { color: #161616; }
 /* the tabs: dark, the chosen one light */
 .lo-ddtabs { flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); height: max(.6rem, 32px, calc(40px * var(--sp-ui, 1))); background: #2b2b2b; }
-.lo-ddtab { display: flex; align-items: center; justify-content: center; gap: 2px; min-width: 0; padding: 0 2px; font: inherit; font-size: max(calc(.3 * var(--t)), 12px); font-weight: 800;
+.lo-ddtab { display: flex; align-items: center; justify-content: safe center; gap: 2px; min-width: 0; padding: 0 2px; font: inherit; font-size: max(calc(.3 * var(--t)), 12px); font-weight: 800;
   color: #ededed; background: #2b2b2b; border: 0; cursor: var(--sp-cursor-pointer, pointer); white-space: nowrap; overflow: hidden; }
 .lo-ddtab:hover:not(.is-on) { background: #383838; }
 .lo-ddtab.is-on { color: #151515; background: #f4f4f4; }
@@ -1150,7 +1150,7 @@
   box-shadow: .1rem 0 .4rem rgba(0, 0, 0, .6); animation: lo-drawer-slide 320ms cubic-bezier(.16, .84, .3, 1) backwards; }
 .diy-dk__main { position: relative; flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .diy-dk__banner { flex: none; align-self: flex-end; max-width: 100%; display: flex; align-items: center; gap: max(.2rem, calc(8px * var(--sp-ui, 1)));
-  height: max(1rem, 32px, calc(52px * var(--sp-ui, 1))); margin-top: max(.1rem, calc(4px * var(--sp-ui, 1))); padding-left: max(.9rem, calc(28px * var(--sp-ui, 1)));
+  min-height: max(1rem, 32px, calc(52px * var(--sp-ui, 1))); margin-top: max(.1rem, calc(4px * var(--sp-ui, 1))); padding-left: max(.9rem, calc(28px * var(--sp-ui, 1)));
   background: linear-gradient(90deg, transparent, rgba(56, 34, 4, .72) 16%, rgba(104, 62, 8, .78) 58%, #d48712 88%, #f2a52a); }
 .diy-dk__title { min-width: 0; display: flex; flex-direction: column; align-items: flex-end; line-height: 1.18; }
 .diy-dk__name { display: inline-flex; align-items: center; gap: max(.1rem, calc(4px * var(--sp-ui, 1))); font-size: max(calc(.36 * var(--t)), 15px); letter-spacing: .04em;
@@ -1269,7 +1269,7 @@ button.diy-dc__box:disabled { opacity: .4; cursor: var(--sp-cursor-default, defa
    and NO INFO rows smaller [ASSUMED] */
 @media (max-height: 520px) {
   .diy-dk { --dk-panel-w: min(max(5.6rem, 32px, calc(320px * var(--sp-ui, 1))), 92vw); }
-  .diy-dk__banner { height: max(.9rem, 32px, calc(36px * var(--sp-ui, 1))); margin-top: 2px; padding-left: max(.5rem, calc(16px * var(--sp-ui, 1))); gap: max(.12rem, calc(6px * var(--sp-ui, 1))); }
+  .diy-dk__banner { min-height: max(.9rem, 32px, calc(36px * var(--sp-ui, 1))); margin-top: 2px; padding-left: max(.5rem, calc(16px * var(--sp-ui, 1))); gap: max(.12rem, calc(6px * var(--sp-ui, 1))); }
   .diy-dk__count { flex-direction: row; align-items: baseline; gap: 4px; }
   .diy-dk__icon { display: none; }
   .diy-dk__foot { padding: 2px max(.24rem, calc(8px * var(--sp-ui, 1))) 4px; }

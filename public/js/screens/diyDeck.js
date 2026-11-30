@@ -130,15 +130,15 @@ function overviewLead(limits) {
 /**
  * The official 选择自选编队 (the tab's view, hook-free): the title and line, a row per tier — the tier tag, then its slots —;
  * any slot or the tag opens that tier's picker (`onOpen(tier)`). `rowsRef` gets the rows' box (DiyOverview sizes the cards
- * from it, as the deck does).
+ * from it, as the deck does); `inert` while the picker covers it.
  * @param {{ m: any, picks: Record<string, any>, legal: Record<string, any>, ops?: Record<string, any>,
- *   onOpen: (tier: number) => void, pluginControl?: any, rowsRef?: any }} props
+ *   onOpen: (tier: number) => void, pluginControl?: any, rowsRef?: any, inert?: boolean }} props
  */
-export function DiyOverviewView({ m, picks, legal, ops = {}, onOpen, pluginControl = null, rowsRef = null }) {
+export function DiyOverviewView({ m, picks, legal, ops = {}, onOpen, pluginControl = null, rowsRef = null, inert = false }) {
   const D = diyData();
   const backups = D.backups;
   const tiers = [5, 6].filter((tier) => tierSlotList(tier, D).length);
-  return html`<main class="diy diy-ov" data-testid="diy-overview">
+  return html`<main class="diy diy-ov" data-testid="diy-overview" inert=${inert}>
     <header class="diy-ov__head">
       <h2 class="diy-ov__title"><${Img} src=${localAsset('ui/outer', 'diy_icon')} class="diy-ov__icon" fallback=${html`<${Icon} name="user" class="diy-ov__icon" />`} />${t('选择自选编队')}</h2>
       <p class="diy-ov__lead" title=${overviewLead(data.get('config')?.diyBringLimits)}>${overviewLead(data.get('config')?.diyBringLimits)}</p>
@@ -147,7 +147,7 @@ export function DiyOverviewView({ m, picks, legal, ops = {}, onOpen, pluginContr
     <div class="diy-ov__rows" ref=${rowsRef}>
       ${tiers.map((tier) => html`<section key=${tier} class=${cx('diy-ov__row', `lo-op--t${tier}`)} data-tier=${tier} data-testid="diy-ov-row"
           aria-label=${t('{tier}阶 自选', { tier })}>
-        <button type="button" class="diy-ov__tag" onClick=${() => onOpen(tier)} title=${t('{tier}阶 自选', { tier })}>
+        <button type="button" class="diy-ov__tag" onClick=${() => onOpen(tier)} aria-label=${t('{tier}阶 自选', { tier })} title=${t('{tier}阶 自选', { tier })}>
           <${Img} src=${localAsset('ui/outer', `pop_diy_level_${tier}_tag_short`)} class="diy-ov__tagart"
             fallback=${html`<span class="diy-ov__tagcss"><small>NO.</small><b>${ROMAN[tier]}</b></span>`} />
         </button>
