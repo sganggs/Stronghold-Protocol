@@ -221,7 +221,9 @@ function ThemeBrowse({ entries, chosen, activeId, order, onOrder, onChoose, voic
       <div class="tscr__list" ref=${listRef} role="radiogroup" aria-label=${t('更换主题')} onKeyDown=${onKey}>
         ${entries.map((e) => {
           const on = e.id === chosen.id;
+          // the chosen card takes the focus when the screen opens (useModalFocus's data-autofocus)
           return html`<button key=${e.id} type="button" role="radio" aria-checked=${on ? 'true' : 'false'} tabindex=${on ? 0 : -1}
+              data-autofocus=${on ? 'true' : undefined}
               class=${cx('tscr__item', on && 'is-chosen', e.id === activeId && 'is-applied')} data-theme-id=${e.id}
               data-official=${e.official || e.builtin ? '1' : '0'} onClick=${() => onChoose(e.id)}>
             <${Thumb} entry=${e} />

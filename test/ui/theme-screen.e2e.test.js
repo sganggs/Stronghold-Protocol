@@ -73,6 +73,7 @@ describe('更换主题 (headless Chrome)', { skip: !ENABLED && 'set SP_E2E=1 and
       assert.ok(['terminal', 'ac_n_initial', 'ac_n_iron'].every((id) => open.ids.includes(id)), `the installed themes: ${open.ids}`);
       assert.equal(open.ids[0], 'terminal', 'newest first: nothing imported, the built-in look leads the official order');
       assert.equal(open.chosen, 'terminal', 'it opens on the theme in use');
+      assert.equal(await c.page.evaluate(() => document.activeElement?.dataset?.themeId), 'terminal', 'with the focus on it');
       assert.equal(open.applied, 'terminal');
       assert.deepEqual(open.apply, { text: '已设置', disabled: true });
       assert.equal(open.voice, false, 'the built-in look has no voice lines');
