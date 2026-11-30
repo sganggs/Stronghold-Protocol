@@ -2641,5 +2641,15 @@
   "「筛选」按阶级、职业、盟约、名字查找，或切换回列表视图（设置中的「经典界面」以列表为默认）；「更多」里导出 / 导入调配、全部恢复默认。": "“Filter” finds Operators by tier, class, alliance or name, or switches back to the list view (the “Classic UI” setting makes the list the default); “More” exports / imports the loadout or resets all to default.",
   "技能在战斗遇敌时自动触发": "Skills trigger automatically when an enemy is met in combat",
   "模组在局内晋级为精锐后生效": "Modules take effect once the Operator is promoted to Elite in the match",
-  "干员详情": "Operator details"
+  "干员详情": "Operator details",
+  "选择自选编队": "Choose Custom Squad",
+  "可额外编入自选干员。每次模拟开始时，可从中选择每等阶各{n}名，至多{total}名干员进入模拟。": "Add custom Operators to your squad. At the start of each simulation, pick {n} from each tier — at most {total} Operators — to enter it.",
+  "可额外编入自选干员：持有的 6★ 干员或原型干员，只出现在你自己的商店里。": "Add custom Operators: owned 6★ Operators or prototypes, sold only in your own shop.",
+  "{name}：移出编队": "{name}: remove from the squad",
+  "{name}：选入编队": "{name}: add to the squad",
+  "{tier}阶已选满 {n} 名干员，请先取消一名": "Tier {tier} already has {n} Operators: deselect one first",
+  "勾选干员后可调整技能与模组": "Select the Operator to change its skill and module",
+  "可选择{n}名干员加入作战编队": "Choose up to {n} Operators for your squad",
+  "清空选择": "Clear Selection",
+  "轻触右侧干员以查看详情": "Tap an Operator on the right to view details"
 }

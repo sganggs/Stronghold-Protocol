@@ -20,7 +20,8 @@
 // The second tab, 干员持有 (0.2.0 补位, screens/ownership.js): which NORMAL chess the player owns — a chess marked 未持有 is
 // deployed as its official stand-in (room.ownership; ui/ownershipModel.js) — with its own 导出 / 导入 / 全部持有.
 // The third tab, 自选编队 (0.2.0 DIY, screens/diy.js): the operators of the four DIY slots (room.diy; ui/diyModel.js) —
-// with its own 导出 / 导入 / 全部清空.
+// with its own 导出 / 导入 / 全部清空. In 规程 outside 设置「经典界面」 it is the official 选择自选编队, and a tier (one of its
+// rows, or a 甄选干员 card) opens the official picker over the whole overlay (screens/diyDeck.js, §37.405; `diyTier`).
 // Keyboard: Esc closes, ←/→ move through the (filtered) roster when focus is not in the search field (干员调配 tab).
 // 卡片视图 (PR #643 split item 5 / PR #811; the DEFAULT since the owner's decision of 2026-11-30 — the list stays one tap
 // away, 筛选 → 显示方式, and the 经典界面 setting makes the list the default again): the 干员调配 tab laid out after the
@@ -45,9 +46,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from '../../vendor/hooks.module.js';
 import { html, Icon, MicroLabel, Button, TierChip, TextField, Countdown, Spinner, confirmDialog, hasDeadline, Modal, Fragment } from '../ui/components.js';
 import { ComboBox } from '../ui/comboBox.js';
-import { OperatorImage, Img, UnitThumb, PromotionIcon, RichText } from '../ui/gameComponents.js';
+import { OperatorImage, Img, UnitThumb, PromotionIcon } from '../ui/gameComponents.js';
 import { profGlyphUrl, subProfIconUrl, bondIconUrl, uiUrl } from '../ui/assetUrls.js';
-import { GarrisonBlock, chessStatsBlock } from '../ui/detailPanel.js';
 import { data, useData, localAsset, DATA_FILES } from '../data.js';
 import { useStore, loadPref, savePref } from '../store.js';
 import { PHASE } from '../../../shared/constants.js';
@@ -67,10 +67,14 @@ import { cultivationCharIds } from '../../../shared/protocol.js';
 import { setOwned, notOwnedCount, serializeOwnership, parseOwnershipImport, OWNERSHIP_IMPORT_MAX_BYTES } from '../ui/ownershipModel.js';
 import { OwnershipPanel, useOwnershipRoster } from './ownership.js';
 import { DiyPanel, diyData } from './diy.js';
+import { DiyOverview, DiyDeckPicker, diyOfficial } from './diyDeck.js';
+import { useDragScroll, useCardSize, deckWheel } from './deckScroll.js';
 // the roster's detail sections and their pieces live in screens/loadoutSections.js (the 自选编队 picker draws the same
-// ones); re-exported here, where the tests and the screen have always imported them from
-import { ModuleGlyph, ModuleInfo, SkillOption, SkillIcon, SkillSection, ModuleSection, ProfFilter, rowControlHit } from './loadoutSections.js';
-export { ModuleGlyph, ModuleInfo, SkillOption };
+// ones — the card view's white panel, 潜能 mark and 确认 included, §37.405); re-exported here, where the tests and the
+// screen have always imported them from
+import { ModuleGlyph, ModuleInfo, SkillOption, SkillIcon, SkillSection, ModuleSection, ProfFilter, rowControlHit, LoadoutGarrisons,
+  PotMark, DeckConfirm, DeckPanelView } from './loadoutSections.js';
+export { ModuleGlyph, ModuleInfo, SkillOption, LoadoutGarrisons, DeckConfirm };
 import { LoadoutStats, statsPreview } from '../ui/loadoutStats.js';
 export { LoadoutStats, statsPreview } from '../ui/loadoutStats.js';
 import { diyCount, sanitizeDiyPicks, setPick, serializeDiy, parseDiyImport, DIY_IMPORT_MAX_BYTES, diySlotList, slotRecord } from '../ui/diyModel.js';
@@ -215,15 +219,6 @@ export function RosterRow({ m, chess, golden, entries, ops = {}, selected, onPic
 
 // ---- detail --------------------------------------------------------------------------------------------------------------
 
-/** The same attribute records and rich-text renderer as the in-match card, including literal trigger markers. */
-export function LoadoutGarrisons({ chess, m }) {
-  const records = (chess?.garrisonIds || []).map((id) => data.lookup('garrisons', id)).filter(Boolean);
-  return records.length ? html`<section class="lo-garrisons" data-variant=${chess.isGolden ? 'elite' : 'normal'}>
-    ${records.map((garrison) => html`<${GarrisonBlock} key=${garrison.garrisonId} garrison=${garrison} m=${m} />`)}
-  </section>` : null;
-}
-
-
 /** The name of a chess's 补位 stand-in (data/backups.json), or null. */
 const standInName = (chess) => data.get('backups')?.units?.[chess?.backup?.charId]?.name ?? null;
 
@@ -290,7 +285,8 @@ function Detail({ m, chess, golden, entries, ops = {}, onChange, onOps, onReset,
  * the voice, 外观); 技能: the official 「技能在战斗遇敌时自动触发」 and the skills to choose; 分支+: 「模组在局内晋级为精锐后
  * 生效」 and the modules. The same sections and handlers as the list's Detail, which the list keeps. [ASSUMED]: the default
  * tab (技能, where a choice is made), where the remake's own sections go, 恢复默认 at the top right (the official panel has
- * none).
+ * none). The panel itself is screens/loadoutSections.js DeckPanelView, which the official 自选编队 picker draws too
+ * (§37.405); this wrapper holds its tab and scroll and feeds it the roster's choices.
  */
 export function DeckDetail({ m, chess, golden, entries, ops = {}, onChange, onOps, onReset, level = 'normal', onLevel, notOwned = false, onClose }) {
   const [tab, setTab] = useState('skill');
@@ -300,69 +296,16 @@ export function DeckDetail({ m, chess, golden, entries, ops = {}, onChange, onOp
   const opt = chessOptions(chess, golden);
   const choice = effectiveChoice(entries, chess, golden);
   const cv = cultivationView(chess.charId, ops);
-  const changed = choice.changed || cv.changed;
   const elite = level === 'elite' && !!golden;
   const pv = statsPreview(chess, golden, entries, elite ? 'elite' : 'normal', (id) => data.lookup('chess', id), ops);
-  const bonds = (chess.bonds || []).map((b) => data.lookup('bonds', b)).filter(Boolean);
-  const form = (k, rec, label) => html`<button type="button" role="tab" aria-selected=${(k === 'elite') === elite ? 'true' : 'false'} data-form=${k}
-      class=${cx('lo-ddform__side', (k === 'elite') === elite && 'is-on')} disabled=${k === 'elite' && !golden} onClick=${() => onLevel(k)}>
-    <span class="lo-ddform__k">${label}</span>
-    <span class="lo-ddform__lv"><${PromotionIcon} m=${m} phase=${rec?.status?.phase} class="lo-ddform__phase" /><small>LV.</small><b class="num">${rec?.status?.level ?? '—'}</b></span>
-  </button>`;
   const standIn = standInName(chess);
-  return html`<aside class="lo-detail lo-ddetail" aria-label=${t('{name} 调配', { name: chess.name })}>
-    <div class="lo-ddhead">
-      <div class="lo-ddhead__top">
-        <button type="button" class="lo-ddback" data-testid="loadout-drawer-close" onClick=${onClose} aria-label=${t('收起')} title=${t('收起 (Esc)')}>
-          <${Img} src=${localAsset('ui/outer', 'btn_topmenu_back')} class="lo-ddback__plate" fallback=${html`<${Icon} name="chevronLeft" />`} /></button>
-        <button type="button" class="lo-ddreset" disabled=${!changed} onClick=${onReset} title=${t('恢复默认')}><${Icon} name="refresh" /><span>${t('恢复默认')}</span></button>
-      </div>
-      <div class="lo-ddhead__id">
-        <span class="lo-ddhead__names"><span class="lo-ddhead__en">${chess.appellation || ''}</span><h2 class="lo-ddhead__name">${chess.name}</h2></span>
-        <span class="lo-ddhead__tier"><${TierChip} tier=${chess.tier} size="sm" /><span>${t('{tier}阶', { tier: chess.tier })}</span></span>
-        <span class="lo-ddhead__cls" title=${`${t(PROF_NAME[chess.profession] || '')} · ${chess.subProfessionName || ''}`}>
-          <span class="lo-ddhead__prof"><${Img} src=${profGlyphUrl(m, chess.profession)} class="lo-profglyph" /></span>
-          <span class="lo-ddhead__sub"><${Img} src=${subProfIconUrl(m, chess)} /></span>
-        </span>
-      </div>
-      <div class="lo-ddform" role="tablist" aria-label=${t('数值版本')}>${form('normal', chess, t('初始'))}${form('elite', golden, t('精锐'))}</div>
-      ${pv ? html`<div class="lo-ddstats">${chessStatsBlock({ rec: pv.record, chess: pv.chess })}</div>` : null}
-    </div>
-    <div class="lo-ddtabs" role="tablist" aria-label=${t('干员详情')}>
-      ${[['garrison', t('卫戍协议')], ['skill', t('技能')], ['module', t('分支')]].map(([k, l]) => html`<button key=${k} type="button" role="tab"
-        aria-selected=${tab === k ? 'true' : 'false'} data-tab=${k} class=${cx('lo-ddtab', tab === k && 'is-on')} onClick=${() => setTab(k)}>${l}${k === 'module' ? html`<i class="lo-ddtab__plus" aria-hidden="true">+</i>` : null}</button>`)}
-    </div>
-    <div class="lo-detail__body lo-ddbody" ref=${bodyRef}>
-      ${tab === 'garrison' ? html`
-        <${LoadoutGarrisons} chess=${elite ? golden : chess} m=${m} />
-        ${pv && (pv.trait || pv.talents.length) ? html`<div class="lo-minfo lo-minfo--kit">
-          ${pv.trait ? html`<div class="lo-minfo__row"><span class="lo-minfo__k">${t('特性')}</span><${RichText} class="lo-minfo__v" text=${pv.trait} /></div>` : null}
-          ${pv.talents.map((tal, i) => html`<div key=${i} class="lo-minfo__row"><span class="lo-minfo__k">${t('天赋')}</span>
-            <span class="lo-minfo__v"><b class="lo-minfo__tname">${tal.name}</b><${RichText} text=${tal.descRaw || tal.desc || ''} /></span></div>`)}
-        </div>` : null}
-        ${bonds.length ? html`<section class="lo-ddbonds"><h3 class="lo-ddbonds__h">${t('盟约')}</h3>
-          ${bonds.map((b) => html`<div key=${b.bondId} class="lo-ddbond">
-            <span class="lo-ddbond__id"><span class="lo-ddbond__icon"><${Img} src=${bondIconUrl(m, b.bondId)} fallback=${html`<i class="lo-bond__dot"></i>`} /></span><b>${b.name}</b></span>
-            <${RichText} class="lo-ddbond__desc" text=${b.descRaw || b.desc || ''} />
-          </div>`)}
-        </section>` : null}
-        <${CultivationSection} charId=${chess.charId} ops=${ops} onSet=${onOps} standIn=${notOwned} />
-        <${OperatorVoice} charId=${chess.assets?.voice || chess.charId} />
-        <${SkinSection} charId=${chess.charId} />`
-      : tab === 'skill' ? html`<div class="lo-ddpane lo-ddpane--skill">
-        <p class="lo-ddnote">${t('技能在战斗遇敌时自动触发')}</p>
-        <${SkillSection} m=${m} chess=${chess} golden=${golden} skillOptions=${opt.skillOptions} skill=${choice.skill} level=${elite ? 'elite' : 'normal'}
-          onLevel=${onLevel} onPick=${(i) => onChange({ skill: i })} />
-      </div>`
-      : html`<div class="lo-ddpane lo-ddpane--module">
-        <p class="lo-ddnote">${t('模组在局内晋级为精锐后生效')}</p>
-        ${golden ? html`<${ModuleSection} m=${m} golden=${golden} moduleOptions=${opt.moduleOptions} module=${choice.module}
-          onPick=${(id) => onChange({ module: id })} potential=${cv.potentialOn ? cv.potential : null} />` : html`<p class="lo-ddempty">${t('无精锐')}</p>`}
-      </div>`}
-      ${notOwned ? html`<p class="lo-locknote lo-locknote--standin" data-testid="loadout-standin-note"><${Icon} name="info" />${standIn ? t('干员持有中标记为未持有：此棋子由替补干员 {name} 上场，技能与模组固定（补位干员技能不可更改）；这里的调配在改回「持有」后生效', { name: standIn })
-        : t('干员持有中标记为未持有：此棋子由替补干员上场，技能与模组固定（补位干员技能不可更改）；这里的调配在改回「持有」后生效')}</p>` : null}
-    </div>
-  </aside>`;
+  return DeckPanelView({ m, chess, golden, pv, level: elite ? 'elite' : 'normal', onLevel, tab, onTab: setTab, bodyRef, onClose,
+    skillOptions: opt.skillOptions, skill: choice.skill, onSkill: (i) => onChange({ skill: i }),
+    moduleOptions: opt.moduleOptions, module: choice.module, onModule: (id) => onChange({ module: id }), potential: cv.potentialOn ? cv.potential : null,
+    changed: choice.changed || cv.changed, onReset,
+    cultivation: html`<${CultivationSection} charId=${chess.charId} ops=${ops} onSet=${onOps} standIn=${notOwned} />`,
+    notes: notOwned ? html`<p class="lo-locknote lo-locknote--standin" data-testid="loadout-standin-note"><${Icon} name="info" />${standIn ? t('干员持有中标记为未持有：此棋子由替补干员 {name} 上场，技能与模组固定（补位干员技能不可更改）；这里的调配在改回「持有」后生效', { name: standIn })
+      : t('干员持有中标记为未持有：此棋子由替补干员上场，技能与模组固定（补位干员技能不可更改）；这里的调配在改回「持有」后生效')}</p>` : null });
 }
 
 // ---- filters -------------------------------------------------------------------------------------------------------------
@@ -417,14 +360,6 @@ export const loadoutViewPref = (classic = settingsStore.get()?.classicUi === tru
 /** The deck's order, kept in this browser: 'tier' (按等阶, how the official screen opens) or 'bond' (按盟约). */
 export const loadoutGroupPref = () => (loadPref(GROUP_PREF, 'tier') === 'bond' ? 'bond' : 'tier');
 const DECK_TIERS = [1, 2, 3, 4, 5, 6];
-
-/** 潜能: the official potential_bg mark at the foot of the rail, with the level while 潜能 is editable [ASSUMED: the number]. */
-function PotMark({ cv }) {
-  return html`<span class="lo-op__pot" title=${cv.potentialOn ? t('潜能 {n}', { n: cv.potential }) : t('潜能')}>
-    <${Img} src=${localAsset('ui/outer', 'potential_bg')} class="lo-op__potimg" fallback=${html`<i class="lo-op__potcss"></i>`} />
-    ${cv.potentialOn ? html`<b class="lo-op__potn num">${cv.potential}</b>` : null}
-  </span>`;
-}
 
 /**
  * One operator card, laid out after the official 物资调配处 (the owner's recording of 规程, 2026-11-30): at the left the
@@ -513,13 +448,16 @@ export function BondMark({ m, bond, count }) {
   </div>`;
 }
 
-/** The 甄选干员 card closing tiers 5 and 6: the 自选编队 slots of that tier, filled / total; opens the 自选编队 tab. */
+/**
+ * The 甄选干员 card closing tiers 5 and 6: the 自选编队 slots of that tier, filled / total; opens the 自选编队 tab
+ * (`onOpen(tier)`: the official picker opens on that tier, §37.405).
+ */
 function DiyDeckCard({ m, tier, slots, picks, onOpen }) {
   const mine = slots.filter((s) => s.tier === tier);
   if (!mine.length) return null;
   const D = diyData();
   const recs = mine.map((s) => (picks?.[s.slotId] ? slotRecord(s.slotId, picks[s.slotId], D) : null)).filter(Boolean);
-  return html`<button type="button" class=${cx('lo-op', 'lo-op--diy', `lo-op--t${tier}`)} data-diy-tier=${tier} onClick=${onOpen}
+  return html`<button type="button" class=${cx('lo-op', 'lo-op--diy', `lo-op--t${tier}`)} data-diy-tier=${tier} onClick=${() => onOpen(tier)}
       title=${t('{tier}阶 自选名额：持有的 6★ 干员或原型干员', { tier })}>
     <${Img} src=${localAsset('ui/outer', 'operator_diy')} class="lo-diy__corner" fallback=${html`<i></i>`} />
     <span class="lo-diy__frame">
@@ -529,65 +467,6 @@ function DiyDeckCard({ m, tier, slots, picks, onOpen }) {
     <span class="lo-diy__label">${t('甄选干员')}</span>
     <span class="lo-diy__n num"><b>${recs.length}</b>/${mine.length}</span>
   </button>`;
-}
-
-/**
- * Mouse drag scrolls the sideways deck (a desktop has no swipe): past a few pixels the press becomes a drag and the click
- * that ends it is swallowed, so a card is not picked by letting go. Touch and pen keep the browser's own scrolling.
- */
-function useDragScroll() {
-  const drag = useRef(null), swallow = useRef(false);
-  const end = (e) => {
-    const d = drag.current;
-    drag.current = null;
-    if (!d?.moved) return;
-    e.currentTarget.classList.remove('is-dragging');
-    swallow.current = true;
-    setTimeout(() => { swallow.current = false; }, 0);
-  };
-  return {
-    onPointerDown: (e) => {
-      if (e.pointerType !== 'mouse' || e.button !== 0 || e.target?.closest?.('select, input, textarea, .lo-op__quick--cult')) return;
-      drag.current = { id: e.pointerId, x: e.clientX, left: e.currentTarget.scrollLeft, moved: false };
-    },
-    onPointerMove: (e) => {
-      const d = drag.current;
-      if (!d || d.id !== e.pointerId) return;
-      const dx = e.clientX - d.x;
-      if (!d.moved) {
-        if (Math.abs(dx) < 6) return;
-        d.moved = true;
-        e.currentTarget.setPointerCapture?.(e.pointerId);
-        e.currentTarget.classList.add('is-dragging');
-      }
-      e.currentTarget.scrollLeft = d.left - dx;
-    },
-    onPointerUp: end,
-    onPointerCancel: end,
-    onClickCapture: (e) => { if (swallow.current) { swallow.current = false; e.stopPropagation(); e.preventDefault(); } },
-  };
-}
-
-/**
- * The cards' size follows the deck's height — two rows fill it, as on the official screen: `--card-h` (px) is set on the
- * deck whenever its box changes (no redraw); css/screens/loadout.css derives every card measure from it.
- * @param {{ current: HTMLElement | null }} ref
- */
-function useCardSize(ref) {
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return undefined;
-    const fit = () => {
-      const cs = getComputedStyle(el);
-      const gap = parseFloat(cs.getPropertyValue('--deck-gap')) || 0;
-      const h = (el.clientHeight - (parseFloat(cs.paddingTop) || 0) - (parseFloat(cs.paddingBottom) || 0) - gap) / 2;
-      if (h > 0) el.style.setProperty('--card-h', `${Math.floor(h)}px`);
-    };
-    fit();
-    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null;
-    ro?.observe(el);
-    return () => ro?.disconnect();
-  }, []);
 }
 
 /**
@@ -615,15 +494,8 @@ export function deckGroups(list, group, bonds = [], diySlots = [], filtered = fa
 function DeckView({ m, groups, getChess, st, selId, quick, onPick, onChange, onOps, onDiy, diySlots, diyPicks, deckRef, drawer, filtered }) {
   const dragScroll = useDragScroll();
   useCardSize(deckRef);
-  const onWheel = (e) => {
-    const el = e.currentTarget;
-    if (e.ctrlKey || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
-    if (e.target?.closest?.('select, .lo-op__quick--cult')) return;
-    el.scrollLeft += e.deltaY;
-    e.preventDefault();
-  };
   if (!groups.length) return html`<div class="lo-deck lo-deck--empty" ref=${deckRef}><p class="lo-empty t-dim">${t('没有符合条件的干员')}</p></div>`;
-  return html`<div class=${cx('lo-deck', drawer && 'has-drawer', quick && 'is-quick')} ref=${deckRef} onWheel=${onWheel} ...${dragScroll}
+  return html`<div class=${cx('lo-deck', drawer && 'has-drawer', quick && 'is-quick')} ref=${deckRef} onWheel=${deckWheel} ...${dragScroll}
       role="list" aria-label=${t('干员列表')} data-testid="loadout-deck">
     ${groups.map((g) => html`<section key=${g.key} class=${cx('lo-tgroup', g.tier && `lo-tgroup--t${g.tier}`, g.bond && 'lo-tgroup--bond')}
         data-tier=${g.tier || null} data-bond=${g.bond?.bondId || null}>
@@ -697,13 +569,6 @@ export function DeckChips({ owned, total, nDiy, nSlots, onOwnership, onDiy }) {
       <span class="lo-chip2__txt"><span class="lo-chip2__k">${t('自选编队')}</span><b class="lo-chip2__v num">${nDiy}/${nSlots}</b></span>
     </button>
   </div>`;
-}
-
-/** The official 确认 at the bottom right of the deck: closes the open detail, or 快速配置 (every change is kept as made). */
-export function DeckConfirm({ quick, onConfirm }) {
-  return html`<button type="button" class="lo-confirm" data-testid=${quick ? 'loadout-quick-done' : 'loadout-confirm'} onClick=${onConfirm}>
-    <span class="lo-confirm__box"><${Icon} name="check" /></span><span class="lo-confirm__l">${quick ? t('确认配置') : t('确认')}</span>
-  </button>`;
 }
 
 /**
@@ -867,6 +732,12 @@ function LoadoutScreen({ st }) {
   const ui = useRef({});
   ui.current = { drawer, menu, quick, setDrawer, setMenu, setQuick };
   const diySlots = ready ? diySlotList(diyData()) : [];
+  // 自选编队 the official way (§37.405): 规程's data outside 设置「经典界面」 — the tab is the official 选择自选编队
+  // (screens/diyDeck.js DiyOverview) and a tier opens the official picker over the whole overlay (`diyTier`); 盟约's
+  // versions and 经典界面 keep DiyPanel
+  const classicUi = useStore((s) => s.classicUi === true, Object.is, settingsStore);
+  const officialDiy = ready && diyOfficial(data.get('config'), classicUi);
+  const [diyTier, setDiyTier] = useState(null);
 
   const tab = st.tab === 'ownership' || st.tab === 'diy' ? st.tab : 'loadout';
   // a bond the data on screen does not have (the filter outlived a version switch) is dropped: the deck was empty and the
@@ -878,6 +749,8 @@ function LoadoutScreen({ st }) {
   // leaving 干员调配 (干员持有, the 甄选干员 card, or openLoadout naming a tab) closes the card view's layers: hidden, they
   // used to swallow the first Esc there and came back stale on return (PR #811 review)
   useEffect(() => { if (tab !== 'loadout') { setDrawer(false); setQuick(null); setMenu(null); } }, [tab]);
+  // the official picker belongs to the 自选编队 tab of 规程's official look: leaving either closes it (its draft dropped)
+  useEffect(() => { if (tab !== 'diy' || !officialDiy) setDiyTier(null); }, [tab, officialDiy]);
   const lost = ready ? missingGameData(tab) : [];
   const ownRoster = useOwnershipRoster(ready);
   const nNotOwned = notOwnedCount(st.notOwned, ownRoster);
@@ -1006,7 +879,8 @@ function LoadoutScreen({ st }) {
     const onKey = (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (document.querySelector('.modal')) return; // a confirm dialog handles its own keys
-      if (e.key === 'Escape' && document.querySelector('.diy-pick')) return; // the 自选 picker's Esc closes only the picker (diy.js)
+      // the 自选 pickers' Esc closes only the picker (the classic one, diy.js; the official one, diyDeck.js)
+      if (e.key === 'Escape' && document.querySelector('.diy-pick, .diy-dk')) return;
       const typing = e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName);
       if (e.key === 'Escape') {
         e.preventDefault(); e.stopImmediatePropagation();
@@ -1219,14 +1093,17 @@ function LoadoutScreen({ st }) {
       : deck ? null
       : html`<p class=${cx('lo-note', locked && 'is-locked')}><${Icon} name="info" />${locked ? lockedText : fromText}</p>`}
     ${!ready ? html`<div class="lo-loading"><${Spinner} size="sm" />${t('正在载入干员数据（打开页面后仅载入一次）…')}</div>`
-      : lost.length ? html`<${DataMissing} files=${lost} />` : tab === 'diy'
+      : lost.length ? html`<${DataMissing} files=${lost} />` : tab === 'diy' && officialDiy
+      ? html`<${DiyOverview} m=${m} picks=${st.diy || {}} legal=${diyLegal} ops=${st.ops} onOpen=${setDiyTier}
+        pluginControl=${st.from === 'lobby' ? html`<${LobbyPluginTag} testId="diy-plugin-tag" onOpenDiy=${false} />` : null} />`
+      : tab === 'diy'
       ? html`<${DiyPanel} m=${m} picks=${st.diy || {}} legal=${diyLegal} kitted=${st.diyKitted} onSet=${setDiySlot} ops=${st.ops} onOps=${setOpsOf}
         pluginControl=${st.from === 'lobby' ? html`<${LobbyPluginTag} testId="diy-plugin-tag" onOpenDiy=${false} />` : null} />`
       : tab === 'ownership'
       ? html`<${OwnershipPanel} m=${m} roster=${ownRoster} notOwned=${st.notOwned} onToggle=${toggleOwned} />`
       : deck ? html`<main class="lo-deckwrap">
         <${DeckView} m=${m} groups=${groups} getChess=${getChess} st=${st} selId=${selId} quick=${quick} onPick=${pick} onChange=${quickChange} onOps=${setOpsOf}
-          onDiy=${() => setTab('diy')} diySlots=${diySlots} diyPicks=${diyLegal} deckRef=${deckRef} drawer=${drawer && !!base} filtered=${diyFiltered} />
+          onDiy=${(tier) => { setTab('diy'); if (officialDiy && tier) setDiyTier(tier); }} diySlots=${diySlots} diyPicks=${diyLegal} deckRef=${deckRef} drawer=${drawer && !!base} filtered=${diyFiltered} />
         ${drawer && base ? html`<div class="lo-drawer" data-testid="loadout-drawer">
           <${DeckDetail} m=${m} chess=${base} golden=${golden} entries=${st.entries} ops=${st.ops} onChange=${change} onOps=${setOpsOf} onReset=${resetOne}
             level=${golden ? previewLevel : 'normal'} onLevel=${setPreviewLevel} notOwned=${(st.notOwned || []).includes(base.chessId)} onClose=${() => setDrawer(false)} />
@@ -1252,6 +1129,8 @@ function LoadoutScreen({ st }) {
         ${loadoutDetail}
       </div>
     </main>`}
+    ${tab === 'diy' && officialDiy && diyTier && !lost.length ? html`<${DiyDeckPicker} key=${diyTier} m=${m} tier=${diyTier} picks=${st.diy || {}}
+      kitted=${st.diyKitted} ops=${st.ops} onOps=${setOpsOf} onSet=${setDiySlot} onClose=${() => setDiyTier(null)} />` : null}
   </div>
   ${help ? html`<${DeckHelp} onClose=${() => setHelp(false)} />` : null}
   ${io ? html`<${Modal} open=${true} onClose=${() => setIo(null)}

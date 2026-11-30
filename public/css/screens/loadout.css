@@ -1085,6 +1085,142 @@
 .lo-confirm__box { display: grid; place-items: center; width: max(.56rem, 26px); height: max(.56rem, 26px); color: #f2f2f2; background: #1e1e1e; border-radius: 4px; }
 .lo-confirm__box .icon { width: 66%; height: 66%; }
 .lo-confirm__l { flex: 1 1 auto; text-align: center; font-size: max(calc(.34 * var(--t)), 14px); font-weight: 800; letter-spacing: .1em; }
+.lo-confirm:disabled { opacity: .5; cursor: var(--sp-cursor-default, default); }
+
+/* ---- the white panel before an operator is touched (loadoutSections.js DeckPanelEmpty; the official 自选编队 screen):
+   the faint rook of the official empty art behind 「轻触右侧干员以查看详情」, the tabs inert, NO INFO rows [ASSUMED: sizes] ---- */
+.lo-ddhead--empty { gap: 0; padding-bottom: 0; }
+.lo-ddhint { position: relative; display: grid; place-items: center; height: max(3.6rem, 32px, calc(150px * var(--sp-ui, 1))); overflow: hidden; }
+.lo-ddhint__art { position: absolute; left: 50%; top: 50%; width: min(100%, 4.8rem); height: auto; transform: translate(-50%, -50%); pointer-events: none; }
+.lo-ddhint__art--css { width: 1.6rem; height: 1.6rem; color: rgba(0, 0, 0, .08); }
+.lo-ddhint__text { position: relative; margin: 0; padding: 0 max(.12rem, calc(6px * var(--sp-ui, 1))); font-size: max(calc(.32 * var(--t)), 13px); font-weight: 700;
+  letter-spacing: .04em; color: #6a6a6a; text-align: center; }
+.lo-ddtabs .lo-ddtab:disabled { color: #ededed; background: #2b2b2b; cursor: var(--sp-cursor-default, default); }
+.lo-ddbody--empty { display: flex; flex-direction: column; justify-content: space-around; gap: max(.2rem, calc(8px * var(--sp-ui, 1))); padding: max(.3rem, calc(10px * var(--sp-ui, 1))) max(.24rem, calc(8px * var(--sp-ui, 1))); }
+.lo-ddnoinfo { display: flex; align-items: center; gap: max(.2rem, calc(8px * var(--sp-ui, 1))); }
+.lo-ddnoinfo__box { position: relative; flex: none; width: max(1.06rem, 32px, calc(56px * var(--sp-ui, 1))); aspect-ratio: 1; border: 3px solid #bdbdbd; }
+.lo-ddnoinfo__box i { position: absolute; left: 50%; top: 50%; width: 46%; height: 2px; background: #bdbdbd; transform: translate(-50%, -50%) rotate(-45deg); }
+.lo-ddnoinfo__t { flex: 1 1 auto; text-align: center; font-family: var(--font-display); font-size: max(calc(.24 * var(--t)), 11px); letter-spacing: .04em; color: #b4b4b4; }
+
+/* ---- 自选编队, the official way (§37.405, js/screens/diyDeck.js): 选择自选编队 (the tab), the tier picker over the overlay,
+   the cards (the 物资调配处 card's parts without its skill column). Eyeballed from the owner's recording at 1920 × 1200
+   [ASSUMED]: every size and colour, the chosen card's gold / orange panel, the prototype corner's teal. ---- */
+.diy-ov { --deck-gap: max(.14rem, 6px); gap: max(.08rem, calc(4px * var(--sp-ui, 1))); padding: max(.12rem, calc(4px * var(--sp-ui, 1))) max(.3rem, calc(10px * var(--sp-ui, 1))) max(.16rem, calc(6px * var(--sp-ui, 1))); }
+.diy-ov__head { position: relative; flex: none; display: flex; flex-direction: column; align-items: center; gap: max(.04rem, calc(2px * var(--sp-ui, 1))); min-width: 0; }
+.diy-ov__title { display: inline-flex; align-items: center; gap: max(.1rem, calc(4px * var(--sp-ui, 1))); margin: 0; font-size: max(calc(.48 * var(--t)), 16px); font-weight: 900;
+  letter-spacing: .06em; line-height: 1.2; color: #f6a72a; }
+.diy-ov__icon { flex: none; width: max(.6rem, 20px); height: max(.6rem, 20px); object-fit: contain; }
+.diy-ov__lead { margin: 0; max-width: 100%; font-size: max(calc(.24 * var(--t)), 11px); color: #e6e6e6; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.diy-ov .diy__plug { position: absolute; right: 0; top: 0; }
+.diy-ov__rows { --ch: min(calc(var(--card-h, 3.62rem) - max(.14rem, 8px)), 3.62rem); flex: 1 1 auto; min-height: 0; display: grid; grid-template-rows: repeat(2, auto);
+  align-content: center; gap: var(--deck-gap); }
+.diy-ov__row { --glow: rgba(248, 191, 0, .24); --glow-lo: rgba(248, 191, 0, .06); min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center;
+  gap: max(.12rem, calc(6px * var(--sp-ui, 1))); padding: max(.06rem, calc(3px * var(--sp-ui, 1))) max(.12rem, calc(6px * var(--sp-ui, 1)));
+  background: linear-gradient(90deg, transparent, var(--glow) 14%, var(--glow-lo) 50%, transparent 92%); }
+.diy-ov__row.lo-op--t6 { --glow: rgba(248, 128, 0, .26); --glow-lo: rgba(248, 128, 0, .07); }
+.diy-ov__tag { flex: none; display: block; height: var(--ch); padding: 0; background: none; border: 0; cursor: var(--sp-cursor-pointer, pointer); }
+.diy-ov__tagart { display: block; height: var(--ch); width: auto; object-fit: contain; }
+.diy-ov__tagcss { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: .04rem; width: calc(var(--ch) * .34); height: 92%; padding-top: .1rem;
+  color: var(--tc); background: linear-gradient(180deg, #2c2c2c, #141414); border: 1px solid rgba(255, 255, 255, .1); box-shadow: inset 0 3px 0 var(--tc); }
+.diy-ov__tagcss small { font-family: var(--font-display); font-size: max(calc(.1 * var(--t)), 8px); color: var(--text-dim); }
+.diy-ov__tagcss b { font-family: var(--font-num); font-size: max(calc(.42 * var(--t)), 18px); line-height: 1; }
+.diy-ov__slots { min-width: 0; display: flex; align-items: center; gap: max(.1rem, calc(4px * var(--sp-ui, 1))); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+/* an empty slot: the official + card (its ✕ box, NO INFO pill and 自选 mark are in the sprite) */
+.diy-ov__cell { flex: none; display: flex; }
+.diy-ov__add { position: relative; flex: none; display: grid; place-items: center; width: calc(var(--ch) * .58); height: var(--ch); padding: 0; background: none; border: 0;
+  cursor: var(--sp-cursor-pointer, pointer); }
+.diy-ov__add:hover { filter: brightness(1.25); }
+.diy-ov__addart { width: 100%; height: 100%; object-fit: contain; }
+.diy-ov__addcss { display: flex; align-items: flex-start; gap: calc(var(--ch) * .03); width: 100%; height: 100%; padding-top: calc(var(--ch) * .055); }
+.diy-ov__addcss .diy-dc__box { --h: var(--ch); flex: none; }
+.diy-ov__plus { flex: 1 1 auto; display: grid; place-items: center; height: 66%; color: #d0d0d0; background: #262626; border: 2px solid #5a5a5a; }
+.diy-ov__plus .icon { width: 40%; height: 40%; }
+.diy-ov__add.is-bad .diy-dc__bad { top: 4%; right: 4%; }
+
+/* the tier picker: the white panel at the left from top to bottom, the banner at the top right, the deck, 清空选择 / 确认 */
+.diy-dk { --dk-panel-w: min(5.6rem, 92vw); --deck-gap: max(.14rem, 6px); position: absolute; inset: 0; z-index: 9; display: flex;
+  padding: var(--sa-t, 0px) var(--sa-r, 0px) var(--sa-b, 0px) var(--sa-l, 0px); color: var(--text-hi);
+  background:
+    linear-gradient(rgba(255, 255, 255, .035) 1px, transparent 1px) 0 0 / 2.9rem 2.9rem,
+    linear-gradient(90deg, rgba(255, 255, 255, .035) 1px, transparent 1px) 0 0 / 2.9rem 2.9rem,
+    radial-gradient(80% 70% at 55% 45%, rgba(40, 40, 40, .6), transparent 70%),
+    linear-gradient(180deg, #121212, #0a0a0a 70%, #070707);
+  animation: lo-in 200ms var(--ease-out) backwards; }
+.diy-dk__side { position: relative; z-index: 2; flex: none; width: var(--dk-panel-w); min-height: 0; display: flex; flex-direction: column; background: #ececec;
+  box-shadow: .1rem 0 .4rem rgba(0, 0, 0, .6); animation: lo-drawer-slide 320ms cubic-bezier(.16, .84, .3, 1) backwards; }
+.diy-dk__main { position: relative; flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.diy-dk__banner { flex: none; align-self: flex-end; max-width: 100%; display: flex; align-items: center; gap: max(.2rem, calc(8px * var(--sp-ui, 1)));
+  height: max(1rem, 32px, calc(52px * var(--sp-ui, 1))); margin-top: max(.1rem, calc(4px * var(--sp-ui, 1))); padding-left: max(.9rem, calc(28px * var(--sp-ui, 1)));
+  background: linear-gradient(90deg, transparent, rgba(56, 34, 4, .72) 16%, rgba(104, 62, 8, .78) 58%, #d48712 88%, #f2a52a); }
+.diy-dk__title { min-width: 0; display: flex; flex-direction: column; align-items: flex-end; line-height: 1.18; }
+.diy-dk__name { display: inline-flex; align-items: center; gap: max(.1rem, calc(4px * var(--sp-ui, 1))); font-size: max(calc(.36 * var(--t)), 15px); letter-spacing: .04em;
+  color: #f6a72a; white-space: nowrap; }
+.diy-dk__name b { font-weight: 900; }
+.diy-dk__tier.tier { --tier-h: max(.42rem, 20px); width: var(--tier-h); height: var(--tier-h); }
+.diy-dk__sub { max-width: 100%; font-size: max(calc(.25 * var(--t)), 11px); color: #e8e8e8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.diy-dk__count { flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.diy-dk__countk { padding: 0 max(.12rem, calc(6px * var(--sp-ui, 1))); font-size: max(calc(.22 * var(--t)), 10px); color: #f2f2f2; white-space: nowrap; background: rgba(18, 18, 18, .82);
+  border-radius: 999px; }
+.diy-dk__countv { font-size: max(calc(.42 * var(--t)), 16px); font-weight: 900; line-height: 1; color: #f6a72a; letter-spacing: .02em; }
+.diy-dk__icon { flex: none; width: max(.6rem, 24px); height: max(.6rem, 24px); object-fit: contain; opacity: .28; filter: brightness(0); }
+.diy-dk__profwrap { position: relative; flex: none; align-self: stretch; display: flex; }
+.diy-dk__prof { display: inline-flex; align-items: center; justify-content: center; gap: max(.08rem, calc(4px * var(--sp-ui, 1))); min-width: max(1.24rem, 32px, calc(64px * var(--sp-ui, 1)));
+  margin: max(.12rem, calc(4px * var(--sp-ui, 1))) 0; padding: 0 max(.2rem, calc(8px * var(--sp-ui, 1))); font: inherit; font-size: max(calc(.24 * var(--t)), 11px); color: #cfcfcf;
+  white-space: nowrap; background: rgba(26, 26, 26, .94); border: 0; cursor: var(--sp-cursor-pointer, pointer); }
+.diy-dk__prof:hover, .diy-dk__prof.is-on { color: #fff; }
+.diy-dk__prof.is-on { box-shadow: inset 0 -3px 0 #f6a72a; }
+.diy-dk__lines { flex: none; width: max(.2rem, 10px); height: max(.15rem, 8px);
+  background: linear-gradient(currentColor 0 0) top / 100% 2px no-repeat, linear-gradient(currentColor 0 0) center / 100% 2px no-repeat, linear-gradient(currentColor 0 0) bottom / 100% 2px no-repeat; }
+.diy-dk__pop { width: max-content; max-width: calc(100vw - 24px); }
+.diy-dk__pop .lo-chips--prof { flex-wrap: wrap; max-width: min(8rem, calc(100vw - 48px)); }
+.diy-dk__deck { min-height: 0; padding-left: max(.36rem, calc(12px * var(--sp-ui, 1))); }
+.diy-dk__deck > .lo-empty { margin: auto; }
+.diy-dk__foot { flex: none; display: flex; align-items: center; justify-content: space-between; gap: .2rem;
+  padding: max(.06rem, calc(4px * var(--sp-ui, 1))) max(.4rem, calc(12px * var(--sp-ui, 1))) max(.3rem, calc(10px * var(--sp-ui, 1))) max(.5rem, calc(14px * var(--sp-ui, 1))); }
+.diy-dk__foot .lo-confirm { position: relative; right: auto; bottom: auto; }
+/* 清空选择: the official dark button, light rim, the ✕-in-a-box at its left */
+.diy-dk__clear { display: inline-flex; align-items: center; gap: max(.14rem, calc(6px * var(--sp-ui, 1))); height: max(.68rem, 32px, calc(40px * var(--sp-ui, 1)));
+  min-width: max(2.56rem, 32px, calc(120px * var(--sp-ui, 1))); padding: 0 max(.2rem, calc(10px * var(--sp-ui, 1))); font: inherit; font-size: max(calc(.32 * var(--t)), 13px); font-weight: 700;
+  color: #ececec; background: rgba(22, 22, 22, .92); border: 2px solid #8a8a8a; cursor: var(--sp-cursor-pointer, pointer); box-shadow: 0 .04rem .14rem rgba(0, 0, 0, .5); }
+.diy-dk__clear:hover:not(:disabled) { border-color: #d0d0d0; }
+.diy-dk__clear:disabled { opacity: .45; cursor: var(--sp-cursor-default, default); }
+.diy-dk__clearbox { flex: none; display: grid; place-items: center; width: max(.34rem, 18px); height: max(.34rem, 18px); border: 2px solid currentColor; border-radius: 3px; }
+
+/* a card: the rail (the ✕ box or the tier badge, the NO INFO pill or the levels, 潜能), the portrait, stars / name / bonds */
+.diy-dc .lo-op__card { width: calc(var(--h) * .58); grid-template-columns: calc(var(--h) * .16) calc(var(--h) * .345); padding-right: calc(var(--h) * .02); }
+.diy-dc__box { display: grid; place-items: center; flex: none; width: calc(var(--h) * .157); height: calc(var(--h) * .157); padding: 0; color: #d4d4d4; background: #151515;
+  border: max(2px, calc(var(--h) * .006)) solid #a2a2a2; border-radius: 18%; }
+button.diy-dc__box { cursor: var(--sp-cursor-pointer, pointer); }
+button.diy-dc__box:hover:not(:disabled) { color: #fff; border-color: #e2e2e2; }
+button.diy-dc__box:disabled { opacity: .4; cursor: var(--sp-cursor-default, default); }
+.diy-dc__box.is-on { background: none; border: 0; border-radius: 0; }
+.diy-dc__x { position: relative; display: block; width: 72%; height: 72%; }
+.diy-dc__x::before, .diy-dc__x::after { content: ""; position: absolute; left: 50%; top: 50%; width: 128%; height: max(1px, 7%); background: currentColor;
+  transform: translate(-50%, -50%) rotate(45deg); }
+.diy-dc__x::after { transform: translate(-50%, -50%) rotate(-45deg); }
+.diy-dc__noinfo { display: grid; place-items: center; width: calc(var(--h) * .11); min-height: calc(var(--h) * .37); font-family: var(--font-display); font-size: max(calc(.1 * var(--t)), 7px);
+  letter-spacing: .1em; color: #707070; writing-mode: vertical-rl; background: #121212; border: 1px solid rgba(255, 255, 255, .12); border-radius: 999px; }
+.diy-dc__proto { position: absolute; right: 0; top: 0; width: calc(var(--h) * .105); height: calc(var(--h) * .105); pointer-events: none; }
+.diy-dc__proto img { display: block; width: 100%; height: 100%; object-fit: contain; filter: hue-rotate(-42deg) saturate(.85); }   /* the sprite is blue, the recording's corner teal */
+.diy-dc__protocss { display: grid; place-items: start end; width: 100%; height: 100%; color: #0f2e27; background: linear-gradient(225deg, #22b393 50%, transparent 50%); }
+.diy-dc__protocss .icon { width: 48%; height: 48%; }
+/* the chosen slot's number over the portrait (the official dark numeral, a light rim) */
+.diy-dc__num { position: absolute; left: 0; right: 0; top: 2%; text-align: center; font-family: var(--cjk-faces), sans-serif; font-size: min(calc(var(--h) * .3), calc(1.1 * var(--t)));
+  font-weight: 900; line-height: 1; color: #1d1d1d; -webkit-text-stroke: max(2px, calc(var(--h) * .012)) rgba(255, 255, 255, .95); paint-order: stroke fill;
+  filter: drop-shadow(0 0 calc(var(--h) * .012) rgba(0, 0, 0, .45)); pointer-events: none; }
+.diy-dc__taken { position: absolute; left: 0; right: 0; bottom: calc(var(--h) * .17); padding: 2px 1px; font-size: max(calc(.13 * var(--t)), 9px); font-weight: 700; line-height: 1.2;
+  color: var(--amber); text-align: center; background: rgba(0, 0, 0, .74); }
+.diy-dc.is-taken .lo-op__art img { filter: grayscale(.85) brightness(.6); }
+.diy-dc__bad { position: absolute; right: calc(var(--h) * .01); top: calc(var(--h) * .11); display: grid; place-items: center; width: calc(var(--h) * .08); height: calc(var(--h) * .08);
+  color: #1a1206; background: var(--amber); border-radius: 50%; }
+.diy-dc__bad .icon { width: 70%; height: 70%; }
+/* chosen in the picker: the whole card in its tier's frame (gold for V, orange for VI), the rail inside it */
+.diy-dk .diy-dc.is-chosen .lo-op__card::before { left: 0; top: 0; bottom: 0;
+  background: linear-gradient(180deg, rgba(118, 90, 22, .92), rgba(74, 57, 16, .94) 60%, rgba(52, 40, 12, .95));
+  box-shadow: inset 0 0 0 max(2px, calc(var(--h) * .008)) var(--tc), 0 0 .14rem rgba(248, 191, 0, .32); }
+.diy-dk .diy-dc.is-chosen.lo-op--t6 .lo-op__card::before { background: linear-gradient(180deg, rgba(124, 66, 14, .92), rgba(80, 42, 10, .94) 60%, rgba(56, 30, 8, .95));
+  box-shadow: inset 0 0 0 max(2px, calc(var(--h) * .008)) var(--tc), 0 0 .14rem rgba(248, 128, 0, .32); }
+.diy-dk .diy-dc.is-chosen .lo-op__art img { filter: brightness(.86); }
 
 /* ---- ⓘ 卡片视图说明 (the remake's own tips: not the official 调度手册 chapter) ---- */
 .lo-help { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .1rem .2rem; margin: 0; font-size: max(calc(.16 * var(--t)), 12px); line-height: 1.6; }
@@ -1129,7 +1265,21 @@
   .lo-diy__n { font-size: min(max(calc(.3 * var(--t)), 16px), max(16px, calc(16px + var(--t-step)))); }
   .lo-diy__n b { font-size: min(max(calc(.4 * var(--t)), 20px), max(20px, calc(20px + var(--t-step)))); }
 }
-@media (prefers-reduced-motion: reduce) { .lo-drawer, .lo-op__quick, .lo-pop { animation: none; } .lo-op__card::before { transition: none; } }
+/* the official 自选编队 on a short screen: the panel as wide as the drawer, a slimmer banner and foot, the empty panel's art
+   and NO INFO rows smaller [ASSUMED] */
+@media (max-height: 520px) {
+  .diy-dk { --dk-panel-w: min(max(5.6rem, 32px, calc(320px * var(--sp-ui, 1))), 92vw); }
+  .diy-dk__banner { height: max(.9rem, 32px, calc(36px * var(--sp-ui, 1))); margin-top: 2px; padding-left: max(.5rem, calc(16px * var(--sp-ui, 1))); gap: max(.12rem, calc(6px * var(--sp-ui, 1))); }
+  .diy-dk__count { flex-direction: row; align-items: baseline; gap: 4px; }
+  .diy-dk__icon { display: none; }
+  .diy-dk__foot { padding: 2px max(.24rem, calc(8px * var(--sp-ui, 1))) 4px; }
+  .diy-dk__clear, .diy-dk__foot .lo-confirm { height: 34px; min-width: 0; }
+  .diy-ov__head { flex-direction: row; justify-content: center; gap: 8px; }
+  .lo-ddhint { height: 88px; }
+  .lo-ddbody--empty { gap: 6px; padding: 8px; }
+  .lo-ddnoinfo__box { width: 34px; }
+}
+@media (prefers-reduced-motion: reduce) { .lo-drawer, .lo-op__quick, .lo-pop, .diy-dk, .diy-dk__side { animation: none; } .lo-op__card::before { transition: none; } }
 
 /* ---- 转场 (PR #643 / PR #811, like the hub's screens) — the card view only (maintainer's decision, 2026-10-21): the
    list keeps its 200 ms lo-in above, and its ≤1000 px roster / detail toggle (display: none) replays nothing.

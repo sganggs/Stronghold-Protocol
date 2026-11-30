@@ -11,12 +11,15 @@
 // The server is test/e2e/fastServer.mjs with its starter-kit hooks (no starter operators, the 调度中心 at level 5 —
 // SP_START_LEVEL —, the tier-5 DIY slot in the first shop slot, 20 funds); everything else is the real match engine and
 // the real UI driven by real mouse input. Screenshots: test/e2e/out/diy-*.png.
+// The suites below on 第二期下半 draw the classic tab and picker (screens/diy.js DiyPanel); the last two draw 规程's
+// official 自选编队 (§37.405, screens/diyDeck.js) and, under 设置「经典界面」, the classic one there too.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { Client, ROOT, sleep, hasChrome, startRealServer, problemsOf } from '../e2e/client.mjs';
 import { DEFAULT_VERSION } from '../../shared/versions.js';
+import { diyPrefKey } from '../../public/js/ui/diyModel.js';
 
 const UI_ENABLED = process.env.SP_E2E === '1' && hasChrome();
 const ENABLED = UI_ENABLED && existsSync(path.join(ROOT, 'public/assets'));
@@ -324,6 +327,144 @@ describe('0.2.0 自选编队 — a slotted operator in the own shop and battle (
       assert.deepEqual(problemsOf([c]), []);
     } finally {
       if (c.problems.length) console.log(c.problems.slice(0, 20).join('\n'));
+      await c.close();
+      await srv.stop();
+    }
+  });
+});
+
+// ---- 规程: the official 自选编队 (§37.405) -----------------------------------------------------------------------------------
+
+const REG = 'act3autochess@V3_1';
+const KALTS = 'char_003_kalts';
+const PROTOS = ['char_609_acguad', 'char_610_acfend', 'char_611_acnipe', 'char_612_accast', 'char_613_acmedc'];
+const OPICK = '[data-testid="diy-deck-picker"]';
+const obox = (id) => `${OPICK} .diy-dc[data-char="${id}"] [data-testid="diy-deck-box"]`;
+/** Tick (or untick) an operator of the official picker by its ✕ box, brought into view first (the deck scrolls sideways). */
+async function tickBox(c, id) {
+  await c.page.$eval(obox(id), (e) => e.scrollIntoView({ inline: 'center', block: 'nearest' }));
+  await c.click(obox(id));
+}
+const deckCount = (c) => c.page.$eval(`${OPICK} [data-testid="diy-deck-count"]`, (e) => e.textContent);
+/** The 规程 picks stored in this browser (the version's own key, ui/diyModel.js diyPrefKey). */
+const regSaved = (c) => c.page.evaluate((k) => JSON.parse(localStorage.getItem(k) || 'null')?.picks ?? {}, `sp.pref.${diyPrefKey(REG)}`);
+
+describe('自选编队 the official way: 规程 outside 经典界面 (real server, no art needed)', { skip: !UI_ENABLED && 'set SP_E2E=1 (and have Chrome)' }, () => {
+  test('desktop: 选择自选编队, a tier\'s picker (✕ boxes, a full tier, the panel), Esc drops the draft, 确认 saves it; the 6阶 甄选干员 card; 经典界面 keeps DiyPanel', { timeout: 150000 }, async () => {
+    const srv = await startRealServer();
+    const P = (await import('puppeteer-core')).default;
+    const c = new Client(P, srv.base, 'diy-official', { lobbyVersion: REG, loadoutView: null, prefix: 'diy-official', w: 1600, h: 900 });
+    try {
+      await c.open();
+      await c.enter('官方自选');
+      await c.click('.lobby-screen [data-testid="loadout-open"]');
+      // the 物资调配处's 自选编队 block opens the official 选择自选编队: a row per tier, six slots each
+      await c.click('[data-testid="loadout-diy"]');
+      await c.page.waitForSelector('[data-testid="diy-overview"]', { visible: true, timeout: 15000 });
+      assert.deepEqual(await c.page.$$eval('[data-testid="diy-ov-row"]', (els) => els.map((r) => [r.dataset.tier, r.querySelectorAll('[data-testid="diy-ov-slot"]').length])),
+        [['5', 6], ['6', 6]]);
+      assert.equal(await c.page.$('.diy-slot'), null, 'not the classic tab');
+      await c.shot('overview');
+      // a V slot opens the tier's picker; Esc closes only the picker and drops its draft
+      await c.click('[data-testid="diy-ov-row"][data-tier="5"] [data-testid="diy-ov-slot"]');
+      await c.page.waitForSelector(`${OPICK}[data-tier="5"]`, { visible: true, timeout: 8000 });
+      assert.equal(await deckCount(c), '0/6');
+      assert.ok(await c.page.$(`${OPICK} .lo-ddetail--empty`), 'NO INFO until a card is touched');
+      await tickBox(c, PROTOS[0]);
+      assert.equal(await deckCount(c), '1/6');
+      await c.page.keyboard.press('Escape');
+      await c.page.waitForSelector(OPICK, { hidden: true, timeout: 3000 });
+      assert.ok(await c.page.$('.lo [data-testid="diy-overview"]'), 'the overlay and its tab stay');
+      assert.deepEqual(await regSaved(c), {}, 'the draft was dropped');
+      // again: five prototypes and 凯尔希 fill the six slots in order; a seventh is refused with a toast
+      await c.click('[data-testid="diy-ov-row"][data-tier="5"] [data-testid="diy-ov-slot"]');
+      await c.page.waitForSelector(`${OPICK}[data-tier="5"]`, { visible: true, timeout: 8000 });
+      for (const id of [...PROTOS, KALTS]) await tickBox(c, id);
+      assert.equal(await deckCount(c), '6/6');
+      assert.deepEqual(await c.page.$$eval(`${OPICK} .diy-dc.is-chosen`, (els) => els.map((e) => [e.dataset.char, e.querySelector('.diy-dc__num')?.textContent])),
+        [...PROTOS, KALTS].map((id, i) => [id, String(i + 1)]), 'each in the next free slot, numbered');
+      await tickBox(c, 'char_614_acsupo');
+      await c.page.waitForFunction(() => [...document.querySelectorAll('.toast')].some((e) => e.textContent.includes('已选满')), { timeout: 3000 });
+      assert.equal(await deckCount(c), '6/6');
+      // unticking frees that slot; the panel of the touched owned pick sets its skill and module
+      await tickBox(c, PROTOS[4]);
+      assert.equal(await deckCount(c), '5/6');
+      await c.click(`${OPICK} .diy-dc[data-char="${KALTS}"] [data-testid="diy-deck-card"]`);
+      await c.page.waitForSelector(`${OPICK} .diy-dpanel .lo-skill[data-skill="0"]`, { visible: true, timeout: 5000 });
+      await c.page.click(`${OPICK} .diy-dpanel .lo-skill[data-skill="0"]`);
+      await c.page.click(`${OPICK} .diy-dpanel .lo-ddtab[data-tab="module"]`);
+      await c.page.waitForSelector(`${OPICK} .diy-dpanel .lo-mod[data-module="none"]`, { visible: true, timeout: 5000 });
+      await c.page.click(`${OPICK} .diy-dpanel .lo-mod[data-module="none"]`);
+      await c.shot('picker');
+      await c.click('[data-testid="diy-deck-confirm"]');
+      await c.page.waitForSelector(OPICK, { hidden: true, timeout: 3000 });
+      const slot = (n) => `chess_char_5_diy${n}_a`;
+      assert.deepEqual(await regSaved(c), { [slot(1)]: { charId: PROTOS[0] }, [slot(2)]: { charId: PROTOS[1] }, [slot(3)]: { charId: PROTOS[2] },
+        [slot(4)]: { charId: PROTOS[3] }, [slot(6)]: { charId: KALTS, skillIndex: 0, uniEquipId: null } }, '确认 saves the classic pick shape');
+      assert.deepEqual(await c.page.$$eval('[data-testid="diy-ov-row"][data-tier="5"] [data-testid="diy-ov-slot"]', (els) => els.map((e) => e.dataset.char || null)),
+        [PROTOS[0], PROTOS[1], PROTOS[2], PROTOS[3], null, KALTS], 'the overview shows the slots');
+      await c.shot('overview-filled');
+      // the 6阶 甄选干员 card of the 物资调配处 opens that tier's picker directly; Esc peels it, then the overlay
+      await c.click('.lo-top .lo-back', '干员调配');
+      await c.click('[data-testid="loadout-index"] [data-key="t:6"]');
+      await c.page.waitForSelector('.lo-op--diy[data-diy-tier="6"]', { timeout: 5000 });
+      await c.page.$eval('.lo-op--diy[data-diy-tier="6"]', (e) => e.scrollIntoView({ inline: 'center', block: 'nearest' }));
+      await sleep(600); // the group's 转场
+      await c.click('.lo-op--diy[data-diy-tier="6"]');
+      await c.page.waitForSelector(`${OPICK}[data-tier="6"]`, { visible: true, timeout: 8000 });
+      assert.ok(await c.page.$(`${OPICK} .diy-dc[data-char="${KALTS}"].is-taken`), '凯尔希 is in a tier-5 slot');
+      await c.page.keyboard.press('Escape');
+      await c.page.waitForSelector(OPICK, { hidden: true, timeout: 3000 });
+      assert.ok(await c.page.$('.lo [data-testid="diy-overview"]'));
+      await c.page.keyboard.press('Escape');
+      await c.page.waitForFunction(() => !document.querySelector('.lo'), { timeout: 3000 });
+      // 设置「经典界面」: the classic tab, the same picks
+      await c.page.evaluate(async () => { (await import('/js/ui/settingsStore.js')).settingsStore.set({ classicUi: true }); });
+      await c.click('.lobby-screen [data-testid="loadout-open"]');
+      await c.click('.lo .lo-tab[data-tab="diy"]');
+      await c.page.waitForSelector('.diy-slot', { visible: true, timeout: 8000 });
+      assert.equal(await c.page.$('[data-testid="diy-overview"]'), null);
+      assert.equal((await c.page.$$('.diy-slot')).length, 12, '规程\'s twelve slots, the classic way');
+      assert.equal(await c.page.$eval(`.diy-slot[data-slot="${slot(6)}"]`, (e) => e.dataset.char), KALTS);
+      assert.deepEqual(c.problems.filter((p) => p.startsWith('pageerror:')), []);
+    } finally {
+      console.log(JSON.stringify({ problems: problemsOf([c]) }));
+      await c.close();
+      await srv.stop();
+    }
+  });
+
+  test('phone 844×390: the overview and the picker fit — the panel, the banner, the deck, 清空选择 and 确认 on screen', { timeout: 90000 }, async () => {
+    const srv = await startRealServer();
+    const P = (await import('puppeteer-core')).default;
+    const c = new Client(P, srv.base, 'diy-official-phone', { lobbyVersion: REG, loadoutView: null, prefix: 'diy-official-phone', w: 844, h: 390 });
+    const inView = (sel) => c.page.$eval(sel, (e) => {
+      const r = e.getBoundingClientRect();
+      return r.width > 0 && r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1;
+    });
+    try {
+      await c.open();
+      await c.enter('官方自选');
+      await c.click('.lobby-screen [data-testid="loadout-open"]');
+      await c.click('[data-testid="loadout-diy"]');
+      await c.page.waitForSelector('[data-testid="diy-overview"]', { visible: true, timeout: 15000 });
+      for (const tier of [5, 6]) assert.ok(await inView(`[data-testid="diy-ov-row"][data-tier="${tier}"]`), `the ${tier}阶 row`);
+      await c.shot('overview');
+      await c.click('[data-testid="diy-ov-row"][data-tier="5"] [data-testid="diy-ov-slot"]');
+      await c.page.waitForSelector(`${OPICK}[data-tier="5"]`, { visible: true, timeout: 8000 });
+      await sleep(500); // the panel's slide (320 ms)
+      await tickBox(c, PROTOS[0]);
+      await c.page.waitForSelector(`${OPICK} .diy-dpanel`, { visible: true, timeout: 5000 });
+      for (const sel of [`${OPICK} .diy-dk__banner`, `${OPICK} [data-testid="diy-deck-back"]`, `${OPICK} [data-testid="diy-deck-clear"]`, `${OPICK} [data-testid="diy-deck-confirm"]`,
+        `${OPICK} .diy-dpanel .lo-ddtabs`, `${OPICK} .diy-dc[data-char="${PROTOS[0]}"]`]) assert.ok(await inView(sel), sel);
+      assert.equal(await deckCount(c), '1/6');
+      await c.shot('picker');
+      await c.click('[data-testid="diy-deck-confirm"]');
+      await c.page.waitForSelector(OPICK, { hidden: true, timeout: 3000 });
+      assert.deepEqual(await regSaved(c), { chess_char_5_diy1_a: { charId: PROTOS[0] } });
+      assert.deepEqual(c.problems.filter((p) => p.startsWith('pageerror:')), []);
+    } finally {
+      console.log(JSON.stringify({ problems: problemsOf([c]) }));
       await c.close();
       await srv.stop();
     }
