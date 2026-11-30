@@ -279,7 +279,8 @@ with the ordinary intent acknowledgement. Every switch (`applyBondGroup`) rebuil
 add-ons plus the other group, the provisional shared pool and every player's 自选 stock — no RNG, nothing taken — and no
 shop or chess acquisition runs while the choice can still change (`bondChoiceOpen`: unsettled or INFO_CHECK).
 `enterBandDraft` still resolves a choice settled nowhere else to index 0. Bots prefer their plan's/strategy's core,
-otherwise index 0; a seat handed to the AI (托管) mid-briefing keeps the group shown. `completeSetupReroll` draws new
+otherwise index 0; a seat handed to the AI (托管) mid-briefing re-picks with both groups open while the shown group is
+still the briefing's default (`_bondPreset`, match-internal), and keeps a group its player switched to. `completeSetupReroll` draws new
 groups and re-enters INFO_CHECK, so the new briefing opens on its own index 0.
 `m.public` adds `bondDraw: 'regulation'` and, for SINGLE, `bondChoice`; neither key is sent for covenant data.
 Reconnect uses the same snapshot, and test-input replay records the choice as an ordinary `handle` call.

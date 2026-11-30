@@ -33,8 +33,18 @@ export class MatchPhases {
     this.maybeEndInfo();
   }
 
+  /**
+   * An AI seat's pick (at INFO_CHECK's start, or a seat handed to the AI — 托管 — during it): the group of its plan's or
+   * strategy's core. The briefing's own default (preselectBondGroup) is provisional: a seat taken over before its player
+   * switched groups chooses as if nothing were chosen yet (both groups open, so its plan can see either group's cores);
+   * a player's own switch stays.
+   */
   pickBotBondGroup(ps) {
-    if (this.bondChoice?.picked === null) this.pickBondGroup(ps, botPickBondGroup(this, ps), this.setupRevision);
+    const choice = this.bondChoice;
+    if (!choice || this.phase !== PHASE.INFO_CHECK || this.setupVote) return;
+    if (choice.picked !== null && !this._bondPreset) return;
+    if (choice.picked !== null) this.applyBondGroup(null);
+    this.pickBondGroup(ps, botPickBondGroup(this, ps), this.setupRevision);
   }
 
   /** Whether solo 规程's core group is unsettled or can still be switched (INFO_CHECK): no copies may leave the pool. */
@@ -42,9 +52,13 @@ export class MatchPhases {
     return !!this.bondChoice && (this.bondChoice.picked === null || this.phase === PHASE.INFO_CHECK);
   }
 
-  /** The official default: group 1 lit when the briefing opens (an AI seat's own pick, made first, stays). */
+  /** The official default: group 1 lit when the briefing opens (an AI seat's own pick, made first, stays).
+   * `_bondPreset` (the match's own, not in m.public) marks it provisional until a player picks. */
   preselectBondGroup() {
-    if (this.phase === PHASE.INFO_CHECK && !this.setupVote && this.bondChoice?.picked === null) this.applyBondGroup(0);
+    if (this.phase === PHASE.INFO_CHECK && !this.setupVote && this.bondChoice?.picked === null) {
+      this.applyBondGroup(0);
+      this._bondPreset = true;
+    }
   }
 
   /**
@@ -58,12 +72,14 @@ export class MatchPhases {
     // a confirmed briefing keeps its group
     if (ps.infoReady && this.bondChoice.picked !== null) return fail(ERR.WRONG_PHASE);
     this.applyBondGroup(idx);
+    this._bondPreset = false;
     return OK;
   }
 
   /**
    * Make group `idx` the active one: the other group's bonds join the drawn set (on a switch, the group left before
    * leaves it), and the banned chess, the pool and every player's provisional 自选 stock are rebuilt from that set.
+   * `null` takes the choice back to none (both groups open, the match's opening state; pickBotBondGroup only).
    * No RNG or stock is consumed (bannedChessForBonds, SharedPool, buildDiyStock), so a switch leaves the match where a
    * first pick of the same group would.
    */
@@ -73,7 +89,7 @@ export class MatchPhases {
     // INFO_CHECK has no shop roll or opening grants. Rebuild its provisional stock before the strategy draft.
     const left = choice.picked === null ? [] : choice.groups[1 - choice.picked];
     const base = this.disabledBonds.filter((b) => !left.includes(b));
-    const drawn = [...base, ...choice.groups[1 - idx]].sort();
+    const drawn = [...base, ...(idx === null ? [] : choice.groups[1 - idx])].sort();
     const banned = bannedChessForBonds(this.gd, drawn, this.staticInactiveBonds);
     const pool = new SharedPool(this.gd, { banned });
     const off = new Set([...drawn, ...this.staticInactiveBonds]);

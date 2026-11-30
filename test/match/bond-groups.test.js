@@ -147,6 +147,43 @@ test('bot keeps its plan or strategy core, otherwise the seeded first; takeover 
   assert.equal(ai.m.bondChoice.picked, 0);
 });
 
+test('托管 during the briefing: the default group is provisional (the AI chooses with both groups open); a player\'s switch stays', t => {
+  // the strategy's core decides (botPickBondGroup's band fallback): one in group 2
+  const coreIn = (m, g) => Object.keys(data.bands).find(id => m.gd.bandBondIds(id).some(b => m.bondChoice.groups[g].includes(b))
+    && !m.gd.bandBondIds(id).some(b => m.bondChoice.groups[1 - g].includes(b)));
+  {
+    const h = make(t, { seed: 29 }), m = h.m, ps = h.ps('p_0');
+    h.start();
+    assert.equal(m.bondChoice.picked, 0, 'the briefing opens on group 1');
+    ps.bandId = coreIn(m, 1);
+    assert.ok(ps.bandId);
+    assert.deepEqual(m.handle('p_0', { t: 'g.autoplay', on: true }), { ok: true });
+    assert.equal(m.bondChoice.picked, 1, 'the AI takes the group of its core');
+    assert.deepEqual(m.disabledBonds.filter(id => m.gd.bond(id).isCore).sort(), [...m.bondChoice.groups[0]].sort());
+    assert.equal(ps.infoReady, true);
+  }
+  {
+    // the player switched (and back): an explicit choice the AI keeps
+    const h = make(t, { seed: 29 }), m = h.m, ps = h.ps('p_0');
+    h.start();
+    assert.deepEqual(pick(m, 1), { ok: true });
+    assert.deepEqual(pick(m, 0), { ok: true });
+    ps.bandId = coreIn(m, 1);
+    m.handle('p_0', { t: 'g.autoplay', on: true });
+    assert.equal(m.bondChoice.picked, 0);
+  }
+  {
+    // during a reroll vote nothing moves (the vote's own outcome draws new groups)
+    const h = make(t, { seed: 29 }), m = h.m, ps = h.ps('p_0');
+    h.start();
+    m.setupVote = { id: 'v', started: 0 };
+    ps.bandId = coreIn(m, 1);
+    m.pickBotBondGroup(ps);
+    assert.equal(m.bondChoice.picked, 0, 'kept, not cleared');
+    m.setupVote = null;
+  }
+});
+
 test('briefing completion defaults to first group, including a timed briefing', t => {
   for (const timed of [false, true]) {
     const h = make(t), m = h.m;

@@ -201,6 +201,7 @@ function ThemeScreen() {
   const apply = async () => {
     if (!chosen || busy) return;
     setBusy(true);
+    setNote(null);
     try {
       const done = await applyThemeChoice(chosen.id === BUILTIN_ID ? '' : chosen.id);
       setBroken(!done.ok && done.broken);
@@ -289,7 +290,7 @@ function ThemeBrowse({ entries, chosen, activeId, order, onOrder, onChoose, voic
         <h2 class="tscr__name">${entryName(chosen)}</h2>
         <p class="tscr__desc">${entryDesc(chosen) || (chosen.author ? t('作者 {author} · {version}', { author: chosen.author, version: chosen.version || t('无') }) : '')}</p>
         ${broken ? html`<p class="tscr__note" role="status">${t('这个主题已损坏，已回到卫戍协议终端。')}</p>` : null}
-        ${note && !broken ? html`<p class=${cx('tscr__note', note.ok && 'is-ok')} role="status" data-testid="theme-screen-import-note">${note.text}</p>` : null}
+        ${note ? html`<p class=${cx('tscr__note', note.ok && 'is-ok')} role="status" data-testid="theme-screen-import-note">${note.text}</p>` : null}
       </div>
       <div class="tscr__acts">
         ${voice ? html`<button type="button" class="tscr__small" onClick=${onVoice} data-testid="theme-voice">
