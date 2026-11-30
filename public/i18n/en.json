@@ -2794,5 +2794,9 @@
   "自选调整": "Custom Adjust",
   "已导入主题「{name}」": "Imported theme \"{name}\"",
   "这台服务器已经带有这个官方主题，直接在列表中选用即可。": "This server already has this official theme. Pick it in the list.",
-  "每局模拟开始时会随机抽取部分盟约，这些盟约所含干员阵容不完整：<@autochess.dgreen>所属盟约全部被抽取的干员不会出现在调度中心内</>，被抽取的盟约仍可通过其他盟约的干员或装备激活。": "Each simulation draws some Alliances at random, and those Alliances cannot field their full lineups: <@autochess.dgreen>Operators whose Alliances were all drawn never appear in the Dispatch Center</>. A drawn Alliance can still be activated by Operators of other Alliances or by Equipment."
+  "每局模拟开始时会随机抽取部分盟约，这些盟约所含干员阵容不完整：<@autochess.dgreen>所属盟约全部被抽取的干员不会出现在调度中心内</>，被抽取的盟约仍可通过其他盟约的干员或装备激活。": "Each simulation draws some Alliances at random, and those Alliances cannot field their full lineups: <@autochess.dgreen>Operators whose Alliances were all drawn never appear in the Dispatch Center</>. A drawn Alliance can still be activated by Operators of other Alliances or by Equipment.",
+  "保存": "Save",
+  "不保存": "Don't Save",
+  "保存修改？": "Save changes?",
+  "这一阶的自选干员有未确认的修改。": "This tier's Custom Squad Operators have unconfirmed changes."
 }

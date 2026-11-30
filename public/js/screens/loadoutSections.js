@@ -263,7 +263,7 @@ export function DeckConfirm({ quick, onConfirm, testId = null, disabled = false 
 /** The official back plate at the top left of the white panel (btn_topmenu_back; a chevron without the art). */
 function PanelBack({ onClose, label, title, testId }) {
   return html`<button type="button" class="lo-ddback" data-testid=${testId} onClick=${onClose} aria-label=${label} title=${title}>
-    <${Img} src=${localAsset('ui/outer', 'btn_topmenu_back')} class="lo-ddback__plate" fallback=${html`<${Icon} name="chevronLeft" />`} /></button>`;
+    <${Img} src=${localAsset('ui/outer', 'btn_topmenu_back')} class="lo-ddback__plate" fallback=${html`<span class="lo-ddback__fallback"><${Icon} name="chevronLeft" /></span>`} /></button>`;
 }
 
 /** The panel's three official tabs: 卫戍协议 / 技能 / 分支+ (`tab` null: none lit and inert — the NO INFO state). */

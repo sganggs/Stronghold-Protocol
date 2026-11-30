@@ -596,7 +596,7 @@ describe('自选编队 the official way (screens/diyDeck.js, §37.405)', () => {
     assert.deepEqual(draft, { [R6(1)]: KALTS_PICK });
   }));
 
-  test('the picker\'s panel: a chosen owned operator\'s skill and module write its pick; a prototype\'s are locked; an unchosen one previews read-only', () => withRegulation(() => {
+  test('the picker\'s panel: a chosen owned operator\'s skill and module write its pick; a prototype\'s are locked; choosing an unchosen one\'s skill ticks it', () => withRegulation(() => {
     const saved = { [R5(1)]: { charId: SIEGE, skillIndex: 2, uniEquipId: 'uniequip_002_siege' } };
     let draft = { ...saved, [R5(2)]: { charId: SHARP } };
     let touched = SIEGE;
@@ -620,13 +620,15 @@ describe('自选编队 the official way (screens/diyDeck.js, §37.405)', () => {
     tab = 'skill';
     assert.deepEqual(skills().map((v) => [v.props['data-skill'], !!v.props.disabled]), [[2, true]]);
     assert.ok(textOf(panel()).includes('原型干员的技能与补位时一致，不可更改'));
-    // an operator not chosen: its default pick, read-only, and the hint
+    // an owned operator not chosen yet: its default pick shows, and choosing a skill ticks it into the next free slot with
+    // that skill (§37.411, the owner: the skills of an unticked card were locked behind a note)
     touched = 'char_017_huang';
-    const before = draft;
-    assert.ok(skills().length && skills().every((v) => v.props.disabled));
+    assert.ok(skills().length && skills().every((v) => !v.props.disabled));
+    assert.ok(!textOf(panel()).includes('勾选干员后可调整技能与模组'));
     skills()[0].props.onClick();
-    assert.equal(draft, before, 'nothing to write before it is ticked');
-    assert.ok(textOf(panel()).includes('勾选干员后可调整技能与模组'));
+    assert.equal(draft[R5(3)]?.charId, 'char_017_huang', 'ticked into the first free slot');
+    assert.equal(draft[R5(3)].skillIndex, 0, 'with the skill chosen');
+    assert.deepEqual(draft[R5(1)], { charId: SIEGE, skillIndex: 0, uniEquipId: null }, 'the others unchanged');
   }));
 
   test('a card: the kit it shows (the pick\'s, a prototype\'s locked one, else the default), the rail before and after it is chosen', () => withRegulation(() => {

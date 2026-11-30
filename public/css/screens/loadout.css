@@ -1016,11 +1016,14 @@
 .lo-ddhead { flex: none; display: flex; flex-direction: column; gap: max(.12rem, calc(6px * var(--sp-ui, 1))); padding: max(.16rem, calc(6px * var(--sp-ui, 1))) max(.2rem, calc(8px * var(--sp-ui, 1))) max(.16rem, calc(8px * var(--sp-ui, 1)));
   background: linear-gradient(180deg, #fafafa, #f0f0f0); }
 .lo-ddhead__top { display: flex; align-items: center; justify-content: space-between; gap: .1rem; }
-.lo-ddback { display: grid; place-items: center; width: max(2.34rem, 32px, calc(64px * var(--sp-ui, 1))); height: max(.75rem, 32px); padding: 0; color: #f0f0f0; background: #303030; border: 0;
-  cursor: var(--sp-cursor-pointer, pointer); box-shadow: 0 .03rem .1rem rgba(0, 0, 0, .35); }
+/* the official btn_topmenu_back alone (its own plate and shadow; a plate under it showed twice, §37.409); without the art
+   the fallback is the dark plate with a chevron */
+.lo-ddback { display: grid; place-items: center; width: max(2.34rem, 32px, calc(64px * var(--sp-ui, 1))); height: max(.75rem, 32px); padding: 0; color: #f0f0f0; background: none; border: 0;
+  cursor: var(--sp-cursor-pointer, pointer); }
 .lo-ddback:hover { filter: brightness(1.2); }
 .lo-ddback__plate { display: block; width: 100%; height: 100%; object-fit: fill; }
-.lo-ddback > .icon { width: 30%; height: 56%; }
+.lo-ddback__fallback { display: grid; place-items: center; width: 100%; height: 100%; background: #303030; box-shadow: 0 .03rem .1rem rgba(0, 0, 0, .35); }
+.lo-ddback__fallback > .icon { width: 30%; height: 56%; }
 .lo-ddreset { display: inline-flex; align-items: center; gap: .05rem; height: max(.4rem, 26px); padding: 0 max(.12rem, calc(6px * var(--sp-ui, 1))); font: inherit; font-size: max(calc(.15 * var(--t)), 10px);
   color: #3a3a3a; background: rgba(0, 0, 0, .05); border: 1px solid rgba(0, 0, 0, .18); cursor: var(--sp-cursor-pointer, pointer); }
 .lo-ddreset:disabled { opacity: .4; cursor: var(--sp-cursor-default, default); }

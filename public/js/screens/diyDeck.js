@@ -9,14 +9,15 @@
 // included) as a sideways deck of cards — the ✕ select box at the top left (the tier badge once chosen, the chosen slot's
 // number over the portrait), the NO INFO / level pill, the portrait with its skill and module, stars, name, bond discs, a
 // prototype's corner —, 「清空选择」 and the official 确认. Ticking fills the tier's next free slot, unticking frees it, a
-// full tier refuses with a toast; a chosen owned operator's skill and module are chosen on the panel's 技能 / 分支+ tabs,
-// its 潜能 / 练度 on 卫戍协议 (written at once, as everywhere). The rest is a DRAFT of the saved picks: 确认 writes each
-// changed slot through the tab's setter (ui/diyModel.js setPick: the stored shape and the room.diy message stay the
-// classic picker's), the back plate and Esc drop it. 盟约's versions and 经典界面 keep screens/diy.js DiyPanel.
+// full tier refuses with a toast; an owned operator's skill and module are chosen on the panel's 技能 / 分支+ tabs (choosing
+// one for an operator not ticked yet ticks it with that choice, §37.411), its 潜能 / 练度 on 卫戍协议 (written at once, as
+// everywhere). The rest is a DRAFT of the saved picks: 确认 writes each changed slot through the tab's setter
+// (ui/diyModel.js setPick: the stored shape and the room.diy message stay the classic picker's); the back plate and Esc
+// leave at once when nothing changed, else ask 「保存修改？」 (保存 / 不保存; Esc on that question is 不保存, §37.411).
+// 盟约's versions and 经典界面 keep screens/diy.js DiyPanel.
 // [ASSUMED]: sizes and colours eyeballed from the recording at 1920 × 1200; a tap on a card shows its details while its
-// box picks it; the deck's order (the tier's saved picks first, then the classic list's); a touched card not chosen shows
-// its default skill and module read-only; the prototype corner's colour; the 职业 filter as a popover of the roster's
-// chips; the back plate and Esc dropping the draft.
+// box picks it; the deck's order (the tier's saved picks first, then the classic list's); the prototype corner's colour;
+// the 职业 filter as a popover of the roster's chips; the question on leaving with changes.
 // The 物资调配处 too (the recording 0:50–1:25): in the same look each saved pick stands in the deck as its own card — the
 // 物资调配处 card (screens/loadout.js DeckCard) with the official orange frame and operator_diy corner, at the end of its tier
 // (按等阶) or in each of its bonds' groups (按盟约) — `diyDeckPicks`; a tier's open slots keep one official + card that opens
@@ -26,7 +27,7 @@
 // Styles: css/screens/loadout.css (diy-ov*, diy-dk*, diy-dc*, lo-op--diypick, lo-op--diyadd, lo-ddfoot, lo-diyadj).
 
 import { useEffect, useLayoutEffect, useRef, useState } from '../../vendor/hooks.module.js';
-import { html, Icon, TierChip } from '../ui/components.js';
+import { html, Icon, TierChip, confirmDialog } from '../ui/components.js';
 import { OperatorImage, Img, PromotionIcon } from '../ui/gameComponents.js';
 import { subProfIconUrl, bondIconUrl } from '../ui/assetUrls.js';
 import { data, localAsset } from '../data.js';
@@ -217,15 +218,33 @@ export function DiyDeckPicker(props) {
     const el = id ? [...(deckRef.current?.querySelectorAll('.diy-dc[data-char]') || [])].find((x) => x.dataset.char === id) : null;
     el?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
   }, []);
+  // 返回 and Esc with unconfirmed changes ask first (保存 / 不保存) — they used to drop the picks silently, which read as
+  // 「选择的干员没法保存」 (the owner, 2026-11-30); with nothing changed they leave at once. 确认 saves without asking.
+  const live = useRef({});
+  live.current = { draft, picks: props.picks, tier: props.tier, onSet: props.onSet, onClose: props.onClose };
+  const asking = useRef(false);
+  const back = async () => {
+    if (asking.current) return;
+    const { draft: now, picks, tier, onSet, onClose } = live.current;
+    const changes = tierChanges(picks, now, tier, diyData());
+    if (!changes.length) { onClose(); return; }
+    asking.current = true;
+    let save;
+    try {
+      save = await confirmDialog({ title: t('保存修改？'), text: t('这一阶的自选干员有未确认的修改。'), okText: t('保存'), cancelText: t('不保存') });
+    } finally { asking.current = false; }
+    if (save) for (const [slotId, pick] of changes) onSet(slotId, pick);
+    onClose();
+  };
   const ui = useRef({});
-  ui.current = { menu, setMenu, onClose: props.onClose };
+  ui.current = { menu, setMenu, onBack: back };
   useLayoutEffect(() => {
     const onKey = (e) => {
       if (e.key !== 'Escape' || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('.modal')) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       if (ui.current.menu) ui.current.setMenu(false);
-      else ui.current.onClose();
+      else ui.current.onBack();
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
@@ -238,7 +257,7 @@ export function DiyDeckPicker(props) {
     return () => document.removeEventListener('pointerdown', onDown, true);
   }, [menu]);
   return DiyDeckPickerView({ ...props, draft, touched, prof, menu, tab, level, deckRef, bodyRef, dragScroll, kept: kept.current,
-    onDraft: setDraft, onTouch: setTouched, onProf: setProf, onMenu: setMenu, onTab: setTab, onLevel: setLevel });
+    onDraft: setDraft, onTouch: setTouched, onProf: setProf, onMenu: setMenu, onTab: setTab, onLevel: setLevel, onBack: back });
 }
 
 /**
@@ -246,9 +265,10 @@ export function DiyDeckPicker(props) {
  * `touched` the operator whose details the panel shows (null: NO INFO), `prof` the 职业 filter, `menu` its popover open,
  * `kept` charId → the pick an unticked operator had (ticking it again restores its skill and module), `notify` the toast.
  */
-export function DiyDeckPickerView({ m, tier, picks, kitted, ops = {}, onOps = null, onSet, onClose, draft, touched = null, prof = null, menu = false,
+export function DiyDeckPickerView({ m, tier, picks, kitted, ops = {}, onOps = null, onSet, onClose, onBack = null, draft, touched = null, prof = null, menu = false,
   tab = 'skill', level = 'elite', deckRef = null, bodyRef = null, dragScroll = {}, kept = new Map(),
   onDraft, onTouch, onProf = () => {}, onMenu = () => {}, onTab = () => {}, onLevel = () => {}, notify = toast }) {
+  const leave = onBack || onClose;
   const D = diyData();
   const slots = tierSlotList(tier, D);
   const first = slots[0]?.slotId || null;
@@ -279,26 +299,35 @@ export function DiyDeckPickerView({ m, tier, picks, kitted, ops = {}, onOps = nu
   const golden = curPick && curSlot ? slotRecord(curSlot, curPick, D, { elite: true, potential }) : null;
   const kit = cardKit(ch, curPick);
   const editable = !!cur?.slotId && !!ch && !ch.proto;
+  // an owned operator not ticked yet: choosing its skill or module ticks it with that choice (the owner, 2026-11-30: the
+  // skills of an unticked card were locked behind a note — 「干员技能没法选择」)
+  const tickable = !!cur && !cur.slotId && !!ch && !ch.proto && cur.listed && !cur.taken;
   const { skillOptions, moduleOptions } = pickOptionsOf(ch, base, golden, kit);
   const elite = level === 'elite' && !!golden;
   const entries = base ? { [base.baseId || base.chessId]: { skill: kit.skill, module: kit.module || 'none' } } : {};
   const pv = base ? statsPreview(base, golden, entries, elite ? 'elite' : 'normal', (id) => (id === golden?.chessId ? golden : base), ch?.proto ? null : ops) : null;
-  const edit = (patch) => { if (editable) onDraft(setPick(draft, cur.slotId, { ...draft[cur.slotId], ...patch })); };
-  const lockNote = !cur || !ch ? null : ch.proto ? t('原型干员的技能与补位时一致，不可更改') : !cur.slotId ? t('勾选干员后可调整技能与模组') : null;
+  const edit = (patch) => {
+    if (editable) { onDraft(setPick(draft, cur.slotId, { ...draft[cur.slotId], ...patch })); return; }
+    if (!tickable) return;
+    const slotId = nextFreeSlot(draft, tier, D);
+    if (!slotId) { notify(t('{tier}阶已选满 {n} 名干员，请先取消一名', { tier, n: slots.length }), 'warn'); return; }
+    onDraft(setPick(draft, slotId, { ...(kept.get(cur.charId) || defaultPick(cur.charId, slotId, D)), ...patch }));
+  };
+  const lockNote = !cur || !ch ? null : ch.proto ? t('原型干员的技能与补位时一致，不可更改') : !cur.slotId && !tickable ? t('勾选干员后可调整技能与模组') : null;
   const confirm = () => { for (const [slotId, pick] of changes) onSet(slotId, pick); onClose(); };
   const closeTitle = t('返回 (Esc)');
   return html`<section class=${cx('diy-dk', `lo-op--t${tier}`)} role="dialog" aria-modal="true" aria-label=${t('{tier}阶 自选', { tier })}
       data-testid="diy-deck-picker" data-tier=${tier}>
     <div class="diy-dk__side">
-      ${cur && base ? DeckPanelView({ m, chess: base, golden, pv, level: elite ? 'elite' : 'normal', onLevel, tab, onTab, bodyRef, onClose,
+      ${cur && base ? DeckPanelView({ m, chess: base, golden, pv, level: elite ? 'elite' : 'normal', onLevel, tab, onTab, bodyRef, onClose: leave,
         closeLabel: t('返回'), closeTitle, closeTestId: 'diy-deck-back', class: 'diy-dpanel',
         skillOptions, skill: kit.skill, onSkill: (i) => edit({ skillIndex: i }),
         moduleOptions, module: kit.module ?? MODULE_NONE, onModule: (id) => edit({ uniEquipId: id === MODULE_NONE ? null : id }),
-        potential, locked: !editable, voice: cur.charId, skinChar: cur.charId,
+        potential, locked: !(editable || tickable), voice: cur.charId, skinChar: cur.charId,
         cultivation: ch?.proto ? html`<p class="lo-locknote"><${Icon} name="info" />${t('原型干员没有潜能与练度')}</p>`
           : onOps ? html`<${CultivationSection} charId=${cur.charId} ops=${ops} onSet=${onOps} />` : null,
         notes: lockNote && tab !== 'garrison' ? html`<p class="lo-locknote" data-testid="diy-deck-locknote"><${Icon} name="info" />${lockNote}</p>` : null })
-        : html`<${DeckPanelEmpty} onClose=${onClose} closeTitle=${closeTitle} closeTestId="diy-deck-back" />`}
+        : html`<${DeckPanelEmpty} onClose=${leave} closeTitle=${closeTitle} closeTestId="diy-deck-back" />`}
     </div>
     <div class="diy-dk__main">
       <header class="diy-dk__banner">

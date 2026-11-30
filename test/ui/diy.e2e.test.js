@@ -378,10 +378,30 @@ describe('自选编队 the official way: 规程 outside 经典界面 (real serve
       assert.ok(await c.page.$(`${OPICK} .lo-ddetail--empty`), 'NO INFO until a card is touched');
       await tickBox(c, PROTOS[0]);
       assert.equal(await deckCount(c), '1/6');
+      // leaving with a change asks first (§37.411): Esc → 「保存修改？」, and Esc on the question is 不保存
+      const asked = () => c.page.waitForFunction(() => [...document.querySelectorAll('.modal')].some((e) => e.textContent.includes('保存修改')), { timeout: 3000 });
+      await c.page.keyboard.press('Escape');
+      await asked();
       await c.page.keyboard.press('Escape');
       await c.page.waitForSelector(OPICK, { hidden: true, timeout: 3000 });
       assert.ok(await c.page.$('.lo [data-testid="diy-overview"]'), 'the overlay and its tab stay');
-      assert.deepEqual(await regSaved(c), {}, 'the draft was dropped');
+      assert.deepEqual(await regSaved(c), {}, 'the draft was dropped (不保存)');
+      // the back plate with a change, then 保存: the pick is kept
+      await c.click('[data-testid="diy-ov-row"][data-tier="5"] [data-testid="diy-ov-slot"]');
+      await c.page.waitForSelector(`${OPICK}[data-tier="5"]`, { visible: true, timeout: 8000 });
+      await tickBox(c, PROTOS[0]);
+      await c.click(`${OPICK} [data-testid="diy-deck-back"]`);
+      await asked();
+      await c.page.evaluate(() => [...document.querySelectorAll('.modal button')].find((b) => b.textContent.trim() === '保存')?.click());
+      await c.page.waitForSelector(OPICK, { hidden: true, timeout: 3000 });
+      assert.deepEqual(await regSaved(c), { chess_char_5_diy1_a: { charId: PROTOS[0] } }, '保存 kept it');
+      // and back to empty for what follows: 清空选择, 确认 (no question: 确认 saves)
+      await c.click('[data-testid="diy-ov-row"][data-tier="5"] [data-testid="diy-ov-slot"]');
+      await c.page.waitForSelector(`${OPICK}[data-tier="5"]`, { visible: true, timeout: 8000 });
+      await c.click(`${OPICK} [data-testid="diy-deck-clear"]`);
+      await c.click('[data-testid="diy-deck-confirm"]');
+      await c.page.waitForSelector(OPICK, { hidden: true, timeout: 3000 });
+      assert.deepEqual(await regSaved(c), {});
       // again: five prototypes and 凯尔希 fill the six slots in order; a seventh is refused with a toast
       await c.click('[data-testid="diy-ov-row"][data-tier="5"] [data-testid="diy-ov-slot"]');
       await c.page.waitForSelector(`${OPICK}[data-tier="5"]`, { visible: true, timeout: 8000 });

@@ -693,8 +693,11 @@ export const VOICE_PREP_SLOTS = Object.freeze(['gacha', 'squad', 'squadFirst']);
 
 /**
  * Index charword_table.json into per-character voice slots, in voiceIndex order (one slot may have several lines).
- * Only the base word key (`wordKey === charId`) is used: the dump has no folder for a skin variant's word key
- * (`char_x_ita`, `char_x_epoque#28`, …) — those files simply do not exist upstream.
+ * Only an operator's own word key is used: the base one (`wordKey === charId`), or — Amiya's other forms — a word key that
+ * is itself an operator id with an entry of its own in `voiceLangDict` (`char_1037_amiya3`, `char_1001_amiya2`: their
+ * lines are filed under `charId: char_002_amiya`, their files under their own folder); the lines go to that operator.
+ * The dump has no folder for a skin variant's word key (`char_x_ita`, `char_x_epoque#28`, …) — those files simply do
+ * not exist upstream, so they stay out.
  * @param {any} charword parsed excel/charword_table.json
  * @param {string} [lang] voiceId prefix — the zh_CN table carries the `CN_*` lines; the other dubs share the numbering
  * @param {Iterable<string>|null} [only] slot names to keep; null/omitted keeps every slot (VOICE_BATTLE_SLOTS is what
@@ -710,9 +713,12 @@ export function indexVoice(charword, lang = 'CN', only = null) {
   const seen = new Map();
   for (const e of Object.values(words)) {
     if (!e || typeof e !== 'object') continue;
-    const charId = e.charId, slot = VOICE_SLOTS[e.placeType], vid = e.voiceId;
-    if (!charId || !slot || (keep && !keep.has(slot)) || typeof vid !== 'string' || !vid.startsWith(`${lang}_`)) continue;
-    if (e.wordKey !== charId) continue;
+    const slot = VOICE_SLOTS[e.placeType], vid = e.voiceId;
+    if (!e.charId || !slot || (keep && !keep.has(slot)) || typeof vid !== 'string' || !vid.startsWith(`${lang}_`)) continue;
+    const ownForm = e.wordKey !== e.charId && typeof e.wordKey === 'string' && /^char_\d+_[a-z0-9]+$/.test(e.wordKey)
+      && !!charword.voiceLangDict?.[e.wordKey];
+    if (e.wordKey !== e.charId && !ownForm) continue;
+    const charId = ownForm ? e.wordKey : e.charId;
     if (typeof e.voiceAsset !== 'string' || !e.voiceAsset) continue;
     if (!seen.has(charId)) seen.set(charId, new Map());
     const slots = seen.get(charId);
