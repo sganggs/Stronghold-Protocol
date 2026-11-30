@@ -64,6 +64,26 @@ test('the scenes are effect_preview_config: values, the HUD states, the badges, 
   for (const s of Object.values(S)) assert.ok(!s.hud || M.HUD_PHASE[s.hud.status], 'every HUD state is a phase the top bar knows');
 });
 
+test('可露希尔\'s shop trap on the board: the official special_desc_trap picture where img_special_desc_trap_temp sits', () => {
+  assert.equal(M.PREVIEW_TRAP_FILE, 'sprites/special_desc_trap.webp');
+  // the map 973 × 522 at (0, −42) and the picture 148 × 150 at (−314.6, 60.5), centre-anchored in one parent, y up
+  assert.deepEqual({ ...M.PREVIEW_TRAP_BOX }, { x: 0.1006, y: 0.16, w: 0.1521, h: 0.2874 });
+  assert.deepEqual(M.mapFraction({ x: 0, y: -42, w: 973, h: 522 }), { x: 0, y: 0, w: 1, h: 1 }, 'the map is the whole box');
+  assert.deepEqual(M.mapFraction({ x: 10, y: 5, w: 20, h: 10 }, { x: 0, y: 0, w: 100, h: 50 }), { x: 0.5, y: 0.3, w: 0.2, h: 0.2 });
+  // the screen draws it from the theme's own group (an installed or an imported official pack), right after the board:
+  // under the HUD, the countdown, the avatars and the banners
+  const src = read('public/js/screens/themeScreen.js');
+  assert.match(src, /officialAssetUrl\(row\.group, g\[PREVIEW_TRAP_FILE\]\)/);
+  const stage = src.slice(src.indexOf('<section class="tscr-fx__stage"'), src.indexOf('<aside class="tscr-fx__side">'));
+  const at = (s) => stage.indexOf(s);
+  assert.ok(at('tscr-fx__map') > 0 && at('tscr-fx__map') < at('tscr-fx__trap') && at('tscr-fx__trap') < at('PreviewHud'));
+  const css = read('public/css/screens/theme.css');
+  const rule = css.match(/\.tscr-fx__trap \{([^}]*)\}/)?.[1] || '';
+  assert.match(rule, /z-index: 1;/);
+  for (const v of ['--trap-x', '--trap-y', '--trap-w', '--trap-h']) assert.ok(rule.includes(`var(${v}`), v);
+  assert.match(css, /\.tscr-fx__hud \{[^}]*z-index: 2;/, 'the top bar paints above it');
+});
+
 test('packEffects: what the pack has — each banner needs its prefab and its clip, the leader bar its hud_boss, the badges their pack', () => {
   assert.deepEqual(ns(M.packEffects(fullPack(), fullPack())), [9, 4, 5, 1, 2, 3, 7, 6, 8]);
   assert.deepEqual(ns(M.packEffects(fullPack({ without: ['banner/game_start'] }), fullPack())), [4, 5, 1, 2, 3, 7, 6, 8]);

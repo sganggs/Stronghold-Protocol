@@ -177,7 +177,7 @@ A fetch that fails does show that notice.
 |---|---|---|
 | `ac_n_initial` | 卫戍协议终端（官方贴图） | UI Spine `trap_1096_acshopup`, idle `Idle` |
 | `ac_n_iron` | 乌萨斯齐心团 | unfolded `group_bg/char` portrait, file `sprites/char_2.webp` (127×157). `sprites/char.webp` is a different texture that shares the name |
-| `ac_s_closur` | “全能的”可露希尔 | UI Spine `ac_s_closur_spine`. A voice line plays the `skinVoiceAnimDict` clip, then idle. The board trap `trap_2000_acclsr` is not this portrait |
+| `ac_s_closur` | “全能的”可露希尔 | UI Spine `ac_s_closur_spine`. A voice line plays the `skinVoiceAnimDict` clip, then idle. The board trap `trap_2000_acclsr` is not this portrait (a 3D model, not extracted; 效果预览 draws its picture `sprites/special_desc_trap.webp`) |
 
 ### 可露希尔 is imported, not built in (§37.232)
 
@@ -314,7 +314,7 @@ cards. Other small tier chips keep the shared Roman numeral.
   textures that are not sprites are exported as `sprites/tex_<name>.webp` (prefabs.json `textures`).
 - Banners (`ui/prefab/banners.js`): the round start (`banner/round_start`: the round rolls over, 获得 N, the 剩余 N 回合
   tag; its out clip is fitted into the plate's 0.28 s fold so it still leaves inside 回合开始), the round result
-  (`banner/round_result`: 全员无伤！ / 生命值减少 −N / 作战结束), the 联防 plate (`banner/help_battle`) and 轮到你选
+  (`banner/round_result`: 完美作战！ / 生命值减少 −N / 作战结束), the 联防 plate (`banner/help_battle`) and 轮到你选
   (`banner/effect_choose_self_select`, when the team 机变 pick reaches the seat). Each is laid out at its show clip's
   peak and plays its clips; 可露希尔's window shows the theme's UI Spine (idle). 乌萨斯齐心团's 机变 countdown is its
   `panel_countdown_effect_choose`. The 规程 bond discs wear the pack's `bg_active` / `bg_inactive` rings.
@@ -334,6 +334,9 @@ description, 卫戍语音 for a theme with voice lines, 效果预览, and 设置
   `ui/themeScreenModel.js EFFECT_SCENES`): `banner/game_start`, `banner/round_start`, `banner/round_result`,
   `banner/help_battle`, `banner/effect_choose_self_select` with the countdown, `group_hud`'s states and the avatar badges. Only
   the effects whose prefab and clip the pack has are offered. A custom pack shows its `banners` pictures, one per key below.
+  An official pack with `sprites/special_desc_trap.webp` (可露希尔's bundle only: its `arts/effectpreview` picture of the shop
+  trap, the TV and the floating card) has it on the board where the official preview puts it, above the board and under the
+  HUD and the banners (`themeScreenModel.js PREVIEW_TRAP_BOX`).
 - **卫戍语音** lists the pack's `voice` lines in the trigger order of the Voice table below, named after the official
   `skinSoundPreviewDict` (模拟开始1–3, 完美作战1–2, … 冻结: one title per trigger, numbered when a title has several lines), and
   plays one at the voice volume. The thumbnail, preview and background pictures of an official pack come from its group
@@ -353,7 +356,7 @@ A `{ "src", "slice" }` banner is a 9-slice on that same plate (no `fill`). A pla
 | `effectChoose` | accepted but not drawn: the 机变 has no central phase banner (the turn cue is 「轮到你选」) |
 | `coop` | the 联防 plate |
 | `battleEnd` | the round result box |
-| `perfect` | the same box when the tone is mint (全员无伤). If the pack has no `perfect`, `battleEnd` stays |
+| `perfect` | the same box when the tone is mint (完美作战). If the pack has no `perfect`, `battleEnd` stays |
 | `finalAssault` | the 最终攻势 plate |
 | `bossDamage` | the boss capsule |
 

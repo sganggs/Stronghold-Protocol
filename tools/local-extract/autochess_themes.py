@@ -2078,8 +2078,16 @@ def _export_one(theme_id, loaded, books, outer_env, index, out_root, manifest, l
             'extracted': False,
             'inThemeBundle': bool(mentioned),
             'clientChecked': False,
-            'note': 'skinTrapId. The theme bundle does not contain this id. battleSkin.overwritePrefab is false and skinOrPrefabId is null in skin_table, and no bundle file in the theme backup is named for it. It is not a plain Spine beside the UI skeleton, so it is not extracted.',
+            'note': ('skinTrapId: the theme\'s shop trap on the board. Its prefab is a 3D model (meshes, a skinned mesh, '
+                     'an Animator and particle systems) in the battle token package (pkgrps/btl_pfb_tokens_*.ab), not in '
+                     'the theme bundle; this pack draws 2D prefabs and Spine only, so it is not extracted. The official '
+                     'effect preview shows the trap as the theme bundle\'s picture arts/effectpreview/special_desc_trap '
+                     '(`preview`, exported with the other sprites).'),
         }
+        # §37.404: the theme screen draws this picture on its 效果预览 board (themeScreenModel.js PREVIEW_TRAP_FILE).
+        _trap_ref, trap_picture = _ref_for(book, 'special_desc_trap')
+        if trap_picture and trap_picture.get('file'):
+            board['preview'] = trap_picture['file']
 
     effects = None
     if src.get('effects'):

@@ -74,6 +74,36 @@ export const EFFECT_SCENES = Object.freeze({
 /** The match phase whose top bar mid screen a scene's `hud.status` is (ui/prefab/hud.js hudStatus). */
 export const HUD_PHASE = Object.freeze({ rest: 'PREP', battle: 'COMBAT', coop: 'UNITE', boss: 'FINAL_ASSAULT' });
 
+/**
+ * 可露希尔's shop trap on the preview board (the TV and the floating card). The official effect preview
+ * (ui/outer auto_chess_variant_skin_effect_preview_state) has an Image img_special_desc_trap_temp, inactive in the
+ * prefab with no sprite (the page sets both at run time), and the 可露希尔 theme bundle carries
+ * arts/effectpreview/special_desc_trap, the board trap (trap_2000_acclsr, a 3D model in the battle token package)
+ * drawn as one 148 × 150 picture. The extractor exports it with the theme's other sprites; only 可露希尔's bundle has
+ * that folder. Both rects are centre-anchored in panel_left_preview (Unity, y up): the map 973 × 522 at (0, −42), the
+ * picture 148 × 150 at (−314.6, 60.5). It is drawn above the map and under the HUD, the avatars and the banners (the
+ * picture comes right after img_preview_map; panel_preview_shell_container follows).
+ */
+export const PREVIEW_TRAP_FILE = 'sprites/special_desc_trap.webp';
+const PREVIEW_MAP_RECT = Object.freeze({ x: 0, y: -42, w: 973, h: 522 });
+const PREVIEW_TRAP_RECT = Object.freeze({ x: -314.6, y: 60.5, w: 148, h: 150 });
+
+/**
+ * A centre-anchored rect beside the map's (the same parent) as fractions of the map, from its top-left corner with
+ * y down: `{ x, y, w, h }`, rounded to 4 places.
+ * @param {{ x: number, y: number, w: number, h: number }} rect
+ * @param {{ x: number, y: number, w: number, h: number }} [map]
+ */
+export function mapFraction(rect, map = PREVIEW_MAP_RECT) {
+  const r = (v) => Math.round(v * 10000) / 10000;
+  const left = rect.x - rect.w / 2 - (map.x - map.w / 2);
+  const top = map.y + map.h / 2 - (rect.y + rect.h / 2);
+  return { x: r(left / map.w), y: r(top / map.h), w: r(rect.w / map.w), h: r(rect.h / map.h) };
+}
+
+/** The trap picture's box on the board, fractions of the map (the CSS custom properties --trap-x/y/w/h). */
+export const PREVIEW_TRAP_BOX = Object.freeze(mapFraction(PREVIEW_TRAP_RECT));
+
 /** A controller's clip field anywhere under `prefab` (ui/prefab/banners.js scriptAnim): its clip name or null. */
 function clipOf(prefab, field) {
   let hit = null;

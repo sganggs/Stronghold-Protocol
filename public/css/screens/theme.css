@@ -192,7 +192,9 @@
 }
 .tscr-fx__map {
   position: absolute; left: 50%; top: 50%; width: var(--map-w); height: var(--map-h); transform: translate(-50%, -52%);
-  object-fit: fill; pointer-events: none;
+  /* exactly --map-w × --map-h (the global img max-width would squeeze it when the board is wider than the stage, and the
+     HUD, avatars and trap placed from --map-w would drift off it); the stage's paint containment clips the overhang */
+  max-width: none; object-fit: fill; pointer-events: none;
 }
 .tscr-fx__map--none {
   display: block;
@@ -203,6 +205,14 @@
   -webkit-mask: radial-gradient(70% 70% at 50% 50%, #000 60%, transparent 100%);
   mask: radial-gradient(70% 70% at 50% 50%, #000 60%, transparent 100%);
   opacity: .55;
+}
+/* 可露希尔's shop trap (the official special_desc_trap picture) where the official preview puts it: --trap-x/y/w/h are
+   fractions of the board (themeScreenModel.js PREVIEW_TRAP_BOX); above the board, under the HUD, avatars and banners */
+.tscr-fx__trap {
+  position: absolute; z-index: 1; pointer-events: none; object-fit: contain;
+  left: calc(50% - var(--map-w) / 2 + var(--map-w) * var(--trap-x, 0));
+  top: calc(50% - var(--map-h) * .52 + var(--map-h) * var(--trap-y, 0));
+  width: calc(var(--map-w) * var(--trap-w, 0)); height: calc(var(--map-h) * var(--trap-h, 0));
 }
 /* the top bar over the board's far edge, the 机变 countdown at its top right, the avatars down its left */
 .tscr-fx__hud { position: absolute; left: 50%; top: calc(50% - var(--map-h) * .52 + .24rem); z-index: 2; transform: translateX(-50%); }

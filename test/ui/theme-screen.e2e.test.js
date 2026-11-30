@@ -22,6 +22,7 @@ import { zipStored } from '../../tools/theme-template.mjs';
 
 const ENABLED = process.env.SP_E2E === '1' && hasChrome();
 const PACKS = ['ac_n_initial', 'ac_n_iron'].every((id) => existsSync(new URL(`../../public/assets/local/themes/${id}/prefabs.json`, import.meta.url)));
+const CLOSUR = PACKS && existsSync(new URL('../../public/assets/local/themes/ac_s_closur/sprites/special_desc_trap.webp', import.meta.url));
 const REG = 'act3autochess@V3_1';
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 
@@ -107,6 +108,7 @@ describe('更换主题 (headless Chrome)', { skip: !ENABLED && 'set SP_E2E=1 and
       await c.page.waitForSelector('.tscr-fx__stage [data-testid="your-turn-banner"] .pf', { timeout: 5000 });
       await c.page.waitForSelector('.tscr-fx__clock .pf--cd', { timeout: 5000 });
       assert.equal(await count(c, '.tscr-fx__hud'), 0, '机变 has no top bar in its scene');
+      assert.equal(await count(c, '.tscr-fx__trap'), 0, '乌萨斯齐心团 has no shop trap picture (only 可露希尔\'s bundle does)');
       await effect(c, 7);
       await c.page.waitForFunction(() => document.querySelectorAll('.tscr-fx__team .abadge--streak .pf').length === 2, { timeout: 5000 });
       await effect(c, 8);
@@ -144,6 +146,40 @@ describe('更换主题 (headless Chrome)', { skip: !ENABLED && 'set SP_E2E=1 and
       assert.equal(await c.page.evaluate(() => document.documentElement.dataset.spTheme), 'ac_n_iron', 'painted at once');
       await c.page.keyboard.press('Escape');
       await c.page.waitForFunction(() => !document.querySelector('.tscr'), { timeout: 5000 });
+      assert.deepEqual(c.problems, []);
+    } finally {
+      await c.close();
+    }
+  });
+
+  // 可露希尔 is never needed and nothing of it is in the repository: this runs only where the local extraction has it
+  test('可露希尔, when installed here: its shop trap picture stands on the board at the official place, under the HUD and the banners', { timeout: 120000, skip: !CLOSUR && 'the local 可露希尔 group is not installed (never needed)' }, async () => {
+    const c = await lobby();
+    try {
+      await c.click('[data-testid="theme-screen-open"]');
+      await c.page.waitForSelector('.tscr[data-view="browse"]', { timeout: 10000 });
+      await c.click('.tscr__item[data-theme-id="ac_s_closur"]');
+      await c.click('[data-testid="theme-effects"]');
+      await c.page.waitForFunction(() => document.querySelector('.tscr-fx__trap')?.naturalWidth > 0, { timeout: 10000 });
+      const box = await c.page.evaluate(() => {
+        const map = document.querySelector('.tscr-fx__map').getBoundingClientRect();
+        const img = document.querySelector('.tscr-fx__trap');
+        const r = img.getBoundingClientRect();
+        const z = (s) => Number(getComputedStyle(document.querySelector(s)).zIndex);
+        return {
+          src: img.getAttribute('src'), size: [img.naturalWidth, img.naturalHeight],
+          frac: [(r.left - map.left) / map.width, (r.top - map.top) / map.height, r.width / map.width, r.height / map.height],
+          under: z('.tscr-fx__trap') < 2,
+        };
+      });
+      assert.match(box.src, /themes\/ac_s_closur\/sprites\/special_desc_trap\.webp$/);
+      assert.deepEqual(box.size, [148, 150]);
+      // img_special_desc_trap_temp beside img_preview_map: 10.06 % / 16.00 % of the board, 15.21 % × 28.74 %
+      [0.1006, 0.16, 0.1521, 0.2874].forEach((v, i) => assert.ok(Math.abs(box.frac[i] - v) < 0.004, `box ${i}: ${box.frac[i]} ≈ ${v}`));
+      assert.equal(box.under, true, 'under the HUD (z-index 2) and the banners');
+      await effect(c, 4);
+      await c.page.waitForSelector('.tscr-fx__hud .pf--hud', { timeout: 5000 });
+      assert.equal(await count(c, '.tscr-fx__trap'), 1, 'it stays through the effects');
       assert.deepEqual(c.problems, []);
     } finally {
       await c.close();

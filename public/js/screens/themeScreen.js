@@ -32,8 +32,8 @@ import { OFFICIAL_SCALE, RegCountdown, RegHudBand } from '../ui/prefab/hud.js';
 import { RoundPopup } from '../ui/matchPopups.js';
 import { BossDamageBadge, WinStreakBadge, avatarBadgePack, hasAvatarBadges } from '../ui/avatarBadges.js';
 import {
-  EFFECT_SCENES, HUD_PHASE, bannerEffects, effectIcon, effectTitle, openingEntry, packEffects, sortThemes,
-  themeEntries, voiceRowName, voiceRows,
+  EFFECT_SCENES, HUD_PHASE, PREVIEW_TRAP_BOX, PREVIEW_TRAP_FILE, bannerEffects, effectIcon, effectTitle, openingEntry,
+  packEffects, sortThemes, themeEntries, voiceRowName, voiceRows,
 } from '../ui/themeScreenModel.js';
 
 const cx = (...p) => p.flat().filter(Boolean).join(' ');
@@ -71,6 +71,19 @@ function officialArt(groups, id) {
   const url = (f) => officialAssetUrl(row.group, g[f]) || null;
   return { thumb: url('thumb.webp'), preview: url('preview.webp'), background: url('background.webp') };
 }
+
+/** The preview board's picture of an official theme's shop trap (special_desc_trap: 可露希尔 only), or null. */
+function previewTrapUrl(groups, id) {
+  const row = id ? officialThemeById(id) : null;
+  const g = row ? groups?.[row.group] : null;
+  return g ? officialAssetUrl(row.group, g[PREVIEW_TRAP_FILE]) || null : null;
+}
+
+/** The trap picture's box: CSS custom properties, fractions of the map (theme.css .tscr-fx__trap). */
+const TRAP_STYLE = Object.freeze({
+  '--trap-x': String(PREVIEW_TRAP_BOX.x), '--trap-y': String(PREVIEW_TRAP_BOX.y),
+  '--trap-w': String(PREVIEW_TRAP_BOX.w), '--trap-h': String(PREVIEW_TRAP_BOX.h),
+});
 
 /** Whether an entry has voice lines: the library's pack (an import), else the official group's voice files. */
 function hasVoice(entry, groups) {
@@ -366,9 +379,12 @@ function ThemeEffects({ entry, groups, still }) {
   const picture = play && !pack ? pictures.find((p) => p.n === play.n) || null : null;
   const iconTheme = entry.builtin ? 'ac_n_initial' : entry.id;
   const waiting = !!packId && !pack && !!groups?.[officialThemeById(packId)?.group || '']?.['prefabs.json'];
+  // 可露希尔's shop trap stands on the board through every effect, under the HUD and the banners (PREVIEW_TRAP_FILE)
+  const trap = previewTrapUrl(groups, packId);
   return html`
     <section class="tscr-fx__stage" aria-label=${t('效果预览')} data-testid="theme-effect-stage">
       <${Img} src=${outer('variant_skin_effect_preview_map')} class="tscr-fx__map" fallback=${html`<i class="tscr-fx__map tscr-fx__map--none"></i>`} />
+      ${trap ? html`<img class="tscr-fx__trap" src=${trap} alt="" draggable=${false} style=${TRAP_STYLE} data-testid="theme-effect-trap" />` : null}
       ${scene?.hud ? html`<${PreviewHud} key=${`hud${play.seq}`} pack=${pack} hud=${scene.hud} still=${still} />` : null}
       ${scene?.countdown ? html`<${PreviewCountdown} key=${`cd${play.seq}`} pack=${pack} cd=${scene.countdown} still=${still} />` : null}
       ${scene?.streak || scene?.damage ? html`<${PreviewTeam} key=${`team${play.seq}`} pack=${badgePack} streak=${scene.streak || null}

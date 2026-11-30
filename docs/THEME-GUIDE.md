@@ -175,7 +175,7 @@
 | `gameStart` | 开局「协议启动」画面；没有开局图时也用作阶段横幅 |
 | `coop` | 联防牌 |
 | `battleEnd` | 回合结算框 |
-| `perfect` | 全员无伤时的结算框；没写时用 `battleEnd` |
+| `perfect` | 完美作战时的结算框；没写时用 `battleEnd` |
 | `finalAssault` | 最终攻势牌 |
 | `bossDamage` | 领袖关的血条胶囊 |
 

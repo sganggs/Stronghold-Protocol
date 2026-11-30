@@ -1,5 +1,5 @@
 // 规程 banners drawn from the active official pack (乌萨斯齐心团, 可露希尔; §37.145): the round start (round_start: 回合
-// NN rolling over, 获得 +N, the 剩余 N 回合 tag), the round result (round_result: 全员无伤！ / 作战结束 / 生命值减少 −N),
+// NN rolling over, 获得 +N, the 剩余 N 回合 tag), the round result (round_result: 完美作战！ / 作战结束 / 生命值减少 −N),
 // the 联防 plate (help_battle) and 轮到你选 (effect_choose_self_select). The goal plate (game_start: 全局作战目标 ·
 // 消灭敌方领袖！) plays in the theme screen's 效果预览 only (§37.404): a match opens with its own 协议启动！.
 // Each plays its own clips (ui/prefab/player.js):
@@ -98,7 +98,8 @@ function bannerText(node, extra = {}) {
   if (id.endsWith('BATTLE_ROUND')) return t('回合');
   if (id.endsWith('ROUND_GAIN')) return t('获得');
   if (id.endsWith('ROUND_END')) return t('作战结束');
-  if (id.endsWith('ROUND_END_PERFECT')) return t('全员无伤！');
+  // the official line in every period: 完美作战！ (§37.404: the 盟约 and 规程 recordings; not the 全员无伤！ of 0.2.0)
+  if (id.endsWith('ROUND_END_PERFECT')) return t('完美作战！');
   if (id.endsWith('ROUND_END_LOST')) return t('生命值减少');
   if (id.endsWith('HELP_BATTLE')) return extra.help ?? t('联防');
   if (id.endsWith('SELF_CHOOSE_BANNER_TIP')) return t('轮到你选');
@@ -141,7 +142,7 @@ export function RegRoundStart({ pack, round, gain = null, left = null, watching 
 const WATCH_HIDE = Object.freeze(['panel_sources']);
 
 /**
- * The round result: `perfect` (全员无伤！, panel_perfect), `miss` (生命值减少 −N), `done` (作战结束 alone: a 联防 leaked
+ * The round result: `perfect` (完美作战！, panel_perfect), `miss` (生命值减少 −N), `done` (作战结束 alone: a 联防 leaked
  * but the viewer paid nothing) — the round_result controller's three clips.
  * @param {{ pack: any, kind: 'perfect'|'miss'|'done', loss?: number|null, onDone?: (() => void)|null, still?: boolean, spine?: any }} props
  */
@@ -162,7 +163,7 @@ export function RegRoundResult({ pack, kind, loss = null, onDone = null, still =
   }, [prefab, kind, loss]);
   const textFor = useMemo(() => (node) => bannerText(node), []);
   if (!binds?.show) return null;
-  const label = kind === 'perfect' ? `${t('作战结束')} ${t('全员无伤！')}` : kind === 'miss' ? `${t('作战结束')} ${t('生命值减少 −{n}', { n: loss ?? 0 })}` : t('作战结束');
+  const label = kind === 'perfect' ? `${t('作战结束')} ${t('完美作战！')}` : kind === 'miss' ? `${t('作战结束')} ${t('生命值减少 −{n}', { n: loss ?? 0 })}` : t('作战结束');
   return html`<${PrefabBanner} pack=${pack} prefab=${prefab} show=${binds.show} texts=${binds.texts} active=${binds.active}
     textFor=${textFor} onDone=${onDone} still=${still} label=${label} testid="result-dialog" spine=${spine} />`;
 }
