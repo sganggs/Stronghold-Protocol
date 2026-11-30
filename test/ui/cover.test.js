@@ -94,7 +94,12 @@ test('an overlay outside the root (detached) covers nothing; [data-cover-keep] i
 
 test('every full-screen overlay registers as full, every Modal and 玩法说明 as an overlay (§37.413)', () => {
   const comp = read('public/js/ui/components.js');
-  assert.match(comp, /export function useModalFocus\(open, onClose, boxRef, \{ cover = 'dim' \} = \{\}\) \{\n  useCover\(open, cover, boxRef\);/);
+  // the focus is read before the cover hides the opener and given back after it is drawn again (review fix: a covered
+  // opener loses the focus and cannot take it back)
+  assert.match(comp, /export function useModalFocus\(open, onClose, boxRef, \{ cover = 'dim' \} = \{\}\) \{/);
+  assert.match(comp, /const prevFocus = [^\n]*document\.activeElement : null;\n {4}const uncover = openCover\(cover, boxRef\);/);
+  assert.match(comp, /uncover\(\);\n {6}prevFocus\?\.focus\?\.\(\);/);
+  assert.match(comp, /useLayoutEffect\(\(\) => \{ if \(open\) refreshCover\(\); \}\);/, 'a replaced element is followed');
   assert.match(comp, /cover = 'dim', children \}\) \{\n  const boxRef = useRef\(null\);\n  useModalFocus\(open, onClose, boxRef, \{ cover \}\);/);
   assert.match(read('public/js/screens/themeScreen.js'), /useModalFocus\(true, back, boxRef, \{ cover: 'full' \}\)/);
   assert.match(read('public/js/screens/loadout.js'), /useCover\(true, 'full', loRef\);[\s\S]*<div ref=\$\{loRef\} class=\$\{cx\('lo',/);
@@ -136,6 +141,13 @@ test('the always-on backdrops stay small: 规程\'s rays are the visible disc, t
   assert.match(rays, /mask: radial-gradient\(closest-side, #000 19\.35%, transparent 100%\);/, 'the old fade (12 % → 62 % of 85vmax), rescaled');
   const sizes = lobby.replace(/\/\*[\s\S]*?\*\//g, '').match(/\d+(?:\.\d+)?vmax/g) || [];
   assert.ok(sizes.every((v) => parseFloat(v) <= 110), `no square much larger than the screen: ${sizes.join(' ')}`);
+  // the title screen's 规程 still (the opening's last frame) draws the same sun: the same disc, still on touch
+  const title = read('public/css/screens/title.css');
+  const titleRays = title.match(/\.rf \[data-n="effect_season_on"\]::before \{[^}]*\}/)?.[0] || '';
+  assert.match(titleRays, /width: 14\.88rem;\s*height: 14\.88rem;/);
+  assert.match(titleRays, /mask: radial-gradient\(closest-side, #000 19\.35%, transparent 100%\);/);
+  assert.match(title, /\.sp-coarse \.rf \[data-n="effect_season_on"\]::before \{ animation: none; \}/);
+  assert.match(read('public/css/devices.css'), /\.sp-coarse \.hub-reg__rays \{ animation: none; \}/);
   const scene = read('public/js/ui/allianceScene.js');
   assert.match(scene, /\.spa-scene\{position:absolute;inset:0;overflow:hidden\}\nhtml:not\(\.sp-coarse\) \.spa-stage:not\(\[data-still\]\) \.spa-scene\{will-change:opacity\}/,
     'a desktop fades on layers, a touch device repaints');

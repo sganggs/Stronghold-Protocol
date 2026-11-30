@@ -145,6 +145,8 @@ test('overlays on a tablet: covered when full-screen, held when dim, restored on
     s = await coverOf(c);
     assert.deepEqual({ overlay: s.overlay, covered: s.covered }, { overlay: false, covered: [] }, 'closing restores the lobby');
     assert.equal(await page.$eval('.lobby-screen', (el) => getComputedStyle(el).visibility), 'visible');
+    // review fix: the focus goes back to the entry that opened it (read before the cover hid it, given back after)
+    assert.equal(await page.evaluate(() => document.activeElement?.closest('[data-testid="theme-screen-open"]') != null), true, 'focus back on 更换主题');
 
     // 协议数据库 (dim)
     await c.click('[data-testid="db-plate"], [data-testid="db-plate-short"]');
@@ -166,6 +168,8 @@ test('overlays on a tablet: covered when full-screen, held when dim, restored on
     sizes.sweep = await within(c, 'S.W.E.E.P.', BUDGET.sweep);
     await page.keyboard.press('Escape');
     await page.waitForSelector('.sw-tabs', { hidden: true });
+    await sleep(200);
+    assert.equal(await page.evaluate(() => document.activeElement?.closest('.lobby-sweep') != null), true, 'focus back on the S.W.E.E.P. plate');
 
     // 统计数据 (full, its own host)
     await c.click('.lobby-screen .hub-ach, .lobby-screen .hub-plate--ach');
@@ -232,6 +236,37 @@ test('the 盟约 lobby on a tablet: its scene keeps will-change only while it fa
     assert.deepEqual(await stage(), { still: true, willChange: 'auto' }, 'held under 设置, whatever the cycle says');
     await within(c, '盟约 + 设置', BUDGET.covenantDim);
     await page.keyboard.press('Escape');
+    assert.deepEqual(c.problems, []);
+  } finally {
+    await c.close();
+    await srv.stop();
+  }
+});
+
+test('a route change under an open full-screen overlay is covered too: the room goes while 干员调配 is open (§37.413 review)', {
+  skip: !enabled, timeout: 4 * 60 * 1000,
+}, async () => {
+  const srv = await startRealServer({ env: { SP_VERSION_DEFAULT: null } });
+  const P = (await import('puppeteer-core')).default;
+  const c = await openTablet(P, srv.base, '换屏', 'act3autochess@V3_1');
+  try {
+    const page = c.page;
+    await c.createCoop();
+    await page.waitForSelector('.room-screen', { timeout: 20000 });
+    await c.click('.room-screen [data-testid="loadout-open"]');
+    await page.waitForSelector('.lo', { timeout: 20000 });
+    await sleep(800);
+    assert.ok(await page.$eval('.room-screen', (el) => el.hasAttribute('data-covered')), 'the room under 干员调配');
+    // the room is gone (kicked / disbanded / dropped): the lobby mounts under the open overlay
+    await page.evaluate(() => globalThis.__SP__.store.set({ room: null }));
+    await page.waitForSelector('.lobby-screen', { timeout: 20000 });
+    await page.waitForFunction(() => document.querySelector('.lobby-screen')?.hasAttribute('data-covered'), { timeout: 5000 });
+    const s = await coverOf(c);
+    assert.deepEqual({ visible: s.coveredVisible, looping: s.loopingOutside }, { visible: [], looping: [] }, 'covered and held at once');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('.lo', { hidden: true });
+    await sleep(300);
+    assert.deepEqual((await coverOf(c)).covered, [], 'closing it shows the new lobby');
     assert.deepEqual(c.problems, []);
   } finally {
     await c.close();

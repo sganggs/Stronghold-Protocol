@@ -398,19 +398,22 @@ html[data-script="alphabetic"] .title-login .btn--xl { letter-spacing: .3em; }
 .rf, .spa-stage.rf { position: absolute; inset: 0; left: 0; top: 0; width: 100%; height: 100%; transform: none; overflow: hidden; background: #000; }
 .rf--still { background: transparent; }
 /* the season screen's light behind the key art: its mesh beams are not drawn, so the 规程 lobby's drawn sun turns there
-   (centred on the first beam, 123 units above the middle; 1 unit = 0.01rem inside the stage) */
+   (centred on the first beam, 123 units above the middle; 1 unit = 0.01rem inside the stage). As in the lobby the
+   turning square is only the disc its fade leaves visible (0.62 × the old 24rem, the stops scaled to match), and on a
+   touch device it holds still (§37.413) */
 .rf [data-n="effect_season_on"]::before {
   content: "";
   position: absolute;
   left: 50%;
   top: calc(50% - 1.23rem);
-  width: 24rem;
-  height: 24rem;
+  width: 14.88rem;
+  height: 14.88rem;
   transform: translate(-50%, -50%);
   background: repeating-conic-gradient(from 0deg, rgba(226, 65, 44, .15) 0deg 6deg, transparent 6deg 15deg);
-  -webkit-mask: radial-gradient(closest-side, #000 12%, transparent 62%);
-  mask: radial-gradient(closest-side, #000 12%, transparent 62%);
+  -webkit-mask: radial-gradient(closest-side, #000 19.35%, transparent 100%);
+  mask: radial-gradient(closest-side, #000 19.35%, transparent 100%);
   animation: hub-reg-rays 120s linear infinite;
   pointer-events: none;
 }
 @media (prefers-reduced-motion: reduce) { .rf [data-n="effect_season_on"]::before { animation: none; } }
+.sp-coarse .rf [data-n="effect_season_on"]::before { animation: none; }

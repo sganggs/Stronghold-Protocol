@@ -20,7 +20,7 @@ import { serverNow } from '../store.js';
 import { data, useData, localAsset } from '../data.js';
 import { uiUrl } from './assetUrls.js';
 import { bondPhased } from './gameLogic/bonds.js';
-import { useCover } from './cover.js';
+import { openCover, refreshCover } from './cover.js';
 
 /**
  * h() for htm with its static-subtree cache switched off. htm keeps the vnode it built for a fully static subtree in
@@ -441,14 +441,16 @@ const modalStack = []; // open modals, topmost last: only the topmost handles ke
  * @param {boolean} open @param {Function} onClose @param {{ current: any }} boxRef @param {{ cover?: 'full'|'dim' }} [opts]
  */
 export function useModalFocus(open, onClose, boxRef, { cover = 'dim' } = {}) {
-  useCover(open, cover, boxRef);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   useLayoutEffect(() => {
     if (!open) return undefined;
     const token = {};
     modalStack.push(token);
+    // the focus is read before the overlay covers anything (a covered opener loses it), and given back only after
+    // the overlay is gone (a covered opener cannot take it)
     const prevFocus = typeof document !== 'undefined' ? document.activeElement : null;
+    const uncover = openCover(cover, boxRef);
     const box = boxRef.current;
     // The independent guide can open above SettingsModal (its z-index is higher than --z-modal).
     const topmost = () => modalStack[modalStack.length - 1] === token && !document.querySelector('.guide');
@@ -486,9 +488,12 @@ export function useModalFocus(open, onClose, boxRef, { cover = 'dim' } = {}) {
       window.removeEventListener('focusin', onFocus);
       const i = modalStack.indexOf(token);
       if (i >= 0) modalStack.splice(i, 1);
+      uncover();
       prevFocus?.focus?.();
     };
   }, [open]);
+  // the overlay's element may be replaced while it is open: the cover follows it
+  useLayoutEffect(() => { if (open) refreshCover(); });
 }
 
 /**

@@ -11,8 +11,10 @@
 //   layout and state kept, so closing the overlay shows them as they were).
 // - kind 'dim' (a veil the screen shows through): the screen stays, but while any overlay is open every endless CSS
 //   animation outside the overlays is held (`data-held`: animation none — a paused animation keeps its GPU layer, a
-//   removed one lets the layers under it merge back; the frame it was at stays, its transform and opacity kept inline) and
-//   resumes at the time it was held once the last overlay closes.
+//   removed one lets the layers under it merge back; the frame it was at stays, its transform and opacity kept inline unless
+//   a script owns them) and resumes at the time it was held once the last overlay closes.
+// - While any overlay is open, .app-root's children are watched: a route screen mounted under it (the room closed under
+//   统计数据) is covered and held at once. useModalFocus reads the focus before it registers and gives it back after.
 //   JS loops listen (onCoverChange; ui/allianceScene.js) and hold too.
 // The toasts, the connection banner, the trusted-plugin banner, the floating version vote and the tooltip layer stay above
 // any overlay.
@@ -28,8 +30,11 @@ const stack = [];
 const covered = new Set();
 /** @type {Map<any, { name: string, pseudo: string|null, time: number|null }[]>} held animations, by element */
 const held = new Map();
-/** @type {Map<any, { transform: string, opacity: string }>} a held element's own inline transform / opacity, to restore */
+/** @type {Map<any, { transform: string|null, opacity: string|null }>} what hold() wrote inline on an element (null: left alone) */
 const frozen = new Map();
+/** @type {MutationObserver|null} watches .app-root's children while an overlay is open (a new route screen under it) */
+let watcher = null;
+let queued = false;
 const listeners = new Set();
 let state = { overlay: false, full: false };
 
@@ -77,11 +82,13 @@ function hold(doc, overlays) {
   for (const el of held.keys()) {
     if (frozen.has(el)) continue;
     // the frame it is at stays on screen (no jump back to the start behind the veil): the animated transform and opacity
-    // are read before the animation goes and kept inline while it is held
+    // are read before the animation goes and kept inline while it is held — unless the element has an inline value of
+    // its own (a prefab node that script poses): that one is the script's, it is left alone
     const cs = getComputedStyle(el);
-    frozen.set(el, { transform: el.style.transform, opacity: el.style.opacity });
-    if (cs.transform && cs.transform !== 'none') el.style.transform = cs.transform;
-    el.style.opacity = cs.opacity;
+    const wrote = { transform: null, opacity: null };
+    if (!el.style.transform && cs.transform && cs.transform !== 'none') el.style.transform = wrote.transform = cs.transform;
+    if (!el.style.opacity) el.style.opacity = wrote.opacity = cs.opacity;
+    frozen.set(el, wrote);
     el.setAttribute('data-held', '');
   }
 }
@@ -91,8 +98,10 @@ function release() {
   held.clear();
   for (const [el] of list) {
     el.removeAttribute('data-held');
-    const own = frozen.get(el);
-    if (own) { el.style.transform = own.transform; el.style.opacity = own.opacity; }
+    // only what hold() wrote, and only while it is still there (a script may have posed the element since)
+    const wrote = frozen.get(el);
+    if (wrote?.transform != null && el.style.transform === wrote.transform) el.style.transform = '';
+    if (wrote?.opacity != null && el.style.opacity === wrote.opacity) el.style.opacity = '';
   }
   frozen.clear();
   // the animations start over once the attribute goes: each is put back at the time it was held
@@ -112,11 +121,30 @@ function resolve(ref) {
   return box?.closest?.('.modal') || box || null;
 }
 
+/** While an overlay is open, a child added to or removed from .app-root (the route changed under it: the room closed
+ *  under 统计数据, a match began under 干员调配) is covered and held too. */
+function watch(root, on) {
+  if (!on || !root || typeof MutationObserver !== 'function') {
+    watcher?.disconnect();
+    watcher = null;
+    return;
+  }
+  if (watcher) return;
+  watcher = new MutationObserver(() => {
+    if (queued) return;
+    queued = true;
+    queueMicrotask(() => { queued = false; if (stack.length) apply(); });
+  });
+  watcher.observe(root, { childList: true });
+}
+
 function apply() {
   if (typeof document === 'undefined') return;
   for (const e of stack) if (e.ref) e.el = resolve(e.ref);
   const live = stack.filter((e) => e.el?.isConnected);
-  const next = coverTargets(live, document.querySelector('.app-root'));
+  const root = document.querySelector('.app-root');
+  watch(root, stack.length > 0);
+  const next = coverTargets(live, root);
   for (const el of covered) if (!next.has(el)) el.removeAttribute('data-covered');
   for (const el of next) if (!covered.has(el)) el.setAttribute('data-covered', '');
   covered.clear();
@@ -149,8 +177,8 @@ export function openCover(kind, target) {
   };
 }
 
-/** Apply again when a registered overlay's element was replaced (useCover runs it after every render). */
-function refresh() {
+/** Apply again when a registered overlay's element was replaced (useCover and useModalFocus run it after every render). */
+export function refreshCover() {
   if (stack.some((e) => e.ref && e.el !== resolve(e.ref))) apply();
 }
 
@@ -176,5 +204,5 @@ export function useCover(open, kind, ref) {
     const close = openCover(kind, ref);
     return () => { live.current = false; close(); };
   }, [open, kind]);
-  useLayoutEffect(() => { if (live.current) refresh(); });
+  useLayoutEffect(() => { if (live.current) refreshCover(); });
 }

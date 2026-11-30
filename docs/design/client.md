@@ -475,8 +475,10 @@ with an opaque veil — S.W.E.E.P. and its codex, 选择模拟协议, 请选择�
 干员调配 and 统计数据 ('full', `useCover`) and 玩法说明 ('dim'). Under the topmost full overlay everything else under
 `.app-root` that it covers gets `data-covered` (visibility hidden, no transitions inside; layout and state are kept). While any overlay is
 open every endless CSS animation outside the overlays gets `data-held` (animation none — a paused animation keeps its
-GPU layer) and resumes at the time it was held when the last overlay closes; JS loops listen (`onCoverChange`: the 盟约
-scene holds and its cycle clock waits). The toasts, the connection banner, the trusted-plugin banner, the floating
+GPU layer; its transform and opacity are kept inline unless a script owns them) and resumes at the time it was held when
+the last overlay closes; JS loops listen (`onCoverChange`: the 盟约 scene holds and its cycle clock waits). While an
+overlay is open `.app-root`'s children are watched, so a route screen mounted under it is covered and held at once;
+`useModalFocus` reads the focus before it registers and gives it back after the cover is gone. The toasts, the connection banner, the trusted-plugin banner, the floating
 version vote and the tooltip layer are never covered (`COVER_KEEP`; a plugin's element can opt in with `data-cover-keep`). The always-on
 backdrops stay small: 规程's turning rays are the visible disc only and hold still on touch devices, the 盟约 scene keeps
 `will-change` only while it fades (`data-still`), `.app-bg` is not drawn under a screen that paints all of itself (the
