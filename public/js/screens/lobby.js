@@ -62,6 +62,7 @@ import { Emblem } from './title.js';
 import { AllianceBackdrop, useLobbyArt } from '../ui/allianceScene.js';
 import { RegulationBackdrop, REGULATION, REGULATION_ART } from '../ui/regulationBackdrop.js';
 import { SettingsButton, useSettings } from '../ui/settings.js';
+import { ThemeEntry } from './themeScreen.js';
 import { RegModeGlyph, RegCrosshair, ModeChoiceIcon, RegHolo, RegSimSwitch, RegSlab, OUTER } from '../ui/regulationLobby.js';
 import { PwaInstallButton, detectFeatures, useMediaQuery, SHORT_SCREEN_QUERY } from '../ui/device.js';
 import { LoadoutButton } from './loadout.js';
@@ -1159,6 +1160,7 @@ export function LobbyScreen() {
         <${LoadoutButton} from="lobby" size="lg" class="hub-plate hub-plate--loadout lobby-loadout" label=${official ? t('物资调配处') : t('干员调配')} />
         <${AchievementPlate} onOpen=${() => setAchOpen(true)} />
       </aside>
+      ${official ? html`<${ThemeEntry} />` : null}
       ${official ? html`<${RegulationEntries} sim=${sim} onSim=${pickSim} onOpen=${openReg} />` : html`<section class="hub-entries" aria-label=${t('模拟方式')}>
         ${MODE_CARDS.map((c) => {
           const timedCard = c.id === 'solo';

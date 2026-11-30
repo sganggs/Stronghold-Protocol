@@ -1162,6 +1162,35 @@ With `classicUi` on, the 规程 lobby keeps the classic cards, 选择模拟协�
 干员调配; switching the setting writes `sp.pref.loadout.view` null so 干员调配 opens on the setting's default view.
 Tests: `test/ui/regulation-lobby.test.js`, `gameLogic.test.js` (`classicUi`), `lobby-hub.e2e.test.js` (规程 desktop, two phones, 经典界面).
 
+### 规程 theme screen 「更换主题」 (§37.404)
+
+`screens/themeScreen.js` — a full-screen overlay (`ThemeScreenHost` in main.js, `css/screens/theme.css`; the pure pieces in
+`ui/themeScreenModel.js`), after the owner's recording of 2026-11-30 (video 1, 3:25–4:44). It opens from the 规程 lobby's
+bottom-left 更换主题 (`ThemeEntry`, only where `official`) and from 设置 → 界面主题's 更换主题 (the dialog closes first; its
+cards, import and delete stay); a route change closes it, the back plate and Esc leave a sub-view first.
+- **Browse:** the chosen theme's preview (the pack's preview.webp, the official `skin_pre_*`; the built-in look shows
+  ac_n_initial's art, a named plate without the local art [ASSUMED]); down the right `themeEntries` over `themeCards()` — the
+  built-in look, the installed official packs, this browser's imports — under 更新时间, newest first or the exact reverse
+  (`sortThemes` [ASSUMED]), a radio group with ↑/↓/Home/End; the white select frame and the official applied mark; the bar's
+  name and description, 卫戍语音 (a theme with voice lines), 效果预览 and 设置主题 / 已设置 (`uiTheme.js applyThemeChoice`,
+  which 设置 → 界面主题's 使用 calls too).
+- **效果预览:** the official board (`variant_skin_effect_preview_map`) and the effects the pack has (`packEffects`: a banner needs
+  its prefab and its controller clip, 最终攻势 the top bar's hud_boss, the badges an avatar prefab — the theme's own, else
+  ac_n_initial's, as in a match), in skinEffectPreviewDict's order with its icons. A tap plays the effect's scene
+  (`EFFECT_SCENES`, the pack's effect_preview_config) with the match's own components and the pack's own clips: `RegHudBand`
+  in the scene's settled state, `RoundPopup` on the round_start, `RegRoundResult`, `RegHelpBattle`, `RegYourTurn` with
+  `RegCountdown`, the avatar badges, and the goal plate `RegGameStart` (`banner/game_start`, drawn nowhere else: a match keeps
+  its 协议启动！). The stage's `contain: layout paint` keeps the banners' fixed `.mpop` on the board. 设置「主题动画」 off and
+  reduced motion draw them still, as in a match. The built-in look plays ac_n_initial's pack [ASSUMED: the official default
+  theme; a match keeps the hand-made bar and plates]; a custom pack shows its banner pictures (`bannerEffects`); one with
+  none says so.
+- **卫戍语音:** the theme's background art (a custom pack's preview) and its lines in the official trigger order with the
+  official titles (`voiceRows`: one title per trigger, numbered when a title has several lines), each played at the 干员语音
+  volume by `uiTheme.js playThemeVoiceLine` (another tap or line stops it). The official 语音已设置 is left out: the voice
+  belongs to the theme here [ASSUMED].
+Sizes are the recording's (1 px = .01rem at 1920 wide); short screens keep 44 px taps and capped text [ASSUMED: sizes, colours,
+the backdrop]. Tests: `test/ui/theme-screen.test.js`, `test/ui/theme-screen.e2e.test.js`.
+
 ### Deploy animation replays (§31.8)
 
 PR #416 by @Cromemadnd. A prep piece that lands plays its Start clip again with its landing sound, once per landing

@@ -318,14 +318,32 @@ cards. Other small tier chips keep the shared Roman numeral.
   (`banner/effect_choose_self_select`, when the team 机变 pick reaches the seat). Each is laid out at its show clip's
   peak and plays its clips; 可露希尔's window shows the theme's UI Spine (idle). 乌萨斯齐心团's 机变 countdown is its
   `panel_countdown_effect_choose`. The 规程 bond discs wear the pack's `bg_active` / `bg_inactive` rings.
-- Not drawn yet: `game_start` (the 协议启动！ screen stays), `playeravatar/panel_win_streak` and `panel_boss_damage`
-  (完美连胜 and the leader-damage ranking are not tracked by this server), particle systems.
+- Not drawn in a match: `game_start` (the 协议启动！ screen stays; the theme screen's 效果预览 plays it, below), particle
+  systems. The avatar prefabs `playeravatar/panel_win_streak` and `panel_boss_damage` are the team panel's 完美连胜 / 领袖伤害
+  badges (§37.148, `ui/avatarBadges.js`).
 - `/dev/prefab-lab.html?theme=ac_s_closur&sample=1` draws every prefab of a pack with a status picker.
+
+## The theme screen (更换主题, §37.404)
+
+The 规程 lobby's bottom-left 更换主题 (outside 设置「经典界面」) and 设置 → 界面主题's 更换主题 open the official theme screen
+(`screens/themeScreen.js`): the installed themes as their thumbnails (`thumb.webp`), the chosen one's `preview.webp`, its name and
+description, 卫戍语音 for a theme with voice lines, 效果预览, and 设置主题, which applies the theme as 使用 does
+(`uiTheme.js applyThemeChoice`). A pack needs nothing new for it:
+- **效果预览** plays an official pack's own prefabs and clips on the official board, with the match's renderer, in the scenes
+  of the bundle's `effect_preview_config` (the extractor keeps it as layout.json `effectPreview`; the client copies its values,
+  `ui/themeScreenModel.js EFFECT_SCENES`): `banner/game_start`, `banner/round_start`, `banner/round_result`,
+  `banner/help_battle`, `banner/effect_choose_self_select` with the countdown, `group_hud`'s states and the avatar badges. Only
+  the effects whose prefab and clip the pack has are offered. A custom pack shows its `banners` pictures, one per key below.
+- **卫戍语音** lists the pack's `voice` lines in the trigger order of the Voice table below, named after the official
+  `skinSoundPreviewDict` (模拟开始1–3, 完美作战1–2, … 冻结: one title per trigger, numbered when a title has several lines), and
+  plays one at the voice volume. The thumbnail, preview and background pictures of an official pack come from its group
+  (`thumb.webp`, `preview.webp`, `background.webp`); a custom pack's `thumbnail` and `preview`.
 
 ## Banners
 
 `skinEffectPreviewDict`: 9 模拟开始, 4 休整, 5 完美作战, 1 联防, 2 机变, 3 作战结束, 7 完美连胜, 6 最终攻势,
-8 领袖伤害. The picture replaces the plate's art. The words stay ours. `perfectStreak` is accepted and unused.
+8 领袖伤害 (the theme screen's 效果预览 buttons, in that order). The picture replaces the plate's art. The words stay ours.
+`perfectStreak` is accepted and unused in a match.
 A `{ "src", "slice" }` banner is a 9-slice on that same plate (no `fill`). A plain path still stretches.
 
 | Key | Plate |

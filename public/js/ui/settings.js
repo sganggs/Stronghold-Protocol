@@ -56,6 +56,7 @@ import { fxAvailable } from '../render/vfx/available.js';
 import { resolveOfficialFx } from '../render/vfx/tier.js';
 import { ScreenFitSection } from './screenFit.js';
 import { ThemeSection } from './themeSettings.js';
+import { openThemeScreen } from '../screens/themeScreen.js';
 import {
   applyUiTheme, bindThemeSettings, bootUiThemes, composeLocalManifest, importedThemeGroups, onImportedThemeGroups, syncThemeVoiceVolume,
 } from '../uiTheme.js';
@@ -637,8 +638,9 @@ export function SettingsModal({ open, onClose }) {
       <${Toggle} label=${t('骷髅手指光标')} micro="PRTS CURSOR" value=${s.arknightsCursor} testId="arknights-cursor" onChange=${v => updateSettings({ arknightsCursor: v })} />
       <p class="set-hint">${t('使用明日方舟的骷髅手指光标；文字输入、拖动和缩放仍保留系统光标。')}</p>
     ` },
+    // 更换主题 (§37.404): the dialog closes, the official theme screen opens over the screen behind it
     { id: 'theme', category: 'appearance', render: () => html`
-      <${ThemeSection} activeId=${s.uiTheme || ''} />
+      <${ThemeSection} activeId=${s.uiTheme || ''} onOpenScreen=${() => { onClose?.(); openThemeScreen(); }} />
     ` },
     { id: 'themeMotion', category: 'appearance', render: () => html`
       <${Toggle} label=${t('主题动画')} micro="THEME MOTION" value=${s.themeMotion} onChange=${(v) => updateSettings({ themeMotion: v })} />

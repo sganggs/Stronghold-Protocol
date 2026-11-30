@@ -995,7 +995,18 @@ export function applyUiTheme(id) {
   return pack;
 }
 
+/** The theme screen's line (playThemeVoiceLine): its end callback, run once when it ends or anything replaces it. */
+let lineEnd = null;
+function endLine() {
+  const fn = lineEnd;
+  lineEnd = null;
+  if (fn) {
+    try { fn(); } catch { /* the screen's state must not stop the audio */ }
+  }
+}
+
 function stopVoice() {
+  endLine();
   voiceGen += 1;
   gate.finish();
   noteVoiceStem(null);
@@ -1018,6 +1029,7 @@ export function syncThemeVoiceVolume() {
 
 function playUrl(url) {
   if (typeof Audio !== 'function') { gate.finish(); return; }
+  endLine();
   const gen = ++voiceGen;
   if (!voiceEl) {
     voiceEl = new Audio();
@@ -1033,6 +1045,34 @@ function playUrl(url) {
   if (started && typeof started.catch === 'function') {
     started.catch(() => { if (gen === voiceGen) { gate.finish(); noteVoiceStem(null); } });
   }
+}
+
+/**
+ * One line of a theme's voice for the theme screen's 卫戍语音 (§37.404), not a match cue: whatever line plays stops,
+ * `url` plays at the voice volume (voice², silent when muted or at 0). `onEnd` runs once, when the line ends, fails, is
+ * stopped or another line (a match cue too) replaces it. Returns the stop function.
+ * @param {string} url @param {(() => void) | null} [onEnd]
+ */
+export function playThemeVoiceLine(url, onEnd = null) {
+  stopVoice();
+  if (typeof Audio !== 'function' || typeof url !== 'string' || !url) {
+    onEnd?.();
+    return () => {};
+  }
+  const gen = ++voiceGen;
+  if (!voiceEl) {
+    voiceEl = new Audio();
+    voiceEl.preload = 'auto';
+  }
+  lineEnd = onEnd;
+  const over = () => { if (gen === voiceGen) endLine(); };
+  voiceEl.onended = over;
+  voiceEl.onerror = over;
+  voiceEl.volume = voiceVolume();
+  voiceEl.src = url;
+  const started = voiceEl.play();
+  if (started && typeof started.catch === 'function') started.catch(over);
+  return () => { if (gen === voiceGen) stopVoice(); };
 }
 
 function linesOf(id) {
@@ -1254,6 +1294,20 @@ export function selectTheme(id) {
   // A selection that succeeded (the built-in terminal included) is not a broken theme any more; the 'session'
   // storage warning is not a theme failure and stays until the storage works again.
   clearBrokenNotice();
+}
+
+/**
+ * Apply a theme chosen in 设置 → 界面主题 or on the theme screen (§37.404): an official pack is loaded first
+ * (prepareTheme), then selected. `broken`: an official pack whose files failed to load — not one that is merely not
+ * installed here (`missing`), which only refreshes the list.
+ * @param {string} id  '' (or BUILTIN_ID) for the built-in look
+ * @returns {Promise<{ ok: boolean, broken: boolean }>}
+ */
+export async function applyThemeChoice(id) {
+  const prepared = await prepareTheme(id);
+  if (!prepared.ok) return { ok: false, broken: prepared.code !== 'missing' };
+  selectTheme(id);
+  return { ok: true, broken: false };
 }
 
 export async function importThemeZip(file) {
