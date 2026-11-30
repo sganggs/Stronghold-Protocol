@@ -226,6 +226,11 @@ test('fillAiSeats: room.addBot until the server answers ROOM_FULL (at most the s
   assert.equal(await fillAiSeats(request), 1, 'stops at ROOM_FULL');
   assert.equal(sent.length, 2);
   await assert.rejects(fillAiSeats(async () => { throw Object.assign(new Error('no'), { code: ERR.NOT_HOST }); }), (e) => e.code === ERR.NOT_HOST);
+  // the room moved on while filling (the host pressed 开始模拟, or left it): a quiet stop, the seats filled so far stay
+  for (const code of [ERR.ROOM_STARTED, ERR.NOT_IN_ROOM, ERR.ROOM_NOT_FOUND]) {
+    let n = 0;
+    assert.equal(await fillAiSeats(async () => { if (n++ >= 1) throw Object.assign(new Error('moved on'), { code }); return { ok: true }; }), 1, code);
+  }
 });
 
 test('the hologram\'s sprite sets: the official per-difficulty pieces, 极速模拟 in 标准\'s', () => {

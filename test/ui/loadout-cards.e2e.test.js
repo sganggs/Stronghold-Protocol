@@ -51,7 +51,13 @@ describe('干员调配 卡片视图 (real server, headless Chrome)', { skip: !EN
     const problems = [];
     page.on('console', (m) => { if (m.type() === 'error') problems.push(`console: ${m.text()}`); });
     page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
-    page.on('requestfailed', (r) => { if (!/fonts\.(googleapis|gstatic)/.test(r.url())) problems.push(`requestfailed: ${r.url()} ${r.failure()?.errorText}`); });
+    page.on('requestfailed', (r) => {
+      const err = r.failure()?.errorText || '';
+      // an <img> removed or re-pointed while it loads (a version switch redraws the lobby under the overlay): the browser
+      // cancels the old request — not a failure of the page (test/e2e/client.mjs ignores the same)
+      if (err === 'net::ERR_ABORTED' && /\.(png|webp|jpe?g|gif|svg|mp3|ogg|wav|m4a)(\?|$)/.test(r.url())) return;
+      if (!/fonts\.(googleapis|gstatic)/.test(r.url())) problems.push(`requestfailed: ${r.url()} ${err}`);
+    });
     page.on('response', (r) => { if (r.status() >= 400) problems.push(`http ${r.status()}: ${r.url()}`); });
     await page.evaluateOnNewDocument(() => {
       localStorage.setItem('sp.name', '卡片测试');
@@ -195,6 +201,16 @@ describe('干员调配 卡片视图 (real server, headless Chrome)', { skip: !EN
       await page.waitForFunction(() => [...document.querySelectorAll('.lo-tgroup')].map((g) => g.dataset.tier).join() === '3', { timeout: 5000 });
       assert.ok(await page.$('[data-testid="loadout-index"] [data-key="t:3"].is-on'));
       await page.click('[data-testid="loadout-index"] [data-key="all"]');
+      await page.waitForFunction(() => document.querySelectorAll('.lo-tgroup').length === 6, { timeout: 5000 });
+      // 6阶 alone keeps its 甄选干员 card; 按盟约 then drops the tier (ALL lit over every tier's cards), and back
+      await page.click('[data-testid="loadout-index"] [data-key="t:6"]');
+      await page.waitForFunction(() => [...document.querySelectorAll('.lo-tgroup')].map((g) => g.dataset.tier).join() === '6'
+        && !!document.querySelector('.lo-op--diy[data-diy-tier="6"]'), { timeout: 5000 });
+      await page.click('[data-testid="loadout-group"] [data-group="bond"]');
+      await page.waitForFunction(() => document.querySelector('[data-testid="loadout-index"] [data-key="all"]')?.classList.contains('is-on')
+        && new Set([...document.querySelectorAll('.lo-tgroup[data-bond] .lo-op[data-chess]')].map((c) => globalThis.__SP__.data.lookup('chess', c.dataset.chess)?.tier)).size > 1, { timeout: 5000 });
+      assert.equal(await page.evaluate(async () => (await import('/js/ui/loadoutSync.js')).loadoutStore.get().filters.tier), null, 'the tier filter left with 按等阶');
+      await page.click('[data-testid="loadout-group"] [data-group="tier"]');
       await page.waitForFunction(() => document.querySelectorAll('.lo-tgroup').length === 6, { timeout: 5000 });
 
       // 按盟约: a group per bond, each card a member of its group's bond, the groups in the index's order; kept

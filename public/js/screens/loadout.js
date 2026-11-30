@@ -595,15 +595,16 @@ function useCardSize(ref) {
  * (one per bond with a member in `list`, in the bonds' order — core bonds first; an operator stands in the group of each
  * of its bonds, as on the official 按盟约 screen).
  * @param {any[]} list the filtered roster @param {'tier'|'bond'} group @param {any[]} [bonds] the bonds, in order
- * @param {{ tier: number }[]} [diySlots] @param {boolean} [filtered]
+ * @param {{ tier: number }[]} [diySlots] @param {boolean} [filtered] a filter other than the index's tier is on (no empty 自选
+ *   tier then) @param {number|null} [tierOnly] the index's tier: that group alone (its 甄选干员 card stays, §37.401 review)
  * @returns {{ key: string, tier?: number, bond?: any, items: any[] }[]}
  */
-export function deckGroups(list, group, bonds = [], diySlots = [], filtered = false) {
+export function deckGroups(list, group, bonds = [], diySlots = [], filtered = false, tierOnly = null) {
   if (group === 'bond') {
     return bonds.map((b) => ({ key: `b:${b.bondId}`, bond: b, items: list.filter((c) => (c.bonds || []).includes(b.bondId)) }))
       .filter((g) => g.items.length);
   }
-  return DECK_TIERS.map((tier) => ({ key: `t:${tier}`, tier, items: list.filter((c) => c.tier === tier) }))
+  return (tierOnly ? [tierOnly] : DECK_TIERS).map((tier) => ({ key: `t:${tier}`, tier, items: list.filter((c) => c.tier === tier) }))
     .filter((g) => g.items.length || (!filtered && diySlots.some((s) => s.tier === g.tier)));
 }
 
@@ -786,6 +787,27 @@ export function DataMissing({ files }) {
   </div>`;
 }
 
+/**
+ * The copy of an operator's card nearest the deck's visible middle (right of an open drawer): 按盟约 shows an operator in
+ * each of its bonds, one data-chess per copy, and scrolling to the first copy jumped the deck to the leftmost bond
+ * (§37.401 review). The only copy otherwise.
+ * @param {HTMLElement | null} deck @param {string | null} id @param {number} [inset] the drawer's width, when open
+ */
+function nearestCard(deck, id, inset = 0) {
+  if (!deck || !id) return null;
+  const copies = [...deck.querySelectorAll('[data-chess]')].filter((el) => el.dataset.chess === id);
+  if (copies.length < 2) return copies[0] || null;
+  const r = deck.getBoundingClientRect();
+  const mid = r.left + inset + (r.width - inset) / 2;
+  let best = null, bestD = Infinity;
+  for (const el of copies) {
+    const b = el.getBoundingClientRect();
+    const dist = Math.abs(b.left + b.width / 2 - mid);
+    if (dist < bestD) { best = el; bestD = dist; }
+  }
+  return best;
+}
+
 /** The overlay screen. */
 function LoadoutScreen({ st }) {
   const ready = useData('chess', 'bonds', 'assets', 'local', 'backups', 'garrisons', 'effects');
@@ -830,7 +852,15 @@ function LoadoutScreen({ st }) {
   const [drawer, setDrawer] = useState(false);
   const [menu, setMenu] = useState(null);                  // null | 'filter' | 'more'
   const setView = (v) => { setViewState(v); savePref(VIEW_PREF, v); setDrawer(false); setQuick(null); setMenu(null); };
-  const setGroup = (g) => { setGroupState(g); savePref(GROUP_PREF, g); };
+  // switching the order drops the index entry of the order it leaves (a tier picked on 按等阶 left ALL lit on 按盟约 over
+  // one tier's cards — §37.401 review) and starts the new groups at the left
+  const setGroup = (g) => {
+    setGroupState(g); savePref(GROUP_PREF, g);
+    const f = loadoutStore.get().filters || {};
+    const leaving = g === 'bond' ? 'tier' : 'bond';
+    if (f[leaving]) loadoutStore.set({ filters: { ...f, [leaving]: null } });
+    if (deckRef.current) deckRef.current.scrollLeft = 0;
+  };
   const setFolded = (f) => { setFoldedState(f); savePref(INDEX_PREF, f); };
   const [help, setHelp] = useState(false);
   const deckRef = useRef(null);
@@ -839,6 +869,12 @@ function LoadoutScreen({ st }) {
   const diySlots = ready ? diySlotList(diyData()) : [];
 
   const tab = st.tab === 'ownership' || st.tab === 'diy' ? st.tab : 'loadout';
+  // a bond the data on screen does not have (the filter outlived a version switch) is dropped: the deck was empty and the
+  // index had no lit entry (§37.401 review)
+  useEffect(() => {
+    const f = loadoutStore.get().filters;
+    if (ready && bonds.length && f?.bond && !bonds.some((b) => b.bondId === f.bond)) loadoutStore.set({ filters: { ...f, bond: null } });
+  }, [bonds]);
   // leaving 干员调配 (干员持有, the 甄选干员 card, or openLoadout naming a tab) closes the card view's layers: hidden, they
   // used to swallow the first Esc there and came back stale on return (PR #811 review)
   useEffect(() => { if (tab !== 'loadout') { setDrawer(false); setQuick(null); setMenu(null); } }, [tab]);
@@ -1001,14 +1037,14 @@ function LoadoutScreen({ st }) {
     return () => window.removeEventListener('keydown', onKey, true);
   }, []);
 
+  const drawerW = useRef(0);   // the open drawer's width (the deck makes room and scrolls by it)
   // keep the selected card in view (the list scrolls down, the deck sideways)
   useEffect(() => {
-    const el = (view === 'deck' ? deckRef : gridRef).current?.querySelector(`[data-chess="${selId}"]`);
+    const el = view === 'deck' ? nearestCard(deckRef.current, selId, drawer ? drawerW.current : 0) : gridRef.current?.querySelector(`[data-chess="${selId}"]`);
     if (el && typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [selId]);
   // the drawer: the deck makes room on its left (.has-drawer) and scrolls by the same width, so nothing jumps; the
   // selected card then comes into view beside the drawer (scroll-padding-left)
-  const drawerW = useRef(0);
   const wasDrawer = useRef(false);
   useLayoutEffect(() => {
     const d = deckRef.current;
@@ -1019,7 +1055,7 @@ function LoadoutScreen({ st }) {
     }
     wasDrawer.current = open;
     if (d && open) {
-      const el = d.querySelector(`[data-chess="${selId}"]`);
+      const el = nearestCard(d, selId, drawerW.current);
       el?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
       // a group still sliding in (the 转场, also after 按盟约 / 按等阶 or an index entry) moves the card after this: bring it
       // beside the drawer again once it lands, or it ends under the drawer's edge
@@ -1041,6 +1077,8 @@ function LoadoutScreen({ st }) {
   // the index filters the dimension of the deck's order (按等阶: the tier, 按盟约: the bond), the other filters stay; its
   // entries count the roster with that one dimension open, so every tier / bond that has operators stays reachable
   const dim = group === 'bond' ? 'bond' : 'tier';
+  // the 甄选干员 cards (tiers 5 / 6) give way to any filter but the index's own tier (§37.401 review: picking 5阶 hid them)
+  const diyFiltered = nFilters - (st.filters?.tier ? 1 : 0) > 0;
   const idxActive = st.filters?.[dim] ? `${dim === 'bond' ? 'b' : 't'}:${st.filters[dim]}` : null;
   const idxCounts = {};
   if (view === 'deck' && tab === 'loadout') {
@@ -1048,14 +1086,14 @@ function LoadoutScreen({ st }) {
       idxCounts[`t:${c.tier}`] = (idxCounts[`t:${c.tier}`] || 0) + 1;
       for (const b of c.bonds || []) idxCounts[`b:${b}`] = (idxCounts[`b:${b}`] || 0) + 1;
     }
-    if (dim === 'tier' && !nFilters) for (const s of diySlots) idxCounts[`t:${s.tier}`] = (idxCounts[`t:${s.tier}`] || 0) + 1;
+    if (dim === 'tier' && !diyFiltered) for (const s of diySlots) idxCounts[`t:${s.tier}`] = (idxCounts[`t:${s.tier}`] || 0) + 1;
   }
   const pickIndex = (key) => {
     const v = key == null ? null : dim === 'bond' ? key.slice(2) : Number(key.slice(2));
     loadoutStore.set({ filters: { ...st.filters, [dim]: v } });
     if (deckRef.current) deckRef.current.scrollLeft = 0;
   };
-  const groups = view === 'deck' && tab === 'loadout' ? deckGroups(list, group, bonds, diySlots, nFilters > 0) : [];
+  const groups = view === 'deck' && tab === 'loadout' ? deckGroups(list, group, bonds, diySlots, diyFiltered, group === 'tier' ? st.filters?.tier || null : null) : [];
   const clearFilters = () => loadoutStore.set({ filters: { ...st.filters, tier: null, prof: null, bond: null, query: '', changedOnly: false } });
 
   const [syncText, syncCls] = tab === 'ownership' ? OWN_SYNC_TEXT[st.ownSync] || OWN_SYNC_TEXT.idle
@@ -1188,7 +1226,7 @@ function LoadoutScreen({ st }) {
       ? html`<${OwnershipPanel} m=${m} roster=${ownRoster} notOwned=${st.notOwned} onToggle=${toggleOwned} />`
       : deck ? html`<main class="lo-deckwrap">
         <${DeckView} m=${m} groups=${groups} getChess=${getChess} st=${st} selId=${selId} quick=${quick} onPick=${pick} onChange=${quickChange} onOps=${setOpsOf}
-          onDiy=${() => setTab('diy')} diySlots=${diySlots} diyPicks=${diyLegal} deckRef=${deckRef} drawer=${drawer && !!base} filtered=${nFilters > 0} />
+          onDiy=${() => setTab('diy')} diySlots=${diySlots} diyPicks=${diyLegal} deckRef=${deckRef} drawer=${drawer && !!base} filtered=${diyFiltered} />
         ${drawer && base ? html`<div class="lo-drawer" data-testid="loadout-drawer">
           <${DeckDetail} m=${m} chess=${base} golden=${golden} entries=${st.entries} ops=${st.ops} onChange=${change} onOps=${setOpsOf} onReset=${resetOne}
             level=${golden ? previewLevel : 'normal'} onLevel=${setPreviewLevel} notOwned=${(st.notOwned || []).includes(base.chessId)} onClose=${() => setDrawer(false)} />

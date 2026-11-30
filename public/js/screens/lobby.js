@@ -870,7 +870,7 @@ export function RegulationProtocol({ roomMode, difficulty, onDifficulty, onClose
             ${info.stageNote ? html`<span class="rp-fact rp-fact--stage"><${Icon} name="rook" /><span class="rp-fact__k">${info.stageNote}</span></span>` : null}
           </div>
           ${info.desc ? html`<p class="rp-bar__desc">${info.desc}</p>` : null}
-          ${off.length ? html`<p class="rp-bar__off" data-testid="proto-off-bonds">${t('本模式未载入的盟约：{names}', { names: off })}</p>` : null}
+          ${off.length ? html`<p class="rp-bar__off" data-testid="proto-off-bonds" title=${t('本模式未载入的盟约：{names}', { names: off })}>${t('本模式未载入的盟约：{names}', { names: off })}</p>` : null}
         </div>
         ${readOnly ? html`<p class="proto-hint proto-hint--ro rp-bar__ro"><${Icon} name="info" />${hint || t('由创建者选择')}</p>` : html`<div class="rp-bar__go">
           ${soloTime ? html`<label class="create-box__test rp-bar__opt" data-testid="solo-unlimited">
@@ -906,12 +906,16 @@ export async function fillAiSeats(request, max = MAX_SEATS - 1) {
   let added = 0;
   for (let i = 0; i < max; i++) {
     try { await request('room.addBot', {}); added += 1; } catch (err) {
-      if (err?.code === ERR.ROOM_FULL) break;
+      // full: done. The room moved on while the seats were being filled — the host started the match, or left / lost
+      // the room — stop quietly: those were the doctor's own moves, not a failure to report (§37.401 review)
+      if (FILL_STOPS.has(err?.code)) break;
       throw err;
     }
   }
   return added;
 }
+/** The room.addBot refusals that end fillAiSeats without a toast. */
+const FILL_STOPS = new Set([ERR.ROOM_FULL, ERR.ROOM_STARTED, ERR.NOT_IN_ROOM, ERR.ROOM_NOT_FOUND]);
 
 /**
  * 选择同盟方式 (laid out after the event's screen after 同盟模拟, research 06 §3.2): full screen — a radar at the left with

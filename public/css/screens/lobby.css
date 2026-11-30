@@ -1689,7 +1689,7 @@ button.ally-card:disabled .ally-card__bar { filter: grayscale(.5) brightness(.8)
   .rp-fact__k { font-size: min(calc(.28 * var(--t)), calc(12px + var(--t-step))); }
   .rp-fact--stage .icon { width: 14px; height: 14px; }
   .rp-bar__desc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: min(calc(.3 * var(--t)), calc(12px + var(--t-step))); }
-  .rp-bar__off { display: none; }
+  .rp-bar__off { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }   /* one line on a phone, cut short (it carries a title) */
   .rp-bar__note { font-size: min(calc(.26 * var(--t)), calc(11px + var(--t-step))); }
   .rp-bar__opt { font-size: min(calc(.28 * var(--t)), 12px); }
   .proto__body.rp .proto-start.rp-start { width: auto; min-width: 3rem; max-width: 42vw; min-height: 44px; padding: 3px 34px 3px 10px; gap: 8px; }

@@ -201,6 +201,8 @@ test('the groups: 按等阶 one per tier (a 自选 tier kept unless filtering), 
   assert.deepEqual(deckGroups(list, 'tier', bonds, slots).map((g) => [g.key, g.items.map((c) => c.chessId)]),
     [['t:1', ['a']], ['t:3', ['b', 'c']], ['t:5', []], ['t:6', []]]);
   assert.deepEqual(deckGroups(list, 'tier', bonds, slots, true).map((g) => g.key), ['t:1', 't:3'], 'filtering: no empty 自选 tier');
+  assert.deepEqual(deckGroups([], 'tier', bonds, slots, false, 6).map((g) => g.key), ['t:6'], 'the index\'s 6阶: that tier alone, its 自选 slots kept');
+  assert.deepEqual(deckGroups(list, 'tier', bonds, slots, false, 3).map((g) => [g.key, g.items.length]), [['t:3', 2]]);
   const byBond = deckGroups(list, 'bond', bonds, slots);
   assert.deepEqual(byBond.map((g) => [g.key, g.items.map((c) => c.chessId)]), [['b:yanShip', ['a', 'b']], ['b:egirShip', ['c']], ['b:preciShip', ['b']]],
     'the bonds\' order, a bond without members dropped, b in both of its bonds');
