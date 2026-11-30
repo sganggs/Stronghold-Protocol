@@ -264,7 +264,8 @@ test('place in the detail: after the skills, before the modules; the first .lo-s
   assert.ok(toggle > 0 && cards > toggle, 'the skill level toggle and the skill cards, in that order, in SkillSection');
   // one record resolution, shared with the card: chessLoadout, the card's block, trait and talent helpers — no stat arithmetic of its own
   const shared = read('public/js/ui/loadoutStats.js');
-  assert.match(src, /import \{ LoadoutStats \} from '\.\.\/ui\/loadoutStats\.js';/);
+  // (the card view's official panel, DeckDetail §37.401, reads statsPreview from the same module for its header)
+  assert.match(src, /import \{ LoadoutStats, statsPreview \} from '\.\.\/ui\/loadoutStats\.js';/);
   assert.match(shared, /import \{ chessStatsBlock, traitText, chessTalents \} from '\.\/detailPanel\.js';/);
   assert.match(shared, /import \{ chessLoadout \} from '\.\/gameLogic\.js';/);
   const fn = shared.slice(shared.indexOf('export function statsPreview'), shared.indexOf('export function LoadoutStats'));
