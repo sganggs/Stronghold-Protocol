@@ -1128,7 +1128,7 @@ null while a track loads. The own music replaces every `lobby`-key screen and, i
 `audio.bgm.lobby`; leaving the lobby screens, it is re-read from the stored file and decoded again on return when the
 battle's sounds have pushed it out.
 
-### 规程 lobby: the official screens (§37.397–§37.399, §37.402)
+### 规程 lobby: the official screens (§37.397–§37.399, §37.402, §37.403)
 
 Outside 设置「经典界面」 (`classicUi`, default off, `true` only; the owner's 2026-11-30 requirement that the replaced screens
 stay selectable), a 规程 lobby (`seasonOf(version) === 'act3autochess'`) and a 规程 room wear the official screens of the
@@ -1158,9 +1158,29 @@ owner's recordings of 2026-11-30. `screens/lobby.js` decides (`official = season
   line of facts and capped text.
 - **成就统计** (`AchievementDialog`): in 规程's season the official dark red banner with `bg_season_on` faint behind it and the
   `common_title` lockup (its name as text without the art); every block below unchanged. Both looks.
+- **协议数据库** (§37.403; `screens/protocolDb.js` draws it, `ui/protocolDb.js` holds the contents and the pure helpers,
+  `css/screens/protocol-db.css` the look): the yellow plate under the 成就统计 card (`ProtocolDbPlate`: the sawtooth plate,
+  `entry_anim_season_logo` in black with its glow cut off, PROTOCOL DATABASE; on screens ≤ 520 px tall a plate of the right
+  column, as 成就统计's) opens a Modal after the recording: a panel over the blurred lobby, the `common_title` lockup on
+  `bg_season_on` at the top left, tabs under it, the article at the right, × on the corner and the 卫戍百科 | 更新日志
+  capsule on the bottom edge (tab lists, ↑/↓ and ←/→ with Home/End; `sp.pref.pdb.view` / `pdb.tab` remembered). The
+  window names its own teal (the 规程 lobby repaints the theme's mint red). 卫戍百科's four tabs (基础规则 / 模拟细则 /
+  战斗细则 / 协议规则) are the official page's text, transcribed word for word from the recording (the official page is a web
+  view, `act_auto_chess_web_state`, with no text in the client or the tables), its highlights as the game's own
+  `<@autochess.dgreen>` markup; each section shows the matching 玩法说明 page (stretched back to 16:9) [ASSUMED: the mapping —
+  the official page shows re-drawn crops], none where the official picture is not among the nineteen. 更新日志: a timeline of
+  首页 (the lobby's ground in a frame with the logo, wordmark and lockup) and the version's entries (`UPDATE_LOG`: 序列Ⅰ has
+  协议开放 2026.11.8); an entry's sections (盟约调整 / 策略调整 / 敌人调整) each a 新增 / 轮替 table and groups of cards —
+  bonds with their members tier I first, 激活所需人数 and the plain `desc` lines; strategies with their `desc` lines and
+  初始生命值 only where it changed; leaders with their handbook abilities (隐秘核心 a heading line); the new 战术特训敌人 — from
+  the version's own data (the official log words strategies more vaguely [ASSUMED: the data's wording]); 快速前往 lists the
+  sections and groups to jump to [ASSUMED: never opened in the recording], ↑ goes back to the top. The lists are checked
+  against 第二期下半's and 规程's data by the unit test (new / gone / changed, the 初始生命值 flags).
 With `classicUi` on, the 规程 lobby keeps the classic cards, 选择模拟协议 with its numbered cells (also in a 规程 room) and
-干员调配; switching the setting writes `sp.pref.loadout.view` null so 干员调配 opens on the setting's default view.
-Tests: `test/ui/regulation-lobby.test.js`, `gameLogic.test.js` (`classicUi`), `lobby-hub.e2e.test.js` (规程 desktop, two phones, 经典界面).
+干员调配, and has no 协议数据库 plate (the top bar's 玩法说明 stays in both looks); switching the setting writes
+`sp.pref.loadout.view` null so 干员调配 opens on the setting's default view.
+Tests: `test/ui/regulation-lobby.test.js`, `test/ui/protocol-db.test.js`, `gameLogic.test.js` (`classicUi`),
+`lobby-hub.e2e.test.js` (规程 desktop, two phones, 经典界面, 协议数据库 on a desktop and a phone).
 
 ### Deploy animation replays (§31.8)
 

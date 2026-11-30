@@ -37,8 +37,9 @@
 // (RegulationEntries; the official 搜寻队友 beside 同盟模拟 is left out by the owner's decision of 2026-11-30: this
 // remake has no player search), the official 请选择模拟难度 for 极速模拟 and 独立模拟 and in a 规程 room
 // (RegulationProtocol: the hologram battlefield, the free-scrolling list of 规程等级 20 → 1 or 终极 → 标准, the bottom
-// bar), and the 干员调配 plate named 物资调配处. With 经典界面 on, the 规程 lobby keeps the earlier screens described
-// above (the two cards, 选择模拟协议 with its numbered cells, 干员调配).
+// bar), the 干员调配 plate named 物资调配处, and the yellow 「协议数据库」 plate under 成就统计 (§37.403, screens/protocolDb.js:
+// 卫戍百科 and 更新日志; a plate of the right column on short screens). With 经典界面 on, the 规程 lobby keeps the earlier
+// screens described above (the two cards, 选择模拟协议 with its numbered cells, 干员调配, no 协议数据库).
 // Texts go through t() (docs/I18N.md); the module-level tables hold msgids (N_) translated where they are shown, the
 // config.json mode texts come localized from data.js.
 
@@ -58,6 +59,7 @@ import { RadarScene, CreateArt, JoinArt } from '../ui/allyArt.js';
 import { ProtocolScene } from '../ui/protocolScene.js';
 import { AchievementDialog, useStatsOpen } from './stats.js';
 import { SweepReport } from './sweep.js';
+import { ProtocolDbPlate, ProtocolDatabase } from './protocolDb.js';
 import { Emblem } from './title.js';
 import { AllianceBackdrop, useLobbyArt } from '../ui/allianceScene.js';
 import { RegulationBackdrop, REGULATION, REGULATION_ART } from '../ui/regulationBackdrop.js';
@@ -995,6 +997,8 @@ export function LobbyScreen() {
   const marks = loadPref('recentTestRooms', []);
   const [sweepOpen, setSweepOpen] = useState(false);
   const [achOpen, setAchOpen] = useState(false);
+  // 协议数据库 (§37.403): 规程's official look only, from the yellow plate under 成就统计
+  const [dbOpen, setDbOpen] = useState(false);
   const [coarse] = useState(() => detectFeatures().coarse);
   const shortScreen = useMediaQuery(SHORT_SCREEN_QUERY);
   const alive = useRef(true);
@@ -1092,11 +1096,11 @@ export function LobbyScreen() {
 
   // the lobby wears the look of its version's season (规程: data-season="act3autochess", lobby.css); data-covered while the
   // full-screen S.W.E.E.P. report is open: the lobby under it is not drawn (css/screens/sweep.css, its GPU tiles).
-  // `official`: 规程 outside 设置「经典界面」 — the official entries, 请选择模拟难度 and 物资调配处 (§37.397–§37.399)
+  // `official`: 规程 outside 设置「经典界面」 — the official entries, 请选择模拟难度, 物资调配处 and 协议数据库 (§37.397–§37.403)
   const season = seasonOf(version);
   const official = season === REGULATION && !classicUi;
   // the official picker belongs to 规程's official look: another version (or 经典界面) closes it
-  useEffect(() => { if (!official) setRegOpen(null); }, [official]);
+  useEffect(() => { if (!official) { setRegOpen(null); setDbOpen(false); } }, [official]);
   const regLadder = regOpen === 'fast' ? quick : levels;
   const regMode = regOpen === 'fast' ? quickMode : levelMode;
   return html`<div class="screen lobby-screen lobby-hub" data-season=${season} data-look=${official ? 'official' : undefined} data-covered=${sweepOpen ? 'sweep' : undefined}>
@@ -1125,6 +1129,7 @@ export function LobbyScreen() {
       <${HubTitle} season=${season} />
       <aside class="hub-side">
         <${AchievementCard} onOpen=${() => setAchOpen(true)} />
+        ${official ? html`<${ProtocolDbPlate} onOpen=${() => setDbOpen(true)} />` : null}
         <${HubTile} icon="key" label=${t('密钥加入')} en="JOIN WITH KEY" class="hub-tile--key" onClick=${() => setAllyOpen(true)} />
         <${TipsPanel} />
       </aside>
@@ -1132,6 +1137,7 @@ export function LobbyScreen() {
         <${SweepPlate} onClick=${() => setSweepOpen(true)} />
         <${LoadoutButton} from="lobby" size="lg" class="hub-plate hub-plate--loadout lobby-loadout" label=${official ? t('物资调配处') : t('干员调配')} />
         <${AchievementPlate} onOpen=${() => setAchOpen(true)} />
+        ${official ? html`<${ProtocolDbPlate} compact=${true} onOpen=${() => setDbOpen(true)} />` : null}
       </aside>
       ${official ? html`<${RegulationEntries} sim=${sim} onSim=${pickSim} onOpen=${openReg} />` : html`<section class="hub-entries" aria-label=${t('模拟方式')}>
         ${MODE_CARDS.map((c) => {
@@ -1158,5 +1164,6 @@ export function LobbyScreen() {
       ladder=${regLadder} modeId=${regMode} onMode=${regOpen === 'solo' ? pickMode : () => {}} season=${season} />` : null}
     ${sweepOpen ? html`<${SweepReport} onClose=${() => setSweepOpen(false)} />` : null}
     ${achOpen ? html`<${AchievementDialog} onClose=${() => setAchOpen(false)} />` : null}
+    ${dbOpen && official ? html`<${ProtocolDatabase} onClose=${() => setDbOpen(false)} />` : null}
   </div>`;
 }

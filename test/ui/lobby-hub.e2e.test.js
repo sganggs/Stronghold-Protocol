@@ -499,8 +499,9 @@ describe('hub lobby (real server, headless Chrome)', { skip: !ENABLED && 'set SP
         entries: [...document.querySelectorAll('.hub-entries .mode-card')].map((el) => el.dataset.mode),
         reg: !!document.querySelector('.reg-switch'),
         plate: document.querySelector('.lobby-loadout .btn__label')?.textContent.trim(),
+        db: !!document.querySelector('[data-testid="db-plate"], [data-testid="db-plate-short"]'),
       }));
-      assert.deepEqual(st, { entries: ['solo', 'coop'], reg: false, plate: '干员调配' });
+      assert.deepEqual(st, { entries: ['solo', 'coop'], reg: false, plate: '干员调配', db: false }, 'no 协议数据库 with 经典界面');
       await press(page, '.mode-card[data-mode="solo"]');
       await page.waitForSelector('.modal__box.proto [data-testid="proto-ladder"]', { visible: true });
       assert.equal(await page.$('[data-testid="reg-picker"]'), null, 'the classic 选择模拟协议');
@@ -517,6 +518,119 @@ describe('hub lobby (real server, headless Chrome)', { skip: !ENABLED && 'set SP
       await escape(page);
       await page.waitForSelector('.hub-entries--reg .reg-switch', { visible: true });
       assert.equal(await page.$eval('.lobby-loadout .btn__label', (el) => el.textContent.trim()), '物资调配处');
+      await page.waitForSelector('[data-testid="db-plate"]', { visible: true });
+      assert.deepEqual(problems, []);
+    } finally { await ctx.close(); }
+  });
+
+  /** The 协议数据库 window: its page, the selected tab (and whether it has the focus), the article's headings. */
+  const pdb = (page) => page.evaluate(() => {
+    const on = document.querySelector('.pdb-tab.is-on');
+    return {
+      view: document.querySelector('.pdb-switch__btn.is-on')?.dataset.id ?? null,
+      tab: on?.dataset.id ?? null,
+      focus: !!on && document.activeElement === on,
+      heads: [...document.querySelectorAll('.pdb-article .pdb-h, .pdb-article .pdb-sec__name')].map((h) => h.textContent.replace('•', '').trim()),
+    };
+  });
+  /** The window's frame (panel, ×, the switch) inside the viewport. */
+  const pdbFits = (page) => page.evaluate(() => ['.pdb__panel', '.pdb-close', '.pdb-switch'].map((q) => {
+    const r = document.querySelector(q).getBoundingClientRect();
+    return r.width > 0 && r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1;
+  }));
+
+  test('desktop 规程: the yellow 协议数据库 plate under 成就统计 → 卫戍百科 (↑ / ↓ / Home / End, the official text) → 更新日志 (首页, 协议开放: the tables and cards, 快速前往, ↑) → Esc; the page is remembered', async () => {
+    const { ctx, page, problems } = await open({ version: REG });
+    try {
+      await regReady(page);
+      await page.waitForSelector('[data-testid="db-plate"]', { visible: true });
+      assert.deepEqual(await page.evaluate(() => {
+        const ach = document.querySelector('.hub-side .hub-ach'), db = document.querySelector('.hub-side [data-testid="db-plate"]');
+        return { next: ach?.nextElementSibling === db, below: db.getBoundingClientRect().top >= ach.getBoundingClientRect().bottom - 1,
+          short: getComputedStyle(document.querySelector('[data-testid="db-plate-short"]')).display, name: db.querySelector('.hub-db__name').textContent };
+      }), { next: true, below: true, short: 'none', name: '协议数据库' }, 'under the 成就统计 card; the right column\'s plate is for short screens');
+      await press(page, '[data-testid="db-plate"]');
+      await page.waitForSelector('.modal__box.pdb .pdb-wiki', { visible: true });
+      assert.deepEqual(await pdb(page), { view: 'wiki', tab: 'basics', focus: true, heads: ['玩法介绍', '最终目标', '休整期', '作战期', '作战期结束', '联防阶段', '领袖回合'] });
+      assert.deepEqual(await pdbFits(page), [true, true, true]);
+      assert.match(await page.$eval('.pdb-article', (a) => a.textContent), /卫戍协议已运行 该协议旨在模拟团队作战/);
+      await page.screenshot({ path: path.join(OUT, 'lobby-hub-reg-db-wiki.png') });
+      await page.keyboard.press('ArrowDown');
+      await page.waitForFunction(() => document.querySelector('.pdb-tab.is-on')?.dataset.id === 'simulation');
+      await sleep(100);
+      assert.deepEqual(await pdb(page), { view: 'wiki', tab: 'simulation', focus: true, heads: ['作战环境', '盟约', '策略', '模拟奖励'] });
+      assert.deepEqual(await page.$eval('.pdb-article .rt-mint', (el) => [el.textContent, getComputedStyle(el).color]),
+        ['联合模拟的特定模拟难度可解锁对应的独立模拟规程等级', 'rgb(34, 211, 166)'], 'the official highlight in the window\'s teal (not the 规程 lobby\'s red mint)');
+      await page.keyboard.press('End');
+      await page.waitForFunction(() => document.querySelector('.pdb-tab.is-on')?.dataset.id === 'protocol');
+      await page.keyboard.press('Home');
+      await page.waitForFunction(() => document.querySelector('.pdb-tab.is-on')?.dataset.id === 'basics');
+      // 更新日志: 首页, then 协议开放
+      await press(page, '[data-testid="pdb-log"]');
+      await page.waitForSelector('[data-testid="pdb-home"]', { visible: true });
+      assert.deepEqual(await page.$$eval('.pdb-tab--log', (els) => els.map((b) => b.innerText.replace(/\s+/g, ' ').trim())), ['首页', '协议开放 2026.11.8']);
+      await page.screenshot({ path: path.join(OUT, 'lobby-hub-reg-db-log-home.png') });
+      await press(page, '.pdb-tab--log[data-id="open"]');
+      await page.waitForSelector('.pdb-log', { visible: true, timeout: 15000 });
+      const log = await page.evaluate(() => {
+        const sec = [...document.querySelectorAll('.pdb-sec')];
+        const count = (el, q) => el.querySelectorAll(q).length;
+        return {
+          heads: sec.map((x) => x.querySelector('.pdb-sec__name').textContent),
+          chips: sec.map((x) => [count(x, '.pdb-chip:not(.is-out)'), count(x, '.pdb-chip.is-out')]),
+          cards: ['bond', 'band', 'boss', 'type'].map((k) => count(document, `.pdb-card--${k}`)),
+          hp: [...document.querySelectorAll('.pdb-card--band .pdb-lines li:first-child')].filter((li) => /^初始生命值 \d+$/.test(li.textContent)).length,
+        };
+      });
+      assert.deepEqual(log, { heads: ['盟约调整', '策略调整', '敌人调整'], chips: [[4, 1], [31, 10], [6, 0]], cards: [12, 47, 4, 2], hp: 12 });
+      assert.deepEqual(await pdbFits(page), [true, true, true]);
+      await page.screenshot({ path: path.join(OUT, 'lobby-hub-reg-db-log.png') });
+      // 快速前往 → 敌人调整; ↑ back to the top
+      await press(page, '[data-testid="pdb-jump"]');
+      await page.waitForSelector('.pdb-jump__list', { visible: true });
+      assert.equal(await page.$$eval('.pdb-jump__item', (els) => els.length), 9);
+      await page.evaluate(() => [...document.querySelectorAll('.pdb-jump__item')].find((b) => b.textContent === '敌人调整').click());
+      await page.waitForFunction(() => {
+        const a = document.querySelector('.pdb-article'), sec = document.getElementById('pdb-open-enemies');
+        return a.scrollTop > 0 && Math.abs(sec.getBoundingClientRect().top - a.getBoundingClientRect().top) < 40;
+      }, { timeout: 5000 });
+      assert.equal(await page.$('.pdb-jump__list'), null, 'the list closes');
+      await press(page, '.pdb-up');
+      await page.waitForFunction(() => document.querySelector('.pdb-article').scrollTop === 0, { timeout: 5000 });
+      // Esc closes, the focus back on the plate; reopened on the remembered page
+      await escape(page);
+      await page.waitForSelector('.modal__box.pdb', { hidden: true });
+      assert.equal(await page.evaluate(() => document.activeElement?.dataset.testid), 'db-plate');
+      await press(page, '[data-testid="db-plate"]');
+      await page.waitForSelector('[data-testid="pdb-home"]', { visible: true });
+      assert.equal((await pdb(page)).view, 'log', '更新日志 again');
+      await escape(page);
+      assert.deepEqual(problems, []);
+    } finally { await ctx.close(); }
+  });
+
+  test('phone 844×390 规程 (touch): the 协议数据库 plate in the right column → the window fits, × and the switch in view; 快速前往 clear of ×', async () => {
+    const { ctx, page, problems } = await open({ w: 844, h: 390, touch: true, version: REG });
+    try {
+      await regReady(page);
+      await page.waitForSelector('[data-testid="db-plate-short"]', { visible: true });
+      assert.deepEqual((await regFit(page)).out, [], 'the hub with the plate fits');
+      await press(page, '[data-testid="db-plate-short"]', true);
+      await page.waitForSelector('.modal__box.pdb .pdb-wiki', { visible: true });
+      assert.deepEqual(await pdbFits(page), [true, true, true]);
+      await page.screenshot({ path: path.join(OUT, 'lobby-hub-reg-db-phone-wiki.png') });
+      await press(page, '[data-testid="pdb-log"]', true);
+      await press(page, '.pdb-tab--log[data-id="open"]', true);
+      await page.waitForSelector('.pdb-log', { visible: true, timeout: 15000 });
+      const clear = await page.evaluate(() => {
+        const a = document.querySelector('.pdb-close').getBoundingClientRect(), b = document.querySelector('.pdb-jump__btn').getBoundingClientRect();
+        return a.bottom <= b.top + 1 || b.right <= a.left + 1;
+      });
+      assert.equal(clear, true, '快速前往 below ×');
+      assert.deepEqual(await pdbFits(page), [true, true, true]);
+      await page.screenshot({ path: path.join(OUT, 'lobby-hub-reg-db-phone-log.png') });
+      await press(page, '.pdb-close', true);
+      await page.waitForSelector('.modal__box.pdb', { hidden: true });
       assert.deepEqual(problems, []);
     } finally { await ctx.close(); }
   });

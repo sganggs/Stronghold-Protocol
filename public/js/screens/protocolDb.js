@@ -1,0 +1,414 @@
+// 协议数据库 (§37.403): 规程's official database window, opened from the yellow 「协议数据库」 plate under 成就统计 in the
+// lobby's official look (规程 outside 设置「经典界面」; screens/lobby.js). Laid out after the owner's recording of
+// 2026-11-30: a panel over the blurred lobby — the 规程 lockup on the season's red art at the top left and the tabs under
+// it, the article at the right, × at the top right corner and the 卫戍百科 | 更新日志 switch on the bottom edge.
+//   卫戍百科 — 基础规则 / 模拟细则 / 战斗细则 / 协议规则 (bracketed ▶ selection): the official page's text with the
+//              matching 玩法说明 pages (contents and sources: ui/protocolDb.js);
+//   更新日志 — a timeline of 首页 (the season's key art and title) and the version's entries (序列Ⅰ: 协议开放 2026.11.8):
+//              per section a 新增 / 轮替 table, then the cards (bonds with their members and effect lines, strategies,
+//              leaders with their abilities, the new 战术特训敌人), 快速前往 (a list of the sections to jump to
+//              [ASSUMED: the recording never opens it]) and ↑ (back to the top).
+// The window is a Modal (focus trap, Esc, the focus back on the plate); the tabs and the switch are tab lists (↑/↓ and
+// ←/→, Home/End); the article scrolls (and takes the keyboard). The open page and tab are remembered (sp.pref).
+// Styles: css/screens/protocol-db.css (hub-db*, pdb-*).
+
+import { useEffect, useRef, useState } from '../../vendor/hooks.module.js';
+import { html, Icon, Modal, Button, roman } from '../ui/components.js';
+import { Img, GIcon } from '../ui/gameComponents.js';
+import { bondIconUrl, bandIconUrl, enemyIconUrl, factionIconUrl, chessAvatarUrl } from '../ui/assetUrls.js';
+import { data, useData, localAsset, artUrls, nextArtUrl } from '../data.js';
+import { contentSet, pageVersion, retryContentSet } from '../content.js';
+import { DEFAULT_VERSION, shownVersion } from '../versions.js';
+import { useStore, loadPref, savePref } from '../store.js';
+import { RegulationBackdrop, REGULATION_ART } from '../ui/regulationBackdrop.js';
+import { GUIDE_CHAPTERS } from '../ui/guide.js';
+import { parseRichText, rtClassName } from '../ui/richText.js';
+import {
+  WIKI_TABS, wikiTab, logEntries, groupIds, logAnchors, bondLines, bandLines, abilityLines, membersInOrder,
+} from '../ui/protocolDb.js';
+import { t } from '../../../shared/i18n.js';
+import { scriptOf } from '../../../shared/i18nPacks.js';
+
+const cx = (...p) => p.flat().filter(Boolean).join(' ');
+/** Remembered page (卫戍百科 | 更新日志) and 卫戍百科 tab (sp.pref.<key>). */
+export const VIEW_PREF = 'pdb.view';
+export const TAB_PREF = 'pdb.tab';
+/** 更新日志's first item: the season's key art. */
+export const LOG_HOME = 'home';
+
+/** guide page key → its title msgid (the picture's alternative text). */
+const GUIDE_TITLES = new Map(GUIDE_CHAPTERS.flatMap((ch) => ch.pages));
+
+// ---- the lobby's plate ---------------------------------------------------------------------------------------------
+
+/** The plate's emblem without the local-client art: a black square with the season's rays (original drawing). */
+function DbMark() {
+  return html`<svg class="hub-db__svg" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+    <rect width="40" height="40" fill="#0b0b0a" />
+    <path d="M8 34 L14 6 L17 6 L12 34Z M15 34 L23 7 L26 7 L19 34Z M22 34 L32 10 L34 12 L26 34Z" fill="#e6cc86" />
+  </svg>`;
+}
+
+/**
+ * The yellow 「协议数据库」 plate (the official lobby's, under 成就统计): the season's raised-fist emblem in black, the
+ * name and PROTOCOL DATABASE. `compact`: the plate of the right column on short screens, where the left one gives way.
+ * @param {{ onOpen: () => void, compact?: boolean }} props
+ */
+export function ProtocolDbPlate({ onOpen, compact = false }) {
+  const mark = localAsset(REGULATION_ART, 'entry_anim_season_logo');
+  const emblem = mark ? html`<img src=${mark} alt="" draggable=${false} />` : html`<${DbMark} />`;
+  const alphabetic = scriptOf(t('协议数据库')) === 'alphabetic';
+  if (compact) {
+    return html`<button type="button" class="hub-plate hub-plate--db" data-testid="db-plate-short" onClick=${onOpen} title=${t('协议数据库：卫戍百科与更新日志')}>
+      <span class="hub-plate__glyph hub-db__mark" aria-hidden="true">${emblem}</span>
+      <span class="hub-plate__label">${t('协议数据库')}</span>
+    </button>`;
+  }
+  return html`<button type="button" class="hub-db" data-testid="db-plate" data-script=${alphabetic ? 'alphabetic' : undefined}
+      onClick=${onOpen} title=${t('协议数据库：卫戍百科与更新日志')}>
+    <span class="hub-db__teeth" aria-hidden="true"></span>
+    <span class="hub-db__mark" aria-hidden="true">${emblem}</span>
+    <span class="hub-db__text"><b class="hub-db__name">${t('协议数据库')}</b><span class="hub-db__en" aria-hidden="true">PROTOCOL DATABASE</span></span>
+    <span class="hub-db__tag" aria-hidden="true"></span>
+  </button>`;
+}
+
+// ---- small glyphs ----------------------------------------------------------------------------------------------------
+
+/** 卫戍百科's four squares (the switch and the 新增 pills; original drawing). */
+const Squares = () => html`<svg class="pdb-sq" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+  <rect x="2" y="2" width="7" height="7" rx="1" /><rect x="11" y="2" width="7" height="7" rx="1" />
+  <rect x="2" y="11" width="7" height="7" rx="1" /><rect x="11" y="11" width="7" height="7" rx="1" /></svg>`;
+/** ↑ in a ring (更新日志's back-to-top). */
+const UpArrow = () => html`<svg class="pdb-up__svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+  <circle cx="12" cy="12" r="9" /><path d="M12 17V8M8 11.5 12 7.5 16 11.5" /></svg>`;
+/** The 协议开放 entry's cycle glyph (original drawing). */
+const Cycle = () => html`<svg class="pdb-cyc" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+  <path d="M19 12a7 7 0 0 1-11.9 5M5 12a7 7 0 0 1 11.9-5" /><path d="M17.5 3.5V7.5H13.5M6.5 20.5V16.5H10.5" /></svg>`;
+
+// ---- 卫戍百科 --------------------------------------------------------------------------------------------------------
+
+/** A 玩法说明 page: its first URL that loads (the local file, then the downloaded copy); nothing when none does. */
+function GuidePic({ urls, alt }) {
+  const [failed, setFailed] = useState(() => new Set());
+  const src = nextArtUrl(urls, failed);
+  if (!src) return null;
+  return html`<figure class="pdb-pic"><img src=${src} alt=${alt} loading="lazy" decoding="async" draggable=${false}
+    onError=${() => setFailed((f) => new Set([...f, src]))} /></figure>`;
+}
+
+/**
+ * One 卫戍百科 tab's article (hook-free: unit-tested as a vnode tree). Consecutive bullets form one list; a picture whose
+ * page is not listed (no local art and no download) is left out. `urlsOf(key)` gives a page's URLs, best first.
+ * @param {{ tab: { id: string, blocks: ReadonlyArray<any> }, urlsOf?: (key: string) => string[] }} props
+ */
+export function WikiArticle({ tab, urlsOf = (key) => artUrls('guide', key) }) {
+  const out = [];
+  const blocks = tab?.blocks || [];
+  for (let i = 0; i < blocks.length; i++) {
+    const b = blocks[i];
+    if (b.li) {
+      const items = [];
+      while (i < blocks.length && blocks[i].li) items.push(blocks[i++].li);
+      i--;
+      out.push(html`<ul key=${`l${i}`} class="pdb-ul">${items.map((x, k) => html`<li key=${k}><${RichTextLine} text=${t(x)} /></li>`)}</ul>`);
+    } else if (b.h) {
+      out.push(html`<h3 key=${`h${i}`} class="pdb-h"><i aria-hidden="true">•</i>${t(b.h)}</h3>`);
+    } else if (b.pic) {
+      const urls = urlsOf(b.pic);
+      const title = GUIDE_TITLES.get(b.pic);
+      if (Array.isArray(urls) && urls.length) out.push(html`<${GuidePic} key=${`p${i}:${b.pic}`} urls=${urls} alt=${title ? t(title) : t('玩法说明')} />`);
+    } else if (b.note) {
+      out.push(html`<p key=${`n${i}`} class="pdb-p pdb-p--note"><${RichTextLine} text=${t(b.note)} /></p>`);
+    } else if (b.p) {
+      out.push(html`<p key=${`t${i}`} class="pdb-p"><${RichTextLine} text=${t(b.p)} /></p>`);
+    }
+  }
+  return html`<div class="pdb-wiki" data-tab=${tab?.id}>
+    ${out}
+    <p class="pdb-src">${t('配图取自玩法说明的官方页面，与官方卫戍百科的配图不尽相同。')}</p>
+  </div>`;
+}
+
+/**
+ * The official highlights (<@autochess.dgreen>…</>) through the shared rich-text reader: a line of official rich text as
+ * inline spans, no wrapper element of its own. @param {{ text: string }} props
+ */
+export function RichTextLine({ text }) {
+  return parseRichText(String(text ?? '')).map((s, i) => (s.br ? html`<br key=${i} />`
+    : s.cls.length || s.term ? html`<span key=${i} class=${cx(s.cls.map((c) => rtClassName(c)), s.term && 'rt-term')}>${s.text}</span>` : s.text));
+}
+
+// ---- 更新日志 --------------------------------------------------------------------------------------------------------
+
+/** 首页: the season's key art (its ground, the monument, the skyline) with its logo, title and wordmark. */
+function LogHome() {
+  useData('local');
+  const art = (name) => localAsset(REGULATION_ART, name);
+  const [logo, word, lockup] = [art('entry_anim_season_logo') || art('entry_anim_season_logo_2'), art('entry_anim_season_logo_text_2'), art('common_title')];
+  return html`<div class="pdb-home" data-testid="pdb-home">
+    <div class="pdb-home__art"><${RegulationBackdrop} /></div>
+    <div class="pdb-home__logo">
+      ${logo ? html`<img class="pdb-home__fist" src=${logo} alt="" />` : null}
+      ${word ? html`<img class="pdb-home__word" src=${word} alt="" />` : html`<span class="pdb-home__wordtext" lang="ru">РЕГЛАМЕНТ</span>`}
+      ${lockup ? html`<img class="pdb-home__lockup" src=${lockup} alt=${t('卫戍协议·规程')} />` : html`<b class="pdb-home__title">${t('卫戍协议·规程')}</b>`}
+    </div>
+  </div>`;
+}
+
+/** The record lookups the log reads (the data store by default; tests pass their own). */
+export const storeLookups = () => ({
+  bond: (id) => data.lookup('bonds', id),
+  band: (id) => data.lookup('bands', id),
+  boss: (id) => data.lookup('bosses', id),
+  enemy: (key) => data.lookup('enemies', key),
+  chess: (id) => data.lookup('chess', id),
+  type: (id) => data.get('factions')?.types?.[id] || null,
+  name: (zh) => (typeof data.localeName === 'function' ? data.localeName(zh) : zh),
+  m: data.get('assets'),
+});
+
+/** A face of the 新增 / 轮替 tables: the record's picture over its name. `out`: a rotated record (greyed). */
+function Chip({ kind, src, name, out = false }) {
+  return html`<span class=${cx('pdb-chip', `pdb-chip--${kind}`, out && 'is-out')} title=${name}>
+    <span class="pdb-chip__pic"><${Img} src=${src} fallback=${html`<span class="pdb-chip__txt">${[...(name || '?')][0]}</span>`} /></span>
+    <span class="pdb-chip__name">${name}</span>
+  </span>`;
+}
+
+/** The 新增 / 轮替 table of a section. @param {{ section: any, L: ReturnType<typeof storeLookups> }} props */
+function Summary({ section, L }) {
+  const added = [];
+  for (const x of section.added || []) {
+    const [kind, id] = Array.isArray(x) ? x : [section.kind, x];
+    if (kind === 'bond') { const b = L.bond(id); if (b) added.push(html`<${Chip} key=${id} kind="bond" src=${bondIconUrl(L.m, id)} name=${b.name} />`); }
+    else if (kind === 'band') { const b = L.band(id); if (b) added.push(html`<${Chip} key=${id} kind="band" src=${bandIconUrl(L.m, id)} name=${b.name} />`); }
+    else if (kind === 'boss') { const b = L.boss(id); if (b) added.push(html`<${Chip} key=${id} kind="boss" src=${enemyIconUrl(L.m, b.enemyKey)} name=${b.name} />`); }
+    else if (kind === 'type') { const f = L.type(id); if (f) added.push(html`<${Chip} key=${id} kind="type" src=${factionIconUrl(L.m, f.icon)} name=${f.name} />`); }
+  }
+  const rotated = (section.rotated || []).map(([id, zh]) => html`<${Chip} key=${id} kind=${section.kind} out=${true}
+    src=${section.kind === 'band' ? bandIconUrl(L.m, id) : bondIconUrl(L.m, id)} name=${L.name(zh)} />`);
+  return html`<div class="pdb-sum">
+    ${added.length ? html`<div class="pdb-sum__row is-new"><span class="pdb-sum__k"><b>${t('新增')}</b><i aria-hidden="true">+</i></span>
+      <div class="pdb-sum__grid">${added}</div></div>` : null}
+    ${rotated.length ? html`<div class="pdb-sum__row is-out"><span class="pdb-sum__k"><b>${t('轮替')}</b><i aria-hidden="true">−</i></span>
+      <div class="pdb-sum__grid">${rotated}</div></div>` : null}
+  </div>`;
+}
+
+/** A card: the face (picture and name) at the left, the lines at the right, an optional block between. */
+function Card({ kind, src, name, lines, extra = null, fallback = null }) {
+  return html`<div class=${cx('pdb-card', `pdb-card--${kind}`)}>
+    <div class="pdb-card__face">
+      <span class="pdb-card__pic"><i class="pdb-card__c" aria-hidden="true"></i><${Img} src=${src} fallback=${fallback || html`<span class="pdb-card__txt">${[...(name || '?')][0]}</span>`} /></span>
+      <b class="pdb-card__name">${name}</b>
+    </div>
+    <div class="pdb-card__body">
+      ${extra}
+      <ul class="pdb-lines">${lines}</ul>
+    </div>
+  </div>`;
+}
+
+const line = (key, text, cls = null) => html`<li key=${key} class=${cls || undefined}>${text}</li>`;
+
+function BondCard({ id, L }) {
+  const bond = L.bond(id);
+  if (!bond) return null;
+  const { need, lines } = bondLines(bond);
+  const ids = Array.isArray(bond.visibleMembers) && bond.visibleMembers.length ? bond.visibleMembers : (bond.members || []);
+  const members = membersInOrder(ids.map((c) => L.chess(c)));
+  const ops = members.length ? html`<div class="pdb-ops">${members.map((c) => html`<span key=${c.chessId} class=${cx('pdb-op', `pdb-op--t${c.tier}`)} title=${c.name}>
+      <${Img} src=${chessAvatarUrl(L.m, c)} fallback=${html`<span class="pdb-op__txt">${[...(c.name || '?')][0]}</span>`} />
+      <span class="pdb-op__tier">${roman(c.tier)}</span>
+    </span>`)}</div>` : null;
+  return html`<${Card} kind="bond" src=${bondIconUrl(L.m, id)} name=${bond.name} extra=${ops}
+    lines=${[need != null ? line('need', `${t('激活所需人数')} ${need}`) : null, ...lines.map((x, i) => line(i, x))]} />`;
+}
+
+function BandCard({ id, group, L }) {
+  const band = L.band(id);
+  if (!band) return null;
+  const { hp, lines } = bandLines(band, group);
+  return html`<${Card} kind="band" src=${bandIconUrl(L.m, id)} name=${band.name}
+    lines=${[hp != null ? line('hp', `${t('初始生命值')} ${hp}`) : null, ...lines.map((x, i) => line(i, x))]} />`;
+}
+
+function BossCard({ id, L }) {
+  const boss = L.boss(id);
+  if (!boss) return null;
+  const e = L.enemy(boss.enemyKey);
+  const rows = abilityLines(Array.isArray(e?.abilities) && e.abilities.length ? e.abilities : boss.abilities);
+  return html`<${Card} kind="boss" src=${enemyIconUrl(L.m, boss.enemyKey)} name=${boss.name}
+    lines=${rows.map((r, i) => line(i, r.text, r.title ? 'is-title' : null))} />`;
+}
+
+function TypeCard({ id, L }) {
+  const f = L.type(id);
+  if (!f) return null;
+  return html`<${Card} kind="type" src=${factionIconUrl(L.m, f.icon)} name=${f.name} lines=${[line('d', f.desc || '')]} />`;
+}
+
+const CARDS = { bond: BondCard, band: BandCard, boss: BossCard, type: TypeCard };
+
+/**
+ * One update-log entry's article (hook-free: unit-tested with lookups of its own): its sections, each with its header,
+ * the 新增 / 轮替 table and its groups of cards.
+ * @param {{ entry: any, L: ReturnType<typeof storeLookups> }} props
+ */
+export function LogArticle({ entry, L }) {
+  return html`<div class="pdb-log" data-entry=${entry.id}>
+    ${(entry.sections || []).map((s) => html`<section key=${s.id} class="pdb-sec" id=${`pdb-${entry.id}-${s.id}`}>
+      <header class="pdb-sec__head">
+        <span class="pdb-sec__icon" aria-hidden="true"><${GIcon} name=${s.icon || 'link'} /></span>
+        <h3 class="pdb-sec__name">${t(s.name)}</h3>
+        <span class="pdb-sec__mark" aria-hidden="true">RHODES ISLAND<br />STRONGHOLD PROTOCOL</span>
+      </header>
+      <${Summary} section=${s} L=${L} />
+      ${(s.groups || []).map((g) => {
+        const C = CARDS[g.kind];
+        const cards = C ? groupIds(g, s).map((id) => html`<${C} key=${id} id=${id} group=${g} L=${L} />`) : [];
+        return html`<div key=${g.id} class="pdb-group" id=${`pdb-${entry.id}-${g.id}`}>
+          <h4 class="pdb-pill"><${Squares} /><span>- ${t(g.name)}</span></h4>
+          ${cards}
+        </div>`;
+      })}
+    </section>`)}
+    <p class="pdb-src">${t('条目的文字取自本版本的官方数据，与官方更新日志的措辞不尽相同。')}</p>
+  </div>`;
+}
+
+/** The selected entry with its data: the version set has to be on the page (as 敌方资料's report). */
+function LogEntry({ entry, scroller }) {
+  const filesReady = useData('bonds', 'bands', 'bosses', 'factions', 'enemies', 'chess', 'assets');
+  useData('local');
+  const version = useStore(shownVersion);
+  const content = useStore((s) => s, Object.is, contentSet);
+  const failed = content.kind === 'version' && content.version === version && content.status === 'failed';
+  const ready = filesReady && pageVersion() === version
+    && (version === DEFAULT_VERSION || (content.version === version && content.status === 'ready'));
+  const [jump, setJump] = useState(false);
+  if (failed) {
+    return html`<div class="pdb-wait" role="alert"><p>${t('版本数据校验失败')}</p><${Button} onClick=${retryContentSet}>${t('重试')}<//></div>`;
+  }
+  if (!ready) return html`<p class="pdb-wait" data-testid="pdb-loading">${t('正在读取…')}</p>`;
+  const go = (id) => {
+    setJump(false);
+    const box = scroller.current;
+    const el = box && box.querySelector(`#${id}`);
+    if (!box || !el) return;
+    const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    box.scrollTo({ top: Math.max(0, el.offsetTop - 8), behavior: reduce ? 'auto' : 'smooth' });
+  };
+  return html`
+    <${LogArticle} entry=${entry} L=${storeLookups()} />
+    <div class="pdb-jump" onKeyDown=${(e) => { if (e.key === 'Escape' && jump) { e.stopPropagation(); setJump(false); } }}>
+      <button type="button" class=${cx('pdb-jump__btn', jump && 'is-on')} aria-expanded=${jump ? 'true' : 'false'} aria-controls="pdb-jump-list"
+        data-testid="pdb-jump" onClick=${() => setJump((v) => !v)}><${Squares} /><span>${t('快速前往')}</span></button>
+      ${jump ? html`<ul class="pdb-jump__list" id="pdb-jump-list">
+        ${logAnchors(entry).map((a) => html`<li key=${a.id}><button type="button" class=${cx('pdb-jump__item', a.depth && 'is-sub')} onClick=${() => go(a.id)}>${t(a.name)}</button></li>`)}
+      </ul>` : null}
+    </div>`;
+}
+
+// ---- the window --------------------------------------------------------------------------------------------------------
+
+/**
+ * Roving focus for a tab list: ↑/↓ (or ←/→ for a horizontal one), Home/End move to and select a tab.
+ * @param {string[]} ids @param {string} cur @param {(id: string) => void} pick @param {'vertical'|'horizontal'} dir
+ */
+function tabKeys(ids, cur, pick, dir) {
+  return (e) => {
+    const prev = dir === 'vertical' ? 'ArrowUp' : 'ArrowLeft';
+    const next = dir === 'vertical' ? 'ArrowDown' : 'ArrowRight';
+    const i = ids.indexOf(cur);
+    let j = null;
+    if (e.key === prev) j = (i - 1 + ids.length) % ids.length;
+    else if (e.key === next) j = (i + 1) % ids.length;
+    else if (e.key === 'Home') j = 0;
+    else if (e.key === 'End') j = ids.length - 1;
+    if (j == null) return;
+    e.preventDefault();
+    pick(ids[j]);
+    const list = e.currentTarget;
+    requestAnimationFrame(() => list?.querySelector(`[data-id="${ids[j]}"]`)?.focus());
+  };
+}
+
+/**
+ * The 协议数据库 window. @param {{ onClose: () => void }} props
+ */
+export function ProtocolDatabase({ onClose }) {
+  useData('local', 'assets');
+  const version = useStore(shownVersion);
+  const entries = logEntries(version);
+  const [view, setViewState] = useState(() => (loadPref(VIEW_PREF, 'wiki') === 'log' ? 'log' : 'wiki'));
+  const [tab, setTabState] = useState(() => wikiTab(loadPref(TAB_PREF, WIKI_TABS[0].id)).id);
+  const [item, setItem] = useState(LOG_HOME);
+  const scroller = useRef(null);
+  const setView = (v) => { setViewState(v); savePref(VIEW_PREF, v); };
+  const setTab = (v) => { setTabState(v); savePref(TAB_PREF, v); };
+  const entry = entries.find((x) => x.id === item) || null;
+  // a new page or tab starts at the top
+  useEffect(() => { if (scroller.current) scroller.current.scrollTop = 0; }, [view, tab, item]);
+
+  const wikiIds = WIKI_TABS.map((x) => x.id);
+  const logIds = [LOG_HOME, ...entries.map((x) => x.id)];
+  const side = view === 'wiki'
+    ? html`<div class="pdb-tabs" role="tablist" aria-orientation="vertical" aria-label=${t('卫戍百科')} onKeyDown=${tabKeys(wikiIds, tab, setTab, 'vertical')}>
+        ${WIKI_TABS.map((x) => html`<button key=${x.id} type="button" role="tab" data-id=${x.id} id=${`pdb-tab-${x.id}`}
+            aria-selected=${tab === x.id ? 'true' : 'false'} aria-controls="pdb-article" tabindex=${tab === x.id ? 0 : -1}
+            data-autofocus=${tab === x.id ? '' : undefined} class=${cx('pdb-tab', tab === x.id && 'is-on')} onClick=${() => setTab(x.id)}>
+          <i class="pdb-tab__arrow" aria-hidden="true"></i><span class="pdb-tab__brk" aria-hidden="true">[</span>
+          <span class="pdb-tab__name">${t(x.name)}</span><span class="pdb-tab__brk" aria-hidden="true">]</span>
+          <i class="pdb-tab__dots" aria-hidden="true"></i>
+        </button>`)}
+      </div>`
+    : html`<div class="pdb-tabs pdb-tabs--log" role="tablist" aria-orientation="vertical" aria-label=${t('更新日志')} onKeyDown=${tabKeys(logIds, item, setItem, 'vertical')}>
+        <i class="pdb-tl" aria-hidden="true"></i>
+        ${logIds.map((id) => {
+          const e = entries.find((x) => x.id === id);
+          return html`<button key=${id} type="button" role="tab" data-id=${id} id=${`pdb-log-${id}`} aria-selected=${item === id ? 'true' : 'false'}
+              aria-controls="pdb-article" tabindex=${item === id ? 0 : -1} data-autofocus=${item === id ? '' : undefined}
+              class=${cx('pdb-tab', 'pdb-tab--log', item === id && 'is-on')} onClick=${() => setItem(id)}>
+            <i class="pdb-tab__dot" aria-hidden="true"></i><i class="pdb-tab__arrow" aria-hidden="true"></i>
+            <span class="pdb-tab__glyph" aria-hidden="true">${e ? html`<${Cycle} />` : html`<${Icon} name="rook" />`}</span>
+            <span class="pdb-tab__text"><span class="pdb-tab__name">${e ? t(e.name) : t('首页')}</span>${e ? html`<span class="pdb-tab__date num">${e.date}</span>` : null}</span>
+          </button>`;
+        })}
+      </div>`;
+
+  let body;
+  if (view === 'wiki') body = html`<${WikiArticle} tab=${wikiTab(tab)} />`;
+  else if (!entry) body = html`<${LogHome} />`;
+  else body = html`<${LogEntry} key=${entry.id} entry=${entry} scroller=${scroller} />`;
+  const lockup = localAsset(REGULATION_ART, 'common_title');
+  const sideArt = localAsset(REGULATION_ART, 'bg_season_on');
+
+  return html`<${Modal} open=${true} onClose=${onClose} class="pdb" veilClass="pdb-veil">
+    <h2 class="sr-only">${t('协议数据库')}</h2>
+    <div class="pdb__panel" data-view=${view}>
+      <aside class="pdb-side">
+        <div class="pdb-side__head">
+          ${sideArt ? html`<img class="pdb-side__art" src=${sideArt} alt="" aria-hidden="true" />` : null}
+          ${lockup ? html`<img class="pdb-side__lockup" src=${lockup} alt=${t('卫戍协议·规程')} />` : html`<b class="pdb-side__title">${t('卫戍协议·规程')}</b>`}
+        </div>
+        ${side}
+        <span class="pdb-side__foot" aria-hidden="true">PERSONNEL CHECKED</span>
+      </aside>
+      <div class="pdb-main">
+        <div class="pdb-article" id="pdb-article" ref=${scroller} role="tabpanel" tabindex="0"
+          aria-labelledby=${view === 'wiki' ? `pdb-tab-${tab}` : `pdb-log-${item}`} data-testid="pdb-article">${body}</div>
+        ${view === 'log' && entry ? html`<button type="button" class="pdb-up" onClick=${() => { if (scroller.current) scroller.current.scrollTo({ top: 0 }); }}
+          aria-label=${t('回到顶部')} title=${t('回到顶部')}><${UpArrow} /></button>` : null}
+      </div>
+    </div>
+    <button type="button" class="pdb-close" onClick=${onClose} aria-label=${t('关闭')} title=${t('关闭 (Esc)')} data-testid="pdb-close"><${Icon} name="close" /></button>
+    <div class="pdb-switch" role="tablist" aria-label=${t('协议数据库')} onKeyDown=${tabKeys(['wiki', 'log'], view, setView, 'horizontal')}>
+      <button type="button" role="tab" data-id="wiki" aria-selected=${view === 'wiki' ? 'true' : 'false'} tabindex=${view === 'wiki' ? 0 : -1}
+        class=${cx('pdb-switch__btn', view === 'wiki' && 'is-on')} data-testid="pdb-wiki" onClick=${() => setView('wiki')}><${Squares} /><span>${t('卫戍百科')}</span></button>
+      <button type="button" role="tab" data-id="log" aria-selected=${view === 'log' ? 'true' : 'false'} tabindex=${view === 'log' ? 0 : -1}
+        class=${cx('pdb-switch__btn', view === 'log' && 'is-on')} data-testid="pdb-log" onClick=${() => setView('log')}><${Icon} name="rook" /><span>${t('更新日志')}</span></button>
+    </div>
+  <//>`;
+}
