@@ -191,9 +191,12 @@ test('装备报告 is appended only for 规程; the three 盟约 tabs stay the b
   assert.match(src, /\$\{golden \? html/);
   assert.match(read('public/css/screens/sweep.css'), /grid-template-columns: repeat\(5, minmax\(0, 1fr\)\)/);
 });
-test('S.W.E.E.P. keeps within a phone\'s GPU tile memory: nothing loops, the lobby under the report is not drawn (rc8, §37.395)', () => {
+test('S.W.E.E.P. keeps within a phone\'s GPU tile memory: nothing loops, the lobby under the report is not drawn (rc8, §37.395 / §37.413)', () => {
   const css = read('public/css/screens/sweep.css');
   assert.doesNotMatch(css, /infinite/, 'no endless animation in the report (the mist drifted on its own GPU layer)');
-  assert.match(css, /\.lobby-hub\[data-covered\] > :not\(\.modal\) \{ visibility: hidden; \}/);
-  assert.match(read('public/js/screens/lobby.js'), /class="screen lobby-screen lobby-hub" data-season=\$\{season\}[^>]* data-covered=\$\{sweepOpen \? 'sweep' : undefined\}>/);
+  // the report and the codex fill the screen: full-screen covers (ui/cover.js), so the lobby under them is not drawn
+  const src = read('public/js/screens/sweep.js');
+  assert.match(src, /class="sw" veilClass="sw-veil" cover="full"/);
+  assert.match(src, /class="sw-codex" veilClass="sw-veil" cover="full"/);
+  assert.doesNotMatch(css, /data-covered\] > :not/, 'the report\'s own rule gave way to the shared one (css/theme.css)');
 });

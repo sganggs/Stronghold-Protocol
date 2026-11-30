@@ -9,6 +9,7 @@
    3. touch: every small control gets an invisible ≥ 44 px hit area (::before, no layout change); on short touch
       screens (phones) the most used controls also grow visually
    4. reduced motion extras; fullscreen button
+   4b. GPU tile memory on phones and tablets: no backdrop blur, 规程's rays still (§37.413)
    5. 异形屏适配: the player's own edge insets (设置, js/ui/screenFit.js)
    ========================================================================================== */
 
@@ -157,6 +158,15 @@ html:not(.sp-in-match) .toast-host { margin-top: var(--sa-t); }
 
 .rotate-hint__pwa { pointer-events: auto; margin-top: 6px; }
 .rotate-hint__pwa[hidden] { display: none; }
+
+/* ---- 4b. GPU tile memory (§37.413) ----------------------------------------------------------------------------------
+   Phones and tablets: no backdrop blur behind a veil (each keeps its own tint). A blurred backdrop is one more surface
+   the size of the screen on top of the layers it blurs, drawn again whenever something under it moves — memory that a
+   phone's or tablet's GPU tiles need (panels came up blank or flickering, ui/cover.js). */
+.sp-coarse *, .sp-coarse *::before, .sp-coarse *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+/* 规程's sun rays hold still here (they turn on a desktop): a turning layer keeps everything drawn over it — the key art,
+   the skyline, the cards, the panels — on GPU layers of its own; still, the lobby's backdrop is one layer */
+.sp-coarse .hub-reg__rays { animation: none; }
 
 /* ---- 5. 异形屏适配 (设置, ui/screenFit.js) ------------------------------------------------------------------------
    The player's own insets for a screen whose cutout / curved edge the browser does not report (or reports wrongly in

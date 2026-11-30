@@ -154,7 +154,7 @@ function ThemeScreen() {
   }), order), [cards, groups, order]);
   const chosen = entries.find((e) => e.id === chosenId) || openingEntry(entries, activeId);
   const back = () => { if (view !== 'browse') setView('browse'); else closeThemeScreen(); };
-  useModalFocus(true, back, boxRef);
+  useModalFocus(true, back, boxRef, { cover: 'full' }); // the lobby / room under it is not drawn (ui/cover.js)
   // another screen taking over (the host starting the match from the room, a match ending) closes it, as 统计数据
   const route = useStore(selectRoute);
   const openedOn = useRef(route);

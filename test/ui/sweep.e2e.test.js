@@ -193,14 +193,14 @@ test('S.W.E.E.P.: paused entry animations keep the report, selections and codex 
           if (mode === 'disabled') style = await c.page.addStyleTag({ content: '* { animation: none !important; transition: none !important; }' });
           if (mode === 'reduced-motion') await c.page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
           await c.click('.lobby-sweep');
-          // rc8 (§37.395): the lobby under the full-screen report is not drawn (its GPU tiles), the report itself is
+          // rc8 (§37.395 / §37.413): the lobby under the full-screen report is not drawn (its GPU tiles), the report itself is
           const covered = await c.page.evaluate(() => {
             const hub = document.querySelector('.lobby-hub');
             const kids = [...hub.children].filter((el) => !el.classList.contains('modal'));
-            return { flag: hub.dataset.covered, hidden: kids.every((el) => getComputedStyle(el).visibility === 'hidden'),
-              report: getComputedStyle(document.querySelector('.sw')).visibility };
+            return { marked: kids.every((el) => el.hasAttribute('data-covered')), hidden: kids.every((el) => getComputedStyle(el).visibility === 'hidden'),
+              bg: getComputedStyle(document.querySelector('.app-bg')).visibility, report: getComputedStyle(document.querySelector('.sw')).visibility };
           });
-          assert.deepEqual(covered, { flag: 'sweep', hidden: true, report: 'visible' });
+          assert.deepEqual(covered, { marked: true, hidden: true, bg: 'hidden', report: 'visible' });
           for (const [tab, label] of [['bands', '策略'], ['bonds', '盟约'], ['enemies', '敌方']]) {
             await c.click('.sw-tab', label);
             await c.page.waitForFunction((tab) => document.querySelector('.sw-body')?.dataset.tab === tab

@@ -29,8 +29,7 @@
     linear-gradient(180deg, #0f1312, #090b0a);
 }
 .st-top, .st-note, .st-body { position: relative; }
-/* the app screens behind the overlay do not need to animate */
-.sp-stats-open .app-root > .screen { visibility: hidden; }
+/* what the overlay covers is not drawn: it registers as a full-screen cover (ui/cover.js, §37.413) */
 /* a stored match re-viewed as its settlement (the result screen fills the overlay) */
 .st--replay { background: var(--bg-0); }
 

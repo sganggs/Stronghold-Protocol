@@ -248,7 +248,7 @@ test('wiring: the lobby entry in every version outside 经典界面, 设置 → 
   assert.match(read('public/js/screens/game.js'), /shortcutBlocked\(act, \{ modal: !!document\.querySelector\('\.modal, \.guide, \.tscr'\)/,
     'opened from the match\'s settings, the screen owns the keyboard: no match shortcut acts under it');
   const screen = read('public/js/screens/themeScreen.js');
-  assert.match(screen, /useModalFocus\(true, back, boxRef\)/, 'Esc and the back plate go back from a sub-view, then close');
+  assert.match(screen, /useModalFocus\(true, back, boxRef, \{ cover: 'full' \}\)/, 'Esc and the back plate go back from a sub-view, then close; the screen under it is not drawn (ui/cover.js)');
   assert.match(screen, /usePrefabPack\(groups, packId, \{ includeDefault: true \}\)/, 'the match\'s own prefab pack loader');
   assert.match(screen, /const still = settings\.themeMotion === false;/, '设置「主题动画」 as in a match');
   // 导入主题包 under the list (the owner, 2026-11-30): settings' own import (uiTheme.js importThemeZip), then chosen in the list

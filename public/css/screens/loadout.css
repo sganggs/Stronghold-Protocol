@@ -562,8 +562,7 @@
    this rule stays as a safety net for the old "无倒计时" placeholder ("--" digits + COUNTDOWN label). */
 .countdown[aria-label="无倒计时"] { display: none; }
 
-/* the app screens behind the overlay do not need to animate */
-.sp-loadout-open .app-root > .screen { visibility: hidden; }
+/* the screen under the overlay is not drawn: the overlay registers as a full-screen cover (ui/cover.js, §37.413) */
 
 /* ---- narrow / short viewports ------------------------------------------------------------------------------------------- */
 /* tighter tabs below 1200 px: the co-op briefing's countdown, chips and buttons beside three English tabs */

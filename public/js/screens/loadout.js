@@ -61,6 +61,7 @@ import {
 } from '../ui/loadoutModel.js';
 import { loadoutStore, openLoadout, closeLoadout, setEntries, setOpsMap, applyLoadoutEntries, setNotOwned, applyOwnershipImport, setDiyPicks, applyDiyImport, importedEntries, importedNotOwned } from '../ui/loadoutSync.js';
 import { OperatorVoice } from '../ui/operatorVoice.js';
+import { useCover } from '../ui/cover.js';
 // 皮肤 (docs/SKINS.md): a self-contained section — everything it does lives in ui/skinPicker.js, so this screen keeps
 // one import and one line in its detail body
 import { SkinSection } from '../ui/skinPicker.js';
@@ -695,6 +696,9 @@ function nearestCard(deck, id, inset = 0, key = 'chess') {
 
 /** The overlay screen. */
 function LoadoutScreen({ st }) {
+  // the overlay fills the screen: what it covers (the lobby, the room, the briefing) is not drawn (ui/cover.js, §37.413)
+  const loRef = useRef(null);
+  useCover(true, 'full', loRef);
   const ready = useData('chess', 'bonds', 'assets', 'local', 'backups', 'garrisons', 'effects', 'config'); // config: the version family (自选编队's look, §37.405)
   const phase = useStore((s) => s.match?.public?.phase || null);
   const inMatch = useStore((s) => !!s.room?.inMatch);
@@ -1059,7 +1063,7 @@ function LoadoutScreen({ st }) {
     notOwned=${!!base && (st.notOwned || []).includes(base.chessId)} />`;
 
   return html`<${Fragment}>
-  <div class=${cx('lo', deck && 'lo--deck', deckIdx && (folded ? 'has-idx-folded' : 'has-idx'), deck && drawerOn && 'has-drawer')} role="dialog" aria-modal="true" aria-label=${t('干员调配')}>
+  <div ref=${loRef} class=${cx('lo', deck && 'lo--deck', deckIdx && (folded ? 'has-idx-folded' : 'has-idx'), deck && drawerOn && 'has-drawer')} role="dialog" aria-modal="true" aria-label=${t('干员调配')}>
     <div class="lo__bg" aria-hidden="true"></div>
     <header class=${cx('lo-top', deck && 'lo-top--deck', deck && tab === 'loadout' && 'lo-top--official')} inert=${diyPicking}>
       <div class="lo-top__left">
@@ -1258,10 +1262,6 @@ export function LoadoutHost() {
     if (shouldAutoClose(st, phase, inMatch, wasInMatch.current, ready)) closeLoadout();
     wasInMatch.current = inMatch;
   }, [phase, inMatch, st.open, ready]);
-  useEffect(() => {
-    if (st.open) document.documentElement.classList.add('sp-loadout-open');
-    else document.documentElement.classList.remove('sp-loadout-open');
-  }, [st.open]);
   if (!st.open) return null;
   return html`<${LoadoutScreen} st=${st} />`;
 }

@@ -297,6 +297,10 @@ h1, h2, h3, h4, p { margin: 0; }
     url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .75  0 0 0 0 .85  0 0 0 0 .8  0 0 0 .6 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)' opacity='.35'/></svg>");
   opacity: .9;
 }
+/* Under a screen that paints all of itself (the lobby, the settlement, a match on the 3D field: render/app.js sets
+   data-opaque) the backdrop is not drawn: it took a full-screen layer of GPU tiles for a picture nobody saw (§37.413).
+   main.js puts .app-bg after the screen for this sibling rule; the z-index keeps it under every screen. */
+.app-root > .lobby-screen ~ .app-bg, .app-root > .settle ~ .app-bg, .app-root > .screen[data-opaque] ~ .app-bg { visibility: hidden; }
 
 /* ---- screens ------------------------------------------------------------------------------------ */
 .screen {
@@ -310,6 +314,15 @@ h1, h2, h3, h4, p { margin: 0; }
 }
 /* Opacity only: a transform here would become the containing block of fixed overlays. */
 @keyframes screen-in { from { opacity: 0; } }
+
+/* Overlays (ui/cover.js, §37.413): what a full-screen overlay covers is not drawn, and every endless animation under an
+   overlay holds (removed, not paused: a paused animation keeps its GPU layer). A phone's or tablet's GPU tile memory then
+   goes to what is on top — panels drawn over a lobby that kept all of its layers came up blank or flickering. */
+/* No transition in a covered subtree: a running visibility transition outranks even !important and would keep it drawn a
+   little longer, and every descendant inherits the change (each with a transition of its own under 减少动态效果). */
+[data-covered] { visibility: hidden !important; }
+[data-covered], [data-covered] *, [data-covered] *::before, [data-covered] *::after { transition: none !important; }
+[data-held], [data-held]::before, [data-held]::after { animation: none !important; }
 
 .screen__scroll {
   flex: 1 1 auto;

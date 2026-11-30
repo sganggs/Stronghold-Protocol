@@ -13,10 +13,8 @@
    tile memory and whole bands stayed blank with a sharp edge (half a row of 领袖, no 附加盟约, an empty 图鉴 list —
    §35.112's unexplained shots; rc8). */
 .modal.sw-veil { animation: none; }
-/* The report covers the whole screen, so the lobby under it is not drawn while it is open (lobby.js data-covered): its
-   layers — 规程's turning 170vmax rays, the hub's scene — no longer take the tiles the report needs. visibility, not
-   display: the lobby keeps its layout and its running animations, nothing starts over when the report closes. */
-.lobby-hub[data-covered] > :not(.modal) { visibility: hidden; }
+/* The report covers the whole screen (Modal cover="full"), so the lobby under it is not drawn while it is open
+   (ui/cover.js data-covered, §37.413 — §37.395 started it here): its layers no longer take the tiles the report needs. */
 .modal__box.sw, .modal__box.sw-codex { position: fixed; inset: 0; width: auto; max-height: none; border: 0; box-shadow: none; animation: none; }
 .modal__box.sw::after, .modal__box.sw-codex::after, .sw > .modal__stripe, .sw-codex > .modal__stripe { display: none; }
 .sw > .modal__body, .sw-codex > .modal__body {

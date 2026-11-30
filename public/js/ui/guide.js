@@ -18,6 +18,7 @@
 
 import { useEffect, useMemo, useRef, useState } from '../../vendor/hooks.module.js';
 import { html, Icon, MicroLabel, Button, Spinner } from './components.js';
+import { useCover } from './cover.js';
 import { createStore, useStore } from '../store.js';
 import { data, useData, artUrls, nextArtUrl } from '../data.js';
 import { t, N_ } from '../../../shared/i18n.js';
@@ -128,6 +129,9 @@ export function GuideHost() {
   const [loaded, setLoaded] = useState(() => new Set());
   const [failed, setFailed] = useState(() => new Set());
   const boxRef = useRef(null);
+  // a dim veil (the screen shows through): the endless motion under it holds (ui/cover.js, §37.413)
+  const veilRef = useRef(null);
+  useCover(open, 'dim', veilRef);
   const version = useStore(shownVersion);
   const n = pages.length;
   const i = n ? Math.min(Math.max(0, page), n - 1) : 0;
@@ -164,7 +168,7 @@ export function GuideHost() {
   const stage = guideStage(cur, failed); // the next copy when one fails to load; the tips when none is left
   const src = stage.kind === 'image' ? stage.src : null;
   const isLoaded = !!src && loaded.has(src);
-  return html`<div class="guide" role="presentation" onMouseDown=${(e) => { if (e.target === e.currentTarget) closeGuide(); }}>
+  return html`<div ref=${veilRef} class="guide" role="presentation" onMouseDown=${(e) => { if (e.target === e.currentTarget) closeGuide(); }}>
     <div class="guide__box brackets" role="dialog" aria-modal="true" aria-label=${t('玩法说明')} tabindex="-1" ref=${boxRef}>
       <header class="guide__head">
         <div class="guide__titles">

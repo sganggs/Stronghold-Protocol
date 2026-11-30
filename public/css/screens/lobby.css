@@ -1246,17 +1246,19 @@ button.ally-card:disabled .ally-card__bar { filter: grayscale(.5) brightness(.8)
 }
 .hub-reg { position: absolute; inset: 0; overflow: hidden; background: radial-gradient(120% 95% at 52% 38%, #45160f 0%, #1b0907 52%, var(--reg-ink) 100%); }
 .hub-reg__ground { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .42; mix-blend-mode: screen; }
-/* the constructivist sun behind the emblem (drawn): slow, and still under 减少动态效果 */
+/* the constructivist sun behind the emblem (drawn): slow, and still under 减少动态效果. The turning square is only the disc
+   its fade leaves visible (0.62 × the old 170vmax, the stops scaled to match — the same rays): it is a GPU layer of its
+   own, and the old square was 2.6× this area of transparent tiles turning with it (§37.413) */
 .hub-reg__rays {
   position: absolute;
   left: 50%;
   top: 40%;
-  width: 170vmax;
-  height: 170vmax;
+  width: 105.4vmax;
+  height: 105.4vmax;
   transform: translate(-50%, -50%);
   background: repeating-conic-gradient(from 0deg, rgba(226, 65, 44, .15) 0deg 6deg, transparent 6deg 15deg);
-  -webkit-mask: radial-gradient(closest-side, #000 12%, transparent 62%);
-  mask: radial-gradient(closest-side, #000 12%, transparent 62%);
+  -webkit-mask: radial-gradient(closest-side, #000 19.35%, transparent 100%);
+  mask: radial-gradient(closest-side, #000 19.35%, transparent 100%);
   animation: hub-reg-rays 120s linear infinite;
 }
 @keyframes hub-reg-rays { to { transform: translate(-50%, -50%) rotate(360deg); } }

@@ -463,9 +463,25 @@ its loading/error state, all tiles and newly selected details visible. Ready-dat
 report and detail nodes; an ordinary update must not restart entry effects. Nothing in the report loops: the mist is
 still, because an endless transform animation kept the mist, the survey lines, the body and the right column on GPU
 layers of their own, and at a phone's pixel density those tiles outran the GPU tile memory (blank bands with a sharp
-edge). While the report is open the lobby under it is not drawn (`data-covered`, visibility only). Reduced motion
+edge). While the report is open the lobby under it is not drawn (a full-screen cover, next paragraph). Reduced motion
 stops the tile hover transitions. Other screens' entry effects are inventoried in §35.113; this fix changes only
 S.W.E.E.P.
+
+**Overlays and GPU tile memory (§37.413).** A phone or tablet gives the page a fixed budget of GPU tile memory (Chrome
+on Android: at most 256 MB, less under memory pressure, and the same for a tablet's 2.3× the pixels of a phone); a
+composited layer that gets no tiles stays blank or flickers while the DOM is right. Every overlay registers with
+`ui/cover.js`: every Modal through `useModalFocus` (`cover` 'dim' by default; 'full' for a dialog that fills the screen
+with an opaque veil — S.W.E.E.P. and its codex, 选择模拟协议, 请选择模拟难度, 选择同盟方式), the theme screen ('full'),
+干员调配 and 统计数据 ('full', `useCover`) and 玩法说明 ('dim'). Under the topmost full overlay everything else under
+`.app-root` that it covers gets `data-covered` (visibility hidden, no transitions inside; layout and state are kept). While any overlay is
+open every endless CSS animation outside the overlays gets `data-held` (animation none — a paused animation keeps its
+GPU layer) and resumes at the time it was held when the last overlay closes; JS loops listen (`onCoverChange`: the 盟约
+scene holds and its cycle clock waits). The toasts, the connection banner, the trusted-plugin banner, the floating
+version vote and the tooltip layer are never covered (`COVER_KEEP`; a plugin's element can opt in with `data-cover-keep`). The always-on
+backdrops stay small: 规程's turning rays are the visible disc only and hold still on touch devices, the 盟约 scene keeps
+`will-change` only while it fades (`data-still`), `.app-bg` is not drawn under a screen that paints all of itself (the
+lobby, the settlement, a match on the opaque 3D field), and touch devices draw no backdrop blur. `overlay-cover.e2e`
+checks covered / held / restored and the layer budgets at 1280×854 × 2.5 with touch.
 
 The room footer's version and difficulty pills share their height, padding, font size and radius, including the
 short-screen text rules. The version's Tooltip wrapper carries the footer height so the child's percentage height

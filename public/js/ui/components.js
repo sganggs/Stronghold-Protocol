@@ -20,6 +20,7 @@ import { serverNow } from '../store.js';
 import { data, useData, localAsset } from '../data.js';
 import { uiUrl } from './assetUrls.js';
 import { bondPhased } from './gameLogic/bonds.js';
+import { useCover } from './cover.js';
 
 /**
  * h() for htm with its static-subtree cache switched off. htm keeps the vnode it built for a fully static subtree in
@@ -434,10 +435,13 @@ export function Countdown({ deadline, seconds, total, warnAt = 10, label = 'COUN
 const modalStack = []; // open modals, topmost last: only the topmost handles keyboard focus / Escape
 
 /**
- * Share keyboard/focus ownership between Modal and custom cards using the same stack.
- * @param {boolean} open @param {Function} onClose @param {{ current: any }} boxRef
+ * Share keyboard/focus ownership between Modal and custom cards using the same stack. The overlay also registers with
+ * ui/cover.js: `cover` 'dim' (default: a veil the screen shows through — the endless animations under it hold) or
+ * 'full' (it paints the whole screen — what it covers is not drawn), so the GPU tiles go to what is on top (§37.413).
+ * @param {boolean} open @param {Function} onClose @param {{ current: any }} boxRef @param {{ cover?: 'full'|'dim' }} [opts]
  */
-export function useModalFocus(open, onClose, boxRef) {
+export function useModalFocus(open, onClose, boxRef, { cover = 'dim' } = {}) {
+  useCover(open, cover, boxRef);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   useLayoutEffect(() => {
@@ -490,12 +494,13 @@ export function useModalFocus(open, onClose, boxRef) {
 /**
  * Modal dialog (declarative). Esc / backdrop click call onClose.
  * @param {{ open: boolean, title?: any, micro?: string, tone?: string, onClose?: Function, actions?: any,
- *   width?: string, closeOnBackdrop?: boolean, class?: string, veilClass?: string, children?: any }} props
- * `veilClass` styles the backdrop itself (e.g. a dialog that dims the field without blurring it).
+ *   width?: string, closeOnBackdrop?: boolean, class?: string, veilClass?: string, cover?: 'full'|'dim', children?: any }} props
+ * `veilClass` styles the backdrop itself (e.g. a dialog that dims the field without blurring it). `cover` 'full' for a
+ * dialog that fills the screen with an opaque veil (what it covers is not drawn, ui/cover.js), else 'dim'.
  */
-export function Modal({ open, title, micro, tone = 'mint', onClose, actions, width, closeOnBackdrop = true, class: cls, veilClass, children }) {
+export function Modal({ open, title, micro, tone = 'mint', onClose, actions, width, closeOnBackdrop = true, class: cls, veilClass, cover = 'dim', children }) {
   const boxRef = useRef(null);
-  useModalFocus(open, onClose, boxRef);
+  useModalFocus(open, onClose, boxRef, { cover });
   if (!open) return null;
   return html`<div class=${cx('modal', veilClass)} role="presentation"
       onMouseDown=${(e) => { if (closeOnBackdrop && e.target === e.currentTarget && onClose) onClose(); }}>

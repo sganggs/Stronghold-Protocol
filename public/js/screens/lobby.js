@@ -685,7 +685,7 @@ function ClassicProtocol({ roomMode, difficulty, onDifficulty, onClose, onCreate
   const info = mode || difficultyInfo(roomMode, difficulty);
   if (mode) difficulty = mode.difficulty;
   const label = action || (roomMode === 'solo' ? t('开始独立模拟') : t('创建同盟'));
-  return html`<${Modal} open=${true} onClose=${onClose} class="proto" veilClass="proto-veil">
+  return html`<${Modal} open=${true} onClose=${onClose} class="proto" veilClass="proto-veil" cover="full">
     <div class="proto__body" style=${`--d-color:${mode ? mode.color : DIFFICULTY_COLORS[difficulty]}`} data-difficulty=${difficulty} data-mode=${roomMode} data-season=${season}>
       <div class="proto__bg" aria-hidden="true"></div>
       <${ProtoFit} />
@@ -835,7 +835,7 @@ export function RegulationProtocol({ roomMode, difficulty, onDifficulty, onClose
   const sceneD = DIFFICULTIES.includes(glyph) ? glyph : 'FUNNY';
   const goArt = localAsset(OUTER, 'confirm_btn_bg');
   const off = sel?.info?.offBonds || [];
-  return html`<${Modal} open=${true} onClose=${onClose} class="proto proto--reg" veilClass="proto-veil">
+  return html`<${Modal} open=${true} onClose=${onClose} class="proto proto--reg" veilClass="proto-veil" cover="full">
     <div class="proto__body rp" style=${`--d-color:${color}`} data-difficulty=${glyph} data-mode=${roomMode} data-season=${season} data-look="official"
       data-script=${scriptOf(t('卫戍协议'))} data-testid="reg-picker">
       <div class="rp-bg" aria-hidden="true"><span class="rp-bg__mark">RHODES<br />ISLAND</span></div>
@@ -918,7 +918,7 @@ export function AllianceSelect({ onClose, onCreate, difficulty = 'FUNNY', code, 
   // welcome.maxSpectators from the lobby (null: an old server, the default MAX_SPECTATORS)
   const spectatorCap = spectatorSeatLimit(maxSpectators);
   const diffName = DIFFICULTY_NAMES[difficulty] ? t(DIFFICULTY_NAMES[difficulty]) : '';
-  return html`<${Modal} open=${true} onClose=${onClose} class="ally" veilClass="proto-veil">
+  return html`<${Modal} open=${true} onClose=${onClose} class="ally" veilClass="proto-veil" cover="full">
     <div class="ally__body">
       <div class="proto__bg ally__bg" aria-hidden="true"></div>
       <header class="proto-top">
@@ -1098,8 +1098,8 @@ export function LobbyScreen() {
     store.set((s) => ({ session: { ...s.session, entered: false } }));
   };
 
-  // the lobby wears the look of its version's season (规程: data-season="act3autochess", lobby.css); data-covered while the
-  // full-screen S.W.E.E.P. report is open: the lobby under it is not drawn (css/screens/sweep.css, its GPU tiles).
+  // the lobby wears the look of its version's season (规程: data-season="act3autochess", lobby.css). Under a full-screen
+  // dialog (S.W.E.E.P., the pickers, 选择同盟方式) it is not drawn, under any dialog its endless motion holds (ui/cover.js).
   // `official`: 规程 outside 设置「经典界面」 — the official entries, 请选择模拟难度, 物资调配处 and 协议数据库 (§37.397–§37.403)
   const season = seasonOf(version);
   const official = season === REGULATION && !classicUi;
@@ -1111,7 +1111,7 @@ export function LobbyScreen() {
   const regLadder = regOpen === 'fast' ? quick : levels;
   const regMode = regOpen === 'fast' ? quickMode : levelMode;
   return html`<div class="screen lobby-screen lobby-hub" data-season=${season} data-look=${official ? 'official' : undefined}
-      data-extras=${extras ? '1' : undefined} data-covered=${sweepOpen ? 'sweep' : undefined}>
+      data-extras=${extras ? '1' : undefined}>
     <${HubBackdrop} season=${season} />
     <header class="topbar">
       <div class="topbar__left">

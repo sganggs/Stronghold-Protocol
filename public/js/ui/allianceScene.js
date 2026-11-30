@@ -13,6 +13,7 @@ import { html } from './components.js';
 import { data, useData } from '../data.js';
 import { uiUrl } from './assetUrls.js';
 import { reducedMotion } from './device.js';
+import { coverState, onCoverChange } from './cover.js';
 import { t } from '../../../shared/i18n.js';
 
 const SPRITES = {
@@ -163,7 +164,8 @@ const CSS = `
 .spa-stage img{display:block;max-width:none;user-select:none;pointer-events:none}
 .spa-L{position:absolute;inset:0}
 .spa-a0{position:absolute;left:0;top:0;transform-origin:0 0}
-.spa-scene{position:absolute;inset:0;overflow:hidden;will-change:opacity}
+.spa-scene{position:absolute;inset:0;overflow:hidden}
+html:not(.sp-coarse) .spa-stage:not([data-still]) .spa-scene{will-change:opacity}
 .spa-night{position:absolute;left:-146px;top:-121px;width:1577px;height:708px;filter:url(#spaNightTone)}
 .spa-dusk{position:absolute;left:-384px;top:-210px;width:2048px;height:920px;filter:url(#spaDuskTone)}
 .spa-ridge{position:absolute;left:0;right:0;top:309px;height:359px;background-repeat:repeat-x;background-size:1556px 359px}
@@ -373,6 +375,11 @@ function cycleNow(now = performance.now()) {
 /**
  * Mount the lobby backdrop into `host` (its stage covers the host). Returns { destroy, setMotion }.
  * Motion off: the night, still. The loop sleeps through the still parts of the cycle and while the page is hidden.
+ * The stage is `data-still` whenever nothing fades — its two scenes then drop will-change, so they and the shade, scan
+ * and vignette above them merge into one GPU layer instead of six full-screen ones (§37.413). On a touch device they
+ * never take it: a fade there repaints the stage instead (the layers of one fade were four times the tiles of the still
+ * lobby, every 10 s). Under an overlay (ui/cover.js) the frame stays as it is and the cycle's clock waits, so it goes on
+ * where it was once the overlay closes.
  */
 export function mountAllianceBackdrop(host, { motion = true } = {}) {
   ensureShared();
@@ -390,20 +397,32 @@ export function mountAllianceBackdrop(host, { motion = true } = {}) {
   const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null;
   if (ro) ro.observe(host); else addEventListener('resize', fit);
   let raf = 0, timer = 0, dead = false, moving = motion;
+  let heldAt = coverState().overlay ? performance.now() : null; // under an overlay since
+  const still = (on) => { if (on) stage.setAttribute('data-still', ''); else stage.removeAttribute('data-still'); };
   const tick = () => {
     raf = 0; timer = 0;
     if (dead) return;
-    if (!moving) { lobbyFrame(E, 0.48); return; }
+    if (heldAt != null) { still(true); return; } // the frame stays; onCoverChange wakes it
+    if (!moving) { lobbyFrame(E, 0.48); still(true); return; }
     const lt = cycleNow();
     lobbyFrame(E, lt);
     if (document.hidden) return; // visibilitychange wakes it
     const idle = lobbyIdle(lt);
+    still(idle > 0.05);
     if (idle > 0.05) timer = setTimeout(() => { raf = requestAnimationFrame(tick); }, (idle - 0.03) * 1000);
     else raf = requestAnimationFrame(tick);
   };
   const wake = () => { if (dead) return; cancelAnimationFrame(raf); clearTimeout(timer); raf = requestAnimationFrame(tick); };
   document.addEventListener('visibilitychange', wake);
   wakers.add(wake);
+  const offCover = onCoverChange((s) => {
+    if (s.overlay && heldAt == null) heldAt = performance.now();
+    else if (!s.overlay && heldAt != null) {
+      if (cycleOrigin != null) cycleOrigin += performance.now() - heldAt; // the clock waited while the frame stood
+      heldAt = null;
+    }
+    wake();
+  });
   lobbyFrame(E, moving ? cycleNow() : 0.48);
   wake();
   return {
@@ -412,6 +431,7 @@ export function mountAllianceBackdrop(host, { motion = true } = {}) {
       dead = true; cancelAnimationFrame(raf); clearTimeout(timer);
       document.removeEventListener('visibilitychange', wake);
       wakers.delete(wake);
+      offCover();
       if (ro) ro.disconnect(); else removeEventListener('resize', fit);
       stage.remove();
     },

@@ -34,7 +34,7 @@ import { html, Icon, MicroLabel, Spinner, Button, Modal, confirmDialog } from '.
 import { useGameData, makeLookups, BandIcon, BondGlyph, Img } from '../ui/gameComponents.js';
 import { data, useData, localAsset } from '../data.js';
 import { fmtNum, diyRecordFor, cardStandIn } from '../ui/gameLogic.js';
-import { useDocClass } from '../ui/device.js';
+import { useCover } from '../ui/cover.js';
 import { uiUrl, chessAvatarUrl, chessPortraitUrl, itemIconUrl, medalIconUrl } from '../ui/assetUrls.js';
 import { identity } from '../net.js';
 import { TITLE_HEX_SECTORS, titleSectorClip } from '../ui/titleHexagon.js';
@@ -625,7 +625,7 @@ function StatsScreen({ tab }) {
   replayRef.current = replay;
   const inMatch = useStore((s) => selectRoute(s) === 'game');
   const nickname = useStore((s) => s.me.name);
-  useDocClass('sp-stats-open');
+  useCover(true, 'full', boxRef); // what the overlay covers is not drawn (ui/cover.js, §37.413)
 
   // a match starting (the host pressed 开始) takes the player to its briefing: the overlay must not sit on top of it
   useEffect(() => { if (inMatch) closeStats(); }, [inMatch]);
