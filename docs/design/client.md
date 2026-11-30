@@ -1450,6 +1450,14 @@ original-owner rewards. Chiave displays active refresh progress and rewards earn
 The sidebar and 本局信息 use the watched player's effects in both preparation scouting and combat spectating; a field
 with multiple members has no inferred owner's progress. Battle displays retain the values captured at preparation end.
 
+### Regulation custom squad confirmation
+
+The roster is arranged in compact portrait cards with the operator's profession, configured skill and module, and
+alliance marks. Each tier has its own selection count and remains visible with no configured candidates. Both tiers
+start at zero. The same confirmation button submits the selected slots, including an empty list. A human who has
+not confirmed when the countdown ends brings an empty list. Autoplay and bot seats keep their own selection
+policy. The initial count and tier layout are visible in [BV1qvWi6tEd4](https://www.bilibili.com/video/BV1qvWi6tEd4).
+
 ### Studio class size limits (§37.17)
 
 [ASSUMED] Cosmetic plugin folders may contain 512 MB; other classes retain 200 MB and all retain 5000 files.

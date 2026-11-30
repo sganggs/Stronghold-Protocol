@@ -72,9 +72,7 @@ export function checkDiyBring(slots, { roster, banned, limits, tierOf }) {
 }
 
 /**
- * [ASSUMED] What a seat that does not choose brings: the legal roster slots in the given order (data order when the
- * caller passes `diySlotIds`), up to each tier's cap. A roster of at most the cap per tier therefore brings every
- * legal slot — the same set the shop stocked before this step existed. An empty roster brings nothing.
+ * [ASSUMED] Picks for a player's autoplay: legal roster slots in the given order, up to each tier's cap.
  * @param {string[]} slotIds
  * @param {{ roster: Record<string, any>, banned: Iterable<string>, limits: Record<number, number>, tierOf: (id: string) => number|null }} ctx
  * @returns {string[]}
