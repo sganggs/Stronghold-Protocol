@@ -595,6 +595,13 @@ describe('hub lobby (real server, headless Chrome)', { skip: !ENABLED && 'set SP
         return a.scrollTop > 0 && Math.abs(sec.getBoundingClientRect().top - a.getBoundingClientRect().top) < 40;
       }, { timeout: 10000 }); // (a smooth scroll: slower on a loaded machine)
       assert.equal(await page.$('.pdb-jump__list'), null, 'the list closes');
+      // the smooth scroll at rest (the same scrollTop over a few frames) before ↑
+      await page.waitForFunction(() => new Promise((done) => {
+        const a = document.querySelector('.pdb-article'), y = a.scrollTop;
+        let n = 0;
+        const tick = () => (a.scrollTop !== y ? done(false) : ++n >= 6 ? done(true) : requestAnimationFrame(tick));
+        requestAnimationFrame(tick);
+      }), { timeout: 10000 });
       await press(page, '.pdb-up');
       await page.waitForFunction(() => document.querySelector('.pdb-article').scrollTop < 2, { timeout: 10000 }); // (smooth: may land a fraction off 0)
       // Esc closes, the focus back on the plate; reopened on the remembered page

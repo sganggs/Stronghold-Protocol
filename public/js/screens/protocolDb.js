@@ -395,6 +395,14 @@ export function ProtocolDatabase({ onClose }) {
   if (view === 'wiki') body = html`<${WikiArticle} tab=${wikiTab(tab)} family=${family} />`;
   else if (!entry) body = html`<${LogHome} />`;
   else body = html`<${LogEntry} key=${entry.id} entry=${entry} scroller=${scroller} />`;
+  // ↑: the same scroll as 快速前往's (smooth unless reduced motion) — an instant jump while that smooth scroll was still
+  // running was taken back by it on the next frame
+  const toTop = () => {
+    const box = scroller.current;
+    if (!box) return;
+    const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    box.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+  };
   const lockup = regulation ? localAsset(REGULATION_ART, 'common_title') : null;
   const sideArt = regulation ? localAsset(REGULATION_ART, 'bg_season_on') : null;
   const alphabetic = scriptOf(t('卫戍协议')) === 'alphabetic';
@@ -420,7 +428,7 @@ export function ProtocolDatabase({ onClose }) {
       <div class="pdb-main">
         <div class="pdb-article" id="pdb-article" ref=${scroller} role="tabpanel" tabindex="0"
           aria-labelledby=${view === 'wiki' ? `pdb-tab-${tab}` : `pdb-log-${item}`} data-testid="pdb-article">${body}</div>
-        ${view === 'log' && entry ? html`<button type="button" class="pdb-up" onClick=${() => { if (scroller.current) scroller.current.scrollTo({ top: 0 }); }}
+        ${view === 'log' && entry ? html`<button type="button" class="pdb-up" onClick=${toTop}
           aria-label=${t('回到顶部')} title=${t('回到顶部')}><${UpArrow} /></button>` : null}
       </div>
     </div>

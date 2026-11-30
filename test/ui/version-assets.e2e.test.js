@@ -46,6 +46,18 @@ async function close(c, selector) {
   await c.page.waitForSelector(selector, { hidden: true, timeout: 10000 });
 }
 
+/** Esc until `selector` is gone (a picker over an overlay takes one Esc each), at most `n` presses. */
+async function closeAll(c, selector, n = 3) {
+  for (let i = 0; i < n; i++) {
+    await c.page.keyboard.press('Escape');
+    try { await c.page.waitForSelector(selector, { hidden: true, timeout: 3000 }); return; } catch { /* another layer */ }
+  }
+  await c.page.waitForSelector(selector, { hidden: true, timeout: 10000 });
+}
+
+// the card view's way into 自选编队 6阶: 盟约's 甄选干员 card, 规程's ＋ card at the tier's end (round 93, §37.405)
+const DIY6 = '.lo-op--diy[data-diy-tier="6"], .lo-op--diyadd[data-diy-tier="6"]';
+
 for (const version of VERSIONS.filter((v) => v.dir)) test(`${version.label}: lobby pictures, real match and settlement`, {
   skip: !enabled, timeout: 9 * 60 * 1000,
 }, async (t) => {
@@ -78,11 +90,11 @@ for (const version of VERSIONS.filter((v) => v.dir)) test(`${version.label}: lob
     await images(c, '.lo img');
     await shot(c, `${name}-ownership`);
     await c.click('.lo-back');
-    await c.page.$eval('.lo-op--diy[data-diy-tier="6"]', (e) => e.scrollIntoView({ block: 'center', inline: 'center' }));
-    await c.click('.lo-op--diy[data-diy-tier="6"]');
+    await c.page.$eval(DIY6, (e) => e.scrollIntoView({ block: 'center', inline: 'center' }));
+    await c.click(DIY6);
     await images(c, '.lo img');
     await shot(c, `${name}-diy`);
-    await close(c, '.lo');
+    await closeAll(c, '.lo');
     await c.createCoop();
     await c.click('[data-testid="seat-card-pick"]');
     await images(c, '.cardpick img');
