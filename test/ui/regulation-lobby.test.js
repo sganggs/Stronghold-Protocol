@@ -2,8 +2,8 @@
 // 2026-11-30) and 设置「经典界面」: 请选择模拟难度 (screens/lobby.js RegulationProtocol: the rows 规程等级 20 → 1 / 终极 →
 // 标准 with the chosen one's banner and 「当前选择」, the rows above it grey, a radio group; the bottom bar with this
 // remake's facts; the start plate's labels; the room's read-only and 确认 uses), the bottom-right 个人模拟 | 联合模拟
-// switch and its slabs (RegulationEntries), 搜寻队友's AI teammates (fillAiSeats) — each only in 规程 and outside
-// 经典界面. Hook-free views drawn as vnode trees with 规程's config
+// switch and its slabs (RegulationEntries), 搜寻队友's AI teammates (fillAiSeats), the 物资调配处 plate and the 规程
+// banner of 成就统计 — each only in 规程 and outside 经典界面. Hook-free views drawn as vnode trees with 规程's config
 // loaded (the browser side: test/ui/lobby-hub.e2e.test.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -39,6 +39,7 @@ const byTestId = (tree, id) => find(tree, (v) => v.props?.['data-testid'] === id
 const textOf = (v) => (v == null || typeof v === 'boolean' ? '' : typeof v !== 'object' ? String(v) : Array.isArray(v) ? v.map(textOf).join('') : textOf(v.props?.children));
 const LOBBY = readFileSync(path.join(ROOT, 'public/js/screens/lobby.js'), 'utf8');
 const ROOM = readFileSync(path.join(ROOT, 'public/js/screens/room.js'), 'utf8');
+const STATS = readFileSync(path.join(ROOT, 'public/js/screens/stats.js'), 'utf8');
 const SETTINGS = readFileSync(path.join(ROOT, 'public/js/ui/settings.js'), 'utf8');
 const CSS = readFileSync(path.join(ROOT, 'public/css/screens/lobby.css'), 'utf8');
 
@@ -207,6 +208,7 @@ test('the lobby wires the official entries: 极速模拟 its one row, 独立模�
   assert.match(LOBBY, /onCreate=\$\{\(\) => \(regSolo \? create\('solo', \{ modeId: regMode \}\) : create\('coop', \{ fill: true \}\)\)\}/);
   assert.match(LOBBY, /onMode=\$\{regOpen === 'solo' \? pickMode : \(\) => \{\}\}/, 'only 独立模拟 remembers its 规程等级; 极速模拟 never overwrites it');
   assert.match(LOBBY, /\.then\(\(\) => \(mode !== 'solo' && o\.fill \? fillAiSeats\(\(type, fields\) => net\.request\(type, fields\)\) : 0\)\)/);
+  assert.match(LOBBY, /label=\$\{official \? t\('物资调配处'\) : t\('干员调配'\)\}/, '物资调配处 in 规程\'s official look, 干员调配 elsewhere');
 });
 
 test('fillAiSeats: room.addBot until the server answers ROOM_FULL (at most the seats beside the host); other refusals reach the caller', async () => {
@@ -240,6 +242,16 @@ test('设置「经典界面」: an appearance switch after 主题动画, off by 
   assert.match(body, /label=\$\{t\('经典界面'\)\} micro="CLASSIC UI" value=\$\{s\.classicUi\} testId="classic-ui"/);
   assert.match(body, /onChange=\$\{\(v\) => \{ updateSettings\(\{ classicUi: v \}\); savePref\('loadout\.view', null\); \}\}/);
   assert.match(body, /t\('改回重制版早期的界面：规程大厅右下角的独立模拟 \/ 同盟模拟入口、编号格的选择模拟协议，干员调配默认显示列表。关闭时按官方界面还原。'\)/);
+});
+
+test('成就统计 in 规程: the official banner (key art, the 【规程】 lockup or its name); 盟约 keeps ALLIANCE 卫戍协议：盟约', () => {
+  const dlg = STATS.slice(STATS.indexOf('export function AchievementDialog'));
+  assert.match(dlg, /const reg = season === REGULATION_SEASON;/);
+  assert.match(dlg, /const regArt = reg \? localAsset\(REGULATION_ART, 'bg_season_on'\) : null;/);
+  assert.match(dlg, /const regTitle = reg \? localAsset\(REGULATION_ART, 'common_title'\) : null;/);
+  assert.match(dlg, /\$\{regTitle \? html`<img src=\$\{regTitle\} alt=\$\{t\('卫戍协议·规程'\)\} \/>` : t\('卫戍协议·规程'\)\}/);
+  assert.match(dlg, /<span class="achv__en" aria-hidden="true">ALLIANCE<\/span>/, 'the 盟约 banner stays');
+  assert.doesNotMatch(dlg, /classicUi/, 'in both looks');
 });
 
 test('lobby.css: the official screens\' text follows 文字大小 (var(--t)) or a px cap that grows a step; no !important', () => {

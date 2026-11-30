@@ -36,9 +36,9 @@
 // official screens — the 个人模拟 | 联合模拟 switch above 极速模拟 + 独立模拟 / 同盟模拟 + 搜寻队友 at the bottom right
 // (RegulationEntries), the official 请选择模拟难度 for 极速模拟, 独立模拟 and 搜寻队友 and in a 规程 room
 // (RegulationProtocol: the hologram battlefield, the free-scrolling list of 规程等级 20 → 1 or 终极 → 标准, the bottom
-// bar). 搜寻队友 finds no strangers here (no player search): 开始搜寻 creates the co-op room and
+// bar), and the 干员调配 plate named 物资调配处. 搜寻队友 finds no strangers here (no player search): 开始搜寻 creates the co-op room and
 // fills its empty seats with AI teammates (fillAiSeats) [ASSUMED: an owner decision to confirm]. With 经典界面 on, the
-// 规程 lobby keeps the earlier screens described above (the two cards, 选择模拟协议 with its numbered cells).
+// 规程 lobby keeps the earlier screens described above (the two cards, 选择模拟协议 with its numbered cells, 干员调配).
 // Texts go through t() (docs/I18N.md); the module-level tables hold msgids (N_) translated where they are shown, the
 // config.json mode texts come localized from data.js.
 
@@ -1113,7 +1113,7 @@ export function LobbyScreen() {
 
   // the lobby wears the look of its version's season (规程: data-season="act3autochess", lobby.css); data-covered while the
   // full-screen S.W.E.E.P. report is open: the lobby under it is not drawn (css/screens/sweep.css, its GPU tiles).
-  // `official`: 规程 outside 设置「经典界面」 — the official entries and 请选择模拟难度 (§37.397, §37.398)
+  // `official`: 规程 outside 设置「经典界面」 — the official entries, 请选择模拟难度 and 物资调配处 (§37.397–§37.399)
   const season = seasonOf(version);
   const official = season === REGULATION && !classicUi;
   // the official picker belongs to 规程's official look: another version (or 经典界面) closes it
@@ -1152,7 +1152,7 @@ export function LobbyScreen() {
       </aside>
       <aside class="hub-right">
         <${SweepPlate} onClick=${() => setSweepOpen(true)} />
-        <${LoadoutButton} from="lobby" size="lg" class="hub-plate hub-plate--loadout lobby-loadout" label=${t('干员调配')} />
+        <${LoadoutButton} from="lobby" size="lg" class="hub-plate hub-plate--loadout lobby-loadout" label=${official ? t('物资调配处') : t('干员调配')} />
         <${AchievementPlate} onOpen=${() => setAchOpen(true)} />
       </aside>
       ${official ? html`<${RegulationEntries} sim=${sim} onSim=${pickSim} onOpen=${openReg} />` : html`<section class="hub-entries" aria-label=${t('模拟方式')}>

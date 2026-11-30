@@ -26,13 +26,13 @@
 // plate's label under its glyph, the two cards' tops apart — and in the review of that, the same shapes with one card's
 // name and one plate's label made longer in the page, the cards' tops and bottoms; a Japanese line starting with a small
 // kana or ー; every one of the 21 tips, stepped through with the pager).
-// 规程 (§37.397, §37.398): the 个人模拟 | 联合模拟 switch (联合模拟 at first, remembered across a reload) above 极速模拟 +
-// 独立模拟 / 同盟模拟 + 搜寻队友; 独立模拟's 请选择模拟难度 lists
+// 规程 (§37.397–§37.399): the 个人模拟 | 联合模拟 switch (联合模拟 at first, remembered across a reload) above 极速模拟 +
+// 独立模拟 / 同盟模拟 + 搜寻队友, the plate named 物资调配处, the 规程 banner of 成就统计; 独立模拟's 请选择模拟难度 lists
 // 规程等级 20 → 1 with the remembered one chosen, focused and in the middle of the list (↑ / Home choose and remember,
 // Esc returns the focus to the slab), 极速模拟 its one row, 搜寻队友 终极 → 标准 whose 开始搜寻 creates the room and fills
 // the other three seats with AI teammates, and the room's pill opens the same picker with 确认; on the phones 844×390 and
 // 667×375 the hub, both pickers and the start plate stay in view. With 设置「经典界面」 on, the 规程 lobby keeps the
-// classic cards and 选择模拟协议 with its numbered cells, until the switch in 设置 → 外观 is turned off.
+// classic cards, 选择模拟协议 with its numbered cells and 干员调配, until the switch in 设置 → 外观 is turned off.
 // The other doctors' read-only view: test/ui/room-settings.e2e.test.js.
 // Every page must finish with zero console errors / page errors / failed requests. Screenshots: test/e2e/out/lobby-hub-*.png
 
@@ -306,6 +306,7 @@ describe('hub lobby (real server, headless Chrome)', { skip: !ENABLED && 'set SP
       await page.waitForSelector('.modal__box.achv [data-testid="achievement-dialog"]', { visible: true });
       await settle(page);
       assert.equal(await page.evaluate(() => !!document.activeElement?.closest('.modal__box.achv')), true, 'the focus is in the window');
+      assert.equal(await page.$('.modal__box.achv.achv--reg'), null, '盟约 keeps ALLIANCE 卫戍协议：盟约 (规程\'s banner: §37.399)');
       await page.screenshot({ path: path.join(OUT, 'lobby-hub-achievements.png') });
       await escape(page);
       await page.waitForSelector('.modal', { hidden: true });
@@ -348,7 +349,7 @@ describe('hub lobby (real server, headless Chrome)', { skip: !ENABLED && 'set SP
       centred: !!r && Math.abs((r.top + r.bottom) / 2 - (list.top + list.bottom) / 2) < 6 };
   });
 
-  test('desktop 规程: the 个人模拟 | 联合模拟 switch (remembered) → 请选择模拟难度 (规程等级 20 → 1, ↑ / Home, Esc), 极速模拟\'s one row, 搜寻队友 → 开始搜寻: a room filled with AI teammates, its pill → 确认', async () => {
+  test('desktop 规程: the 个人模拟 | 联合模拟 switch (remembered) → 请选择模拟难度 (规程等级 20 → 1, ↑ / Home, Esc), 极速模拟\'s one row, 搜寻队友 → 开始搜寻: a room filled with AI teammates, its pill → 确认; 物资调配处; the 规程 成就统计', async () => {
     const { ctx, page, problems } = await open({ version: REG });
     try {
       await regReady(page);
@@ -359,9 +360,16 @@ describe('hub lobby (real server, headless Chrome)', { skip: !ENABLED && 'set SP
         classic: document.querySelectorAll('.hub-entry').length,
         plate: document.querySelector('.lobby-loadout .btn__label')?.textContent.trim(),
       }));
-      assert.deepEqual(st, { sim: 'coop', slabs: ['ally', 'search'], classic: 0, plate: '干员调配' }, '联合模拟 at first, as the recording opens');
+      assert.deepEqual(st, { sim: 'coop', slabs: ['ally', 'search'], classic: 0, plate: '物资调配处' }, '联合模拟 at first, as the recording opens');
       assert.deepEqual((await regFit(page)).out, [], 'the hub fits 1920×1080');
       await page.screenshot({ path: path.join(OUT, 'lobby-hub-reg.png') });
+
+      // the 规程 成就统计: the official banner
+      await press(page, '.hub-ach');
+      await page.waitForSelector('.modal__box.achv.achv--reg [data-testid="achievement-banner"][data-season="act3autochess"]', { visible: true });
+      assert.equal(await page.$('.modal__box.achv .achv__en'), null, 'no ALLIANCE in 规程');
+      await escape(page);
+      await page.waitForSelector('.modal', { hidden: true });
 
       // 个人模拟: 极速模拟 + 独立模拟, remembered across a reload
       await press(page, '.reg-switch__opt[data-sim="solo"]');
@@ -476,7 +484,7 @@ describe('hub lobby (real server, headless Chrome)', { skip: !ENABLED && 'set SP
     });
   }
 
-  test('设置「经典界面」 on 规程: the classic 独立模拟 / 同盟模拟 cards, 选择模拟协议 with its numbered cells; switching it off in 设置 → 外观 brings the official look back', async () => {
+  test('设置「经典界面」 on 规程: the classic 独立模拟 / 同盟模拟 cards, 选择模拟协议 with its numbered cells, 干员调配; switching it off in 设置 → 外观 brings the official look back', async () => {
     const { ctx, page, problems } = await open({ version: REG, settings: { classicUi: true } });
     try {
       await regReady(page);
@@ -502,6 +510,7 @@ describe('hub lobby (real server, headless Chrome)', { skip: !ENABLED && 'set SP
       assert.equal(await page.evaluate(() => localStorage.getItem('sp.pref.loadout.view')), 'null');
       await escape(page);
       await page.waitForSelector('.hub-entries--reg .reg-switch', { visible: true });
+      assert.equal(await page.$eval('.lobby-loadout .btn__label', (el) => el.textContent.trim()), '物资调配处');
       assert.deepEqual(problems, []);
     } finally { await ctx.close(); }
   });
