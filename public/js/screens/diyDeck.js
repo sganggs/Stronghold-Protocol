@@ -17,7 +17,13 @@
 // box picks it; the deck's order (the tier's saved picks first, then the classic list's); a touched card not chosen shows
 // its default skill and module read-only; the prototype corner's colour; the 职业 filter as a popover of the roster's
 // chips; the back plate and Esc dropping the draft.
-// Styles: css/screens/loadout.css (diy-ov*, diy-dk*, diy-dc*).
+// The 物资调配处 too (the recording 0:50–1:25): in the same look each saved pick stands in the deck as its own card — the
+// 物资调配处 card (screens/loadout.js DeckCard) with the official orange frame and operator_diy corner, at the end of its tier
+// (按等阶) or in each of its bonds' groups (按盟约) — `diyDeckPicks`; a tier's open slots keep one official + card that opens
+// the tier's picker (`DiyAddCard`); a pick's card opens the white panel for it (`DiyPickDetail`) with 「自选调整」 at its
+// foot (detail_diy_bg / detail_diy_button), which opens the tier's picker on that pick. There a skill, a module or 潜能 /
+// 练度 is written at once, as every card of the 物资调配处 writes the loadout; prototypes stay locked.
+// Styles: css/screens/loadout.css (diy-ov*, diy-dk*, diy-dc*, lo-op--diypick, lo-op--diyadd, lo-ddfoot, lo-diyadj).
 
 import { useEffect, useLayoutEffect, useRef, useState } from '../../vendor/hooks.module.js';
 import { html, Icon, TierChip } from '../ui/components.js';
@@ -188,12 +194,13 @@ export function DiyOverview(props) {
  * and its popover, the panel's tab and 初始 / 精锐) lives here; DiyDeckPickerView draws it. Esc closes the popover, else the
  * picker (its draft dropped) — the overlay's own Esc skips while it is open (screens/loadout.js), a dialog over it takes
  * Esc first. A layout effect, as the classic picker's: the listener comes with the picker's own commit.
+ * `touch`: the operator the panel opens on (the 物资调配处's 「自选调整」), else NO INFO.
  * @param {{ m: any, tier: number, picks: Record<string, any>, kitted: string[]|null, ops?: Record<string, any>,
- *   onOps?: Function|null, onSet: (slotId: string, pick: any) => void, onClose: () => void }} props
+ *   onOps?: Function|null, onSet: (slotId: string, pick: any) => void, onClose: () => void, touch?: string|null }} props
  */
 export function DiyDeckPicker(props) {
   const [draft, setDraft] = useState(() => cleanPicks(props.picks));
-  const [touched, setTouched] = useState(null);
+  const [touched, setTouched] = useState(props.touch ?? null);
   const [prof, setProf] = useState(null);
   const [menu, setMenu] = useState(false);
   const [tab, setTab] = useState('skill');
@@ -204,6 +211,12 @@ export function DiyDeckPicker(props) {
   const dragScroll = useDragScroll();
   useCardSize(deckRef);
   useEffect(() => { if (bodyRef.current) bodyRef.current.scrollTop = 0; }, [touched, tab]);
+  // opened on a pick (the 物资调配处's 「自选调整」): its card comes into view
+  useLayoutEffect(() => {
+    const id = props.touch;
+    const el = id ? [...(deckRef.current?.querySelectorAll('.diy-dc[data-char]') || [])].find((x) => x.dataset.char === id) : null;
+    el?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
+  }, []);
   const ui = useRef({});
   ui.current = { menu, setMenu, onClose: props.onClose };
   useLayoutEffect(() => {
@@ -266,12 +279,7 @@ export function DiyDeckPickerView({ m, tier, picks, kitted, ops = {}, onOps = nu
   const golden = curPick && curSlot ? slotRecord(curSlot, curPick, D, { elite: true, potential }) : null;
   const kit = cardKit(ch, curPick);
   const editable = !!cur?.slotId && !!ch && !ch.proto;
-  // the 默认 badge is suppressed: on a slot record `isDefault` marks the CURRENT pick (the classic picker's rule)
-  const skillOptions = !ch || !base ? []
-    : (ch.proto ? ch.skills.filter((s) => s.index === kit.skill) : chessOptions(base, golden).skillOptions).map((s) => ({ ...s, isDefault: false }));
-  const moduleOptions = !ch ? []
-    : ch.proto ? [{ id: kit.module ?? MODULE_NONE, rec: ch.modules.find((x) => x.uniEquipId === kit.module)?.rec ?? null }]
-      : [{ id: MODULE_NONE, rec: null }, ...ch.modules.map((x) => ({ id: x.uniEquipId, rec: x.rec }))];
+  const { skillOptions, moduleOptions } = pickOptionsOf(ch, base, golden, kit);
   const elite = level === 'elite' && !!golden;
   const entries = base ? { [base.baseId || base.chessId]: { skill: kit.skill, module: kit.module || 'none' } } : {};
   const pv = base ? statsPreview(base, golden, entries, elite ? 'elite' : 'normal', (id) => (id === golden?.chessId ? golden : base), ch?.proto ? null : ops) : null;
@@ -325,4 +333,98 @@ export function DiyDeckPickerView({ m, tier, picks, kitted, ops = {}, onOps = nu
       </footer>
     </div>
   </section>`;
+}
+
+// ---- the 物资调配处: a saved pick as its own card, a tier's open slots, the pick's panel ------------------------------------
+
+/** The choices a pick's panel and card offer: a prototype's locked skill / module only; else every skill, 不装备 + the DIY modules. */
+function pickOptionsOf(ch, base, golden, kit) {
+  if (!ch || !base) return { skillOptions: [], moduleOptions: [] };
+  // the 默认 badge is suppressed: on a slot record `isDefault` marks the CURRENT pick (the classic picker's rule)
+  const skillOptions = (ch.proto ? ch.skills.filter((s) => s.index === kit.skill) : chessOptions(base, golden).skillOptions).map((s) => ({ ...s, isDefault: false }));
+  const moduleOptions = ch.proto ? [{ id: kit.module ?? MODULE_NONE, rec: ch.modules.find((x) => x.uniEquipId === kit.module)?.rec ?? null }]
+    : [{ id: MODULE_NONE, rec: null }, ...ch.modules.map((x) => ({ id: x.uniEquipId, rec: x.rec }))];
+  return { skillOptions, moduleOptions };
+}
+
+/**
+ * The saved picks as the 物资调配处's cards, in slot order: each with its slot and tier, the composed normal / elite records
+ * (ui/diyModel.js slotRecord: what screens/loadout.js DeckCard draws), its bonds (the operator's, as the card shows them),
+ * the options (pickOptionsOf) and the skill / module it fights with (cardKit). `picks` is the legal roster (what the server
+ * keeps: sanitizeDiyPicks), so a pick the data or the kit list no longer allows is left to the 自选编队 tab's warning.
+ * @param {Record<string, any>} picks @param {any} D `{ chess, backups }`
+ */
+export function diyDeckPicks(picks, D) {
+  const out = [];
+  for (const tier of [5, 6]) {
+    for (const s of tierSlotList(tier, D)) {
+      const pick = picks?.[s.slotId];
+      if (!pick) continue;
+      const ch = rowChoices(pick.charId, s.slotId, D);
+      const chess = slotRecord(s.slotId, pick, D);
+      const golden = slotRecord(s.slotId, pick, D, { elite: true });
+      if (!ch || !chess) continue;
+      const kit = cardKit(ch, pick);
+      out.push({ slotId: s.slotId, tier, pick, charId: pick.charId, chess, golden, bonds: chess.bonds || [], proto: !!ch.proto,
+        opt: pickOptionsOf(ch, chess, golden, kit), choice: kit });
+    }
+  }
+  return out;
+}
+
+/**
+ * A tier's open 自选 slots in the 物资调配处 deck: ONE official + card (pop_diy_item_add: the ✕ box, NO INFO, the 自选 mark)
+ * with how many slots are open; it opens the tier's picker (`onOpen(tier)`).
+ * @param {{ tier: number, open: number, onOpen: (tier: number) => void }} props
+ */
+export function DiyAddCard({ tier, open, onOpen }) {
+  const label = t('{tier}阶 还有 {n} 个自选名额', { tier, n: open });
+  return html`<button type="button" class=${cx('lo-op', 'lo-op--diyadd', `lo-op--t${tier}`)} data-diy-tier=${tier} data-testid="loadout-diy-add"
+      onClick=${() => onOpen(tier)} aria-label=${label} title=${label}>
+    <${Img} src=${localAsset('ui/outer', 'pop_diy_item_add')} class="lo-diyadd__art" fallback=${html`<span class="diy-ov__addcss">
+      <span class="diy-dc__box"><i class="diy-dc__x"></i></span><span class="diy-ov__plus"><${Icon} name="plus" /></span></span>`} />
+    <span class="lo-diyadd__n"><${Icon} name="user" /><b class="num">${open}</b></span>
+  </button>`;
+}
+
+/**
+ * The white panel of a saved pick, opened from its card in the 物资调配处 (the recording 1:13–1:25): the operator's details
+ * as for any card, its skill and module written at once (`onSet`, the tab's setter: ui/diyModel.js setPick → room.diy;
+ * a prototype's stay locked), its 潜能 / 练度, and at the foot the official 「自选调整」 (detail_diy_bg behind the
+ * detail_diy_button plate) — `onAdjust(slotId)` opens the tier's picker on this pick.
+ * @param {{ m: any, slotId: string, pick: any, ops?: Record<string, any>, onOps?: Function|null,
+ *   onSet: (slotId: string, pick: any) => void, onAdjust: (slotId: string) => void, onClose: () => void,
+ *   level?: 'normal'|'elite', onLevel: (level: 'normal'|'elite') => void }} props
+ */
+export function DiyPickDetail({ m, slotId, pick, ops = {}, onOps = null, onSet, onAdjust, onClose, level = 'elite', onLevel }) {
+  const [tab, setTab] = useState('skill');
+  const bodyRef = useRef(null);
+  useEffect(() => { if (bodyRef.current) bodyRef.current.scrollTop = 0; }, [slotId, tab]);
+  const D = diyData();
+  const ch = pick ? rowChoices(pick.charId, slotId, D) : null;
+  const proto = !!ch?.proto;
+  const potential = pick && !proto ? opsOf(ops, pick.charId).potential : null;
+  const base = pick ? slotRecord(slotId, pick, D, { potential }) : null;
+  const golden = pick ? slotRecord(slotId, pick, D, { elite: true, potential }) : null;
+  if (!ch || !base) return null;
+  const kit = cardKit(ch, pick);
+  const { skillOptions, moduleOptions } = pickOptionsOf(ch, base, golden, kit);
+  const elite = level === 'elite' && !!golden;
+  const entries = { [base.baseId || base.chessId]: { skill: kit.skill, module: kit.module || 'none' } };
+  const pv = statsPreview(base, golden, entries, elite ? 'elite' : 'normal', (id) => (id === golden?.chessId ? golden : base), proto ? null : ops);
+  const edit = (patch) => { if (!proto) onSet(slotId, { ...pick, ...patch }); };
+  return DeckPanelView({ m, chess: base, golden, pv, level: elite ? 'elite' : 'normal', onLevel, tab, onTab: setTab, bodyRef, onClose, class: 'lo-ddetail--diy',
+    skillOptions, skill: kit.skill, onSkill: (i) => edit({ skillIndex: i }),
+    moduleOptions, module: kit.module ?? MODULE_NONE, onModule: (id) => edit({ uniEquipId: id === MODULE_NONE ? null : id }),
+    potential, locked: proto, voice: pick.charId, skinChar: pick.charId,
+    cultivation: proto ? html`<p class="lo-locknote"><${Icon} name="info" />${t('原型干员没有潜能与练度')}</p>`
+      : onOps ? html`<${CultivationSection} charId=${pick.charId} ops=${ops} onSet=${onOps} />` : null,
+    notes: proto && tab !== 'garrison' ? html`<p class="lo-locknote"><${Icon} name="info" />${t('原型干员的技能与补位时一致，不可更改')}</p>` : null,
+    foot: html`<div class="lo-ddfoot">
+      <${Img} src=${localAsset('ui/outer', 'detail_diy_bg')} class="lo-ddfoot__bg" fallback=${html`<i class="lo-ddfoot__bg lo-ddfoot__bg--css"></i>`} />
+      <button type="button" class="lo-diyadj" data-testid="loadout-diy-adjust" onClick=${() => onAdjust(slotId)}>
+        <${Img} src=${localAsset('ui/outer', 'detail_diy_button')} class="lo-diyadj__plate" fallback=${html`<i class="lo-diyadj__plate lo-diyadj__plate--css"></i>`} />
+        <span class="lo-diyadj__l">${t('自选调整')}</span>
+      </button>
+    </div>` });
 }

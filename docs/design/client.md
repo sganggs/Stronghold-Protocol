@@ -711,7 +711,8 @@ DeckConfirm; PR #811, §35.18; restored after the official 物资调配处 and m
 the list under 经典界面 (changing that setting clears the stored choice). The layout follows the owner's recording of
 规程 (2026-11-30): the deck scrolls sideways in two rows, grouped by the official toggle at the top right — 按等阶 (a group
 per tier behind the official `shopLevelSprite/shop_level_tag_N`, its CSS marker without the art; the 甄选干员 cards of the
-自选编队 slots close tiers 5 and 6 and open that tab — in 规程 outside 经典界面 that tier's official picker, §37.405) or 按盟约 (a group per bond, core first in `identifier` order as the
+自选编队 slots close tiers 5 and 6 and open that tab — in 规程 outside 经典界面 each saved pick is its own card in the official
+自选 frame and a tier's open slots one + card that opens the tier's official picker, §37.405) or 按盟约 (a group per bond, core first in `identifier` order as the
 S.W.E.E.P. 盟约报告, behind a panel with the bond's emblem; an operator stands in the group of each of its bonds); the
 choice is `sp.pref.loadout.group`. An index stands at the right from top to bottom: 收起 folds it to a tab
 (`sp.pref.loadout.indexFolded`), ALL clears the filter of the deck's order, an entry shows only its tier or bond (the

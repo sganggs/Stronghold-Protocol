@@ -284,16 +284,16 @@ function PanelTabs({ tab = null, onTab = null }) {
  * 生效」 and the modules. Its callers hold the tab and the body's scroll (`tab` / `onTab` / `bodyRef`) and pass the choices:
  * screens/loadout.js DeckDetail (a roster chess, the stored loadout) and screens/diyDeck.js (a 自选 pick, the picker's
  * draft; `locked` draws its skill and module read-only). `onReset` adds 恢复默认 at the top right (the official panel has
- * none: the 物资调配处 keeps it [ASSUMED]); `notes` closes the body.
+ * none: the 物资调配处 keeps it [ASSUMED]); `notes` closes the body; `foot` stays under it (a 自选 pick's 「自选调整」).
  * @param {{ m: any, chess: any, golden: any, pv: any, skillOptions: any[], skill: number|null, onSkill: (i: number) => void,
  *   moduleOptions: any[], module: string|null, onModule: (id: string) => void, potential?: number|null, level: 'normal'|'elite',
  *   onLevel: (level: 'normal'|'elite') => void, tab: string, onTab: (tab: string) => void, bodyRef?: any, onClose: () => void,
  *   closeLabel?: string, closeTitle?: string, closeTestId?: string, changed?: boolean, onReset?: (() => void)|null,
- *   cultivation?: any, voice?: string|null, skinChar?: string|null, locked?: boolean, notes?: any, class?: string }} props
+ *   cultivation?: any, voice?: string|null, skinChar?: string|null, locked?: boolean, notes?: any, foot?: any, class?: string }} props
  */
 export function DeckPanelView({ m, chess, golden, pv, skillOptions, skill, onSkill, moduleOptions, module, onModule, potential = null,
   level, onLevel, tab, onTab, bodyRef = null, onClose, closeLabel = t('收起'), closeTitle = t('收起 (Esc)'), closeTestId = 'loadout-drawer-close',
-  changed = false, onReset = null, cultivation = null, voice = null, skinChar = null, locked = false, notes = null, class: cls }) {
+  changed = false, onReset = null, cultivation = null, voice = null, skinChar = null, locked = false, notes = null, foot = null, class: cls }) {
   if (!chess) return null;
   const elite = level === 'elite' && !!golden;
   const bonds = (chess.bonds || []).map((b) => data.lookup('bonds', b)).filter(Boolean);
@@ -349,6 +349,7 @@ export function DeckPanelView({ m, chess, golden, pv, skillOptions, skill, onSki
       </div>`}
       ${notes}
     </div>
+    ${foot}
   </aside>`;
 }
 

@@ -2352,7 +2352,7 @@
   "霜原": "Frostline",
   "烬野": "Emberfield",
   "静默": "Silent",
-  "5阶、6阶末尾的卡片即自选编队：持有的 6★ 干员或原型干员，只进入你自己的商店。": "The cards closing tiers 5 and 6 are the Custom Squad: 6★ Operators you own or prototype Operators, only in your own shop.",
+  "5阶、6阶末尾是自选编队：持有的 6★ 干员或原型干员，只进入你自己的商店。规程里每名已选干员各一张卡（点开后有「自选调整」），还有空名额时另有一张「＋」卡。": "The Custom Squad closes tiers 5 and 6: 6★ Operators you own or prototype Operators, only in your own shop. In Regulation each chosen Operator has its own card (its panel offers Custom Adjust), plus one + card while slots are open.",
   "{tier}阶 自选名额：持有的 6★ 干员或原型干员": "Tier {tier} Custom Squad slots: 6★ Operators you own or prototype Operators",
   "{tier}阶 还有 {n} 个自选名额": "Tier {tier}: {n} Custom Squad {n|slot|slots} open",
   "「筛选」按阶级、职业、盟约、名字查找，或切换回列表视图；「更多」里导出 / 导入调配、全部恢复默认。": "“Filter” finds Operators by tier, class, alliance or name, or switches back to the list view; “More” exports / imports the loadout or resets all to default.",
@@ -2651,5 +2651,6 @@
   "勾选干员后可调整技能与模组": "Select the Operator to change its skill and module",
   "可选择{n}名干员加入作战编队": "Choose up to {n} Operators for your squad",
   "清空选择": "Clear Selection",
-  "轻触右侧干员以查看详情": "Tap an Operator on the right to view details"
+  "轻触右侧干员以查看详情": "Tap an Operator on the right to view details",
+  "自选调整": "Custom Adjust"
 }

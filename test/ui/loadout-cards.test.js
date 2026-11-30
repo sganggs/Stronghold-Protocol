@@ -24,6 +24,7 @@ const { DeckCard, TierMark, BondMark, DeckIndex, GroupToggle, DeckChips, DeckCon
 const { data } = await import('../../public/js/data.js');
 const { OperatorImage, Img, PromotionIcon } = await import('../../public/js/ui/gameComponents.js');
 const { OpCard } = await import('../../public/js/screens/settle.js');
+const { diyDeckPicks, DiyAddCard } = await import('../../public/js/screens/diyDeck.js');
 await data.loadAll('chess', 'garrisons', 'assets', 'bonds', 'effects', 'backups');
 
 const get = (id) => data.lookup('chess', id);
@@ -347,4 +348,62 @@ test('the view\'s css: every text size follows 文字大小 (var(--t)), no !impo
   assert.ok(sizes.length >= 20);
   assert.deepEqual(sizes.filter((v) => !v.includes('var(--t)')), [], 'font sizes through var(--t)');
   assert.ok(!/!important/.test(section));
+});
+
+test('规程\'s official look (§37.405): a saved 自选 pick stands as its own card — its slot (no data-chess), the official frame, its skills written for its slot; a prototype locked; the open slots\' + card', () => {
+  const V31 = path.join(ROOT, 'data/versions/act3autochess-v3_1');
+  const read = (n) => JSON.parse(readFileSync(path.join(V31, `${n}.json`), 'utf8'));
+  data.setContent({ id: 'loadout-cards-diy-v3_1', values: { chess: read('chess'), backups: read('backups'), bonds: read('bonds'), config: read('config') } });
+  try {
+    const D = { chess: data.get('chess'), backups: data.get('backups') };
+    const SLOT1 = 'chess_char_5_diy1_a', SLOT6 = 'chess_char_6_diy1_a';
+    const picks = { [SLOT1]: { charId: 'char_112_siege', skillIndex: 2, uniEquipId: 'uniequip_002_siege' },
+      [SLOT6]: { charId: 'char_609_acguad', skillIndex: 2, uniEquipId: 'uniequip_002_acguad' } };
+    const cards = diyDeckPicks(picks, D);
+    assert.deepEqual(cards.map((c) => [c.slotId, c.charId, c.tier, c.proto]), [[SLOT1, 'char_112_siege', 5, false], [SLOT6, 'char_609_acguad', 6, true]]);
+    assert.deepEqual(cards[0].bonds, ['victoriaShip'], 'the operator\'s bonds (its 按盟约 groups)');
+    const picked = [], changed = [];
+    const draw = (d, props = {}) => DeckCard({ m: null, chess: d.chess, golden: d.golden, diy: d, ops: {}, onPick: (k) => picked.push(k), onChange: (k, p) => changed.push([k, p]), onOps() {}, ...props });
+    const siege = draw(cards[0]);
+    assert.equal(siege.props['data-chess'], null, 'never one of the roster\'s data-chess cards');
+    assert.equal(siege.props['data-diy-slot'], SLOT1);
+    assert.equal(siege.props['data-char'], 'char_112_siege');
+    assert.ok(hasClass(siege, 'lo-op--diypick') && hasClass(siege, 'lo-op--t5'));
+    assert.equal(byClass(siege, 'lo-op__diyframe').length, 1, 'the official operator_diy frame (its CSS twin without the art)');
+    assert.equal(byClass(siege, 'lo-op__mark').length, 0, 'no 已调整 bookmark');
+    assert.equal(textOf(byClass(siege, 'lo-op__stars')[0]), '★★★★★★');
+    assert.equal(byClass(siege, 'lo-op__pot').length, 1, 'an owned operator\'s 潜能');
+    const skills = find(siege, (v) => hasClass(v, 'lo-q--skill'));
+    assert.deepEqual(skills.map((v) => [v.props['data-skill'], v.props['aria-pressed'], !!v.props.disabled]), [[0, 'false', false], [1, 'false', false], [2, 'true', false]]);
+    skills[0].props.onClick();
+    byClass(siege, 'lo-op__pick')[0].props.onClick();
+    assert.deepEqual(changed, [[SLOT1, { skill: 0 }]], 'a skill tapped is the pick\'s, by its slot');
+    assert.deepEqual(picked, [SLOT1]);
+    // 快速配置: 不装备 first, then the modules a 自选 pick may carry (集成战略 ones never)
+    const mods = find(draw(cards[0], { quick: 'module' }), (v) => hasClass(v, 'lo-q--mod')).map((v) => [v.props['data-module'], v.props['aria-pressed']]);
+    assert.deepEqual(mods, [['none', 'false'], ['uniequip_002_siege', 'true'], ['uniequip_003_siege', 'false']]);
+    // a prototype: its locked skill only, read-only; no 潜能 / 练度
+    const sharp = draw(cards[1]);
+    assert.deepEqual(find(sharp, (v) => hasClass(v, 'lo-q--skill')).map((v) => [v.props['data-skill'], !!v.props.disabled]), [[2, true]]);
+    assert.equal(byClass(sharp, 'lo-op__pot').length, 0);
+    assert.ok(textOf(draw(cards[1], { quick: 'cult' })).includes('—'));
+    // the open slots of a tier: one official + card with how many are open; it opens the tier's picker
+    const opened = [];
+    const add = DiyAddCard({ tier: 6, open: 5, onOpen: (tier) => opened.push(tier) });
+    assert.equal(add.props['data-diy-tier'], 6);
+    assert.ok(hasClass(add, 'lo-op--diyadd') && !hasClass(add, 'lo-op--diy'), 'not the combined 甄选干员 card');
+    assert.equal(textOf(byClass(add, 'lo-diyadd__n')[0]), '5');
+    add.props.onClick();
+    assert.deepEqual(opened, [6]);
+  } finally { data.setContent(null); }
+});
+
+test('the deck keeps the combined 甄选干员 card outside 规程\'s official look, the per-pick cards and the + card inside it (wiring)', () => {
+  const src = readFileSync(path.join(ROOT, 'public/js/screens/loadout.js'), 'utf8');
+  assert.match(src, /\$\{diyCards \? \(diyHidden \? null : \[/, 'the official look: the picks, then the + card');
+  assert.match(src, /: !filtered && g\.tier \? html`<\$\{DiyDeckCard\}/, 'else the 甄选干员 card as before');
+  assert.match(src, /const diyCards = useMemo\(\(\) => \(officialDiy && view === 'deck' \? diyDeckPicks\(diyLegal, diyData\(\)\) : null\)/);
+  assert.match(src, /const diyHidden = nFilters - \(st\.filters\?\.\[dim\] \? 1 : 0\) > 0;/, 'any filter but the index\'s own hides them');
+  assert.match(src, /ui\.current\.setDiySel\?\.\(null\);/, '←/→ go back to the roster');
+  assert.match(src, /nearestCard\(deckRef\.current, diySel, drawer \? drawerW\.current : 0, 'diySlot'\)/, 'a picked 自选 card scrolls in by its nearest copy');
 });

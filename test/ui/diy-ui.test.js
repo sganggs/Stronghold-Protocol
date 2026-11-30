@@ -652,6 +652,8 @@ describe('自选编队 the official way (screens/diyDeck.js, §37.405)', () => {
     assert.match(src, /\$\{diyPicking \? html`<\$\{DiyDeckPicker\}/, 'the picker over the whole overlay');
     assert.match(src, /lo-top--official'\)\} inert=\$\{diyPicking\}>/, 'what it covers takes no Tab stop');
     assert.match(src, /document\.querySelector\('\.diy-pick, \.diy-dk'\)/);
-    assert.match(src, /onDiy=\$\{\(tier\) => \{ setTab\('diy'\); if \(officialDiy && tier\) setDiyTier\(tier\); \}\}/, 'a 甄选干员 card opens its tier');
+    assert.match(src, /onDiy=\$\{\(tier\) => \{ setTab\('diy'\); if \(officialDiy && tier\) \{ setDiyTouch\(null\); setDiyTier\(tier\); \} \}\}/, 'a tier\'s + card opens its tier');
+    assert.match(src, /setDiyTouch\(d\?\.charId \?\? null\);\s*setTab\('diy'\);\s*if \(d\) setDiyTier\(d\.tier\);/, '「自选调整」 opens the tier\'s picker on the pick');
+    assert.match(src, /<\$\{DiyDeckPicker\} key=\$\{diyTier\} m=\$\{m\} tier=\$\{diyTier\} picks=\$\{st\.diy \|\| \{\}\} touch=\$\{diyTouch\}/);
   });
 });

@@ -984,6 +984,23 @@
 .lo-diy__n { font-size: max(calc(.3 * var(--t)), 16px); color: var(--text-lo); }
 .lo-diy__n b { color: var(--text-hi); font-size: max(calc(.4 * var(--t)), 20px); }
 
+/* 规程's saved 自选 picks in the deck (§37.405, the recording 0:50–1:25): the 物资调配处 card, its portrait in the official orange
+   frame with the operator_diy corner; a tier's open slots: one official + card with how many are open [ASSUMED: sizes] */
+.lo-op--diypick .lo-op__pick { box-shadow: 0 0 calc(var(--h) * .03) rgba(243, 154, 30, .45); }
+/* operator_diy (58 × 66): a 3 px rim inside a 2 px margin, the corner (its triangle down to row 40) 42 × 41 px — sliced so that only
+   the rim stretches, drawn at the card's scale (the corner ~ .1 of the card's height) */
+.lo-op__diyframe { position: absolute; inset: 0; z-index: 1; pointer-events: none; border-style: solid;
+  border-width: calc(var(--h) * .1) calc(var(--h) * .1024) calc(var(--h) * .0122) calc(var(--h) * .0122); border-image-slice: 41 42 5 5; border-image-repeat: stretch; }
+.lo-op__diyframe--css { border: max(2px, calc(var(--h) * .0075)) solid #f5ab37; }
+.lo-op__diyframe--css i { position: absolute; right: 0; top: 0; width: calc(var(--h) * .1); height: calc(var(--h) * .1); background: linear-gradient(225deg, #f5ab37 50%, transparent 50%); }
+.lo-op--diyadd { --h: var(--ch); position: relative; flex: none; display: grid; place-items: center; width: calc(var(--ch) * .58); height: var(--ch); padding: 0;
+  background: none; border: 0; cursor: var(--sp-cursor-pointer, pointer); }
+.lo-op--diyadd:hover { filter: brightness(1.25); }
+.lo-diyadd__art { width: 100%; height: 100%; object-fit: contain; }
+.lo-diyadd__n { position: absolute; right: 2%; top: 1%; display: inline-flex; align-items: center; gap: 2px; padding: 1px max(.08rem, calc(5px * var(--sp-ui, 1)));
+  font-size: max(calc(.2 * var(--t)), 11px); font-weight: 800; color: #3c2400; background: #f3a838; border-radius: 999px; box-shadow: 0 0 .06rem rgba(0, 0, 0, .5); }
+.lo-diyadd__n .icon { width: max(.16rem, 10px); height: max(.16rem, 10px); }
+
 /* ---- the detail drawer: the official white panel (loadout.js DeckDetail) over the deck's left, from the top of the
    overlay — it covers the bar's 返回 and blocks as on the official screen, its own plate folds it. The panel is light:
    the shared sections inside (skills, modules, 特性, 潜能与练度, voice, 外观) read its colours from the variables below;
@@ -1077,6 +1094,19 @@
 .lo-ddetail .lo-badge--on { color: #fff; background: #1e8fff; }
 .lo-ddetail .dgarrison, .lo-ddetail .lo-garrisons { color: var(--text-hi); }
 .lo-ddetail .lo-locknote--standin { color: #1d5f99; }
+/* a saved 自选 pick's panel: 「自选调整」 at its foot, the official detail_diy_bg behind the detail_diy_button plate (its icon
+   at the right); a gradient and a pill without the art [ASSUMED: sizes] */
+.lo-ddfoot { position: relative; flex: none; display: flex; align-items: center; min-height: max(1.4rem, 32px, calc(64px * var(--sp-ui, 1)));
+  padding: max(.16rem, calc(6px * var(--sp-ui, 1))) max(.36rem, calc(12px * var(--sp-ui, 1))); overflow: hidden; }
+.lo-ddfoot__bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 100% 100%; pointer-events: none; }
+.lo-ddfoot__bg--css { display: block; background: linear-gradient(170deg, rgba(232, 232, 232, 0) 20%, rgba(214, 160, 20, .55)); }
+.lo-diyadj { position: relative; display: inline-flex; align-items: center; width: min(3.25rem, 86%); height: max(.73rem, 32px, calc(40px * var(--sp-ui, 1)));
+  padding: 0 max(.6rem, calc(20px * var(--sp-ui, 1))) 0 max(.36rem, calc(14px * var(--sp-ui, 1))); font: inherit; color: #2a1d00; background: none; border: 0;
+  cursor: var(--sp-cursor-pointer, pointer); }
+.lo-diyadj:hover { filter: brightness(1.06); }
+.lo-diyadj__plate { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; pointer-events: none; }
+.lo-diyadj__plate--css { display: block; background: #f5b318; border-radius: 999px; box-shadow: 0 .03rem .1rem rgba(0, 0, 0, .3); }
+.lo-diyadj__l { position: relative; font-size: max(calc(.26 * var(--t)), 12px); font-weight: 900; letter-spacing: .04em; white-space: nowrap; }
 /* the official 确认 at the bottom right of the deck (the brushed light plate, the dark check box) */
 .lo-confirm { position: absolute; right: max(.3rem, calc(10px * var(--sp-ui, 1))); bottom: max(.3rem, calc(10px * var(--sp-ui, 1))); z-index: 5; display: inline-flex; align-items: center; gap: max(.16rem, calc(8px * var(--sp-ui, 1)));
   height: max(.84rem, 32px, calc(44px * var(--sp-ui, 1))); min-width: max(3.3rem, 32px, calc(120px * var(--sp-ui, 1))); padding: 0 max(.3rem, calc(14px * var(--sp-ui, 1))) 0 max(.16rem, calc(6px * var(--sp-ui, 1))); font: inherit; color: #1a1a1a;
@@ -1245,6 +1275,8 @@ button.diy-dc__box:disabled { opacity: .4; cursor: var(--sp-cursor-default, defa
 @media (max-height: 520px) {
   .lo--deck { --drawer-w: min(max(5.6rem, 32px, calc(320px * var(--sp-ui, 1))), 92vw); }
   .lo-ddetail { overflow-y: auto; scrollbar-width: thin; }
+  .lo-ddfoot { position: sticky; bottom: 0; z-index: 2; min-height: 44px; padding: 4px 8px; background: rgba(236, 236, 236, .92); }
+  .lo-diyadj { height: 34px; }
   .lo-ddbody { flex: none; overflow: visible; }
   .lo-ddtabs { position: sticky; top: 0; z-index: 2; }
   .lo-ddhead { gap: 4px; padding: 4px 6px 6px; }

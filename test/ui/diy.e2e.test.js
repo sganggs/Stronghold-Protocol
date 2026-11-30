@@ -350,7 +350,7 @@ const deckCount = (c) => c.page.$eval(`${OPICK} [data-testid="diy-deck-count"]`,
 const regSaved = (c) => c.page.evaluate((k) => JSON.parse(localStorage.getItem(k) || 'null')?.picks ?? {}, `sp.pref.${diyPrefKey(REG)}`);
 
 describe('自选编队 the official way: 规程 outside 经典界面 (real server, no art needed)', { skip: !UI_ENABLED && 'set SP_E2E=1 (and have Chrome)' }, () => {
-  test('desktop: 选择自选编队, a tier\'s picker (✕ boxes, a full tier, the panel), Esc drops the draft, 确认 saves it; the 6阶 甄选干员 card; 经典界面 keeps DiyPanel', { timeout: 150000 }, async () => {
+  test('desktop: 选择自选编队, a tier\'s picker (✕ boxes, a full tier, the panel), Esc drops the draft, 确认 saves it; the picks as their own cards in the 物资调配处 (their panel, 自选调整, ←/→, 按盟约), a tier\'s + card; 经典界面 keeps DiyPanel', { timeout: 200000 }, async () => {
     const srv = await startRealServer();
     const P = (await import('puppeteer-core')).default;
     const c = new Client(P, srv.base, 'diy-official', { lobbyVersion: REG, loadoutView: null, prefix: 'diy-official', w: 1600, h: 900 });
@@ -358,6 +358,12 @@ describe('自选编队 the official way: 规程 outside 经典界面 (real serve
       await c.open();
       await c.enter('官方自选');
       await c.click('.lobby-screen [data-testid="loadout-open"]');
+      // (the + cards come with 规程's data on screen: count the roster then)
+      await c.page.waitForSelector('[data-testid="loadout-deck"] .lo-op--diyadd[data-diy-tier="6"]', { timeout: 15000 });
+      const roster = await c.page.$$eval('.lo-op[data-chess]', (els) => els.length);
+      assert.ok(!(await c.page.$('.lo-op--diypick')), 'no saved pick yet');
+      assert.deepEqual(await c.page.$$eval('.lo-op--diyadd', (els) => els.map((e) => [e.dataset.diyTier, e.textContent.trim()])), [['5', '6'], ['6', '6']],
+        'each tier\'s open slots: one + card');
       // the 物资调配处's 自选编队 block opens the official 选择自选编队: a row per tier, six slots each
       await c.click('[data-testid="loadout-diy"]');
       await c.page.waitForSelector('[data-testid="diy-overview"]', { visible: true, timeout: 15000 });
@@ -404,13 +410,55 @@ describe('自选编队 the official way: 规程 outside 经典界面 (real serve
       assert.deepEqual(await c.page.$$eval('[data-testid="diy-ov-row"][data-tier="5"] [data-testid="diy-ov-slot"]', (els) => els.map((e) => e.dataset.char || null)),
         [PROTOS[0], PROTOS[1], PROTOS[2], PROTOS[3], null, KALTS], 'the overview shows the slots');
       await c.shot('overview-filled');
-      // the 6阶 甄选干员 card of the 物资调配处 opens that tier's picker directly; Esc peels it, then the overlay
+      // the 物资调配处: each saved pick as its own card at the end of its tier (the roster's cards unchanged), the + card says
+      // how many slots are open
       await c.click('.lo-top .lo-back', '干员调配');
+      await c.page.waitForSelector('.lo-op--diypick', { timeout: 8000 });
+      assert.equal(await c.page.$$eval('.lo-op[data-chess]', (els) => els.length), roster, 'the roster\'s data-chess cards stay as they were');
+      assert.deepEqual(await c.page.$$eval('.lo-op--diypick', (els) => els.map((e) => [e.dataset.diySlot, e.closest('.lo-tgroup')?.dataset.tier, !!e.querySelector('.lo-op__diyframe')])),
+        [1, 2, 3, 4, 6].map((n) => [slot(n), '5', true]), 'at the end of 5阶, in slot order, in the official frame');
+      assert.deepEqual(await c.page.$$eval('.lo-op--diyadd', (els) => els.map((e) => [e.dataset.diyTier, e.textContent.trim()])), [['5', '1'], ['6', '6']]);
+      assert.equal(await c.page.$eval('.lo-tgroup[data-tier="5"] .lo-tgrid', (g) => g.lastElementChild?.classList.contains('lo-op--diyadd')), true, 'the + card closes the tier');
+      // a pick's card opens its white panel: a skill written at once, 「自选调整」 at its foot; ←/→ go back to the roster
+      const kcard = `.lo-op--diypick[data-diy-slot="${slot(6)}"]`;
+      await c.page.$eval(kcard, (e) => e.scrollIntoView({ inline: 'center', block: 'nearest' }));
+      await sleep(600); // the groups' 转场
+      await c.click(`${kcard} .lo-op__pick`);
+      await c.page.waitForSelector('[data-testid="loadout-drawer"] .lo-ddetail--diy [data-testid="loadout-diy-adjust"]', { visible: true, timeout: 5000 });
+      assert.equal(await c.page.$eval('[data-testid="loadout-drawer"] .lo-ddhead__name', (e) => e.textContent), '凯尔希');
+      await c.page.click('[data-testid="loadout-drawer"] .lo-skill[data-skill="1"]');
+      await c.page.waitForFunction((k, s6) => JSON.parse(localStorage.getItem(k) || 'null')?.picks?.[s6]?.skillIndex === 1, { timeout: 3000 }, `sp.pref.${diyPrefKey(REG)}`, slot(6));
+      await c.shot('deck-pick');
+      await c.page.keyboard.press('ArrowRight');
+      await c.page.waitForFunction(() => !document.querySelector('[data-testid="loadout-diy-adjust"]') && !!document.querySelector('[data-testid="loadout-drawer"] .lo-ddetail'), { timeout: 3000 });
+      await c.page.$eval(kcard, (e) => e.scrollIntoView({ inline: 'center', block: 'nearest' }));
+      await c.click(`${kcard} .lo-op__pick`);
+      await c.click('[data-testid="loadout-diy-adjust"]');
+      await c.page.waitForSelector(`${OPICK}[data-tier="5"] .diy-dpanel`, { visible: true, timeout: 8000 });
+      assert.equal(await c.page.$eval(`${OPICK} .diy-dpanel .lo-ddhead__name`, (e) => e.textContent), '凯尔希', '「自选调整」 opens the tier\'s picker on the pick');
+      await c.page.keyboard.press('Escape');
+      await c.page.waitForSelector(OPICK, { hidden: true, timeout: 3000 });
+      // 按盟约: a pick stands in each of its bonds' groups; the drawer's Esc layer, as for any card
+      await c.click('.lo-top .lo-back', '干员调配');
+      await c.click('[data-testid="loadout-group"] [data-group="bond"]');
+      const kBonds = await c.page.evaluate((id) => globalThis.__SP__.data.get('backups').diy.operators[id].bonds, KALTS);
+      await c.page.waitForFunction((n) => document.querySelectorAll('.lo-tgroup[data-bond] .lo-op--diypick[data-char="char_003_kalts"]').length === n, { timeout: 5000 }, kBonds.length);
+      assert.deepEqual(await c.page.$$eval(`${kcard}`, (els) => els.map((e) => e.closest('.lo-tgroup').dataset.bond).sort()), [...kBonds].sort());
+      assert.equal(await c.page.$('.lo-op--diyadd'), null, 'no + card among the bonds');
+      await c.page.$eval(kcard, (e) => e.scrollIntoView({ inline: 'center', block: 'nearest' }));
+      await sleep(600);
+      await c.click(`${kcard} .lo-op__pick`);
+      await c.page.waitForSelector('[data-testid="loadout-diy-adjust"]', { visible: true, timeout: 5000 });
+      await c.page.keyboard.press('Escape');
+      await c.page.waitForSelector('[data-testid="loadout-drawer"]', { hidden: true, timeout: 3000 });
+      assert.ok(await c.page.$('.lo'), 'Esc closed the drawer, not the overlay');
+      await c.click('[data-testid="loadout-group"] [data-group="tier"]');
+      // the 6阶 + card opens that tier's picker directly; Esc peels it, then the overlay
       await c.click('[data-testid="loadout-index"] [data-key="t:6"]');
-      await c.page.waitForSelector('.lo-op--diy[data-diy-tier="6"]', { timeout: 5000 });
-      await c.page.$eval('.lo-op--diy[data-diy-tier="6"]', (e) => e.scrollIntoView({ inline: 'center', block: 'nearest' }));
+      await c.page.waitForSelector('.lo-op--diyadd[data-diy-tier="6"]', { timeout: 5000 });
+      await c.page.$eval('.lo-op--diyadd[data-diy-tier="6"]', (e) => e.scrollIntoView({ inline: 'center', block: 'nearest' }));
       await sleep(600); // the group's 转场
-      await c.click('.lo-op--diy[data-diy-tier="6"]');
+      await c.click('.lo-op--diyadd[data-diy-tier="6"]');
       await c.page.waitForSelector(`${OPICK}[data-tier="6"]`, { visible: true, timeout: 8000 });
       assert.ok(await c.page.$(`${OPICK} .diy-dc[data-char="${KALTS}"].is-taken`), '凯尔希 is in a tier-5 slot');
       await c.page.keyboard.press('Escape');
@@ -426,6 +474,12 @@ describe('自选编队 the official way: 规程 outside 经典界面 (real serve
       assert.equal(await c.page.$('[data-testid="diy-overview"]'), null);
       assert.equal((await c.page.$$('.diy-slot')).length, 12, '规程\'s twelve slots, the classic way');
       assert.equal(await c.page.$eval(`.diy-slot[data-slot="${slot(6)}"]`, (e) => e.dataset.char), KALTS);
+      // and the 物资调配处 the classic way: the combined 甄选干员 cards, no per-pick card
+      await c.click('.lo .lo-tab[data-tab="loadout"]');
+      await c.click('[data-testid="loadout-view-deck"]');
+      // (the index still shows 6阶 alone, as it was left)
+      await c.page.waitForSelector('[data-testid="loadout-deck"] .lo-op--diy[data-diy-tier="6"]', { timeout: 8000 });
+      assert.equal(await c.page.$('.lo-op--diypick, .lo-op--diyadd'), null, '经典界面: the 甄选干员 cards as before');
       assert.deepEqual(c.problems.filter((p) => p.startsWith('pageerror:')), []);
     } finally {
       console.log(JSON.stringify({ problems: problemsOf([c]) }));
