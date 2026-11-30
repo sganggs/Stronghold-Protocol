@@ -704,25 +704,38 @@ their unscaled size, since the text floors and px paddings inside do not shrink 
 guards every floor. At 100 % no property is set: the page is the design itself.
 Overrides are local listening preferences, absent from room loadouts and their exports.
 
-干员调配's 卡片视图 (`screens/loadout.js` DeckView / DeckCard / TierMark / DeckBar, optional; PR #811, §35.18) persists
-`sp.pref.loadout.view` — `'list'` (the default, the aligned rows) or `'deck'` — in this browser only. The deck lays the
-干员调配 tab out after the event's 物资调配处: a group per tier scrolling sideways (two rows behind a tall tier marker),
-the 甄选干员 cards of the 自选编队 slots closing tiers 5 and 6 (they open that tab), a bottom bar jumping to a tier, and
-快速配置 — a column of the skills, the elite's modules or the 潜能 / 练度 selects beside every card, with the list rows'
-own handlers. A card's picture is an `OperatorImage` portrait (the owner's picture-only outfit, B6). A card opens the
-list's Detail in a drawer over the deck's left; on that tab Esc closes a popover, 快速配置, the drawer, then the
-overlay, and leaving the tab (干员持有, the 甄选干员 card, `openLoadout(…, tab)`) closes all three, so one Esc there
-closes the overlay. The tier marker is the official `shopLevelSprite/shop_level_tag_N` (data/assets.json) at its
-design size, a CSS marker (NO. and the numeral, no slogan of our own) its fallback; [ASSUMED] that the event screen
-draws this sprite (its name and look; activity_table `shopLevelDisplayDataDict` confirms one group per shop level).
-While the match's loadout is locked the bottom bar carries a 「本局已锁定 · 下一局生效」 chip — the top bar's note is cut
-short or hidden on narrow screens and gives way to the hints in 快速配置. The bar holds the tier at the deck's left edge
-as its own state (DeckBarLive), so a scroll across tiers redraws the bar, not the 112 cards. ⓘ opens 「卡片视图说明」,
-the remake's own tips (the official tutorial chapter keeps the name 调度手册). The opening 转场 is the card view's only
-(maintainer's decision, 2026-10-21): the list keeps its 200 ms `lo-in`, and its ≤1000 px roster / detail toggle replays
-nothing. [ASSUMED], with no screenshot or video of the event screen offline: the card frame and colours, the two-row
-flow, the bottom bar, the 快速配置 columns, the 转场 timings, and ONE combined 甄选干员 card per tier where the official
-data lists two DIY slots (`charChessDiySlotIdList`). Both views read and write the same loadout store, so the room and
+干员调配's 卡片视图 (`screens/loadout.js` DeckView / DeckCard / TierMark / BondMark / DeckIndex / GroupToggle / DeckChips /
+DeckConfirm; PR #811, §35.18; restored after the official 物资调配处 and made the DEFAULT in §37.400) reads
+`sp.pref.loadout.view` — `'deck'` or `'list'` (the aligned rows) — kept in this browser by the in-screen switch (筛选 →
+显示方式, or the end of the list's filter row); with nothing stored the view follows the 经典界面 setting: the cards, or
+the list under 经典界面 (changing that setting clears the stored choice). The layout follows the owner's recording of
+规程 (2026-11-30): the deck scrolls sideways in two rows, grouped by the official toggle at the top right — 按等阶 (a group
+per tier behind the official `shopLevelSprite/shop_level_tag_N`, its CSS marker without the art; the 甄选干员 cards of the
+自选编队 slots close tiers 5 and 6 and open that tab) or 按盟约 (a group per bond, core first in `identifier` order as the
+S.W.E.E.P. 盟约报告, behind a panel with the bond's emblem; an operator stands in the group of each of its bonds); the
+choice is `sp.pref.loadout.group`. An index stands at the right from top to bottom: 收起 folds it to a tab
+(`sp.pref.loadout.indexFolded`), ALL clears the filter of the deck's order, an entry shows only its tier or bond (the
+store's `filters.tier` / `filters.bond`, so 筛选 shows the same), the open 自选 slots badge tiers 5 / 6. At the top left the
+official 返回 plate and two blocks after the official 选配助战 / 自选编队: 干员持有 (owned / all; the remake's stand-in list
+takes the place of the official support picks) and 自选编队 (filled / all), each opening its tab. A card is the official
+one: tier, the normal / elite levels in their pill (taller when 文字大小 needs it) and the 潜能 mark at its left; the
+`OperatorImage` portrait (the owner's picture-only outfit, B6) with its branch icon, the official bookmark when 已调整 and the
+equipped skill and module at its foot; stars, name and the teal bond discs under it; the skills at its right (up to three,
+the equipped one outlined and ticked, a tap equips it through the list rows' handler; the official empty slot after the
+last). Measures derive from `--card-h`, which `useCardSize` sets from the deck's height (two rows, at most 3.62rem — the
+recording's 362 px at 1920). A card opens the list's Detail in a drawer over the deck's left; the official 确认 at the
+bottom right closes it (确认配置 closes 快速配置, now the elite's modules or the 潜能 / 练度 selects beside every card). On
+that tab Esc closes a popover, 快速配置, the drawer, then the overlay, and leaving the tab (干员持有, 自选编队, the 甄选干员 card,
+`openLoadout(…, tab)`) closes all three, so one Esc there closes the overlay. While the match's loadout is locked a
+「本局已锁定 · 下一局生效」 chip follows the two blocks — said once, not in a note, the sync chip or the drawer. Every official
+sprite (`btn_topmenu_back`, `diy_btn`, `assist_btn`, `toggle_bond` / `toggle_level`, `operator_preset`, `potential_bg`,
+`icon_equip_non`, `operator_diy`) is drawn through `Img` with a CSS fallback, so an install without the art pack requests
+nothing missing. ⓘ opens 「卡片视图说明」, the remake's own tips (the official tutorial chapter keeps the name 调度手册).
+The opening 转场 is the card view's only (maintainer's decision, 2026-10-21): the list keeps its 200 ms `lo-in`, and its
+≤1000 px roster / detail toggle replays nothing. [ASSUMED]: sizes and colours eyeballed from the recording at 1920 × 1200,
+the bond marker's panel, that an index entry filters (ALL is the lit entry in the recording) rather than scrolls, that the
+bookmark marks 已调整, the 潜能 number beside its mark, the 转场 timings, and ONE combined 甄选干员 card per tier where the
+official data lists two DIY slots (`charChessDiySlotIdList`). Both views read and write the same loadout store, so the room and
 the server see nothing new. Normal / elite level indicators read each form's `status.phase` and `status.level`:
 `PromotionIcon` uses the official `elite/elite_0..2` sprites (missing art: `E0` / `E1` / `E2`), never a fixed two-bar
 glyph or a phase inferred from shop tier. The tier badge reserves the full square image height above these indicators,

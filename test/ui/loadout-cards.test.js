@@ -1,10 +1,11 @@
-// test/ui/loadout-cards.test.js — the 干员调配 tab's optional 卡片视图 (laid out after the event's 物资调配处): the stored
-// view (the list stays the default), one operator card (an OperatorImage portrait — the owner's outfit, B6 —, the equipped
-// skill and module, 潜能 as pips through cultivationView, the 已调整 mark, the 替补 ribbon), the 快速配置 columns beside it
-// (the list rows' own handlers), the tier marker (the official shopLevelSprite tag, the CSS marker without it), the
-// bottom bar's tier jumps and lock chip, the ⓘ sheet's own name, and the css rules of the view (text follows 文字大小, no
-// !important, the 转场 only in the card view, no invented slogan). Hook-free views drawn as vnode trees. (The browser
-// side: test/ui/loadout-cards.e2e.test.js.)
+// test/ui/loadout-cards.test.js — the 干员调配 tab's 卡片视图 (the default since 2026-11-30, laid out after the official
+// 物资调配处 from the owner's recording): the stored view (the cards unless this browser chose the list; the 经典界面
+// setting's default is the list), one operator card (an OperatorImage portrait — the owner's outfit, B6 —, the equipped
+// skill and module, the skills to tap at its right, 潜能 through cultivationView, the 已调整 bookmark, the 替补 ribbon),
+// the 快速配置 columns beside it (the list rows' own handlers), the groups (按等阶 / 按盟约), the tier and bond markers,
+// the index (ALL / tiers / bonds, folded), the toggle, the two blocks, 确认, the lock chip said once, the ⓘ sheet's own
+// name, and the css rules of the view (text follows 文字大小, no !important, the 转场 only in the card view, no invented
+// slogan). Hook-free views drawn as vnode trees. (The browser side: test/ui/loadout-cards.e2e.test.js.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -19,7 +20,7 @@ globalThis.fetch = async (url) => {
 };
 const mem = new Map();
 globalThis.localStorage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
-const { DeckCard, TierMark, DeckBar, DeckHelp, loadoutViewPref } = await import('../../public/js/screens/loadout.js');
+const { DeckCard, TierMark, BondMark, DeckIndex, GroupToggle, DeckChips, DeckConfirm, DeckHelp, loadoutViewPref, loadoutGroupPref, deckGroups } = await import('../../public/js/screens/loadout.js');
 const { data } = await import('../../public/js/data.js');
 const { OperatorImage, Img, PromotionIcon } = await import('../../public/js/ui/gameComponents.js');
 const { OpCard } = await import('../../public/js/screens/settle.js');
@@ -33,7 +34,7 @@ function* walk(v) {
   if (Array.isArray(v)) { for (const x of v) yield* walk(x); return; }
   if (!v || typeof v !== 'object') return;
   yield v;
-  if (typeof v.type === 'function' && ['QuickSkill', 'QuickModule', 'CultivationSelects', 'PotPips'].includes(v.type.name)) { yield* walk(v.type(v.props)); return; }
+  if (typeof v.type === 'function' && ['QuickSkill', 'QuickModule', 'CultivationSelects', 'PotMark'].includes(v.type.name)) { yield* walk(v.type(v.props)); return; }
   yield* walk(v.props?.children);
 }
 const hasClass = (v, c) => typeof v?.props?.class === 'string' && v.props.class.split(/\s+/).includes(c);
@@ -43,21 +44,32 @@ const textOf = (v) => (v == null || typeof v === 'boolean' ? '' : typeof v !== '
 
 const card = (props) => DeckCard({ m: null, chess: get(INSIDE), golden: get(get(INSIDE).goldenId), entries: {}, ops: {}, onPick: () => {}, onChange: () => {}, onOps: () => {}, ...props });
 
-test('the view: the list unless this browser chose the cards', () => {
+test('the view: the cards unless this browser chose the list; under 经典界面 the list; the order 按等阶 unless 按盟约 was chosen', () => {
   mem.clear();
-  assert.equal(loadoutViewPref(), 'list', 'nothing stored: the list (0.3.x default)');
+  assert.equal(loadoutViewPref(false), 'deck', 'nothing stored: the cards (the official 物资调配处, 2026-11-30)');
+  assert.equal(loadoutViewPref(true), 'list', '经典界面: the list');
+  localStorage.setItem('sp.pref.loadout.view', JSON.stringify('list'));
+  assert.equal(loadoutViewPref(false), 'list', 'the browser\'s own choice wins');
   localStorage.setItem('sp.pref.loadout.view', JSON.stringify('deck'));
-  assert.equal(loadoutViewPref(), 'deck');
+  assert.equal(loadoutViewPref(true), 'deck', 'also over 经典界面');
+  localStorage.setItem('sp.pref.loadout.view', JSON.stringify(null));
+  assert.equal(loadoutViewPref(true), 'list', 'a cleared choice (the setting changed) takes the setting\'s default');
   localStorage.setItem('sp.pref.loadout.view', JSON.stringify('grid'));
-  assert.equal(loadoutViewPref(), 'list', 'an unknown value falls back to the list');
+  assert.equal(loadoutViewPref(false), 'deck', 'an unknown value falls back to the default');
   localStorage.setItem('sp.pref.loadout.view', '{oops');
-  assert.equal(loadoutViewPref(), 'list', 'unreadable JSON falls back to the list');
+  assert.equal(loadoutViewPref(false), 'deck', 'unreadable JSON falls back to the default');
+  mem.clear();
+  assert.equal(loadoutGroupPref(), 'tier');
+  localStorage.setItem('sp.pref.loadout.group', JSON.stringify('bond'));
+  assert.equal(loadoutGroupPref(), 'bond');
+  localStorage.setItem('sp.pref.loadout.group', JSON.stringify('x'));
+  assert.equal(loadoutGroupPref(), 'tier');
   mem.clear();
 });
 
-test('a card: tier, both levels, the equipped skill and module, 潜能 pips, name; a press anywhere picks it', () => {
-  const picks = [];
-  const c = card({ onPick: (id) => picks.push(id) });
+test('a card: tier, both levels, 潜能, the equipped skill and module, stars, name, the skills at its right; a press anywhere picks it', () => {
+  const picks = [], changes = [];
+  const c = card({ onPick: (id) => picks.push(id), onChange: (id, p) => changes.push([id, p]) });
   assert.ok(hasClass(c, 'lo-op') && hasClass(c, 'lo-op--t1'));
   assert.equal(c.props['data-chess'], INSIDE);
   assert.equal(c.props.role, 'listitem');
@@ -66,10 +78,12 @@ test('a card: tier, both levels, the equipped skill and module, 潜能 pips, nam
   assert.equal(textOf(lv[0]), String(get(INSIDE).status.level));
   assert.equal(textOf(lv[1]), String(get(get(INSIDE).goldenId).status.level));
   assert.equal(textOf(byClass(c, 'lo-op__name')[0]), get(INSIDE).name);
-  const pips = byClass(c, 'lo-op__pot')[0];
-  assert.ok(pips, 'an official operator shows 潜能');
-  assert.equal(find(pips, (v) => v.type === 'i' && v.props.class === 'is-on').length, 6, 'default 潜能 6');
-  assert.equal(byClass(c, 'lo-op__mark').length, 0, 'nothing changed: no mark');
+  assert.equal(textOf(byClass(c, 'lo-op__stars')[0]), '★'.repeat(get(INSIDE).rarity + 1), 'the rarity stars');
+  const pot = byClass(c, 'lo-op__pot')[0];
+  assert.ok(pot, 'the 潜能 mark');
+  assert.equal(find(pot, (v) => v.type === Img)[0].props.class, 'lo-op__potimg');
+  assert.equal(textOf(byClass(pot, 'lo-op__potn')[0]), '6', 'default 潜能 6');
+  assert.equal(byClass(c, 'lo-op__mark').length, 0, 'nothing changed: no bookmark');
   assert.equal(byClass(c, 'lo-op__ribbon').length, 0);
   assert.equal(byClass(c, 'lo-op__quick').length, 0, 'no 快速配置 column by default');
   byClass(c, 'lo-op__pick')[0].props.onClick();
@@ -80,6 +94,15 @@ test('a card: tier, both levels, the equipped skill and module, 潜能 pips, nam
   const kit = byClass(c, 'lo-op__kit')[0];
   assert.equal(find(kit, (v) => v.type?.name === 'SkillIcon')[0].props.index, 1);
   assert.equal(find(kit, (v) => v.type?.name === 'ModuleGlyph')[0].props.id, 'uniequip_002_inside');
+  // the skills at the right: both, the equipped one pressed, the third slot the official empty one; a tap equips
+  const col = byClass(c, 'lo-op__skills')[0];
+  const skills = byClass(col, 'lo-q--skill');
+  assert.deepEqual(skills.map((b) => [b.props['data-skill'], b.props['aria-pressed']]), [[0, 'false'], [1, 'true']]);
+  const empty = byClass(col, 'lo-q--empty');
+  assert.equal(empty.length, 1, 'a two-skill chess keeps the third slot empty');
+  assert.equal(find(empty[0], (v) => v.type === Img).length, 1, 'the official icon_equip_non (or its fallback)');
+  skills[0].props.onClick();
+  assert.deepEqual(changes, [[INSIDE, { skill: 0 }]]);
 });
 
 test('a card\'s picture is an OperatorImage portrait (the owner\'s picture-only outfit, B6), its avatar the fallback', () => {
@@ -133,33 +156,32 @@ test('promotion icons: E0, E1 and E2 use the official images or a phase-specific
   for (const phase of [undefined, null, -1, 3]) assert.equal(PromotionIcon({ m: null, phase }), null);
 });
 
-test('a card follows the loadout: the chosen skill and module, a lower 潜能, the 已调整 mark, the 替补 ribbon', () => {
+test('a card follows the loadout: the chosen skill and module, a lower 潜能, the 已调整 bookmark, the 替补 ribbon', () => {
   const c = card({ entries: { [INSIDE]: { skill: 0, module: 'none' } }, ops: { [CHAR(INSIDE)]: { potential: 2, cultivate: 3 } }, selected: true, notOwned: true });
   assert.ok(hasClass(c, 'is-sel') && hasClass(c, 'is-changed') && hasClass(c, 'is-standin'));
   const kit = byClass(c, 'lo-op__kit')[0];
   assert.equal(find(kit, (v) => v.type?.name === 'SkillIcon')[0].props.index, 0);
   assert.equal(find(kit, (v) => v.type?.name === 'ModuleGlyph')[0].props.id, 'none');
-  const pips = byClass(c, 'lo-op__pot')[0];
-  assert.equal(find(pips, (v) => v.type === 'i' && v.props.class === 'is-on').length, 2);
-  assert.equal(byClass(c, 'lo-op__mark').length, 1);
+  assert.deepEqual(byClass(byClass(c, 'lo-op__skills')[0], 'lo-q--skill').map((b) => b.props['aria-pressed']), ['true', 'false'], 'the column follows');
+  assert.equal(textOf(byClass(byClass(c, 'lo-op__pot')[0], 'lo-op__potn')[0]), '2');
+  const mark = byClass(c, 'lo-op__mark');
+  assert.equal(mark.length, 1);
+  assert.equal(mark[0].props.title, '已调整');
   assert.equal(textOf(byClass(c, 'lo-op__ribbon')[0]), '替补');
   // 潜能 alone counts as a change (cultivationView), like the list's row
   assert.ok(hasClass(card({ ops: { [CHAR(INSIDE)]: { potential: 5, cultivate: 3 } } }), 'is-changed'));
 });
 
-test('快速配置: the skills, the elite\'s modules (不装备 first) or the 潜能 / 练度 selects beside the card, with the list\'s handlers', () => {
+test('快速配置: the elite\'s modules (不装备 first) or the 潜能 / 练度 selects beside the card, with the list\'s handlers', () => {
   const changes = [], sets = [];
   const on = { onChange: (id, p) => changes.push([id, p]), onOps: (id, p) => sets.push([id, p]) };
-  const sk = card({ quick: 'skill', ...on });
-  assert.ok(hasClass(sk, 'is-quick'));
-  const skills = byClass(sk, 'lo-q--skill');
-  assert.deepEqual(skills.map((b) => [b.props['data-skill'], b.props['aria-pressed']]), [[0, 'false'], [1, 'true']]);
-  assert.equal(byClass(sk, 'lo-q--empty').length, 1, 'a two-skill chess keeps the third slot empty');
-  skills[0].props.onClick();
-  const mods = byClass(card({ quick: 'module', ...on }), 'lo-q--mod');
+  const md = card({ quick: 'module', ...on });
+  assert.ok(hasClass(md, 'is-quick'));
+  const mods = byClass(byClass(md, 'lo-op__quick')[0], 'lo-q--mod');
   assert.deepEqual(mods.map((b) => b.props['data-module']), ['none', 'uniequip_002_inside']);
   mods[0].props.onClick();
-  assert.deepEqual(changes, [[INSIDE, { skill: 0 }], [INSIDE, { module: 'none' }]]);
+  assert.deepEqual(changes, [[INSIDE, { module: 'none' }]]);
+  assert.equal(byClass(card({ quick: 'skill', ...on }), 'lo-op__quick').length, 0, 'no skill column any more: the skills are on every card');
   const sel = find(card({ quick: 'cult', ...on }), (v) => v.type?.name === 'ComboBox');
   assert.deepEqual(sel.map((s) => s.props['data-cult']), ['potential', 'cultivate']);
   sel[0].props.onChange({ currentTarget: { value: '3' } });
@@ -170,24 +192,98 @@ test('快速配置: the skills, the elite\'s modules (不装备 first) or the �
   assert.equal(textOf(byClass(noElite, 'lo-op__none')[0]), '无精锐');
 });
 
-test('the bottom bar: a tier with nothing is disabled, a jump names its tier, open 自选 slots badge 5 / 6, 确认配置 only in 快速配置', () => {
-  const jumps = [];
-  const counts = { 1: 20, 2: 20, 3: 20, 4: 0, 5: 20, 6: 16 };
-  const bar = DeckBar({ counts, active: 2, onJump: (t) => jumps.push(t), diyOpen: { 5: 2, 6: 0 }, quick: null, onConfirm() {} });
-  const tiers = byClass(bar, 'lo-bbar__tier');
-  assert.deepEqual(tiers.map((b) => b.props['data-tier']), [1, 2, 3, 4, 5, 6]);
-  assert.deepEqual(tiers.map((b) => !!b.props.disabled), [false, false, false, true, false, false]);
-  assert.ok(hasClass(tiers[1], 'is-on'));
-  tiers[4].props.onClick();
-  assert.deepEqual(jumps, [5]);
-  const diy = byClass(bar, 'lo-bbar__diy');
-  assert.equal(diy.length, 1, 'only tier 5 has open slots');
+test('the groups: 按等阶 one per tier (a 自选 tier kept unless filtering), 按盟约 one per bond in order, an operator in each of its bonds', () => {
+  const list = [
+    { chessId: 'a', tier: 1, bonds: ['yanShip'] }, { chessId: 'b', tier: 3, bonds: ['yanShip', 'preciShip'] }, { chessId: 'c', tier: 3, bonds: ['egirShip'] },
+  ];
+  const bonds = [{ bondId: 'yanShip' }, { bondId: 'egirShip' }, { bondId: 'kjeragShip' }, { bondId: 'preciShip' }];
+  const slots = [{ tier: 5 }, { tier: 6 }];
+  assert.deepEqual(deckGroups(list, 'tier', bonds, slots).map((g) => [g.key, g.items.map((c) => c.chessId)]),
+    [['t:1', ['a']], ['t:3', ['b', 'c']], ['t:5', []], ['t:6', []]]);
+  assert.deepEqual(deckGroups(list, 'tier', bonds, slots, true).map((g) => g.key), ['t:1', 't:3'], 'filtering: no empty 自选 tier');
+  const byBond = deckGroups(list, 'bond', bonds, slots);
+  assert.deepEqual(byBond.map((g) => [g.key, g.items.map((c) => c.chessId)]), [['b:yanShip', ['a', 'b']], ['b:egirShip', ['c']], ['b:preciShip', ['b']]],
+    'the bonds\' order, a bond without members dropped, b in both of its bonds');
+  assert.equal(byBond[0].bond.bondId, 'yanShip');
+});
+
+test('the bond marker: the emblem, the name, the count', () => {
+  const mk = BondMark({ m: null, bond: { bondId: 'yanShip', name: '炎' }, count: 10 });
+  assert.ok(hasClass(mk, 'lo-tmark') && hasClass(mk, 'lo-bmark'));
+  assert.equal(mk.props['aria-hidden'], 'true');
+  assert.equal(find(mk, (v) => v.type === Img)[0].props.class, 'lo-bmark__icon');
+  assert.equal(textOf(byClass(mk, 'lo-bmark__name')[0]), '炎');
+  assert.equal(textOf(byClass(mk, 'lo-tmark__cnt')[0]), '10');
+});
+
+test('the index: 收起, ALL lit without a filter, an entry per tier (none disabled while it has operators) or bond, a press filters, again clears; folded', () => {
+  const picks = [], folds = [];
+  const counts = { 't:1': 20, 't:2': 20, 't:3': 0, 't:4': 18, 't:5': 20, 't:6': 16, 'b:yanShip': 10 };
+  const base = { m: null, bonds: [{ bondId: 'yanShip', name: '炎' }, { bondId: 'egirShip', name: '阿戈尔' }], counts, onPick: (k) => picks.push(k), onFold: (f) => folds.push(f), folded: false };
+  const idx = DeckIndex({ ...base, group: 'tier', active: null, diyOpen: { 5: 2, 6: 0 } });
+  assert.equal(idx.props['data-testid'], 'loadout-index');
+  const all = byClass(idx, 'lo-idx__all')[0];
+  assert.ok(hasClass(all, 'is-on'), 'ALL lit');
+  const items = byClass(idx, 'lo-idx__item').filter((b) => b !== all);
+  assert.deepEqual(items.map((b) => b.props['data-key']), ['t:1', 't:2', 't:3', 't:4', 't:5', 't:6']);
+  assert.deepEqual(items.map((b) => !!b.props.disabled), [false, false, true, false, false, false]);
+  assert.deepEqual(items.map((b) => textOf(byClass(b, 'lo-idx__roman')[0])), ['I', 'II', 'III', 'IV', 'V', 'VI']);
+  const diy = byClass(idx, 'lo-idx__diy');
+  assert.equal(diy.length, 1, 'only tier 5 has open 自选 slots');
   assert.equal(textOf(diy[0]).trim(), '2');
-  assert.equal(byClass(bar, 'lo-confirm').length, 0);
+  items[4].props.onClick();
+  byClass(idx, 'lo-idx__fold')[0].props.onClick();
+  const lit = DeckIndex({ ...base, group: 'tier', active: 't:5' });
+  const five = byClass(lit, 'lo-idx__item').find((b) => b.props['data-key'] === 't:5');
+  assert.ok(hasClass(five, 'is-on') && !hasClass(byClass(lit, 'lo-idx__all')[0], 'is-on'));
+  five.props.onClick();                          // the lit entry again: all
+  byClass(lit, 'lo-idx__all')[0].props.onClick();
+  assert.deepEqual(picks, ['t:5', null, null]);
+  assert.deepEqual(folds, [true]);
+  const bonds = DeckIndex({ ...base, group: 'bond', active: null });
+  const bitems = byClass(bonds, 'lo-idx__item').filter((b) => !hasClass(b, 'lo-idx__all'));
+  assert.deepEqual(bitems.map((b) => [b.props['data-key'], textOf(byClass(b, 'lo-idx__label')[0]), !!b.props.disabled]), [['b:yanShip', '炎', false], ['b:egirShip', '阿戈尔', true]]);
+  assert.equal(find(bitems[0], (v) => v.type === Img)[0].props.class, 'lo-idx__bond', 'its emblem');
+  const folded = DeckIndex({ ...base, group: 'tier', active: null, folded: true });
+  assert.equal(folded.props['data-testid'], 'loadout-index-unfold');
+  folded.props.onClick();
+  assert.deepEqual(folds, [true, false]);
+});
+
+test('the toggle: 按盟约 / 按等阶, the lit side named, the other its icon (the official sprites)', () => {
+  const picked = [];
+  const tog = GroupToggle({ group: 'tier', onGroup: (g) => picked.push(g) });
+  assert.equal(tog.props['data-testid'], 'loadout-group');
+  const sides = byClass(tog, 'lo-gtog__side');
+  assert.deepEqual(sides.map((b) => [b.props['data-group'], b.props['aria-selected'], b.props['aria-label']]), [['bond', 'false', '按盟约'], ['tier', 'true', '按等阶']]);
+  assert.equal(byClass(sides[0], 'lo-gtog__label').length, 0);
+  assert.equal(textOf(byClass(sides[1], 'lo-gtog__label')[0]), '按等阶');
+  sides[0].props.onClick();
+  assert.deepEqual(picked, ['bond']);
+});
+
+test('the two blocks: 干员持有 owned / all, 自选编队 filled / all, each opens its tab', () => {
+  const opened = [];
+  const chips = DeckChips({ owned: 60, total: 67, nDiy: 3, nSlots: 12, onOwnership: () => opened.push('own'), onDiy: () => opened.push('diy') });
+  const own = find(chips, (v) => v.props?.['data-testid'] === 'loadout-ownership')[0];
+  const diy = find(chips, (v) => v.props?.['data-testid'] === 'loadout-diy')[0];
+  assert.equal(textOf(byClass(own, 'lo-chip2__k')[0]), '干员持有');
+  assert.equal(textOf(byClass(own, 'lo-chip2__v')[0]), '60/67');
+  assert.equal(textOf(byClass(diy, 'lo-chip2__v')[0]), '3/12');
+  own.props.onClick(); diy.props.onClick();
+  assert.deepEqual(opened, ['own', 'diy']);
+});
+
+test('确认: closes the detail (确认) or 快速配置 (确认配置)', () => {
   const done = [];
-  const quickBar = DeckBar({ counts, active: 1, onJump() {}, diyOpen: {}, quick: 'skill', onConfirm: () => done.push(1) });
-  byClass(quickBar, 'lo-confirm')[0].props.onClick();
-  assert.deepEqual(done, [1]);
+  const c1 = DeckConfirm({ quick: false, onConfirm: () => done.push(1) });
+  assert.equal(c1.props['data-testid'], 'loadout-confirm');
+  assert.equal(textOf(byClass(c1, 'lo-confirm__l')[0]), '确认');
+  const c2 = DeckConfirm({ quick: true, onConfirm: () => done.push(2) });
+  assert.equal(c2.props['data-testid'], 'loadout-quick-done');
+  assert.equal(textOf(byClass(c2, 'lo-confirm__l')[0]), '确认配置');
+  c1.props.onClick(); c2.props.onClick();
+  assert.deepEqual(done, [1, 2]);
 });
 
 test('the tier marker: the official shopLevelSprite tag of that tier, the CSS marker (NO. and the numeral) without it', () => {
@@ -214,26 +310,13 @@ test('the ⓘ sheet has its own name, not the official tutorial chapter\'s 调�
   assert.ok(!/调度手册|DISPATCH/.test(JSON.stringify(sheet.props.title) + sheet.props.micro));
 });
 
-test('the bottom bar says a locked loadout (its full text the title), with or without 快速配置', () => {
-  const counts = { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1, 6: 1 };
-  const base = { counts, active: 1, onJump() {}, diyOpen: {}, onConfirm() {} };
-  assert.equal(byClass(DeckBar({ ...base, quick: null }), 'lo-bbar__lock').length, 0, 'not locked: no chip');
-  for (const quick of [null, 'cult']) {
-    const chip = byClass(DeckBar({ ...base, quick, locked: '本局的调配已锁定' }), 'lo-bbar__lock');
-    assert.equal(chip.length, 1);
-    assert.equal(chip[0].props.title, '本局的调配已锁定');
-    assert.equal(chip[0].props.role, 'status');
-    assert.equal(textOf(chip[0]), '本局已锁定 · 下一局生效');
-  }
-});
-
-test('the card view says a locked loadout once — the bottom bar\'s chip —, not in the top note, the sync chip or the drawer (§35.18)', () => {
+test('the card view says a locked loadout once — the chip after the two blocks —, not in a note, the sync chip or the drawer (§35.18)', () => {
   const src = readFileSync(path.join(ROOT, 'public/js/screens/loadout.js'), 'utf8');
-  assert.match(src, /: quick \? t\('快速编辑：展示干员精锐形态的技能与模组，改动即时保存'\) : locked \? null : fromText;/, 'no lock text in the top note');
-  assert.match(src, /\$\{deckNote \? html`<p class="lo-top__note" title=\$\{deckNote\}>\$\{deckNote\}<\/p>` : null\}/);
+  assert.match(src, /const deckNote = quick === 'cult' \? t\('潜能与练度按干员保存，普通、精锐形态与自选共用'\) : quick \? t\('快速编辑：展示干员精锐形态的技能与模组，改动即时保存'\) : null;/, 'no lock text in the top note');
   assert.match(src, /onReset=\$\{resetOne\} locked=\$\{locked && !deck\}/, 'the drawer\'s detail adds no notice in the card view');
   assert.match(src, /: html`\$\{syncText && st\.sync !== 'locked' \? html`<span class=\$\{cx\('lo-sync', syncCls\)\} role="status">/, 'nor the card view\'s sync chip');
-  assert.match(src, /locked=\$\{locked \? lockedText : null\} \/>`/, 'the bottom bar keeps it, its full text the title');
+  assert.match(src, /\$\{locked \? html`<span class="lo-lockchip" role="status" data-testid="loadout-deck-locked" title=\$\{lockedText\}><\$\{Icon\} name="info" \/><span>\$\{t\('本局已锁定 · 下一局生效'\)\}<\/span><\/span>` : null\}/,
+    'the chip keeps it, its full text the title');
   // the list view keeps its own note and the detail's
   assert.match(src, /: html`<p class=\$\{cx\('lo-note', locked && 'is-locked'\)\}><\$\{Icon\} name="info" \/>\$\{locked \? lockedText : fromText\}<\/p>`\}/);
   assert.doesNotMatch(readFileSync(path.join(ROOT, 'public/css/screens/loadout.css'), 'utf8'), /lo-top__note\.is-locked/);
@@ -255,7 +338,7 @@ test('the 转场 belong to the card view: the list keeps lo-in and its narrow-sc
 
 test('the view\'s css: every text size follows 文字大小 (var(--t)), no !important', () => {
   const css = readFileSync(path.join(ROOT, 'public/css/screens/loadout.css'), 'utf8');
-  const at = css.indexOf('卡片视图 (optional');
+  const at = css.indexOf('卡片视图 (the default view');
   assert.ok(at > 0, 'the card view section');
   const section = css.slice(at);
   const sizes = [...section.matchAll(/font-size:\s*([^;}]+)/g)].map((m) => m[1].trim()).filter((v) => v !== 'inherit');

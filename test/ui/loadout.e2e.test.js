@@ -10,6 +10,7 @@
 // Every page must finish with zero console errors / page errors / failed requests. Screenshots: test/e2e/out/loadout-*.png
 
 import { seedReleaseRead } from '../helpers/releaseNotes.js';
+import { seedLoadoutView } from '../helpers/loadoutView.js';
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
@@ -60,6 +61,7 @@ describe('干员调配 overlay (real server, headless Chrome)', { skip: !ENABLED
       sessionStorage.setItem('sp.entered', '1');
     });
     await seedReleaseRead(page);
+    await seedLoadoutView(page); // written on the list view (the card view is the default since 2026-11-30)
     await page.goto(`${base}/`, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => globalThis.__SP__?.store.get().connection.status === 'online' && !!document.querySelector('.lobby-screen'), { timeout: 30000 });
     return { ctx, page, problems };

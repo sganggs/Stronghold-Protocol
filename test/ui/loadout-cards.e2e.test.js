@@ -1,13 +1,15 @@
-// Browser E2E of the 干员调配 overlay's optional 卡片视图 against the real server, headless Chrome (puppeteer-core + system
-// Chrome). Opt-in: SP_E2E=1 node --test test/ui/loadout-cards.e2e.test.js
+// Browser E2E of the 干员调配 overlay's 卡片视图 (the default since 2026-11-30, the official 物资调配处) against the real
+// server, headless Chrome (puppeteer-core + system Chrome). Opt-in: SP_E2E=1 node --test test/ui/loadout-cards.e2e.test.js
 //
-// Desktop 1920×1080: the overlay opens in the list (the default) → 卡片视图 → tier groups of cards behind the official
-// tier tags (or the CSS marker) with the 甄选干员 cards closing tiers 5 / 6, the choice kept across a reopen → a card opens
-// the detail in the drawer, the same card again closes it → 快速配置: S1 on 隐现's card is stored like the list's quick
-// choice → Esc peels back 快速配置, the drawer, then the overlay → a tier jump scrolls the deck → leaving the tab (the
-// 甄选干员 card, 干员持有) closes 快速配置 and the drawer, so one Esc there closes the overlay → ⓘ 卡片视图说明 → 筛选 → 列表
-// goes back; a locked loadout said once, in the bottom bar (not again in the top bar, its sync chip or the drawer). Phone
-// 844×390 (touch): the cards, the drawer over them, a locked loadout said in the bottom bar (with 快速配置 too). The list at 844×390 keeps its own opening: lo-in, no 转场, nothing replayed by the detail toggle.
+// Desktop 1920×1080: a fresh browser opens the cards → tier groups behind the official tier tags (or the CSS marker) with
+// the 甄选干员 cards closing tiers 5 / 6 and the index at the right → an index entry shows one tier, ALL all → 按盟约 (kept):
+// a group per bond, in the index's order → a card opens the detail in the drawer, 确认 closes it → a skill tapped on the
+// card is stored like the list's quick choice → 快速配置 (modules, 潜能 · 练度) → Esc peels back 快速配置, the drawer, then
+// the overlay → leaving the tab (the 甄选干员 card, 干员持有) closes 快速配置 and the drawer, so one Esc there closes the
+// overlay → a locked loadout said once, the chip after the two blocks (not in a note, the sync chip or the drawer) →
+// ⓘ 卡片视图说明 → 筛选 → 列表 goes to the list (kept). Phone 844×390 (touch): two rows beside the index, the drawer over
+// them, the lock chip on screen with 快速配置 open. The list at 844×390 keeps its own opening: lo-in, no 转场, nothing
+// replayed by the detail toggle.
 // Every page must finish with zero console errors / page errors / failed requests. Screenshots: test/e2e/out/loadout-cards-*.png
 
 import { seedReleaseRead } from '../helpers/releaseNotes.js';
@@ -143,35 +145,37 @@ describe('干员调配 卡片视图 (real server, headless Chrome)', { skip: !EN
     });
   }
 
-  test('desktop: list by default → cards (kept), drawer, 快速配置, Esc layers, tier jump, back to the list', async () => {
+  test('desktop: the cards by default, the index, 按盟约 (kept), drawer + 确认, a skill on the card, 快速配置, Esc layers, the lock chip, back to the list', async () => {
     const { ctx, page, problems } = await open();
     try {
       await openOverlay(page);
-      assert.equal(await page.$$eval('.lo-card', (els) => els.length), 112, 'the list is the default');
-      assert.equal(await page.$('.lo-deck'), null);
-      await clickSel(page, '[data-testid="loadout-view-deck"]');
       await page.waitForSelector('[data-testid="loadout-deck"] .lo-op[data-chess]', { visible: true });
+      assert.equal(await page.$('.lo-card'), null, 'not the list');
       const deck = await page.evaluate(() => ({
         cards: document.querySelectorAll('.lo-op[data-chess]').length,
         groups: [...document.querySelectorAll('.lo-tgroup')].map((g) => Number(g.dataset.tier)),
         diy: [...document.querySelectorAll('.lo-op--diy')].map((d) => Number(d.dataset.diyTier)),
         rows: new Set([...document.querySelectorAll('.lo-tgroup[data-tier="1"] .lo-op')].map((c) => Math.round(c.getBoundingClientRect().top))).size,
         scrolls: (() => { const d = document.querySelector('.lo-deck'); return d.scrollWidth > d.clientWidth; })(),
-        bar: document.querySelectorAll('.lo-bbar__tier').length,
+        index: [...document.querySelectorAll('[data-testid="loadout-index"] .lo-idx__item')].map((b) => b.dataset.key),
+        skills: document.querySelectorAll('.lo-op[data-chess] .lo-op__skills').length,
         stored: localStorage.getItem('sp.pref.loadout.view'),
-        layers: [...document.querySelector('.lo').children].filter((c) => !c.classList.contains('lo__bg')).map((c) => getComputedStyle(c).position),
+        layers: [...document.querySelector('.lo').children].filter((c) => !c.classList.contains('lo__bg') && !c.classList.contains('lo-idx')).map((c) => getComputedStyle(c).position),
         marks: [...document.querySelectorAll('.lo-tmark')].map((mk) => (mk.querySelector('img.lo-tmark__art') ? 'art' : mk.querySelector('.lo-tmark__css') ? 'css' : '?')),
         slogan: getComputedStyle(document.querySelector('.lo-tmark'), '::after').content,
         tagInManifest: !!globalThis.__SP__.data.get('assets')?.ui?.['shopLevelSprite/shop_level_tag_1'],
+        clear: (() => { const d = document.querySelector('.lo-deck').getBoundingClientRect(), i = document.querySelector('.lo-idx').getBoundingClientRect(); return d.right <= i.left + 1; })(),
       }));
       assert.equal(deck.cards, 112, 'every visible chess as a card');
       assert.deepEqual(deck.groups, [1, 2, 3, 4, 5, 6]);
       assert.deepEqual(deck.diy, [5, 6], 'the 甄选干员 cards close tiers 5 and 6');
       assert.equal(deck.rows, 2, 'a tier group flows in two rows');
       assert.ok(deck.scrolls, 'the deck scrolls sideways');
-      assert.equal(deck.bar, 6);
-      assert.equal(deck.stored, '"deck"');
+      assert.deepEqual(deck.index, ['all', 't:1', 't:2', 't:3', 't:4', 't:5', 't:6']);
+      assert.equal(deck.skills, 112, 'the skills at every card\'s right');
+      assert.equal(deck.stored, null, 'nothing stored: the default');
       assert.ok(deck.layers.every((p) => p === 'relative'), `every layer stacks above the background ${deck.layers}`);
+      assert.ok(deck.clear, 'the deck ends where the index begins');
       assert.equal(deck.marks.length, 6);
       assert.ok(deck.marks.every((k) => k === 'art' || k === 'css'), `a tier tag or the CSS marker before every group ${deck.marks}`);
       assert.ok(deck.slogan === 'none' || deck.slogan === 'normal', `no invented slogan on the marker (${deck.slogan})`);
@@ -186,7 +190,34 @@ describe('干员调配 卡片视图 (real server, headless Chrome)', { skip: !EN
         .some((a) => /^lo-tr-/.test(String(a.animationName)) && a.playState === 'running'));
       await page.screenshot({ path: path.join(OUT, 'loadout-cards-desktop.png') });
 
-      // a card opens the drawer with the list's own detail; the same card again closes it
+      // the index: one tier, then ALL
+      await page.click('[data-testid="loadout-index"] [data-key="t:3"]');
+      await page.waitForFunction(() => [...document.querySelectorAll('.lo-tgroup')].map((g) => g.dataset.tier).join() === '3', { timeout: 5000 });
+      assert.ok(await page.$('[data-testid="loadout-index"] [data-key="t:3"].is-on'));
+      await page.click('[data-testid="loadout-index"] [data-key="all"]');
+      await page.waitForFunction(() => document.querySelectorAll('.lo-tgroup').length === 6, { timeout: 5000 });
+
+      // 按盟约: a group per bond, each card a member of its group's bond, the groups in the index's order; kept
+      await page.click('[data-testid="loadout-group"] [data-group="bond"]');
+      await page.waitForSelector('.lo-tgroup[data-bond]', { visible: true });
+      const byBond = await page.evaluate(() => {
+        const groups = [...document.querySelectorAll('.lo-tgroup[data-bond]')].map((g) => g.dataset.bond);
+        const index = [...document.querySelectorAll('[data-testid="loadout-index"] .lo-idx__item:not(.lo-idx__all)')].map((b) => b.dataset.key.slice(2));
+        const strays = [...document.querySelectorAll('.lo-tgroup[data-bond]')].flatMap((g) => [...g.querySelectorAll('.lo-op[data-chess]')]
+          .filter((c) => !(globalThis.__SP__.data.lookup('chess', c.dataset.chess)?.bonds || []).includes(g.dataset.bond)).map((c) => `${g.dataset.bond}:${c.dataset.chess}`));
+        const core = groups.filter((id) => globalThis.__SP__.data.lookup('bonds', id)?.isCore);
+        return { groups, index, strays, coreFirst: groups.slice(0, core.length).join() === core.join(), stored: localStorage.getItem('sp.pref.loadout.group') };
+      });
+      assert.ok(byBond.groups.length > 8, byBond.groups.join());
+      assert.deepEqual(byBond.index, byBond.groups, 'the index lists the groups in order');
+      assert.deepEqual(byBond.strays, [], 'every card stands in a bond of its own');
+      assert.ok(byBond.coreFirst, 'core bonds first');
+      assert.equal(byBond.stored, '"bond"');
+      await page.screenshot({ path: path.join(OUT, 'loadout-cards-bond.png') });
+      await page.click('[data-testid="loadout-group"] [data-group="tier"]');
+      await page.waitForSelector('.lo-tgroup[data-tier="1"]', { visible: true });
+
+      // a card opens the drawer with the list's own detail; 确认 closes it; the same card again closes it too
       await page.click(`.lo-op[data-chess="${INSIDE}"] .lo-op__pick`);
       await page.waitForSelector('[data-testid="loadout-drawer"] .lo-detail .lo-skill', { visible: true });
       assert.equal(await page.$eval('[data-testid="loadout-drawer"] .lo-dhead__name', (el) => el.textContent.trim()), '隐现');
@@ -197,20 +228,29 @@ describe('干员调配 卡片视图 (real server, headless Chrome)', { skip: !EN
       }, INSIDE);
       assert.ok(covered, 'the picked card stays visible beside the drawer');
       await page.screenshot({ path: path.join(OUT, 'loadout-cards-drawer.png') });
+      await clickSel(page, '[data-testid="loadout-confirm"]');
+      await page.waitForSelector('[data-testid="loadout-drawer"]', { hidden: true });
+      await page.click(`.lo-op[data-chess="${INSIDE}"] .lo-op__pick`);
+      await page.waitForSelector('[data-testid="loadout-drawer"]', { visible: true });
       await page.click(`.lo-op[data-chess="${INSIDE}"] .lo-op__pick`);
       await page.waitForSelector('[data-testid="loadout-drawer"]', { hidden: true });
 
-      // 快速配置: the same stored choice as the list's quick buttons
-      await clickSel(page, '[data-testid="loadout-quick"]');
-      await page.waitForSelector(`.lo-op[data-chess="${INSIDE}"] .lo-op__quick .lo-q--skill[data-skill="0"]`, { visible: true });
-      await page.click(`.lo-op[data-chess="${INSIDE}"] .lo-op__quick .lo-q--skill[data-skill="0"]`);
+      // a skill tapped on the card: the same stored choice as the list's quick buttons
+      await page.click(`.lo-op[data-chess="${INSIDE}"] .lo-op__skills .lo-q--skill[data-skill="0"]`);
       // (stored by operator: sp.pref.loadout v2, DESIGN §35.23 — 隐现 is char_498_inside)
       await page.waitForFunction((id) => JSON.parse(localStorage.getItem('sp.pref.loadout') || '{}').byChar?.[id]?.skill === 0, {}, 'char_498_inside');
+      // (the store writes localStorage before the card redraws: wait for the bookmark itself)
+      await page.waitForSelector(`.lo-op[data-chess="${INSIDE}"].is-changed .lo-op__mark`, { visible: true, timeout: 5000 });
+      assert.equal(await page.$('[data-testid="loadout-drawer"]'), null, 'a skill tap opens no drawer');
+
+      // 快速配置: the modules, then 潜能 · 练度, 确认配置 at the bottom right
+      await clickSel(page, '[data-testid="loadout-quick"]');
+      await page.waitForSelector(`.lo-op[data-chess="${INSIDE}"] .lo-op__quick .lo-q--mod`, { visible: true });
+      assert.ok(await page.$('[data-testid="loadout-quick-done"]'));
       await clickSel(page, '.lo-qseg [data-quick="cult"]');
       // 练度 is the custom combo box since round 72 (ui/comboBox.js), no native <select>
       await page.waitForSelector(`.lo-op[data-chess="${INSIDE}"] .lo-op__quick--cult .combo__btn`, { visible: true });
       await page.screenshot({ path: path.join(OUT, 'loadout-cards-quick.png') });
-      assert.ok(await page.$(`.lo-op[data-chess="${INSIDE}"].is-changed .lo-op__mark`), 'the changed card is marked');
 
       // Esc: 快速配置 first, then the drawer, then the overlay
       await page.click(`.lo-op[data-chess="${INSIDE}"] .lo-op__pick`);
@@ -224,26 +264,18 @@ describe('干员调配 卡片视图 (real server, headless Chrome)', { skip: !EN
       await escape(page);
       await page.waitForFunction(() => !document.querySelector('.lo'), { timeout: 3000 });
 
-      // the choice is kept: the overlay reopens in the cards; a tier jump scrolls the deck to that group
+      // leaving the tab closes the card view's layers: 快速配置 → the 甄选干员 card (自选编队) → back: no 快速配置 columns
       await openOverlay(page);
       assert.ok(await page.$('[data-testid="loadout-deck"]'), 'reopened in the card view');
-      await page.click('.lo-bbar__tier[data-tier="6"]');
-      await page.waitForFunction(() => {
-        const d = document.querySelector('.lo-deck');
-        const g = document.querySelector('.lo-tgroup[data-tier="6"]');
-        return g.getBoundingClientRect().left < d.getBoundingClientRect().left + d.clientWidth / 2;
-      }, { timeout: 5000 });
-      await page.waitForFunction(() => document.querySelector('.lo-bbar__tier.is-on')?.dataset.tier === '6', { timeout: 5000 });
-
-      // leaving the tab closes the card view's layers: 快速配置 → the 甄选干员 card (自选编队) → back: no 快速配置 columns
       await clickSel(page, '[data-testid="loadout-quick"]');
       await page.waitForSelector('.lo-op__quick', { visible: true });
+      await page.evaluate(() => document.querySelector('.lo-op--diy[data-diy-tier="6"]').scrollIntoView({ inline: 'center' }));
       await page.click('.lo-op--diy[data-diy-tier="6"]');
       await page.waitForFunction(() => document.querySelector('.lo-top__title')?.textContent.trim() === '自选编队', { timeout: 5000 });
       await page.click('.lo-back');
       await page.waitForSelector('[data-testid="loadout-quick"]', { visible: true });
       assert.equal(await page.$('.lo-op__quick'), null, '快速配置 did not come back stale');
-      // the drawer open → 干员持有 → ONE Esc closes the overlay (no hidden layer swallows it)
+      // the drawer open → 干员持有 (the teal block) → ONE Esc closes the overlay (no hidden layer swallows it)
       await page.click(`.lo-op[data-chess="${INSIDE}"] .lo-op__pick`);
       await page.waitForSelector('[data-testid="loadout-drawer"]', { visible: true });
       await page.click('[data-testid="loadout-ownership"]');
@@ -257,20 +289,17 @@ describe('干员调配 卡片视图 (real server, headless Chrome)', { skip: !EN
       await page.waitForSelector('[data-testid="loadout-deck"]', { visible: true });
       assert.equal(await page.$('[data-testid="loadout-drawer"]'), null);
 
-      // a locked loadout (the server's 'locked') is said once on a wide screen — the bottom bar's chip — not again in the
-      // top bar's note, its sync chip or the drawer's detail (§35.18's leftover: three times); with 快速配置 too
+      // a locked loadout (the server's 'locked') is said once on a wide screen — the chip after the two blocks — not in a
+      // note, the sync chip or the drawer's detail (§35.18's leftover: three times); with 快速配置 too
       const lockSays = () => page.evaluate(() => [...document.querySelectorAll('.lo *')].filter((el) => {
         if (![...el.childNodes].some((n) => n.nodeType === 3 && /锁定/.test(n.textContent))) return false;
         const r = el.getBoundingClientRect();
         return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden';
       }).map((el) => (el.closest('[data-testid="loadout-deck-locked"]') ? 'chip' : el.closest('[class]')?.className || el.tagName)));
       assert.deepEqual(await lockSays(), [], 'not locked: nothing said');
-      const unlockedNote = await page.$eval('.lo-top__note', (el) => el.textContent);
       await page.evaluate(async () => { (await import('/js/ui/loadoutSync.js')).loadoutStore.set({ sync: 'locked' }); });
       await page.waitForSelector('[data-testid="loadout-deck-locked"]', { visible: true, timeout: 5000 });
-      assert.deepEqual(await lockSays(), ['chip'], 'locked: once, in the bottom bar');
-      assert.equal(await page.$('.lo-top__note'), null, 'the top bar drops its note');
-      assert.ok(unlockedNote && !/锁定/.test(unlockedNote), unlockedNote);
+      assert.deepEqual(await lockSays(), ['chip'], 'locked: once, the chip');
       assert.ok((await page.$eval('[data-testid="loadout-deck-locked"]', (el) => el.title)).includes('下一局生效'), 'the full notice in the chip\'s title');
       await page.click(`.lo-op[data-chess="${INSIDE}"] .lo-op__pick`);
       await page.waitForSelector('[data-testid="loadout-drawer"] .lo-detail .lo-skill', { visible: true });
@@ -306,32 +335,32 @@ describe('干员调配 卡片视图 (real server, headless Chrome)', { skip: !EN
     } finally { await ctx.close(); }
   });
 
-  test('phone 844×390 (touch): the cards fit two rows, the drawer slides over them', async () => {
+  test('phone 844×390 (touch): the cards fit two rows beside the index, the drawer slides over them, the lock chip stays on screen', async () => {
     const { ctx, page, problems } = await open({ w: 844, h: 390, touch: true });
     try {
-      await page.evaluate(() => localStorage.setItem('sp.pref.loadout.view', JSON.stringify('deck')));
       await openOverlay(page);
       await page.waitForSelector('[data-testid="loadout-deck"] .lo-op[data-chess]', { visible: true });
-      // measured once the 转场 (lo-tr-*: the bottom bar rises into place) is over
+      // measured once the 转场 (lo-tr-*: the index slides into place) is over
       await page.waitForFunction(() => !document.querySelector('.lo')?.getAnimations({ subtree: true })
         .some((a) => /^lo-tr-/.test(String(a.animationName)) && a.playState === 'running'));
       const fit = await page.evaluate(() => {
-        const vh = window.innerHeight;
-        const bar = document.querySelector('.lo-bbar').getBoundingClientRect();
+        const vh = window.innerHeight, vw = window.innerWidth;
+        const idx = document.querySelector('.lo-idx').getBoundingClientRect();
         const cards = [...document.querySelectorAll('.lo-tgroup[data-tier="1"] .lo-op')].map((c) => c.getBoundingClientRect());
-        return { barBottom: bar.bottom, vh, rows: new Set(cards.map((r) => Math.round(r.top))).size, lowest: Math.max(...cards.map((r) => r.bottom)), barTop: bar.top };
+        return { vh, vw, idxRight: idx.right, idxLeft: idx.left, rows: new Set(cards.map((r) => Math.round(r.top))).size, lowest: Math.max(...cards.map((r) => r.bottom)),
+          deckRight: document.querySelector('.lo-deck').getBoundingClientRect().right };
       });
-      assert.ok(fit.barBottom <= fit.vh + 1, `the bottom bar is on screen ${JSON.stringify(fit)}`);
+      assert.ok(fit.idxRight <= fit.vw + 1, `the index is on screen ${JSON.stringify(fit)}`);
       assert.equal(fit.rows, 2);
-      assert.ok(fit.lowest <= fit.barTop + 1, `the cards end above the bar ${JSON.stringify(fit)}`);
+      assert.ok(fit.lowest <= fit.vh + 1, `the cards end on screen ${JSON.stringify(fit)}`);
+      assert.ok(fit.deckRight <= fit.idxLeft + 1, `the deck stops at the index ${JSON.stringify(fit)}`);
       await page.tap(`.lo-op[data-chess="${INSIDE}"] .lo-op__pick`);
       await page.waitForSelector('[data-testid="loadout-drawer"] .lo-detail', { visible: true });
       await page.screenshot({ path: path.join(OUT, 'loadout-cards-phone.png') });
       await page.tap('.lo-drawer__close');
       await page.waitForSelector('[data-testid="loadout-drawer"]', { hidden: true });
 
-      // a locked loadout (the server's 'locked'): the top bar's note is hidden at this width, the bottom bar says it —
-      // with 快速配置 open too
+      // a locked loadout (the server's 'locked'): the chip after the two blocks says it — with 快速配置 open too
       assert.equal(await page.$('[data-testid="loadout-deck-locked"]'), null);
       await page.evaluate(async () => { (await import('/js/ui/loadoutSync.js')).loadoutStore.set({ sync: 'locked' }); });
       await page.waitForSelector('[data-testid="loadout-deck-locked"]', { visible: true, timeout: 5000 });
@@ -339,20 +368,21 @@ describe('干员调配 卡片视图 (real server, headless Chrome)', { skip: !EN
       await page.waitForSelector('[data-testid="loadout-quick-done"]', { visible: true });
       const lock = await page.evaluate(() => {
         const r = document.querySelector('[data-testid="loadout-deck-locked"]').getBoundingClientRect();
-        const done = document.querySelector('[data-testid="loadout-quick-done"]').getBoundingClientRect();
-        return { left: r.left, right: r.right, top: r.top, w: r.width, vw: window.innerWidth, vh: window.innerHeight, doneLeft: done.left,
+        const idx = document.querySelector('.lo-idx').getBoundingClientRect();
+        return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, w: r.width, vh: window.innerHeight, idxLeft: idx.left,
           title: document.querySelector('[data-testid="loadout-deck-locked"]').title };
       });
-      assert.ok(lock.w > 40 && lock.right <= lock.doneLeft + 1 && lock.top < lock.vh, `the chip is on screen beside 确认配置 ${JSON.stringify(lock)}`);
+      assert.ok(lock.w > 20 && lock.right <= lock.idxLeft + 1 && lock.top >= 0 && lock.bottom <= lock.vh, `the chip is on screen ${JSON.stringify(lock)}`);
       assert.ok(lock.title.includes('下一局生效'), lock.title);
       await page.screenshot({ path: path.join(OUT, 'loadout-cards-phone-locked.png') });
       assert.deepEqual(problems, []);
     } finally { await ctx.close(); }
   });
 
-  test('the list (the default) keeps its own opening at 844×390: lo-in, no 转场, the detail toggle replays nothing', async () => {
+  test('the list keeps its own opening at 844×390: lo-in, no 转场, the detail toggle replays nothing', async () => {
     const { ctx, page, problems } = await open({ w: 844, h: 390, touch: true });
     try {
+      await page.evaluate(() => localStorage.setItem('sp.pref.loadout.view', JSON.stringify('list')));
       await openOverlay(page);
       await page.waitForSelector('.lo .lo-card', { visible: true });
       const opening = await page.evaluate(() => ({
