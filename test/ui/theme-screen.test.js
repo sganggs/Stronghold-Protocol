@@ -223,6 +223,8 @@ test('wiring: the 规程 lobby entry outside 经典界面, 设置 → 界面主�
   assert.match(main, /import \{ ThemeScreenHost \} from '\.\/screens\/themeScreen\.js';/);
   assert.match(main, /<\$\{ThemeScreenHost\} \/>/);
   assert.match(read('public/index.html'), /<link rel="stylesheet" href="\/css\/screens\/theme\.css" \/>/);
+  assert.match(read('public/js/screens/game.js'), /shortcutBlocked\(act, \{ modal: !!document\.querySelector\('\.modal, \.guide, \.tscr'\)/,
+    'opened from the match\'s settings, the screen owns the keyboard: no match shortcut acts under it');
   const screen = read('public/js/screens/themeScreen.js');
   assert.match(screen, /useModalFocus\(true, back, boxRef\)/, 'Esc and the back plate go back from a sub-view, then close');
   assert.match(screen, /usePrefabPack\(groups, packId, \{ includeDefault: true \}\)/, 'the match\'s own prefab pack loader');

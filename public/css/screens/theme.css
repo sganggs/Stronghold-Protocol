@@ -113,15 +113,15 @@
 }
 .tscr__item:hover:not(.is-chosen) { border-color: #8a8c8c; }
 .tscr__item:focus-visible { outline: 2px solid #5df0c6; outline-offset: 2px; }
-/* in use: the official applied mark (variant_skin_applied_icon, 47 × 52) at the card's left */
-.tscr__applied { position: absolute; left: .26rem; top: 50%; width: .47rem; height: .52rem; transform: translateY(-50%); display: grid; place-items: center; }
+/* in use: the official applied mark (variant_skin_applied_icon, 47 × 52; the recording draws it about 55 × 62) at the card's left */
+.tscr__applied { position: absolute; left: .25rem; top: 50%; width: .56rem; height: .62rem; transform: translateY(-50%); display: grid; place-items: center; }
 .tscr__appliedimg { width: 100%; height: 100%; object-fit: contain; }
 .tscr__appliedico { width: .4rem; height: .4rem; padding: .03rem; border: .03rem solid #fff; color: #fff; }
 
 .tscr__bar {
   position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--tscr-bar) + var(--sa-b, 0px));
   display: flex; align-items: center; gap: .3rem;
-  padding: 0 calc(var(--sa-r, 0px) + .42rem) var(--sa-b, 0px) calc(var(--sa-l, 0px) + .7rem);
+  padding: 0 calc(var(--sa-r, 0px) + .42rem) var(--sa-b, 0px) calc(var(--sa-l, 0px) + .48rem);
   background: linear-gradient(180deg, #121313, #090909 60%);
   border-top: 1px solid rgba(255, 255, 255, .06);
 }
@@ -150,18 +150,20 @@
    machine at the right) */
 .tscr__apply {
   position: relative; display: flex; align-items: center; gap: .14rem;
-  width: max(4.31rem, 32px, calc(150px * var(--sp-ui, 1))); height: max(.97rem, 32px, calc(44px * var(--sp-ui, 1)));
-  margin-left: .24rem; padding: 0 .3rem 0 .26rem;
+  /* the recording's 4.31rem; longer words (another language, a larger text size) widen it */
+  min-width: max(4.31rem, 32px, calc(150px * var(--sp-ui, 1))); height: max(.97rem, 32px, calc(44px * var(--sp-ui, 1)));
+  margin-left: .24rem; padding: 0 1.05rem 0 .26rem;
   border: 0; color: #141d1f;
   background: linear-gradient(100deg, #34d2a6, #2bb38e 78%, #25352f 78% 100%);
   box-shadow: 0 0 0 .02rem rgba(255, 255, 255, .7), 0 .03rem .1rem rgba(0, 0, 0, .55);
-  font-size: calc(.4 * var(--t)); font-weight: 900; letter-spacing: .04em; line-height: 1.1; white-space: nowrap;
+  /* capped at the recording's size: the plate's right fifth is the machine of its picture */
+  font-size: min(calc(.4 * var(--t)), .44rem); font-weight: 900; letter-spacing: .04em; line-height: 1.1; white-space: nowrap;
   cursor: var(--sp-cursor-pointer, pointer);
 }
 /* both pictures carry the same 287 × 66 plate — btn_confirm (314 × 92) at 13, 1 with a glow round it, btn_selected
    (292 × 69) at 2, 1 — so the picture is laid over the button with the plate on the button's box */
 .tscr__apply.has-art {
-  isolation: isolate; background: none; box-shadow: none; padding-left: .84rem;
+  isolation: isolate; background: none; box-shadow: none; padding-left: .9rem;
   --art-l: calc(-13 / 287 * 100%); --art-t: calc(-1 / 66 * 100%); --art-w: calc(314 / 287 * 100%); --art-h: calc(92 / 66 * 100%);
 }
 .tscr__apply.has-art.is-applied { --art-l: calc(-2 / 287 * 100%); --art-w: calc(292 / 287 * 100%); --art-h: calc(69 / 66 * 100%); }
@@ -172,7 +174,7 @@
 .tscr__apply.has-art .tscr__applyico { display: none; }
 .tscr__applyico { flex: none; display: grid; place-items: center; width: .5rem; height: .5rem; border: .035rem solid currentColor; }
 .tscr__applyico .icon { width: .36rem; height: .36rem; }
-.tscr__applytxt { overflow: hidden; text-overflow: ellipsis; }
+.tscr__applytxt { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .tscr__apply:hover:not(:disabled) { filter: brightness(1.08); }
 .tscr__apply:focus-visible { outline: 2px solid #eef0ef; outline-offset: 3px; }
 .tscr__apply:disabled { cursor: var(--sp-cursor-default, default); }
@@ -244,12 +246,13 @@
 /* an effect (the recording: a 470 × 95 black pill with a light rim; the one playing turns light grey) */
 .tscr-fx__btn {
   position: relative; flex: none; display: flex; align-items: center; justify-content: center;
-  width: 100%; height: max(.95rem, 32px, calc(44px * var(--sp-ui, 1)));
-  padding: 0 .9rem;
-  border: .03rem solid #cfd1d1; border-radius: .5rem;
-  background: #050505; color: #f4f4f4;
-  box-shadow: 0 .04rem .12rem rgba(0, 0, 0, .7), inset 0 0 0 .02rem #262727;
-  font-size: calc(.3 * var(--t)); line-height: 1.2; white-space: nowrap;
+  width: 100%; min-height: max(.95rem, 32px, calc(44px * var(--sp-ui, 1)));
+  /* the name a little right of the middle, clear of the icon (the recording: its middle .2rem right of the pill's) */
+  padding: .04rem .75rem .04rem 1.15rem;
+  border: .035rem solid #d6d8d8; border-radius: .5rem;
+  background: #050505; color: #f6f6f6;
+  box-shadow: 0 0 .06rem rgba(255, 255, 255, .22), 0 .04rem .12rem rgba(0, 0, 0, .7), inset 0 0 0 .02rem #262727;
+  font-size: calc(.32 * var(--t)); font-weight: 500; line-height: 1.1; text-align: center; text-wrap: balance;
   cursor: var(--sp-cursor-pointer, pointer);
 }
 .tscr-fx__btn:hover { background: #151616; }
@@ -258,7 +261,7 @@
 .tscr-fx__ico { position: absolute; left: .5rem; top: 50%; width: .6rem; height: .6rem; transform: translateY(-50%); object-fit: contain; }
 .tscr-fx__btn.is-on .tscr-fx__ico { filter: brightness(0); }
 .tscr-fx__ico--none { display: block; width: .34rem; height: .34rem; margin-left: .13rem; border: .04rem solid currentColor; border-radius: 50%; }
-.tscr-fx__name { overflow: hidden; text-overflow: ellipsis; }
+.tscr-fx__name { min-width: 0; overflow-wrap: break-word; }
 /* what plays (variant_skin_list_info_bg) */
 .tscr-fx__now {
   position: absolute; left: calc(var(--sa-l, 0px) + .83rem); bottom: calc(var(--sa-b, 0px) + .62rem); z-index: 4;
@@ -292,11 +295,11 @@
 /* a line (variant_skin_audio_voice_item_normal / _playing: a black box with its ▶, light grey with ■ while it plays) */
 .tscr-vo__row {
   flex: none; display: flex; align-items: center; gap: .26rem;
-  width: 100%; height: max(1.04rem, 32px, calc(44px * var(--sp-ui, 1)));
-  padding: 0 .2rem 0 .3rem;
+  width: 100%; min-height: max(1.04rem, 32px, calc(44px * var(--sp-ui, 1)));
+  padding: .04rem .2rem .04rem .3rem;
   border: .03rem solid #8b8d8d; background: #020202; color: #f2f2f2;
   box-shadow: 0 .03rem .1rem rgba(0, 0, 0, .7);
-  font-size: calc(.3 * var(--t)); line-height: 1.2; white-space: nowrap; text-align: left;
+  font-size: calc(.3 * var(--t)); line-height: 1.15; text-align: left;
   cursor: var(--sp-cursor-pointer, pointer);
 }
 /* the pictures' plate is their top 59 of 73 rows (a shadow under it): the line sits on the plate */
@@ -309,7 +312,7 @@
 .tscr-vo__ico { flex: none; display: grid; place-items: center; width: .32rem; height: .32rem; }
 .tscr-vo__ico .icon { width: .32rem; height: .32rem; }
 .tscr-vo__stop { display: block; width: .2rem; height: .2rem; background: currentColor; }
-.tscr-vo__name { overflow: hidden; text-overflow: ellipsis; }
+.tscr-vo__name { min-width: 0; overflow-wrap: break-word; text-wrap: balance; }
 
 /* ---- the 规程 lobby's 更换主题 (bottom left; the recording: the tools in grey brackets, the name under them) ------- */
 .theme-entry {
@@ -347,7 +350,7 @@
   .tscr__desc { font-size: min(calc(.26 * var(--t)), calc(12px + var(--t-step))); }
   .tscr__acts { gap: .12rem; }
   .tscr__small { min-width: 0; height: 44px; padding: 0 .16rem; font-size: min(calc(.28 * var(--t)), calc(13px + var(--t-step))); }
-  .tscr__apply { width: auto; min-width: max(3.2rem, 32px, calc(120px * var(--sp-ui, 1))); height: 44px; margin-left: .06rem; font-size: min(calc(.4 * var(--t)), calc(16px + var(--t-step))); }
+  .tscr__apply { min-width: max(3.2rem, 32px, calc(120px * var(--sp-ui, 1))); height: 44px; margin-left: .06rem; padding-right: .6rem; font-size: min(calc(.4 * var(--t)), calc(16px + var(--t-step))); }
   .tscr__apply.has-art { padding-left: .86rem; }
   .tscr-fx__stage, .tscr-vo__stage { right: calc(var(--sa-r, 0px) + 4.1rem); }
   .tscr-fx__stage {
@@ -356,13 +359,13 @@
   }
   .tscr-fx__side { right: calc(var(--sa-r, 0px) + .22rem); top: calc(var(--sa-t, 0px) + .16rem); bottom: .16rem; width: 3.7rem; }
   .tscr-fx__list { gap: .16rem; padding-bottom: .4rem; }
-  .tscr-fx__btn { height: 44px; padding: 0 .76rem; font-size: min(calc(.3 * var(--t)), calc(14px + var(--t-step))); }
+  .tscr-fx__btn { min-height: 44px; padding: .03rem .5rem .03rem .9rem; font-size: min(calc(.3 * var(--t)), calc(14px + var(--t-step))); }
   .tscr-fx__ico { left: .3rem; width: .5rem; height: .5rem; }
   .tscr-fx__now { left: calc(var(--sa-l, 0px) + .3rem); bottom: calc(var(--sa-b, 0px) + .2rem); font-size: min(calc(.28 * var(--t)), calc(13px + var(--t-step))); }
   .tscr-fx__none { font-size: min(calc(.3 * var(--t)), calc(14px + var(--t-step))); }
   .tscr-vo__side { right: calc(var(--sa-r, 0px) + .22rem); top: calc(var(--sa-t, 0px) + .16rem); bottom: calc(var(--sa-b, 0px) + .16rem); width: 3.7rem; }
   .tscr-vo__list { gap: .1rem; }
-  .tscr-vo__row { height: 44px; font-size: min(calc(.3 * var(--t)), calc(14px + var(--t-step))); }
+  .tscr-vo__row { min-height: 44px; font-size: min(calc(.3 * var(--t)), calc(14px + var(--t-step))); }
   .theme-entry { left: .3rem; bottom: .16rem; }
   .theme-entry__label { font-size: min(calc(.26 * var(--t)), calc(12px + var(--t-step))); }
 }
