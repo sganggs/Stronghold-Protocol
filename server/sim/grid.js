@@ -220,6 +220,10 @@ export class Grid {
   canStand(r, c, { ranged = false } = {}) {
     const t = this.tile(r, c);
     if (t.build === 'NONE') return false;
+    // the hand / temp-slot pads (tile_achand, the Final Assault benches in rows 0–1 of the boss rect) carry the level's
+    // buildableType ALL for the bench, but they are never battlefield (deployIn / computeDeployTiles skip them): an
+    // automatic placement (a summon, a remnant, a landing tile) must not choose one
+    if (t.key === 'tile_achand') return false;
     if (ranged) return t.build === 'ALL' || t.build === 'RANGED' || (t.height === 'LOW' && t.build === 'MELEE');
     if (this.inBounds(r, c) && (this.obstacle[r * COLS + c] & OB_BLOCK)) return false;
     return t.height === 'LOW' && (t.build === 'ALL' || t.build === 'MELEE');
