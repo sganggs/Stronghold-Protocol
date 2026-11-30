@@ -792,8 +792,10 @@ function LoadoutScreen({ st }) {
       if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && loadoutStore.get().tab !== 'ownership' && loadoutStore.get().tab !== 'diy') {
         const ids = filterRoster(rosterOf(data.list('chess')), loadoutStore.get().filters, loadoutStore.get().entries, getChess, getBond, loadoutStore.get().ops, potentialEditable).map((c) => c.chessId);
         if (!ids.length) return;
-        const cur = Math.max(0, ids.indexOf(loadoutStore.get().sel));
-        const next = ids[(cur + (e.key === 'ArrowRight' ? 1 : -1) + ids.length) % ids.length];
+        const cur = ids.indexOf(loadoutStore.get().sel);
+        const step = e.key === 'ArrowRight' ? 1 : -1;
+        // a selection the filters hide (still shown in the panel) enters the list at its first / last operator
+        const next = cur < 0 ? ids[step > 0 ? 0 : ids.length - 1] : ids[(cur + step + ids.length) % ids.length];
         loadoutStore.set({ sel: next });
         e.preventDefault();
       }
