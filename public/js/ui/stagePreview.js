@@ -5,6 +5,11 @@
 // ui/fallbackField.js fallbackTileClass.
 // [ASSUMED] the crop, that the magnifier opens a larger copy of the same picture, and that INFO_CHECK
 // frames every seat's own left board (not the boss-right half and not the 联防 partner half).
+// A 规程 stage is drawn as the match's prep view draws it (§37.410): the official player piece of its arena
+// (render/arenaView.js arenaField 'normal' — the road, the hand and equipment rows, the enemy preview pen BESIDE the
+// road), not the composed 19×21 stage the sim keeps (its pen above the board is 盟约's layout). Only that field carries
+// the scene piece, so only it shows the real map (board3d/scene.js draws a pieces scene for a stage naming its piece;
+// the raw stage got the procedural board). The cell drawing reads the same field.
 
 import { useEffect, useRef, useState } from '../../vendor/hooks.module.js';
 import { html, Icon, Button, Modal } from './components.js';
@@ -12,6 +17,7 @@ import { Img } from './gameComponents.js';
 import { fallbackTileClass } from './fallbackField.js';
 import { settingsStore } from './settingsStore.js';
 import { presetCamera } from '../render/projection.js';
+import { arenaField } from '../render/arenaView.js';
 import { webgl2Available } from '../render/board3d/load.js';
 import { t } from '../../../shared/i18n.js';
 
@@ -25,6 +31,18 @@ const cx = (...p) => p.flat().filter(Boolean).join(' ');
  * the bottom of the thumbnail.
  */
 export const STAGE_PREVIEW_CROP = Object.freeze({ r0: 7, r1: 12, c0: 0, c1: 10 });
+
+/**
+ * The cells a stage's simplified map shows. A 规程 piece also shows the enemy preview pen beside the road (its
+ * `enemy_place_rect`, columns 12–18 on every official stage), so the drawing has the official left-right layout.
+ * @param {any} stage stages.json record
+ */
+export function stagePreviewCrop(stage) {
+  const field = stagePreviewField(stage);
+  const m = /\(\((\d+),(\d+)\),\((\d+),(\d+)\)\)/.exec(String(field?.arenaView ? field?.config?.enemy_place_rect || '' : ''));
+  if (!m) return STAGE_PREVIEW_CROP;
+  return Object.freeze({ ...STAGE_PREVIEW_CROP, c1: Math.max(STAGE_PREVIEW_CROP.c1, Math.min(20, Number(m[4]))) });
+}
 
 /** [ASSUMED] The magnifier is a control that opens a larger copy, not a decoration. */
 export const STAGE_PREVIEW_ZOOM = 'dialog';
@@ -78,12 +96,25 @@ export function stagePreviewKeys(stageId) {
 }
 
 /**
- * One cell per coordinate of the crop, even when a row string is short.
+ * The stage a preview draws: a 规程 stage's own player piece (arenaField 'normal', the field the match's prep view
+ * draws, with its scene piece); any other stage as it is.
+ * @param {any} stage stages.json record
+ * @param {number|null} [seat]
+ */
+export function stagePreviewField(stage, seat = null) {
+  if (!stage || typeof stage !== 'object') return stage;
+  return arenaField(stage, 'normal', { seat: Number.isInteger(seat) ? seat : null });
+}
+
+/**
+ * One cell per coordinate of the crop, even when a row string is short. A 规程 stage reads its player piece
+ * (stagePreviewField): the road and the pen beside it, as the 3D view shows them.
  * @param {any} stage stages.json record
  * @param {{ r0: number, r1: number, c0: number, c1: number }} [crop]
  * @returns {{ row: number, col: number, kind: string, special: string|null }[]}
  */
-export function stagePreviewCells(stage, crop = STAGE_PREVIEW_CROP) {
+export function stagePreviewCells(stage, crop = stagePreviewCrop(stage)) {
+  stage = stagePreviewField(stage);
   if (!stage || !Array.isArray(stage.rows)) return [];
   const cells = [];
   // far row first: row 0 is the bottom of the stage, so the bench (r0) lands at the bottom of the grid
@@ -264,8 +295,9 @@ function cellsView(cells, cols, cls, pending) {
  *   shot?: { url: string, renderMs?: number|null }|false|null }} props
  */
 export function StageMap({ stage, choice, class: cls, shot }) {
-  const cells = stagePreviewCells(stage);
-  const cols = STAGE_PREVIEW_CROP.c1 - STAGE_PREVIEW_CROP.c0 + 1;
+  const crop = stagePreviewCrop(stage);
+  const cells = stagePreviewCells(stage, crop);
+  const cols = crop.c1 - crop.c0 + 1;
   if (choice?.kind === 'picture' && choice.url) {
     return html`<div class=${cx('reg-map', 'reg-map--pic', cls)} data-preview="picture" data-key=${choice.key}>
       <${Img} src=${choice.url} class="reg-map__img" alt="" fallback=${cellsView(cells, cols)} />

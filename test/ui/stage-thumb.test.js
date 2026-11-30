@@ -14,7 +14,7 @@ const read = (p) => readFileSync(path.join(ROOT, p), 'utf8');
 const {
   StageMap, stagePreviewChoice, stagePreviewFrame, stagePreviewCamera, stagePreviewSize,
   stageSceneListed, stagePreviewRenderer, stagePreviewProbeGl, stagePreviewGlCached, resetStagePreviewProbe,
-  STAGE_PREVIEW_CROP,
+  STAGE_PREVIEW_CROP, stagePreviewField, stagePreviewCrop, stagePreviewCells,
 } = await import('../../public/js/ui/stagePreview.js');
 const { presetCamera } = await import('../../public/js/render/projection.js');
 const { createStageThumbCache, loadStageThumb, resetStageThumbCache, renderStageThumb } = await import('../../public/js/ui/stageThumb.js');
@@ -105,6 +105,40 @@ test('every seat frames the left prep crop, from the prep camera', () => {
   const centre = fitted.project(5, 9.5, 0);
   const other = fitted.project(15.5, 9.5, 0);
   assert.ok(Math.abs(centre.x - narrow.width / 2) < Math.abs(other.x - narrow.width / 2));
+});
+
+test('a 规程 stage previews its official player piece: the scene piece for the 3D view, the pen beside the road in the cells (§37.410)', () => {
+  const stages = JSON.parse(read('data/versions/act3autochess-v3_1/stages.json'));
+  const list = (Array.isArray(stages) ? stages : Object.values(stages.stages || stages)).filter((x) => x && typeof x === 'object');
+  const reg = list.find((x) => x.id === 'act3autochess_m01');
+  assert.ok(reg?.arena, 'the 规程 stage has its arena');
+  const field = stagePreviewField(reg);
+  // the field the match's prep view draws (render/arenaView.js 'normal'): the scene names its piece, so the real map
+  // is drawn (board3d/scene.js); the composed stage would give the procedural board
+  assert.equal(field.id, reg.id);
+  assert.equal(field.arenaView, 'normal');
+  assert.deepEqual(field.scenePiece, { group: 'sub_01', dr: 7, dc: 0 });
+  assert.equal(reg.scenePiece, undefined);
+  // the composed stage keeps 盟约's pen above the board (rows 14–18); the piece has it beside the road and nothing above
+  assert.match(reg.rows[16], /p{7}/);
+  assert.match(field.rows[16], /^#+$/);
+  assert.equal(field.config.enemy_place_rect, '((8,12),(12,18))');
+  const crop = stagePreviewCrop(reg);
+  assert.deepEqual(crop, { r0: 7, r1: 12, c0: 0, c1: 18 });
+  const cells = stagePreviewCells(reg);
+  assert.equal(cells.length, 6 * 19);
+  // the pen's tile_start anchors (column 12) and the road's spawns (column 10) sit side by side in the far row
+  const far = cells.filter((c) => c.row === 12);
+  assert.equal(far.find((c) => c.col === 10).kind, far.find((c) => c.col === 12).kind);
+  assert.notEqual(far.find((c) => c.col === 11).kind, far.find((c) => c.col === 12).kind, 'the gap between road and pen');
+  // a 盟约 stage (no arena) is drawn as it is, on the old crop
+  const cov = JSON.parse(read('data/stages.json'));
+  const covStage = (Array.isArray(cov) ? cov : Object.values(cov.stages || cov)).find((x) => x && x.rows && !x.arena);
+  assert.equal(stagePreviewField(covStage), covStage);
+  assert.deepEqual(stagePreviewCrop(covStage), STAGE_PREVIEW_CROP);
+  assert.equal(stagePreviewCells(covStage).length, 6 * 11);
+  // the thumbnail draws that field (stageThumb.js)
+  assert.match(read('public/js/ui/stageThumb.js'), /board\.setStage\(stagePreviewField\(stage, opts\.seat\)\);/);
 });
 
 test('thumbnail size follows the board pixel-ratio cap', () => {

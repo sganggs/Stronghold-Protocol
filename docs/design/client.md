@@ -495,6 +495,13 @@ bond (recording BV1hmWL6fEmQ). `matchInfoModel` counts banned members for greyed
 rows is its plain name with no list beside it and no ring, the 本局禁用干员 groups are greyed bonds, and the in-game 本局信息 tab lists the
 greyed bonds with their counts. The flat banned list and the bond card (no banned members) are unchanged (§37.396).
 
+The 规程 briefing's solo core groups stay switchable through INFO_CHECK (§37.408, `MatchBondGroups({ choosing })`: the active
+group in the official teal box with its bar and ACTIVATED, the other one a switch over the whole group). Its map preview
+(`ui/stagePreview.js`, `ui/stageThumb.js`) draws the field the match's prep view draws: a 规程 stage's own player piece
+(`stagePreviewField` → `render/arenaView.js arenaField(stage, 'normal')`, with the scene piece — the only stage a pieces scene
+is drawn for), so the thumbnail is the real map from the prep camera and the cell drawing shows the road with the enemy pen
+beside it (`stagePreviewCrop`: rows 7–12, columns 0 to the pen's end), not the composed 19×21 stage (§37.410).
+
 The strategy draft enables skip only on the viewer's turn, with quota left and another unpicked player to pass to.
 The order list retains finished players for display; they do not keep the last player's skip button enabled.
 

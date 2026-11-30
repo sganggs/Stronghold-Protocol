@@ -9,7 +9,7 @@
 // Calls are queued: one extra WebGL context at a time. A failure is cached too, so a remount does
 // not open another context. The magnifier scales this same bitmap (stagePreview.js).
 
-import { stagePreviewCamera, stagePreviewFrame, stagePreviewSize } from './stagePreview.js';
+import { stagePreviewCamera, stagePreviewField, stagePreviewFrame, stagePreviewSize } from './stagePreview.js';
 
 const now = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
 
@@ -154,8 +154,9 @@ export async function renderStageThumb(stageId, opts) {
       preserveDrawingBuffer: true,
     });
     board.setArea(AREAS.normal);
-    // Same order as the match (render/app.js: setStage, then useOfficialScene → setScenePack).
-    board.setStage(stage);
+    // Same order as the match (render/app.js: setStage, then useOfficialScene → setScenePack), and the same field: a
+    // 规程 stage's player piece (render/arenaView.js), the only stage a pieces scene is drawn for (§37.410).
+    board.setStage(stagePreviewField(stage, opts.seat));
     board.setScenePack(id, scene);
     board.setBattleRect(null);
     const frame = stagePreviewFrame(opts.seat);
