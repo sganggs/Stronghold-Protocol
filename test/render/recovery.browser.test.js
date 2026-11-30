@@ -11,8 +11,11 @@ describe('renderer recovery after transient resource failures', { skip: !enabled
   before(async () => {
     const { startServer } = await import('../../server/index.js');
     const { Match } = await import('../../server/match/Match.js');
+    const { DEFAULT_VERSION } = await import('../../shared/versions.js');
     class RecoveryMatch extends Match { constructor(opts) { super({ ...opts, clientCombat: !serverRun }); } }
-    srv = await startServer({ port: 0, host: '127.0.0.1', quiet: true, MatchClass: RecoveryMatch, seedFn: () => 123 });
+    // written on 盟约 (第二期下半: band_bldsk, FUNNY): a room created without a version is the server default's — on a
+    // stock server 规程, whose content the page must load before room.start (CONTENT_NOT_READY)
+    srv = await startServer({ port: 0, host: '127.0.0.1', quiet: true, MatchClass: RecoveryMatch, seedFn: () => 123, versions: { default: DEFAULT_VERSION } });
     const P = (await import('puppeteer-core')).default;
     browser = await P.launch({ executablePath: CHROME, headless: true,
       args: ['--no-first-run', '--no-proxy-server', ...(process.platform === 'darwin' ? ['--use-angle=metal'] : []), '--enable-gpu', '--ignore-gpu-blocklist'] });
