@@ -557,18 +557,24 @@ export function stageDevices(stage, grid) {
 /** Device heights on their tile (platform tops are standing surfaces: tiles.js heightAt adds them). */
 export const DEVICE_H = Object.freeze({ platform: TILE_H.platform, sealedFloor: 0.05, waterPlatform: 0.2 });
 
-/** `foot` lowers the side faces' bottom (the scene-board copy reaches under an official scene's ground). */
+/**
+ * `foot` lowers the side faces' bottom (the scene-board copy reaches under an official scene's ground). The top stays
+ * at the tile's standing height + the device height (tiles.js heightAt); the sides start at the floor actually drawn
+ * under the slab: a deep-sea basin ('d', the 特制水上平台 of 战场#05) is sunk BASIN below the ground, and sides
+ * starting at the ground left a slit over the water (z −0.035) under every water platform.
+ */
 function slabDevice(board, decal, UVT, d, grid, foot = 0) {
   const size = d.kind === 'sealedFloor' ? 0.92 : 0.94;
   const h = DEVICE_H[d.kind] || 0.2;
-  const zt = grid[d.r][d.c].h + h, z0 = grid[d.r][d.c].h - foot;
+  const t = grid[d.r][d.c];
+  const zt = t.h + h, z0 = (t.glyph === 'd' ? Math.min(t.h, -BASIN) : t.h) - foot;
   const a = size / 2, x0 = d.c - a, x1 = d.c + a, y0 = d.r - a, y1 = d.r + a;
   const topSurf = d.kind === 'sealedFloor' ? null : UVT.plateS;
   if (topSurf) board.quad([[x0, y0, zt], [x1, y0, zt], [x1, y1, zt], [x0, y1, zt]], surfaceUV(topSurf), [0, 0, 1], [1.02, 1.02, 1.02]);
   else decal.quad([[x0, y0, zt], [x1, y0, zt], [x1, y1, zt], [x0, y1, zt]], surfaceUV(UVT.hazardX), [0, 0, 1], [1, 1, 1]);
   const side = UVT.graySide;
   for (const dir of ['S', 'E', 'N', 'W']) {
-    const uv = surfaceUV(side, sideRect(side, size, h + foot));
+    const uv = surfaceUV(side, sideRect(side, size, zt - z0));
     board.quad(sideCorners(dir, x0, x1, y0, y1, z0, zt), uv, NRM[dir], [[0.5, 0.53, 0.56], [0.5, 0.53, 0.56], [0.85, 0.88, 0.9], [0.85, 0.88, 0.9]]);
   }
 }
