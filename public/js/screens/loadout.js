@@ -45,9 +45,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from '../../vendor/hooks.module.js';
 import { html, Icon, MicroLabel, Button, TierChip, TextField, Countdown, Spinner, confirmDialog, hasDeadline, Modal, Fragment } from '../ui/components.js';
 import { ComboBox } from '../ui/comboBox.js';
-import { OperatorImage, Img, UnitThumb, PromotionIcon } from '../ui/gameComponents.js';
+import { OperatorImage, Img, UnitThumb, PromotionIcon, RichText } from '../ui/gameComponents.js';
 import { profGlyphUrl, subProfIconUrl, bondIconUrl, uiUrl } from '../ui/assetUrls.js';
-import { GarrisonBlock } from '../ui/detailPanel.js';
+import { GarrisonBlock, chessStatsBlock } from '../ui/detailPanel.js';
 import { data, useData, localAsset, DATA_FILES } from '../data.js';
 import { useStore, loadPref, savePref } from '../store.js';
 import { PHASE } from '../../../shared/constants.js';
@@ -71,7 +71,7 @@ import { DiyPanel, diyData } from './diy.js';
 // ones); re-exported here, where the tests and the screen have always imported them from
 import { ModuleGlyph, ModuleInfo, SkillOption, SkillIcon, SkillSection, ModuleSection, ProfFilter, rowControlHit } from './loadoutSections.js';
 export { ModuleGlyph, ModuleInfo, SkillOption };
-import { LoadoutStats } from '../ui/loadoutStats.js';
+import { LoadoutStats, statsPreview } from '../ui/loadoutStats.js';
 export { LoadoutStats, statsPreview } from '../ui/loadoutStats.js';
 import { diyCount, sanitizeDiyPicks, setPick, serializeDiy, parseDiyImport, DIY_IMPORT_MAX_BYTES, diySlotList, slotRecord } from '../ui/diyModel.js';
 import { t, tParts, N_ } from '../../../shared/i18n.js';
@@ -277,6 +277,90 @@ function Detail({ m, chess, golden, entries, ops = {}, onChange, onOps, onReset,
       ${notOwned ? html`<p class="lo-locknote lo-locknote--standin" data-testid="loadout-standin-note"><${Icon} name="info" />${standInName(chess) ? t('干员持有中标记为未持有：此棋子由替补干员 {name} 上场，技能与模组固定（补位干员技能不可更改）；这里的调配在改回「持有」后生效', { name: standInName(chess) })
         : t('干员持有中标记为未持有：此棋子由替补干员上场，技能与模组固定（补位干员技能不可更改）；这里的调配在改回「持有」后生效')}</p>` : null}
       ${locked ? html`<p class="lo-locknote"><${Icon} name="info" />${t('本局的调配已锁定，修改将在下一局生效')}</p>` : null}
+    </div>
+  </aside>`;
+}
+
+/**
+ * The card view's detail, laid out after the official 物资调配处 panel (the owner's recording of 规程, 2026-11-30): the
+ * white sheet — the official dark plate to fold it, the name under its English appellation, the tier, the class and
+ * branch icons, 初始 / 精锐 (ONE toggle for the stats, the skills' numbers and the 特性 / 天赋 shown: the list's skill
+ * preview level), 攻击范围 and the stats; then the 卫戍协议 / 技能 / 分支+ tabs — 卫戍协议: the operator's 卫戍协议 trait,
+ * its 特性 / 天赋 and its bonds (emblem, name, effect) as on the official tab, then the remake's own sections (潜能与练度,
+ * the voice, 外观); 技能: the official 「技能在战斗遇敌时自动触发」 and the skills to choose; 分支+: 「模组在局内晋级为精锐后
+ * 生效」 and the modules. The same sections and handlers as the list's Detail, which the list keeps. [ASSUMED]: the default
+ * tab (技能, where a choice is made), where the remake's own sections go, 恢复默认 at the top right (the official panel has
+ * none).
+ */
+export function DeckDetail({ m, chess, golden, entries, ops = {}, onChange, onOps, onReset, level = 'normal', onLevel, notOwned = false, onClose }) {
+  const [tab, setTab] = useState('skill');
+  const bodyRef = useRef(null);
+  useEffect(() => { if (bodyRef.current) bodyRef.current.scrollTop = 0; }, [chess?.chessId, tab]);
+  if (!chess) return null;
+  const opt = chessOptions(chess, golden);
+  const choice = effectiveChoice(entries, chess, golden);
+  const cv = cultivationView(chess.charId, ops);
+  const changed = choice.changed || cv.changed;
+  const elite = level === 'elite' && !!golden;
+  const pv = statsPreview(chess, golden, entries, elite ? 'elite' : 'normal', (id) => data.lookup('chess', id), ops);
+  const bonds = (chess.bonds || []).map((b) => data.lookup('bonds', b)).filter(Boolean);
+  const form = (k, rec, label) => html`<button type="button" role="tab" aria-selected=${(k === 'elite') === elite ? 'true' : 'false'} data-form=${k}
+      class=${cx('lo-ddform__side', (k === 'elite') === elite && 'is-on')} disabled=${k === 'elite' && !golden} onClick=${() => onLevel(k)}>
+    <span class="lo-ddform__k">${label}</span>
+    <span class="lo-ddform__lv"><${PromotionIcon} m=${m} phase=${rec?.status?.phase} class="lo-ddform__phase" /><small>LV.</small><b class="num">${rec?.status?.level ?? '—'}</b></span>
+  </button>`;
+  const standIn = standInName(chess);
+  return html`<aside class="lo-detail lo-ddetail" aria-label=${t('{name} 调配', { name: chess.name })}>
+    <div class="lo-ddhead">
+      <div class="lo-ddhead__top">
+        <button type="button" class="lo-ddback" data-testid="loadout-drawer-close" onClick=${onClose} aria-label=${t('收起')} title=${t('收起 (Esc)')}>
+          <${Img} src=${localAsset('ui/outer', 'btn_topmenu_back')} class="lo-ddback__plate" fallback=${html`<${Icon} name="chevronLeft" />`} /></button>
+        <button type="button" class="lo-ddreset" disabled=${!changed} onClick=${onReset} title=${t('恢复默认')}><${Icon} name="refresh" /><span>${t('恢复默认')}</span></button>
+      </div>
+      <div class="lo-ddhead__id">
+        <span class="lo-ddhead__names"><span class="lo-ddhead__en">${chess.appellation || ''}</span><h2 class="lo-ddhead__name">${chess.name}</h2></span>
+        <span class="lo-ddhead__tier"><${TierChip} tier=${chess.tier} size="sm" /><span>${t('{tier}阶', { tier: chess.tier })}</span></span>
+        <span class="lo-ddhead__cls" title=${`${t(PROF_NAME[chess.profession] || '')} · ${chess.subProfessionName || ''}`}>
+          <span class="lo-ddhead__prof"><${Img} src=${profGlyphUrl(m, chess.profession)} class="lo-profglyph" /></span>
+          <span class="lo-ddhead__sub"><${Img} src=${subProfIconUrl(m, chess)} /></span>
+        </span>
+      </div>
+      <div class="lo-ddform" role="tablist" aria-label=${t('数值版本')}>${form('normal', chess, t('初始'))}${form('elite', golden, t('精锐'))}</div>
+      ${pv ? html`<div class="lo-ddstats">${chessStatsBlock({ rec: pv.record, chess: pv.chess })}</div>` : null}
+    </div>
+    <div class="lo-ddtabs" role="tablist" aria-label=${t('干员详情')}>
+      ${[['garrison', t('卫戍协议')], ['skill', t('技能')], ['module', t('分支')]].map(([k, l]) => html`<button key=${k} type="button" role="tab"
+        aria-selected=${tab === k ? 'true' : 'false'} data-tab=${k} class=${cx('lo-ddtab', tab === k && 'is-on')} onClick=${() => setTab(k)}>${l}${k === 'module' ? html`<i class="lo-ddtab__plus" aria-hidden="true">+</i>` : null}</button>`)}
+    </div>
+    <div class="lo-detail__body lo-ddbody" ref=${bodyRef}>
+      ${tab === 'garrison' ? html`
+        <${LoadoutGarrisons} chess=${elite ? golden : chess} m=${m} />
+        ${pv && (pv.trait || pv.talents.length) ? html`<div class="lo-minfo lo-minfo--kit">
+          ${pv.trait ? html`<div class="lo-minfo__row"><span class="lo-minfo__k">${t('特性')}</span><${RichText} class="lo-minfo__v" text=${pv.trait} /></div>` : null}
+          ${pv.talents.map((tal, i) => html`<div key=${i} class="lo-minfo__row"><span class="lo-minfo__k">${t('天赋')}</span>
+            <span class="lo-minfo__v"><b class="lo-minfo__tname">${tal.name}</b><${RichText} text=${tal.descRaw || tal.desc || ''} /></span></div>`)}
+        </div>` : null}
+        ${bonds.length ? html`<section class="lo-ddbonds"><h3 class="lo-ddbonds__h">${t('盟约')}</h3>
+          ${bonds.map((b) => html`<div key=${b.bondId} class="lo-ddbond">
+            <span class="lo-ddbond__id"><span class="lo-ddbond__icon"><${Img} src=${bondIconUrl(m, b.bondId)} fallback=${html`<i class="lo-bond__dot"></i>`} /></span><b>${b.name}</b></span>
+            <${RichText} class="lo-ddbond__desc" text=${b.descRaw || b.desc || ''} />
+          </div>`)}
+        </section>` : null}
+        <${CultivationSection} charId=${chess.charId} ops=${ops} onSet=${onOps} standIn=${notOwned} />
+        <${OperatorVoice} charId=${chess.assets?.voice || chess.charId} />
+        <${SkinSection} charId=${chess.charId} />`
+      : tab === 'skill' ? html`<div class="lo-ddpane lo-ddpane--skill">
+        <p class="lo-ddnote">${t('技能在战斗遇敌时自动触发')}</p>
+        <${SkillSection} m=${m} chess=${chess} golden=${golden} skillOptions=${opt.skillOptions} skill=${choice.skill} level=${elite ? 'elite' : 'normal'}
+          onLevel=${onLevel} onPick=${(i) => onChange({ skill: i })} />
+      </div>`
+      : html`<div class="lo-ddpane lo-ddpane--module">
+        <p class="lo-ddnote">${t('模组在局内晋级为精锐后生效')}</p>
+        ${golden ? html`<${ModuleSection} m=${m} golden=${golden} moduleOptions=${opt.moduleOptions} module=${choice.module}
+          onPick=${(id) => onChange({ module: id })} potential=${cv.potentialOn ? cv.potential : null} />` : html`<p class="lo-ddempty">${t('无精锐')}</p>`}
+      </div>`}
+      ${notOwned ? html`<p class="lo-locknote lo-locknote--standin" data-testid="loadout-standin-note"><${Icon} name="info" />${standIn ? t('干员持有中标记为未持有：此棋子由替补干员 {name} 上场，技能与模组固定（补位干员技能不可更改）；这里的调配在改回「持有」后生效', { name: standIn })
+        : t('干员持有中标记为未持有：此棋子由替补干员上场，技能与模组固定（补位干员技能不可更改）；这里的调配在改回「持有」后生效')}</p>` : null}
     </div>
   </aside>`;
 }
@@ -735,7 +819,8 @@ function LoadoutScreen({ st }) {
   const fileRef = useRef(null);                            // hidden <input type=file> of the 导入 dialog
   const [narrowDetail, setNarrowDetail] = useState(false); // phones: the detail slides over the roster
   // the detail's 普通 / 精锐 skill toggle: one preview for its skills, its 特质 and the rows' skill details (display only)
-  const [previewLevel, setPreviewLevel] = useState('normal');
+  // (the card view opens it on 精锐, as the official panel does [ASSUMED]; the list on 普通 as before)
+  const [previewLevel, setPreviewLevel] = useState(() => (loadoutViewPref() === 'deck' ? 'elite' : 'normal'));
   const [io, setIo] = useState(null);                      // 导出 / 导入 dialog: { mode, text } | null
   // 卡片视图: the view, its order (按等阶 / 按盟约), the index folded, 快速配置, the detail drawer, the 筛选 / 更多 popovers, ⓘ
   const [view, setViewState] = useState(() => loadoutViewPref());
@@ -933,7 +1018,16 @@ function LoadoutScreen({ st }) {
       d.scrollLeft += open ? drawerW.current : -drawerW.current;
     }
     wasDrawer.current = open;
-    if (d && open) d.querySelector(`[data-chess="${selId}"]`)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    if (d && open) {
+      const el = d.querySelector(`[data-chess="${selId}"]`);
+      el?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+      // a group still sliding in (the 转场, also after 按盟约 / 按等阶 or an index entry) moves the card after this: bring it
+      // beside the drawer again once it lands, or it ends under the drawer's edge
+      const running = el?.closest?.('.lo-tgroup')?.getAnimations?.().filter((a) => a.playState === 'running') || [];
+      if (running.length) {
+        Promise.all(running.map((a) => a.finished)).then(() => { if (el.isConnected) el.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }); }).catch(() => {});
+      }
+    }
   }, [drawer, selId, view]);
   // a popover closes on a press outside it
   useEffect(() => {
@@ -986,7 +1080,7 @@ function LoadoutScreen({ st }) {
     notOwned=${!!base && (st.notOwned || []).includes(base.chessId)} />`;
 
   return html`<${Fragment}>
-  <div class=${cx('lo', deck && 'lo--deck', deckIdx && (folded ? 'has-idx-folded' : 'has-idx'))} role="dialog" aria-modal="true" aria-label=${t('干员调配')}>
+  <div class=${cx('lo', deck && 'lo--deck', deckIdx && (folded ? 'has-idx-folded' : 'has-idx'), deck && drawer && base && 'has-drawer')} role="dialog" aria-modal="true" aria-label=${t('干员调配')}>
     <div class="lo__bg" aria-hidden="true"></div>
     <header class=${cx('lo-top', deck && 'lo-top--deck', deck && tab === 'loadout' && 'lo-top--official')}>
       <div class="lo-top__left">
@@ -1096,8 +1190,8 @@ function LoadoutScreen({ st }) {
         <${DeckView} m=${m} groups=${groups} getChess=${getChess} st=${st} selId=${selId} quick=${quick} onPick=${pick} onChange=${quickChange} onOps=${setOpsOf}
           onDiy=${() => setTab('diy')} diySlots=${diySlots} diyPicks=${diyLegal} deckRef=${deckRef} drawer=${drawer && !!base} filtered=${nFilters > 0} />
         ${drawer && base ? html`<div class="lo-drawer" data-testid="loadout-drawer">
-          <button type="button" class="lo-drawer__close" onClick=${() => setDrawer(false)} title=${t('收起 (Esc)')}><${Icon} name="chevronLeft" />${t('收起')}</button>
-          ${loadoutDetail}
+          <${DeckDetail} m=${m} chess=${base} golden=${golden} entries=${st.entries} ops=${st.ops} onChange=${change} onOps=${setOpsOf} onReset=${resetOne}
+            level=${golden ? previewLevel : 'normal'} onLevel=${setPreviewLevel} notOwned=${(st.notOwned || []).includes(base.chessId)} onClose=${() => setDrawer(false)} />
         </div>` : null}
         ${quick || (drawer && base) ? html`<${DeckConfirm} quick=${!!quick} onConfirm=${() => (quick ? setQuick(null) : setDrawer(false))} />` : null}
       </main>

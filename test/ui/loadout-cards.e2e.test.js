@@ -220,7 +220,32 @@ describe('干员调配 卡片视图 (real server, headless Chrome)', { skip: !EN
       // a card opens the drawer with the list's own detail; 确认 closes it; the same card again closes it too
       await page.click(`.lo-op[data-chess="${INSIDE}"] .lo-op__pick`);
       await page.waitForSelector('[data-testid="loadout-drawer"] .lo-detail .lo-skill', { visible: true });
-      assert.equal(await page.$eval('[data-testid="loadout-drawer"] .lo-dhead__name', (el) => el.textContent.trim()), '隐现');
+      assert.equal(await page.$eval('[data-testid="loadout-drawer"] .lo-ddhead__name', (el) => el.textContent.trim()), '隐现');
+      // the official panel: 初始 / 精锐 (opens on 精锐), the stats, the tabs (技能 first) with the official banner; 卫戍协议
+      // lists the bonds with their effects, 分支+ the modules
+      const dd = await page.evaluate(() => ({
+        tabs: [...document.querySelectorAll('.lo-ddtab')].map((b) => [b.dataset.tab, b.getAttribute('aria-selected')]),
+        form: [...document.querySelectorAll('.lo-ddform__side')].map((b) => [b.dataset.form, b.getAttribute('aria-selected')]),
+        note: document.querySelector('.lo-ddnote')?.textContent.trim(),
+        stats: document.querySelectorAll('.lo-ddstats .dstat').length,
+        chipsHidden: getComputedStyle(document.querySelector('.lo-chips2')).visibility === 'hidden',
+      }));
+      assert.deepEqual(dd.tabs, [['garrison', 'false'], ['skill', 'true'], ['module', 'false']]);
+      assert.deepEqual(dd.form, [['normal', 'false'], ['elite', 'true']]);
+      assert.equal(dd.note, '技能在战斗遇敌时自动触发');
+      assert.equal(dd.stats, 8);
+      assert.ok(dd.chipsHidden, 'the two blocks step aside under the panel');
+      await page.click('.lo-ddtab[data-tab="garrison"]');
+      await page.waitForSelector('.lo-ddbonds .lo-ddbond .lo-ddbond__desc', { visible: true });
+      await page.click('.lo-ddtab[data-tab="module"]');
+      await page.waitForSelector('.lo-ddpane--module .lo-mod[data-module]', { visible: true });
+      await page.click('.lo-ddform__side[data-form="normal"]');
+      await page.waitForSelector('.lo-ddform__side[data-form="normal"][aria-selected="true"]');
+      await page.click('.lo-ddtab[data-tab="skill"]');
+      await page.waitForSelector('[data-testid="loadout-drawer"] .lo-skill', { visible: true });
+      // (measured at rest: the drawer slides in, and the groups may still be sliding in after 按等阶)
+      await page.waitForFunction(() => !document.querySelector('.lo')?.getAnimations({ subtree: true })
+        .some((a) => a.playState === 'running' && a.effect?.getTiming().iterations !== Infinity), { timeout: 5000 });
       const covered = await page.evaluate((id) => {
         const card = document.querySelector(`.lo-op[data-chess="${id}"]`).getBoundingClientRect();
         const drawer = document.querySelector('.lo-drawer').getBoundingClientRect();
@@ -275,10 +300,11 @@ describe('干员调配 卡片视图 (real server, headless Chrome)', { skip: !EN
       await page.click('.lo-back');
       await page.waitForSelector('[data-testid="loadout-quick"]', { visible: true });
       assert.equal(await page.$('.lo-op__quick'), null, '快速配置 did not come back stale');
-      // the drawer open → 干员持有 (the teal block) → ONE Esc closes the overlay (no hidden layer swallows it)
+      // the drawer open → 干员持有 → ONE Esc closes the overlay (no hidden layer swallows it). The two blocks are under the
+      // open panel, as on the official screen, so the tab changes the way openLoadout(…, tab) changes it
       await page.click(`.lo-op[data-chess="${INSIDE}"] .lo-op__pick`);
       await page.waitForSelector('[data-testid="loadout-drawer"]', { visible: true });
-      await page.click('[data-testid="loadout-ownership"]');
+      await page.evaluate(async () => { (await import('/js/ui/loadoutSync.js')).loadoutStore.set({ tab: 'ownership' }); });
       await page.waitForFunction(() => document.querySelector('.lo-top__title')?.textContent.trim() === '干员持有', { timeout: 5000 });
       await escape(page);
       await page.waitForFunction(() => !document.querySelector('.lo'), { timeout: 3000 });
@@ -357,7 +383,7 @@ describe('干员调配 卡片视图 (real server, headless Chrome)', { skip: !EN
       await page.tap(`.lo-op[data-chess="${INSIDE}"] .lo-op__pick`);
       await page.waitForSelector('[data-testid="loadout-drawer"] .lo-detail', { visible: true });
       await page.screenshot({ path: path.join(OUT, 'loadout-cards-phone.png') });
-      await page.tap('.lo-drawer__close');
+      await page.tap('[data-testid="loadout-drawer-close"]');
       await page.waitForSelector('[data-testid="loadout-drawer"]', { hidden: true });
 
       // a locked loadout (the server's 'locked'): the chip after the two blocks says it — with 快速配置 open too

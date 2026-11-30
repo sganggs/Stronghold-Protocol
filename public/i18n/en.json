@@ -2627,5 +2627,8 @@
   "干员按阶级或盟约横向排列（右上角切换「按等阶 / 按盟约」），右侧索引只看一个阶级或盟约，ALL 显示全部；点干员卡在左侧打开详情（与列表视图相同）。←/→ 切换干员，Esc 逐层收起。": "Operators are laid out by tier or by alliance, scrolling sideways (switch “By Tier / By Alliance” at the top right); the index on the right shows one tier or alliance, ALL shows everything; a card opens its details on the left (the same as in the list view). ←/→ switch Operators; Esc closes one layer at a time.",
   "卡片右侧是干员的技能，点一下即装备，带框的是当前技能。": "The skills are on the right of each card: tap one to equip it; the framed one is equipped.",
   "在每张卡旁直接切换模组，或潜能·练度；改动即时保存，点「确认配置」收起。": "Switch modules, or Potential · Development right beside each card; changes save at once, “Confirm” closes it.",
-  "「筛选」按阶级、职业、盟约、名字查找，或切换回列表视图（设置中的「经典界面」以列表为默认）；「更多」里导出 / 导入调配、全部恢复默认。": "“Filter” finds Operators by tier, class, alliance or name, or switches back to the list view (the “Classic UI” setting makes the list the default); “More” exports / imports the loadout or resets all to default."
+  "「筛选」按阶级、职业、盟约、名字查找，或切换回列表视图（设置中的「经典界面」以列表为默认）；「更多」里导出 / 导入调配、全部恢复默认。": "“Filter” finds Operators by tier, class, alliance or name, or switches back to the list view (the “Classic UI” setting makes the list the default); “More” exports / imports the loadout or resets all to default.",
+  "技能在战斗遇敌时自动触发": "Skills trigger automatically when an enemy is met in combat",
+  "模组在局内晋级为精锐后生效": "Modules take effect once the Operator is promoted to Elite in the match",
+  "干员详情": "Operator details"
 }

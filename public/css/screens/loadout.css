@@ -718,7 +718,8 @@
    blocks, 确认); the official sprites are listed in the loadout.js header. The list (.lo-body above) is the other view.
    ========================================================================================== */
 .lo--deck {
-  --drawer-w: min(6.4rem, 92vw);
+  --drawer-w: min(5.6rem, 92vw);         /* the official panel: 532 px of 1920; a little wider for the remake's sections */
+  --lo-top-h: max(1.12rem, 32px, calc(52px * var(--sp-ui, 1)));    /* the official bar's height (the drawer starts above it) */
   --idx-w: clamp(76px, 2.17rem, 24vw);     /* the index column: 217 px of 1920 */
   --idx-fold-w: max(.46rem, 32px);
   --deck-gap: max(.14rem, 6px);            /* between the two rows (useCardSize reads it) */
@@ -741,7 +742,7 @@
    popovers fell behind the tier groups drawn after it (a quick 筛选 right after coming back from 干员持有) */
 .lo-top--deck { z-index: 6; }
 /* 干员调配 itself: the official bar — the dark 返回 plate, the two blocks, the toggle at the right; no rule under it */
-.lo-top--official { height: max(1.12rem, 32px, calc(52px * var(--sp-ui, 1))); padding-top: max(.04rem, calc(2px * var(--sp-ui, 1))); background: linear-gradient(180deg, rgba(0, 0, 0, .7), transparent); border-bottom: 0; }
+.lo-top--official { height: var(--lo-top-h); padding-top: max(.04rem, calc(2px * var(--sp-ui, 1))); background: linear-gradient(180deg, rgba(0, 0, 0, .7), transparent); border-bottom: 0; }
 .lo-top--official::after { display: none; }
 /* 返回: the official btn_topmenu_back plate (its own chevron), a dark plate with a chevron without the art */
 .lo-back--plate { display: grid; place-items: center; width: max(2.24rem, 32px, calc(64px * var(--sp-ui, 1))); height: max(.98rem, 32px, calc(34px * var(--sp-ui, 1))); padding: 0; color: #e8e8e8; background: #2f2f2f; border: 0;
@@ -983,16 +984,99 @@
 .lo-diy__n { font-size: max(calc(.3 * var(--t)), 16px); color: var(--text-lo); }
 .lo-diy__n b { color: var(--text-hi); font-size: max(calc(.4 * var(--t)), 20px); }
 
-/* ---- the detail drawer ---- */
-.lo-drawer { position: absolute; left: 0; top: 0; bottom: 0; z-index: 4; width: var(--drawer-w); display: flex; flex-direction: column;
-  background: #0e1211; border-right: 1px solid var(--line-2); box-shadow: .1rem 0 .4rem rgba(0, 0, 0, .55);
-  animation: lo-drawer-slide 320ms cubic-bezier(.16, .84, .3, 1) backwards; }
+/* ---- the detail drawer: the official white panel (loadout.js DeckDetail) over the deck's left, from the top of the
+   overlay — it covers the bar's 返回 and blocks as on the official screen, its own plate folds it. The panel is light:
+   the shared sections inside (skills, modules, 特性, 潜能与练度, voice, 外观) read its colours from the variables below;
+   the few colours of their own are matched after them. Sizes and colours eyeballed from the recording [ASSUMED]. ---- */
+.lo-drawer { position: absolute; left: 0; top: calc(-1 * var(--lo-top-h)); bottom: 0; z-index: 8; width: var(--drawer-w); display: flex; flex-direction: column;
+  background: #ececec; box-shadow: .1rem 0 .4rem rgba(0, 0, 0, .6); animation: lo-drawer-slide 320ms cubic-bezier(.16, .84, .3, 1) backwards; }
 @keyframes lo-drawer-slide { from { transform: translateX(-.6rem); opacity: 0; } }
-.lo-drawer__close { flex: none; display: flex; align-items: center; gap: .06rem; height: max(.42rem, 30px); padding: 0 .16rem; font: inherit;
-  font-size: max(calc(.15 * var(--t)), 11px); font-weight: 700; color: var(--text-md); background: #161b19; border: 0; border-bottom: 1px solid var(--line); cursor: var(--sp-cursor-pointer, pointer); }
-.lo-drawer__close:hover { color: var(--mint-400); }
-.lo-drawer__close .icon { width: max(.18rem, 12px); height: max(.18rem, 12px); }
-.lo-drawer .lo-detail { flex: 1 1 auto; min-height: 0; border: 0; box-shadow: none; }
+.lo-ddetail { --text-hi: #141414; --text-md: #2b2b2b; --text-lo: #4f4f4f; --text-dim: #707070; --line: rgba(0, 0, 0, .1); --line-2: rgba(0, 0, 0, .18); --line-3: rgba(0, 0, 0, .3);
+  --mint-400: #0d8e78; --mint-500: #11a88e; --mint-700: #0b6b5b; --mint-800: #0a5a4c; --text-on-mint: #fff; --gold-2: #a87400; --amber: #b36200; --ice: #1d6fb8;
+  flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; color: var(--text-hi); background: #e8e8e8; border: 0; box-shadow: none; }
+.lo-ddhead { flex: none; display: flex; flex-direction: column; gap: max(.12rem, calc(6px * var(--sp-ui, 1))); padding: max(.16rem, calc(6px * var(--sp-ui, 1))) max(.2rem, calc(8px * var(--sp-ui, 1))) max(.16rem, calc(8px * var(--sp-ui, 1)));
+  background: linear-gradient(180deg, #fafafa, #f0f0f0); }
+.lo-ddhead__top { display: flex; align-items: center; justify-content: space-between; gap: .1rem; }
+.lo-ddback { display: grid; place-items: center; width: max(2.34rem, 32px, calc(64px * var(--sp-ui, 1))); height: max(.75rem, 32px); padding: 0; color: #f0f0f0; background: #303030; border: 0;
+  cursor: var(--sp-cursor-pointer, pointer); box-shadow: 0 .03rem .1rem rgba(0, 0, 0, .35); }
+.lo-ddback:hover { filter: brightness(1.2); }
+.lo-ddback__plate { display: block; width: 100%; height: 100%; object-fit: fill; }
+.lo-ddback > .icon { width: 30%; height: 56%; }
+.lo-ddreset { display: inline-flex; align-items: center; gap: .05rem; height: max(.4rem, 26px); padding: 0 max(.12rem, calc(6px * var(--sp-ui, 1))); font: inherit; font-size: max(calc(.15 * var(--t)), 10px);
+  color: #3a3a3a; background: rgba(0, 0, 0, .05); border: 1px solid rgba(0, 0, 0, .18); cursor: var(--sp-cursor-pointer, pointer); }
+.lo-ddreset:disabled { opacity: .4; cursor: var(--sp-cursor-default, default); }
+.lo-ddreset .icon { width: max(.16rem, 11px); height: max(.16rem, 11px); }
+.lo-ddhead__id { display: flex; align-items: flex-end; gap: max(.12rem, calc(6px * var(--sp-ui, 1))); min-width: 0; }
+.lo-ddhead__names { flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; }
+.lo-ddhead__en { font-size: max(calc(.2 * var(--t)), 10px); color: #6a6a6a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lo-ddhead__name { margin: 0; font-size: max(calc(.42 * var(--t)), 18px); font-weight: 900; line-height: 1.12; color: #111; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lo-ddhead__tier { flex: none; display: inline-flex; align-items: center; gap: max(.08rem, calc(4px * var(--sp-ui, 1))); height: max(.6rem, 28px); padding: 0 max(.14rem, calc(8px * var(--sp-ui, 1)));
+  font-size: max(calc(.24 * var(--t)), 11px); font-weight: 700; color: #3c3c3c; background: #d5d5d5; }
+.lo-ddhead__tier .tier { --tier-h: max(.36rem, 18px); width: var(--tier-h); height: var(--tier-h); }
+.lo-ddhead__cls { flex: none; display: inline-flex; }
+.lo-ddhead__prof, .lo-ddhead__sub { display: grid; place-items: center; width: max(.6rem, 28px); height: max(.6rem, 28px); }
+.lo-ddhead__prof { background: #222; }
+.lo-ddhead__sub { background: #cfcfcf; }
+.lo-ddhead__prof img { width: 70%; height: 70%; object-fit: contain; filter: none; mix-blend-mode: normal; opacity: 1; }
+.lo-ddhead__sub img { width: 66%; height: 66%; object-fit: contain; filter: brightness(0); opacity: .55; }
+/* 初始 / 精锐: the official pill, the chosen side dark */
+.lo-ddform { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; height: max(.72rem, 32px, calc(40px * var(--sp-ui, 1))); padding: 4px; background: #d9d9d9; border-radius: 999px; }
+.lo-ddform__side { display: flex; align-items: center; justify-content: center; gap: max(.14rem, calc(6px * var(--sp-ui, 1))); min-width: 0; padding: 0 .1rem; font: inherit; color: #2a2a2a;
+  background: none; border: 0; border-radius: 999px; cursor: var(--sp-cursor-pointer, pointer); }
+.lo-ddform__side:disabled { opacity: .4; cursor: var(--sp-cursor-default, default); }
+.lo-ddform__side.is-on { color: #f4f4f4; background: #242424; box-shadow: 0 .03rem .08rem rgba(0, 0, 0, .35); }
+.lo-ddform__k { font-size: max(calc(.28 * var(--t)), 12px); font-weight: 800; letter-spacing: .06em; white-space: nowrap; }
+.lo-ddform__lv { display: inline-flex; align-items: baseline; gap: 2px; white-space: nowrap; }
+.lo-ddform__lv small { font-size: max(calc(.13 * var(--t)), 8px); }
+.lo-ddform__lv b { font-size: max(calc(.28 * var(--t)), 12px); font-weight: 700; }
+.lo-ddform__phase { align-self: center; width: max(.3rem, 14px); height: max(.24rem, 12px); object-fit: contain; }
+.lo-ddform__side:not(.is-on) img.lo-ddform__phase { filter: brightness(0); opacity: .65; }
+/* 攻击范围 and the stats: the range box at the left, the stats in two columns */
+.lo-ddstats .dstats-wrap { display: grid; grid-template-columns: max(1.7rem, 32px, calc(60px * var(--sp-ui, 1))) minmax(0, 1fr); gap: max(.12rem, calc(6px * var(--sp-ui, 1))); }
+.lo-ddstats .drange { order: -1; display: flex; flex-direction: column-reverse; align-items: center; justify-content: center; gap: max(.06rem, calc(3px * var(--sp-ui, 1))); padding: max(.08rem, calc(4px * var(--sp-ui, 1))); background: #8f8f8f; }
+.lo-ddstats .drange .dstat__k { color: #f4f4f4; }
+.lo-ddstats .dstats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px max(.12rem, calc(6px * var(--sp-ui, 1))); background: none; border: 0; }
+.lo-ddstats .dstat { flex-direction: row; align-items: baseline; justify-content: space-between; gap: .06rem; padding: max(.03rem, calc(2px * var(--sp-ui, 1))) max(.06rem, calc(4px * var(--sp-ui, 1))); background: #e2e2e2; }
+.lo-ddstats .dstat__k { color: #555; }
+.lo-ddstats .dstat__v { color: #161616; }
+/* the tabs: dark, the chosen one light */
+.lo-ddtabs { flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); height: max(.6rem, 32px, calc(40px * var(--sp-ui, 1))); background: #2b2b2b; }
+.lo-ddtab { display: flex; align-items: center; justify-content: center; gap: 2px; min-width: 0; padding: 0 2px; font: inherit; font-size: max(calc(.3 * var(--t)), 12px); font-weight: 800;
+  color: #ededed; background: #2b2b2b; border: 0; cursor: var(--sp-cursor-pointer, pointer); white-space: nowrap; overflow: hidden; }
+.lo-ddtab:hover:not(.is-on) { background: #383838; }
+.lo-ddtab.is-on { color: #151515; background: #f4f4f4; }
+.lo-ddtab__plus { font-style: normal; opacity: .7; }
+.lo-ddbody { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: max(.14rem, calc(6px * var(--sp-ui, 1))) max(.16rem, calc(8px * var(--sp-ui, 1))) max(.3rem, calc(12px * var(--sp-ui, 1)));
+  background: linear-gradient(180deg, #e6e6e6, #eeeeee); scrollbar-width: thin; scrollbar-color: rgba(0, 0, 0, .3) transparent; }
+.lo-ddnote { width: fit-content; max-width: 100%; margin: 0 auto max(.12rem, calc(6px * var(--sp-ui, 1))); padding: max(.04rem, calc(2px * var(--sp-ui, 1))) max(.3rem, calc(12px * var(--sp-ui, 1)));
+  font-size: max(calc(.24 * var(--t)), 11px); color: #4c4c4c; text-align: center; background: #d0d0d0; border-radius: 999px; }
+.lo-ddempty { margin: .2rem 0; font-size: max(calc(.18 * var(--t)), 11px); color: var(--text-dim); text-align: center; }
+/* 卫戍协议: the bonds as on the official tab — the dark emblem disc and the name beside the effect */
+.lo-ddbonds { display: flex; flex-direction: column; gap: max(.12rem, calc(6px * var(--sp-ui, 1))); margin: max(.12rem, calc(6px * var(--sp-ui, 1))) 0; }
+.lo-ddbonds__h { margin: 0; padding: max(.04rem, calc(2px * var(--sp-ui, 1))) 0; font-size: max(calc(.24 * var(--t)), 12px); font-weight: 800; color: #333; text-align: center; background: #d6d6d6; border-radius: max(.14rem, calc(8px * var(--sp-ui, 1))) max(.14rem, calc(8px * var(--sp-ui, 1))) 0 0; }
+.lo-ddbond { display: grid; grid-template-columns: max(1.1rem, 32px, calc(50px * var(--sp-ui, 1))) minmax(0, 1fr); gap: max(.1rem, calc(6px * var(--sp-ui, 1))); align-items: start; }
+.lo-ddbond__id { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: max(calc(.2 * var(--t)), 10px); color: #222; text-align: center; }
+.lo-ddbond__icon { display: grid; place-items: center; width: max(.84rem, 32px, calc(38px * var(--sp-ui, 1))); height: max(.84rem, 32px, calc(38px * var(--sp-ui, 1))); border-radius: 50%; background: #262626; }
+.lo-ddbond__icon img { width: 70%; height: 70%; object-fit: contain; }
+.lo-ddbond__desc { font-size: max(calc(.17 * var(--t)), 11px); line-height: 1.6; color: #2c2c2c; }
+/* the skills' and the modules' own heads give way to the official banner and the 初始 / 精锐 pill above */
+.lo-ddpane > .lo-sec > .lo-sec__head { display: none; }
+/* the panel covers the bar's left as on the official screen: the two blocks step aside while it is open (the lock chip
+   after them stays where it was, still said once) */
+.lo--deck.has-drawer .lo-chips2, .lo--deck.has-drawer .lo-top__left > .lo-info { visibility: hidden; }
+/* the shared sections on the light panel */
+.lo-ddetail .lo-sec + .lo-sec, .lo-ddetail .lo-sec { margin-top: 0; }
+.lo-ddetail .lo-sec__head h3::before { background: var(--mint-500); }
+.lo-ddetail .lo-skill, .lo-ddetail .lo-mod { background: rgba(255, 255, 255, .55); border-color: rgba(0, 0, 0, .1); }
+.lo-ddetail .lo-skill:hover, .lo-ddetail .lo-mod:hover { background: rgba(255, 255, 255, .8); }
+.lo-ddetail .lo-skill.is-on { background: linear-gradient(90deg, rgba(30, 160, 255, .16), rgba(255, 255, 255, .7) 70%); border-color: #1e8fff; box-shadow: inset 0 0 0 1px rgba(30, 143, 255, .5); }
+.lo-ddetail .lo-skill.is-on .lo-skill__slot { color: #0c6fd0; border-color: rgba(30, 143, 255, .6); }
+.lo-ddetail .lo-mod.is-on { background: linear-gradient(90deg, rgba(242, 189, 62, .22), rgba(255, 255, 255, .7) 75%); }
+.lo-ddetail .lo-minfo { background: rgba(255, 255, 255, .6); }
+.lo-ddetail .lo-attr { background: rgba(0, 0, 0, .04); }
+.lo-ddetail .lo-badge--on { color: #fff; background: #1e8fff; }
+.lo-ddetail .dgarrison, .lo-ddetail .lo-garrisons { color: var(--text-hi); }
+.lo-ddetail .lo-locknote--standin { color: #1d5f99; }
 /* the official 确认 at the bottom right of the deck (the brushed light plate, the dark check box) */
 .lo-confirm { position: absolute; right: max(.3rem, calc(10px * var(--sp-ui, 1))); bottom: max(.3rem, calc(10px * var(--sp-ui, 1))); z-index: 5; display: inline-flex; align-items: center; gap: max(.16rem, calc(8px * var(--sp-ui, 1)));
   height: max(.84rem, 32px, calc(44px * var(--sp-ui, 1))); min-width: max(3.3rem, 32px, calc(120px * var(--sp-ui, 1))); padding: 0 max(.3rem, calc(14px * var(--sp-ui, 1))) 0 max(.16rem, calc(6px * var(--sp-ui, 1))); font: inherit; color: #1a1a1a;
@@ -1020,9 +1104,21 @@
   .lo-gtog__side.is-on { padding: 0 max(.1rem, calc(6px * var(--sp-ui, 1))); }
   .lo-chip2__txt { min-width: 0; }
 }
+/* the official panel on a short screen (a phone in landscape): a little wider, and it scrolls as a whole — the head
+   would otherwise leave the tabs a sliver — with the tabs held at its top [ASSUMED] */
+@media (max-height: 520px) {
+  .lo--deck { --drawer-w: min(max(5.6rem, 32px, calc(320px * var(--sp-ui, 1))), 92vw); }
+  .lo-ddetail { overflow-y: auto; scrollbar-width: thin; }
+  .lo-ddbody { flex: none; overflow: visible; }
+  .lo-ddtabs { position: sticky; top: 0; z-index: 2; }
+  .lo-ddhead { gap: 4px; padding: 4px 6px 6px; }
+  .lo-ddback { height: 28px; }
+  .lo-ddhead__tier, .lo-ddhead__prof, .lo-ddhead__sub { height: 24px; }
+  .lo-ddhead__prof, .lo-ddhead__sub { width: 24px; }
+}
 @media (max-height: 520px) {
   .lo-deck { padding-top: 4px; padding-bottom: 4px; gap: 8px; }
-  .lo-top--official { height: max(.9rem, 32px, calc(36px * var(--sp-ui, 1))); }
+  .lo--deck { --lo-top-h: max(.9rem, 32px, calc(36px * var(--sp-ui, 1))); }
   .lo-chip2 { height: max(.8rem, 32px); }
   .lo-chip2__k { display: none; }
   .lo-idx__fold { height: max(.9rem, 32px, calc(36px * var(--sp-ui, 1))); }

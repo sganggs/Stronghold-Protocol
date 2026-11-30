@@ -723,8 +723,14 @@ one: tier, the normal / elite levels in their pill (taller when 文字大小 nee
 equipped skill and module at its foot; stars, name and the teal bond discs under it; the skills at its right (up to three,
 the equipped one outlined and ticked, a tap equips it through the list rows' handler; the official empty slot after the
 last). Measures derive from `--card-h`, which `useCardSize` sets from the deck's height (two rows, at most 3.62rem — the
-recording's 362 px at 1920). A card opens the list's Detail in a drawer over the deck's left; the official 确认 at the
-bottom right closes it (确认配置 closes 快速配置, now the elite's modules or the 潜能 / 练度 selects beside every card). On
+recording's 362 px at 1920). A card opens `DeckDetail` in a drawer: the official white panel over the deck's left from the top of the overlay (the
+bar's two blocks step aside under it) — the 返回 plate, the name under its appellation, the tier, the class and branch
+icons, ONE 初始 / 精锐 toggle (the list's skill preview level; the card view opens on 精锐, §37.401) for the stats, the
+skills' numbers and the 特性 / 天赋, 攻击范围 and eight stats, then the 卫戍协议 / 技能 / 分支+ tabs (技能 first): the 卫戍协议
+trait, 特性 / 天赋 and the bonds with their effects, then the remake's 潜能与练度 / voice / 外观; the skills under the
+official 「技能在战斗遇敌时自动触发」; the modules under 「模组在局内晋级为精锐后生效」 — the list's own sections and handlers
+on a light palette scoped to the panel (the list keeps its Detail). A card picked while its group still slides in is
+brought beside the drawer again once it lands. The official 确认 at the bottom right closes it (确认配置 closes 快速配置, now the elite's modules or the 潜能 / 练度 selects beside every card). On
 that tab Esc closes a popover, 快速配置, the drawer, then the overlay, and leaving the tab (干员持有, 自选编队, the 甄选干员 card,
 `openLoadout(…, tab)`) closes all three, so one Esc there closes the overlay. While the match's loadout is locked a
 「本局已锁定 · 下一局生效」 chip follows the two blocks — said once, not in a note, the sync chip or the drawer. Every official
