@@ -1419,7 +1419,7 @@ button.ally-card:disabled .ally-card__bar { filter: grayscale(.5) brightness(.8)
 .reg-slab__icon { position: absolute; left: .2rem; top: 50%; width: .9rem; height: .9rem; transform: translateY(-50%); overflow: visible; }
 .reg-slab__ring { fill: rgba(16, 60, 50, .6); stroke: #2fd9ad; stroke-width: 4; filter: drop-shadow(0 0 4px rgba(47, 217, 173, .6)); }
 .reg-slab__ink { fill: #36e3b6; }
-/* 独立模拟 / 搜寻队友: the bright teal slabs, a radar in dark ink, dark text */
+/* 独立模拟 / 同盟模拟: the bright teal slabs, dark ink and dark text */
 .reg-slab.is-primary {
   width: max(4.08rem, calc(1.92rem + 4.4 * var(--reg-name)));
   padding-left: 1.9rem;
@@ -1436,6 +1436,8 @@ button.ally-card:disabled .ally-card__bar { filter: grayscale(.5) brightness(.8)
 .reg-slab__line { fill: none; stroke: #0b2a23; stroke-width: 3; }
 .reg-slab__line--thick { stroke-width: 6; }
 .reg-slab.is-primary .reg-slab__ink { fill: #0b2a23; }
+/* 同盟模拟 as the bright slab (搜寻队友 left out, §37.402): its ring in the dark ink too */
+.reg-slab.is-primary .reg-slab__ring { fill: none; stroke: #0b2a23; filter: none; }
 .reg-slab__brand { position: absolute; left: 1.1rem; top: .05rem; font: 700 calc(.11 * var(--t)) / 1 var(--font-display); letter-spacing: .08em; color: rgba(8, 32, 26, .6); white-space: nowrap; }
 .reg-slab__doc { position: absolute; right: .14rem; top: .1rem; width: .44rem; height: .46rem; fill: #0b2a23; }
 .reg-slab__brk { fill: none; stroke: #0b2a23; stroke-width: 2; }

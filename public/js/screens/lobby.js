@@ -32,13 +32,13 @@
 // 第二期上半 have no 终极; the remembered difficulty, when it is not offered, shows as the server's fallback — the highest
 // offered below it — and stays remembered until the player picks one; the cards wait while the version loads), 创建同盟 /
 // 独立模拟 create the room in that version (room.create `version`), and the 成就统计 card counts the records of its season.
-// 规程 (§37.397–§37.399, the owner's recordings of 2026-11-30): outside 设置「经典界面」 (classicUi) its lobby wears the
-// official screens — the 个人模拟 | 联合模拟 switch above 极速模拟 + 独立模拟 / 同盟模拟 + 搜寻队友 at the bottom right
-// (RegulationEntries), the official 请选择模拟难度 for 极速模拟, 独立模拟 and 搜寻队友 and in a 规程 room
+// 规程 (§37.397–§37.399, §37.402, the owner's recordings of 2026-11-30): outside 设置「经典界面」 (classicUi) its lobby
+// wears the official screens — the 个人模拟 | 联合模拟 switch above 极速模拟 + 独立模拟 / 同盟模拟 at the bottom right
+// (RegulationEntries; the official 搜寻队友 beside 同盟模拟 is left out by the owner's decision of 2026-11-30: this
+// remake has no player search), the official 请选择模拟难度 for 极速模拟 and 独立模拟 and in a 规程 room
 // (RegulationProtocol: the hologram battlefield, the free-scrolling list of 规程等级 20 → 1 or 终极 → 标准, the bottom
-// bar), and the 干员调配 plate named 物资调配处. 搜寻队友 finds no strangers here (no player search): 开始搜寻 creates the co-op room and
-// fills its empty seats with AI teammates (fillAiSeats) [ASSUMED: an owner decision to confirm]. With 经典界面 on, the
-// 规程 lobby keeps the earlier screens described above (the two cards, 选择模拟协议 with its numbered cells, 干员调配).
+// bar), and the 干员调配 plate named 物资调配处. With 经典界面 on, the 规程 lobby keeps the earlier screens described
+// above (the two cards, 选择模拟协议 with its numbered cells, 干员调配).
 // Texts go through t() (docs/I18N.md); the module-level tables hold msgids (N_) translated where they are shown, the
 // config.json mode texts come localized from data.js.
 
@@ -465,12 +465,13 @@ export function HubEntry({ card, onOpen, timePoint = null, timeShort = null }) {
 export const SIM_KIND_PREF = 'lobby.simKind';
 
 /**
- * 规程's two entries at the bottom right after the official lobby (owner recording 2026-11-30, video 1 0:00 and
- * 2:58–3:00), outside 设置「经典界面」: the 个人模拟 | 联合模拟 switch (remembered in this browser, SIM_KIND_PREF) above two
- * slabs — 个人模拟: 极速模拟 (the picker with its one row) and 独立模拟 (the picker at the remembered 规程等级); 联合模拟:
- * 同盟模拟 (选择同盟方式, as today) and 搜寻队友 (the co-op picker; this remake searches for no players, so its 开始搜寻 creates
- * the room and fills the empty seats with AI teammates: fillAiSeats [ASSUMED]). `onOpen` gets 'fast' | 'solo' | 'ally' |
- * 'search'. ui/regulationLobby.js draws the switch and the slabs.
+ * 规程's entries at the bottom right after the official lobby (owner recording 2026-11-30, video 1 0:00 and 2:58–3:00),
+ * outside 设置「经典界面」: the 个人模拟 | 联合模拟 switch (remembered in this browser, SIM_KIND_PREF) above the slabs —
+ * 个人模拟: 极速模拟 (the picker with its one row) and 独立模拟 (the picker at the remembered 规程等级); 联合模拟: 同盟模拟
+ * alone (选择同盟方式), the bright slab in the right-hand place. The official 搜寻队友 beside it is left out — the owner's
+ * decision of 2026-11-30, as this remake has no player search (§37.402); the slot it leaves stays empty, so 同盟模拟
+ * stands under the switch where the recording's bright slab stands. `onOpen` gets 'fast' | 'solo' | 'ally'.
+ * ui/regulationLobby.js draws the switch and the slabs.
  * @param {{ sim: 'solo' | 'coop', onSim: (v: 'solo' | 'coop') => void, onOpen: (k: string) => void }} props
  */
 export function RegulationEntries({ sim, onSim, onOpen }) {
@@ -479,9 +480,10 @@ export function RegulationEntries({ sim, onSim, onOpen }) {
   return html`<section class="hub-entries hub-entries--reg" aria-label=${t('模拟方式')} data-sim=${sim} data-script=${scriptOf(t('卫戍协议'))}>
     <${RegSimSwitch} value=${sim} onChange=${onSim} labels=${{ solo: tc('simKind', '个人模拟'), coop: tc('simKind', '联合模拟'), group: t('模拟方式') }} />
     <div class="reg-slabs" key=${sim}>
-      ${solo ? html`<${RegSlab} kind="fast" name=${t('极速模拟')} onClick=${() => onOpen('fast')} />` : html`<${RegSlab} kind="ally" name=${t('同盟模拟')} mode="coop" onClick=${() => onOpen('ally')} />`}
-      ${solo ? html`<${RegSlab} kind="solo" name=${t('独立模拟')} primary=${true} mode="solo" onClick=${() => onOpen('solo')} />`
-        : html`<${RegSlab} kind="search" name=${t('搜寻队友')} primary=${true} onClick=${() => onOpen('search')} />`}
+      ${solo ? [
+        html`<${RegSlab} key="fast" kind="fast" name=${t('极速模拟')} onClick=${() => onOpen('fast')} />`,
+        html`<${RegSlab} key="solo" kind="solo" name=${t('独立模拟')} primary=${true} mode="solo" onClick=${() => onOpen('solo')} />`,
+      ] : html`<${RegSlab} kind="ally" name=${t('同盟模拟')} primary=${true} mode="coop" onClick=${() => onOpen('ally')} />`}
     </div>
   </section>`;
 }
@@ -801,12 +803,11 @@ const START_CHECK = html`<svg viewBox="0 0 40 44" aria-hidden="true" focusable="
  * project's Modal (focus trap, Esc, focus restored); the rows are a radio group (↑ / ↓ / Home / End choose — the chosen
  * row has the focus when the dialog opens —, Tab reaches the plate). ProtocolSelect's props: `ladder` / `modeId` /
  * `onMode` for a laddered solo, else `difficulties` / `difficulty` / `onDifficulty`; the room's `action` / `hint` /
- * `readOnly`; `note`: the line above the plate (搜寻队友's AI teammates). [ASSUMED: every size and colour, eyeballed from
- * the recording]
+ * `readOnly`. [ASSUMED: every size and colour, eyeballed from the recording]
  */
 export function RegulationProtocol({ roomMode, difficulty, onDifficulty, onClose, onCreate, busy, online, testMode = false, asTest = false, onTest = () => {},
   action = null, hint = null, readOnly = false, difficulties = DIFFICULTIES, loading = false, failed = false, soloTime = null, ladder = null, modeId = null,
-  onMode = null, season = null, note = null }) {
+  onMode = null, season = null }) {
   const rows = regRows(roomMode, ladder, difficulties);
   const selId = ladder ? (rows.some((r) => r.id === modeId) ? modeId : rows[0]?.id ?? null) : difficulty;
   const at = Math.max(0, rows.findIndex((r) => r.id === selId));
@@ -824,7 +825,7 @@ export function RegulationProtocol({ roomMode, difficulty, onDifficulty, onClose
     pick(next.id);
     e.currentTarget.parentElement?.querySelector(`.rp-row[data-mode="${next.id}"]`)?.focus();
   };
-  const label = action || (roomMode === 'solo' ? t('开始模拟') : t('开始搜寻'));
+  const label = action || t('开始模拟');
   const sceneD = DIFFICULTIES.includes(glyph) ? glyph : 'FUNNY';
   const goArt = localAsset(OUTER, 'confirm_btn_bg');
   const off = sel?.info?.offBonds || [];
@@ -881,7 +882,7 @@ export function RegulationProtocol({ roomMode, difficulty, onDifficulty, onClose
             <input type="checkbox" checked=${asTest} onChange=${(e) => onTest(e.target.checked)} />
             <span>${t('测试房间')}</span>
           </label>` : null}
-          <p class="proto-hint rp-bar__note">${online ? (hint ?? note ?? '') : html`<${Spinner} size="sm" label="CONNECTING" /> ${t('正在连接服务器…')}`}</p>
+          <p class="proto-hint rp-bar__note">${online ? (hint ?? '') : html`<${Spinner} size="sm" label="CONNECTING" /> ${t('正在连接服务器…')}`}</p>
           <button type="button" class="proto-start rp-start" disabled=${!online || busy === 'create' || loading} aria-busy=${busy === 'create' ? 'true' : 'false'}
               onClick=${onCreate} style=${goArt ? `--rp-go-art:url("${goArt}")` : undefined}>
             <span class="rp-start__check">${busy === 'create' ? html`<${Spinner} size="sm" />` : START_CHECK}</span>
@@ -892,30 +893,6 @@ export function RegulationProtocol({ roomMode, difficulty, onDifficulty, onClose
     </div>
   <//>`;
 }
-
-/**
- * 搜寻队友 in a remake without a player search (§37.398 [ASSUMED], an owner decision to confirm): once the server made the
- * co-op room, every empty seat takes an AI teammate through the room's own `room.addBot` (the host's 添加 AI 队友), until
- * the server answers ROOM_FULL — so the doctor lands in a room that is ready to start. Any other refusal is thrown for
- * the caller's toast; the seats already filled stay.
- * @param {(t: string, fields: object) => Promise<unknown>} request net.request
- * @param {number} [max] seats to fill at most (the host holds one of MAX_SEATS)
- * @returns {Promise<number>} the AI teammates added
- */
-export async function fillAiSeats(request, max = MAX_SEATS - 1) {
-  let added = 0;
-  for (let i = 0; i < max; i++) {
-    try { await request('room.addBot', {}); added += 1; } catch (err) {
-      // full: done. The room moved on while the seats were being filled — the host started the match, or left / lost
-      // the room — stop quietly: those were the doctor's own moves, not a failure to report (§37.401 review)
-      if (FILL_STOPS.has(err?.code)) break;
-      throw err;
-    }
-  }
-  return added;
-}
-/** The room.addBot refusals that end fillAiSeats without a toast. */
-const FILL_STOPS = new Set([ERR.ROOM_FULL, ERR.ROOM_STARTED, ERR.NOT_IN_ROOM, ERR.ROOM_NOT_FOUND]);
 
 /**
  * 选择同盟方式 (laid out after the event's screen after 同盟模拟, research 06 §3.2): full screen — a radar at the left with
@@ -1002,10 +979,10 @@ export function LobbyScreen() {
   // a laddered version's solo mode (规程: 极速模拟 / 规程等级 n), remembered; the version's data decides what is shown
   const [ladderMode, setLadderMode] = useState(() => { const v = loadPref('lobby.ladderMode', null); return typeof v === 'string' ? v : null; });
   // the open dialogs: 选择同盟方式 (同盟模拟 / 密钥加入) and 选择模拟协议 (独立模拟); 规程's official 请选择模拟难度 (regOpen:
-  // the entry that opened it — 'fast' 极速模拟, 'solo' 独立模拟, 'search' 搜寻队友)
+  // the entry that opened it — 'fast' 极速模拟, 'solo' 独立模拟)
   const [allyOpen, setAllyOpen] = useState(false);
   const [soloOpen, setSoloOpen] = useState(false);
-  const [regOpen, setRegOpen] = useState(/** @type {null | 'fast' | 'solo' | 'search'} */ (null));
+  const [regOpen, setRegOpen] = useState(/** @type {null | 'fast' | 'solo'} */ (null));
   // 规程's 个人模拟 | 联合模拟 switch (RegulationEntries), remembered in this browser
   const [sim, setSim] = useState(() => (loadPref(SIM_KIND_PREF, 'coop') === 'solo' ? 'solo' : 'coop'));
   // 设置「经典界面」: the remake's earlier 规程 screens (§37.398)
@@ -1074,16 +1051,14 @@ export function LobbyScreen() {
   // 独立模拟: at the difficulty picked on 选择模拟协议; 创建同盟: at the remembered one, changed in the room by the host
   // (`version`: the lobby's, only when welcome.versions is present — protocol §4; omitted when the server offers 第二期下半 alone);
   // once the server made a co-op room, the remembered 「AI 队友最后选择」 follows (sendRememberedAiLast, #995). `o.modeId`:
-  // the official entries' own mode (极速模拟, or 独立模拟's 规程等级); `o.fill`: 搜寻队友 fills the empty seats with AI
-  // teammates once the room exists (fillAiSeats, §37.398 [ASSUMED])
+  // the official entries' own mode (极速模拟, or 独立模拟's 规程等级)
   const lobbyRoomPlugins = activeLobbyPlugins(versions ? version : DEFAULT_VERSION);
   const create = (mode, o = {}) => run('create', () => net.request('room.create', {
     mode, difficulty: mode === 'solo' ? shownSolo : shownCoop, ...(testMode && asTest ? { test: true } : {}), ...(versions ? { version } : {}),
     ...(mode === 'solo' && soloFree && soloTimed === true ? { soloUnlimited: true } : {}),
     ...(mode === 'solo' && (o.modeId || shownMode) ? { modeId: o.modeId || shownMode } : {}),
     ...(lobbyRoomPlugins !== undefined ? { plugins: lobbyRoomPlugins } : {}),
-  }).then(() => sendRememberedAiLast(mode, (type, fields) => net.request(type, fields)))
-    .then(() => (mode !== 'solo' && o.fill ? fillAiSeats((type, fields) => net.request(type, fields)) : 0)));
+  }).then(() => sendRememberedAiLast(mode, (type, fields) => net.request(type, fields))));
   const join = (c = code) => {
     // `onClick=${join}` hands the click EVENT as the first argument, and a default parameter only applies to
     // `undefined` — codeArg keeps an event target out of the key and falls back to the input field
@@ -1122,9 +1097,8 @@ export function LobbyScreen() {
   const official = season === REGULATION && !classicUi;
   // the official picker belongs to 规程's official look: another version (or 经典界面) closes it
   useEffect(() => { if (!official) setRegOpen(null); }, [official]);
-  const regSolo = regOpen === 'solo' || regOpen === 'fast';
-  const regLadder = regOpen === 'fast' ? quick : regOpen === 'solo' ? levels : null;
-  const regMode = regOpen === 'fast' ? quickMode : regOpen === 'solo' ? levelMode : null;
+  const regLadder = regOpen === 'fast' ? quick : levels;
+  const regMode = regOpen === 'fast' ? quickMode : levelMode;
   return html`<div class="screen lobby-screen lobby-hub" data-season=${season} data-look=${official ? 'official' : undefined} data-covered=${sweepOpen ? 'sweep' : undefined}>
     <${HubBackdrop} season=${season} />
     <header class="topbar">
@@ -1177,13 +1151,11 @@ export function LobbyScreen() {
       onClose=${() => setSoloOpen(false)} onCreate=${() => create('solo')} busy=${busy} online=${online}
       testMode=${testMode} asTest=${asTest} onTest=${setAsTest} difficulties=${solo} loading=${versionLoading} failed=${versionFailed}
       soloTime=${soloTimed === true ? { on: soloFree, onToggle: setSoloFreePref } : null} ladder=${ladder} modeId=${shownMode} onMode=${pickMode} season=${season} />` : null}
-    ${regOpen && official ? html`<${ProtocolSelect} official=${true} roomMode=${regSolo ? 'solo' : 'coop'} difficulty=${regSolo ? shownSolo : shownCoop}
+    ${regOpen && official ? html`<${ProtocolSelect} official=${true} roomMode="solo" difficulty=${shownSolo}
       onDifficulty=${pickDifficulty} onClose=${() => setRegOpen(null)} busy=${busy} online=${online} testMode=${testMode} asTest=${asTest} onTest=${setAsTest}
-      onCreate=${() => (regSolo ? create('solo', { modeId: regMode }) : create('coop', { fill: true }))}
-      difficulties=${regSolo ? solo : coop} loading=${versionLoading} failed=${versionFailed}
-      soloTime=${regSolo && soloTimed === true ? { on: soloFree, onToggle: setSoloFreePref } : null}
-      ladder=${regSolo ? regLadder : null} modeId=${regMode} onMode=${regOpen === 'solo' ? pickMode : () => {}} season=${season}
-      note=${regSolo ? null : t('*将以 AI 队友补满空位')} />` : null}
+      onCreate=${() => create('solo', { modeId: regMode })} difficulties=${solo} loading=${versionLoading} failed=${versionFailed}
+      soloTime=${soloTimed === true ? { on: soloFree, onToggle: setSoloFreePref } : null}
+      ladder=${regLadder} modeId=${regMode} onMode=${regOpen === 'solo' ? pickMode : () => {}} season=${season} />` : null}
     ${sweepOpen ? html`<${SweepReport} onClose=${() => setSweepOpen(false)} />` : null}
     ${achOpen ? html`<${AchievementDialog} onClose=${() => setAchOpen(false)} />` : null}
   </div>`;

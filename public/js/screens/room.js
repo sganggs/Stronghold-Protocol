@@ -743,7 +743,8 @@ export function RoomScreen() {
   // the difficulties the room's version offers (its config's modes, versions.js) — the page shows that version's data
   // once it is loaded; until then (or for a gameplay plugin room's own modes) all four
   const protoDifficulties = offeredDifficulties(pageVersion() === roomVersion(room) ? getConfig() : null, room.mode);
-  // a 规程 room's picker is the official 请选择模拟难度 (screens/lobby.js RegulationProtocol) outside 设置「经典界面」
+  // a 规程 room outside 设置「经典界面」 wears the official look: its picker is 请选择模拟难度 (screens/lobby.js
+  // RegulationProtocol, §37.397) and its top-bar 干员调配 is named 物资调配处 like the lobby's plate (§37.402)
   const officialProto = seasonOf(roomVersion(room)) === REGULATION_SEASON && !classicUi;
   const protoHint = pluginMode
     ? t('确认后将退出插件模式「{name}」', { name: pluginMode })
@@ -805,7 +806,7 @@ export function RoomScreen() {
         <${PluginTag} room=${room} myId=${me.playerId} />
       </div>
       <div class="rs-top__right">
-        <${LoadoutButton} from="room" size="md" class="hub-plate hub-plate--loadout rs-loadout room-loadout" label=${t('干员调配')} />
+        <${LoadoutButton} from="room" size="md" class="hub-plate hub-plate--loadout rs-loadout room-loadout" label=${officialProto ? t('物资调配处') : t('干员调配')} />
         ${coop ? html`<div class="rs-key">
           <span class="rs-key__k">${t('同盟密钥')}</span>
           <b class="rs-key__code num selectable" aria-label=${t('同盟密钥 {code}', { code: room.code })}>${room.code}</b>

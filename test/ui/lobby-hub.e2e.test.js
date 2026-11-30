@@ -26,13 +26,14 @@
 // plate's label under its glyph, the two cards' tops apart — and in the review of that, the same shapes with one card's
 // name and one plate's label made longer in the page, the cards' tops and bottoms; a Japanese line starting with a small
 // kana or ー; every one of the 21 tips, stepped through with the pager).
-// 规程 (§37.397–§37.399): the 个人模拟 | 联合模拟 switch (联合模拟 at first, remembered across a reload) above 极速模拟 +
-// 独立模拟 / 同盟模拟 + 搜寻队友, the plate named 物资调配处, the 规程 banner of 成就统计; 独立模拟's 请选择模拟难度 lists
-// 规程等级 20 → 1 with the remembered one chosen, focused and in the middle of the list (↑ / Home choose and remember,
-// Esc returns the focus to the slab), 极速模拟 its one row, 搜寻队友 终极 → 标准 whose 开始搜寻 creates the room and fills
-// the other three seats with AI teammates, and the room's pill opens the same picker with 确认; on the phones 844×390 and
-// 667×375 the hub, both pickers and the start plate stay in view. With 设置「经典界面」 on, the 规程 lobby keeps the
-// classic cards, 选择模拟协议 with its numbered cells and 干员调配, until the switch in 设置 → 外观 is turned off.
+// 规程 (§37.397–§37.399, §37.402): the 个人模拟 | 联合模拟 switch (联合模拟 at first, remembered across a reload) above
+// 极速模拟 + 独立模拟, or 同盟模拟 alone as the bright slab (the owner dropped 搜寻队友), the plate named 物资调配处, the
+// 规程 banner of 成就统计; 独立模拟's 请选择模拟难度 lists 规程等级 20 → 1 with the remembered one chosen, focused and in
+// the middle of the list (↑ / Home choose and remember, Esc returns the focus to the slab), 极速模拟 its one row; 同盟模拟
+// → 创建同盟 makes the room, whose top-bar button reads 物资调配处 and whose pill opens the same picker (终极 → 标准) with
+// 确认; on the phones 844×390 and 667×375 the hub, the solo picker, 选择同盟方式 and the start plate stay in view. With
+// 设置「经典界面」 on, the 规程 lobby keeps the classic cards, 选择模拟协议 with its numbered cells and 干员调配, until the
+// switch in 设置 → 外观 is turned off.
 // The other doctors' read-only view: test/ui/room-settings.e2e.test.js.
 // Every page must finish with zero console errors / page errors / failed requests. Screenshots: test/e2e/out/lobby-hub-*.png
 
@@ -349,7 +350,7 @@ describe('hub lobby (real server, headless Chrome)', { skip: !ENABLED && 'set SP
       centred: !!r && Math.abs((r.top + r.bottom) / 2 - (list.top + list.bottom) / 2) < 6 };
   });
 
-  test('desktop 规程: the 个人模拟 | 联合模拟 switch (remembered) → 请选择模拟难度 (规程等级 20 → 1, ↑ / Home, Esc), 极速模拟\'s one row, 搜寻队友 → 开始搜寻: a room filled with AI teammates, its pill → 确认; 物资调配处; the 规程 成就统计', async () => {
+  test('desktop 规程: the 个人模拟 | 联合模拟 switch (remembered) → 请选择模拟难度 (规程等级 20 → 1, ↑ / Home, Esc), 极速模拟\'s one row, 同盟模拟 alone → 创建同盟 → the room\'s 物资调配处 and its pill → 确认; 物资调配处; the 规程 成就统计', async () => {
     const { ctx, page, problems } = await open({ version: REG });
     try {
       await regReady(page);
@@ -360,7 +361,8 @@ describe('hub lobby (real server, headless Chrome)', { skip: !ENABLED && 'set SP
         classic: document.querySelectorAll('.hub-entry').length,
         plate: document.querySelector('.lobby-loadout .btn__label')?.textContent.trim(),
       }));
-      assert.deepEqual(st, { sim: 'coop', slabs: ['ally', 'search'], classic: 0, plate: '物资调配处' }, '联合模拟 at first, as the recording opens');
+      assert.deepEqual(st, { sim: 'coop', slabs: ['ally'], classic: 0, plate: '物资调配处' }, '联合模拟 at first, as the recording opens; 同盟模拟 alone (§37.402)');
+      assert.ok(await page.$('.reg-slab[data-slab="ally"].is-primary.mode-card[data-mode="coop"]'), '同盟模拟 is the bright slab and keeps the coop hook');
       assert.deepEqual((await regFit(page)).out, [], 'the hub fits 1920×1080');
       await page.screenshot({ path: path.join(OUT, 'lobby-hub-reg.png') });
 
@@ -421,31 +423,35 @@ describe('hub lobby (real server, headless Chrome)', { skip: !ENABLED && 'set SP
       await page.waitForSelector('.modal', { hidden: true });
       assert.equal(await page.evaluate(() => localStorage.getItem('sp.pref.lobby.ladderMode')), '"mode_single_20"');
 
-      // 联合模拟 → 搜寻队友: 终极 → 标准 (no 入门协议), 开始搜寻 → a co-op room of 规程 at that difficulty, the other seats AI
+      // 联合模拟 → 同盟模拟 (alone) → 选择同盟方式 → 创建同盟: a co-op room of 规程, no AI teammates added by itself
       await press(page, '.reg-switch__opt[data-sim="coop"]');
-      await press(page, '.reg-slab[data-slab="search"]');
+      await press(page, '.reg-slab[data-slab="ally"]');
+      await page.waitForSelector('.modal__box.ally [data-testid="alliance-create"]', { visible: true });
+      await page.waitForFunction(() => !document.querySelector('[data-testid="alliance-create"]')?.disabled, { timeout: 15000 });
+      await press(page, '[data-testid="alliance-create"]');
+      await page.waitForSelector('.room-screen', { timeout: 15000 });
+      const room = await page.evaluate(() => {
+        const r = globalThis.__SP__.store.get().room;
+        return { mode: r.mode, version: r.version, bots: r.seats.filter((x) => x?.isBot).length, humans: r.seats.filter((x) => x && !x.isBot).length };
+      });
+      assert.deepEqual(room, { mode: 'coop', version: REG, bots: 0, humans: 1 });
+      assert.equal(await page.$eval('.room-loadout .btn__label', (el) => el.textContent.trim()), '物资调配处', 'the room\'s top-bar button (§37.402)');
+      // the room's pill opens the same 请选择模拟难度: 终极 → 标准 (no 入门协议), the room's difficulty chosen, 确认
+      await press(page, '.rs-pill__diff');
       await page.waitForSelector('.modal__box.proto [data-testid="reg-picker"]', { visible: true });
       st = await page.evaluate(() => ({
         rows: [...document.querySelectorAll('.rp-row')].map((r) => r.dataset.mode),
+        on: document.querySelector('.rp-row.is-on')?.dataset.mode === globalThis.__SP__.store.get().room.difficulty,
         start: document.querySelector('.rp-start__label')?.textContent.trim(),
-        note: document.querySelector('.rp-bar__note')?.textContent.trim(),
       }));
-      assert.deepEqual(st, { rows: ['ABYSS', 'HARD', 'NORMAL', 'FUNNY'], start: '开始搜寻', note: '*将以 AI 队友补满空位' });
+      assert.deepEqual(st, { rows: ['ABYSS', 'HARD', 'NORMAL', 'FUNNY'], on: true, start: '确认' });
       await page.click('.rp-row[data-mode="HARD"]');
-      await page.waitForFunction(() => document.querySelector('.rp-row.is-on')?.dataset.mode === 'HARD');
       await press(page, '.modal__box.proto .rp-start');
-      await page.waitForSelector('.room-screen', { timeout: 15000 });
-      await page.waitForFunction(() => (globalThis.__SP__.store.get().room?.seats || []).filter((x) => x?.isBot).length === 3, { timeout: 15000 });
-      const room = await page.evaluate(() => {
-        const r = globalThis.__SP__.store.get().room;
-        return { mode: r.mode, difficulty: r.difficulty, version: r.version, bots: r.seats.filter((x) => x?.isBot).length, humans: r.seats.filter((x) => x && !x.isBot).length };
-      });
-      assert.deepEqual(room, { mode: 'coop', difficulty: 'HARD', version: REG, bots: 3, humans: 1 });
-      // the room's pill opens the same 请选择模拟难度 with 确认
+      await page.waitForFunction(() => globalThis.__SP__.store.get().room?.difficulty === 'HARD', { timeout: 10000 });
+      await page.waitForSelector('.modal__box.proto', { hidden: true });
       await press(page, '.rs-pill__diff');
       await page.waitForSelector('.modal__box.proto [data-testid="reg-picker"]', { visible: true });
-      st = await page.evaluate(() => ({ on: document.querySelector('.rp-row.is-on')?.dataset.mode, start: document.querySelector('.rp-start__label')?.textContent.trim() }));
-      assert.deepEqual(st, { on: 'HARD', start: '确认' });
+      assert.equal(await page.$eval('.rp-row.is-on', (r) => r.dataset.mode), 'HARD');
       await escape(page);
       await page.waitForSelector('.modal__box.proto', { hidden: true });
       assert.deepEqual(problems, []);
@@ -453,7 +459,7 @@ describe('hub lobby (real server, headless Chrome)', { skip: !ENABLED && 'set SP
   });
 
   for (const [w, h] of [[844, 390], [667, 375]]) {
-    test(`phone ${w}×${h} 规程 (touch): the switch and the slabs, 请选择模拟难度 (solo and 搜寻队友) in view, the start plate whole`, async () => {
+    test(`phone ${w}×${h} 规程 (touch): the switch and the slabs, 请选择模拟难度 in view with its start plate whole, 同盟模拟 → 选择同盟方式 in view`, async () => {
       const { ctx, page, problems } = await open({ w, h, touch: true, version: REG });
       try {
         await regReady(page);
@@ -462,23 +468,23 @@ describe('hub lobby (real server, headless Chrome)', { skip: !ENABLED && 'set SP
         await press(page, '.reg-switch__opt[data-sim="solo"]', true);
         await press(page, '.reg-slab[data-slab="solo"]', true);
         await page.waitForSelector('.modal__box.proto [data-testid="reg-picker"]', { visible: true });
-        for (const what of ['solo', 'search']) {
-          if (what === 'search') {
-            await escape(page);
-            await page.waitForSelector('.modal', { hidden: true });
-            await press(page, '.reg-switch__opt[data-sim="coop"]', true);
-            await press(page, '.reg-slab[data-slab="search"]', true);
-            await page.waitForSelector('.modal__box.proto [data-testid="reg-picker"]', { visible: true });
-          }
-          assert.deepEqual(await regFit(page), { out: [], scrolls: false }, `${what}: 请选择模拟难度 fits`);
-          const plate = await page.$eval('.rp-start', (b) => {
-            const r = b.getBoundingClientRect(), l = b.querySelector('.rp-start__label');
-            return { inside: r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1, whole: l.scrollWidth <= l.clientWidth + 1 && l.scrollHeight <= l.clientHeight + 1 };
-          });
-          assert.deepEqual(plate, { inside: true, whole: true }, what);
-          assert.equal((await regPick(page)).centred, true, `${what}: the chosen row in the middle`);
-          await page.screenshot({ path: path.join(OUT, `lobby-hub-reg-phone-${w}-${what}.png`) });
-        }
+        assert.deepEqual(await regFit(page), { out: [], scrolls: false }, '请选择模拟难度 fits');
+        const plate = await page.$eval('.rp-start', (b) => {
+          const r = b.getBoundingClientRect(), l = b.querySelector('.rp-start__label');
+          return { inside: r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1, whole: l.scrollWidth <= l.clientWidth + 1 && l.scrollHeight <= l.clientHeight + 1 };
+        });
+        assert.deepEqual(plate, { inside: true, whole: true });
+        assert.equal((await regPick(page)).centred, true, 'the chosen row in the middle');
+        await page.screenshot({ path: path.join(OUT, `lobby-hub-reg-phone-${w}-solo.png`) });
+        // 联合模拟: 同盟模拟 alone → 选择同盟方式
+        await escape(page);
+        await page.waitForSelector('.modal', { hidden: true });
+        await press(page, '.reg-switch__opt[data-sim="coop"]', true);
+        assert.deepEqual((await regFit(page)).out, [], 'the hub with 同盟模拟 alone fits');
+        await press(page, '.reg-slab[data-slab="ally"]', true);
+        await page.waitForSelector('.modal__box.ally [data-testid="alliance-create"]', { visible: true });
+        assert.deepEqual(await fit(page), { out: [], scrolls: false }, '选择同盟方式 fits');
+        await page.screenshot({ path: path.join(OUT, `lobby-hub-reg-phone-${w}-ally.png`) });
         assert.deepEqual(problems, []);
       } finally { await ctx.close(); }
     });

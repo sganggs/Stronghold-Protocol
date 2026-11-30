@@ -2,7 +2,8 @@
 // 2026-11-30) and 设置「经典界面」: 请选择模拟难度 (screens/lobby.js RegulationProtocol: the rows 规程等级 20 → 1 / 终极 →
 // 标准 with the chosen one's banner and 「当前选择」, the rows above it grey, a radio group; the bottom bar with this
 // remake's facts; the start plate's labels; the room's read-only and 确认 uses), the bottom-right 个人模拟 | 联合模拟
-// switch and its slabs (RegulationEntries), 搜寻队友's AI teammates (fillAiSeats), the 物资调配处 plate and the 规程
+// switch and its slabs (RegulationEntries; 联合模拟 shows 同盟模拟 alone since the owner dropped 搜寻队友, §37.402), the
+// 物资调配处 plate and the room's top-bar button, the 规程
 // banner of 成就统计 — each only in 规程 and outside 经典界面. Hook-free views drawn as vnode trees with 规程's config
 // loaded (the browser side: test/ui/lobby-hub.e2e.test.js).
 import { test } from 'node:test';
@@ -18,11 +19,12 @@ globalThis.localStorage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), se
 const config = readJson('data/versions/act3autochess-v3_1/config.json');
 const { data } = await import('../../public/js/data.js');
 data.setContent({ id: 'regulation-lobby-test', values: { config } });
-const { ProtocolSelect, RegulationProtocol, RegulationEntries, regRows, fillAiSeats, SIM_KIND_PREF } = await import('../../public/js/screens/lobby.js');
+const lobbyModule = await import('../../public/js/screens/lobby.js');
+const { ProtocolSelect, RegulationProtocol, RegulationEntries, regRows, SIM_KIND_PREF } = lobbyModule;
 const { RegSimSwitch, RegSlab, RegModeGlyph, HOLO_SET } = await import('../../public/js/ui/regulationLobby.js');
 const { ladderModes, offeredDifficulties } = await import('../../public/js/versions.js');
 const { Modal } = await import('../../public/js/ui/components.js');
-const { DIFFICULTIES, MAX_SEATS, ERR } = await import('../../shared/constants.js');
+const { DIFFICULTIES } = await import('../../shared/constants.js');
 
 const EXPAND = new Set(['BackPlate', 'LadderList', 'RegSimSwitch', 'RegSlab', 'RegModeGlyph', 'RegCrosshair', 'ModeChoiceIcon']);
 function* walk(v) {
@@ -51,7 +53,7 @@ const picker = (props) => RegulationProtocol({
   ladder: levels, modeId: 'mode_single_9', onMode: () => {}, season: 'act3autochess', ...props,
 });
 
-test('regRows: 独立模拟 lists 规程等级 20 → 1 (极速模拟 after them in a room\'s full ladder), 搜寻队友 终极 → 标准 — no 入门协议', () => {
+test('regRows: 独立模拟 lists 规程等级 20 → 1 (极速模拟 after them in a room\'s full ladder), a co-op room 终极 → 标准 — no 入门协议', () => {
   const solo = regRows('solo', levels, DIFFICULTIES);
   assert.equal(solo.length, 20);
   assert.deepEqual([solo[0].id, solo[19].id], ['mode_single_20', 'mode_single_1']);
@@ -122,7 +124,7 @@ test('请选择模拟难度\'s bottom bar: the chosen mode\'s glyph and name, it
   assert.equal(byTestId(off, 'proto-off-bonds').length, 0);
 });
 
-test('请选择模拟难度\'s start plate: 开始模拟 (solo), 开始搜寻 (搜寻队友, its AI-teammate note), the room\'s 确认; offline, busy, loading, read-only', () => {
+test('请选择模拟难度\'s start plate: 开始模拟 (solo), the room\'s 确认 with its hint; offline, busy, loading, read-only', () => {
   const made = [];
   const solo = picker({ onCreate: () => made.push('solo') });
   const start = byClass(solo, 'rp-start')[0];
@@ -130,10 +132,10 @@ test('请选择模拟难度\'s start plate: 开始模拟 (solo), 开始搜寻 (�
   assert.equal(textOf(byClass(start, 'rp-start__label')[0]), '开始模拟');
   start.props.onClick();
   assert.deepEqual(made, ['solo']);
-  const coop = picker({ roomMode: 'coop', ladder: null, modeId: null, difficulty: 'NORMAL', difficulties: DIFFICULTIES, note: '*将以 AI 队友补满空位' });
-  assert.equal(textOf(byClass(byClass(coop, 'rp-start')[0], 'rp-start__label')[0]), '开始搜寻');
-  assert.equal(textOf(byClass(coop, 'rp-bar__note')[0]), '*将以 AI 队友补满空位');
+  // a co-op list (the room's pill): its difficulty chosen, no note above the plate without the room's hint
+  const coop = picker({ roomMode: 'coop', ladder: null, modeId: null, difficulty: 'NORMAL', difficulties: DIFFICULTIES });
   assert.equal(byClass(coop, 'rp-row').find((r) => r.props['aria-checked'] === 'true').props['data-mode'], 'NORMAL');
+  assert.equal(textOf(byClass(coop, 'rp-bar__note')[0]), '');
   const room = picker({ roomMode: 'coop', ladder: null, modeId: null, difficulty: 'HARD', difficulties: DIFFICULTIES, action: '确认', hint: '更改难度后，其他博士需要重新准备就绪', busy: 'create' });
   const go = byClass(room, 'rp-start')[0];
   assert.equal(textOf(byClass(go, 'rp-start__label')[0]), '确认');
@@ -170,7 +172,7 @@ test('ProtocolSelect: `official` hands the same props to 请选择模拟难度; 
   assert.equal(ROOM.match(/official=\$\{officialProto\}/g)?.length, 2, 'the host\'s picker and the read-only one');
 });
 
-test('the 个人模拟 | 联合模拟 switch and its slabs: 极速模拟 + 独立模拟 or 同盟模拟 + 搜寻队友, the .mode-card hooks kept, remembered', () => {
+test('the 个人模拟 | 联合模拟 switch and its slabs: 极速模拟 + 独立模拟, or 同盟模拟 alone as the bright slab (搜寻队友 dropped), the .mode-card hooks kept, remembered', () => {
   const opened = [];
   const sims = [];
   const coop = RegulationEntries({ sim: 'coop', onSim: (v) => sims.push(v), onOpen: (k) => opened.push(k) });
@@ -180,7 +182,8 @@ test('the 个人模拟 | 联合模拟 switch and its slabs: 极速模拟 + 独�
   radios[0].props.onClick();
   assert.deepEqual(sims, ['solo']);
   const slabs = find(coop, (v) => v.type === 'button' && hasClass(v, 'reg-slab'));
-  assert.deepEqual(slabs.map((b) => [b.props['data-slab'], textOf(byClass(b, 'reg-slab__name')[0]), hasClass(b, 'is-primary')]), [['ally', '同盟模拟', false], ['search', '搜寻队友', true]]);
+  assert.deepEqual(slabs.map((b) => [b.props['data-slab'], textOf(byClass(b, 'reg-slab__name')[0]), hasClass(b, 'is-primary')]), [['ally', '同盟模拟', true]]);
+  assert.doesNotMatch(textOf(coop), /搜寻队友/, 'the owner dropped 搜寻队友 (§37.402)');
   assert.ok(hasClass(slabs[0], 'mode-card') && slabs[0].props['data-mode'] === 'coop', '同盟模拟 keeps the coop .mode-card hook');
   for (const b of slabs) b.props.onClick();
   const solo = RegulationEntries({ sim: 'solo', onSim: () => {}, onOpen: (k) => opened.push(k) });
@@ -188,7 +191,7 @@ test('the 个人模拟 | 联合模拟 switch and its slabs: 极速模拟 + 独�
   assert.deepEqual(soloSlabs.map((b) => [b.props['data-slab'], textOf(byClass(b, 'reg-slab__name')[0]), hasClass(b, 'is-primary')]), [['fast', '极速模拟', false], ['solo', '独立模拟', true]]);
   assert.ok(hasClass(soloSlabs[1], 'mode-card') && soloSlabs[1].props['data-mode'] === 'solo', '独立模拟 keeps the solo .mode-card hook');
   for (const b of soloSlabs) b.props.onClick();
-  assert.deepEqual(opened, ['ally', 'search', 'fast', 'solo']);
+  assert.deepEqual(opened, ['ally', 'fast', 'solo']);
   // ←/→ move the choice
   const changed = [];
   const sw = RegSimSwitch({ value: 'solo', onChange: (v) => changed.push(v), labels: { solo: 'S', coop: 'C', group: 'G' } });
@@ -201,36 +204,17 @@ test('the 个人模拟 | 联合模拟 switch and its slabs: 极速模拟 + 独�
   assert.ok(RegSlab({ kind: 'fast', name: 'x', onClick: () => {} }).props.class.includes('reg-slab--fast'));
 });
 
-test('the lobby wires the official entries: 极速模拟 its one row, 独立模拟 the remembered 规程等级, 搜寻队友 fills the room with AI teammates', () => {
+test('the lobby wires the official entries: 极速模拟 its one row, 独立模拟 the remembered 规程等级; no 搜寻队友 and no AI fill; 物资调配处 in the lobby and the room', () => {
   assert.match(LOBBY, /\$\{official \? html`<\$\{RegulationEntries\} sim=\$\{sim\} onSim=\$\{pickSim\} onOpen=\$\{openReg\} \/>` : html`<section class="hub-entries"/);
-  assert.match(LOBBY, /const regLadder = regOpen === 'fast' \? quick : regOpen === 'solo' \? levels : null;/);
+  assert.match(LOBBY, /const regLadder = regOpen === 'fast' \? quick : levels;/);
   assert.match(LOBBY, /const levelMode = levels\?\.length \? ladderPick\(levels, ladderMode, shownSolo\) : null;/);
-  assert.match(LOBBY, /onCreate=\$\{\(\) => \(regSolo \? create\('solo', \{ modeId: regMode \}\) : create\('coop', \{ fill: true \}\)\)\}/);
+  assert.match(LOBBY, /onCreate=\$\{\(\) => create\('solo', \{ modeId: regMode \}\)\}/);
   assert.match(LOBBY, /onMode=\$\{regOpen === 'solo' \? pickMode : \(\) => \{\}\}/, 'only 独立模拟 remembers its 规程等级; 极速模拟 never overwrites it');
-  assert.match(LOBBY, /\.then\(\(\) => \(mode !== 'solo' && o\.fill \? fillAiSeats\(\(type, fields\) => net\.request\(type, fields\)\) : 0\)\)/);
+  // the owner dropped 搜寻队友 (2026-11-30, §37.402): no co-op picker from the lobby, no AI fill, no 开始搜寻
+  assert.equal(lobbyModule.fillAiSeats, undefined);
+  assert.doesNotMatch(LOBBY, /fillAiSeats|room\.addBot|t\('搜寻队友'\)|t\('开始搜寻'\)|AI 队友补满空位|regOpen === 'search'/);
   assert.match(LOBBY, /label=\$\{official \? t\('物资调配处'\) : t\('干员调配'\)\}/, '物资调配处 in 规程\'s official look, 干员调配 elsewhere');
-});
-
-test('fillAiSeats: room.addBot until the server answers ROOM_FULL (at most the seats beside the host); other refusals reach the caller', async () => {
-  const sent = [];
-  let free = 3;
-  const request = async (type, fields) => {
-    sent.push([type, fields]);
-    if (free <= 0) throw Object.assign(new Error('full'), { code: ERR.ROOM_FULL });
-    free -= 1;
-    return { ok: true };
-  };
-  assert.equal(await fillAiSeats(request), 3);
-  assert.deepEqual(sent, Array.from({ length: MAX_SEATS - 1 }, () => ['room.addBot', {}]), 'three seats beside the host, nothing more');
-  free = 1; sent.length = 0;
-  assert.equal(await fillAiSeats(request), 1, 'stops at ROOM_FULL');
-  assert.equal(sent.length, 2);
-  await assert.rejects(fillAiSeats(async () => { throw Object.assign(new Error('no'), { code: ERR.NOT_HOST }); }), (e) => e.code === ERR.NOT_HOST);
-  // the room moved on while filling (the host pressed 开始模拟, or left it): a quiet stop, the seats filled so far stay
-  for (const code of [ERR.ROOM_STARTED, ERR.NOT_IN_ROOM, ERR.ROOM_NOT_FOUND]) {
-    let n = 0;
-    assert.equal(await fillAiSeats(async () => { if (n++ >= 1) throw Object.assign(new Error('moved on'), { code }); return { ok: true }; }), 1, code);
-  }
+  assert.match(ROOM, /class="hub-plate hub-plate--loadout rs-loadout room-loadout" label=\$\{officialProto \? t\('物资调配处'\) : t\('干员调配'\)\}/, 'the room\'s top-bar button too');
 });
 
 test('the hologram\'s sprite sets: the official per-difficulty pieces, 极速模拟 in 标准\'s', () => {

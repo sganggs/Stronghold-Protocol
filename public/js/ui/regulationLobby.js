@@ -1,6 +1,6 @@
 // 规程's lobby pieces after the official screens (owner recording 2026-11-30, video 1: 0:00 the lobby, 2:58–3:16 the
 // 个人模拟 / 联合模拟 switch and 请选择模拟难度, 4:44–4:54 the co-op picker): the difficulty glyphs, the holographic
-// battlefield, the bottom-right switch and the four entry slabs. Presentational only — screens/lobby.js owns the state
+// battlefield, the bottom-right switch and the entry slabs. Presentational only — screens/lobby.js owns the state
 // (RegulationProtocol, RegulationEntries) and css/screens/lobby.css the look (.rp-*, .reg-*). 设置「经典界面」 (classicUi)
 // keeps the remake's earlier screens instead. Every [ASSUMED] below is eyeballed from that recording.
 import { html } from './components.js';
@@ -198,26 +198,25 @@ export function RegSimSwitch({ value, onChange, labels }) {
   </div>`;
 }
 
-/** The icons of the four slabs (drawn after the recording [ASSUMED]): 极速 a doctor and a bolt in a ring, 同盟 four
- *  diamonds in a ring, 独立 / 搜寻 a radar target with its arrow (搜寻's with the sweep's rays). */
+/** The icons of the slabs (drawn after the recording [ASSUMED]): 极速 a doctor and a bolt in a ring, 同盟 four diamonds in a
+ *  ring (on the bright slab, with a line out to the right like 独立模拟's), 独立 a radar target with its arrow. */
 const SLAB_ICONS = {
   fast: () => html`<circle class="reg-slab__ring" cx="32" cy="32" r="26" /><g class="reg-slab__ink" transform="translate(27 18) scale(1.15)">${figure(0)}</g>
     <path class="reg-slab__ink" d="M36 26h9l-6 9h7L31 50l4-12h-6z" />`,
   ally: () => html`<circle class="reg-slab__ring" cx="32" cy="32" r="26" />
-    <g class="reg-slab__ink"><path d="M32 15l7 7-7 7-7-7zM20 27l7 7-7 7-7-7zM44 27l7 7-7 7-7-7zM32 39l7 7-7 7-7-7z" /></g>`,
+    <g class="reg-slab__ink"><path d="M32 15l7 7-7 7-7-7zM20 27l7 7-7 7-7-7zM44 27l7 7-7 7-7-7zM32 39l7 7-7 7-7-7z" /></g>
+    <path class="reg-slab__line" d="M60 32h50" /><path class="reg-slab__ink" d="M60 32l9-5v10z" />`,
   solo: () => html`<circle class="reg-slab__line" cx="32" cy="32" r="24" /><circle class="reg-slab__line reg-slab__line--thick" cx="32" cy="32" r="15" />
     <circle class="reg-slab__ink" cx="32" cy="32" r="8" /><path class="reg-slab__ink" d="M10 32l-8-5v10z" /><path class="reg-slab__line" d="M47 32h60" />
     <path class="reg-slab__ink" d="M47 32l9-5v10z" />`,
-  search: () => html`<circle class="reg-slab__line" cx="32" cy="32" r="24" /><circle class="reg-slab__line reg-slab__line--thick" cx="32" cy="32" r="15" />
-    <circle class="reg-slab__ink" cx="32" cy="32" r="8" /><path class="reg-slab__line" d="M40 32h90M38 38l40 30M36 41l18 40M38 26l70-22M30 42l-6 38M27 41L8 70" />
-    <path class="reg-slab__ink" d="M88 32l10-5v10zM60 52l9 1-4 8z" />`,
 };
 
 /**
- * One entry slab at the bottom right (2:58–3:00): 极速模拟 / 同盟模拟 dark teal with a ringed icon and white text,
- * 独立模拟 / 搜寻队友 bright teal with a radar and dark text (`primary`); 独立模拟 carries the bracketed doctor and the
- * STRONGHOLD PROTOCOL line at its top. Keeps the `.mode-card` hook (data-mode solo / coop) of the classic entries.
- * @param {{ kind: 'fast' | 'solo' | 'ally' | 'search', name: string, primary?: boolean, mode?: string | null, title?: string, onClick: () => void }} props
+ * One entry slab at the bottom right (2:58–3:00): 极速模拟 dark teal with a ringed icon and white text, 独立模拟 and (with
+ * 搜寻队友 left out, §37.402) 同盟模拟 bright teal with dark ink and text (`primary`); 独立模拟 carries the bracketed doctor,
+ * the bright slabs the STRONGHOLD PROTOCOL line at their top. Keeps the `.mode-card` hook (data-mode solo / coop) of the
+ * classic entries.
+ * @param {{ kind: 'fast' | 'solo' | 'ally', name: string, primary?: boolean, mode?: string | null, title?: string, onClick: () => void }} props
  */
 export function RegSlab({ kind, name, primary = false, mode = null, title = '', onClick }) {
   return html`<button type="button" class=${`reg-slab reg-slab--${kind}${primary ? ' is-primary' : ''}${mode ? ' mode-card' : ''}`} data-mode=${mode || undefined}

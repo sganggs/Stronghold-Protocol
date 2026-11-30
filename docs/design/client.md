@@ -1128,32 +1128,32 @@ null while a track loads. The own music replaces every `lobby`-key screen and, i
 `audio.bgm.lobby`; leaving the lobby screens, it is re-read from the stored file and decoded again on return when the
 battle's sounds have pushed it out.
 
-### 规程 lobby: the official screens (§37.397–§37.399)
+### 规程 lobby: the official screens (§37.397–§37.399, §37.402)
 
 Outside 设置「经典界面」 (`classicUi`, default off, `true` only; the owner's 2026-11-30 requirement that the replaced screens
 stay selectable), a 规程 lobby (`seasonOf(version) === 'act3autochess'`) and a 规程 room wear the official screens of the
 owner's recordings of 2026-11-30. `screens/lobby.js` decides (`official = season === REGULATION && !classicUi`; room.js
 `officialProto`) and owns the state; `ui/regulationLobby.js` draws the pieces; `css/screens/lobby.css` (.reg-*, .rp-*) the look.
 - **Bottom right** (`RegulationEntries`): the 个人模拟 | 联合模拟 switch (a radio group, ←/→; remembered in
-  `sp.pref.lobby.simKind`, 联合模拟 at first) above two slabs — 极速模拟 + 独立模拟, or 同盟模拟 + 搜寻队友 (独立模拟 / 同盟模拟
-  keep the `.mode-card` hooks). 极速模拟 opens 请选择模拟难度 with the ladder's modes outside 规程等级 (its one row; it never
-  overwrites the remembered level), 独立模拟 with 规程等级 20 → 1 at `ladderPick(levels, sp.pref.lobby.ladderMode, …)`, 同盟模拟
-  选择同盟方式 as before, 搜寻队友 the co-op difficulties. There is no player search: 搜寻队友's 开始搜寻 creates the co-op room
-  and `fillAiSeats` sends the room's own `room.addBot` until ROOM_FULL (at most MAX_SEATS − 1), so the doctor lands in a full,
-  ready room [ASSUMED: an owner decision to confirm]. The 干员调配 plate reads 物资调配处 there.
+  `sp.pref.lobby.simKind`, 联合模拟 at first) above the slabs — 极速模拟 + 独立模拟, or 同盟模拟 alone as the bright slab in
+  the right-hand place (独立模拟 / 同盟模拟 keep the `.mode-card` hooks). The official 搜寻队友 beside 同盟模拟 is left out by
+  the owner's decision of 2026-11-30 (§37.402: no player search here). 极速模拟 opens 请选择模拟难度 with the ladder's modes
+  outside 规程等级 (its one row; it never overwrites the remembered level), 独立模拟 with 规程等级 20 → 1 at
+  `ladderPick(levels, sp.pref.lobby.ladderMode, …)`, 同盟模拟 选择同盟方式 as before. The 干员调配 plate reads 物资调配处
+  there, and so does a 规程 room's top-bar button (`officialProto`, §37.402).
 - **请选择模拟难度** (`ProtocolSelect` with `official` → `RegulationProtocol`, the same props; the project's Modal): the title
   with `ui/outer/mode_choice_icon`; the hologram (`RegHolo`): the official pieces of the event's 选择模拟协议 scene
   (`ui/outer/<funny|normal|hard|abyss|training>_*`: ship, squares and glows, defenders, thorns, ID card, floor text, crosses) at
   1.47× their pixel size in a 1300 × 800 view box, laid out after the recording [ASSUMED: positions, defender rows, thorn
   counts], with a drawn grid, cable, scan lines and flicker; 极速模拟 wears 标准's set; without the local client the drawn
   `ProtocolScene`. The list (`regRows`): a laddered solo's 规程等级 by `sortId` descending, then its other modes; a co-op
-  room's offered difficulties 终极 → 标准 (入门协议, `mode_training_2`, LOCAL and out of scope, has no row). Each row a radio
+  room's offered difficulties 终极 → 标准 (the room's pill) (入门协议, `mode_training_2`, LOCAL and out of scope, has no row). Each row a radio
   (one tab stop, ↑/↓/Home/End choose, the chosen row focused when the dialog opens) with its drawn glyph (`RegModeGlyph`:
   the official `modeIcon/*` are 21–35 px), the crosshair pair, the name and code in the mode's colour; the chosen row a
   banner with 「当前选择」, the rows above it grey (the recording), a strip per row at the right edge; `RegListFocus` centres
   the chosen row on open and on every choice (the list's half-height spacers). The bottom bar shows only this remake's
   facts — rounds and 隐秘核心, the battlefields, the mode text, the bonds it leaves out — never the official 认证获取效率 /
-  模拟强度 / 奖杯获取效率; the start plate (`confirm_btn_bg` past its right edge) reads 开始模拟 / 开始搜寻 / the room's 确认,
+  模拟强度 / 奖杯获取效率; the start plate (`confirm_btn_bg` past its right edge) reads 开始模拟 or the room's 确认,
   the other doctors get 由创建者选择. Alphabetic scripts get smaller names (`data-script`); short screens 1.5rem rows, one
   line of facts and capped text.
 - **成就统计** (`AchievementDialog`): in 规程's season the official dark red banner with `bg_season_on` faint behind it and the
