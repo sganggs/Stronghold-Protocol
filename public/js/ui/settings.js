@@ -644,6 +644,13 @@ export function SettingsModal({ open, onClose }) {
       <${Toggle} label=${t('主题动画')} micro="THEME MOTION" value=${s.themeMotion} onChange=${(v) => updateSettings({ themeMotion: v })} />
       <p class="set-hint" data-testid="theme-motion-hint">${t('规程里乌萨斯齐心团、可露希尔主题界面的循环动画（倒计时与按钮的闪光等）。关闭后只显示静态画面，适合配置较低的设备；系统开启“减少动态效果”时也不播放。')}</p>
     ` },
+    // 经典界面 (§37.398, the owner 2026-11-30): the earlier remake screens the official-look restorations replaced. The
+    // 干员调配 overlay's remembered view is dropped on a switch, so it opens on the setting's default view again
+    { id: 'classicUi', category: 'appearance', render: () => html`
+      <${Toggle} label=${t('经典界面')} micro="CLASSIC UI" value=${s.classicUi} testId="classic-ui"
+        onChange=${(v) => { updateSettings({ classicUi: v }); savePref('loadout.view', null); }} />
+      <p class="set-hint" data-testid="classic-ui-hint">${t('改回重制版早期的界面：规程大厅右下角的独立模拟 / 同盟模拟入口、编号格的选择模拟协议，干员调配默认显示列表。关闭时按官方界面还原。')}</p>
+    ` },
     // 卡面技能图标展示: the 干员调配 skill badge on the shop's operator cards, in the DOM bar and the canvas shop alike —
     // off by default (the official cards have none; the owner, 2026-11-29), so offered with every theme
     { id: 'shopSkillIcon', category: 'appearance', render: () => html`

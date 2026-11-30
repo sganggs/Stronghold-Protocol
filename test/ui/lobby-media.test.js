@@ -345,5 +345,7 @@ test('lobby.css: the own backdrop and its dialog follow 文字大小, no !import
   for (const v of sizes) assert.match(v, /^calc\(\.\d+ \* var\(--t\)\)$/, v);
   assert.ok(!/!important|:has\(/.test(block));
   assert.match(block, /\.hub-bg__own::after[^}]*var\(--own-dim/);
-  assert.match(css.slice(css.lastIndexOf('prefers-reduced-motion')), /\.hub-bg__own/);
+  // (in one of the reduced-motion blocks: §37.397's hologram added its own after this one)
+  const still = css.split('prefers-reduced-motion').slice(1).map((part) => part.slice(0, part.indexOf('\n}')));
+  assert.ok(still.some((b) => /\.hub-bg__own/.test(b)), 'the own backdrop stops under reduced motion');
 });

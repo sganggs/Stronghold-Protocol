@@ -99,7 +99,9 @@ test('#995 wiring: the room saves only a switch the server took; 创建同盟 se
   assert.match(SRC, /import \{ AI_LAST_PREF, [^}]*\} from '\.\/lobby\.js';/);
   // lobby.js: chained after room.create resolved (a refused create leaves the player's old room untouched), for the mode
   // just created; room.create itself carries no new key
-  assert.match(LOBBY, /\.\.\.\(lobbyRoomPlugins !== undefined \? \{ plugins: lobbyRoomPlugins \} : \{\}\),\n {2}\}\)\.then\(\(\) => sendRememberedAiLast\(mode, \(type, fields\) => net\.request\(type, fields\)\)\)\);/);
+  assert.match(LOBBY, /\.\.\.\(lobbyRoomPlugins !== undefined \? \{ plugins: lobbyRoomPlugins \} : \{\}\),\n {2}\}\)\.then\(\(\) => sendRememberedAiLast\(mode, \(type, fields\) => net\.request\(type, fields\)\)\)/);
+  // (§37.398: 搜寻队友 then fills the new co-op room's empty seats with AI teammates — after the switch, never for solo)
+  assert.match(LOBBY, /sendRememberedAiLast\(mode, \(type, fields\) => net\.request\(type, fields\)\)\)\n\s*\.then\(\(\) => \(mode !== 'solo' && o\.fill \? fillAiSeats\(/);
   const createCall = LOBBY.slice(LOBBY.indexOf("net.request('room.create', {"), LOBBY.indexOf('}).then(() => sendRememberedAiLast'));
   assert.ok(createCall.includes('mode, difficulty') && !createCall.includes('aiPicksLast'), 'no aiPicksLast key in room.create');
   assert.equal((LOBBY.match(/sendRememberedAiLast\(/g) || []).length, 2, 'defined once, called once (创建同盟 only, never on join)');

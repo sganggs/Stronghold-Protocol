@@ -195,5 +195,5 @@ test('S.W.E.E.P. keeps within a phone\'s GPU tile memory: nothing loops, the lob
   const css = read('public/css/screens/sweep.css');
   assert.doesNotMatch(css, /infinite/, 'no endless animation in the report (the mist drifted on its own GPU layer)');
   assert.match(css, /\.lobby-hub\[data-covered\] > :not\(\.modal\) \{ visibility: hidden; \}/);
-  assert.match(read('public/js/screens/lobby.js'), /class="screen lobby-screen lobby-hub" data-season=\$\{season\} data-covered=\$\{sweepOpen \? 'sweep' : undefined\}>/);
+  assert.match(read('public/js/screens/lobby.js'), /class="screen lobby-screen lobby-hub" data-season=\$\{season\}[^>]* data-covered=\$\{sweepOpen \? 'sweep' : undefined\}>/);
 });

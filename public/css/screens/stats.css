@@ -415,8 +415,24 @@
 .achv__more { display: inline-flex; align-items: center; gap: .04rem; padding: .05rem .14rem; font: inherit; font-weight: 700; color: #5df0c6; background: rgba(93, 240, 198, .08);
   border: 1px solid rgba(93, 240, 198, .35); cursor: var(--sp-cursor-pointer, pointer); }
 .achv__more:hover, .achv__more:focus-visible { background: rgba(93, 240, 198, .18); }
+/* 规程's season (§37.399, owner recording 2026-11-30, video 1 0:05–0:20): the official dark red band with the season's
+   key art faint behind it and the 「卫戍协议【规程】」 lockup at the right, over the same dark window. [ASSUMED] the
+   gradient and the art's crop: eyeballed */
+.achv__banner--reg {
+  min-height: .9rem;
+  background:
+    linear-gradient(90deg, rgba(20, 8, 6, .9) 0%, rgba(20, 8, 6, .35) 34%, transparent 60%),
+    linear-gradient(90deg, #3b120c, #6b2116 48%, #84291a 72%, #5a1a10);
+}
+.achv__regart { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 62% 18%; opacity: .34; mix-blend-mode: luminosity; pointer-events: none; }
+.modal__title.achv__regname { position: relative; margin: 0 0 0 auto; padding: .08rem .9rem .08rem 0; line-height: 1; font-size: calc(.3 * var(--t)); font-weight: 900; letter-spacing: .06em; color: #efe6cc; }
+.achv__regname img { display: block; height: .62rem; width: auto; max-width: 42vw; object-fit: contain; filter: drop-shadow(0 .03rem .12rem rgba(0, 0, 0, .75)); }
+.achv--reg .achv__close { color: #f4ecdd; }
+.achv--reg .achv__close:hover, .achv--reg .achv__close:focus-visible { color: #fff; }
 @media (max-height: 520px) {
   .achv__banner { min-height: .56rem; }
+  .achv__banner--reg { min-height: .7rem; }
+  .achv__regname img { height: .5rem; }
   .achv__scroll { padding: .16rem .24rem .2rem; }
 }
 @media (prefers-reduced-motion: reduce) {

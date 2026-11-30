@@ -156,6 +156,9 @@ describe('异形屏适配 (headless Chrome)', { skip: !ENABLED && 'set SP_E2E=1 
         localStorage.setItem('sp.name', '界面测试'); sessionStorage.setItem('sp.entered', '1');
         localStorage.setItem('sp.pref.lang', JSON.stringify(l));
         localStorage.setItem('sp.pref.screenFit', JSON.stringify({ l: 0, r: 0, t: 0, b: 0, ui: 75 }));
+        // a stock server's lobby is 规程, whose room opens the official 请选择模拟难度 (§37.397): the columns measured
+        // here are the classic 选择模拟协议's, which 设置「经典界面」 keeps
+        localStorage.setItem('sp.pref.settings', JSON.stringify({ classicUi: true }));
       }, lang);
       await seedReleaseRead(page);
       await page.goto(`${base}/`, { waitUntil: 'domcontentloaded' });
