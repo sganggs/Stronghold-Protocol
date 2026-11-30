@@ -348,6 +348,16 @@
   animation: tr-rise 440ms var(--tr-ease, ease-out) 300ms backwards;
 }
 .theme-entry__box { position: relative; display: grid; place-items: center; width: .97rem; height: .8rem; }
+/* the left column stands above it (every lobby with the entry, data-extras): it ends where the entry begins and scrolls
+   when its cards and the tips do not fit — a long tip at 特大 in an 800×600 – 1100×530 window ran under 「更换主题」
+   (the label sweep, §37.406). The reserve is the entry's own height (padding, box, gap, a line of its label) less the
+   stage's padding it stands in, plus the column's gap. */
+.lobby-hub[data-extras] .hub-side {
+  margin-bottom: calc(1.02rem + .312 * var(--t));
+  overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
+}
+.lobby-hub[data-extras] .hub-side::-webkit-scrollbar { display: none; }
+.lobby-hub[data-extras] .hub-side > * { flex: none; }
 .theme-entry__glyph { width: .56rem; height: .56rem; fill: #f4f4f4; filter: drop-shadow(0 .02rem .04rem rgba(0, 0, 0, .7)); }
 .theme-entry__brk { position: absolute; left: 0; top: .02rem; bottom: .02rem; width: .1rem; border: .025rem solid #8d8f8f; border-right: 0; }
 .theme-entry__brk--r { left: auto; right: 0; border: .025rem solid #8d8f8f; border-left: 0; }

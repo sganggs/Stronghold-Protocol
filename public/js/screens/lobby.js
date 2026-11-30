@@ -1110,7 +1110,8 @@ export function LobbyScreen() {
   useEffect(() => { if (!extras) setDbOpen(false); }, [extras]);
   const regLadder = regOpen === 'fast' ? quick : levels;
   const regMode = regOpen === 'fast' ? quickMode : levelMode;
-  return html`<div class="screen lobby-screen lobby-hub" data-season=${season} data-look=${official ? 'official' : undefined} data-covered=${sweepOpen ? 'sweep' : undefined}>
+  return html`<div class="screen lobby-screen lobby-hub" data-season=${season} data-look=${official ? 'official' : undefined}
+      data-extras=${extras ? '1' : undefined} data-covered=${sweepOpen ? 'sweep' : undefined}>
     <${HubBackdrop} season=${season} />
     <header class="topbar">
       <div class="topbar__left">
