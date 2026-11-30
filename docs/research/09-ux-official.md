@@ -152,7 +152,7 @@ Evidence was extracted to the scratchpad `research2/`: guide pages, video frames
 **Waiting and phases [DATA][VIDEO]:**
 - Bottom tips (`panel_bottom_tips`): `TIP_WAIT_FINISH` = **"⌛ 作战结束，等待队友完成作战"**, plus `TIP_READY`, `TIP_HAND_FULL` and `TIP_HAND_OVERFLOW`.
 - Bahamut screenshots after combat show only that pill, with **no** view switcher. Finished teammates show ✓ and fighting ones show •••.
-- Round result dialog: "作战结束" + "全员无伤！" (perfect), or "生命值减少" plus an LP loss.
+- Round result dialog: "作战结束" + "完美作战！" (perfect), or "生命值减少" plus an LP loss. (Corrected 2026-11-30, DESIGN §37.404: this line first read "全员无伤！", which no official recording shows — every period's result box reads 完美作战！.)
 - HUD phase capsule: 休息一下 / 开始作战 / 联防开始.
 - `battle_waiting_dialog` reads "模拟即将继续 / 正在等待当前阶段结束……" (reconnect or late join).
 - Elimination: `self_dead_dialog` has KEEP_WATCH and QUIT_GAME options, and auto-observe via `DeadAutoObUp`/`DeadAutoObDn { obIndex, state, preparation }`.

@@ -10,6 +10,7 @@ import { html, UiHosts } from '/js/ui/components.js';
 import { ToastHost, toast } from '/js/ui/toasts.js';
 import { ConnectionBanner } from '/js/ui/connBanner.js';
 import { GuideHost } from '/js/ui/guide.js';
+import { ThemeScreenHost } from '/js/screens/themeScreen.js';
 import { GameScreen } from '/js/screens/game.js';
 import { store, emptyMatch, selectRoute } from '/js/store.js';
 import { net, NetError } from '/js/net.js';
@@ -437,9 +438,9 @@ function startCombat(phase) {
     if (leakMock) { leftOf('p1', 13); leftOf('p4', 3); pub.players[0].status = 'done'; pub.players[2].status = 'helping'; } else leftOf('p3', 12);
   }
   // the result box after a 联防 (server settle → m.public.uniteResult, ui/gameLogic/phases.js uniteResultBox; GitHub #235):
-  // ?phase=SETTLE&variant=unite — you (p1) leaked and the helpers stopped every enemy: nobody paid → 全员无伤！;
+  // ?phase=SETTLE&variant=unite — you (p1) leaked and the helpers stopped every enemy: nobody paid → 完美作战！;
   // `unite,through` — 3 got through and you were charged 3 → 生命值减少 −3; `unite,through,helper` — you HELPED, a
-  // teammate leaked and paid → the official title alone (全员无伤！ would be false for that teammate); `unite,dead` — you
+  // teammate leaked and paid → the official title alone (完美作战！ would be false while that teammate paid); `unite,dead` — you
   // were eliminated before the round, so `losses` (alive players only, like the server) does not list you → no box.
   // Without `unite` the SETTLE view has no uniteResult: the round's own battle result box takes over (battleResultBox).
   if (phase === PHASE.SETTLE && VARIANTS.has('unite')) {
@@ -913,7 +914,7 @@ async function boot() {
   installAudio({ getManifest: () => data.get('assets'), subscribe: store.subscribe, getState: store.get, selectRoute, seasonOf: musicSeason, settings: settingsStore.get() });
   const phase = params.get('phase') || 'PREP';
   setPhase(PHASE[phase] || PHASE.PREP, params.get('variant') || '');
-  render(html`<div class="app-root"><div class="app-bg" aria-hidden="true"></div><${GameScreen} /><${ConnectionBanner} /><${ToastHost} /><${UiHosts} /><${GuideHost} /></div>`, document.getElementById('app'));
+  render(html`<div class="app-root"><div class="app-bg" aria-hidden="true"></div><${GameScreen} /><${ConnectionBanner} /><${ToastHost} /><${UiHosts} /><${GuideHost} /><${ThemeScreenHost} /></div>`, document.getElementById('app'));
   renderBar();
   store.subscribe(() => renderBar());
   globalThis.__MOCK__ = { store, S: () => S, setPhase, mutate: (fn) => { fn(S); refreshPrivate(); }, pushPublic: () => pushPublic(),

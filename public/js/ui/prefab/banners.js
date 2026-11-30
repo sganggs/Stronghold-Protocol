@@ -1,6 +1,8 @@
 // 规程 banners drawn from the active official pack (乌萨斯齐心团, 可露希尔; §37.145): the round start (round_start: 回合
-// NN rolling over, 获得 +N, the 剩余 N 回合 tag), the round result (round_result: 全员无伤！ / 作战结束 / 生命值减少 −N),
-// the 联防 plate (help_battle) and 轮到你选 (effect_choose_self_select). Each plays its own clips (ui/prefab/player.js):
+// NN rolling over, 获得 +N, the 剩余 N 回合 tag), the round result (round_result: 完美作战！ / 作战结束 / 生命值减少 −N),
+// the 联防 plate (help_battle) and 轮到你选 (effect_choose_self_select). The goal plate (game_start: 全局作战目标 ·
+// 消灭敌方领袖！) plays in the theme screen's 效果预览 only (§37.404): a match opens with its own 协议启动！.
+// Each plays its own clips (ui/prefab/player.js):
 // round_start its in clip, then its out clip when it leaves; the others one clip that comes in, holds and goes. The
 // layout is the pose at the clip's peak (the end of an in clip, the middle of an in-hold-out one); the clip then runs
 // from its start with its own fades. Still (设置「主题动画」 off, reduced motion): the peak pose for the same time.
@@ -55,13 +57,14 @@ const digits = (n) => String(Math.max(0, Math.trunc(Number(n) || 0)) % 100).padS
  * @param {{ pack: any, prefab: any, show: { clip: string, on: number|null } | null, out?: { clip: string, on: number|null } | null,
  *   texts?: Map<number, string|null>|null, active?: Map<number, boolean>|null, textFor?: ((node: any) => string|null)|null,
  *   leave?: boolean, outMs?: number, onDone?: (() => void)|null, still?: boolean, label?: string, testid?: string, spine?: any,
- *   hide?: string[]|null }} props
+ *   hide?: string[]|null, scale?: number }} props
  *   leave: an in / out pair plays its out clip, fitted into outMs (the plate's fold: the official out clip runs faster
  *   when it is longer — [ASSUMED] so the round start still leaves inside 回合开始's 2 s); the parent then unmounts it.
- *   An in-hold-out clip calls onDone at its end. hide: node names drawn inactive.
+ *   An in-hold-out clip calls onDone at its end. hide: node names drawn inactive. scale: rem per 100 units (the official
+ *   size; the theme screen's 效果预览 draws the goal plate at 0.8 of it, as effect_preview_config does).
  */
 export function PrefabBanner({ pack, prefab, show, out = null, texts = null, active = null, textFor = null, leave = false,
-  outMs = 280, onDone = null, still = false, label = '', testid = undefined, spine = null, hide = null }) {
+  outMs = 280, onDone = null, still = false, label = '', testid = undefined, spine = null, hide = null, scale = SCALE }) {
   const clips = pack?.doc?.clips || {};
   const clip = show ? clips[show.clip] : null;
   const peak = clip ? clipPeak(clip) : 0;
@@ -85,7 +88,7 @@ export function PrefabBanner({ pack, prefab, show, out = null, texts = null, act
   if (!pack || !prefab || !clip) return null;
   return html`<div class="mpop mpop--pf" role="status" aria-live="polite" aria-label=${label || undefined} data-testid=${testid}>
     <${PrefabView} pack=${pack} prefab=${prefab} poses=${poses} texts=${texts} active=${active} textFor=${textFor} hide=${hide}
-      play=${play} playKey=${phase} scale=${SCALE} still=${still} className="pf--banner" spine=${spine} />
+      play=${play} playKey=${phase} scale=${scale} still=${still} className="pf--banner" spine=${spine} />
   </div>`;
 }
 
@@ -95,10 +98,13 @@ function bannerText(node, extra = {}) {
   if (id.endsWith('BATTLE_ROUND')) return t('回合');
   if (id.endsWith('ROUND_GAIN')) return t('获得');
   if (id.endsWith('ROUND_END')) return t('作战结束');
-  if (id.endsWith('ROUND_END_PERFECT')) return t('全员无伤！');
+  // the official line in every period: 完美作战！ (§37.404: the 盟约 and 规程 recordings; not the 全员无伤！ of 0.2.0)
+  if (id.endsWith('ROUND_END_PERFECT')) return t('完美作战！');
   if (id.endsWith('ROUND_END_LOST')) return t('生命值减少');
   if (id.endsWith('HELP_BATTLE')) return extra.help ?? t('联防');
   if (id.endsWith('SELF_CHOOSE_BANNER_TIP')) return t('轮到你选');
+  if (id.endsWith('GAME_START_TITLE')) return t('全局作战目标');
+  if (id.endsWith('GAME_START_DESC')) return t('消灭敌方领袖！');
   return null;
 }
 
@@ -136,7 +142,7 @@ export function RegRoundStart({ pack, round, gain = null, left = null, watching 
 const WATCH_HIDE = Object.freeze(['panel_sources']);
 
 /**
- * The round result: `perfect` (全员无伤！, panel_perfect), `miss` (生命值减少 −N), `done` (作战结束 alone: a 联防 leaked
+ * The round result: `perfect` (完美作战！, panel_perfect), `miss` (生命值减少 −N), `done` (作战结束 alone: a 联防 leaked
  * but the viewer paid nothing) — the round_result controller's three clips.
  * @param {{ pack: any, kind: 'perfect'|'miss'|'done', loss?: number|null, onDone?: (() => void)|null, still?: boolean, spine?: any }} props
  */
@@ -157,7 +163,7 @@ export function RegRoundResult({ pack, kind, loss = null, onDone = null, still =
   }, [prefab, kind, loss]);
   const textFor = useMemo(() => (node) => bannerText(node), []);
   if (!binds?.show) return null;
-  const label = kind === 'perfect' ? `${t('作战结束')} ${t('全员无伤！')}` : kind === 'miss' ? `${t('作战结束')} ${t('生命值减少 −{n}', { n: loss ?? 0 })}` : t('作战结束');
+  const label = kind === 'perfect' ? `${t('作战结束')} ${t('完美作战！')}` : kind === 'miss' ? `${t('作战结束')} ${t('生命值减少 −{n}', { n: loss ?? 0 })}` : t('作战结束');
   return html`<${PrefabBanner} pack=${pack} prefab=${prefab} show=${binds.show} texts=${binds.texts} active=${binds.active}
     textFor=${textFor} onDone=${onDone} still=${still} label=${label} testid="result-dialog" spine=${spine} />`;
 }
@@ -194,6 +200,21 @@ export function RegYourTurn({ pack, onDone = null, still = false, spine = null }
     onDone=${onDone} still=${still} label=${t('轮到你选')} testid="your-turn-banner" spine=${spine} />`;
 }
 
+/**
+ * 模拟开始's goal plate (banner/game_start: 全局作战目标 · 消灭敌方领袖！, its `_showAnim` clip, which comes in, holds and
+ * fades out). Not mounted in a match, which keeps its own 协议启动！ (ui/regulationBoot.js); the theme screen's 效果预览
+ * plays it (§37.404). `scale`: see PrefabBanner.
+ * @param {{ pack: any, onDone?: (() => void)|null, still?: boolean, spine?: any, scale?: number }} props
+ */
+export function RegGameStart({ pack, onDone = null, still = false, spine = null, scale = SCALE }) {
+  const prefab = pack?.doc?.prefabs?.['banner/game_start'];
+  const show = useMemo(() => (prefab ? scriptAnim(prefab, '_showAnim') : null), [prefab]);
+  const textFor = useMemo(() => (node) => bannerText(node), []);
+  if (!show) return null;
+  return html`<${PrefabBanner} pack=${pack} prefab=${prefab} show=${show} textFor=${textFor} onDone=${onDone} still=${still}
+    label=${`${t('全局作战目标')} ${t('消灭敌方领袖！')}`} testid="game-start-banner" spine=${spine} scale=${scale} />`;
+}
+
 /** Which banners a pack draws. @param {any} pack */
 export function packBanners(pack) {
   const p = pack?.doc?.prefabs || {};
@@ -201,7 +222,7 @@ export function packBanners(pack) {
   const yourTurnShow = yourTurn ? scriptAnim(yourTurn, '_showAnim') : null;
   return {
     roundStart: !!p['banner/round_start'], roundResult: !!p['banner/round_result'],
-    helpBattle: !!p['banner/help_battle'],
+    helpBattle: !!p['banner/help_battle'], gameStart: !!p['banner/game_start'],
     yourTurn: !!(yourTurnShow && pack?.doc?.clips?.[yourTurnShow.clip]),
   };
 }

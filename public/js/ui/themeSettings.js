@@ -1,13 +1,15 @@
 // Settings → 界面主题. The same dialog on the title, in the lobby and in a match (ui/settings.js).
-// Import stays on this device. Switching calls selectTheme, which paints immediately.
+// Import stays on this device. Switching calls selectTheme, which paints immediately. 更换主题 opens the official theme
+// screen (screens/themeScreen.js, §37.404), whose 设置主题 applies a theme the same way (uiTheme.js applyThemeChoice).
 
 import { useEffect, useRef, useState } from '../../vendor/hooks.module.js';
 import { html, Button, MicroLabel, confirmDialog } from './components.js';
 import { t } from '../../../shared/i18n.js';
 import { THEME_LIMITS } from '../../../shared/uiTheme.js';
 import {
-  BUILTIN_ID, bootUiThemes, deleteTheme, importThemeFiles, importThemeZip, prepareTheme, selectTheme, themeCards, themeStatus,
+  BUILTIN_ID, applyThemeChoice, bootUiThemes, deleteTheme, importThemeFiles, importThemeZip, themeCards, themeStatus,
 } from '../uiTheme.js';
+import { openThemeScreen } from '../screens/themeScreen.js';
 
 const cx = (...p) => p.flat().filter(Boolean).join(' ');
 
@@ -59,9 +61,11 @@ function line(items) {
 }
 
 /**
- * @param {{ activeId?: string }} props `activeId` empty means the built-in terminal.
+ * @param {{ activeId?: string, onOpenScreen?: (() => void) | null }} props `activeId` empty means the built-in terminal.
+ *   onOpenScreen: 更换主题 — the settings dialog closes itself, then opens the theme screen (§37.404); without it the
+ *   button opens the screen over whatever is open.
  */
-export function ThemeSection({ activeId = '' }) {
+export function ThemeSection({ activeId = '', onOpenScreen = null }) {
   const zipRef = useRef(null);
   const dirRef = useRef(null);
   const [cards, setCards] = useState(() => themeCards());
@@ -110,13 +114,12 @@ export function ThemeSection({ activeId = '' }) {
   const useTheme = async (id) => {
     setBusy(true);
     try {
-      const prepared = await prepareTheme(id);
-      if (!prepared.ok) {
-        if (prepared.code !== 'missing') setNotice('broken');
+      const done = await applyThemeChoice(id);
+      if (!done.ok) {
+        if (done.broken) setNotice('broken');
         refresh();
         return;
       }
-      selectTheme(id);
       // A broken banner from an earlier attempt no longer applies once a selection resolves (a 'session' storage
       // warning is not a theme failure and stays).
       setNotice((n) => (n === 'broken' ? null : n));
@@ -140,6 +143,8 @@ export function ThemeSection({ activeId = '' }) {
     <div class="set-keys__head">
       <span class="set-row__label" id="theme-page-title">${t('界面主题')}<${MicroLabel}>UI THEME<//></span>
       <span class="theme-page__actions">
+        <${Button} variant="secondary" size="sm" icon="image" onClick=${() => (onOpenScreen ? onOpenScreen() : openThemeScreen())}
+          data-testid="theme-screen-settings">${t('更换主题')}<//>
         <${Button} variant="ghost" size="sm" disabled=${busy} onClick=${() => zipRef.current?.click()}>${t('导入主题包')}<//>
         <${Button} variant="ghost" size="sm" disabled=${busy} onClick=${() => dirRef.current?.click()}>${t('导入文件夹')}<//>
       </span>
