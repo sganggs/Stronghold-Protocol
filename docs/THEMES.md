@@ -325,7 +325,7 @@ cards. Other small tier chips keep the shared Roman numeral.
 
 ## The theme screen (更换主题, §37.404)
 
-The 规程 lobby's bottom-left 更换主题 (outside 设置「经典界面」) and 设置 → 界面主题's 更换主题 open the official theme screen
+The lobby's bottom-left 更换主题 (规程 and every 盟约 version, outside 设置「经典界面」, §37.406) and 设置 → 界面主题's 更换主题 open the official theme screen
 (`screens/themeScreen.js`): the installed themes as their thumbnails (`thumb.webp`), the chosen one's `preview.webp`, its name and
 description, 卫戍语音 for a theme with voice lines, 效果预览, and 设置主题, which applies the theme as 使用 does
 (`uiTheme.js applyThemeChoice`). A pack needs nothing new for it:
