@@ -126,7 +126,13 @@ const media = (c) => c.page.evaluate(async () => {
   };
 });
 const openDialog = async (c) => {
-  await c.click('[data-testid="lobby-media"]');
+  // a click right after a reload (the viewport switches below reload the page) can arrive before the new page takes
+  // input and be dropped — 0.4.1 too, in a tight loop: one more click when the dialog has not come up
+  for (let i = 0; i < 3; i++) {
+    await c.click('[data-testid="lobby-media"]');
+    try { await c.page.waitForSelector('.modal__box.lmedia', { visible: true, timeout: 4000 }); return; } catch { /* lost, or slow */ }
+    if (await c.page.$('.modal__box.lmedia')) break; // it came up, only slowly: no second click on the veil
+  }
   await c.page.waitForSelector('.modal__box.lmedia', { visible: true });
 };
 const upload = async (c, slot, file) => {
@@ -238,7 +244,10 @@ describe('自定义大厅背景与音乐 (real server)', { skip: !ENABLED && 'se
       assert.ok(box.l >= 0 && box.t >= 0 && box.r <= box.w + 0.5 && box.b <= box.h + 0.5, JSON.stringify(box));
       await c.page.screenshot({ path: path.join(ROOT, 'test/e2e/out/lobby-media-phone.png') });
       await c.page.setViewport({ width: 1920, height: 1080, isMobile: false, hasTouch: false });
+      // the switch back reloads the page too: wait for it to be up (its video back from IndexedDB, as above) — a click
+      // right after the reload can land before the new page takes input and is lost (0.4.1 too, 2 of 4 in a tight loop)
       await c.page.waitForSelector('.lobby-screen');
+      await c.page.waitForFunction(() => document.querySelector('[data-testid="own-backdrop"] video')?.readyState >= 2, { timeout: 15000 });
       await openDialog(c);
 
       // 删除: back to the official backdrop and music
