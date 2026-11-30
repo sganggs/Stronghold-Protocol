@@ -578,6 +578,10 @@ remembered framing, side and shop state. **[ASSUMED]** seat s draws the
 block whose `ownerSeat` is s (the blocks are the same piece; the renderer passes no seat, so the first block); the key
 light is `sub_01`'s; the pen camera is fitted to the pen rect instead of the official `enemy_camera_param`.
 
+盐坨子炮 (MAP10) opens its prep card from the model or the tile underneath. Hit testing uses the rendered
+mesh on the 3D board and the rendered box on the 2D board. The cannon reports its stage tile directly, including
+the row-6 mounts outside the Boss prep deployment grid.
+
 阻隔工事 (`trap_1105_accrate`, renderer `crate`; 0.3.1, GitHub #663, DESIGN §34.7): static prep crates and
 battle DeviceViews use the client's own 636-vertex / 344-triangle model and `TX_trap_1105_accrate`, extracted under
 `mesh/trap_110`, with its authored UVs. The battle prefab's identity parents, model rotation −90° about X and scale

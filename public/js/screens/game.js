@@ -1537,15 +1537,12 @@ function MatchScreen() {
         setSel(wasSel ? null : { uid: e.uid });
         if (wasSel) setDetail((d) => (d?.kind === 'piece' && d.uid === e.uid ? null : d));
       }),
-      // a tap on the ground itself: a stage device on the tile (阻隔工事 / “双眼皮” / 射击台 / 源石流发生装置: GitHub #228, PR
-      // #229) explains itself first — the renderer's pick skips devices, so the tap lands here —, then a special terrain
-      // tile (GitHub issue #184 「建议加入对于特殊地形的单击信息提示」) — 活性源石 / 沼泽 / 排气格栅 / 深水区 / 红蓝门 /
-      // 传送, with the numbers of the stage behind the board. An ordinary tile (road / floor / wall) says nothing, so the
-      // press keeps its other meanings (deselect, close).
+      // Show the stage device on the tile first (GitHub #228). The prep cannon reports body hits in stage coordinates.
+      // Otherwise show special terrain from the displayed stage (GitHub #184). Ordinary tiles just dismiss the selection.
       view.on('tileClick', (t) => {
         if (!t || !Number.isInteger(t.row) || !Number.isInteger(t.col)) return;
         const L = live.current;
-        const [row, col] = L.terrainTile(t.row, t.col);
+        const [row, col] = t.stageTile ? [t.row, t.col] : L.terrainTile(t.row, t.col);
         const device = L.deviceBattle
           ? deviceTipAt(L.terrainStage, row, col, { units: [...deviceUnitsRef.current.values()], snap: snapUnitsRef.current })
           : deviceInfo(L.terrainStage, row, col);

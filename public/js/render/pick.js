@@ -54,6 +54,27 @@ export function hitTiles(x, y, a, rows = 19, cols = 21) {
   return out;
 }
 const inArea = (A, g) => !!A && !!g && g.x >= A.x0 && g.x <= A.x1 && g.y >= A.y0 && g.y <= A.y1;
+
+/** Does the view ray cross the prop between the top and bottom of its rendered box? */
+export function pickPropBox(cam, x, y, { row, col, z, size, height }) {
+  const top = cam.unproject(x, y, z + height);
+  const bottom = cam.unproject(x, y, z);
+  if (!top || !bottom) return false;
+  const half = size / 2;
+  let enter = 0, exit = 1;
+  for (const [origin, end, center] of [[top.x, bottom.x, col], [top.y, bottom.y, row]]) {
+    const delta = end - origin;
+    if (Math.abs(delta) < EPS) {
+      if (Math.abs(origin - center) > half) return false;
+      continue;
+    }
+    const a = (center - half - origin) / delta, b = (center + half - origin) / delta;
+    enter = Math.max(enter, Math.min(a, b));
+    exit = Math.min(exit, Math.max(a, b));
+  }
+  return enter <= exit;
+}
+
 /** Screen point inside a huge body's upright box: `hw` tiles (its px per tile) either side of its x, feet up to head. */
 const inBox = (b, px, py) => !!b && b.hw > 0 && b.s > 0 && Math.abs(px - b.x) <= b.hw * b.s
   && py >= Math.min(b.top, b.feet) && py <= Math.max(b.top, b.feet);

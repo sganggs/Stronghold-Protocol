@@ -44,8 +44,8 @@
 //        pieceDragStart { uid, piece, from } · pieceDrop { uid, piece, from, target } · pieceDragEnd {uid, dropped}
 //        pieceClick { uid, piece, button, detail, clientX, clientY } (battle units: { unitId, uid, unit, … })
 //        pieceDetail (right-click / long-press) · pieceHover { uid } | { uid: null } (battle: + unitId, unit)
-//        tileClick { row, col, x, y } — the ground itself was tapped and nothing stands there (GitHub issue #184:
-//        a special terrain tile's own tip; the screen resolves it with gameLogic.terrainInfo)
+//        tileClick { row, col, button, clientX, clientY, stageTile? } — a terrain tile or a stage device was tapped.
+//        A prep cannon reports stage coordinates directly, including when it stands outside the deployment board.
 //        tileHover { row, col, area, idx } | null (while dragging: the drop target — the tile under the pointer)
 //   view.pieceScreenRect(uid) → { left, top, right, bottom, width, height, x, y } (client px: the drawn body) | null
 //                               (null also until the piece is first drawn)
@@ -99,8 +99,8 @@
 // hit tiles (the sim's hit rectangle, render/pick.js hitTiles) are lit in red beside it (LEADER_HIT_STYLE). Display only.
 // Final Assault / Hidden Core prep (research 09 §1.2, render/prepfield.js): `view.setCamera('bossPrep', { side })`
 // (or 'prep' with a boss-row rect) shows the prep pieces on the player's half of the boss field — board rows 9–12 →
-// boss rows 2–5, bench 7 → 0, temp 8 → 1, side 'R' mirrored col c → 20 − c with RIGHT ↔ LEFT. Every public
-// coordinate stays in BOARD space (pieceDrop targets, canPlace, highlightTiles, tileScreen, holdPiece, setPieceDir,
+// boss rows 2–5, bench 7 → 0, temp 8 → 1, side 'R' mirrored col c → 20 − c with RIGHT ↔ LEFT. Deployment
+// coordinates stay in BOARD space (pieceDrop targets, canPlace, highlightTiles, tileScreen, holdPiece, setPieceDir,
 // stored `dir`); `view.prepField()` → { kind, side, mirror } and `tileScreen(...).mirror` tell the direction wheel
 // that a screen-right swipe means board LEFT on the mirrored half. The pair partner's board stands on the other half
 // (`priv.bossMate` units, already in boss-field coordinates — server/match/match/views.js bossMateView), read-only
@@ -1481,6 +1481,15 @@ export async function createFieldView(host, options = {}) {
   const onPointerDown = (e) => {
     if (destroyed) return;
     const ev = evPayload(e);
+    if (mode === 'prep' || (mode === 'battle' && battleMeta?.prep)) {
+      const { x, y } = ev;
+      const ground = groundTile(x, y);
+      const cannon = board3d ? board3d.pickPrepCannon(x, y, ground) : tiles.pickPrepCannon(cam, x, y, ground);
+      if (cannon) {
+        emit('tileClick', { row: cannon.row, col: cannon.col, stageTile: true, button: e.button, clientX: e.clientX, clientY: e.clientY });
+        return;
+      }
+    }
     if (mode === 'battle') {
       const v = battleUnitAt(ev.x, ev.y);
       if (v) {

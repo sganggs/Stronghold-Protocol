@@ -109,6 +109,36 @@ describe('stage device tip in the browser', { skip: !ENABLED && 'set SP_E2E=1 (a
     await page.close();
   });
 
+  test('the Boss preparation cannon opens its card outside the deployment board', async () => {
+    const { page, problems } = await open('/dev/game-mock.html?shot=1&phase=PREP&variant=boss,collapsed&version=regulation&stage=act3autochess_m10',
+      { waitUntil: 'domcontentloaded' });
+    try {
+      await page.waitForFunction(() => !!globalThis.__SP_VIEW__?.tileScreen, { timeout: 30000 });
+      await page.evaluate(async () => {
+        const view = globalThis.__SP_VIEW__.raw;
+        await view.setBoardMode('2d');
+        globalThis.__MOCK__.mutate(({ priv }) => { priv.board = []; priv.hand = []; priv.temp = []; });
+      });
+      await page.waitForFunction(() => {
+        const view = globalThis.__SP_VIEW__.raw;
+        return view.prepField().kind === 'bossPrep' && view.debug.tiles.devBoxes.some((d) => d.role === 'cannon' && d.visible && d.row === 6);
+      }, { timeout: 10000 });
+      const p = await page.evaluate(() => {
+        const { app, cam, tiles } = globalThis.__SP_VIEW__.raw.debug;
+        const d = tiles.devBoxes.find((d) => d.role === 'cannon' && d.visible && d.row === 6);
+        const point = cam.project(d.col, d.row, tiles.tile(d.row, d.col).h + 0.6);
+        const canvas = app.view.getBoundingClientRect();
+        return { x: point.x + canvas.left, y: point.y + canvas.top };
+      });
+      await page.mouse.click(p.x, p.y);
+      await page.waitForSelector('.dpanel--device', { timeout: 5000 });
+      assert.match(await card(page), /盐坨子炮/);
+      assert.deepEqual(problems, []);
+    } finally {
+      await page.close();
+    }
+  });
+
   // A battle: the crates are device UNITS that come in with 'spawn' events after the field meta (the mock's ?variant=devices
   // streams them like the sim). The tap finds the unit, the card draws its live HP, and it closes when the crate is destroyed.
   const hpText = (page) => page.evaluate(() => document.querySelector('.dpanel .dhp')?.textContent.replace(/\s+/g, ' ').trim() ?? null);
