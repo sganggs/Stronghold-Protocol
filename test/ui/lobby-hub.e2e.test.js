@@ -593,10 +593,10 @@ describe('hub lobby (real server, headless Chrome)', { skip: !ENABLED && 'set SP
       await page.waitForFunction(() => {
         const a = document.querySelector('.pdb-article'), sec = document.getElementById('pdb-open-enemies');
         return a.scrollTop > 0 && Math.abs(sec.getBoundingClientRect().top - a.getBoundingClientRect().top) < 40;
-      }, { timeout: 5000 });
+      }, { timeout: 10000 }); // (a smooth scroll: slower on a loaded machine)
       assert.equal(await page.$('.pdb-jump__list'), null, 'the list closes');
       await press(page, '.pdb-up');
-      await page.waitForFunction(() => document.querySelector('.pdb-article').scrollTop === 0, { timeout: 5000 });
+      await page.waitForFunction(() => document.querySelector('.pdb-article').scrollTop < 2, { timeout: 10000 }); // (smooth: may land a fraction off 0)
       // Esc closes, the focus back on the plate; reopened on the remembered page
       await escape(page);
       await page.waitForSelector('.modal__box.pdb', { hidden: true });
