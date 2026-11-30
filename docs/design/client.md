@@ -738,7 +738,8 @@ that tab Esc closes a popover, 快速配置, the drawer, then the overlay, and l
 「本局已锁定 · 下一局生效」 chip follows the two blocks — said once, not in a note, the sync chip or the drawer. Every official
 sprite (`btn_topmenu_back`, `diy_btn`, `assist_btn`, `toggle_bond` / `toggle_level`, `operator_preset`, `potential_bg`,
 `icon_equip_non`, `operator_diy`) is drawn through `Img` with a CSS fallback, so an install without the art pack requests
-nothing missing. ⓘ opens 「卡片视图说明」, the remake's own tips (the official tutorial chapter keeps the name 调度手册).
+nothing missing; the 返回 button itself draws nothing under `btn_topmenu_back` (the sprite has its own plate and shadow —
+a plate behind it showed twice, §37.409), only the fallback (`.lo-back__fallback`) is a dark plate. ⓘ opens 「卡片视图说明」, the remake's own tips (the official tutorial chapter keeps the name 调度手册).
 The opening 转场 is the card view's only (maintainer's decision, 2026-10-21): the list keeps its 200 ms `lo-in`, and its
 ≤1000 px roster / detail toggle replays nothing. [ASSUMED]: sizes and colours eyeballed from the recording at 1920 × 1200,
 the bond marker's panel, that an index entry filters (ALL is the lit entry in the recording) rather than scrolls, that the
@@ -1178,18 +1179,29 @@ owner's recordings of 2026-11-30. `screens/lobby.js` decides (`official = season
   the version's own data (the official log words strategies more vaguely [ASSUMED: the data's wording]); 快速前往 lists the
   sections and groups to jump to [ASSUMED: never opened in the recording], ↑ goes back to the top. The lists are checked
   against 第二期下半's and 规程's data by the unit test (new / gone / changed, the 初始生命值 flags).
+- **Every 盟约 version** (§37.406, the owner's request of 2026-11-30): a 协议数据库 tile under the 成就统计 card in the hub's
+  own style (`HubTile`, `data-testid="db-tile"`; on short screens `ProtocolDbPlate` `compact` `look="covenant"`, the white
+  plate with a book in the glyph square) and the bottom-left 更换主题. The window there wears 盟约's title (the lobby's
+  emblem, 卫戍协议：盟约 and the version) on a teal glow (`data-family="covenant"`) and shows 卫戍百科 alone — the official
+  page without its 规程-only blocks (`wikiBlocks(tab, 'covenant')`: 规程等级 and its cross-level unlocks, the two core groups
+  and the coreless rule, 序列 and its periods, 个人模拟 / 极速模拟, the 自选编队 rules, 关键目标) and with 盟约's draw line
+  (the briefing legend's 阵容不完整 rule) [ASSUMED: the selection]; no 盟约 version has an update log, so no switch.
 With `classicUi` on, the 规程 lobby keeps the classic cards, 选择模拟协议 with its numbered cells (also in a 规程 room) and
-干员调配, and has no 协议数据库 plate (the top bar's 玩法说明 stays in both looks); switching the setting writes
-`sp.pref.loadout.view` null so 干员调配 opens on the setting's default view.
+干员调配, and no lobby (规程 or 盟约) has 协议数据库 or 更换主题 (the top bar's 玩法说明 stays in both looks); switching the
+setting writes `sp.pref.loadout.view` null so 干员调配 opens on the setting's default view.
 Tests: `test/ui/regulation-lobby.test.js`, `test/ui/protocol-db.test.js`, `gameLogic.test.js` (`classicUi`),
 `lobby-hub.e2e.test.js` (规程 desktop, two phones, 经典界面, 协议数据库 on a desktop and a phone).
 
 ### 规程 theme screen 「更换主题」 (§37.404)
 
 `screens/themeScreen.js` — a full-screen overlay (`ThemeScreenHost` in main.js, `css/screens/theme.css`; the pure pieces in
-`ui/themeScreenModel.js`), after the owner's recording of 2026-11-30 (video 1, 3:25–4:44). It opens from the 规程 lobby's
-bottom-left 更换主题 (`ThemeEntry`, only where `official`) and from 设置 → 界面主题's 更换主题 (the dialog closes first; its
-cards, import and delete stay); a route change closes it, the back plate and Esc leave a sub-view first.
+`ui/themeScreenModel.js`), after the owner's recording of 2026-11-30 (video 1, 3:25–4:44). It opens from the lobby's
+bottom-left 更换主题 (`ThemeEntry`: 规程 and every 盟约 version outside 经典界面, §37.406) and from 设置 → 界面主题's 更换主题
+(the dialog closes first; its cards, import and delete stay); a route change closes it, the back plate and Esc leave a
+sub-view first. Under the list, 导入主题包 (ours, §37.407): a `.zip` imported as 设置 → 界面主题 imports it
+(`uiTheme.js importThemeZip`: this device only, in use at once), then chosen in the list; the bar says 已导入主题「…」 or
+why not (`ui/themeImport.js packFailText`). The paid official 可露希尔 theme stays out of the repository and the packages:
+it is such a pack, imported by its owner.
 - **Browse:** the chosen theme's preview (the pack's preview.webp, the official `skin_pre_*`; the built-in look shows
   ac_n_initial's art, a named plate without the local art [ASSUMED]); down the right `themeEntries` over `themeCards()` — the
   built-in look, the installed official packs, this browser's imports — under 更新时间, newest first or the exact reverse

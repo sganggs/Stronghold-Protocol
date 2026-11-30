@@ -373,7 +373,8 @@ test('the briefing, the strategy draft and the in-game 本局信息 tab all read
   const brief = read('public/js/screens/briefing.js');
   // (PR #643: the blocks one by one, each in its own section of the one column)
   assert.match(brief, /import \{ MatchBondGroups, MatchBondRow, MatchLegend, BannedOperators, matchInfoModel, MatchBondDialog, regulationCoreAbsent \} from '\.\.\/ui\/matchInfo\.js';/);
-  assert.match(brief, /<\$\{MatchBondGroups\} model=\$\{info\} onPick=\$\{pickGroup\} onBond=\$\{setBondId\}/);
+  // (choosing: the groups stay switchable through the briefing, the owner's recording of 2026-11-30)
+  assert.match(brief, /<\$\{MatchBondGroups\} choosing=\$\{true\} model=\$\{info\} onPick=\$\{pickGroup\} onBond=\$\{setBondId\}/);
   assert.match(brief, /coreAbsent=\$\{regulationCoreAbsent\(info, bondId\)\}/);
   const game = read('public/js/screens/game.js');
   assert.match(game, /coreAbsent=\$\{regulationCoreAbsent\(bondInfo, bondPop\.bondId\)\}/);

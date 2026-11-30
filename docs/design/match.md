@@ -207,10 +207,11 @@ set separately.
 规程 uses `config.version.rules.bondDraw = 'regulation'` (owner's official play, 2026-11-09;
 the regulation `mode_training_2` stage-info tutorial). Available cores have positive weight and are not in the mode's
 fixed inactive list. MULTI greys `config.bans[difficulty].core` cores (标准 0, 险境 / 绝境 / 终极 5 — the official co-op
-briefings, DESIGN §37.128); SINGLE shuffles two disjoint groups of `floor(n/2)` and chooses one in INFO_CHECK
-(`g.bondGroup { idx: 0|1, setupRevision }`), greying the other. Level 1 has 4 + 4. [ASSUMED] Levels 5–20 use 5 + 5, and
-an odd leftover stays active. A bot prefers its plan/strategy core, otherwise the seeded first group; [ASSUMED] a human
-leaving the briefing without a choice keeps that first group. Add-ons greyed (`config.bans[difficulty].addon`): 2 below
+briefings, DESIGN §37.128); SINGLE shuffles two disjoint groups of `floor(n/2)`: the briefing opens with the first group
+activated and the player switches between the two as often as they like until 准备就绪 (`g.bondGroup { idx: 0|1,
+setupRevision }`), the other greyed and its operators listed under 本局禁用干员 for each switch (the owner's recording of
+2026-11-30, §37.408). Level 1 has 4 + 4. [ASSUMED] Levels 5–20 use 5 + 5, and an odd leftover stays active. A bot
+prefers its plan/strategy core, otherwise the seeded first group; a human who never switches keeps that first group. Add-ons greyed (`config.bans[difficulty].addon`): 2 below
 险境 (FUNNY / FAST), 5 from 险境 (NORMAL / HARD / ABYSS), TRAINING 0 (the recordings, DESIGN §37.119; the modes no
 recording showed [ASSUMED] alike).
 An operator with a core bond is excluded when all its core bonds are grey/inactive; one without a core bond when all its

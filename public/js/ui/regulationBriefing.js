@@ -51,7 +51,7 @@ export function RegulationBriefing({ pub, gd, room, solo, info, players, me, rea
     <div class="brief__split">
       <div class="brief__scroll">
         <section class="brief-sec brief-sec--core" style="--i:1">
-          <${MatchBondGroups} panels=${true} model=${info} onPick=${pickGroup} onBond=${setBondId} disabled=${hold} busy=${busy} />
+          <${MatchBondGroups} panels=${true} choosing=${true} model=${info} onPick=${pickGroup} onBond=${setBondId} disabled=${hold} busy=${busy} />
         </section>
         <section class="brief-sec brief-sec--addon" style="--i:2">
           <${MatchBondRow} title=${t('附加盟约')} micro="ADD-ON BONDS" bonds=${info.addon} model=${info} onBond=${setBondId}

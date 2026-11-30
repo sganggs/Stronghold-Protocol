@@ -113,6 +113,18 @@
 }
 .tscr__item:hover:not(.is-chosen) { border-color: #8a8c8c; }
 .tscr__item:focus-visible { outline: 2px solid #5df0c6; outline-offset: 2px; }
+/* 导入主题包 under the list (ours, not the official screen's): a dashed tile as wide as the cards */
+.tscr__import {
+  flex: none; display: flex; align-items: center; justify-content: center; gap: .12rem;
+  width: var(--tscr-side); height: max(.62rem, 32px); padding: 0 .2rem;
+  border: .02rem dashed #5d5f5f; background: rgba(17, 18, 18, .82); color: #c8caca;
+  font-size: calc(.28 * var(--t)); line-height: 1.2;
+  cursor: var(--sp-cursor-pointer, pointer);
+}
+.tscr__import:hover:not(:disabled) { border-color: #a3a5a5; color: #fff; }
+.tscr__import:focus-visible { outline: 2px solid #5df0c6; outline-offset: 2px; }
+.tscr__import:disabled { opacity: .55; cursor: default; }
+.tscr__import .icon { flex: none; width: .3rem; height: .3rem; }
 /* in use: the official applied mark (variant_skin_applied_icon, 47 × 52; the recording draws it about 55 × 62) at the card's left */
 .tscr__applied { position: absolute; left: .25rem; top: 50%; width: .56rem; height: .62rem; transform: translateY(-50%); display: grid; place-items: center; }
 .tscr__appliedimg { width: 100%; height: 100%; object-fit: contain; }
@@ -132,6 +144,7 @@
 }
 .tscr__desc { margin: .04rem 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(.26 * var(--t)); line-height: 1.3; color: #8c8c8c; }
 .tscr__note { margin: .04rem 0 0; font-size: calc(.2 * var(--t)); color: #ffb35c; }
+.tscr__note.is-ok { color: #5df0c6; }
 .tscr__acts { flex: none; display: flex; align-items: center; gap: .23rem; }
 /* 卫戍语音 / 效果预览 (variant_skin_btn_small: a dark pill with a grey rim) */
 .tscr__small {
@@ -353,6 +366,7 @@
   .tscr__side { top: calc(var(--sa-t, 0px) + .14rem); gap: .12rem; }
   .tscr__sort { height: max(.5rem, 32px); font-size: min(calc(.3 * var(--t)), calc(14px + var(--t-step))); }
   .tscr__item { height: 1.48rem; }
+  .tscr__import { height: 44px; font-size: min(calc(.28 * var(--t)), calc(13px + var(--t-step))); }
   .tscr__itemname { font-size: min(calc(.3 * var(--t)), calc(13px + var(--t-step))); }
   .tscr__preview { top: calc(50% + .3rem); max-height: calc(100% - 1.6rem); }
   .tscr__bar { gap: .16rem; padding-left: calc(var(--sa-l, 0px) + .3rem); padding-right: calc(var(--sa-r, 0px) + .26rem); }

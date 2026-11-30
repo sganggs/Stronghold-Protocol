@@ -2694,7 +2694,6 @@
   "若所有参与者均未完美作战，将会直接扣除目标生命值。": "If no participant had a Perfect Battle, LP is deducted at once.",
   "联防阶段结束后，如果入侵敌人未被击杀，则会按照存活敌人数扣除目标生命值。": "After the Unite Phase, if invading enemies were not defeated, LP is deducted by the number of enemies still alive.",
   "联防阶段<@autochess.dgreen>特质的效果不会生效</>。": "During the Unite Phase, <@autochess.dgreen>Attribute effects do not apply</>.",
-  "领袖回合": "Leader Round",
   "在最终攻势阶段，所有剩余参与者将<@autochess.dgreen>合并生命值</>，共同面对敌方领袖。": "In the final assault, all remaining participants <@autochess.dgreen>pool their LP</> and face the enemy Leader together.",
   "所有剩余参与者会进行<@autochess.dgreen>两两分组</>，分配到同一个<@autochess.dgreen>战场的左右两侧</>，部署时需要注意所处的位置。": "The remaining participants are <@autochess.dgreen>paired up</> and placed on <@autochess.dgreen>the left and right halves of one battlefield</>; mind your side when deploying.",
   "剩余参与者对敌方领袖的伤害会一起累计并以进度条的形式在场地中同步显示。": "The damage the remaining participants deal to the enemy Leader adds up and is shown on every field as a shared progress bar.",
@@ -2792,5 +2791,8 @@
   "可选择{n}名干员加入作战编队": "Choose up to {n} Operators for your squad",
   "清空选择": "Clear Selection",
   "轻触右侧干员以查看详情": "Tap an Operator on the right to view details",
-  "自选调整": "Custom Adjust"
+  "自选调整": "Custom Adjust",
+  "已导入主题「{name}」": "Imported theme \"{name}\"",
+  "这台服务器已经带有这个官方主题，直接在列表中选用即可。": "This server already has this official theme. Pick it in the list.",
+  "每局模拟开始时会随机抽取部分盟约，这些盟约所含干员阵容不完整：<@autochess.dgreen>所属盟约全部被抽取的干员不会出现在调度中心内</>，被抽取的盟约仍可通过其他盟约的干员或装备激活。": "Each simulation draws some Alliances at random, and those Alliances cannot field their full lineups: <@autochess.dgreen>Operators whose Alliances were all drawn never appear in the Dispatch Center</>. A drawn Alliance can still be activated by Operators of other Alliances or by Equipment."
 }

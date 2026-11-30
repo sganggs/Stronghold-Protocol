@@ -20,6 +20,11 @@
 //     new in 规程, a 轮替 one is gone, an adjusted one is in both and changed, and 初始生命值 shows only where it changed
 //     (as the official cards do). Rotated records are not in 规程's data: their names travel with the log (game names,
 //     shown through data.localeName) and their icons come from the shared art manifest.
+// Every 盟约 version has the window too (§37.406, the owner's request of 2026-11-30): its 卫戍百科 is the same official
+// page without the blocks that hold only in 规程 (`only: 'regulation'`: 规程等级 and its cross-level unlocks, the two core
+// groups and the coreless rule, 序列 and its periods, 个人模拟 / 极速模拟, the 自选编队 rules and 关键目标) and with one
+// line of its own (`only: 'covenant'`: 盟约's draw, the briefing legend's 阵容不完整 rule) [ASSUMED: the selection — no
+// 盟约 version of the official page exists]; 盟约 has no update log (logEntries is empty, the window shows 卫戍百科 only).
 
 import { N_ } from '../../../shared/i18n.js';
 
@@ -31,11 +36,16 @@ const p = (text) => Object.freeze({ p: text });
 const li = (text) => Object.freeze({ li: text });
 const note = (text) => Object.freeze({ remark: text });
 const pic = (key) => Object.freeze({ pic: key });
+/** A block that holds in one family only ('regulation' | 'covenant', config.version.family; 盟约 versions are covenant). */
+const only = (family, block) => Object.freeze({ ...block, only: family });
+const reg = (block) => only('regulation', block);
+const cov = (block) => only('covenant', block);
 
 /**
  * 卫戍百科's tabs in the official order, each a list of blocks: { h } a section heading, { p } a paragraph, { li } a
  * bullet, { note } the underlined warning, { pic } a 玩法说明 page (guide/<key>). Texts are msgids (official markup kept).
- * @type {ReadonlyArray<{ id: string, name: string, blocks: ReadonlyArray<{ h?: string, p?: string, li?: string, note?: string, pic?: string }> }>}
+ * `only`: the family the block holds in (wikiBlocks), none for both.
+ * @type {ReadonlyArray<{ id: string, name: string, blocks: ReadonlyArray<{ h?: string, p?: string, li?: string, note?: string, pic?: string, only?: string }> }>}
  */
 export const WIKI_TABS = Object.freeze([
   Object.freeze({ id: 'basics', name: N_('基础规则'), blocks: Object.freeze([
@@ -75,20 +85,21 @@ export const WIKI_TABS = Object.freeze([
     h(N_('作战环境')),
     p(N_('在卫戍协议中，高难度模拟中敌人攻击的强度更高，作战环境更加恶劣，但奖励也会更加丰厚。')),
     p(N_('正常情况下每完成一个难度等级，将会解锁下一个难度等级。')),
-    p(N_('完成<@autochess.dgreen>联合模拟的特定模拟难度可解锁对应的独立模拟规程等级</>，反之亦然。')),
-    p(N_('在独立模拟中<@autochess.dgreen>完成额外目标即可实现跨级难度解锁</>，<@autochess.dgreen>每完成一项可以额外解锁一级规程等级</>。')),
-    p(N_('额外目标包括：')),
-    li(N_('击败隐秘核心；')),
-    li(N_('剩余目标生命值大于一定值；')),
-    p(N_('跨级解锁最多可以解锁至规程等级15，更高难度需要依次完成挑战。')),
+    reg(p(N_('完成<@autochess.dgreen>联合模拟的特定模拟难度可解锁对应的独立模拟规程等级</>，反之亦然。'))),
+    reg(p(N_('在独立模拟中<@autochess.dgreen>完成额外目标即可实现跨级难度解锁</>，<@autochess.dgreen>每完成一项可以额外解锁一级规程等级</>。'))),
+    reg(p(N_('额外目标包括：'))),
+    reg(li(N_('击败隐秘核心；'))),
+    reg(li(N_('剩余目标生命值大于一定值；'))),
+    reg(p(N_('跨级解锁最多可以解锁至规程等级15，更高难度需要依次完成挑战。'))),
     h(N_('盟约')),
     pic('autochess_handbook_2'),
     p(N_('盟约是卫戍协议中的核心系统，激活后会给战斗提供各种强力作战效果。通过部署拥有对应盟约的干员可以激活盟约。')),
     p(N_('部分<@autochess.dgreen>特质</>可以加强盟约效果，而不同的盟约在强化至一定阶段后也会增强其效果，其中部分盟约可通过部署更多的所属干员提升阶段效果，另一部分盟约则可层数的不断叠加来提升阶段效果。')),
     pic('autochess_handbook_3'),
     p(N_('盟约分为核心盟约和附加盟约，每局模拟开始时会进行盟约随机，随机的结果会影响本局出现的干员。')),
-    li(N_('每局模拟中只会出现N个核心盟约，<@autochess.dgreen>任何归属于未随机到的核心盟约的干员将不会出现在调度中心内</>。在独立模拟中，可在两组随机核心盟约中<@autochess.dgreen>选择</>一组进行模拟。')),
-    li(N_('对于无核心盟约归属的干员，若随机盟约中不存在任何其所归属的附加盟约，则这些干员同样不会出现在调度中心内。')),
+    reg(li(N_('每局模拟中只会出现N个核心盟约，<@autochess.dgreen>任何归属于未随机到的核心盟约的干员将不会出现在调度中心内</>。在独立模拟中，可在两组随机核心盟约中<@autochess.dgreen>选择</>一组进行模拟。'))),
+    cov(li(N_('每局模拟开始时会随机抽取部分盟约，这些盟约所含干员阵容不完整：<@autochess.dgreen>所属盟约全部被抽取的干员不会出现在调度中心内</>，被抽取的盟约仍可通过其他盟约的干员或装备激活。'))),
+    reg(li(N_('对于无核心盟约归属的干员，若随机盟约中不存在任何其所归属的附加盟约，则这些干员同样不会出现在调度中心内。'))),
     h(N_('策略')),
     pic('autochess_handbook_4'),
     p(N_('不同策略提供的初始生命值和模拟效果有所不同。进行联合模拟时，参与者将和队友轮流选择策略。')),
@@ -132,39 +143,47 @@ export const WIKI_TABS = Object.freeze([
     p(N_('机变阶段有轮选和共选两种选择模式，其中轮选是各个参与者不可选择重复选项的模式，共选则是所有参与者可以选择同一个选项的模式。')),
   ]) }),
   Object.freeze({ id: 'protocol', name: N_('协议规则'), blocks: Object.freeze([
-    h(N_('协议更新方式')),
-    p(N_('卫戍协议会以长时间赛季化的形式进行，每个赛季称为一个<@autochess.dgreen>序列</>，每个序列包含活动期和名为<@autochess.dgreen>协议修订期</>的休赛期，以及<@autochess.dgreen>协议终止期</>。')),
-    p(N_('活动期间将开放多难度独立模拟和联合模拟，完成<@autochess.dgreen>活动期间的关键目标</>可获得大量卫戍认证。')),
-    p(N_('活动期间系统将进行一次<@autochess.dgreen>内容更新</>，届时会有新的内容进入模拟之中并供参与者进行挑战。')),
-    p(N_('协议修订期内仅开放供单人游玩的特殊模拟，常规的多难度独立模拟和联合模拟以及相关的模拟目标挑战将不再开放。')),
-    p(N_('在协议修订期仍可进行功勋兑换处的奖励兑换，若当前未达卫戍认证获取上限，可通过特殊模拟获得少量认证。需注意，<@autochess.dgreen>协议终止期</>结束后将视为本序列结束，届时未使用的卫戍认证将被清空。')),
+    reg(h(N_('协议更新方式'))),
+    reg(p(N_('卫戍协议会以长时间赛季化的形式进行，每个赛季称为一个<@autochess.dgreen>序列</>，每个序列包含活动期和名为<@autochess.dgreen>协议修订期</>的休赛期，以及<@autochess.dgreen>协议终止期</>。'))),
+    reg(p(N_('活动期间将开放多难度独立模拟和联合模拟，完成<@autochess.dgreen>活动期间的关键目标</>可获得大量卫戍认证。'))),
+    reg(p(N_('活动期间系统将进行一次<@autochess.dgreen>内容更新</>，届时会有新的内容进入模拟之中并供参与者进行挑战。'))),
+    reg(p(N_('协议修订期内仅开放供单人游玩的特殊模拟，常规的多难度独立模拟和联合模拟以及相关的模拟目标挑战将不再开放。'))),
+    reg(p(N_('在协议修订期仍可进行功勋兑换处的奖励兑换，若当前未达卫戍认证获取上限，可通过特殊模拟获得少量认证。需注意，<@autochess.dgreen>协议终止期</>结束后将视为本序列结束，届时未使用的卫戍认证将被清空。'))),
     h(N_('模拟类型')),
-    p(N_('本次模拟分为<@autochess.dgreen>个人模拟</>和<@autochess.dgreen>联合模拟</>两种，其中不同模式的模拟有不同的难度分级。')),
+    reg(p(N_('本次模拟分为<@autochess.dgreen>个人模拟</>和<@autochess.dgreen>联合模拟</>两种，其中不同模式的模拟有不同的难度分级。'))),
     p(N_('联合模拟是与其余一到三名参与者共同进行模拟的模式，部分奖励如奖杯和模拟称号等将只能在联合模拟中获得。')),
-    p(N_('独立模拟具有更多的挑战难度，并且可以在完成特殊挑战内容后快速解锁更高难度的挑战（快速解锁限于规程等级15之前）。')),
-    p(N_('本次将新增只有一个难度的极速模拟模式，在极速模拟中模拟回合数更少，可供参与者进行快速体验。')),
+    reg(p(N_('独立模拟具有更多的挑战难度，并且可以在完成特殊挑战内容后快速解锁更高难度的挑战（快速解锁限于规程等级15之前）。'))),
+    reg(p(N_('本次将新增只有一个难度的极速模拟模式，在极速模拟中模拟回合数更少，可供参与者进行快速体验。'))),
     h(N_('调度手册')),
     pic('autochess_shop_1'),
-    p(N_('每个序列的卫戍协议中都将指定一批<@autochess.dgreen>预设干员</>参与模拟，若博士<@autochess.dgreen>拥有对应干员则可以直接在模拟中使用</>。')),
+    reg(p(N_('每个序列的卫戍协议中都将指定一批<@autochess.dgreen>预设干员</>参与模拟，若博士<@autochess.dgreen>拥有对应干员则可以直接在模拟中使用</>。'))),
     p(N_('每位干员可归属于1至3个盟约。模拟中的部分装备可以提供额外的盟约效果。')),
     p(N_('调度手册可以用于查看干员的所属盟约、特质等，并可以快捷调整干员进入模拟后的技能和所使用的模组。')),
     p(N_('本次卫戍协议中设置了一批<@autochess.dgreen>特许干员</>，即使<@autochess.dgreen>未持有指定干员也可在模拟中直接使用</>。')),
     p(N_('对未持有的预设干员，将编入原型干员进行替代；也可使用好友的同名助战干员替代。')),
     pic('autochess_shop_6'),
     p(N_('最多可以申请<@autochess.dgreen>30</>位助战干员。')),
-    p(N_('可在调度手册中将不存在于当前预设干员列表、但参与者独自拥有的六星干员编入自选编队，自选编队中的干员只会归属于其阵营对应的核心盟约')),
-    p(N_('可为调度中心中的<@autochess.dgreen>五六阶</>各自至多编入<@autochess.dgreen>六位干员</>，每次模拟时可至多带领其中各两位干员进入模拟。需注意，若自选编队中的干员所属的核心盟约在模拟中被禁用，即便选中该干员也无法让其出现在调度中心之中。')),
+    reg(p(N_('可在调度手册中将不存在于当前预设干员列表、但参与者独自拥有的六星干员编入自选编队，自选编队中的干员只会归属于其阵营对应的核心盟约'))),
+    reg(p(N_('可为调度中心中的<@autochess.dgreen>五六阶</>各自至多编入<@autochess.dgreen>六位干员</>，每次模拟时可至多带领其中各两位干员进入模拟。需注意，若自选编队中的干员所属的核心盟约在模拟中被禁用，即便选中该干员也无法让其出现在调度中心之中。'))),
     h(N_('干员')),
     pic('autochess_shop_2'),
     p(N_('卫戍协议模拟中，不同阶位的干员属性将被<@autochess.dgreen>限制并固定</>。')),
     pic('autochess_shop_3'),
     p(N_('<@autochess.dgreen>提升已持有的干员</>，将为卫戍协议中同名的干员提供加成。')),
-    h(N_('关键目标')),
-    p(N_('完成关键目标可获得卫戍节点，累计卫戍节点可获得大量卫戍认证，通过完成关键目标获得的卫戍认证不会计入到当前序列的获取上限之中。')),
-    p(N_('在内容更新时，模拟系统将更新一批新的关键目标。')),
-    p(N_('<@autochess.dgreen>关键目标仅在活动期间开放挑战</>，协议修订期后关键目标将不可用，届时无法继续完成关键目标或领取奖励。')),
+    reg(h(N_('关键目标'))),
+    reg(p(N_('完成关键目标可获得卫戍节点，累计卫戍节点可获得大量卫戍认证，通过完成关键目标获得的卫戍认证不会计入到当前序列的获取上限之中。'))),
+    reg(p(N_('在内容更新时，模拟系统将更新一批新的关键目标。'))),
+    reg(p(N_('<@autochess.dgreen>关键目标仅在活动期间开放挑战</>，协议修订期后关键目标将不可用，届时无法继续完成关键目标或领取奖励。'))),
   ]) }),
 ]);
+
+/**
+ * A tab's blocks for a family: the shared ones and that family's own (`only`). 规程 shows every official block.
+ * @param {{ blocks?: ReadonlyArray<any> }|null|undefined} tab @param {'regulation'|'covenant'} [family]
+ */
+export function wikiBlocks(tab, family = 'regulation') {
+  return (tab?.blocks || []).filter((b) => !b.only || b.only === family);
+}
 
 /** The wiki tab with `id`, else the first. @param {string|null|undefined} id */
 export function wikiTab(id) {

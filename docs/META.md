@@ -270,12 +270,17 @@ fields' `startAt` / `lastProgressAt` and the boss start by the paused time and r
 
 `drawDisabledBonds` retains the covenant result `{ drawn, staticOff, banned }`. With
 `config.version.rules.bondDraw === 'regulation'`, SINGLE also returns `choice: { groups: [ids, ids], picked: null }`;
-MULTI greys cores by difficulty from the version config (`bans.core`: 标准 0, 险境 / 绝境 / 终极 5; `server/match/pool.js`, DESIGN §37.128), and add-ons 2 below 险境, 5 from 险境 (§37.119). `Match.bondChoice` is settled by `pickBondGroup` during INFO_CHECK.
-`g.bondGroup { idx, setupRevision }` refuses stale revisions, non-integer/out-of-range indices, repeated choices,
-spectators, co-op, reroll votes and other phases. It responds with the ordinary intent acknowledgement.
-The choice rebuilds the provisional shared pool and every player's 自选 stock; no shop or chess acquisition runs
-while the choice is pending. `enterBandDraft` resolves an unchosen group to index 0 [ASSUMED]. Bots prefer their
-plan's/strategy's core, otherwise index 0. `completeSetupReroll` draws new groups and clears the choice.
+MULTI greys cores by difficulty from the version config (`bans.core`: 标准 0, 险境 / 绝境 / 终极 5; `server/match/pool.js`, DESIGN §37.128), and add-ons 2 below 险境, 5 from 险境 (§37.119). `Match.bondChoice` is set during INFO_CHECK: `enterInfoCheck` lets AI seats pick first, then
+`preselectBondGroup` activates index 0 (the official briefing opens with the first group lit, the owner's recording of
+2026-11-30; §37.408) and `pickBondGroup` switches it while INFO_CHECK runs, until that player is ready.
+`g.bondGroup { idx, setupRevision }` refuses stale revisions, non-integer/out-of-range indices, a ready player,
+spectators, co-op, reroll votes and other phases; the active group again is accepted and changes nothing. It responds
+with the ordinary intent acknowledgement. Every switch (`applyBondGroup`) rebuilds the drawn set from the opening's
+add-ons plus the other group, the provisional shared pool and every player's 自选 stock — no RNG, nothing taken — and no
+shop or chess acquisition runs while the choice can still change (`bondChoiceOpen`: unsettled or INFO_CHECK).
+`enterBandDraft` still resolves a choice settled nowhere else to index 0. Bots prefer their plan's/strategy's core,
+otherwise index 0; a seat handed to the AI (托管) mid-briefing keeps the group shown. `completeSetupReroll` draws new
+groups and re-enters INFO_CHECK, so the new briefing opens on its own index 0.
 `m.public` adds `bondDraw: 'regulation'` and, for SINGLE, `bondChoice`; neither key is sent for covenant data.
 Reconnect uses the same snapshot, and test-input replay records the choice as an ordinary `handle` call.
 `GameData.bondsExclude` implements the regulation rule (all of an operator's core bonds grey; all its add-ons only

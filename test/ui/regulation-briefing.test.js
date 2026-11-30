@@ -136,16 +136,45 @@ test('规程 groups share one header; the covenant groups do not', () => {
   const model = bondModel();
   const open = MatchBondGroups({ model, panels: true, onPick() {}, onBond() {} });
   assert.equal([...walk(open)].filter((v) => v.type === RegulationHead).length, 1);
-  assert.equal([...walk(open)].filter((v) => hasClass(v, 'reg-group__n')).length, 2);
+  assert.equal([...walk(open)].filter((v) => hasClass(v, 'reg-group')).length, 2);
   const rows = [...walk(open)].filter((v) => v.type === MatchBondRow);
   assert.ok(rows.length >= 2);
   assert.ok(rows.every((row) => row.props.head === false));
+  // a settled choice outside the briefing (the draft's 本局信息): the ordinary row
   const settled = MatchBondGroups({ model: { ...model, choice: { ...model.choice, picked: 0 } }, panels: true, onPick() {}, onBond() {} });
   assert.equal(settled.type, MatchBondRow);
   assert.equal(settled.props.head.type, RegulationHead);
   const plain = MatchBondGroups({ model, onPick() {}, onBond() {} });
   assert.equal([...walk(plain)].some((v) => v.type === RegulationHead), false);
   assert.equal([...walk(plain)].filter((v) => v.type === MatchBondRow)[0].props.head, undefined);
+});
+
+test('the briefing (choosing): group 1 lit with ACTIVATED, the other one switch over the whole group, locked when ready', () => {
+  const model = bondModel();
+  const picks = [];
+  const lit = { ...model, choice: { ...model.choice, picked: 0 } };
+  const view = MatchBondGroups({ model: lit, panels: true, choosing: true, onPick: (i) => picks.push(i), onBond() {} });
+  const groups = [...walk(view)].filter((v) => hasClass(v, 'reg-group'));
+  assert.equal(groups.length, 2);
+  assert.deepEqual(groups.map((g) => hasClass(g, 'is-on')), [true, false]);
+  assert.equal([...walk(groups[0])].filter((v) => hasClass(v, 'reg-group__done')).length, 1);
+  assert.equal([...walk(groups[1])].filter((v) => hasClass(v, 'reg-group__done')).length, 0);
+  const btn = (g) => [...walk(g)].find((v) => hasClass(v, 'reg-group__pick'));
+  // the active group's switch is pressed and off (its discs keep their cards), the other's switches to it
+  assert.equal(btn(groups[0]).props['aria-pressed'], 'true');
+  assert.equal(btn(groups[0]).props.disabled, true);
+  assert.equal(btn(groups[1]).props['aria-pressed'], 'false');
+  assert.equal(btn(groups[1]).props.disabled, false);
+  btn(groups[1]).props.onClick();
+  assert.deepEqual(picks, [1]);
+  const rowOf = (g) => [...walk(g)].find((v) => v.type === MatchBondRow);
+  assert.equal(typeof rowOf(groups[0]).props.onBond, 'function');
+  assert.equal(rowOf(groups[1]).props.onBond, null);
+  // switched: the lit box moves; ready (disabled): no switch at all
+  const switched = MatchBondGroups({ model: { ...model, choice: { ...model.choice, picked: 1 } }, panels: true, choosing: true, onPick() {}, onBond() {} });
+  assert.deepEqual([...walk(switched)].filter((v) => hasClass(v, 'reg-group')).map((g) => hasClass(g, 'is-on')), [false, true]);
+  const ready = MatchBondGroups({ model: lit, panels: true, choosing: true, disabled: true, onPick() {}, onBond() {} });
+  assert.ok([...walk(ready)].filter((v) => hasClass(v, 'reg-group__pick')).every((b) => b.props.disabled === true));
 });
 
 test('BannedByBond groups operators by bond and repeats one who is in two', () => {

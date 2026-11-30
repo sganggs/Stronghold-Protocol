@@ -744,6 +744,41 @@ describe('hub lobby (real server, headless Chrome)', { skip: !ENABLED && 'set SP
   // 选择同盟方式's key field on a short screen (§35.18's leftover: at 特大 the placeholder ran under 观战 in English and
   // Japanese): the short placeholder (the field's name), whole, ≥ 11 px, in every language and 文字大小; the long one back
   // where the screen is taller than 520 px
+  test('盟约 (§37.406): the 协议数据库 tile under 成就统计 and the bottom-left 更换主题 in every 盟约 version; the window says 盟约 and shows 卫戍百科 alone, without 规程\'s rules; 经典界面 hides both', async () => {
+    for (const version of ['act2autochess', 'act1autochess@V1_1']) {
+      const { ctx, page, problems } = await open({ version, w: 1600, h: 1000 });
+      try {
+        await page.waitForSelector('[data-testid="db-tile"]', { visible: true, timeout: 30000 });
+        assert.deepEqual(await page.evaluate(() => {
+          const ach = document.querySelector('.hub-side .hub-ach'), tile = document.querySelector('.hub-side [data-testid="db-tile"]');
+          return { next: ach?.nextElementSibling === tile, yellow: !!document.querySelector('[data-testid="db-plate"]'),
+            theme: !!document.querySelector('[data-testid="theme-screen-open"]'),
+            short: getComputedStyle(document.querySelector('[data-testid="db-plate-short"]')).display,
+            shortLook: document.querySelector('[data-testid="db-plate-short"]')?.dataset.look };
+        }), { next: true, yellow: false, theme: true, short: 'none', shortLook: 'covenant' }, `${version}: the hub's own tile, not 规程's plate`);
+        await press(page, '[data-testid="db-tile"]');
+        await page.waitForSelector('.modal__box.pdb .pdb-wiki', { visible: true });
+        assert.deepEqual(await page.evaluate(() => ({ family: document.querySelector('.pdb__panel')?.dataset.family, switch: !!document.querySelector('.pdb-switch'),
+          title: document.querySelector('.pdb-side__title')?.textContent.trim() })), { family: 'covenant', switch: false, title: '卫戍协议：盟约' });
+        await page.keyboard.press('ArrowDown');
+        await page.waitForFunction(() => document.querySelector('.pdb-tab.is-on')?.dataset.id === 'simulation');
+        const sim = await page.$eval('.pdb-article', (a) => a.textContent);
+        assert.doesNotMatch(sim, /规程等级|两组随机核心盟约/, '规程-only rules left out');
+        assert.match(sim, /每局模拟开始时会随机抽取部分盟约/, '盟约\'s own draw');
+        await page.screenshot({ path: path.join(OUT, `lobby-hub-cov-db-${version.replace(/[^a-z0-9]+/gi, '_')}.png`) });
+        await escape(page);
+        await page.waitForSelector('.modal__box.pdb', { hidden: true });
+        assert.deepEqual(problems, []);
+      } finally { await ctx.close(); }
+    }
+    const { ctx, page } = await open({ version: 'act2autochess', settings: { classicUi: true } });
+    try {
+      await page.waitForSelector('.hub-side .hub-ach', { visible: true, timeout: 30000 });
+      assert.deepEqual(await page.evaluate(() => ({ tile: !!document.querySelector('[data-testid="db-tile"], [data-testid="db-plate-short"]'),
+        theme: !!document.querySelector('[data-testid="theme-screen-open"]') })), { tile: false, theme: false }, '经典界面: the earlier lobby');
+    } finally { await ctx.close(); }
+  });
+
   test('phones: 选择同盟方式\'s key field placeholder fits beside 观战 in every language at every 文字大小', { timeout: 300000 }, async () => {
     const names = { zh: '同盟密钥', 'zh-TW': '同盟金鑰', en: 'Alliance Key', ja: '同盟コード', ko: '동맹 코드' };
     for (const lang of ['zh', 'zh-TW', 'en', 'ja', 'ko']) {

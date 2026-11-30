@@ -744,12 +744,14 @@
 /* 干员调配 itself: the official bar — the dark 返回 plate, the two blocks, the toggle at the right; no rule under it */
 .lo-top--official { height: var(--lo-top-h); padding-top: max(.04rem, calc(2px * var(--sp-ui, 1))); background: linear-gradient(180deg, rgba(0, 0, 0, .7), transparent); border-bottom: 0; }
 .lo-top--official::after { display: none; }
-/* 返回: the official btn_topmenu_back plate (its own chevron), a dark plate with a chevron without the art */
-.lo-back--plate { display: grid; place-items: center; width: max(2.24rem, 32px, calc(64px * var(--sp-ui, 1))); height: max(.98rem, 32px, calc(34px * var(--sp-ui, 1))); padding: 0; color: #e8e8e8; background: #2f2f2f; border: 0;
-  cursor: var(--sp-cursor-pointer, pointer); box-shadow: 0 .04rem .14rem rgba(0, 0, 0, .5); }
+/* 返回: the official btn_topmenu_back plate alone (its own plate, chevron and shadow: the button itself draws nothing, or
+   the plate showed twice — the owner, 2026-11-30); without the art, a dark plate of its own with a chevron */
+.lo-back--plate { display: grid; place-items: center; width: max(2.24rem, 32px, calc(64px * var(--sp-ui, 1))); height: max(.98rem, 32px, calc(34px * var(--sp-ui, 1))); padding: 0; color: #e8e8e8; background: none; border: 0;
+  cursor: var(--sp-cursor-pointer, pointer); }
 .lo-back--plate:hover { filter: brightness(1.18); }
 .lo-back__plate { display: block; width: 100%; height: 100%; object-fit: fill; }
-.lo-back--plate > .icon { width: 42%; height: 60%; }
+.lo-back__fallback { display: grid; place-items: center; width: 100%; height: 100%; background: #2f2f2f; box-shadow: 0 .04rem .14rem rgba(0, 0, 0, .5); }
+.lo-back__fallback > .icon { width: 42%; height: 60%; }
 .lo-info { display: grid; place-items: center; width: max(.5rem, 32px); height: max(.5rem, 32px); padding: 0; color: var(--text-hi);
   background: rgba(255, 255, 255, .06); border: 1px solid var(--line-2); cursor: var(--sp-cursor-pointer, pointer); }
 .lo-info:hover { border-color: var(--mint-500); color: var(--mint-400); }

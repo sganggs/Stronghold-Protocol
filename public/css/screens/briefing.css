@@ -313,7 +313,28 @@
 .brief--reg .brief-bond-group { flex-direction: column; flex-wrap: nowrap; align-items: stretch; min-width: 0; gap: .08rem; }
 .brief--reg .brief-bond-group > .brief-bonds { flex: 1 1 auto; min-width: 0; }
 .brief--reg .brief-bond-group .btn { min-width: 0; max-width: 100%; height: auto; min-height: .44rem; white-space: normal; text-align: center; }
-.brief--reg .reg-group__n { font-size: calc(.16 * var(--t)); font-weight: 700; letter-spacing: .06em; color: var(--text-dim); }
+/* the active group: the official teal box, the bright bar along its foot with the notch at its middle and the faint
+   ☑ ACTIVATED under the discs; the other group is one button (switch) until 准备就绪 (recording of 2026-11-30) */
+.brief--reg .reg-group { position: relative; isolation: isolate; padding-bottom: .12rem; border-bottom: .05rem solid transparent; }
+.brief--reg .reg-group.is-on { background: linear-gradient(180deg, rgba(42, 158, 127, .08), rgba(42, 158, 127, .3)); border-bottom-color: #3fd8a8; }
+.brief--reg .reg-group.is-on::after {
+  content: ''; position: absolute; left: 50%; bottom: 0; width: .22rem; height: .1rem; transform: translateX(-50%);
+  background: #3fd8a8; clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+.brief--reg .reg-group:not(.is-on):hover { background: rgba(255, 255, 255, .035); }
+.brief--reg .reg-group__done {
+  position: absolute; left: .16rem; right: .1rem; bottom: .1rem; z-index: -1; display: flex; align-items: center; gap: .1rem; overflow: hidden;
+  font-family: var(--font-display); font-size: calc(.46 * var(--t)); font-weight: 900; line-height: 1; letter-spacing: .02em; white-space: nowrap;
+  color: rgba(93, 240, 198, .13); pointer-events: none;
+}
+.brief--reg .reg-group__tick { flex: none; width: .5rem; height: .5rem; border: .05rem solid currentColor; border-radius: .04rem; }
+.reg-group__pick {
+  position: absolute; inset: 0; z-index: 3; margin: 0; padding: 0; background: transparent; border: 0;
+  cursor: var(--sp-cursor-pointer, pointer);
+}
+.reg-group__pick:disabled { cursor: default; }
+.reg-group.is-on .reg-group__pick { pointer-events: none; }
+.reg-group__pick:focus-visible { outline: 2px solid #5df0c6; outline-offset: -2px; }
 /* The bond rows at the official proportions (recording BV1hmWL6fEmQ 0:10, 1280 × 720 = 66.7 px a rem): discs ≈ 62 px
    (.93rem) in fixed columns 86 px apart (1.29rem; ten to a row on a 16:9 screen, more on a wider phone), names ≈ 16 px —
    the same scale as the 本局禁用干员 groups below (disc 1.05rem, portraits 1.3rem), so the two parts no longer look cut

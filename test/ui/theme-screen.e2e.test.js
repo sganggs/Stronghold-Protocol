@@ -214,6 +214,38 @@ describe('更换主题 (headless Chrome)', { skip: !ENABLED && 'set SP_E2E=1 and
     }
   });
 
+  test('导入主题包 under the list (the owner, 2026-11-30): a pack from the tile is chosen and in use; a zip that is no theme says so', { timeout: 120000 }, async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sp-theme-tile-'));
+    const zipPath = join(dir, 'tile.zip');
+    writeFileSync(zipPath, zipStored([
+      // (a pack that declares something: the page marks only a theme that changes the look)
+      { name: 'theme.json', data: Buffer.from(JSON.stringify({ spTheme: 1, id: 'e2e-tile', name: 'E2E Tile', author: 'test', version: '1.0.0', banners: { gameStart: 'fx/start.png' } })) },
+      { name: 'fx/start.png', data: PNG },
+    ]));
+    const junkPath = join(dir, 'junk.zip');
+    writeFileSync(junkPath, zipStored([{ name: 'readme.txt', data: Buffer.from('not a theme') }]));
+    const c = await lobby();
+    try {
+      await c.click('[data-testid="theme-screen-open"]');
+      await c.page.waitForSelector('.tscr[data-view="browse"] [data-testid="theme-screen-import"]', { timeout: 10000 });
+      const input = await c.page.$('[data-testid="theme-screen-import-zip"]');
+      await input.uploadFile(zipPath);
+      await c.page.waitForFunction(() => document.documentElement.dataset.spTheme === 'e2e-tile', { timeout: 15000 });
+      await c.page.waitForFunction(() => document.querySelector('.tscr__item[aria-checked="true"]')?.dataset.themeId === 'e2e-tile', { timeout: 5000 });
+      assert.equal(await text(c, '[data-testid="theme-screen-import-note"]'), '已导入主题「E2E Tile」');
+      assert.equal(await text(c, '.tscr__name'), 'E2E Tile');
+      assert.equal(await text(c, '[data-testid="theme-apply"]'), '已设置', 'imported is in use, as 设置 → 界面主题 does');
+      const junk = await c.page.$('[data-testid="theme-screen-import-zip"]');
+      await junk.uploadFile(junkPath);
+      await c.page.waitForFunction(() => document.querySelector('[data-testid="theme-screen-import-note"]')?.textContent.trim() === '不是界面主题包', { timeout: 15000 });
+      assert.equal(await c.page.evaluate(() => document.documentElement.dataset.spTheme), 'e2e-tile', 'a failed import changes nothing');
+      await c.page.screenshot({ path: join(dir, 'tile.png') });
+      assert.deepEqual(c.problems, []);
+    } finally {
+      await c.close();
+    }
+  });
+
   test('设置 → 界面主题: 更换主题 opens the screen; a custom pack previews its banner pictures; 经典界面 hides the lobby entry', { timeout: 150000 }, async () => {
     const dir = mkdtempSync(join(tmpdir(), 'sp-theme-screen-'));
     const zipPath = join(dir, 'theme.zip');

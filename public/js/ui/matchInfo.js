@@ -189,32 +189,44 @@ export function regulationCoreAbsent(model, bondId) {
 }
 
 /**
- * 规程 solo: both groups in one panel under a single 核心盟约 header, side by side when the column is wide enough.
- * [ASSUMED] the choice stays the 激活第 N 组 buttons (a recording may also accept a tap on the panel).
+ * 规程 solo while INFO_CHECK runs: both groups in one panel under a single 核心盟约 header, side by side when the column
+ * is wide enough. The active group is lit — the official teal box with its bar and ACTIVATED — and the other greyed (its
+ * bonds are out of this match); a tap anywhere on the other group activates it instead, as often as the player likes
+ * until 准备就绪, while 本局禁用干员 below follows each switch (the owner's recording of 2026-11-30, 0:04 – 0:36; the
+ * server opens the briefing on group 1). The active group's discs open their bond cards; the other group's belong to
+ * its switch (a button over the whole group).
  * @param {{ model: MatchInfoModel, onPick: Function, onBond?: Function, disabled?: boolean, busy?: boolean }} o
  */
 function regulationGroupPanels({ model, onPick, onBond, disabled, busy }) {
-  const grouped = new Set(model.choice.groups.flat());
+  const { groups, picked } = model.choice;
+  const grouped = new Set(groups.flat());
   const rest = model.core.filter((b) => !grouped.has(b.bondId));
   return html`<div class="brief-bond-groups reg-panels" data-testid="bond-groups">
     <${RegulationHead} title=${t('核心盟约')} />
     <p class="brief-bond-groups__hint">${t(BOND_GROUP_HINT)}</p>
-    ${model.choice.groups.map((ids, idx) => html`<div class="brief-bond-group" key=${idx}>
-      <span class="reg-group__n">${t(N_('第 {n} 组'), { n: idx + 1 })}</span>
-      <${MatchBondRow} head=${false} title="" micro="CORE BONDS"
-        bonds=${ids.map((id) => model.core.find((b) => b.bondId === id)).filter(Boolean)} model=${model} onBond=${onBond} />
-      <${Button} variant="primary" disabled=${disabled || busy} loading=${busy} data-testid=${`bond-group-${idx}`}
-        onClick=${() => onPick(idx)}>${t(N_('激活第 {n} 组'), { n: idx + 1 })}<//>
-    </div>`)}
+    ${groups.map((ids, idx) => {
+      const on = picked === idx;
+      return html`<div class=${cx('brief-bond-group', 'reg-group', on && 'is-on')} key=${idx} data-testid=${`bond-group-${idx}`} data-on=${on ? '1' : '0'}>
+        <${MatchBondRow} head=${false} title="" micro="CORE BONDS"
+          bonds=${ids.map((id) => model.core.find((b) => b.bondId === id)).filter(Boolean)} model=${model} onBond=${on ? onBond : null} />
+        ${on ? html`<span class="reg-group__done" aria-hidden="true"><i class="reg-group__tick"></i>ACTIVATED</span>` : null}
+        <button type="button" class="reg-group__pick" data-testid=${`bond-group-pick-${idx}`} aria-pressed=${on ? 'true' : 'false'}
+          disabled=${on || disabled || busy} onClick=${() => onPick(idx)}
+          aria-label=${on ? t(N_('第 {n} 组'), { n: idx + 1 }) : t(N_('激活第 {n} 组'), { n: idx + 1 })}></button>
+      </div>`;
+    })}
     ${rest.length ? html`<${MatchBondRow} head=${false} title=${t('核心盟约')} micro="CORE BONDS" bonds=${rest} model=${model} onBond=${onBond} />` : null}
   </div>`;
 }
 
-/** Solo regulation's two groups; after the pick, or without a choice, the ordinary core row. `onBond` opens the card from every disc.
- * `panels` is the 规程 briefing only: one header, the groups side by side. Omitted, the markup below is unchanged.
+/**
+ * Solo regulation's two core groups; otherwise (a settled choice outside the briefing, or no choice) the ordinary core
+ * row. `choosing`: the INFO_CHECK briefing, where the groups stay switchable after the (server's default) pick.
+ * `onBond` opens the card from every disc. `panels` is the 规程 briefing only: one header, the groups side by side.
  */
-export function MatchBondGroups({ model, onPick, onBond, disabled = false, busy = false, panels = false }) {
-  if (!model.choice || model.choice.picked !== null) {
+export function MatchBondGroups({ model, onPick, onBond, disabled = false, busy = false, panels = false, choosing = false }) {
+  const open = !!model.choice && (model.choice.picked === null || choosing);
+  if (!open) {
     if (panels) {
       return html`<${MatchBondRow} title=${t('核心盟约')} micro="CORE BONDS" bonds=${model.core} model=${model} onBond=${onBond}
         head=${html`<${RegulationHead} title=${t('核心盟约')} />`} />`;
@@ -226,12 +238,15 @@ export function MatchBondGroups({ model, onPick, onBond, disabled = false, busy 
   const rest = model.core.filter(b => !grouped.has(b.bondId));
   return html`<div class="brief-bond-groups" data-testid="bond-groups">
     <p class="brief-bond-groups__hint">${t(BOND_GROUP_HINT)}</p>
-    ${model.choice.groups.map((ids, idx) => html`<div class="brief-bond-group" key=${idx}>
-      <${MatchBondRow} title=${t(N_('第 {n} 组'), { n: idx + 1 })} micro="CORE BONDS"
-        bonds=${ids.map(id => model.core.find(b => b.bondId === id)).filter(Boolean)} model=${model} onBond=${onBond} />
-      <${Button} variant="primary" disabled=${disabled || busy} loading=${busy} data-testid=${`bond-group-${idx}`}
-        onClick=${() => onPick(idx)}>${t(N_('激活第 {n} 组'), { n: idx + 1 })}<//>
-    </div>`)}
+    ${model.choice.groups.map((ids, idx) => {
+      const on = model.choice.picked === idx;
+      return html`<div class="brief-bond-group" key=${idx}>
+        <${MatchBondRow} title=${t(N_('第 {n} 组'), { n: idx + 1 })} micro="CORE BONDS"
+          bonds=${ids.map(id => model.core.find(b => b.bondId === id)).filter(Boolean)} model=${model} onBond=${onBond} />
+        <${Button} variant="primary" active=${on} disabled=${on || disabled || busy} loading=${busy && !on} data-testid=${`bond-group-${idx}`}
+          onClick=${() => onPick(idx)}>${t(N_('激活第 {n} 组'), { n: idx + 1 })}<//>
+      </div>`;
+    })}
     ${rest.length ? html`<${MatchBondRow} title=${t('核心盟约')} micro="CORE BONDS" bonds=${rest} model=${model} onBond=${onBond} />` : null}
   </div>`;
 }

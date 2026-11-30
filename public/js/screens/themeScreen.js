@@ -5,7 +5,10 @@
 //     theme with its HUD and shop) at the left; down the right the installed themes as their thumbnails (更新时间 on top
 //     flips the order) — the white select frame on the chosen one, the official applied mark on the one in use; along the
 //     bottom its name and description, 卫戍语音 (a theme with voice lines), 效果预览 and 设置主题 / 已设置, which applies
-//     it as 设置 → 界面主题's 使用 does (uiTheme.js applyThemeChoice).
+//     it as 设置 → 界面主题's 使用 does (uiTheme.js applyThemeChoice). Under the list, 导入主题包 (not in the official
+//     screen; the owner's request of 2026-11-30): a theme pack .zip imported as 设置 → 界面主题 imports it (uiTheme.js
+//     importThemeZip — stored on this device only, and in use at once), then chosen in the list. The paid official
+//     可露希尔 theme is never shipped: it is such a pack, imported by its owner.
 //   * 效果预览: the official board (variant_skin_effect_preview_map) and down the right the effects the pack has, each
 //     with its official icon; a tap plays that effect's official scene (ui/themeScreenModel.js EFFECT_SCENES) with the
 //     match's own renderer and the pack's own clips — the top bar band in the scene's state (RegHudBand), the round
@@ -25,7 +28,8 @@ import { settingsStore } from '../ui/settingsStore.js';
 import { useDocClass } from '../ui/device.js';
 import { t } from '../../../shared/i18n.js';
 import { BUILTIN_ID, officialAssetUrl, officialThemeById, themeRelPath } from '../../../shared/uiTheme.js';
-import { applyThemeChoice, bootUiThemes, playThemeVoiceLine, prepareTheme, themeCards, themePack } from '../uiTheme.js';
+import { applyThemeChoice, bootUiThemes, importThemeZip, playThemeVoiceLine, prepareTheme, themeCards, themePack } from '../uiTheme.js';
+import { packFailText } from '../ui/themeImport.js';
 import { packJson, usePrefabPack } from '../ui/prefab/view.js';
 import { RegGameStart, RegHelpBattle, RegRoundResult, RegYourTurn } from '../ui/prefab/banners.js';
 import { OFFICIAL_SCALE, RegCountdown, RegHudBand } from '../ui/prefab/hud.js';
@@ -130,7 +134,10 @@ function ThemeScreen() {
   const [chosenId, setChosenId] = useState(activeId);
   const [busy, setBusy] = useState(false);
   const [broken, setBroken] = useState(false);
+  // the last 导入主题包: { ok, text } (a status line in the bar)
+  const [note, setNote] = useState(/** @type {{ ok: boolean, text: string }|null} */ (null));
   const boxRef = useRef(null);
+  const zipRef = useRef(null);
   useDocClass('sp-theme-open');
 
   useEffect(() => {
@@ -169,6 +176,28 @@ function ThemeScreen() {
     return () => cancelAnimationFrame(id);
   }, [view]);
 
+  const onZip = async (e) => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file || busy) return;
+    setBusy(true);
+    try {
+      const result = await importThemeZip(file);
+      const next = themeCards();
+      setCards(next);
+      if (result?.ok) {
+        const card = next.find((c) => c.id === result.id);
+        setChosenId(result.id);
+        setBroken(false);
+        setNote({ ok: true, text: t('已导入主题「{name}」', { name: card ? (card.official ? t(card.name) : card.name) : result.id }) });
+      } else {
+        setNote({ ok: false, text: result?.code === 'official-installed' ? t('这台服务器已经带有这个官方主题，直接在列表中选用即可。') : packFailText(result?.code) });
+      }
+    } catch {
+      setNote({ ok: false, text: packFailText(undefined) });
+    } finally { setBusy(false); }
+  };
+
   const apply = async () => {
     if (!chosen || busy) return;
     setBusy(true);
@@ -186,12 +215,14 @@ function ThemeScreen() {
       <${Icon} name="chevronLeft" />
     </button>
     ${chosen && view === 'browse' ? html`<${ThemeBrowse} entries=${entries} chosen=${chosen} activeId=${activeId} order=${order}
-      onOrder=${() => setOrder((o) => (o === 'desc' ? 'asc' : 'desc'))} onChoose=${(id) => { setChosenId(id); setBroken(false); }}
-      voice=${hasVoice(chosen, groups)} busy=${busy} broken=${broken} onApply=${apply}
-      onEffects=${() => setView('effects')} onVoice=${() => setView('voice')} />` : null}
+      onOrder=${() => setOrder((o) => (o === 'desc' ? 'asc' : 'desc'))} onChoose=${(id) => { setChosenId(id); setBroken(false); setNote(null); }}
+      voice=${hasVoice(chosen, groups)} busy=${busy} broken=${broken} note=${note} onApply=${apply}
+      onImport=${() => zipRef.current?.click()} onEffects=${() => setView('effects')} onVoice=${() => setView('voice')} />` : null}
     ${chosen && view === 'effects' ? html`<${ThemeEffects} key=${chosen.id} entry=${chosen} groups=${groups} still=${still} />` : null}
     ${chosen && view === 'voice' ? html`<${ThemeVoice} key=${chosen.id} entry=${chosen} groups=${groups}
       quiet=${settings.muted === true || !(Number(settings.voice) > 0)} />` : null}
+    <input ref=${zipRef} type="file" accept=".zip,application/zip" class="theme-file" tabindex="-1" aria-hidden="true"
+      data-testid="theme-screen-import-zip" onChange=${onZip} />
   </div>`;
 }
 
@@ -202,7 +233,7 @@ function Thumb({ entry }) {
     : html`<span class="tscr__thumb tscr__thumb--none" aria-hidden="true">${[...(entryName(entry) || '?')][0]}</span>`;
 }
 
-function ThemeBrowse({ entries, chosen, activeId, order, onOrder, onChoose, voice, busy, broken, onApply, onEffects, onVoice }) {
+function ThemeBrowse({ entries, chosen, activeId, order, onOrder, onChoose, voice, busy, broken, note = null, onApply, onImport, onEffects, onVoice }) {
   const listRef = useRef(null);
   const applied = chosen.id === activeId;
   // ↑ / ↓ / Home / End move the choice along the list (a radio group: only the chosen card is in the Tab order)
@@ -248,12 +279,17 @@ function ThemeBrowse({ entries, chosen, activeId, order, onOrder, onChoose, voic
           </button>`;
         })}
       </div>
+      <button type="button" class="tscr__import" onClick=${onImport} disabled=${busy} data-testid="theme-screen-import"
+          title=${t('主题包只保存在这台设备的浏览器里，不会上传，其他玩家看不到，也不改变对局。')}>
+        <${Icon} name="plus" /><span>${t('导入主题包')}</span>
+      </button>
     </aside>
     <footer class="tscr__bar">
       <div class="tscr__info">
         <h2 class="tscr__name">${entryName(chosen)}</h2>
         <p class="tscr__desc">${entryDesc(chosen) || (chosen.author ? t('作者 {author} · {version}', { author: chosen.author, version: chosen.version || t('无') }) : '')}</p>
         ${broken ? html`<p class="tscr__note" role="status">${t('这个主题已损坏，已回到卫戍协议终端。')}</p>` : null}
+        ${note && !broken ? html`<p class=${cx('tscr__note', note.ok && 'is-ok')} role="status" data-testid="theme-screen-import-note">${note.text}</p>` : null}
       </div>
       <div class="tscr__acts">
         ${voice ? html`<button type="button" class="tscr__small" onClick=${onVoice} data-testid="theme-voice">

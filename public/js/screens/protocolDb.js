@@ -1,5 +1,8 @@
 // 协议数据库 (§37.403): 规程's official database window, opened from the yellow 「协议数据库」 plate under 成就统计 in the
-// lobby's official look (规程 outside 设置「经典界面」; screens/lobby.js). Laid out after the owner's recording of
+// lobby's official look (规程 outside 设置「经典界面」; screens/lobby.js) and, since §37.406, from the 盟约 lobby's own
+// 协议数据库 tile in every 盟约 version (outside 经典界面 too): there the window wears 盟约's title and colours and shows
+// 卫戍百科 only — the official page without its 规程-only blocks (ui/protocolDb.js wikiBlocks) — as no 盟约 version has an
+// update log. Laid out after the owner's recording of
 // 2026-11-30: a panel over the blurred lobby — the 规程 lockup on the season's red art at the top left and the tabs under
 // it, the article at the right, × at the top right corner and the 卫戍百科 | 更新日志 switch on the bottom edge.
 //   卫戍百科 — 基础规则 / 模拟细则 / 战斗细则 / 协议规则 (bracketed ▶ selection): the official page's text with the
@@ -14,17 +17,17 @@
 
 import { useEffect, useRef, useState } from '../../vendor/hooks.module.js';
 import { html, Icon, Modal, Button, roman } from '../ui/components.js';
-import { Img, GIcon } from '../ui/gameComponents.js';
+import { Img, GIcon, Sprite } from '../ui/gameComponents.js';
 import { bondIconUrl, bandIconUrl, enemyIconUrl, factionIconUrl, chessAvatarUrl } from '../ui/assetUrls.js';
 import { data, useData, localAsset, artUrls, nextArtUrl } from '../data.js';
 import { contentSet, pageVersion, retryContentSet } from '../content.js';
-import { DEFAULT_VERSION, shownVersion } from '../versions.js';
+import { DEFAULT_VERSION, shownVersion, seasonOf, versionLabel } from '../versions.js';
 import { useStore, loadPref, savePref } from '../store.js';
-import { RegulationBackdrop, REGULATION_ART } from '../ui/regulationBackdrop.js';
+import { RegulationBackdrop, REGULATION_ART, REGULATION } from '../ui/regulationBackdrop.js';
 import { GUIDE_CHAPTERS } from '../ui/guide.js';
 import { parseRichText, rtClassName } from '../ui/richText.js';
 import {
-  WIKI_TABS, wikiTab, logEntries, groupIds, logAnchors, bondLines, bandLines, abilityLines, membersInOrder,
+  WIKI_TABS, wikiTab, wikiBlocks, logEntries, groupIds, logAnchors, bondLines, bandLines, abilityLines, membersInOrder,
 } from '../ui/protocolDb.js';
 import { t } from '../../../shared/i18n.js';
 import { scriptOf } from '../../../shared/i18nPacks.js';
@@ -51,15 +54,19 @@ function DbMark() {
 
 /**
  * The yellow 「协议数据库」 plate (the official lobby's, under 成就统计): the season's raised-fist emblem in black, the
- * name and PROTOCOL DATABASE. `compact`: the plate of the right column on short screens, where the left one gives way.
- * @param {{ onOpen: () => void, compact?: boolean }} props
+ * name and PROTOCOL DATABASE. `compact`: the plate of the right column on short screens, where the left one gives way —
+ * also 盟约's (`look` 'covenant': the plate as its 干员调配's, a book for the emblem; 盟约's full-size entry is the lobby's
+ * own 协议数据库 tile).
+ * @param {{ onOpen: () => void, compact?: boolean, look?: 'regulation'|'covenant' }} props
  */
-export function ProtocolDbPlate({ onOpen, compact = false }) {
-  const mark = localAsset(REGULATION_ART, 'entry_anim_season_logo');
-  const emblem = mark ? html`<img src=${mark} alt="" draggable=${false} />` : html`<${DbMark} />`;
+export function ProtocolDbPlate({ onOpen, compact = false, look = 'regulation' }) {
+  const regulation = look !== 'covenant';
+  const mark = regulation ? localAsset(REGULATION_ART, 'entry_anim_season_logo') : null;
+  const emblem = mark ? html`<img src=${mark} alt="" draggable=${false} />` : regulation ? html`<${DbMark} />` : html`<${Icon} name="book" />`;
   const alphabetic = scriptOf(t('协议数据库')) === 'alphabetic';
   if (compact) {
-    return html`<button type="button" class="hub-plate hub-plate--db" data-testid="db-plate-short" onClick=${onOpen} title=${t('协议数据库：卫戍百科与更新日志')}>
+    return html`<button type="button" class="hub-plate hub-plate--db" data-testid="db-plate-short" data-look=${look} onClick=${onOpen}
+        title=${regulation ? t('协议数据库：卫戍百科与更新日志') : t('协议数据库')}>
       <span class="hub-plate__glyph hub-db__mark" aria-hidden="true">${emblem}</span>
       <span class="hub-plate__label">${t('协议数据库')}</span>
     </button>`;
@@ -100,11 +107,12 @@ function GuidePic({ urls, alt }) {
 /**
  * One 卫戍百科 tab's article (hook-free: unit-tested as a vnode tree). Consecutive bullets form one list; a picture whose
  * page is not listed (no local art and no download) is left out. `urlsOf(key)` gives a page's URLs, best first.
- * @param {{ tab: { id: string, blocks: ReadonlyArray<any> }, urlsOf?: (key: string) => string[] }} props
+ * `family`: the blocks of that family (ui/protocolDb.js wikiBlocks; 盟约 versions pass 'covenant').
+ * @param {{ tab: { id: string, blocks: ReadonlyArray<any> }, family?: 'regulation'|'covenant', urlsOf?: (key: string) => string[] }} props
  */
-export function WikiArticle({ tab, urlsOf = (key) => artUrls('guide', key) }) {
+export function WikiArticle({ tab, family = 'regulation', urlsOf = (key) => artUrls('guide', key) }) {
   const out = [];
-  const blocks = tab?.blocks || [];
+  const blocks = wikiBlocks(tab, family);
   for (let i = 0; i < blocks.length; i++) {
     const b = blocks[i];
     if (b.li) {
@@ -124,7 +132,7 @@ export function WikiArticle({ tab, urlsOf = (key) => artUrls('guide', key) }) {
       out.push(html`<p key=${`t${i}`} class="pdb-p"><${RichTextLine} text=${t(b.p)} /></p>`);
     }
   }
-  return html`<div class="pdb-wiki" data-tab=${tab?.id}>
+  return html`<div class="pdb-wiki" data-tab=${tab?.id} data-family=${family}>
     ${out}
     <p class="pdb-src">${t('配图取自玩法说明的官方页面，与官方卫戍百科的配图不尽相同。')}</p>
   </div>`;
@@ -341,8 +349,13 @@ function tabKeys(ids, cur, pick, dir) {
 export function ProtocolDatabase({ onClose }) {
   useData('local', 'assets');
   const version = useStore(shownVersion);
+  const regulation = seasonOf(version) === REGULATION;
+  const family = regulation ? 'regulation' : 'covenant';
   const entries = logEntries(version);
-  const [view, setViewState] = useState(() => (loadPref(VIEW_PREF, 'wiki') === 'log' ? 'log' : 'wiki'));
+  // a version without an update log (every 盟约 one) shows 卫戍百科 alone: no switch, no empty timeline
+  const hasLog = entries.length > 0;
+  const [viewPref, setViewState] = useState(() => (loadPref(VIEW_PREF, 'wiki') === 'log' ? 'log' : 'wiki'));
+  const view = hasLog ? viewPref : 'wiki';
   const [tab, setTabState] = useState(() => wikiTab(loadPref(TAB_PREF, WIKI_TABS[0].id)).id);
   const [item, setItem] = useState(LOG_HOME);
   const scroller = useRef(null);
@@ -379,19 +392,27 @@ export function ProtocolDatabase({ onClose }) {
       </div>`;
 
   let body;
-  if (view === 'wiki') body = html`<${WikiArticle} tab=${wikiTab(tab)} />`;
+  if (view === 'wiki') body = html`<${WikiArticle} tab=${wikiTab(tab)} family=${family} />`;
   else if (!entry) body = html`<${LogHome} />`;
   else body = html`<${LogEntry} key=${entry.id} entry=${entry} scroller=${scroller} />`;
-  const lockup = localAsset(REGULATION_ART, 'common_title');
-  const sideArt = localAsset(REGULATION_ART, 'bg_season_on');
+  const lockup = regulation ? localAsset(REGULATION_ART, 'common_title') : null;
+  const sideArt = regulation ? localAsset(REGULATION_ART, 'bg_season_on') : null;
+  const alphabetic = scriptOf(t('卫戍协议')) === 'alphabetic';
+  // 盟约: the lobby's own emblem and title (卫戍协议：盟约 and the version under it), on its glow
+  const head = regulation
+    ? html`${sideArt ? html`<img class="pdb-side__art" src=${sideArt} alt="" aria-hidden="true" />` : null}
+        ${lockup ? html`<img class="pdb-side__lockup" src=${lockup} alt=${t('卫戍协议·规程')} />` : html`<b class="pdb-side__title">${t('卫戍协议·规程')}</b>`}`
+    : html`<${Sprite} k="entry/entry_bkg_01" class="pdb-side__glow" />
+        <span class="pdb-side__emblem" aria-hidden="true"><${Sprite} k="entry/season_logo" fallback=${html`<${Icon} name="book" />`} /></span>
+        <span class="pdb-side__titles"><b class="pdb-side__title">${t('卫戍协议')}${alphabetic ? ': ' : '：'}<em>${t('盟约')}</em></b>
+          <span class="pdb-side__ver">${versionLabel(version)}</span></span>`;
 
   return html`<${Modal} open=${true} onClose=${onClose} class="pdb" veilClass="pdb-veil">
     <h2 class="sr-only">${t('协议数据库')}</h2>
-    <div class="pdb__panel" data-view=${view}>
+    <div class="pdb__panel" data-view=${view} data-family=${family}>
       <aside class="pdb-side">
         <div class="pdb-side__head">
-          ${sideArt ? html`<img class="pdb-side__art" src=${sideArt} alt="" aria-hidden="true" />` : null}
-          ${lockup ? html`<img class="pdb-side__lockup" src=${lockup} alt=${t('卫戍协议·规程')} />` : html`<b class="pdb-side__title">${t('卫戍协议·规程')}</b>`}
+          ${head}
         </div>
         ${side}
         <span class="pdb-side__foot" aria-hidden="true">PERSONNEL CHECKED</span>
@@ -404,11 +425,11 @@ export function ProtocolDatabase({ onClose }) {
       </div>
     </div>
     <button type="button" class="pdb-close" onClick=${onClose} aria-label=${t('关闭')} title=${t('关闭 (Esc)')} data-testid="pdb-close"><${Icon} name="close" /></button>
-    <div class="pdb-switch" role="tablist" aria-label=${t('协议数据库')} onKeyDown=${tabKeys(['wiki', 'log'], view, setView, 'horizontal')}>
+    ${hasLog ? html`<div class="pdb-switch" role="tablist" aria-label=${t('协议数据库')} onKeyDown=${tabKeys(['wiki', 'log'], view, setView, 'horizontal')}>
       <button type="button" role="tab" data-id="wiki" aria-selected=${view === 'wiki' ? 'true' : 'false'} tabindex=${view === 'wiki' ? 0 : -1}
         class=${cx('pdb-switch__btn', view === 'wiki' && 'is-on')} data-testid="pdb-wiki" onClick=${() => setView('wiki')}><${Squares} /><span>${t('卫戍百科')}</span></button>
       <button type="button" role="tab" data-id="log" aria-selected=${view === 'log' ? 'true' : 'false'} tabindex=${view === 'log' ? 0 : -1}
         class=${cx('pdb-switch__btn', view === 'log' && 'is-on')} data-testid="pdb-log" onClick=${() => setView('log')}><${Icon} name="rook" /><span>${t('更新日志')}</span></button>
-    </div>
+    </div>` : null}
   <//>`;
 }

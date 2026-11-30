@@ -49,7 +49,9 @@ test('卫戍百科: four tabs in the official order, each opening on a heading; 
   for (const tab of C.WIKI_TABS) {
     assert.ok(tab.blocks[0].h, `${tab.id} opens on a heading`);
     for (const b of tab.blocks) {
-      assert.equal(Object.keys(b).length, 1, `${tab.id}: one kind per block`);
+      // one kind per block, besides `only` (the family a block holds in, §37.406)
+      assert.equal(Object.keys(b).filter((k) => k !== 'only').length, 1, `${tab.id}: one kind per block`);
+      if ('only' in b) assert.ok(b.only === 'regulation' || b.only === 'covenant', `${tab.id}: a known family`);
       if (b.pic) assert.ok(pages.has(b.pic), `${b.pic} is a 玩法说明 page`);
       const text = b.h || b.p || b.li || b.remark || '';
       // the official highlights only, balanced (the game's own style id)
@@ -183,6 +185,28 @@ test('LogArticle: per section its header, the 新增 / 轮替 table and the card
   assert.match(textOf(v), /条目的文字取自本版本的官方数据/, 'the source line');
 });
 
+test('卫戍百科 in 盟约 (§37.406): the official page without its 规程-only blocks, with 盟约\'s own draw line', () => {
+  const text = (b) => b.h || b.p || b.li || b.remark || '';
+  const sim = C.wikiTab('simulation');
+  const reg = C.wikiBlocks(sim, 'regulation').map(text);
+  const cov = C.wikiBlocks(sim, 'covenant').map(text);
+  assert.ok(reg.some((x) => x.includes('两组随机核心盟约')), '规程 keeps the two groups');
+  assert.ok(cov.some((x) => x.startsWith('每局模拟开始时会随机抽取部分盟约')), '盟约 says its own draw');
+  assert.ok(!reg.some((x) => x.startsWith('每局模拟开始时会随机抽取部分盟约')), '…which 规程 does not show');
+  for (const tab of C.WIKI_TABS) {
+    const blocks = C.wikiBlocks(tab, 'covenant');
+    assert.ok(blocks[0].h, `${tab.id} still opens on a heading`);
+    for (const b of blocks) assert.doesNotMatch(text(b), /规程等级|极速模拟|序列|关键目标|五六阶|个人模拟|两组随机核心盟约/, `${tab.id}: ${text(b).slice(0, 16)}`);
+    // 规程 shows the whole official page (nothing of 盟约's own)
+    assert.deepEqual(C.wikiBlocks(tab, 'regulation'), tab.blocks.filter((b) => b.only !== 'covenant'));
+  }
+  assert.deepEqual(C.wikiSections({ blocks: C.wikiBlocks(C.wikiTab('protocol'), 'covenant') }).map((x) => x.name), ['模拟类型', '调度手册', '干员']);
+  // the article reads its family
+  const v = S.WikiArticle({ tab: sim, family: 'covenant', urlsOf: () => [] });
+  assert.equal(v.props['data-family'], 'covenant');
+  assert.doesNotMatch(JSON.stringify(v, (k, x) => (k === '__v' || typeof x === 'function' ? undefined : x)), /两组随机核心盟约/);
+});
+
 test('WikiArticle: headings, paragraphs with the official highlights, bullets in one list, the pages that are listed', () => {
   const tab = C.wikiTab('simulation');
   const v = S.WikiArticle({ tab, urlsOf: (key) => (key === 'autochess_handbook_2' ? ['/a.webp'] : []) });
@@ -220,14 +244,16 @@ test('the window: a Modal with the 卫戍百科 | 更新日志 switch, × and th
   assert.equal(opened, 2);
 });
 
-test('the lobby: the plate under 成就统计 and on short screens in the right column, both only in the official look; the window too', () => {
+test('the lobby: the plate (规程) or the tile (盟约) under 成就统计 and on short screens in the right column, outside 经典界面; the window too', () => {
   const lobby = readFileSync(path.join(ROOT, 'public/js/screens/lobby.js'), 'utf8');
-  assert.match(lobby, /<\$\{AchievementCard\} onOpen=\$\{\(\) => setAchOpen\(true\)\} \/>\n\s+\$\{official \? html`<\$\{ProtocolDbPlate\} onOpen=/, 'under the 成就统计 card');
-  assert.match(lobby, /<\$\{AchievementPlate\}[^\n]*\n\s+\$\{official \? html`<\$\{ProtocolDbPlate\} compact=\$\{true\}/, 'beside 成就统计\'s short-screen plate');
-  assert.match(lobby, /\$\{dbOpen && official \? html`<\$\{ProtocolDatabase\}/);
-  assert.match(lobby, /if \(!official\) \{ setRegOpen\(null\); setDbOpen\(false\); \}/, '经典界面 or another version closes it');
+  assert.match(lobby, /<\$\{AchievementCard\} onOpen=\$\{\(\) => setAchOpen\(true\)\} \/>\n\s+\$\{official \? html`<\$\{ProtocolDbPlate\} onOpen=\$\{\(\) => setDbOpen\(true\)\} \/>` : extras \? html`<\$\{HubTile\} icon="book" label=\$\{t\('协议数据库'\)\}/, 'under the 成就统计 card');
+  assert.match(lobby, /<\$\{AchievementPlate\}[^\n]*\n\s+\$\{extras \? html`<\$\{ProtocolDbPlate\} compact=\$\{true\} look=\$\{official \? 'regulation' : 'covenant'\}/, 'beside 成就统计\'s short-screen plate');
+  assert.match(lobby, /const extras = !classicUi;/, 'every version outside 经典界面 (§37.406)');
+  assert.match(lobby, /\$\{dbOpen && extras \? html`<\$\{ProtocolDatabase\}/);
+  assert.match(lobby, /useEffect\(\(\) => \{ if \(!extras\) setDbOpen\(false\); \}, \[extras\]\);/, '经典界面 closes it');
   const css = readFileSync(path.join(ROOT, 'public/css/screens/protocol-db.css'), 'utf8');
   assert.match(css, /\.lobby-hub \.hub-plate--db \{ display: none; \}/);
+  assert.match(css, /\.lobby-hub \.hub-plate\.hub-plate--db:not\(\[data-look="covenant"\]\) \{/, '盟约 keeps its own white plate');
   assert.match(css, /@media \(max-height: 520px\) \{\n {2}\.lobby-hub \.hub-plate--db \{ display: flex; \}/);
   assert.match(readFileSync(path.join(ROOT, 'public/index.html'), 'utf8'), /href="\/css\/screens\/protocol-db\.css"/);
 });

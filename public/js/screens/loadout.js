@@ -1066,7 +1066,7 @@ function LoadoutScreen({ st }) {
         ${deck && tab !== 'loadout'
           ? html`<${Button} variant="ghost" size="md" icon="chevronLeft" class="lo-back" onClick=${() => setTab('loadout')} title=${t('返回干员调配')}>${t('干员调配')}<//>`
           : deck && tab === 'loadout' ? html`<button type="button" class="lo-back lo-back--plate" data-testid="loadout-back" onClick=${closeLoadout} aria-label=${t('返回')} title=${t('返回 (Esc)')}>
-            <${Img} src=${localAsset('ui/outer', 'btn_topmenu_back')} class="lo-back__plate" fallback=${html`<${Icon} name="chevronLeft" />`} /></button>`
+            <${Img} src=${localAsset('ui/outer', 'btn_topmenu_back')} class="lo-back__plate" fallback=${html`<span class="lo-back__fallback"><${Icon} name="chevronLeft" /></span>`} /></button>`
           : html`<${Button} variant="ghost" size="md" icon="chevronLeft" class="lo-back" onClick=${closeLoadout} aria-label=${t('返回')} title=${t('返回 (Esc)')}>${t('返回')}<//>`}
         ${deck ? html`<button type="button" class="lo-info" data-testid="loadout-help" onClick=${() => setHelp(true)} aria-label=${t('卡片视图说明')} title=${t('卡片视图说明')}><${Icon} name="info" /></button>` : null}
         ${deck && tab === 'loadout' ? html`<${DeckChips} owned=${ownRoster.length - nNotOwned} total=${ownRoster.length} nDiy=${nDiy} nSlots=${diySlots.length || 4}

@@ -229,10 +229,12 @@ test('the goal plate: banner/game_start played by its _showAnim with our words f
   assert.match(src, /scale = SCALE \}\) \{/, 'PrefabBanner and RegGameStart take a scale (the preview draws the plate at 0.8)');
 });
 
-test('wiring: the 规程 lobby entry outside 经典界面, 设置 → 界面主题\'s button, the host, the stylesheet', () => {
+test('wiring: the lobby entry in every version outside 经典界面, 设置 → 界面主题\'s button, the host, the stylesheet', () => {
   const lobby = read('public/js/screens/lobby.js');
   assert.match(lobby, /import \{ ThemeEntry \} from '\.\/themeScreen\.js';/);
-  assert.match(lobby, /\$\{official \? html`<\$\{ThemeEntry\} \/>` : null\}/, 'only the official 规程 look (official = 规程 && !classicUi)');
+  // 规程 and every 盟约 version (§37.406), not with 经典界面 (extras = !classicUi)
+  assert.match(lobby, /\$\{extras \? html`<\$\{ThemeEntry\} \/>` : null\}/, 'every version outside 经典界面');
+  assert.match(lobby, /const extras = !classicUi;/);
   const settings = read('public/js/ui/settings.js');
   assert.match(settings, /<\$\{ThemeSection\} activeId=\$\{s\.uiTheme \|\| ''\} onOpenScreen=\$\{\(\) => \{ onClose\?\.\(\); openThemeScreen\(\); \}\} \/>/,
     'the dialog closes first, then the screen opens');
@@ -249,6 +251,12 @@ test('wiring: the 规程 lobby entry outside 经典界面, 设置 → 界面主�
   assert.match(screen, /useModalFocus\(true, back, boxRef\)/, 'Esc and the back plate go back from a sub-view, then close');
   assert.match(screen, /usePrefabPack\(groups, packId, \{ includeDefault: true \}\)/, 'the match\'s own prefab pack loader');
   assert.match(screen, /const still = settings\.themeMotion === false;/, '设置「主题动画」 as in a match');
+  // 导入主题包 under the list (the owner, 2026-11-30): settings' own import (uiTheme.js importThemeZip), then chosen in the list
+  assert.match(screen, /const result = await importThemeZip\(file\);/);
+  assert.match(screen, /if \(result\?\.ok\) \{\n\s+const card = next\.find\(\(c\) => c\.id === result\.id\);\n\s+setChosenId\(result\.id\);/);
+  assert.match(screen, /data-testid="theme-screen-import"/);
+  assert.match(screen, /<input ref=\$\{zipRef\} type="file" accept="\.zip,application\/zip" class="theme-file"/);
+  assert.match(read('public/js/ui/themeSettings.js'), /import \{ packFailText \} from '\.\/themeImport\.js';/, 'one wording of a failed import');
 });
 
 test('the stylesheet: an overlay like 干员调配, the phone block, reduced motion, no container queries', () => {

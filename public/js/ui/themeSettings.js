@@ -5,27 +5,13 @@
 import { useEffect, useRef, useState } from '../../vendor/hooks.module.js';
 import { html, Button, MicroLabel, confirmDialog } from './components.js';
 import { t } from '../../../shared/i18n.js';
-import { THEME_LIMITS } from '../../../shared/uiTheme.js';
 import {
   BUILTIN_ID, applyThemeChoice, bootUiThemes, deleteTheme, importThemeFiles, importThemeZip, themeCards, themeStatus,
 } from '../uiTheme.js';
 import { openThemeScreen } from '../screens/themeScreen.js';
+import { packFailText } from './themeImport.js';
 
 const cx = (...p) => p.flat().filter(Boolean).join(' ');
-
-function packFailText(code) {
-  switch (code) {
-    case 'too-big': return t('主题包太大');
-    case 'too-many-files': return t('文件过多');
-    case 'too-many-packs': return t('主题太多（最多 {n} 个）', { n: THEME_LIMITS.packs });
-    case 'bad-path': return t('路径不允许');
-    case 'official-installed': return t('这台服务器已经带有这个官方主题，直接在下面选用即可。');
-    case 'name':
-    case 'bad-id':
-    case 'reserved-id': return t('主题信息不完整');
-    default: return t('不是界面主题包');
-  }
-}
 
 function fileFailText(code) {
   switch (code) {

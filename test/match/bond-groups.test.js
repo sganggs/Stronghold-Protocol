@@ -47,21 +47,27 @@ for (const [mode, nCore, nAddon] of [['funny', 0, 2], ['normal', 5, 5], ['hard',
 }
 
 for (const [modeId, size, addons] of [['mode_single_1', 4, 2], ['mode_single_12', 5, 5], ['mode_single_funny', 4, 2]]) {
-  test(`${modeId}: disjoint groups, pick greys the other; no shop or copies drawn before pick`, t => {
+  test(`${modeId}: disjoint groups, group 1 lit at once, a switch greys the other; no shop or copies drawn in the briefing`, t => {
     const h = make(t, { modeId, seed: 29 }), m = h.m, ps = h.ps('p_0');
     const beforeRng = m.rngShop.state();
     m.pool.roll = () => assert.fail('the briefing must not roll the shop');
     h.start();
     assert.equal(ps.shop.slots.length, 0);
-    assert.equal(ps.acquireChess(m.gd.visibleChess[0]), null, 'no acquisition while the choice is pending');
+    assert.equal(ps.acquireChess(m.gd.visibleChess[0]), null, 'no acquisition while the group can change');
     const groups = structuredClone(m.bondChoice.groups);
     assert.deepEqual(groups.map(g => g.length), [size, size]);
     assert.equal(new Set(groups.flat()).size, size * 2);
     assert.deepEqual(groups.flat().sort(), available(m.gd).filter(id => m.gd.bond(id).isCore).sort());
-    assert.equal(m.disabledBonds.length, addons);
+    // the official briefing opens with group 1 activated (recording of 2026-11-30): group 2's cores are out
+    assert.equal(m.bondChoice.picked, 0);
+    assert.equal(m.disabledBonds.length, addons + size);
+    assert.deepEqual(m.disabledBonds.filter(id => m.gd.bond(id).isCore).sort(), [...groups[1]].sort());
+    const firstBanned = [...m.bannedChess];
     assert.deepEqual(pick(m, 1), { ok: true });
     assert.equal(m.bondChoice.picked, 1);
+    assert.equal(m.disabledBonds.length, addons + size, 'a switch swaps the groups, the add-ons stay');
     assert.deepEqual(m.disabledBonds.filter(id => m.gd.bond(id).isCore).sort(), groups[0].sort());
+    assert.equal(ps.acquireChess(m.gd.visibleChess[0]), null, 'still nothing while INFO_CHECK runs');
     assert.equal(m.rngShop.state(), beforeRng);
     assert.equal(ps.shop.slots.length, 0);
     for (const id of m.gd.visibleChess) {
@@ -72,6 +78,11 @@ for (const [modeId, size, addons] of [['mode_single_1', 4, 2], ['mode_single_12'
     assert.ok(groups[1].some(id => !botBondUnavailable(m, id)));
     m.flush(true);
     assert.equal(h.lastBc('m.public').bondChoice.picked, 1);
+    // and back: exactly the opening's set again (no RNG, nothing taken)
+    assert.deepEqual(pick(m, 0), { ok: true });
+    assert.deepEqual(m.disabledBonds.filter(id => m.gd.bond(id).isCore).sort(), [...groups[1]].sort());
+    assert.deepEqual(m.bannedChess, firstBanned);
+    assert.equal(m.rngShop.state(), beforeRng);
     h.invariants();
   });
 }
@@ -88,7 +99,7 @@ test('odd core count leaves one active; training draws zero add-ons', () => {
   assert.equal(training.choice, undefined);
 });
 
-test('protocol and handler reject invalid, stale, repeated, spectator, co-op and late picks', t => {
+test('protocol and handler reject invalid, stale, spectator, co-op, confirmed and late picks; switches are free until 准备就绪', t => {
   assert.equal(validateC2S({ t: 'g.bondGroup', idx: 1, setupRevision: 0 }), null);
   for (const idx of [-1, 2, 0.5, '0', null, undefined]) {
     assert.notEqual(validateC2S({ t: 'g.bondGroup', idx, setupRevision: 0 }), null);
@@ -100,8 +111,16 @@ test('protocol and handler reject invalid, stale, repeated, spectator, co-op and
   assert.equal(pick(m, 2).error, ERR.BAD_TARGET);
   assert.equal(pick(m, 0, 1).error, ERR.BAD_TARGET);
   assert.equal(m.handle('viewer', { t: 'g.bondGroup', idx: 0, setupRevision: 0 }).error, ERR.SPECTATOR);
+  assert.deepEqual(pick(m, 0), { ok: true }, 'the active group again changes nothing');
+  assert.equal(m.bondChoice.picked, 0);
+  assert.deepEqual(pick(m, 1), { ok: true });
   assert.deepEqual(pick(m, 0), { ok: true });
+  assert.equal(m.bondChoice.picked, 0);
+  // 准备就绪 settles it (the step ends on the next tick)
+  m.handle('p_0', { t: 'g.infoReady' });
+  assert.equal(m.phase, PHASE.INFO_CHECK);
   assert.equal(pick(m, 1).error, ERR.WRONG_PHASE);
+  assert.equal(m.bondChoice.picked, 0);
   m.enterBandDraft();
   assert.equal(pick(m, 0).error, ERR.WRONG_PHASE);
   const coop = make(t, { mode: 'coop', modeId: 'mode_multi_abyss' }).start().m;
@@ -277,7 +296,9 @@ test('reroll resets the pick, draws fresh groups, rebuilds stock and rejects the
   const pool = m.pool;
   assert.deepEqual(m.requestSetupReroll('p_0', 0), { ok: true });
   assert.equal(m.setupRevision, 1);
-  assert.equal(m.bondChoice.picked, null);
+  // the new briefing opens like the first: its own group 1 activated
+  assert.equal(m.bondChoice.picked, 0);
+  assert.deepEqual(m.disabledBonds.filter(id => m.gd.bond(id).isCore).sort(), [...m.bondChoice.groups[1]].sort());
   assert.notDeepEqual(m.bondChoice.groups, before);
   assert.notEqual(m.pool, pool);
   assert.equal(h.ps('p_0').infoReady, false);
