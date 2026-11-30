@@ -1323,3 +1323,376 @@ button.ally-card:disabled .ally-card__bar { filter: grayscale(.5) brightness(.8)
 .proto__body[data-season="act3autochess"] .ladder__grid, .proto__body[data-season="act3autochess"] .pcard { background: linear-gradient(180deg, #2a1411, #160c0a); border-color: rgba(232, 223, 196, .26); }
 .proto-reg-art { position: absolute; inset: 0; display: grid; place-items: center; }
 .proto-reg-art img { width: 92%; height: 88%; object-fit: contain; filter: drop-shadow(0 .1rem .4rem rgba(0, 0, 0, .7)); -webkit-mask: radial-gradient(75% 70% at 50% 50%, #000 55%, transparent 100%); mask: radial-gradient(75% 70% at 50% 50%, #000 55%, transparent 100%); }
+
+/* ==========================================================================================================
+   规程's official screens (§37.397–§37.399; the owner's recordings of 2026-11-30, video 1 at 1920 × 1282 — 1 recorded px
+   is .01rem at that width): the bottom-right 个人模拟 | 联合模拟 switch and its four slabs (screens/lobby.js
+   RegulationEntries, ui/regulationLobby.js RegSimSwitch / RegSlab) and 请选择模拟难度 (RegulationProtocol, ui/
+   regulationLobby.js RegHolo / RegModeGlyph). Outside 设置「经典界面」 only. [ASSUMED] every size and colour: eyeballed
+   from the recording; the official layout data is not extracted
+   ========================================================================================================== */
+
+/* ---- the switch and the slabs (2:58–3:00): the switch above, right-aligned; 3.4 / 4.08rem slabs 1.34rem tall ---- */
+.hub-entries--reg { flex-direction: column; align-items: flex-end; justify-content: flex-end; gap: .2rem; animation: tr-rise 440ms var(--tr-ease, ease-out) 300ms backwards; }
+.reg-switch {
+  display: inline-flex;
+  align-items: stretch;
+  padding: .05rem;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #1b1c1c, #0c0d0d);
+  border: 2px solid #383a3a;
+  box-shadow: 0 .04rem .16rem rgba(0, 0, 0, .6), inset 0 1px 0 rgba(255, 255, 255, .06);
+}
+.reg-switch__opt {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .14rem;
+  min-width: 2.34rem;
+  min-height: max(.56rem, 32px);
+  padding: .02rem .3rem;
+  font: inherit;
+  font-size: calc(.27 * var(--t));
+  font-weight: 500;
+  letter-spacing: .04em;
+  line-height: 1.15;
+  color: #f1f2f2;
+  white-space: nowrap;
+  cursor: var(--sp-cursor-pointer, pointer);
+  background: none;
+  border: 0;
+  border-radius: 999px;
+  transition: background 160ms, color 160ms;
+}
+.reg-switch__opt.is-on { color: #1b1c1c; background: linear-gradient(180deg, #efefef, #c3c5c5); box-shadow: 0 .02rem .08rem rgba(0, 0, 0, .55), inset 0 -2px 0 rgba(0, 0, 0, .12); }
+.reg-switch__opt:not(.is-on):hover { background: rgba(255, 255, 255, .08); }
+.reg-switch__opt:focus-visible { outline: 2px solid #5df0c6; outline-offset: 2px; }
+.reg-switch__mark { flex: none; width: .46rem; height: .36rem; fill: currentColor; }
+.reg-slabs { display: flex; align-items: stretch; gap: .17rem; animation: tr-fade 220ms ease-out backwards; }
+.reg-slab {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  /* 3.4rem as recorded, wider when 文字大小 grows the name (its four characters stay on one line); the name stops at .6rem
+     (特大 in a small window would push the pair off the screen) */
+  --reg-name: min(calc(.46 * var(--t)), .6rem);
+  width: max(3.4rem, calc(1.24rem + 4.4 * var(--reg-name)));
+  min-height: 1.34rem;
+  padding: .12rem .24rem .14rem 1.2rem;
+  overflow: hidden;
+  font: inherit;
+  color: #f3f4f4;
+  text-align: right;
+  cursor: var(--sp-cursor-pointer, pointer);
+  background:
+    radial-gradient(1.1rem 1rem at .74rem 50%, rgba(46, 222, 178, .2), transparent 70%),
+    linear-gradient(160deg, #142320, #0a100f 70%);
+  border: 2px solid #5b605f;
+  box-shadow: 0 .05rem .2rem rgba(0, 0, 0, .6), inset 0 0 0 1px rgba(0, 0, 0, .6);
+  transition: transform var(--t-fast), filter var(--t-fast), border-color var(--t-fast);
+}
+.reg-slab:hover, .reg-slab:focus-visible { transform: translateY(-.03rem); filter: brightness(1.1); border-color: #8de9d2; }
+.reg-slab:focus-visible { outline: 2px solid #eef0ef; outline-offset: 2px; }
+.reg-slab:active { transform: translateY(1px); }
+/* a faint machine at the top right of the dark slabs (drawn) */
+.reg-slab__deco {
+  position: absolute;
+  right: .1rem;
+  top: .12rem;
+  width: 1.6rem;
+  height: .38rem;
+  opacity: .35;
+  background:
+    linear-gradient(#3b4241, #3b4241) 0 50% / .5rem .16rem no-repeat,
+    linear-gradient(#2c3231, #2c3231) .56rem 0 / .6rem .38rem no-repeat,
+    repeating-linear-gradient(90deg, #4a5251 0 2px, transparent 2px 6px) 1.2rem 20% / .4rem .26rem no-repeat;
+}
+/* (a name breaks between words, never inside a Chinese one: keep-all; a word longer than the slab still breaks) */
+.reg-slab__name { position: relative; font-size: min(calc(.46 * var(--t)), .6rem); font-weight: 900; letter-spacing: .02em; line-height: 1.05; word-break: keep-all; overflow-wrap: break-word; text-shadow: 0 .02rem .06rem rgba(0, 0, 0, .45); }
+/* an alphabetic script: the classic cards' .3 --t (「Quick / Simulation」 on two lines), the slab as tall as it needs and
+   wide enough for 「Simulation」 (~5.6em) beside its icon */
+.hub-entries--reg[data-script="alphabetic"] .reg-slab { --reg-name: min(calc(.3 * var(--t)), .4rem); width: max(3.4rem, calc(1.24rem + 6.6 * var(--reg-name))); }
+.hub-entries--reg[data-script="alphabetic"] .reg-slab__name { font-size: min(calc(.3 * var(--t)), .4rem); }
+.hub-entries--reg[data-script="alphabetic"] .reg-slab.is-primary { width: max(4.08rem, calc(1.92rem + 6.6 * var(--reg-name))); }
+.reg-slab__icon { position: absolute; left: .2rem; top: 50%; width: .9rem; height: .9rem; transform: translateY(-50%); overflow: visible; }
+.reg-slab__ring { fill: rgba(16, 60, 50, .6); stroke: #2fd9ad; stroke-width: 4; filter: drop-shadow(0 0 4px rgba(47, 217, 173, .6)); }
+.reg-slab__ink { fill: #36e3b6; }
+/* 独立模拟 / 搜寻队友: the bright teal slabs, a radar in dark ink, dark text */
+.reg-slab.is-primary {
+  width: max(4.08rem, calc(1.92rem + 4.4 * var(--reg-name)));
+  padding-left: 1.9rem;
+  color: #08201a;
+  background:
+    radial-gradient(circle, rgba(255, 255, 255, .16) .6px, transparent 1.2px) 0 0 / .06rem .06rem,
+    linear-gradient(180deg, #44f2ca, #20cfa6);
+  border-color: #b6fbe8;
+  box-shadow: 0 .05rem .22rem rgba(0, 0, 0, .55), 0 0 .14rem rgba(70, 240, 200, .35);
+}
+.reg-slab.is-primary .reg-slab__name { text-shadow: none; }
+.reg-slab.is-primary .reg-slab__deco { display: none; }
+.reg-slab.is-primary .reg-slab__icon { left: .06rem; width: 1.9rem; height: .94rem; }
+.reg-slab__line { fill: none; stroke: #0b2a23; stroke-width: 3; }
+.reg-slab__line--thick { stroke-width: 6; }
+.reg-slab.is-primary .reg-slab__ink { fill: #0b2a23; }
+.reg-slab__brand { position: absolute; left: 1.1rem; top: .05rem; font: 700 calc(.11 * var(--t)) / 1 var(--font-display); letter-spacing: .08em; color: rgba(8, 32, 26, .6); white-space: nowrap; }
+.reg-slab__doc { position: absolute; right: .14rem; top: .1rem; width: .44rem; height: .46rem; fill: #0b2a23; }
+.reg-slab__brk { fill: none; stroke: #0b2a23; stroke-width: 2; }
+
+/* ---- 请选择模拟难度 (3:01–3:16, 4:44–4:57): the hologram at the left, the list at the right, the bar at the bottom ---- */
+.proto__body.rp {
+  /* the scattered × marks of the chosen row's banner (drawn) */
+  --rp-x: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='170'><g stroke='%23fff' stroke-opacity='.5' stroke-width='2.4' fill='none'><path d='M12 12l12 12M24 12L12 24M70 4l12 12M82 4L70 16M132 22l12 12M144 22l-12 12M40 60l12 12M52 60L40 72M104 52l12 12M116 52l-12 12M146 92l12 12M158 92l-12 12M14 112l12 12M26 112l-12 12M78 104l12 12M90 104l-12 12M124 140l12 12M136 140l-12 12M50 150l12 12M62 150l-12 12'/></g></svg>");
+  --rp-row: 2rem;
+  --rp-list-w: min(7.9rem, 50vw);
+  --rp-tag-w: 1.56rem;
+  --rp-glyph: 1.26rem;
+  overflow: hidden;
+  background: #0a0b0b;
+}
+.proto__body.rp::after { display: none; }
+/* the dark survey screen behind it all: a cloudy left, the faint RHODES ISLAND, a few drawn read-out bars, fine vertical
+   scan lines over everything (the recording's whole screen is ruled) */
+.rp-bg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, .028) 0 1px, transparent 1px 3px),
+    linear-gradient(rgba(255, 255, 255, .05), rgba(255, 255, 255, .05)) 6% 25% / 22% .34rem no-repeat,
+    linear-gradient(rgba(255, 255, 255, .04), rgba(255, 255, 255, .04)) 33% 25% / 8% .34rem no-repeat,
+    linear-gradient(rgba(255, 255, 255, .04), rgba(255, 255, 255, .04)) 82% 25% / 10% .34rem no-repeat,
+    linear-gradient(90deg, transparent 4%, rgba(255, 255, 255, .07) 4% 96%, transparent 96%) 0 28% / 100% 1px no-repeat,
+    linear-gradient(90deg, transparent 6%, rgba(255, 255, 255, .06) 6% 94%, transparent 94%) 0 79% / 100% 1px no-repeat,
+    radial-gradient(40% 36% at 6% 18%, rgba(150, 150, 150, .16), transparent 70%),
+    radial-gradient(30% 30% at 100% 70%, rgba(130, 130, 130, .1), transparent 70%),
+    radial-gradient(120% 90% at 40% 50%, #141515, #070808);
+  animation: tr-fade 340ms ease-out 100ms backwards;
+}
+.rp-bg__mark { position: absolute; left: 44%; top: 15%; font: 900 calc(.6 * var(--t)) / .86 var(--font-display); letter-spacing: .02em; color: rgba(255, 255, 255, .045); text-align: left; transform: skewX(-6deg); }
+.rp-top { align-items: center; }
+.rp-title { display: flex; align-items: center; gap: .16rem; min-width: 0; animation: tr-right 400ms var(--tr-ease, ease-out) 200ms backwards; }
+.rp-title .modal__title { margin: 0; font-size: calc(.38 * var(--t)); font-weight: 500; letter-spacing: .05em; line-height: 1.2; color: #f4f4f4; text-shadow: 0 .02rem .08rem rgba(0, 0, 0, .6); }
+.rp-title__icon { flex: none; width: .8rem; height: .8rem; object-fit: contain; }
+.rp-main { position: relative; z-index: 1; flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) var(--rp-list-w); }
+.rp-stage { position: relative; min-width: 0; min-height: 0; }
+.rp-stage__pic { position: absolute; inset: -.3rem -1.1rem -.2rem .1rem; animation: rp-holo-in 560ms ease-out backwards; }
+@keyframes rp-holo-in { 0% { opacity: 0; filter: brightness(2.2) blur(2px); } 40% { opacity: .7; } 100% { opacity: 1; filter: none; } }
+/* the hologram: the official pieces glow in their colour, ruled by scan lines, flickering slowly */
+.rp-holo { position: absolute; inset: 0; color: var(--d-color); }
+.rp-holo__svg { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 .06rem var(--d-color)); filter: drop-shadow(0 0 .08rem color-mix(in srgb, var(--d-color) 55%, transparent)); animation: rp-flicker 6s steps(1) infinite; }
+.rp-holo::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(180deg, rgba(0, 0, 0, .22) 0 1px, transparent 1px 3px); -webkit-mask: radial-gradient(60% 60% at 50% 55%, #000 55%, transparent 100%); mask: radial-gradient(60% 60% at 50% 55%, #000 55%, transparent 100%); }
+@keyframes rp-flicker { 0%, 63%, 66%, 100% { opacity: 1; } 64% { opacity: .82; } 65% { opacity: .95; } }
+.rp-holo__grid line { stroke: currentColor; stroke-opacity: .16; stroke-width: 1; }
+.rp-holo__glow { opacity: .75; }
+.rp-holo__cable { fill: none; stroke: currentColor; stroke-width: 11; stroke-opacity: .72; stroke-linecap: round; }
+.rp-holo__pulse { fill: none; stroke: #fff2dc; stroke-width: 7; stroke-linecap: round; stroke-dasharray: 80 1200; stroke-dashoffset: 80; animation: ps-pulse 2.6s cubic-bezier(.5, 0, .7, 1) 400ms infinite; }
+.rp-holo__pawn, .rp-holo__thorn { animation: ps-fig 360ms var(--ease-out) backwards; animation-delay: 220ms; }
+.rp-holo__thorn { animation-delay: calc(300ms + var(--i, 0) * 60ms); }
+.rp-holo--drawn .ps { animation-duration: 420ms; }
+/* the list: centred on its chosen row (RegListFocus); the spacers let the first and last rows reach the middle */
+.rp-side { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.rp-list {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  -webkit-mask: linear-gradient(180deg, transparent, #000 .5rem, #000 calc(100% - .5rem), transparent);
+  mask: linear-gradient(180deg, transparent, #000 .5rem, #000 calc(100% - .5rem), transparent);
+}
+.rp-list::-webkit-scrollbar { display: none; }
+.rp-list::before, .rp-list::after { content: ''; flex: none; height: calc(50% - var(--rp-row) / 2); }
+.rp-wait { position: absolute; left: var(--rp-tag-w); right: .3rem; top: .1rem; z-index: 3; padding: .06rem .12rem; background: rgba(0, 0, 0, .7); }
+.rp-row {
+  position: relative;
+  flex: none;
+  display: grid;
+  grid-template-columns: var(--rp-tag-w) var(--rp-glyph) .3rem minmax(0, 1fr);
+  align-items: center;
+  column-gap: .14rem;
+  height: var(--rp-row);
+  padding: 0 .36rem 0 0;
+  font: inherit;
+  text-align: left;
+  color: var(--d-color);
+  background: none;
+  border: 0;
+  cursor: var(--sp-cursor-pointer, pointer);
+  animation: tr-right 380ms var(--tr-ease, ease-out) 200ms backwards;
+}
+.rp-row:disabled { cursor: var(--sp-cursor-default, default); }
+.rp-row:focus-visible { outline: none; }
+.rp-row:focus-visible .rp-row__text { outline: 2px solid #eef0ef; outline-offset: .04rem; }
+/* the rows above the chosen one — the harder ones — grey, as the recording draws them (their edge strip keeps its colour) */
+.rp-row.is-above { color: #6c6e6e; }
+.rp-row.is-above .rp-glyph { opacity: .75; }
+/* each row's strip at the screen's right edge */
+.rp-row::after { content: ''; position: absolute; right: 0; top: .1rem; bottom: .1rem; width: .06rem; background: var(--d-color); opacity: .85; }
+/* the chosen row: a wide banner in its colour from its glyph to the edge, scattered × marks at the right */
+.rp-row.is-on::before {
+  content: '';
+  position: absolute;
+  left: calc(var(--rp-tag-w) - .14rem);
+  right: 0;
+  top: .02rem;
+  bottom: .02rem;
+  background: var(--rp-x) right .06rem center / auto 92% no-repeat, linear-gradient(90deg, transparent, var(--d-color));
+  background: var(--rp-x) right .06rem center / auto 92% no-repeat,
+    linear-gradient(90deg, transparent, color-mix(in srgb, var(--d-color) 42%, transparent) 26%, color-mix(in srgb, var(--d-color) 82%, transparent) 100%);
+  animation: rp-banner 300ms var(--ease-out) backwards;
+}
+@keyframes rp-banner { from { opacity: 0; transform: translateX(.3rem); } }
+.rp-row__tag {
+  grid-column: 1;
+  justify-self: end;
+  position: relative;
+  z-index: 1;
+  padding: .04rem .24rem .04rem .14rem;
+  /* (decorative, beside the chosen row: it stops at .26rem so a long language stays inside its column) */
+  font-size: min(calc(.24 * var(--t)), .26rem);
+  font-weight: 500;
+  line-height: 1.2;
+  color: #2a2b2b;
+  white-space: nowrap;
+  background: linear-gradient(90deg, #9fa1a1, #d3d4d4 40%);
+  clip-path: polygon(0 0, calc(100% - .14rem) 0, 100% 50%, calc(100% - .14rem) 100%, 0 100%);
+}
+.rp-row__icon { grid-column: 2; position: relative; z-index: 1; display: grid; place-items: center; width: var(--rp-glyph); height: var(--rp-glyph); }
+.rp-glyph { display: block; width: 100%; height: 100%; fill: currentColor; overflow: visible; }
+.rp-glyph__cut { stroke: rgba(4, 4, 4, .82); stroke-width: 5; stroke-linejoin: round; paint-order: stroke; }
+.rp-glyph__ink { fill: #0b0b0b; }
+/* the chosen row's glyph in its tilted orbit ring */
+.rp-row.is-on .rp-row__icon::before { content: ''; position: absolute; inset: -.08rem -.2rem; border: 2px solid rgba(214, 216, 216, .62); border-radius: 50%; transform: rotate(-28deg) scaleY(.74); }
+.rp-cross { grid-column: 3; position: relative; z-index: 1; width: .22rem; height: .5rem; color: inherit; opacity: .9; }
+.rp-row__text { grid-column: 4; position: relative; z-index: 1; min-width: 0; display: flex; flex-direction: column; gap: .02rem; }
+.rp-row__name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: min(calc(.6 * var(--t)), .78rem);
+  font-weight: 900;
+  line-height: 1.04;
+  letter-spacing: .01em;
+  overflow-wrap: anywhere;
+  text-shadow: 0 .02rem .08rem rgba(0, 0, 0, .7);
+}
+.rp-row__code { font: 600 calc(.13 * var(--t)) / 1 var(--font-num, monospace); letter-spacing: .14em; opacity: .7; }
+.rp-row:not(.is-on):not(:disabled):hover .rp-row__name { filter: brightness(1.2); }
+.rp-list .rp-row:nth-child(2) { animation-delay: 240ms; }
+.rp-list .rp-row:nth-child(3) { animation-delay: 280ms; }
+.rp-list .rp-row:nth-child(n+4) { animation-delay: 320ms; }
+/* the bottom bar: the chosen mode, this remake's facts of it, the start plate */
+.rp-bar {
+  position: relative;
+  z-index: 2;
+  flex: none;
+  display: grid;
+  /* the facts keep a column of their own when the text is large for the window (特大 at 800 px) */
+  grid-template-columns: auto minmax(min(5rem, 34vw), 1fr) auto;
+  align-items: center;
+  column-gap: .34rem;
+  min-height: 1.78rem;
+  padding: .08rem 0 .12rem .3rem;
+  background: linear-gradient(180deg, rgba(0, 0, 0, .78), #000 26%);
+  animation: tr-rise 400ms var(--tr-ease, ease-out) 360ms backwards;
+}
+.rp-bar__mode { display: flex; flex-direction: column; align-items: center; gap: .02rem; min-width: 1.6rem; color: var(--d-color); }
+.rp-bar__icon { display: block; width: 1.24rem; height: 1.24rem; }
+.rp-bar__name { max-width: 2.8rem; font-size: min(calc(.28 * var(--t)), .36rem); font-weight: 900; letter-spacing: .02em; line-height: 1.15; text-align: center; word-break: keep-all; overflow-wrap: break-word; }
+.rp-bar__info { min-width: 0; max-width: 7.2rem; display: flex; flex-direction: column; gap: .05rem; }
+.rp-bar__facts { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .06rem .44rem; padding-bottom: .07rem; border-bottom: 1px solid rgba(255, 255, 255, .32); }
+.rp-fact { display: inline-flex; align-items: baseline; gap: .08rem; color: #f3f3f3; }
+.rp-fact__num { font-size: calc(.44 * var(--t)); font-weight: 500; line-height: 1; }
+.rp-fact__k { font-size: calc(.21 * var(--t)); color: #dcdcdc; }
+.rp-fact__k em { margin-left: .08rem; font-style: normal; color: var(--d-color); }
+.rp-fact--stage { align-items: center; }
+.rp-fact--stage .icon { width: .3rem; height: .3rem; color: #9b9d9d; }
+.rp-bar__desc { margin: 0; font-size: calc(.25 * var(--t)); line-height: 1.3; color: #ef7a2e; }
+.rp-bar__off { margin: 0; font-size: calc(.16 * var(--t)); line-height: 1.35; color: #9a9f9d; }
+.rp-bar__go { display: flex; align-items: center; justify-content: flex-end; gap: .14rem .2rem; flex-wrap: wrap; align-self: stretch; }
+.rp-bar__note { min-height: 0; max-width: 3.4rem; color: #c2c4c4; font-size: calc(.18 * var(--t)); }
+.rp-bar__note:empty { display: none; }
+.rp-bar__opt { flex-wrap: nowrap; font-size: calc(.16 * var(--t)); }
+.rp-bar__ro { min-height: 0; padding-right: .4rem; }
+/* the start plate: teal with the official machine (`confirm_btn_bg`, right-aligned) at its right end */
+.proto__body.rp .proto-start.rp-start {
+  flex: none;
+  gap: .2rem;
+  width: auto;
+  min-width: 4.06rem;
+  max-width: min(48vw, 7.4rem);
+  min-height: max(1.18rem, 32px, calc(44px * var(--sp-ui, 1)));
+  padding: .04rem .62rem .04rem .3rem;
+  color: #0c2a23;
+  /* the official plate runs past the screen's edge, its machine mostly beyond it: the art is pushed 1.5rem past the right */
+  background: var(--rp-go-art, none) right -1.5rem center / auto 100% no-repeat, linear-gradient(180deg, #34e6bd, #1fc79e);
+  border: 0;
+  border-top: 2px solid rgba(220, 255, 245, .7);
+  border-left: 2px solid rgba(220, 255, 245, .5);
+  box-shadow: 0 .04rem .18rem rgba(0, 0, 0, .6);
+}
+.rp-start__check { flex: none; display: grid; place-items: center; width: .54rem; height: .6rem; }
+.rp-start__check svg { width: 100%; height: 100%; }
+.rp-start__label { min-width: 0; font-size: min(calc(.5 * var(--t)), .56rem); font-weight: 900; letter-spacing: .03em; line-height: 1.22; white-space: normal; word-break: keep-all; overflow-wrap: break-word; text-wrap: balance; }
+/* an alphabetic script: smaller names (「Protocol Level 20」, 「Start Simulation」 are four to five times a Chinese one) */
+.rp[data-script="alphabetic"] .rp-row__name { font-size: min(calc(.42 * var(--t)), .56rem); }
+.rp[data-script="alphabetic"] .rp-start__label { font-size: min(calc(.36 * var(--t)), .46rem); }
+.rp[data-script="alphabetic"] .rp-title .modal__title { font-size: min(calc(.34 * var(--t)), .44rem); }
+.rp[data-script="alphabetic"] .rp-bar__name { font-size: min(calc(.24 * var(--t)), .3rem); }
+@media (prefers-reduced-motion: reduce) {
+  .hub-entries--reg, .reg-slabs, .rp-bg, .rp-title, .rp-stage__pic, .rp-holo__svg, .rp-holo__pawn, .rp-holo__thorn, .rp-row, .rp-row.is-on::before, .rp-bar { animation: none; }
+  .rp-holo__pulse { display: none; }
+}
+/* narrow windows: the hologram above, the list below it */
+@media (max-aspect-ratio: 1/1) {
+  .proto__body.rp { --rp-list-w: 100%; }
+  .rp-main { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, .8fr) minmax(0, 1.2fr); }
+  .rp-stage__pic { inset: 0; }
+  .rp-bar { grid-template-columns: auto minmax(0, 1fr); row-gap: .08rem; }
+  .rp-bar__go { grid-column: 1 / -1; padding-right: .2rem; }
+}
+/* short screens (≤ 520 px tall, a phone in landscape; 1rem is ~40 px): rows 1.5rem, the bar one line of facts, the
+   description on one line, every text capped so it stays whole at 大 / 特大 (each cap grows a pixel a step above 中) */
+@media (max-height: 520px) {
+  .hub-entries--reg { gap: 6px; }
+  .reg-switch__opt { min-width: 0; padding: 0 12px; font-size: min(calc(.28 * var(--t)), calc(14px + var(--t-step))); }
+  .reg-switch__mark { width: 16px; height: 13px; }
+  .reg-slab { width: auto; min-width: 3rem; min-height: max(1.12rem, 32px, calc(44px * var(--sp-ui, 1))); padding: 4px 12px 6px 46px; }
+  .reg-slab.is-primary { width: auto; min-width: 3.5rem; padding-left: 70px; }
+  .reg-slab__name { font-size: min(calc(.42 * var(--t)), calc(20px + var(--t-step))); }
+  .reg-slab__icon { left: 6px; width: 34px; height: 34px; }
+  .reg-slab.is-primary .reg-slab__icon { left: 2px; width: 70px; height: 34px; }
+  .reg-slab__brand, .reg-slab__deco { display: none; }
+  .reg-slab__doc { right: 6px; top: 4px; width: 14px; height: 15px; }
+  .proto__body.rp { --rp-row: max(1.5rem, 32px, calc(54px * var(--sp-ui, 1))); --rp-tag-w: max(1.4rem, 32px, calc(64px * var(--sp-ui, 1)));
+    --rp-glyph: max(.96rem, 32px, calc(36px * var(--sp-ui, 1))); --rp-list-w: min(calc(7.6rem / var(--sp-ui, 1)), 54vw); }
+  .rp-title .modal__title { font-size: min(calc(.4 * var(--t)), calc(18px + var(--t-step))); white-space: nowrap; }
+  .rp-title__icon { width: 30px; height: 30px; }
+  .rp-row__tag { padding: 2px 10px 2px 6px; font-size: min(calc(.26 * var(--t)), calc(11px + var(--t-step))); }
+  /* (a long name takes two lines here: the code under it gives way so both fit the row) */
+  .rp-row__name { font-size: min(calc(.56 * var(--t)), calc(20px + var(--t-step))); }
+  .rp-row__code { display: none; }
+  .rp-cross { width: 8px; height: 18px; }
+  .rp-bar { min-height: 0; column-gap: 12px; padding: 4px 0 6px 12px; }
+  .rp-bar__mode { min-width: 0; }
+  .rp-bar__icon { width: 34px; height: 34px; }
+  .rp-bar__name { font-size: min(calc(.3 * var(--t)), calc(12px + var(--t-step))); }
+  .rp-bar__facts { padding-bottom: 2px; column-gap: 14px; }
+  .rp-fact__num { font-size: min(calc(.5 * var(--t)), calc(20px + var(--t-step))); }
+  .rp-fact__k { font-size: min(calc(.28 * var(--t)), calc(12px + var(--t-step))); }
+  .rp-fact--stage .icon { width: 14px; height: 14px; }
+  .rp-bar__desc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: min(calc(.3 * var(--t)), calc(12px + var(--t-step))); }
+  .rp-bar__off { display: none; }
+  .rp-bar__note { font-size: min(calc(.26 * var(--t)), calc(11px + var(--t-step))); }
+  .rp-bar__opt { font-size: min(calc(.28 * var(--t)), 12px); }
+  .proto__body.rp .proto-start.rp-start { width: auto; min-width: 3rem; max-width: 42vw; min-height: 44px; padding: 3px 34px 3px 10px; gap: 8px; }
+  .rp-start__check { width: 20px; height: 22px; }
+  .rp-start__label { font-size: min(calc(.5 * var(--t)), calc(20px + var(--t-step))); }
+}
