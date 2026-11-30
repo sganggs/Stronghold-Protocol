@@ -105,10 +105,10 @@ const THORNS = {
 };
 
 /** One sprite at its place, at HS times its pixel size; nothing when the local client lacks it. */
-function Piece({ name, x, y, cls = '' }) {
+function Piece({ name, x, y, cls = '', style = undefined }) {
   const e = localEntry(name);
   if (!e) return null;
-  return html`<image class=${cls} href=${e.path} x=${x} y=${y} width=${(e.w || 0) * HS} height=${(e.h || 0) * HS} preserveAspectRatio="none" />`;
+  return html`<image class=${cls} style=${style} href=${e.path} x=${x} y=${y} width=${e.w * HS} height=${e.h * HS} preserveAspectRatio="none" />`;
 }
 /** A sprite of the local client with its pixel size (data/local-assets.json); null without either. */
 function localEntry(name) {
