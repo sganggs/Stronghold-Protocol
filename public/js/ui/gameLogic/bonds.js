@@ -358,7 +358,8 @@ export function memberHeadCount(rows, countsHand = false) {
 }
 
 /**
- * Banned-member count per bond (briefing / info drawer red badge).
+ * Banned-member count per bond (briefing tooltip / info drawer badge). matchInfoModel passes the greyed bonds only: a lit
+ * bond shows nobody banned, though 规程's core-priority ban can take members of a lit add-on (§37.396).
  * @param {any[]} bonds bonds.json records
  * @param {string[]} bannedChess
  * @returns {Map<string, number>}

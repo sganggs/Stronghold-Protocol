@@ -166,7 +166,7 @@ describe('GitHub #8 and #484: 本局信息 in the strategy draft (real server, h
       emptyFactions: scope.querySelector('.brief-factions .t-dim')?.textContent || '',
       bonds: [...scope.querySelectorAll('.brief-bond')].map((el) => ({
         id: el.dataset.bond, name: el.querySelector('.bond__name')?.textContent || '',
-        off: el.classList.contains('is-off'), incomplete: el.classList.contains('is-incomplete'), partial: el.classList.contains('is-partial'),
+        off: el.classList.contains('is-off'), incomplete: el.classList.contains('is-incomplete'),
         x: !!el.querySelector('.bond.is-disabled .bond__ban'), tag: !!el.querySelector('.bond__tag'),
       })),
       rows: [...scope.querySelectorAll('.brief-bonds .brief-h > span:first-child')].map((el) => el.textContent),

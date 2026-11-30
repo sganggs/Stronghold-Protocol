@@ -366,7 +366,6 @@
 .ibond--disc.is-off { text-decoration: none; background: none; color: var(--text-dim); }
 .ibond--disc.is-off .bglyph { background: #3a403e; box-shadow: none; }
 .ibond--disc.is-off .bglyph img { filter: grayscale(1) brightness(.55); opacity: .7; }
-.ibond--disc.is-partial .bglyph { box-shadow: 0 0 0 2px rgba(255, 84, 84, .55); }
 .ibond--disc .ibond__ban { position: absolute; top: 0; right: 0; }
 .ibanned { display: flex; flex-wrap: wrap; gap: .06rem; }
 .ibanned__one { padding: 0; background: none; border: 0; }

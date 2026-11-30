@@ -25,6 +25,9 @@ const { MatchEnemies } = await import('../../public/js/ui/matchEnemies.js');
 const { StagePreview, StageMap, stagePreviewChoice, stagePreviewCells, stagePreviewKeys, STAGE_PREVIEW_CROP, STAGE_PREVIEW_ZOOM } = await import('../../public/js/ui/stagePreview.js');
 const { Img, RichText } = await import('../../public/js/ui/gameComponents.js');
 const { Tooltip } = await import('../../public/js/ui/components.js');
+const { getVersionData } = await import('../../server/data.js');
+const { GameData } = await import('../../server/match/gamedata.js');
+const { bannedChessForBonds } = await import('../../server/match/pool.js');
 
 function* walk(v) {
   if (Array.isArray(v)) { for (const x of v) yield* walk(x); return; }
@@ -173,6 +176,43 @@ test('BannedByBond: a lit bond lists nobody; an operator banned through a greyed
   // nothing greyed: no groups at all, every banned operator in the rest
   const none = BannedByBond({ model: { ...bondModel(), stateOf: () => null }, onBond() {} });
   assert.equal([...walk(none)].filter((v) => hasClass(v, 'reg-banned__group')).length, 0);
+});
+
+test('the recorded co-op 终极 draw: 初雪 is banned and shown under grey 谢拉格 only; no lit bond shows a banned member (§37.396)', () => {
+  // recording BV1hmWL6fEmQ 1:20 (the same draw as test/match/bond-groups.test.js): five cores and five add-ons grey. The
+  // core-priority ban (§37.211) takes 初雪 (谢拉格 + 协防干员), 灵知 (谢拉格 + 迅捷) … with their add-ons lit; the official briefing
+  // lists them under 谢拉格 and marks no lit bond. The owner, 2026-11-30, saw ours mark lit add-ons in co-op (red ring,
+  // 「N 名干员无法出现」 and the list).
+  const data = getVersionData('act3autochess@V3_1');
+  const gd = new GameData(data, 'mode_multi_abyss');
+  const drawn = ['victoriaShip', 'kjeragShip', 'siracusaShip', 'ursusShip', 'iberiaShip', 'preciShip', 'skillfulShip', 'visiShip', 'indomShip', 'arcaneShip'];
+  const bannedChess = bannedChessForBonds(gd, drawn, []);
+  const pub = { modeId: 'mode_multi_abyss', bondDraw: 'regulation', drawnDisabledBonds: drawn, disabledBonds: drawn, bannedChess };
+  const model = matchInfoModel(pub, { bonds: Object.values(data.bonds), chess: (id) => data.chess[id] || null });
+  const litAddOn = (id) => data.chess[id].bonds.filter((b) => !data.bonds[b].isCore && !drawn.includes(b));
+  assert.ok(bannedChess.includes('chess_char_3_09_a'), '初雪 is banned');
+  assert.deepEqual(litAddOn('chess_char_3_09_a'), ['emptyShip'], 'with 协防干员 lit');
+  const throughCore = bannedChess.filter((id) => litAddOn(id).length);
+  assert.ok(throughCore.length >= 5, 'members of lit add-ons are banned through their grey cores');
+  // the counts: greyed bonds only
+  assert.ok([...model.perBond.keys()].every((id) => drawn.includes(id)));
+  assert.ok(model.perBond.get('kjeragShip') >= 9);
+  // the rows: every lit disc is the plain name with no list beside it
+  for (const [row, list] of [['核心盟约', model.core], ['附加盟约', model.addon]]) {
+    const view = MatchBondRow({ title: row, micro: '', bonds: list, model });
+    for (const b of list.filter((x) => !drawn.includes(x.bondId))) {
+      const tip = [...walk(view)].find((v) => v.type === Tooltip && v.key === b.bondId);
+      assert.deepEqual([tip.props.text, tip.props.aside], [b.name, null], `${b.name}: lit, nothing banned shown`);
+    }
+    assert.equal([...walk(view)].some((v) => hasClass(v, 'is-partial')), false);
+  }
+  // the 本局禁用干员 list: 初雪 under 谢拉格, 协防干员 has no group
+  const view = BannedByBond({ model, onBond() {} });
+  const groups = [...walk(view)].filter((v) => hasClass(v, 'reg-banned__group'));
+  assert.ok(groups.every((g) => drawn.includes(g.props['data-bond'])));
+  const kjerag = groups.find((g) => g.props['data-bond'] === 'kjeragShip');
+  assert.ok([...walk(kjerag)].some((v) => v.type === BannedThumb && v.props.id === 'chess_char_3_09_a'));
+  assert.equal([...walk(view)].some((v) => v.props?.['data-testid'] === 'banned-rest'), false, 'every banned operator sits under a grey bond');
 });
 
 test('a banned operator is the official grey portrait with the 禁用 corner; a drawn bond keeps its 阵容不完整 corner (round 83)', () => {

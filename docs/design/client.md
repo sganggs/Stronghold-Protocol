@@ -489,6 +489,12 @@ not measurements of the official client.
 
 A bond the mode never activates (标准: official `inactiveBondIdList`) reads 本局禁用 on shop / reward cards (struck through), detail chips and the popup — no 在场 count, no 当前效果 (§21.7); a strategy built around one carries a 本局禁用 tag and note in the strategy draft and stays selectable (bands.json `bondIds`, §21.26).
 
+Banned operators are shown under greyed bonds only (drawn or never activated). 规程 bans through the cores alone (§37.211: every core
+grey, whatever the add-ons), so in a co-op match nearly every lit add-on has banned members; the official briefing still marks no lit
+bond (recording BV1hmWL6fEmQ). `matchInfoModel` counts banned members for greyed bonds only (`perBond`): a lit disc in the briefing's
+rows is its plain name with no list beside it and no ring, the 本局禁用干员 groups are greyed bonds, and the in-game 本局信息 tab lists the
+greyed bonds with their counts. The flat banned list and the bond card (no banned members) are unchanged (§37.396).
+
 The strategy draft enables skip only on the viewer's turn, with quota left and another unpicked player to pass to.
 The order list retains finished players for display; they do not keep the last player's skip button enabled.
 

@@ -1,6 +1,6 @@
 // 本局信息 dialog under the top bar (opened by the left 🔍, official btn_check_player / autochess_hud_player_info_dialog,
 // research 09 §2.1) with two tabs:
-//   本局信息 — own strategy, stage, disabled bonds with banned-member counts and the banned operator list (default) —
+//   本局信息 — own strategy, stage, greyed bonds with banned-member counts and the banned operator list (default) —
 //              the same bonds, states and banned operators (by tier) as the briefing and the strategy draft's 本局信息
 //              dialog: ui/matchInfo.js matchInfoModel, drawn here as compact chips and avatars;
 //   敌方情报 — the secondary enemy list: m.private.nextEnemies (icons, names, counts, tags, 特训 faction tags) + this
@@ -73,8 +73,10 @@ function InfoTab({ pub, priv, onChess, onBond, bandId = null, bandOwner = null, 
   const band = (bandId || priv?.bandId) ? data.lookup('bands', bandId || priv.bandId) : null;
   const bandEffect = band && effects?.find(e => e.iconKind === 'band' && e.id === (band.effectId || band.bandId));
   const stage = pub?.stageId ? data.lookup('stages', pub.stageId) : null;
-  const withBans = bonds.filter((b) => disabled.has(b.bondId) || (perBond.get(b.bondId) || 0) > 0)
-    .sort((a, b) => (disabled.has(b.bondId) - disabled.has(a.bondId)) || ((perBond.get(b.bondId) || 0) - (perBond.get(a.bondId) || 0)));
+  // only greyed bonds, most banned members first: a lit bond is never listed (perBond holds greyed bonds only; until
+  // §37.396 a lit 规程 add-on whose members were banned through their cores came in with a red ring and a count)
+  const withBans = bonds.filter((b) => disabled.has(b.bondId))
+    .sort((a, b) => (perBond.get(b.bondId) || 0) - (perBond.get(a.bondId) || 0));
   return html`<div class="edrawer__body">
     ${band ? html`<div class="iband">
       <${BandIcon} bandId=${band.bandId} size="md" />
@@ -85,11 +87,10 @@ function InfoTab({ pub, priv, onChess, onBond, bandId = null, bandOwner = null, 
     <h4 class="ihead"><span class="sw-sec__name"><i>[</i> ${t('本局禁用干员情况')} <i>]</i></span> <small class="num">${banned.length}</small></h4>
     <div class=${cx('ibonds', model.regulation && 'ibonds--disc')}>
       ${withBans.length ? withBans.map((b) => {
-        const off = disabled.has(b.bondId);
         const bans = perBond.get(b.bondId) || 0;
-        // [ASSUMED] 规程 draws these bonds as the briefing's discs (lit first, grey when the core
-        // is absent). The chip hooks stay: .ibond, the unclassed name, .ibond__ban, data-bond.
-        return html`<button key=${b.bondId} type="button" class=${cx('ibond', model.regulation && 'ibond--disc', off && 'is-off', !off && bans > 0 && 'is-partial')} data-bond=${b.bondId} onClick=${() => onBond(b.bondId)} title=${briefingBondTip(b.name, stateOf(b.bondId), bans, model.regulation && b.isCore)}>
+        // [ASSUMED] 规程 draws these bonds as the briefing's grey discs. The chip hooks stay: .ibond, the unclassed name,
+        // .ibond__ban, data-bond.
+        return html`<button key=${b.bondId} type="button" class=${cx('ibond', model.regulation && 'ibond--disc', 'is-off')} data-bond=${b.bondId} onClick=${() => onBond(b.bondId)} title=${briefingBondTip(b.name, stateOf(b.bondId), bans, model.regulation && b.isCore)}>
           <${BondGlyph} bondId=${b.bondId} /><span>${b.name}</span>
           ${bans ? html`<span class="ibond__ban num" title=${t('该盟约中被禁用的干员数')}><${Icon} name="user" />${bans}</span>` : null}
         </button>`;
