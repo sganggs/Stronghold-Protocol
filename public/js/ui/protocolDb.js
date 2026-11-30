@@ -29,7 +29,7 @@ export const WIKI_HIGHLIGHT = 'autochess.dgreen';
 const h = (text) => Object.freeze({ h: text });
 const p = (text) => Object.freeze({ p: text });
 const li = (text) => Object.freeze({ li: text });
-const note = (text) => Object.freeze({ note: text });
+const note = (text) => Object.freeze({ remark: text });
 const pic = (key) => Object.freeze({ pic: key });
 
 /**

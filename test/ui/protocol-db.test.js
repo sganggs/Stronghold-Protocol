@@ -51,7 +51,7 @@ test('卫戍百科: four tabs in the official order, each opening on a heading; 
     for (const b of tab.blocks) {
       assert.equal(Object.keys(b).length, 1, `${tab.id}: one kind per block`);
       if (b.pic) assert.ok(pages.has(b.pic), `${b.pic} is a 玩法说明 page`);
-      const text = b.h || b.p || b.li || b.note || '';
+      const text = b.h || b.p || b.li || b.remark || '';
       // the official highlights only, balanced (the game's own style id)
       assert.equal(text.split(H).length - 1, text.split('</>').length - 1, `balanced highlights: ${text.slice(0, 20)}`);
       assert.doesNotMatch(text.replaceAll(H, ''), /<@/, 'no other style');
@@ -63,7 +63,7 @@ test('卫戍百科: four tabs in the official order, each opening on a heading; 
   assert.deepEqual(C.wikiSections(C.wikiTab('protocol')).map((x) => x.name), ['协议更新方式', '模拟类型', '调度手册', '干员', '关键目标']);
   assert.equal(C.wikiTab('nope').id, 'basics', 'an unknown remembered tab falls back to the first');
   // word for word, the official quirks included
-  const all = C.WIKI_TABS.flatMap((x) => x.blocks.map((b) => b.p || b.li || b.note || ''));
+  const all = C.WIKI_TABS.flatMap((x) => x.blocks.map((b) => b.p || b.li || b.remark || ''));
   assert.ok(all.includes('卫戍协议已运行 该协议旨在模拟团队作战，调配资金与干员，抵御多波次进攻直至击败敌方领袖。'));
   assert.ok(all.some((x) => x.startsWith('未能成功击败的的敌人')), 'the doubled 的的 as officially');
   assert.ok(all.some((x) => x.endsWith('自选编队中的干员只会归属于其阵营对应的核心盟约')), 'that sentence has no full stop officially');

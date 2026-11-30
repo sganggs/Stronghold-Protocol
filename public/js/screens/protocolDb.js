@@ -118,8 +118,8 @@ export function WikiArticle({ tab, urlsOf = (key) => artUrls('guide', key) }) {
       const urls = urlsOf(b.pic);
       const title = GUIDE_TITLES.get(b.pic);
       if (Array.isArray(urls) && urls.length) out.push(html`<${GuidePic} key=${`p${i}:${b.pic}`} urls=${urls} alt=${title ? t(title) : t('玩法说明')} />`);
-    } else if (b.note) {
-      out.push(html`<p key=${`n${i}`} class="pdb-p pdb-p--note"><${RichTextLine} text=${t(b.note)} /></p>`);
+    } else if (b.remark) {
+      out.push(html`<p key=${`n${i}`} class="pdb-p pdb-p--note"><${RichTextLine} text=${t(b.remark)} /></p>`);
     } else if (b.p) {
       out.push(html`<p key=${`t${i}`} class="pdb-p"><${RichTextLine} text=${t(b.p)} /></p>`);
     }

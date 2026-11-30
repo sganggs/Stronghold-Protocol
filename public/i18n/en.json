@@ -2750,5 +2750,20 @@
   "策略效果调整": "Strategy Effect Changes",
   "敌人调整": "Enemy Changes",
   "新增领袖": "New Leaders",
-  "新增战术特训敌人": "New Tactical Training Enemies"
+  "新增战术特训敌人": "New Tactical Training Enemies",
+  "搜寻队友": "Find Teammates",
+  "开始搜寻": "Start Search",
+  "*将以 AI 队友补满空位": "*Empty seats are filled with AI teammates",
+  "5阶、6阶末尾是自选编队：持有的 6★ 干员或原型干员，只进入你自己的商店。规程里每名已选干员各一张卡（点开后有「自选调整」），还有空名额时另有一张「＋」卡。": "The Custom Squad closes tiers 5 and 6: 6★ Operators you own or prototype Operators, only in your own shop. In Regulation each chosen Operator has its own card (its panel offers Custom Adjust), plus one + card while slots are open.",
+  "选择自选编队": "Choose Custom Squad",
+  "可额外编入自选干员。每次模拟开始时，可从中选择每等阶各{n}名，至多{total}名干员进入模拟。": "Add custom Operators to your squad. At the start of each simulation, pick {n} from each tier — at most {total} Operators — to enter it.",
+  "可额外编入自选干员：持有的 6★ 干员或原型干员，只出现在你自己的商店里。": "Add custom Operators: owned 6★ Operators or prototypes, sold only in your own shop.",
+  "{name}：移出编队": "{name}: remove from the squad",
+  "{name}：选入编队": "{name}: add to the squad",
+  "{tier}阶已选满 {n} 名干员，请先取消一名": "Tier {tier} already has {n} Operators: deselect one first",
+  "勾选干员后可调整技能与模组": "Select the Operator to change its skill and module",
+  "可选择{n}名干员加入作战编队": "Choose up to {n} Operators for your squad",
+  "清空选择": "Clear Selection",
+  "轻触右侧干员以查看详情": "Tap an Operator on the right to view details",
+  "自选调整": "Custom Adjust"
 }

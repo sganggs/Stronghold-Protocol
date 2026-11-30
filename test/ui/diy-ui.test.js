@@ -450,3 +450,210 @@ describe('match UI of a 自选 piece', () => {
     assert.ok(textOf(plug).includes('插件 ×1'));
   });
 });
+
+// ---- the official way (§37.405) -------------------------------------------------------------------------------------------
+//
+// In 规程 outside 设置「经典界面」 the tab is the official 选择自选编队 (a row per tier, its six slots) and a tier opens the
+// official picker (the tier's operators as cards with ✕ select boxes, the white panel, 清空选择 / 确认). Drawn on the real
+// 规程·序列Ⅰ data (six slots a tier); the picks keep the classic shape and go through the same setter.
+
+const { DiyOverviewView, DiyDeckPickerView, DiyCard, cardKit, diyOfficial } = await import('../../public/js/screens/diyDeck.js');
+const V31 = 'data/versions/act3autochess-v3_1';
+const readV31 = (name) => JSON.parse(readFileSync(path.join(ROOT, V31, `${name}.json`), 'utf8'));
+const V31_FILES = { chess: readV31('chess'), backups: readV31('backups'), config: readV31('config'), bonds: readV31('bonds') };
+const RD = { chess: V31_FILES.chess, backups: V31_FILES.backups };
+/** Run `fn` with the 规程·序列Ⅰ files in the data store, then the default files again. */
+function withRegulation(fn) {
+  data.setContent({ id: 'diy-official-test-v3_1', values: V31_FILES });
+  try { return fn(); } finally { data.setContent(null); }
+}
+const R5 = (n) => `chess_char_5_diy${n}_a`;
+const R6 = (n) => `chess_char_6_diy${n}_a`;
+const KALTS_PICK = { charId: KALTS, skillIndex: 2, uniEquipId: null };
+
+describe('自选编队 the official way (screens/diyDeck.js, §37.405)', () => {
+  test('the look: 规程\'s data outside 经典界面 only', () => {
+    assert.equal(diyOfficial(V31_FILES.config, false), true);
+    assert.equal(diyOfficial(V31_FILES.config, true), false, '经典界面 keeps DiyPanel');
+    assert.equal(diyOfficial(DATA.config, false), false, '第二期下半 keeps DiyPanel');
+    for (const dir of ['act1autochess', 'act1autochess-v1_1', 'act2autochess-v2_1']) {
+      assert.equal(diyOfficial(JSON.parse(readFileSync(path.join(ROOT, 'data/versions', dir, 'config.json'), 'utf8')), false), false, `${dir}: a 盟约 period`);
+    }
+    assert.equal(diyOfficial(null, false), false);
+  });
+
+  test('model: the tier\'s deck — saved picks first, the classic pool after (prototypes, then owned); taken / listed; the next free slot', () => {
+    assert.deepEqual(M.tierSlotList(5, RD).map((s) => s.slotId), [1, 2, 3, 4, 5, 6].map(R5));
+    const pool = M.pickOptions(R5(1), {}, RD, KIT).map((o) => o.charId);
+    const saved = { [R5(2)]: { charId: SIEGE, skillIndex: 0, uniEquipId: null }, [R5(4)]: { charId: SHARP }, [R6(1)]: KALTS_PICK };
+    const deck = M.tierDeck(5, saved, saved, RD, KIT);
+    assert.deepEqual(deck.slice(0, 2).map((o) => o.charId), [SIEGE, SHARP], 'the saved picks of the tier first, in slot order');
+    assert.deepEqual(deck.slice(2).map((o) => o.charId), pool.filter((id) => id !== SIEGE && id !== SHARP), 'then the classic list, unchanged');
+    assert.equal(deck.length, pool.length, 'the same eligibility as the classic picker');
+    const by = Object.fromEntries(deck.map((o) => [o.charId, o]));
+    assert.deepEqual([by[SIEGE].slotId, by[SHARP].slotId, by[SHARP].proto, by[SIEGE].proto], [R5(2), R5(4), true, false]);
+    assert.equal(by[KALTS].taken, R6(1), 'an owned operator in a tier-6 slot cannot fill a tier-5 one');
+    assert.ok(deck.every((o) => o.listed));
+    // a prototype may fill a tier-5 and a tier-6 slot
+    assert.equal(M.tierDeck(6, { [R5(1)]: { charId: SHARP } }, { [R5(1)]: { charId: SHARP } }, RD, KIT).find((o) => o.charId === SHARP).taken, null);
+    // a saved pick the kit list no longer offers stays first, unticked it cannot come back
+    const stale = M.tierDeck(5, saved, saved, RD, KIT.filter((id) => id !== SIEGE));
+    assert.deepEqual([stale[0].charId, stale[0].listed], [SIEGE, false]);
+    assert.deepEqual(M.tierDeck(5, saved, saved, RD, null).map((o) => o.charId), [SIEGE, SHARP], 'not connected: the saved picks alone');
+    assert.equal(M.nextFreeSlot(saved, 5, RD), R5(1));
+    assert.equal(M.nextFreeSlot({ ...saved, [R5(1)]: { charId: 'char_610_acfend' } }, 5, RD), R5(3), 'the lowest empty slot');
+    const full = Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [R5(n), { charId: SHARP }]));
+    assert.equal(M.nextFreeSlot(full, 5, RD), null);
+    assert.deepEqual(M.clearTier(saved, 5, RD), { [R6(1)]: KALTS_PICK }, '清空选择 keeps the other tier');
+    assert.deepEqual(M.tierChanges(saved, { ...M.clearTier(saved, 5, RD), [R5(3)]: { charId: SHARP } }, 5, RD),
+      [[R5(2), null], [R5(3), { charId: SHARP }], [R5(4), null]], 'the changed slots of the tier, in slot order');
+    assert.deepEqual(M.tierChanges(saved, saved, 6, RD), []);
+  });
+
+  test('选择自选编队: a row per tier behind its tag, six slots each — a pick as the official card, an empty one the + card; a slot opens its tier', () => withRegulation(() => {
+    const opened = [];
+    const picks = { [R5(1)]: { charId: SHARP }, [R6(2)]: KALTS_PICK };
+    const tree = expand(DiyOverviewView({ m: null, picks, legal: picks, ops: {}, onOpen: (tier) => opened.push(tier) }));
+    assert.ok(textOf(tree).includes('选择自选编队') && textOf(tree).includes('每等阶各2名，至多4名'), 'the official title and line, with 规程\'s bring limits');
+    const rows = [...walk(tree)].filter((v) => v.props?.['data-testid'] === 'diy-ov-row');
+    assert.deepEqual(rows.map((r) => r.props['data-tier']), [5, 6]);
+    for (const row of rows) assert.equal([...walk(row)].filter((v) => v.props?.['data-testid'] === 'diy-ov-slot').length, 6);
+    const sharp = [...walk(rows[0])].find((v) => hasClass(v, 'diy-dc'));
+    assert.equal(sharp.props['data-char'], SHARP);
+    assert.ok(hasClass(sharp, 'is-chosen') && hasClass(sharp, 'is-proto'), 'a filled slot: the chosen card (tier badge, levels), a prototype');
+    assert.ok(!hasClass(sharp, 'is-bad'));
+    assert.ok(![...walk(sharp)].some((v) => hasClass(v, 'diy-dc__num')), 'no slot number on the overview');
+    assert.ok([...walk(sharp)].some((v) => hasClass(v, 'lo-op__lv')), 'the normal / elite levels');
+    assert.ok(![...walk(sharp)].some((v) => v.props?.['data-testid'] === 'diy-deck-box'), 'nothing to tick here');
+    const empty = [...walk(rows[0])].find((v) => hasClass(v, 'diy-ov__add'));
+    assert.equal(empty.props['data-slot'], R5(2));
+    empty.props.onClick();
+    [...walk(rows[1])].find((v) => hasClass(v, 'lo-op__card')).props.onClick({ target: null });
+    [...walk(rows[1])].find((v) => hasClass(v, 'diy-ov__tag')).props.onClick();
+    assert.deepEqual(opened, [5, 6, 6]);
+    // a stored pick the server would drop keeps its card, marked
+    const bad = expand(DiyOverviewView({ m: null, picks, legal: {}, ops: {}, onOpen() {} }));
+    assert.ok([...walk(bad)].filter((v) => hasClass(v, 'diy-dc')).every((v) => hasClass(v, 'is-bad')));
+  }));
+
+  test('the picker: the banner, the deck of the tier\'s operators, NO INFO until a card is touched', () => withRegulation(() => {
+    const tree = expand(DiyDeckPickerView({ m: null, tier: 5, picks: {}, kitted: KIT, draft: {}, onSet() {}, onClose() {}, onDraft() {}, onTouch() {} }));
+    const banner = [...walk(tree)].find((v) => hasClass(v, 'diy-dk__banner'));
+    assert.ok(textOf(banner).includes('自选编队') && textOf(banner).includes('可选择6名干员加入作战编队') && textOf(banner).includes('已选择'));
+    assert.equal(textOf([...walk(banner)].find((v) => v.props?.['data-testid'] === 'diy-deck-count')), '0/6');
+    const cards = [...walk(tree)].filter((v) => hasClass(v, 'diy-dc')).map((v) => v.props['data-char']);
+    assert.deepEqual(cards, M.pickOptions(R5(1), {}, RD, KIT).map((o) => o.charId), 'the classic picker\'s operators, prototypes included');
+    assert.ok(cards.includes('char_601_cguard'), 'a 4★ reserve prototype at tier 5');
+    assert.ok([...walk(tree)].some((v) => hasClass(v, 'lo-ddetail--empty')), 'the white panel says NO INFO');
+    assert.ok(textOf(tree).includes('轻触右侧干员以查看详情'));
+    assert.ok([...walk(tree)].some((v) => v.props?.['data-testid'] === 'diy-deck-clear' && v.props.disabled), '清空选择 waits for a pick');
+    const off = expand(DiyDeckPickerView({ m: null, tier: 6, picks: {}, kitted: null, draft: {}, onSet() {}, onClose() {}, onDraft() {}, onTouch() {} }));
+    assert.ok(textOf(off).includes('连接服务器后才能选择自选干员'));
+  }));
+
+  test('the picker: a box fills the next free slot, again frees it; a full tier refuses with a toast; 清空选择; 确认 writes the changed slots', () => withRegulation(() => {
+    const saved = { [R5(2)]: { charId: SIEGE, skillIndex: 0, uniEquipId: null }, [R6(1)]: KALTS_PICK };
+    let draft = { ...saved };
+    let touched = null;
+    const set = [];
+    const toasts = [];
+    let closed = 0;
+    const kept = new Map();
+    const view = () => expand(DiyDeckPickerView({ m: null, tier: 5, picks: saved, kitted: KIT, draft, touched, kept,
+      onSet: (slotId, pick) => set.push([slotId, pick]), onClose: () => { closed++; }, onDraft: (d) => { draft = d; }, onTouch: (id) => { touched = id; },
+      notify: (text, kind) => toasts.push([text, kind]) }));
+    const card = (id) => [...walk(view())].find((v) => hasClass(v, 'diy-dc') && v.props['data-char'] === id);
+    const box = (id) => [...walk(card(id))].find((v) => v.props?.['data-testid'] === 'diy-deck-box');
+    const no = (id) => textOf([...walk(card(id))].find((v) => hasClass(v, 'diy-dc__num')) ?? '');
+    assert.equal(box(SIEGE).props['aria-pressed'], 'true', 'the saved pick is ticked');
+    assert.equal(no(SIEGE), '2', 'with its slot\'s number');
+    assert.equal(box(KALTS).props.disabled, true, 'an owned operator held by a tier-6 slot');
+    assert.ok(textOf(card(KALTS)).includes('已在6阶自选中'));
+    box(SHARP).props.onClick();
+    assert.deepEqual(draft[R5(1)], { charId: SHARP }, 'the first free slot, a prototype as its locked pick');
+    assert.equal(touched, SHARP, 'and the panel shows it');
+    assert.equal(no(SHARP), '1');
+    const pool = M.pickOptions(R5(1), {}, RD, KIT).map((o) => o.charId).filter((id) => ![SIEGE, SHARP, KALTS].includes(id));
+    for (const id of pool.slice(0, 4)) box(id).props.onClick();
+    assert.equal(textOf([...walk(view())].find((v) => v.props?.['data-testid'] === 'diy-deck-count')), '6/6');
+    const before = draft;
+    box(pool[4]).props.onClick();
+    assert.equal(draft, before, 'a full tier takes no more');
+    assert.deepEqual(toasts, [['5阶已选满 6 名干员，请先取消一名', 'warn']]);
+    // unticking frees that slot (the others keep their numbers); ticked again it gets its skill back
+    box(SIEGE).props.onClick();
+    assert.equal(draft[R5(2)], undefined);
+    assert.equal(no(SHARP), '1');
+    box(SIEGE).props.onClick();
+    assert.deepEqual(draft[R5(2)], { charId: SIEGE, skillIndex: 0, uniEquipId: null }, 'the freed slot, the pick it had');
+    // 确认: one setPick per changed slot of the tier (the other tier untouched), then the picker closes
+    [...walk(view())].find((v) => v.props?.['data-testid'] === 'diy-deck-confirm').props.onClick();
+    assert.deepEqual(set.map(([slotId]) => slotId), [R5(1), R5(3), R5(4), R5(5), R5(6)]);
+    assert.ok(set.every(([, pick]) => pick && typeof pick.charId === 'string'));
+    assert.equal(closed, 1);
+    // 清空选择 empties the tier in the draft
+    [...walk(view())].find((v) => v.props?.['data-testid'] === 'diy-deck-clear').props.onClick();
+    assert.deepEqual(draft, { [R6(1)]: KALTS_PICK });
+  }));
+
+  test('the picker\'s panel: a chosen owned operator\'s skill and module write its pick; a prototype\'s are locked; an unchosen one previews read-only', () => withRegulation(() => {
+    const saved = { [R5(1)]: { charId: SIEGE, skillIndex: 2, uniEquipId: 'uniequip_002_siege' } };
+    let draft = { ...saved, [R5(2)]: { charId: SHARP } };
+    let touched = SIEGE;
+    let tab = 'skill';
+    const view = () => expand(DiyDeckPickerView({ m: null, tier: 5, picks: saved, kitted: KIT, draft, touched, tab,
+      onSet() {}, onClose() {}, onDraft: (d) => { draft = d; }, onTouch: (id) => { touched = id; }, onTab: (k) => { tab = k; } }));
+    const panel = () => [...walk(view())].find((v) => hasClass(v, 'diy-dpanel'));
+    assert.ok(panel(), 'the white panel of the touched operator');
+    assert.ok(textOf(panel()).includes(DATA.backups.units[SIEGE].name));
+    const skills = () => [...walk(panel())].filter((v) => hasClass(v, 'lo-skill'));
+    assert.deepEqual(skills().map((v) => [v.props['data-skill'], v.props['aria-checked'], !!v.props.disabled]), [[0, 'false', false], [1, 'false', false], [2, 'true', false]]);
+    skills()[0].props.onClick();
+    assert.deepEqual(draft[R5(1)], { charId: SIEGE, skillIndex: 0, uniEquipId: 'uniequip_002_siege' }, 'the pick\'s shape: charId, skillIndex, uniEquipId');
+    tab = 'module';
+    const mods = () => [...walk(panel())].filter((v) => hasClass(v, 'lo-mod'));
+    assert.deepEqual(mods().map((v) => v.props['data-module']), ['none', 'uniequip_002_siege', 'uniequip_003_siege'], '不装备 first, the DIY modules');
+    mods()[0].props.onClick();
+    assert.deepEqual(draft[R5(1)], { charId: SIEGE, skillIndex: 0, uniEquipId: null });
+    // a prototype: its locked skill and module only, read-only
+    touched = SHARP;
+    tab = 'skill';
+    assert.deepEqual(skills().map((v) => [v.props['data-skill'], !!v.props.disabled]), [[2, true]]);
+    assert.ok(textOf(panel()).includes('原型干员的技能与补位时一致，不可更改'));
+    // an operator not chosen: its default pick, read-only, and the hint
+    touched = 'char_017_huang';
+    const before = draft;
+    assert.ok(skills().length && skills().every((v) => v.props.disabled));
+    skills()[0].props.onClick();
+    assert.equal(draft, before, 'nothing to write before it is ticked');
+    assert.ok(textOf(panel()).includes('勾选干员后可调整技能与模组'));
+  }));
+
+  test('a card: the kit it shows (the pick\'s, a prototype\'s locked one, else the default), the rail before and after it is chosen', () => withRegulation(() => {
+    const ch = M.pickChoices(SIEGE, R5(1), RD);
+    assert.deepEqual(cardKit(ch, null), { skill: 2, module: 'uniequip_002_siege' }, 'the default pick: the last skill, the first module');
+    assert.deepEqual(cardKit(ch, { charId: SIEGE, skillIndex: 0, uniEquipId: null }), { skill: 0, module: null });
+    assert.deepEqual(cardKit(M.pickChoices(SHARP, R5(1), RD), { charId: SHARP }), { skill: 2, module: 'uniequip_002_acguad' });
+    const opt = { charId: SIEGE, unit: RD.backups.units[SIEGE], bonds: ['victoriaShip'], proto: false, slotId: null, listed: true };
+    const plain = expand(DiyCard({ m: null, tier: 5, opt, ch, pick: null, onToggle() {}, onTouch() {} }));
+    assert.ok(textOf(plain).includes('NO INFO') && textOf(plain).includes(RD.backups.units[SIEGE].name));
+    assert.ok([...walk(plain)].some((v) => hasClass(v, 'diy-dc__x')), 'the ✕ box');
+    const chosen = expand(DiyCard({ m: null, tier: 5, opt: { ...opt, slotId: R5(3) }, ch, pick: null, chosen: true, no: 3, onToggle() {}, onTouch() {} }));
+    assert.ok(!textOf(chosen).includes('NO INFO'));
+    assert.equal(textOf([...walk(chosen)].find((v) => hasClass(v, 'diy-dc__num'))), '3');
+    assert.ok([...walk(chosen)].some((v) => hasClass(v, 'lo-op__lv')), 'the levels in place of NO INFO');
+  }));
+
+  test('the overlay: the official tab and picker in 规程 outside 经典界面, the overlay\'s Esc leaves the picker its own', () => {
+    const src = readFileSync(path.join(ROOT, 'public/js/screens/loadout.js'), 'utf8');
+    assert.match(src, /const officialDiy = ready && diyOfficial\(data\.get\('config'\), classicUi\);/);
+    assert.match(src, /tab === 'diy' && officialDiy\s*\? html`<\$\{DiyOverview\}/);
+    assert.match(src, /const diyPicking = tab === 'diy' && officialDiy && !!diyTier && !lost\.length;/);
+    assert.match(src, /\$\{diyPicking \? html`<\$\{DiyDeckPicker\}/, 'the picker over the whole overlay');
+    assert.match(src, /lo-top--official'\)\} inert=\$\{diyPicking\}>/, 'what it covers takes no Tab stop');
+    assert.match(src, /document\.querySelector\('\.diy-pick, \.diy-dk'\)/);
+    assert.match(src, /onDiy=\$\{\(tier\) => \{ setTab\('diy'\); if \(officialDiy && tier\) \{ setDiyTouch\(null\); setDiyTier\(tier\); \} \}\}/, 'a tier\'s + card opens its tier');
+    assert.match(src, /setDiyTouch\(d\?\.charId \?\? null\);\s*setTab\('diy'\);\s*if \(d\) setDiyTier\(d\.tier\);/, '「自选调整」 opens the tier\'s picker on the pick');
+    assert.match(src, /<\$\{DiyDeckPicker\} key=\$\{diyTier\} m=\$\{m\} tier=\$\{diyTier\} picks=\$\{st\.diy \|\| \{\}\} touch=\$\{diyTouch\}/);
+  });
+});

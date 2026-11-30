@@ -15,6 +15,8 @@
 // Per version (DESIGN §35.23, M1): each official version has its own slots and pools, so its picks are kept apart —
 // `sp.pref.diy` for 第二期下半 (unchanged) and `sp.pref.diy.<slug>` for another version (diyPrefKey); the export names its
 // version (`version`, only a non-default one).
+// The official picker of 规程 (screens/diyDeck.js, §37.405) works a tier at a time on the same picks: tierDeck (the deck it
+// shows), nextFreeSlot (where a tick lands), clearTier (清空选择), tierChanges (what 确认 writes through setPick).
 
 import { DIY_LIMITS, checkDiyPicks } from '../../../shared/protocol.js';
 import { diySlotIds, diySlot, diyPool, isPrototypePick, lockedSelection, isDiyModule, diyRecord } from '../../../shared/diy.js';
@@ -171,6 +173,81 @@ export function setPick(picks, slotId, pick) {
   if (isObj(pick) && isId(pick.charId)) next[slotId] = cleanPicks({ [slotId]: pick })[slotId];
   else delete next[slotId];
   return next;
+}
+
+// ---- the official picker: a tier at a time (screens/diyDeck.js, §37.405) ---------------------------------------------
+
+/** A tier's slots in data order (diySlotList). @param {number} tier @param {any} data */
+export const tierSlotList = (tier, data) => diySlotList(data).filter((s) => s.tier === tier);
+
+/**
+ * The deck of the official 自选编队 picker for one tier: the operators it shows, in order — the tier's SAVED picks first (slot
+ * order: what the screen opens on stays put while the player ticks), then the tier's pool as the classic list (shared/
+ * diy.js diyPool with the kit list: prototypes, then the owned 6★) — each with what the card shows and the draft's state:
+ * `slotId` the slot of this tier holding it in the draft, `taken` the slot of the other tier holding it when the two
+ * picks may not coexist (an owned operator fills one slot; a prototype may fill a tier-5 and a tier-6 slot — the
+ * server's rule, shared/diy.js validateDiyPicks), `listed` whether the pool still offers it (false for a saved pick the
+ * data or the kit list no longer has: it can be unticked, not ticked again). No kit list (not connected): the saved
+ * picks alone, none listed.
+ * @param {number} tier @param {Record<string, any>} stored the saved picks @param {Record<string, any>} draft the picks being made
+ * @param {any} data `{ chess, backups }` @param {Iterable<string>|null} kitted
+ * @returns {Array<{ charId: string, unit: any, bonds: string[], proto: boolean, slotId: string|null, taken: string|null, listed: boolean }>}
+ */
+export function tierDeck(tier, stored, draft, data, kitted) {
+  const backups = backupsOf(data);
+  if (!backups) return [];
+  const slots = tierSlotList(tier, data);
+  const own = new Set(slots.map((s) => s.slotId));
+  const saved = cleanPicks(stored);
+  const now = cleanPicks(draft);
+  const pool = kitted ? diyPool(tier, { data, kitted: [...kitted] }) : [];
+  const listed = new Set(pool);
+  const order = [];
+  for (const s of slots) {
+    const id = saved[s.slotId]?.charId;
+    if (id && backups.units?.[id] && !order.includes(id)) order.push(id);
+  }
+  for (const id of pool) if (!order.includes(id)) order.push(id);
+  return order.map((charId) => {
+    const proto = isPrototypePick(data, tier, charId);
+    const slotId = slots.find((s) => now[s.slotId]?.charId === charId)?.slotId ?? null;
+    let taken = null;
+    if (!proto) {
+      for (const [other, p] of Object.entries(now)) {
+        if (own.has(other) || p.charId !== charId) continue;
+        const t2 = diySlot(other, data)?.tier ?? null;
+        if (t2 != null && !isPrototypePick(data, t2, charId)) { taken = other; break; }
+      }
+    }
+    return { charId, unit: backups.units?.[charId] ?? null, bonds: backups.diy?.operators?.[charId]?.bonds ?? [], proto, slotId, taken, listed: listed.has(charId) };
+  });
+}
+
+/** The first slot of a tier (data order) the draft leaves empty, or null when the tier is full. */
+export function nextFreeSlot(draft, tier, data) {
+  const now = cleanPicks(draft);
+  return tierSlotList(tier, data).find((s) => !now[s.slotId])?.slotId ?? null;
+}
+
+/** The draft with every slot of a tier emptied (「清空选择」); the other tier's picks stay. */
+export function clearTier(draft, tier, data) {
+  let next = cleanPicks(draft);
+  for (const s of tierSlotList(tier, data)) next = setPick(next, s.slotId, null);
+  return next;
+}
+
+/**
+ * The slots of a tier whose pick the draft changed, as `[slotId, pick | null]` in slot order — what 确认 writes, one setPick
+ * per slot through the tab's own setter (the stored shape and the room.diy message stay the classic picker's).
+ * @param {Record<string, any>} stored @param {Record<string, any>} draft @param {number} tier @param {any} data
+ * @returns {Array<[string, any]>}
+ */
+export function tierChanges(stored, draft, tier, data) {
+  const saved = cleanPicks(stored);
+  const now = cleanPicks(draft);
+  return tierSlotList(tier, data)
+    .filter((s) => JSON.stringify(saved[s.slotId] ?? null) !== JSON.stringify(now[s.slotId] ?? null))
+    .map((s) => [s.slotId, now[s.slotId] ?? null]);
 }
 
 // ---- export / import -------------------------------------------------------------------------------------------------

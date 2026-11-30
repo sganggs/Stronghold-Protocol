@@ -6,10 +6,16 @@
 // tests draw them); the caller passes the current choice and its own onChange (the roster writes the stored loadout, the
 // picker writes its draft). Both rows also share the click guard `rowControlHit`: a click on the row's own area picks its
 // operator, a click inside one of its controls keeps that control's action.
+// The official card screens share their pieces from here too (§37.405): the white detail panel of the 卡片视图's drawer
+// (`DeckPanelView`, its NO INFO state `DeckPanelEmpty`), the 潜能 mark of a card (`PotMark`) and the official 确认
+// (`DeckConfirm`) — drawn by screens/loadout.js (物资调配处) and screens/diyDeck.js (the official 自选编队 picker).
 
-import { html, Icon, MicroLabel } from '../ui/components.js';
-import { Img, RichText } from '../ui/gameComponents.js';
-import { moduleTypeIconUrl, profGlyphUrl } from '../ui/assetUrls.js';
+import { html, Icon, MicroLabel, TierChip } from '../ui/components.js';
+import { Img, RichText, PromotionIcon } from '../ui/gameComponents.js';
+import { moduleTypeIconUrl, profGlyphUrl, subProfIconUrl, bondIconUrl } from '../ui/assetUrls.js';
+import { GarrisonBlock, chessStatsBlock } from '../ui/detailPanel.js';
+import { OperatorVoice } from '../ui/operatorVoice.js';
+import { SkinSection } from '../ui/skinPicker.js';
 import { data, localAsset } from '../data.js';
 import { t } from '../../../shared/i18n.js';
 import { MODULE_NONE, PROF_ORDER, PROF_NAME, skillLabel, moduleBadge, attrRows, skillTags, traitLines, moduleRecord } from '../ui/loadoutModel.js';
@@ -220,4 +226,150 @@ export function ModuleSection({ m, golden, moduleOptions, module, onPick, potent
     </div>
     ${modOpt ? html`<${ModuleInfo} m=${m} golden=${golden} opt=${modOpt} potential=${potential} />` : null}
   </section>`;
+}
+
+// ---- the official card screens: the white panel, the 潜能 mark, 确认 -------------------------------------------------------
+
+/** The same attribute records and rich-text renderer as the in-match card, including literal trigger markers. */
+export function LoadoutGarrisons({ chess, m }) {
+  const records = (chess?.garrisonIds || []).map((id) => data.lookup('garrisons', id)).filter(Boolean);
+  return records.length ? html`<section class="lo-garrisons" data-variant=${chess.isGolden ? 'elite' : 'normal'}>
+    ${records.map((garrison) => html`<${GarrisonBlock} key=${garrison.garrisonId} garrison=${garrison} m=${m} />`)}
+  </section>` : null;
+}
+
+/**
+ * 潜能: the official potential_bg mark at the foot of a card's rail, with the level while 潜能 is editable [ASSUMED: the
+ * number]. `cv` is screens/cultivation.js cultivationView of the operator.
+ */
+export function PotMark({ cv }) {
+  return html`<span class="lo-op__pot" title=${cv.potentialOn ? t('潜能 {n}', { n: cv.potential }) : t('潜能')}>
+    <${Img} src=${localAsset('ui/outer', 'potential_bg')} class="lo-op__potimg" fallback=${html`<i class="lo-op__potcss"></i>`} />
+    ${cv.potentialOn ? html`<b class="lo-op__potn num">${cv.potential}</b>` : null}
+  </span>`;
+}
+
+/**
+ * The official 确认 at the bottom right of a card screen (the brushed light plate, the dark check box): the 物资调配处 closes
+ * its detail or 快速配置 with it (every change there is kept as made); the official 自选编队 picker saves its draft.
+ * @param {{ quick?: boolean, onConfirm: () => void, testId?: string|null, disabled?: boolean }} props
+ */
+export function DeckConfirm({ quick, onConfirm, testId = null, disabled = false }) {
+  return html`<button type="button" class="lo-confirm" data-testid=${testId || (quick ? 'loadout-quick-done' : 'loadout-confirm')} disabled=${disabled} onClick=${onConfirm}>
+    <span class="lo-confirm__box"><${Icon} name="check" /></span><span class="lo-confirm__l">${quick ? t('确认配置') : t('确认')}</span>
+  </button>`;
+}
+
+/** The official back plate at the top left of the white panel (btn_topmenu_back; a chevron without the art). */
+function PanelBack({ onClose, label, title, testId }) {
+  return html`<button type="button" class="lo-ddback" data-testid=${testId} onClick=${onClose} aria-label=${label} title=${title}>
+    <${Img} src=${localAsset('ui/outer', 'btn_topmenu_back')} class="lo-ddback__plate" fallback=${html`<${Icon} name="chevronLeft" />`} /></button>`;
+}
+
+/** The panel's three official tabs: 卫戍协议 / 技能 / 分支+ (`tab` null: none lit and inert — the NO INFO state). */
+function PanelTabs({ tab = null, onTab = null }) {
+  return html`<div class="lo-ddtabs" role="tablist" aria-label=${t('干员详情')}>
+    ${[['garrison', t('卫戍协议')], ['skill', t('技能')], ['module', t('分支')]].map(([k, l]) => html`<button key=${k} type="button" role="tab"
+      aria-selected=${tab === k ? 'true' : 'false'} data-tab=${k} class=${cx('lo-ddtab', tab === k && 'is-on')} disabled=${!onTab}
+      onClick=${() => onTab?.(k)}>${l}${k === 'module' ? html`<i class="lo-ddtab__plus" aria-hidden="true">+</i>` : null}</button>`)}
+  </div>`;
+}
+
+/**
+ * The official white detail panel (the 物资调配处's, the owner's recording of 规程, 2026-11-30), hook-free: the dark plate to
+ * fold it, the name under its English appellation, the tier, the class and branch icons, 初始 / 精锐 (ONE toggle for the
+ * stats, the skills' numbers and the 特性 / 天赋 shown), 攻击范围 and the stats; then the 卫戍协议 / 技能 / 分支+ tabs —
+ * 卫戍协议: the 卫戍协议 trait, its 特性 / 天赋 and its bonds (emblem, name, effect), then the remake's own sections
+ * (`cultivation`, the voice, 外观); 技能: 「技能在战斗遇敌时自动触发」 and the skills to choose; 分支+: 「模组在局内晋级为精锐后
+ * 生效」 and the modules. Its callers hold the tab and the body's scroll (`tab` / `onTab` / `bodyRef`) and pass the choices:
+ * screens/loadout.js DeckDetail (a roster chess, the stored loadout) and screens/diyDeck.js (a 自选 pick, the picker's
+ * draft; `locked` draws its skill and module read-only). `onReset` adds 恢复默认 at the top right (the official panel has
+ * none: the 物资调配处 keeps it [ASSUMED]); `notes` closes the body; `foot` stays under it (a 自选 pick's 「自选调整」).
+ * @param {{ m: any, chess: any, golden: any, pv: any, skillOptions: any[], skill: number|null, onSkill: (i: number) => void,
+ *   moduleOptions: any[], module: string|null, onModule: (id: string) => void, potential?: number|null, level: 'normal'|'elite',
+ *   onLevel: (level: 'normal'|'elite') => void, tab: string, onTab: (tab: string) => void, bodyRef?: any, onClose: () => void,
+ *   closeLabel?: string, closeTitle?: string, closeTestId?: string, changed?: boolean, onReset?: (() => void)|null,
+ *   cultivation?: any, voice?: string|null, skinChar?: string|null, locked?: boolean, notes?: any, foot?: any, class?: string }} props
+ */
+export function DeckPanelView({ m, chess, golden, pv, skillOptions, skill, onSkill, moduleOptions, module, onModule, potential = null,
+  level, onLevel, tab, onTab, bodyRef = null, onClose, closeLabel = t('收起'), closeTitle = t('收起 (Esc)'), closeTestId = 'loadout-drawer-close',
+  changed = false, onReset = null, cultivation = null, voice = null, skinChar = null, locked = false, notes = null, foot = null, class: cls }) {
+  if (!chess) return null;
+  const elite = level === 'elite' && !!golden;
+  const bonds = (chess.bonds || []).map((b) => data.lookup('bonds', b)).filter(Boolean);
+  const form = (k, rec, label) => html`<button type="button" role="tab" aria-selected=${(k === 'elite') === elite ? 'true' : 'false'} data-form=${k}
+      class=${cx('lo-ddform__side', (k === 'elite') === elite && 'is-on')} disabled=${k === 'elite' && !golden} onClick=${() => onLevel(k)}>
+    <span class="lo-ddform__k">${label}</span>
+    <span class="lo-ddform__lv"><${PromotionIcon} m=${m} phase=${rec?.status?.phase} class="lo-ddform__phase" /><small>LV.</small><b class="num">${rec?.status?.level ?? '—'}</b></span>
+  </button>`;
+  return html`<aside class=${cx('lo-detail', 'lo-ddetail', cls)} aria-label=${t('{name} 调配', { name: chess.name })}>
+    <div class="lo-ddhead">
+      <div class="lo-ddhead__top">
+        <${PanelBack} onClose=${onClose} label=${closeLabel} title=${closeTitle} testId=${closeTestId} />
+        ${onReset ? html`<button type="button" class="lo-ddreset" disabled=${!changed} onClick=${onReset} title=${t('恢复默认')}><${Icon} name="refresh" /><span>${t('恢复默认')}</span></button>` : null}
+      </div>
+      <div class="lo-ddhead__id">
+        <span class="lo-ddhead__names"><span class="lo-ddhead__en">${chess.appellation || ''}</span><h2 class="lo-ddhead__name">${chess.name}</h2></span>
+        <span class="lo-ddhead__tier"><${TierChip} tier=${chess.tier} size="sm" /><span>${t('{tier}阶', { tier: chess.tier })}</span></span>
+        <span class="lo-ddhead__cls" title=${`${t(PROF_NAME[chess.profession] || '')} · ${chess.subProfessionName || ''}`}>
+          <span class="lo-ddhead__prof"><${Img} src=${profGlyphUrl(m, chess.profession)} class="lo-profglyph" /></span>
+          <span class="lo-ddhead__sub"><${Img} src=${subProfIconUrl(m, chess)} /></span>
+        </span>
+      </div>
+      <div class="lo-ddform" role="tablist" aria-label=${t('数值版本')}>${form('normal', chess, t('初始'))}${form('elite', golden, t('精锐'))}</div>
+      ${pv ? html`<div class="lo-ddstats">${chessStatsBlock({ rec: pv.record, chess: pv.chess })}</div>` : null}
+    </div>
+    <${PanelTabs} tab=${tab} onTab=${onTab} />
+    <div class="lo-detail__body lo-ddbody" ref=${bodyRef}>
+      ${tab === 'garrison' ? html`
+        <${LoadoutGarrisons} chess=${elite ? golden : chess} m=${m} />
+        ${pv && (pv.trait || pv.talents.length) ? html`<div class="lo-minfo lo-minfo--kit">
+          ${pv.trait ? html`<div class="lo-minfo__row"><span class="lo-minfo__k">${t('特性')}</span><${RichText} class="lo-minfo__v" text=${pv.trait} /></div>` : null}
+          ${pv.talents.map((tal, i) => html`<div key=${i} class="lo-minfo__row"><span class="lo-minfo__k">${t('天赋')}</span>
+            <span class="lo-minfo__v"><b class="lo-minfo__tname">${tal.name}</b><${RichText} text=${tal.descRaw || tal.desc || ''} /></span></div>`)}
+        </div>` : null}
+        ${bonds.length ? html`<section class="lo-ddbonds"><h3 class="lo-ddbonds__h">${t('盟约')}</h3>
+          ${bonds.map((b) => html`<div key=${b.bondId} class="lo-ddbond">
+            <span class="lo-ddbond__id"><span class="lo-ddbond__icon"><${Img} src=${bondIconUrl(m, b.bondId)} fallback=${html`<i class="lo-bond__dot"></i>`} /></span><b>${b.name}</b></span>
+            <${RichText} class="lo-ddbond__desc" text=${b.descRaw || b.desc || ''} />
+          </div>`)}
+        </section>` : null}
+        ${cultivation}
+        <${OperatorVoice} charId=${voice || chess.assets?.voice || chess.charId} />
+        <${SkinSection} charId=${skinChar || chess.charId} />`
+      : tab === 'skill' ? html`<div class="lo-ddpane lo-ddpane--skill">
+        <p class="lo-ddnote">${t('技能在战斗遇敌时自动触发')}</p>
+        <${SkillSection} m=${m} chess=${chess} golden=${golden} skillOptions=${skillOptions} skill=${skill} level=${elite ? 'elite' : 'normal'}
+          onLevel=${onLevel} onPick=${onSkill} locked=${locked} />
+      </div>`
+      : html`<div class="lo-ddpane lo-ddpane--module">
+        <p class="lo-ddnote">${t('模组在局内晋级为精锐后生效')}</p>
+        ${golden ? html`<${ModuleSection} m=${m} golden=${golden} moduleOptions=${moduleOptions} module=${module}
+          onPick=${onModule} potential=${potential} locked=${locked} />` : html`<p class="lo-ddempty">${t('无精锐')}</p>`}
+      </div>`}
+      ${notes}
+    </div>
+    ${foot}
+  </aside>`;
+}
+
+/**
+ * The white panel before an operator is touched, as on the official 自选编队 screen: the back plate, the faint rook of the
+ * official empty art (image_empty_v2) behind 「轻触右侧干员以查看详情」, the three tabs (inert) and NO INFO rows.
+ * @param {{ onClose: () => void, closeLabel?: string, closeTitle?: string, closeTestId?: string }} props
+ */
+export function DeckPanelEmpty({ onClose, closeLabel = t('返回'), closeTitle = t('返回 (Esc)'), closeTestId = 'loadout-drawer-close' }) {
+  return html`<aside class="lo-detail lo-ddetail lo-ddetail--empty" aria-label=${t('干员详情')}>
+    <div class="lo-ddhead lo-ddhead--empty">
+      <div class="lo-ddhead__top"><${PanelBack} onClose=${onClose} label=${closeLabel} title=${closeTitle} testId=${closeTestId} /></div>
+      <div class="lo-ddhint">
+        <${Img} src=${localAsset('ui/outer', 'image_empty_v2')} class="lo-ddhint__art" fallback=${html`<${Icon} name="rook" class="lo-ddhint__art lo-ddhint__art--css" />`} />
+        <p class="lo-ddhint__text">${t('轻触右侧干员以查看详情')}</p>
+      </div>
+    </div>
+    <${PanelTabs} />
+    <div class="lo-ddbody lo-ddbody--empty" aria-hidden="true">
+      ${[0, 1, 2].map((i) => html`<div key=${i} class="lo-ddnoinfo"><span class="lo-ddnoinfo__box"><i></i></span><span class="lo-ddnoinfo__t">NO INFO/</span></div>`)}
+    </div>
+  </aside>`;
 }

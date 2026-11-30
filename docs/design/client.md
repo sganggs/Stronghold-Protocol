@@ -711,7 +711,8 @@ DeckConfirm; PR #811, §35.18; restored after the official 物资调配处 and m
 the list under 经典界面 (changing that setting clears the stored choice). The layout follows the owner's recording of
 规程 (2026-11-30): the deck scrolls sideways in two rows, grouped by the official toggle at the top right — 按等阶 (a group
 per tier behind the official `shopLevelSprite/shop_level_tag_N`, its CSS marker without the art; the 甄选干员 cards of the
-自选编队 slots close tiers 5 and 6 and open that tab) or 按盟约 (a group per bond, core first in `identifier` order as the
+自选编队 slots close tiers 5 and 6 and open that tab — in 规程 outside 经典界面 each saved pick is its own card in the official
+自选 frame and a tier's open slots one + card that opens the tier's official picker, §37.405) or 按盟约 (a group per bond, core first in `identifier` order as the
 S.W.E.E.P. 盟约报告, behind a panel with the bond's emblem; an operator stands in the group of each of its bonds); the
 choice is `sp.pref.loadout.group`. An index stands at the right from top to bottom: 收起 folds it to a tab
 (`sp.pref.loadout.indexFolded`), ALL clears the filter of the deck's order, an entry shows only its tier or bond (the
@@ -729,7 +730,8 @@ icons, ONE 初始 / 精锐 toggle (the list's skill preview level; the card view
 skills' numbers and the 特性 / 天赋, 攻击范围 and eight stats, then the 卫戍协议 / 技能 / 分支+ tabs (技能 first): the 卫戍协议
 trait, 特性 / 天赋 and the bonds with their effects, then the remake's 潜能与练度 / voice / 外观; the skills under the
 official 「技能在战斗遇敌时自动触发」; the modules under 「模组在局内晋级为精锐后生效」 — the list's own sections and handlers
-on a light palette scoped to the panel (the list keeps its Detail). A card picked while its group still slides in is
+on a light palette scoped to the panel (the list keeps its Detail). The panel is `screens/loadoutSections.js DeckPanelView`, shared with the official
+自选编队 picker (§37.405), which also draws its NO INFO state (`DeckPanelEmpty`) and the deck hooks of `screens/deckScroll.js`. A card picked while its group still slides in is
 brought beside the drawer again once it lands. The official 确认 at the bottom right closes it (确认配置 closes 快速配置, now the elite's modules or the 潜能 / 练度 selects beside every card). On
 that tab Esc closes a popover, 快速配置, the drawer, then the overlay, and leaving the tab (干员持有, 自选编队, the 甄选干员 card,
 `openLoadout(…, tab)`) closes all three, so one Esc there closes the overlay. While the match's loadout is locked a

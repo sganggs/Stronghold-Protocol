@@ -292,6 +292,8 @@ section sits under the operator's name. 潜能与练度 immediately follows 皮�
 The order is 皮肤 → 潜能与练度 → 特质 → 技能 → 局内数值 → 模组 in 干员调配, and 皮肤 → 潜能与练度 → 技能 →
 局内数值 → 模组 in 自选编队: the picker draws the roster's own sections in the roster's order (a prototype pick omits
 cultivation, so 皮肤 is followed by its locked 技能 and 模组).
+The card view's white panel (`screens/loadoutSections.js DeckPanelView`: the 物资调配处's drawer, §37.401, and the official 自选编队
+picker in 规程, §37.405) has tabs instead: 皮肤 closes its 卫戍协议 tab, after 潜能与练度 and the voice.
 [ASSUMED] This is the existing remake panel order; official tables do not prescribe a skin picker layout.
 
 1. **The section is GLOBAL: every operator shows it, or none does.** The one question `SkinSection` asks is

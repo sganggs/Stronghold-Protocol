@@ -14,6 +14,8 @@
 // Since 0.2.2 the picker is the roster's own screen (screens/loadoutSections.js holds the detail sections both draw): its
 // one semantic difference is the DRAFT — a row's quick choice writes it (确认 saves it, 取消 / Esc drop it) while a 潜能 /
 // 练度 write stays immediate like the roster's; a taken option disables its row, a prototype's locked cells are static.
+// In 规程 outside 设置「经典界面」 the tab is the official 选择自选编队 and its tier picker instead (screens/diyDeck.js,
+// §37.405); this classic tab stays for 盟约's versions and 经典界面.
 
 import { useLayoutEffect, useState } from '../../vendor/hooks.module.js';
 import { html, Icon, Button, TierChip, TextField } from '../ui/components.js';
@@ -112,11 +114,11 @@ function SlotCard({ m, slot, pick, illegal, onOpen, onClear, ops = {}, onOps = n
  * The choices of one picker row (ui/diyModel.js pickChoices) behind a memo: the tier-6 list holds ~81 operators and every
  * row draws its skills and modules, so a search keystroke must not recompose all of them. The memo belongs to the loaded
  * backups.json — a language switch or a data reload replaces that object and drops the memo with it; nothing is cached
- * while the data is absent.
+ * while the data is absent. The official picker's cards read the same memo (screens/diyDeck.js, §37.405).
  */
 let choicesOf = null;
 const choicesMemo = new Map();
-function rowChoices(charId, slotId, D) {
+export function rowChoices(charId, slotId, D) {
   const backups = D?.backups ?? null;
   if (!backups) return pickChoices(charId, slotId, D);
   if (choicesOf !== backups) { choicesOf = backups; choicesMemo.clear(); }
