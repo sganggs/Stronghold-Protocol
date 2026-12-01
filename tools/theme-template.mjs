@@ -31,6 +31,7 @@ export function themeTemplateDocument() {
     description: '',
     thumbnail: '',
     preview: '',
+    offsets: {},
     colors: { ...DEFAULT_SKIN_COLORS },
     tokens: {},
     images,

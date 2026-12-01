@@ -34,6 +34,7 @@ is stripped). Other files that the manifest does not name are ignored and listed
   "description": "一句话",
   "thumbnail": "thumb.png",
   "preview": "preview.png",
+  "offsets": { "center": { "x": 0, "y": -0.1 }, "right": { "x": 0.3, "y": -0.2 } },
   "colors": { "skinLightColor": "#00FFC4" },
   "tokens": { "--mint-400": "#9fd0c4" },
   "images": { "shop_main": "ui/shop.png", "prep_ready": { "src": "ui/ready.png", "slice": [12, 24, 12, 24] } },
@@ -46,6 +47,16 @@ is stripped). Other files that the manifest does not name are ignored and listed
 `id` matches `^[a-z0-9][a-z0-9_-]{0,39}$`. `terminal` is reserved for the built-in look. `name` is required.
 `author`, `version` and `description` are optional. A bad value of those four refuses the whole pack. A bad colour,
 token, image or voice line drops that key and keeps the rest.
+
+`offsets` optionally moves the `center` top bar and the `right` countdown/ready group relative to their standard
+positions. Each group's `x` and `y` is an independently optional number in rem, between -2 and 2 inclusive; positive
+values move right or down, negative values left or up. Zero is an explicit override. Invalid entries are reported and
+ignored without dropping the other axes. Omitted offsets keep the standard inset, except the existing official
+`ac_n_iron` and `ac_s_closur` packs default to `right: { "x": 0.3, "y": -0.2 }` to align the group box with the HUD's
+safe-area edges; explicit values override each default independently. Legacy `countdownEdge: true` manifests and saved
+themes retain the same right-group offsets, but new themes should use `offsets`. Sprite transparency may require a
+further offset to align visible artwork. Offsets can move content outside the safe area or screen, so test at different
+screen sizes. The solo battle pause button stays at the HUD's bottom right independently of these offsets.
 
 Images: `.png` `.jpg` `.jpeg` `.webp` (animated WebP and APNG play in the browser). Audio: `.ogg` `.mp3`.
 `slice` is four integers, CSS pixels, top / right / bottom / left, drawn as `border-image` with no `fill` so the

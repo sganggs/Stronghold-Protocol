@@ -10,7 +10,7 @@
 import { seedReleaseRead } from '../helpers/releaseNotes.js';
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, existsSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, existsSync, unlinkSync, rmdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { zipStored } from '../../tools/theme-template.mjs';
@@ -90,7 +90,6 @@ describe('界面主题 (headless Chrome)', { skip: !ENABLED && 'set SP_E2E=1 (an
       () => getComputedStyle(document.documentElement).getPropertyValue('--sp-c-skin-light').trim() === '#123456',
       { timeout: 15000 },
     );
-
     await page.goto(`${base}/dev/game-mock.html?shot=1&phase=BATTLE_CHECK`, { waitUntil: 'networkidle0', timeout: 60000 });
     // 协议启动 shows its own screen only once that art is in (ui/protocolBoot.js); otherwise the plate falls back to the
     // phase strip (game.js THEME_PLATE). Either carries data-banner="gameStart" and must show the theme's picture.
@@ -103,5 +102,53 @@ describe('界面主题 (headless Chrome)', { skip: !ENABLED && 'set SP_E2E=1 (an
     }, { timeout: 15000, polling: 100 });
     assert.deepEqual(problems, []);
     await page.close();
+  });
+
+  test('custom check sprites survive hover and active state, and offsets survive reload', async (t) => {
+    const dir = mkdtempSync(join(tmpdir(), 'sp-theme-hud-'));
+    const zipPath = join(dir, 'theme.zip');
+    const json = JSON.stringify({
+      spTheme: 1, id: 'hud-e2e', name: 'HUD', offsets: { center: { x: .1, y: -.1 }, right: { x: .3, y: -.4 } },
+      images: { img_check_player: 'ui/check.png', img_check_enemy: 'ui/check.png' },
+    });
+    writeFileSync(zipPath, zipStored([
+      { name: 'theme.json', data: Buffer.from(json) },
+      { name: 'ui/check.png', data: PNG },
+    ]));
+    t.after(() => { unlinkSync(zipPath); rmdirSync(dir); });
+    const page = await browser.newPage();
+    t.after(() => page.close());
+    await page.setViewport({ width: 1280, height: 800 });
+    await seedReleaseRead(page);
+    await page.goto(`${base}/dev/game-mock.html?shot=1&phase=PREP`, { waitUntil: 'networkidle0', timeout: 60000 });
+    await page.click('button.gm__gear[aria-label="设置"]');
+    await page.click('[data-settings-tab="appearance"]');
+    await page.waitForSelector('[data-testid="theme-import-zip"]');
+    await (await page.$('[data-testid="theme-import-zip"]')).uploadFile(zipPath);
+    await page.waitForFunction(() => document.documentElement.dataset.spTheme === 'hud-e2e');
+    await page.reload({ waitUntil: 'networkidle0', timeout: 60000 });
+    await page.waitForFunction(() => document.documentElement.dataset.spTheme === 'hud-e2e');
+    assert.deepEqual(await page.evaluate(() => {
+      const style = document.documentElement.style;
+      return ['center-x', 'center-y', 'right-x', 'right-y'].map((key) => style.getPropertyValue(`--sp-offset-${key}`));
+    }), ['0.1rem', '-0.1rem', '0.3rem', '-0.4rem']);
+    for (const selector of ['[data-testid="check-player"]', '[data-testid="check-enemy"]']) {
+      for (const sprite of [false, true]) {
+        await page.mouse.move(0, 0);
+        await page.$eval(selector, (el, hasSprite) => {
+          el.classList.toggle('has-sprite', hasSprite);
+          el.classList.remove('is-on');
+          el.style.setProperty('--chk-sprite', 'none');
+        }, sprite);
+        const normal = await page.$eval(selector, (el) => getComputedStyle(el).backgroundImage);
+        assert.match(normal, /blob:/);
+        await page.hover(selector);
+        assert.equal(await page.$eval(selector, (el) => getComputedStyle(el).backgroundImage), normal, `${selector} hover (sprite=${sprite})`);
+        if (selector.includes('player')) {
+          await page.$eval(selector, (el) => el.classList.add('is-on'));
+          assert.equal(await page.$eval(selector, (el) => getComputedStyle(el).backgroundImage), normal, 'active player button');
+        }
+      }
+    }
   });
 });
