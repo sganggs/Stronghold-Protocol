@@ -7,6 +7,7 @@ import { BoardScene, LIGHTING } from '../../public/js/render/board3d/scene.js';
 import { parseObj } from '../../public/js/render/board3d/obj.js';
 import { resolveUvTable } from '../../public/js/render/board3d/atlas.js';
 import { DEVICE_BOX } from '../../public/js/render/tiles.js';
+import { TILE_H } from '../../public/js/render/style.js';
 import { switchableBox } from '../../public/js/render/app/view.js';
 import { presetCamera } from '../../public/js/render/projection.js';
 import { installFakePixi, fakeViewCtx } from './fakepixi.js';
@@ -96,7 +97,8 @@ test('mounds keep the old box even with client crates; other battle devices do n
   const board = boardOf(p);
   board.setStage({ ...stage, devices: [{ role: 'mound', key: 'mound', pos: [10, 5], active: true }] });
   const m = board.meshes.props;
-  near(bounds(m.geometry).max.z, 0.675 * 0.55);
+  // the box top is where units on the mound stand (tiles.js heightAt: TILE_H.mound), not 0.55 × the box
+  near(bounds(m.geometry).max.z, TILE_H.mound);
   assert.equal(m.material, board.mat.board);
   assert.notDeepEqual([...m.geometry.getAttribute('uv').array], [...model.uv]);
   assert.equal(board.boxGeometry().position.length, p.meshes.box.position.length);

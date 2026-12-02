@@ -33,6 +33,7 @@ import {
   sceneEnvTexture, applyWaterMaterial, trapMaterial,
 } from './materials.js';
 import { syncThreeCamera } from '../projection.js';
+import { TILE_H } from '../style.js';
 import { mergeSceneChunks, sceneMaterialKey, sceneWaterInfo, isSceneWater } from './load.js';
 
 /** Lighting rig (tuned against the official screenshots: bright even tops, darker sides, soft shadows). */
@@ -324,6 +325,16 @@ export class BoardScene {
 
   crateGeometry() { return this.clientCrateGeometry() || this.boxGeometry(); }
 
+  /**
+   * Height scale of the mound box: its top is the mound's standing height (render/style.js TILE_H.mound, tiles.js
+   * heightAt). A fixed 0.55 put the top of the 0.675-high box at 0.371, so units on a mound (战场#06) stood 0.11 tiles
+   * inside it.
+   */
+  moundScale() {
+    const top = this.boxGeometry().bounds?.z1;
+    return top > 1e-3 ? TILE_H.mound / top : 0.55;
+  }
+
   /** DeviceView's dimensions follow the active model; 2D and missing-art boxes keep their old spec. */
   deviceSpec(spec) {
     if (spec?.cannon) {
@@ -520,7 +531,7 @@ export class BoardScene {
       else if (d.kind === 'platform' && plat) platforms.push(placeMesh(plat, { x: d.c, y: d.r, z: d.z0 }));
       else if (d.kind === 'blower' && wind && this.mat.wind) blowers.push(placeMesh(wind, { x: d.c, y: d.r, z: d.z0 + 0.078, rot: DIR_TURNS[d.dir] ?? 0 }));
       else if (d.kind === 'blower' || d.kind === 'turret') crates.push(placeMesh(boxWithTop(this.pack?.uv, d.kind), { x: d.c, y: d.r, z: d.z0 }));
-      else if (d.kind === 'mound') crates.push(placeMesh(this.boxGeometry(), { x: d.c, y: d.r, z: d.z0, s: 0.95, sz: 0.55 }));
+      else if (d.kind === 'mound') crates.push(placeMesh(this.boxGeometry(), { x: d.c, y: d.r, z: d.z0, s: 0.95, sz: this.moundScale() }));
       else if (d.kind === 'bush') crates.push(placeMesh(bushData(), { x: d.c, y: d.r, z: d.z0 }));
     }
     if (blowers.length) this.meshes.blowers = this._mesh(mergeInto(blowers), this.mat.wind, { receive: false });
@@ -544,6 +555,25 @@ export class BoardScene {
     const list = (this.staticCrates || []).filter((d) => !inside(d)).map((d) => placeMesh(this.crateGeometry(), { x: d.c, y: d.r, z: d.z0 }));
     if (list.length) this.meshes.crates = this._mesh(mergeInto(list), this.clientCrateGeometry() ? this.mat.crate : this.mat.board);
     this.renderer.shadowMap.needsUpdate = true;
+  }
+
+  /** The visible prep cannon under the pointer, in stage coordinates. A unit pick still wins (app.js). */
+  pickPrepCannon(x, y, ground) {
+    if (!this.prepCannons?.length) return null;
+    const { w, h } = this.size;
+    const ray = new this.THREE.Raycaster();
+    ray.setFromCamera({ x: 2 * x / w - 1, y: 1 - 2 * y / h }, this.camera);
+    let closest = Infinity, hit = null, tileHit = null;
+    for (const [i, handle] of this.prepCannons.entries()) {
+      const { r: row, c: col } = this.staticCannons[i];
+      const mesh = handle.pickMesh;
+      if (!mesh || !mesh.visible) continue;
+      if (ground?.row === row && ground?.col === col) tileHit = { row, col };
+      mesh.updateWorldMatrix(true, false);
+      const distance = ray.intersectObject(mesh, false)[0]?.distance;
+      if (distance < closest) { closest = distance; hit = { row, col }; }
+    }
+    return hit || tileHit;
   }
 
   /** Battle rect (null in prep): static crates inside it are hidden (the sim spawns them as device units). */
@@ -723,7 +753,7 @@ export class BoardScene {
     const mesh = new T.Mesh(geom, mat);
     this.dynamic.add(mesh);
     let dead = false;
-    const h = { mesh: null, native: true, cannonModel: model, board: this, get destroyed() { return dead; },
+    const h = { mesh: null, pickMesh: mesh, native: true, cannonModel: model, board: this, get destroyed() { return dead; },
       update(cam, b) {
         if (!b || dead) return;
         mesh.visible = (b.alpha ?? 1) > .01;
@@ -768,6 +798,7 @@ export class BoardScene {
     let dead = false;
     const h = {
       mesh: null,
+      pickMesh: mesh,
       board: this,
       get destroyed() { return dead; },
       update(cam, b) {

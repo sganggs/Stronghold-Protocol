@@ -142,6 +142,23 @@ test('a running match refuses a role change, retaining the original participant'
   assert.equal(room.spectators.length, 0);
 });
 
+test('a player who left the running match cannot come back as a spectator of it (no ghost spectator entries)', (t) => {
+  const { lobby, room, host, join, player } = setup(t);
+  const guest = join('Guest');
+  ok(lobby.ready(guest, { ready: true }));
+  ok(lobby.start(host));
+  ok(lobby.leave(guest));
+  assert.equal(room.seatOf(guest.playerId)?.left, true, 'the departed seat stays until the match ends');
+  for (let i = 0; i < MAX_SPECTATORS + 1; i++) {
+    const r = lobby.spectate(guest, { code: room.code });
+    assert.equal(r.error, ERR.ROOM_STARTED);
+    assert.equal(r.detail, 'you left this match');
+  }
+  assert.equal(room.spectators.length, 0, 'no entry, so no spectator seat is taken');
+  ok(lobby.spectate(player('Watcher'), { code: room.code }));
+  assert.equal(room.spectators.length, 1);
+});
+
 test('solo rooms still have no spectator seats', (t) => {
   const { lobby, room, host } = setup(t, 'solo');
   const refused = lobby.spectate(host, { code: room.code });

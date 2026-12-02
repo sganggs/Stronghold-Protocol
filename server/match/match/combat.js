@@ -12,6 +12,7 @@ import { DELAYS, applyTempLayers } from './common.js';
 import { previewPlayer } from '../preview.js';
 import { morphBattleOpt } from '../../../shared/plugins/rules.js';
 import { reconcileCommandChests } from '../bandCommands.js';
+import { battleProgress } from '../../sim/spec.js';
 
 export class MatchCombat {
   /** Construct a battle; a constructor failure yields a finished stand-in (clean result) and is logged. */
@@ -88,7 +89,23 @@ export class MatchCombat {
     this.deadline = this.sched.instant ? 0 : this.sched.now() + Math.round((limit / this.gameSpeed) * 1000);
     this._defaultWatch();
     this.markPublic();
-    this.runner = new FieldRunner(this, this.fields, { onDone: (runner) => this.combatDone(runner) });
+    // Live pending LP is min(cap, counted leaks), the same number _pendingLpView publishes. A client-combat
+    // field (f.cc) has no server battle to read; the client's b.progress is the authority there.
+    const pending = new Map();
+    this.runner = new FieldRunner(this, this.fields, {
+      onTick: (runner) => {
+        let changed = false;
+        for (const f of runner.fields) {
+          if (!f.live || f.cc) continue;
+          const loss = Math.min(this.gd.lpCapPerRound, battleProgress(f.battle).leaks);
+          if (loss === (pending.get(f.fieldId) ?? 0)) continue;
+          pending.set(f.fieldId, loss);
+          changed = true;
+        }
+        if (changed) this.markPublic();
+      },
+      onDone: (runner) => this.combatDone(runner),
+    });
     this.runner.start();
   }
 

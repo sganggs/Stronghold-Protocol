@@ -600,6 +600,11 @@ remembered framing, side and shop state. **[ASSUMED]** seat s draws the
 block whose `ownerSeat` is s (the blocks are the same piece; the renderer passes no seat, so the first block); the key
 light is `sub_01`'s; the pen camera is fitted to the pen rect instead of the official `enemy_camera_param`.
 
+盐坨子炮 (MAP10) opens its prep card from the model or the tile underneath. Hit testing uses the rendered
+mesh on the 3D board and the rendered box on the 2D board. Only the primary button opens it, and a unit on the
+same press wins. The cannon reports its stage tile directly, including the row-6 mounts outside the Boss prep
+deployment grid.
+
 阻隔工事 (`trap_1105_accrate`, renderer `crate`; 0.3.1, GitHub #663, DESIGN §34.7): static prep crates and
 battle DeviceViews use the client's own 636-vertex / 344-triangle model and `TX_trap_1105_accrate`, extracted under
 `mesh/trap_110`, with its authored UVs. The battle prefab's identity parents, model rotation −90° about X and scale
@@ -1486,6 +1491,15 @@ Commercial Packaging displays each equipment instance's existing sale count and 
 original-owner rewards. Chiave displays active refresh progress and rewards earned this round without resetting counters.
 The sidebar and 本局信息 use the watched player's effects in both preparation scouting and combat spectating; a field
 with multiple members has no inferred owner's progress. Battle displays retain the values captured at preparation end.
+
+### Regulation custom squad confirmation
+
+The roster is arranged in compact portrait cards with the operator's profession, configured skill and module, and
+alliance marks. Each tier has its own selection count and remains visible with no configured candidates. Both tiers
+start at zero. The same confirmation button submits the selected slots, including an empty list. A human who has
+not confirmed when the countdown ends brings an empty list. Autoplay and bot seats keep their own selection
+policy. The initial count and tier layout are visible in [BV1qvWi6tEd4](https://www.bilibili.com/video/BV1qvWi6tEd4)
+(this round did not re-watch that recording or the silent clip).
 
 ### Studio class size limits (§37.17)
 

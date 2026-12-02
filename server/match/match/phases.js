@@ -364,8 +364,8 @@ export class MatchPhases {
   }
 
   /**
-   * The bring a seat gets when it does not choose: a bot's ranked picks, otherwise the first legal slots per tier
-   * [ASSUMED]. An empty bot roster is synthesized first.
+   * The bring for a controlled seat: a bot's ranked picks, or the first legal slots for a player who enabled autoplay
+   * [ASSUMED]. An empty bot roster is synthesized first. A live human who does not confirm brings nothing.
    * @param {any} ps
    * @returns {string[]}
    */
@@ -457,7 +457,7 @@ export class MatchPhases {
     this._diyAdvanceTimer = null;
     void timeout;
     for (const ps of this.order) {
-      if (ps.diyBring == null) this._applyDiyBring(ps, this._diyChoice(ps));
+      if (ps.diyBring == null) this._applyDiyBring(ps, ps.botControlled ? this._diyChoice(ps) : []);
     }
     this.enterBattleCheck();
   }
