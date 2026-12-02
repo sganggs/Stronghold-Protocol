@@ -31,6 +31,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import bundle_paths  # noqa: E402
 from extract import ROOT, locate_client  # noqa: E402
 
 import aklz4  # noqa: F401
@@ -78,7 +79,7 @@ def main():
     wanted = {enemies[k].get('spine') or k: k for k in keys if k in enemies}
 
     rows = {}
-    for f in sorted((ab_root / 'battle').glob('enm_pfb*.ab')):
+    for f in bundle_paths.glob_bundles(ab_root / 'battle', 'enm_pfb*.ab'):
         env = UnityPy.load(str(f))
         by_id = {o.path_id: o for o in env.objects}
         for name, obj in env.container.items():

@@ -138,6 +138,7 @@ import autochess_themes  # noqa: E402 (official in-match UI themes; UnityPy only
 import fonts  # noqa: E402 (local-only Font bytes -> public/assets/local/fonts; ignored by git)
 import season_entry  # noqa: E402 (规程's opening for the title screen; UnityPy only when it runs)
 import skins  # noqa: E402 (official outfits and the picture gallery, opt-in; UnityPy only when they run)
+import bundle_paths  # noqa: E402 (plain and .<6 hex>.ab bundle names)
 from bundles import client_bundles  # noqa: E402 (Windows hot updates over the packaged client)
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -674,8 +675,9 @@ def dep_bundles(ab_root, kinds):
     if 'Material' not in kinds:
         return []
     root = Path(ab_root)
-    extra = [root / SHADER_DEPS_ROOT] if (root / SHADER_DEPS_ROOT).is_file() else []
-    return sorted(p for p in root.glob(SHADER_DEPS) if p.is_file()) + extra
+    extra = bundle_paths.resolve(root, SHADER_DEPS_ROOT)
+    shaders = bundle_paths.glob_bundles(root, SHADER_DEPS)
+    return shaders + ([extra] if extra is not None else [])
 
 
 _NORMAL_Z = None
@@ -859,8 +861,8 @@ def export_bundle(ab_root, job, out_root, manifest, log):
     import aklz4  # noqa: F401  (registers the LZ4AK decoder)
     import UnityPy
     rel, sub, kinds, keep, opts = job_parts(job)
-    src = ab_root / rel
-    if not src.exists():
+    src = bundle_paths.resolve(ab_root, rel)
+    if src is None:
         log(f'skip (missing) {rel}')
         return 0
     try:
@@ -1298,7 +1300,7 @@ def export_enemy_spines(ab_root, out_root, manifest, log, ids=None):
     import aklz4  # noqa: F401  (registers the LZ4AK decoder)
     import UnityPy
     wanted, n = set(ENEMY_SPINES if ids is None else ids), 0
-    for f in sorted(Path(ab_root).glob(ENEMY_ART)):
+    for f in bundle_paths.glob_bundles(ab_root, ENEMY_ART):
         if not wanted:
             break
         try:
@@ -1324,7 +1326,7 @@ def export_enemy_spines(ab_root, out_root, manifest, log, ids=None):
         # Variant prefabs may use another identity's SkeletonDataAsset (e.g. acfnc_2 and aceel_2).
         # Follow the official PPtr, never infer a model alias from the id's suffix.
         env = fx.AssetEnv(ab_root, fx.scan_cabs(ab_root, dirs=('refs/arts',)))
-        for bundle in sorted(Path(ab_root).glob(fx.ENEMY_GLOB)):
+        for bundle in bundle_paths.glob_bundles(ab_root, fx.ENEMY_GLOB):
             if not wanted:
                 break
             rel = bundle.relative_to(ab_root).as_posix()
@@ -1363,7 +1365,7 @@ def export_token_spines(ab_root, out_root, manifest, log, ids=None):
     import aklz4  # noqa: F401  (registers the LZ4AK decoder)
     import UnityPy
     wanted, n = set(TOKEN_SPINES if ids is None else ids), 0
-    for f in sorted(Path(ab_root).glob(TOKEN_PACKS)):
+    for f in bundle_paths.glob_bundles(ab_root, TOKEN_PACKS):
         if not wanted:
             break
         try:

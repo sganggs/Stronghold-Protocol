@@ -355,6 +355,8 @@ must point into scratch: `--out` alone still writes the default `data/local-asse
 drop count, and every deletion names both renderer ids, object paths, groups and triangle count. These files
 remain local; no official scene bytes belong in git or fixtures.
 
+Client 2.8.01 names an AssetBundle `<stem>.<6 hex>.ab`. Older clients, including the iOS build, keep `<stem>.ab`. `tools/local-extract/bundle_paths.py` resolves every logical path and glob in the extractor, so both layouts open. When the requested path exists it is used. Otherwise the plain file wins when both names are present, and a plain-named client is read as before. When several hashed copies of one stem exist and the plain file does not, the lexicographically greatest 6-hex suffix wins. [ASSUMED] That suffix is a content hash, not a version number; a normal install has one file per stem. The CAB index (`.cache/ab-cab-index.json`, version 2) includes a fingerprint of the `.ab` names, so a renamed bundle is scanned again. Container indexes under `.cache/fx/` stay keyed by the actual relative path, size and mtime.
+
 ### In-match UI themes
 
 The three official AUTOCHESS_SKIN themes — `ac_n_initial` 卫戍协议终端 (规程's default in-match look), `ac_n_iron` 乌萨斯齐心团 and `ac_s_closur` “全能的”可露希尔 — extract only with `tools/local-extract/extract.py --only theme` or `--only theme/<id>` (`tools/local-extract/autochess_themes.py`). The release packages carry `ac_n_initial` and `ac_n_iron`; `ac_s_closur` is held back and offered as an importable pack (`tools/package.mjs --theme-packs`; [THEMES.md](THEMES.md), history §37.232). A plain extract does not touch them, and they are not in `expected_local_groups`.

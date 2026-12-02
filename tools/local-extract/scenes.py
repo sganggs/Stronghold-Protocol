@@ -35,6 +35,8 @@ import json
 import re
 import struct
 from pathlib import Path
+
+import bundle_paths
 from scene_transport import write_scene_bins, record_scene_bins
 
 SAND = ['arts/maps/map_autochesssand/res.ab', 'arts/maps/map_survivaloasis_city/res.ab', 'arts/maps/map_yumen/res.ab']
@@ -203,13 +205,28 @@ def scene_bundle(stage_id):
 
 
 def find_scene(stage_id, roots):
-    """The first existing scene bundle of `stage_id` under `roots` (AB roots), or None."""
+    """The first existing scene bundle of `stage_id` under `roots` (AB roots), or None.
+
+    The logical name is ``level_<id>.ab``. A client that ships ``level_<id>.<6 hex>.ab``
+    resolves to that file.
+    """
     rel = scene_bundle(stage_id)
     for root in roots:
-        p = Path(root) / rel
-        if p.is_file():
+        p = bundle_paths.resolve(root, rel)
+        if p is not None:
             return p
     return None
+
+
+def lighting_bundle(scene_path):
+    """The scene's lightingdata bundle, or None.
+
+    The scene file may be ``level.ab`` or ``level.<6 hex>.ab``. Lighting lives in
+    ``<level>/lightingdata.ab`` beside that file (a hash on lightingdata is accepted).
+    ``with_suffix('')`` on a hashed scene name would look in ``level.<hash>/`` and miss.
+    """
+    scene_path = Path(scene_path)
+    return bundle_paths.resolve(scene_path.parent, f'{bundle_paths.logical_stem(scene_path)}/lightingdata.ab')
 
 
 # ---- small pure-Python linear algebra (row-major 3×4 affine matrices: [r0, r1, r2], each [a, b, c, t]) -----------
@@ -445,9 +462,15 @@ def export_scene(stage_id, deps, scene_path, ab_root, out_root, manifest, log, m
         return 0
     objects = {o.path_id: o for o in env.objects}
     scene_objs = list(objects.values())
-    light_bundle = scene_path.with_suffix('') / 'lightingdata.ab'
-    extra = [light_bundle] if light_bundle.is_file() else []
-    for dep in [*(Path(ab_root) / d for d in [*deps, *COMMON_DEPS]), *shader_deps]:
+    light_bundle = lighting_bundle(scene_path)
+    extra = [light_bundle] if light_bundle is not None else []
+    for rel in [*deps, *COMMON_DEPS]:
+        found = bundle_paths.resolve(ab_root, rel)
+        if found is not None:
+            extra.append(found)
+        else:
+            log(f'  warn {stage_id}: dependency {rel} missing (its materials are skipped)')
+    for dep in shader_deps:
         if Path(dep).is_file():
             extra.append(Path(dep))
         else:

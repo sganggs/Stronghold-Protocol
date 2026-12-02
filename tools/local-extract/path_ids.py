@@ -18,6 +18,8 @@ import json
 import sys
 from pathlib import Path
 
+import bundle_paths as bp
+
 ROOTS = {
     'panel_shop_main': 7432215050684510296,
     'autochess_shop': 8128090833685279333,
@@ -51,8 +53,15 @@ def bundle_paths(data):
     roots = (Path(data) / 'PersistentData' / 'Bundles',
              Path(data) / 'StreamingAssets' / 'AB' / 'Windows',
              Path(data))
-    theme, battle = (next((path for path in (root / rel for root in roots) if path.is_file()), None)
-                     for rel in BUNDLE_REL)
+
+    def first(rel):
+        for root in roots:
+            found = bp.resolve(root, rel)
+            if found is not None:
+                return found
+        return None
+
+    theme, battle = first(BUNDLE_REL[0]), first(BUNDLE_REL[1])
     if theme is not None and battle is not None:
         return theme, battle
     theme = theme or roots[0] / BUNDLE_REL[0]

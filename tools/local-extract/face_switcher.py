@@ -22,6 +22,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import bundle_paths  # noqa: E402
 from extract import locate_client  # noqa: E402
 
 
@@ -71,16 +72,20 @@ def main():
         sys.exit(f'face_switcher: missing extractor dependency: {err}')
 
     if args.only:
-        files = [ab_root / 'chararts' / f'{c.strip()}.ab' for c in args.only.split(',') if c.strip()]
+        files = []
+        for cid in [c.strip() for c in args.only.split(',') if c.strip()]:
+            rel = f'chararts/{cid}.ab'
+            found_file = bundle_paths.resolve(ab_root, rel)
+            files.append(found_file if found_file is not None else ab_root / rel)
     else:
-        files = sorted((ab_root / 'chararts').glob('char_*.ab'))
+        files = bundle_paths.glob_bundles(ab_root / 'chararts', 'char_*.ab')
     found = {}
     for f in files:
         if not f.exists():
             print(f'missing: {f.name}', file=sys.stderr)
             continue
         try:
-            found[f.stem] = face_switcher_fields(UnityPy.load(str(f)))
+            found[bundle_paths.logical_stem(f)] = face_switcher_fields(UnityPy.load(str(f)))
         except Exception as err:  # noqa: BLE001  one unreadable bundle must not abort the scan
             print(f'FAIL {f.name}: {type(err).__name__}: {err}', file=sys.stderr)
             continue

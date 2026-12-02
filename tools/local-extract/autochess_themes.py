@@ -50,6 +50,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
+import bundle_paths
 import ui_components as uic
 import unity_deps
 
@@ -1400,9 +1401,27 @@ def _index_bundles(roots):
 
 
 def _find_ending(index, suffix):
-    suffix = suffix.lower().lstrip('/')
-    hits = sorted(rel for rel in index if '/' in rel and rel.endswith(suffix))
-    return index[hits[0]] if hits else index.get(suffix)
+    """First bundle whose logical path ends with `suffix`.
+
+    A 6-hex content hash before `.ab` is ignored, so `outer.ef0194.ab` matches
+    `outer.ab`. Several files with one logical path use bundle_paths.choose
+    (plain name, else the greatest hash). `voice/` still does not match
+    `voice_cn/` because the logical path must end with the suffix. When several
+    logical paths match, the lexicographically first logical path wins — the
+    same pick as sorting the relative paths on a plain-named client.
+    """
+    suffix = bundle_paths.logical_posix(suffix.lower().lstrip('/'))
+    groups = {}
+    for rel, path in index.items():
+        if '/' not in rel:
+            continue
+        logical = bundle_paths.logical_posix(rel)
+        if logical.endswith(suffix):
+            groups.setdefault(logical, []).append(path)
+    if not groups:
+        return index.get(suffix)
+    logical = sorted(groups)[0]
+    return bundle_paths.choose(groups[logical])
 
 
 def _load_env(path):
