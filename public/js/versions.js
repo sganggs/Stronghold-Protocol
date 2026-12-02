@@ -19,7 +19,7 @@
 // data.js as it reads a gameplay plugin's content set.
 // Texts go through t() (docs/I18N.md).
 
-import { DEFAULT_VERSION, VERSIONS, versionById, versionSlug } from '../../shared/versions.js';
+import { DEFAULT_VERSION, LOBBY_DEFAULT_VERSION, VERSIONS, versionById, versionSlug } from '../../shared/versions.js';
 import { DIFFICULTIES, modeIdFor } from '../../shared/constants.js';
 import { t, N_ } from '../../shared/i18n.js';
 import { loadPref, savePref, selectRoute, store as appStore } from './store.js';
@@ -259,12 +259,14 @@ export const REGULATION_SEASON = 'act3autochess';
 /**
  * The version the start-up screens wear (the entry film, the title backdrop, the title music): this browser's lobby
  * version as stored (`sp.pref.lobby.version`, the list not loaded yet), else 规程 — a first start opens on 规程, a later
- * one on the version the lobby was left on (the owner, 2026-11-13).
+ * one on the version the lobby was left on (the owner, 2026-11-13). 规程 is the lobby default when that is a 规程 version
+ * (第三期下半 since the 2026-12-02 update), else the first 规程 version of the registry.
  * @param {any} s the app store's state
  */
 export function startupVersion(s) {
   const pref = s?.lobbyVersion;
   if (typeof pref === 'string' && versionById(pref)) return pref;
+  if (versionById(LOBBY_DEFAULT_VERSION)?.season === REGULATION_SEASON) return LOBBY_DEFAULT_VERSION;
   return VERSIONS.find((v) => v.season === REGULATION_SEASON)?.id || DEFAULT_VERSION;
 }
 

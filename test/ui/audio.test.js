@@ -272,7 +272,8 @@ describe('per-season BGM', () => {
     assert.equal(musicSeason(lowerLobby), 'act3autochess', 'no manifest: the season, so an older file keeps playing');
     assert.equal(musicSeason({ versions: listed, lobbyVersion: 'act3autochess@V3_1_1', session: {} }, seasonal), 'act3autochess@V3_1_1', 'title');
     assert.equal(musicSeason({ versions: listed, lobbyVersion: 'act3autochess@V3_1', session: {} }, seasonal), 'act3autochess', '上半 has no table of its own');
-    assert.equal(musicSeason({ versions: listed, lobbyVersion: null, session: {} }, seasonal), 'act3autochess', 'a first start is 规程上半');
+    assert.equal(musicSeason({ versions: listed, lobbyVersion: null, session: {} }, seasonal), 'act3autochess@V3_1_1',
+      'a first start is the lobby default 规程 version (第三期下半)');
     assert.equal(musicSeason({
       versions: listed, session: { entered: true }, room: { version: 'act3autochess@V3_1_1' },
     }, seasonal), 'act3autochess@V3_1_1', 'a room, spectators included');
