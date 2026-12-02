@@ -30,8 +30,12 @@ another bundle needs the CAB index of unity_deps.py, which caches its scan in .c
 [ASSUMED] A prefab slot's image is the main background or frame sprite (pick_main_sprite), not every
 sprite in the prefab. [ASSUMED] ac_s_closur has no skinSoundPreviewDict; its CN clip names match
 ac_n_iron, so the same voiceId → placeType rows are used. [ASSUMED] Voice files are MP3 quality 4, the
-same local choice as versions.export_audio, not the ogg name in the pack example. Japanese clips are
-extracted under voice/jp/ and are not listed in theme.json, so one trigger does not play both languages.
+same local choice as versions.export_audio, not the ogg name in the pack example. The Chinese lines
+(voice_cn/<id>.ab, else the theme's sound-effect bundle audio/autochess_skin_se/<id>.ab) are `voice`; every
+other dub the client holds (VOICE_DUBS: voice/<id>.ab Japanese, voice_en/ English, voice_kr/ Korean) is written
+under voice/<dub>/ with the same clip names and listed in theme.json `voiceLangs` (dub → trigger → files), so the
+player's 语音语言 picks one language per trigger and Chinese stays the fallback (shared/uiTheme.js). Bundle names
+are matched without the 2.8 Windows client's content hash (bundle_key).
 [ASSUMED] When UnityPy returns only the tight mesh, the raster is padded back to the sprite rect
 using textureRectOffset (bottom-left), so a button file matches the rect the prefab displays.
 [ASSUMED] shop_main is omitted unless the shop prefab has a plate at least 480×150 that is not a
@@ -131,6 +135,13 @@ TRIGGER_ORDER = (
     'AUTOCHESS_COUNTDOWN', 'AUTOCHESS_MERGE_TRIPLE', 'AUTOCHESS_ALLIANCE_LEVEL',
     'AUTOCHESS_FREEZE',
 )
+# The voice dubs a theme can carry beside its Chinese lines, in the client's 语音语言 names (public/js/voicePrefs.js
+# VOICE_LANGS without 'cn'), and the folder of the client's AssetBundles each lies in — the operators' layout
+# (audio/sound_beta_2/voice_cn|voice|voice_en|voice_kr/<id>.ab, docs/ASSETS.md 干员战斗语音). Each dub is written under
+# voice/<dub>/ with the Chinese clip names and listed in theme.json `voiceLangs`.
+VOICE_DUBS = (('jp', 'voice'), ('en', 'voice_en'), ('kr', 'voice_kr'))
+# The content hash the 2.8 Windows client puts before `.ab` (bundle_key).
+BUNDLE_HASH = re.compile(r'\.[0-9a-f]{6}(?=\.ab$)')
 HEX_COLOR = re.compile(r'^#[0-9A-F]{6}([0-9A-F]{2})?$')
 PIN_RE = re.compile(r"default:\s*'([0-9a-f]{40})'")
 VERSION_RE = re.compile(r'CN data (\d+\.\d+\.\d+)')
@@ -659,10 +670,11 @@ def voice_rows_for(theme_id, sound_dict):
     return [], False
 
 
-def voice_groups(rows, present_clips=None):
+def voice_groups(rows, present_clips=None, prefix='voice/'):
     """placeType → ['voice/cn_001.mp3', …] in sortId order. A clip not in present_clips is skipped.
 
-    present_clips is a set of lower-case voice ids, or None to keep every row.
+    present_clips is a set of lower-case voice ids, or None to keep every row. `prefix` is the files' folder
+    (`voice/jp/` for the Japanese dub, which keeps the Chinese clip names).
     """
     grouped = {}
     ordered = sorted(rows or [], key=lambda row: ((row or {}).get('sortId') or 0, (row or {}).get('voiceId') or ''))
@@ -675,7 +687,7 @@ def voice_groups(rows, present_clips=None):
             continue
         if present_clips is not None and voice_id.lower() not in present_clips:
             continue
-        rel = f'voice/{voice_id.lower()}.mp3'
+        rel = f'{prefix}{voice_id.lower()}.mp3'
         bucket = grouped.setdefault(place, [])
         if rel not in bucket:
             bucket.append(rel)
@@ -684,13 +696,31 @@ def voice_groups(rows, present_clips=None):
     return {key: grouped[key] for key in ranked}
 
 
-def build_theme(meta, colors, images, banners, voice):
-    """spTheme 1 object. Keys are exactly the pack's, in the documented order."""
+def dub_groups(rows, dub_clips):
+    """theme.json `voiceLangs`: dub → placeType → ['voice/<dub>/cn_001.mp3', …], in VOICE_DUBS order.
+
+    `dub_clips` is dub → the lower-case voice ids exported for it (export_voice's keys). The rows are the Chinese ones:
+    the dubs keep the clip names. A dub with no exported row is left out, so a theme with the Chinese lines alone has
+    no `voiceLangs`.
+    """
+    out = {}
+    for dub, _folder in VOICE_DUBS:
+        clips = (dub_clips or {}).get(dub)
+        if not clips:
+            continue
+        groups = voice_groups(rows, set(clips), prefix=f'voice/{dub}/')
+        if groups:
+            out[dub] = groups
+    return out
+
+
+def build_theme(meta, colors, images, banners, voice, voice_langs=None):
+    """spTheme 1 object. Keys are exactly the pack's, in the documented order; `voiceLangs` only when a dub exists."""
     banner_out = {}
     for key in BANNER_KEYS:
         if key in (banners or {}):
             banner_out[key] = banners[key]
-    return {
+    doc = {
         'spTheme': SP_THEME,
         'id': meta['id'],
         'name': meta.get('name') or meta['id'],
@@ -704,6 +734,25 @@ def build_theme(meta, colors, images, banners, voice):
         'banners': banner_out,
         'voice': voice or {},
     }
+    if voice_langs:
+        doc['voiceLangs'] = voice_langs
+    return doc
+
+
+def voice_langs_ok(value):
+    """theme.json `voiceLangs`: a VOICE_DUBS dub → a non-empty object of trigger → non-empty list of voice/<dub>/ files."""
+    dubs = {dub for dub, _folder in VOICE_DUBS}
+    if not isinstance(value, dict) or not value:
+        return False
+    for dub, groups in value.items():
+        if dub not in dubs or not isinstance(groups, dict) or not groups:
+            return False
+        for files in groups.values():
+            if not isinstance(files, list) or not files:
+                return False
+            if any(not isinstance(rel, str) or not rel.startswith(f'voice/{dub}/') for rel in files):
+                return False
+    return True
 
 
 def theme_errors(doc):
@@ -711,12 +760,14 @@ def theme_errors(doc):
     errors = []
     if not isinstance(doc, dict):
         return ['not an object']
-    extra = set(doc) - set(THEME_KEYS) - {'character'}
+    extra = set(doc) - set(THEME_KEYS) - {'character', 'voiceLangs'}
     missing = set(THEME_KEYS) - set(doc)
     if extra:
         errors.append('extra keys: ' + ','.join(sorted(extra)))
     if 'character' in doc and not character_ok(doc.get('character')):
         errors.append('character')
+    if 'voiceLangs' in doc and not voice_langs_ok(doc.get('voiceLangs')):
+        errors.append('voiceLangs')
     if missing:
         errors.append('missing keys: ' + ','.join(sorted(missing)))
     if doc.get('spTheme') != SP_THEME:
@@ -1309,25 +1360,39 @@ def text_named(env, name):
     return None
 
 
+def bundle_key(name):
+    """A bundle path as the lookups name it: lower-case, without the content hash before `.ab`.
+
+    The Windows client of 2.8 (2026-11-24) names every bundle `<stem>.<6 hex>.ab`
+    (`ui/autochess/autochessvariantskin/[uc]ac_s_closur.759d59.ab`, `audio/autochess_skin_se/ac_n_iron.03c094.ab`); the
+    iOS client, a hot-update cache from before 2.8 and a backup keep `<stem>.ab`. Both are indexed under the plain
+    name, so `_find_ending(index, 'voice_cn/ac_s_closur.ab')` finds either.
+    """
+    return BUNDLE_HASH.sub('', str(name).lower())
+
+
 def _index_bundles(roots):
-    """Lower-case relative path → file. The first root wins. Filename keys are stored only when unique."""
+    """`bundle_key` of the relative path (lower-case, no content hash) → file. The first root wins.
+
+    Filename keys are stored only when unique.
+    """
     found, names = {}, {}
     for root in roots:
         root = Path(root)
         if not root.exists():
             continue
         if root.is_file():
-            found.setdefault(root.name.lower(), root)
+            found.setdefault(bundle_key(root.name), root)
             continue
         for dirpath, _dirnames, filenames in os.walk(root):
             for filename in filenames:
                 if not filename.lower().endswith('.ab'):
                     continue
                 path = Path(dirpath) / filename
-                rel = path.relative_to(root).as_posix().lower()
+                rel = bundle_key(path.relative_to(root).as_posix())
                 if rel not in found:
                     found[rel] = path
-                    names.setdefault(filename.lower(), []).append(path)
+                    names.setdefault(bundle_key(filename), []).append(path)
     for filename, paths in names.items():
         if len(paths) == 1:
             found.setdefault(filename, paths[0])
@@ -1848,7 +1913,8 @@ def export_themes(themes_dirs, out_root, manifest, log, ids, repo_root, game_roo
             continue
         total += count
         records.append(record)
-        log(f'theme {theme_id}: {count} files, {record["restyled"]} restyled slots, voice {record["voiceClips"]}')
+        dubs = ''.join(f', {dub} {n}' for dub, n in record['voiceLangs'].items())
+        log(f'theme {theme_id}: {count} files, {record["restyled"]} restyled slots, voice {record["voiceClips"]}{dubs}')
     summary_dir = out_root / THEME_SUB
     summary_dir.mkdir(parents=True, exist_ok=True)
     (summary_dir / 'summary.json').write_text(
@@ -1983,31 +2049,37 @@ def _export_one(theme_id, loaded, books, outer_env, index, out_root, manifest, l
 
     rows, voice_assumed = voice_rows_for(theme_id, sounds)
     voice_files = {}
+    dub_files = {}
     if rows:
         voice_bundle = _find_ending(index, f'audio/autochess_skin_se/{theme_id}.ab')
         cn_bundle = _find_ending(index, f'voice_cn/{theme_id}.ab')
-        jp_bundle = _find_ending(index, f'voice/{theme_id}.ab')
-        # voice/ must not match voice_cn/. _find_ending requires the suffix at the end, and
-        # voice_cn/… does not end with voice/….
+        # The Chinese lines: voice_cn/, else the theme's own sound-effect bundle (乌萨斯齐心团, voicePackType SINGLE).
         target = cn_bundle or voice_bundle
         if target is not None:
             try:
                 voice_files = export_voice(target, dest / 'voice', 'voice/')
             except Exception as err:
                 log(f'  warn {theme_id} voice: {err}')
-        if jp_bundle is not None and jp_bundle != target:
+        # Every other dub the client holds. voice/ must not match voice_cn/ (or voice_en/ …): _find_ending requires
+        # the suffix at the end, and voice_cn/… does not end with voice/….
+        for dub, folder in VOICE_DUBS:
+            bundle = _find_ending(index, f'{folder}/{theme_id}.ab')
+            if bundle is None or bundle == target:
+                continue
             try:
-                export_voice(jp_bundle, dest / 'voice' / 'jp', 'voice/jp/')
+                dub_files[dub] = export_voice(bundle, dest / 'voice' / dub, f'voice/{dub}/')
             except Exception as err:
-                log(f'  warn {theme_id} jp voice: {err}')
+                log(f'  warn {theme_id} {dub} voice: {err}')
     present = set(voice_files)
     voice = voice_groups(rows, present) if rows else {}
+    voice_langs = dub_groups(rows, dub_files) if rows else {}
     for rel in voice_files.values():
         _list_file(manifest, group, rel, kind='AudioClip')
-    jp_dir = dest / 'voice' / 'jp'
-    if jp_dir.is_dir():
-        for path in sorted(jp_dir.glob('*.mp3')):
-            _list_file(manifest, group, f'voice/jp/{path.name}', kind='AudioClip')
+    for dub, _folder in VOICE_DUBS:
+        dub_dir = dest / 'voice' / dub
+        if dub_dir.is_dir():
+            for path in sorted(dub_dir.glob('*.mp3')):
+                _list_file(manifest, group, f'voice/{dub}/{path.name}', kind='AudioClip')
 
     hubs = read_hubs(env)
 
@@ -2042,7 +2114,7 @@ def _export_one(theme_id, loaded, books, outer_env, index, out_root, manifest, l
         'description': skin.get('skinDesc') or '',
         'version': version,
     }
-    theme = build_theme(skin_meta, colors_of(color_row), images, banners, voice)
+    theme = build_theme(skin_meta, colors_of(color_row), images, banners, voice, voice_langs)
     if character:
         theme['character'] = character
     problems = theme_errors(theme)
@@ -2230,6 +2302,8 @@ def _export_one(theme_id, loaded, books, outer_env, index, out_root, manifest, l
         'voice': {key: len(files) for key, files in voice.items()},
         'voiceAssumed': voice_assumed,
         'voiceClips': sum(len(files) for files in voice.values()),
+        # dub → clips listed in theme.json voiceLangs (VOICE_DUBS); the Chinese lines are voiceClips
+        'voiceLangs': {dub: sum(len(files) for files in groups.values()) for dub, groups in voice_langs.items()},
         'spine': layout['spine'],
         'fonts': layout['fonts'],
         'hubs': {name: len(rows) for name, rows in layout['hubs'].items()},

@@ -295,6 +295,20 @@ test('the packages hold back 可露希尔: its group and ui/outer sprites leave 
     assert.match(fullReadme, /官方字体不在包里/);
     assert.match(fullReadme, /It carries the shop documents/);
     assert.match(fullReadme, /The official fonts are not in the pack/);
+    assert.doesNotMatch(fullReadme, /语音语言|Voice Language/, 'no dub line for a pack with the Chinese lines alone');
+
+    // a dub the extractor wrote under voice/<dub>/ goes into the pack, and the README names it
+    put('public/assets/local/themes/ac_s_closur/voice/cn_001.mp3', 'x');
+    put('public/assets/local/themes/ac_s_closur/voice/jp/cn_001.mp3', 'x');
+    local.groups[GROUP]['voice/cn_001.mp3'] = at('public/assets/local/themes/ac_s_closur/voice/cn_001.mp3');
+    local.groups[GROUP]['voice/jp/cn_001.mp3'] = at('public/assets/local/themes/ac_s_closur/voice/jp/cn_001.mp3');
+    put('data/local-assets.json', JSON.stringify(local));
+    const [dubbed] = themePackPlans(dir, { scan: false });
+    assert.deepEqual(dubbed.problems, []);
+    assert.ok(dubbed.files.includes('voice/jp/cn_001.mp3'));
+    const dubReadme = themePackReadme(dubbed);
+    assert.match(dubReadme, /主题语音有中文和日文配音：按「设置 → 声音 → 语音语言」播放，没有的语言播中文。/);
+    assert.match(dubReadme, /The voice lines come in Chinese and Japanese/);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

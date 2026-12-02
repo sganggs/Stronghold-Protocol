@@ -1249,7 +1249,11 @@ it is such a pack, imported by its owner.
 - **卫戍语音:** the theme's background art (a custom pack's preview) and its lines in the official trigger order with the
   official titles (`voiceRows`: one title per trigger, numbered when a title has several lines), each played at the 干员语音
   volume by `uiTheme.js playThemeVoiceLine` (another tap or line stops it). The official 语音已设置 is left out: the voice
-  belongs to the theme here [ASSUMED].
+  belongs to the theme here [ASSUMED]. The lines are the player's 语音语言 dub, as a match speaks them: a theme's
+  `voiceLangs[<lang>]` line where it has one, else its Chinese `voice` line (`shared/uiTheme.js themeVoiceLines` /
+  `themeVoiceIn`; an official pack whose theme.json predates `voiceLangs` speaks the voice/<dub>/ files it has beside
+  voice/, `derivedVoiceLangs`; docs/THEMES.md "Dubs"). 可露希尔 has Chinese and Japanese, 乌萨斯齐心团 Chinese only
+  (the official SINGLE pack), 卫戍协议终端 no voice.
 Sizes are the recording's (1 px = .01rem at 1920 wide); short screens keep 44 px taps and capped text [ASSUMED: sizes, colours,
 the backdrop]. Tests: `test/ui/theme-screen.test.js`, `test/ui/theme-screen.e2e.test.js`.
 
