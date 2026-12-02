@@ -3,8 +3,10 @@
 // Sources: data/assets.json → audio (docs/ASSETS.md):
 //   bgm { lobby, prep, combat, combatAlts?: [ {intro?, loop}, … ], unite?: { intro?, loop }, boss: { intro?, loop } },
 //   bossBgm { [bossId]: { intro?, loop } },
-//   seasons?: { [season]: { bgm: { lobby?, combatAlts?, unite? }, bossBgm } } — every season but the default.
-//   A missing slot uses the top-level track. unite: null ⇒ [ASSUMED] 联防 keeps the round's 开战 track.
+//   seasons?: { [season | versionId]: { bgm: { lobby?, combatAlts?, unite? }, bossBgm } } — every season but the
+//   default, plus a version id whose banks differ from that season (第三期下半: act3autochess@V3_1_1). The season key
+//   stays the earlier version. A missing slot uses the top-level track. A version id with no table of its own reads
+//   its season's table. unite: null ⇒ [ASSUMED] 联防 keeps the round's 开战 track.
 //   voice { [charId]: { start, faceEnemy, select, place, skill1…skill4, squad, squadFirst, result*, gacha } },
 //   voiceJp / voiceEn / voiceKr / voiceNative { [charId]: { …the same slots } } (日本語 / English / 한국어 / the
 //   operator's own-language dub; settings 语音语言 and the per-operator override; see voiceLine / VOICE_TREES),
@@ -22,7 +24,8 @@
 // - 开战 BGM: `bgm.combatAlts` are the mode's own battle tracks (塞壬唱片 骑士之日 / 无畏者). The track is fixed per
 //   round, not drawn: 无畏者 through rounds 1–7 and 骑士之日 from round 8 on (`combatTrackFor`, the official
 //   schedule), so every client of a match hears the same one and a fight never switches track halfway through.
-//   Other seasons keep that index and name their own banks in `audio.seasons` (their levels' bgmEvent).
+//   Other seasons keep that index and name their own banks in `audio.seasons` (their levels' bgmEvent). A version
+//   whose table is keyed by its id (musicSeason) uses that table's combatAlts at the same indexes.
 // - 干员战斗语音 (`audio.voice`, user request): an operator says the official line of the moment it is in —
 //   行动出发 start, 行动开始 faceEnemy, 部署 place, 作战中1-4 skillN and the settlement's 结算 result* (battle-only),
 //   and 选中干员 select whenever the player taps an operator — in the prep, the shop and the hand too (the owner's
@@ -193,14 +196,32 @@ export function bgmKeyFor(route, pub, combatTrack = null) {
 }
 
 /**
+ * The `audio.seasons` table for a season or a version id. An id whose manifest lists its own table uses that table;
+ * an id with none (an older manifest, 第三期上半, both 第一期 versions) reads the season's table — the text before `@`.
+ * @param {any} audio manifest.audio
+ * @param {string|null|undefined} key
+ * @returns {any|undefined}
+ */
+function seasonSlot(audio, key) {
+  const seasons = audio?.seasons;
+  if (!seasons || typeof seasons !== 'object' || typeof key !== 'string' || !key) return undefined;
+  const own = seasons[key];
+  if (own && typeof own === 'object') return own;
+  const at = key.indexOf('@');
+  if (at <= 0) return undefined;
+  const parent = seasons[key.slice(0, at)];
+  return parent && typeof parent === 'object' ? parent : undefined;
+}
+
+/**
  * [ASSUMED] A season whose escaped levels name no bgmEvent carries `bgm.unite: null` (第一期). 联防 then keeps the
  * round's 开战 track instead of falling back to the default season's 联防 bank, and instead of going silent.
+ * `season` may be a version id: its own table, else its season's (seasonSlot).
  * @param {any} manifest
  * @param {string|null|undefined} season
  */
 function uniteKeepsCombat(manifest, season) {
-  if (typeof season !== 'string' || !season) return false;
-  const bgm = manifest?.audio?.seasons?.[season]?.bgm;
+  const bgm = seasonSlot(manifest?.audio, season)?.bgm;
   return !!(bgm && Object.hasOwn(bgm, 'unite') && bgm.unite == null);
 }
 
@@ -244,9 +265,8 @@ function topLevelBgm(audio, key) {
  * @returns {{ intro: string|null, loop: string }|null|undefined}
  */
 function seasonBgm(audio, key, season) {
-  if (typeof season !== 'string' || !season) return undefined;
-  const slot = audio.seasons?.[season];
-  if (!slot || typeof slot !== 'object') return undefined;
+  const slot = seasonSlot(audio, season);
+  if (!slot) return undefined;
   if (key.startsWith('boss:')) {
     const id = key.slice(5);
     if (slot.bossBgm && Object.hasOwn(slot.bossBgm, id)) return trackOf(slot.bossBgm[id]);
@@ -270,8 +290,9 @@ function seasonBgm(audio, key, season) {
 }
 
 /**
- * Resolve a BGM key to { intro?, loop } URLs from the manifest. `season` looks in `audio.seasons[season]` first;
- * a slot that season does not name uses the top-level chain (`boss:<id>` → generic boss, `combat:<i>` → `bgm.combat`,
+ * Resolve a BGM key to { intro?, loop } URLs from the manifest. `season` is a season or a version id: its own
+ * `audio.seasons` table when the manifest has one, else the season's table (the id's text before `@`). A slot that
+ * table does not name uses the top-level chain (`boss:<id>` → generic boss, `combat:<i>` → `bgm.combat`,
  * `unite` → `bgm.combat`). No season, or a season with no table (the default, an old manifest), is that chain alone.
  * An explicit `unite: null` returns null and does not fall through.
  * @param {any} manifest
@@ -297,7 +318,7 @@ export const COMBAT_TRACK_SWITCH_ROUND = 7;
  * The round's own 开战 track index into `bgm.combatAlts` (plan.mjs order: 0 = `m_bat_kazimierz2_1` 骑士之日,
  * 1 = `m_bat_kazimierz2_2` 无畏者). The mode does not draw these: the official schedule plays one per round, 无畏者
  * through the early rounds (1–7) and 骑士之日 from round 8 to the last normal round (8–13). Other seasons keep this
- * index and name their own banks (`audio.seasons[season].bgm.combatAlts`). Everything after that is
+ * index and name their own banks (`audio.seasons[<season or version id>].bgm.combatAlts`). Everything after that is
  * the boss rounds (最终攻势 / 隐秘核心), which have their own tracks and never ask for `combat:<i>`.
  * @param {number|null|undefined} round m.public.round
  * @returns {0|1|null} null when the round is unknown ⇒ the manifest's plain `combat` track
@@ -778,7 +799,7 @@ export class AudioManager {
     this.uiVoices = 0;
     this.wantBgm = null;      // desired key (kept while locked)
     this.lastBgmKey = null;   // the key the screen asked for last (refreshBgm); 联防 stays 'unite' so a late manifest remaps
-    this.season = null;       // audio.seasons key (installAudio's seasonOf). null ⇒ the top-level tracks
+    this.season = null;       // audio.seasons key (installAudio's seasonOf): a season, or a version id that has its own table. null ⇒ the top-level tracks
     this.combatTrack = null;  // the round's combatTrackFor index, remembered so a late manifest can remap 联防
     this.bgm = null;          // { key, loopUrl, nodes: [{src, gain}], gain }
     this.bgmToken = 0;
@@ -1990,10 +2011,11 @@ export const audio = new AudioManager({ getManifest: () => manifestGetter() });
 /**
  * Wire the singleton to the app (called once by main.js): manifest source, settings, store-driven BGM and room-ready SFX.
  * @param {{ getManifest: () => any, subscribe: (fn: (s:any, prev:any) => void) => () => void, getState: () => any,
- *   selectRoute: (s:any) => string, seasonOf?: (s:any) => string|null,
+ *   selectRoute: (s:any) => string, seasonOf?: (s:any, manifest?: any) => string|null,
  *   settings?: { bgm:number, sfx:number, voice:number, muted:boolean, voiceLang?:string, voiceOverrides?:Record<string,string>, voiceNative?:boolean, otherSkins?:boolean },
  *   onFailed?: (url: string) => boolean }} deps  onFailed: a sound did not load (the cosmetic layers: see the header).
- *   seasonOf: the season whose `audio.seasons` table plays (public/js/versions.js musicSeason). Absent: the top-level tracks.
+ *   seasonOf: the `audio.seasons` key for this screen (public/js/versions.js musicSeason). Called with the state and
+ *   the current manifest, so a version id is used only when that manifest lists the id's table. Absent: the top-level tracks.
  */
 export function installAudio(deps) {
   try {
@@ -2005,6 +2027,8 @@ export function installAudio(deps) {
       // 时装语音 (#733): the seats' public outfits and this page's player, as ui/fieldHost.js hands them to the renderer
       const skinView = (s) => { audio.setMe(s?.me?.playerId); audio.setSkinPlayers(s?.match?.public?.players); };
       skinView(deps.getState());
+      const manifestNow = () => (typeof deps.getManifest === 'function' ? deps.getManifest() : null);
+      const seasonAt = (st) => (typeof deps.seasonOf === 'function' ? deps.seasonOf(st, manifestNow()) : null);
       const sync = (s) => {
         try {
           const pub = s.match?.public ?? null;
@@ -2018,7 +2042,7 @@ export function installAudio(deps) {
           // loop URL keeps playing, so a season change switches only when the file differs.
           const track = combatTrackFor(pub?.round);
           audio.combatTrack = track;
-          audio.setSeason(typeof deps.seasonOf === 'function' ? deps.seasonOf(s) : null, { replay: false });
+          audio.setSeason(seasonAt(s), { replay: false });
           audio.playBgm(bgmKeyFor(deps.selectRoute(s), pub, track));
         } catch { /* ignore */ }
       };
@@ -2039,9 +2063,12 @@ export function installAudio(deps) {
           if ((Array.isArray(room.seats) ? room.seats : []).some((p) => p && !p.isBot && p.ready
             && before.has(p.playerId) && !before.get(p.playerId))) audio.sfx('ready');
         }
+        // A manifest that arrives with no route change makes both seasonAt calls read the new table, so they stay
+        // equal. Comparing the stored season picks up a version-id table once assets have loaded (main.js also
+        // setSeason when that file arrives).
         if (s.match?.public?.phase !== prev?.match?.public?.phase || s.room !== prev?.room || s.session !== prev?.session
           || s.match?.public?.bossId !== prev?.match?.public?.bossId
-          || (seasonOf && seasonOf(s) !== seasonOf(prev))) sync(s);
+          || (seasonOf && (seasonAt(s) !== seasonAt(prev) || seasonAt(s) !== audio.season))) sync(s);
       });
     }
   } catch (err) { console.warn('[audio] install failed', err); }

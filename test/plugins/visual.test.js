@@ -220,6 +220,7 @@ describe('reading an overlay', () => {
       seasons: {
         act3autochess: { bgm: { lobby: { loop: '/assets/s3.mp3' }, combatAlts: [{ loop: '/assets/c0.mp3' }] }, bossBgm: { boss_1: { loop: '/assets/b1.mp3' }, boss_11: { loop: '/assets/s3b.mp3' } } },
         act1autochess: { bgm: { unite: null }, bossBgm: { boss_1: { loop: '/assets/b1.mp3' } } },
+        'act3autochess@V3_1_1': { bgm: { lobby: { loop: '/assets/s3b-lobby.mp3' }, combatAlts: [{ loop: '/assets/c3b.mp3' }], unite: { loop: '/assets/u3b.mp3' } }, bossBgm: { boss_1: { loop: '/assets/b1.mp3' } } },
       } } };
     const r = readAssetOverlay({ audio: { bgm: { lobby: { loop: 'v/s1.mp3' }, unite: { loop: 'v/s2.ogg' } }, bossBgm: { boss_1: { loop: 'v/s1.mp3' } } } },
       { vanilla, permissions: ['assets.override', 'assets.add'], has });
@@ -232,7 +233,13 @@ describe('reading an overlay', () => {
     assert.deepEqual(s3.bossBgm.boss_11, { loop: '/assets/s3b.mp3' }, 'a leader the plugin left keeps its season track');
     assert.equal('unite' in s1.bgm, false, '第一期\'s unite: null gives way to the plugin\'s 联防 track');
     assert.equal('boss_1' in s1.bossBgm, false);
+    const lower = out.audio.seasons['act3autochess@V3_1_1'];
+    assert.equal('lobby' in lower.bgm, false, 'a version-id table gives its lobby up too');
+    assert.equal('unite' in lower.bgm, false);
+    assert.equal('boss_1' in lower.bossBgm, false);
+    assert.deepEqual(lower.bgm.combatAlts, [{ loop: '/assets/c3b.mp3' }], '开战 tracks stay on the id key');
     assert.deepEqual(vanilla.audio.seasons.act3autochess.bgm.lobby, { loop: '/assets/s3.mp3' }, 'the base untouched');
+    assert.deepEqual(vanilla.audio.seasons['act3autochess@V3_1_1'].bgm.lobby, { loop: '/assets/s3b-lobby.mp3' });
     // a manifest without seasons: nothing added
     assert.equal('seasons' in compose(VANILLA, setDoc([{ id: 'p', ops: r.ops.slice(0, 1) }])).audio, false);
   });

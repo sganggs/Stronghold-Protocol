@@ -269,7 +269,7 @@ export function startupVersion(s) {
 }
 
 /**
- * The season whose music the screen plays (public/js/audio.js). The title uses the start-up version's season
+ * The version whose screen is up, the same branches musicSeason has always used. The title uses the start-up version
  * (startupVersion: the stored lobby version, else 规程; the entry film, 盟约's and timed to that lobby track, plays only
  * for a 盟约 start, ui/entryFilm.js). The lobby uses the lobby version, or the stored
  * match's while 统计数据 replays it (`replayVersion`). A room — players and spectators — uses the room's version,
@@ -278,17 +278,32 @@ export function startupVersion(s) {
  * @param {any} s the app store's state
  * @returns {string}
  */
-export function musicSeason(s) {
+export function musicVersion(s) {
   const route = selectRoute(s);
-  if (route === 'title') return seasonOf(startupVersion(s));
+  if (route === 'title') return startupVersion(s);
   if (route === 'lobby') {
-    if (typeof s?.replayVersion === 'string' && versionById(s.replayVersion)) return seasonOf(s.replayVersion);
-    return seasonOf(lobbyVersion(s));
+    if (typeof s?.replayVersion === 'string' && versionById(s.replayVersion)) return s.replayVersion;
+    return lobbyVersion(s);
   }
-  if (s?.room) return seasonOf(roomVersion(s.room));
-  if (typeof s?.replayVersion === 'string' && versionById(s.replayVersion)) return seasonOf(s.replayVersion);
-  if (s?.match?.public || s?.match?.result) return seasonOf(matchFrameVersion(s.match));
-  return seasonOf(DEFAULT_VERSION);
+  if (s?.room) return roomVersion(s.room);
+  if (typeof s?.replayVersion === 'string' && versionById(s.replayVersion)) return s.replayVersion;
+  if (s?.match?.public || s?.match?.result) return matchFrameVersion(s.match);
+  return DEFAULT_VERSION;
+}
+
+/**
+ * The `audio.seasons` key for {@link musicVersion}. A version whose manifest lists `audio.seasons[<version id>]`
+ * (a sub-version whose banks differ from the season — 第三期下半) uses that id. Every other version uses its season,
+ * so an older manifest that only has season keys keeps reading those, and 第三期上半 keeps the season table.
+ * @param {any} s the app store's state
+ * @param {any} [manifest] data/assets.json. Absent, or without that id's table: the season.
+ * @returns {string}
+ */
+export function musicSeason(s, manifest = null) {
+  const id = musicVersion(s);
+  const table = manifest?.audio?.seasons;
+  if (typeof id === 'string' && table && typeof table === 'object' && table[id] && typeof table[id] === 'object') return id;
+  return seasonOf(id);
 }
 
 /**

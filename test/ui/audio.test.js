@@ -171,6 +171,15 @@ function seasonManifest() {
           },
           bossBgm: { boss_11: { loop: '/act3/boss.mp3' }, boss_14: { loop: '/act3/hide.mp3' } },
         },
+        // 第三期下半: its own table. boss_11 is absent on purpose — it must not borrow the season's boss_11.
+        'act3autochess@V3_1_1': {
+          bgm: {
+            lobby: { loop: '/act3/lobby.mp3' },
+            combatAlts: [{ loop: '/act3b/late.mp3' }, { intro: '/act3b/early-intro.mp3', loop: '/act3b/early.mp3' }],
+            unite: { intro: '/act3b/unite-intro.mp3', loop: '/act3b/unite.mp3' },
+          },
+          bossBgm: { boss_1: { loop: '/act3b/boss.mp3' }, boss_14: { loop: '/act3b/hide.mp3' } },
+        },
         same: { bgm: { lobby: { loop: '/act1/lobby.mp3' } }, bossBgm: {} },
       },
     },
@@ -252,6 +261,55 @@ describe('per-season BGM', () => {
     assert.equal(musicSeason({ ...base, session: { entered: true }, replayVersion: 'act1autochess', room: { version: 'act3autochess@V3_1' } }), 'act3autochess');
   });
 
+  test('a version id is the seasons key only when the manifest lists that table', () => {
+    const listed = [
+      { id: 'act2autochess' }, { id: 'act2autochess@V2_1' },
+      { id: 'act1autochess' }, { id: 'act1autochess@V1_1' },
+      { id: 'act3autochess@V3_1' }, { id: 'act3autochess@V3_1_1' },
+    ];
+    const lowerLobby = { versions: listed, lobbyVersion: 'act3autochess@V3_1_1', session: { entered: true } };
+    assert.equal(musicSeason(lowerLobby, seasonal), 'act3autochess@V3_1_1');
+    assert.equal(musicSeason(lowerLobby), 'act3autochess', 'no manifest: the season, so an older file keeps playing');
+    assert.equal(musicSeason({ versions: listed, lobbyVersion: 'act3autochess@V3_1_1', session: {} }, seasonal), 'act3autochess@V3_1_1', 'title');
+    assert.equal(musicSeason({ versions: listed, lobbyVersion: 'act3autochess@V3_1', session: {} }, seasonal), 'act3autochess', '上半 has no table of its own');
+    assert.equal(musicSeason({ versions: listed, lobbyVersion: null, session: {} }, seasonal), 'act3autochess', 'a first start is 规程上半');
+    assert.equal(musicSeason({
+      versions: listed, session: { entered: true }, room: { version: 'act3autochess@V3_1_1' },
+    }, seasonal), 'act3autochess@V3_1_1', 'a room, spectators included');
+    assert.equal(musicSeason({
+      versions: listed, session: { entered: true }, lobbyVersion: 'act2autochess', replayVersion: 'act3autochess@V3_1_1',
+    }, seasonal), 'act3autochess@V3_1_1', 'lobby replay');
+    assert.equal(musicSeason({
+      versions: listed, session: { entered: true }, lobbyVersion: 'act2autochess',
+      match: { public: { phase: PHASE.RESULT, version: 'act3autochess@V3_1_1' } },
+    }, seasonal), 'act3autochess@V3_1_1', 'settlement');
+    assert.equal(musicSeason({
+      versions: listed, session: { entered: true }, lobbyVersion: 'act1autochess@V1_1',
+    }, seasonal), 'act1autochess', 'a 盟约 version stays its season while the 下半 table exists');
+    assert.equal(musicSeason({
+      versions: listed, session: {}, lobbyVersion: 'act2autochess',
+    }, seasonal), DEFAULT_VERSION);
+    assert.equal(resolveBgm(seasonal, 'combat:1', 'act3autochess@V3_1').loop, '/act3/early.mp3');
+    assert.equal(resolveBgm(seasonal, 'combat:0', 'act3autochess@V3_1').loop, '/act3/late.mp3');
+    assert.equal(resolveBgm(seasonal, 'unite', 'act3autochess@V3_1').loop, '/act3/corrosion.mp3');
+    assert.equal(resolveBgm(seasonal, 'boss:boss_11', 'act3autochess@V3_1').loop, '/act3/boss.mp3');
+    assert.equal(resolveBgm(seasonal, 'combat:1', 'act3autochess@V3_1_1').loop, '/act3b/early.mp3');
+    assert.equal(resolveBgm(seasonal, 'combat:1', 'act3autochess@V3_1_1').intro, '/act3b/early-intro.mp3');
+    assert.equal(resolveBgm(seasonal, 'combat:0', 'act3autochess@V3_1_1').loop, '/act3b/late.mp3');
+    assert.equal(resolveBgm(seasonal, 'unite', 'act3autochess@V3_1_1').loop, '/act3b/unite.mp3');
+    assert.equal(resolveBgm(seasonal, 'lobby', 'act3autochess@V3_1_1').loop, '/act3/lobby.mp3');
+    assert.equal(resolveBgm(seasonal, 'boss:boss_1', 'act3autochess@V3_1_1').loop, '/act3b/boss.mp3');
+    assert.equal(resolveBgm(seasonal, 'boss:boss_14', 'act3autochess@V3_1_1').loop, '/act3b/hide.mp3');
+    assert.equal(resolveBgm(seasonal, 'boss:boss_11', 'act3autochess@V3_1_1').loop, '/generic-boss.mp3', 'a boss the id table omits uses the top level, not the season\'s boss');
+    assert.equal(resolveBgm(seasonal, 'lobby', DEFAULT_VERSION).loop, '/act2/lobby.mp3');
+    assert.equal(resolveBgm(seasonal, 'combat:1', 'act2autochess@V2_1').loop, '/act2/early.mp3');
+    assert.equal(resolveBgm(seasonal, 'unite', 'act1autochess@V1_1'), null);
+    const pub = { phase: PHASE.UNITE, round: 3 };
+    assert.equal(playbackBgmKey('game', pub, 1, seasonal, 'act3autochess@V3_1_1'), 'unite');
+    assert.equal(playbackBgmKey('game', pub, 1, seasonal, 'act1autochess@V1_1'), 'combat:1');
+    assert.equal(playbackBgmKey('game', pub, 1, seasonal, DEFAULT_VERSION), 'unite');
+  });
+
   test('installAudio follows the season, the title on the start-up version', () => {
     const calls = [];
     const origPlay = audio.playBgm;
@@ -282,6 +340,37 @@ describe('per-season BGM', () => {
       fire(settled, state);
       assert.equal(audio.season, 'act3autochess');
       assert.equal(calls.at(-1), 'lobby');
+    } finally {
+      audio.playBgm = origPlay;
+      audio.season = prev.season;
+      audio.combatTrack = prev.combatTrack;
+      audio.lastBgmKey = prev.lastBgmKey;
+    }
+  });
+
+  test('installAudio picks up a version-id table that arrives after the season was chosen', () => {
+    const calls = [];
+    const origPlay = audio.playBgm;
+    const prev = { season: audio.season, combatTrack: audio.combatTrack, lastBgmKey: audio.lastBgmKey };
+    audio.playBgm = (k) => { calls.push(k); };
+    const listed = versions.concat([{ id: 'act3autochess@V3_1_1' }]);
+    let manifest = { audio: { seasons: { act3autochess: seasonal.audio.seasons.act3autochess } } };
+    try {
+      const state = { session: { entered: true }, versions: listed, lobbyVersion: 'act3autochess@V3_1_1' };
+      let fire = null;
+      installAudio({
+        getManifest: () => manifest, getState: () => state, selectRoute, seasonOf: musicSeason,
+        subscribe: (fn) => { fire = fn; return () => {}; },
+      });
+      assert.equal(audio.season, 'act3autochess', 'without the id table, 下半 plays the season');
+      manifest = seasonal;
+      const n = calls.length;
+      fire({ ...state, ui: { x: 1 } }, state);
+      assert.equal(audio.season, 'act3autochess@V3_1_1');
+      assert.ok(calls.length > n);
+      const held = calls.length;
+      fire({ ...state, ui: { x: 2 } }, state);
+      assert.equal(calls.length, held, 'once the key matches, an unrelated tick does not re-sync');
     } finally {
       audio.playBgm = origPlay;
       audio.season = prev.season;
