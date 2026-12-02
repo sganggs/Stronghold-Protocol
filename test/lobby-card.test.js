@@ -28,7 +28,7 @@ const STAND_IN = 'char_600_cpione';   // a 补位 body (backups.units), no chess
 const DIY_ONLY = 'char_003_kalts';    // a 自选 operator (backups.diy.ownedPool), no chess record
 const HIDDEN = 'char_616_pithst';     // a hidden preset (chess.json visible: false), not in the picker
 const V21_ONLY = 'char_344_beewax';   // 蜜蜡: a card of 第二期上半 only (data/card-roster.json)
-const REG_ONLY = 'char_4166_varkis';  // a card of 规程·序列Ⅰ only
+const REG_ONLY = 'char_4166_varkis';  // 摆渡人: a card of 第三期 only (both halves), not of 第二期下半
 
 function clientPool(getUrl) {
   const open = new Set();
@@ -97,7 +97,7 @@ describe('room.card (lobby, stub match)', () => {
     assert.equal(seatOf(st, host.id).card, OPERATOR);
   });
 
-  test('the server takes every operator the client picker lists (ui/seatArt.js cardOperators and rosterOperators), in a 第二期下半 room: 250', async () => {
+  test('the server takes every operator the client picker lists (ui/seatArt.js cardOperators and rosterOperators), in a 第二期下半 room: 253', async () => {
     const list = cardOperators(Object.values(getData().chess), getData().backups).map((c) => c.charId);
     assert.ok(list.length > 100);
     assert.ok(list.includes(DIY_ONLY), 'the 自选 pool is offered (ui/seatArt.js cardOperators)');
@@ -105,7 +105,9 @@ describe('room.card (lobby, stub match)', () => {
     const others = rosterOperators(getData()[CARD_ROSTER], { exclude: new Set(list) }).map((c) => c.charId);
     assert.deepEqual(new Set(others), new Set([...parseCardRoster(getData()[CARD_ROSTER]).ids].filter((id) => !list.includes(id))));
     const all = [...list, ...others];
-    assert.equal(new Set(all).size, 250);
+    // 250 until round 96: 镜匠, 截云 and 莫菲丝 join the roster from 第三期下半 (data/card-roster.json, 253 operators)
+    assert.equal(new Set(all).size, 253);
+    for (const id of ['char_4169_caledo', 'char_4078_bdhkgt', 'char_4152_morphs']) assert.ok(all.includes(id), id);
     assert.ok(others.includes(V21_ONLY) && others.includes(REG_ONLY));
     const c = await pool.player('All');
     const st = await createRoom(c, 'solo');

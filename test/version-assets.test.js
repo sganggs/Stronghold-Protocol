@@ -17,12 +17,17 @@ const assets = JSON.parse(readFileSync(path.join(root, 'data/assets.json'), 'utf
 test('every official version declares comparable pictures, models, clips, icons and scenes without installed art', () => {
   const result = assetCoverage({ root, local: { groups: {} } });
   assert.equal(result.versions.length, VERSIONS.length);
-  assert.deepEqual(result.missing.filter((r) => r.version !== 'act3autochess@V3_1'), []);
+  const regulation = ['act3autochess@V3_1', 'act3autochess@V3_1_1'];
+  assert.deepEqual(result.missing.filter((r) => !regulation.includes(r.version)), []);
   // The updated client has an effect-only cocoon without an icon and dynamic boards without baked scene art.
-  assert.deepEqual(result.missing.filter((r) => r.version === 'act3autochess@V3_1').map((r) => [r.id, r.missing]), [
+  // 第三期下半 declares the same known gaps and no others.
+  const regulationGaps = [
     ['enemy_9036_acweb', ['icon']],
     ...['01', '02', '03', '04', '05', '06', '09', '10', '11', '12'].map((n) => [`act3autochess_m${n}`, ['scene']]),
-  ]);
+  ];
+  for (const id of regulation) {
+    assert.deepEqual(result.missing.filter((r) => r.version === id).map((r) => [r.id, r.missing]), regulationGaps, id);
+  }
 });
 
 test('coverage fails for missing earlier-version pictures, model, skill icon, enemy and strategy art', () => {
@@ -42,11 +47,13 @@ test('coverage fails for missing earlier-version pictures, model, skill icon, en
 
 test('presentation union retains the operators behind reused chess ids and their skills', () => {
   const sets = versionAssetData(root), all = presentationUnion(sets);
-  assert.equal(Object.keys(all.operators).length, 269);
+  assert.equal(Object.keys(all.operators).length, 272);
   assert.ok(all.operators.char_198_blackd.skills.some((s) => s.skillId === 'skchr_blackd_2'));
   assert.ok(all.enemies.enemy_1254_lypa);
   assert.ok(all.bands.band_zumama);
-  assert.equal(Object.keys(all.tokens).length, 62, 'including enemy/char-backed summons and the two regulation summons');
+  assert.equal(Object.keys(all.tokens).length, 63, 'including enemy/char-backed summons, the two regulation summons and 卡尔顿');
+  assert.ok(all.operators.char_4169_caledo && all.operators.char_4078_bdhkgt && all.operators.char_4152_morphs);
+  assert.ok(all.tokens.token_10073_morphs_ghost);
 });
 
 test('regulation art uses the actual default patch skin, one-facing robot and boss prefab references', () => {
