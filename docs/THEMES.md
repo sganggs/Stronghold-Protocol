@@ -208,6 +208,10 @@ one built after `--only shopdocs` carries all three documents, and they are read
 stored, because the page cannot fetch a `blob:` (the CSP's `connect-src` is `'self'`). The pack's colours
 (`theme.json`'s `colors`) feed the card model, as the DOM cards' do.
 
+In a match the canvas shop fits the same available width and height as the regulation DOM shop and follows
+Settings -> Screen Fit -> UI Size. Similar to the DOM shop, the stored size applies when text size is Small; larger
+text sizes use 100%. The canvas and its interactive hotspots scale together.
+
 `theme.json` has no field for these documents, so a third-party pack keeps the
 DOM bar, and dropping a `shop.json` into a custom pack mounts nothing (the importer keeps only the files `theme.json`
 names, and the gate resolves only the three official ids).

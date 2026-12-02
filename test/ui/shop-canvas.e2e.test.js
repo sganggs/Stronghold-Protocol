@@ -83,7 +83,7 @@ function reach(page, x, y) {
   }, [x, y]);
 }
 
-test('in-game canvas shop matches normal size and keeps its backdrop and targets', {
+test('in-game canvas shop follows UI size and keeps its backdrop and targets', {
   skip: !GAME_ENABLED && 'set SP_E2E=1 and install ac_s_closur or set SP_SHOP_TEST_THEME_ZIP to its pack',
   timeout: 180000,
 }, async () => {
@@ -118,6 +118,31 @@ test('in-game canvas shop matches normal size and keeps its backdrop and targets
     const full = await width();
     assert.ok(full > 120 && full < 130, `100% desktop card width: ${full}`);
     assert.equal(await page.$$eval('.gm__hud > .shopbg .shopbg__layer--bg_deco', (els) => els.length), 1);
+    await page.click('button.gm__gear[aria-label="设置"]');
+    await page.click('[data-settings-tab="interface"]');
+    await page.waitForSelector('[data-testid="ui-size"]');
+    for (let i = 0; i < 5; i += 1) {
+      await page.evaluate(() => document.querySelector('[data-testid="ui-size"] .set-fit__step').click());
+    }
+    await page.waitForFunction(() => document.querySelector('[data-testid="ui-size-pct"]')?.textContent === '75%');
+    await page.waitForFunction(() => {
+      const el = document.querySelector('.shop-webgl__slot:not([hidden])');
+      return el && el.getBoundingClientRect().width > 95 && el.getBoundingClientRect().width < 105;
+    });
+    const small = await width();
+    assert.ok(small > 95 && small < 110, `75% desktop card width: ${small}`);
+    await page.reload({ waitUntil: 'networkidle0', timeout: 60000 });
+    await page.waitForSelector('.shop-webgl__slot', { timeout: 60000 });
+    await waitScale();
+    await page.waitForFunction((before) => {
+      const el = document.querySelector('.shop-webgl__slot:not([hidden])');
+      return el && Math.abs(el.getBoundingClientRect().width - before) < 1;
+    }, {}, small);
+    await page.evaluate(async () => (await import('/js/ui/settings.js')).updateSettings({ textSize: 'md' }));
+    await page.waitForFunction((before) => document.querySelector('.shop-webgl__slot:not([hidden])').getBoundingClientRect().width > before * 1.1, {}, small);
+    assert.ok(Math.abs((await width()) - full) < 1, 'medium text uses 100%');
+    await page.evaluate(async () => (await import('/js/ui/settings.js')).updateSettings({ textSize: 'sm' }));
+    await page.waitForFunction((before) => document.querySelector('.shop-webgl__slot:not([hidden])').getBoundingClientRect().width < before * .9, {}, full);
     await page.evaluate(() => document.querySelector('[data-shop-webgl-action="close"]').click());
     await page.waitForFunction(() => !document.querySelector('[data-shop-webgl-action="open"]').hidden);
     assert.equal(await page.$('.gm__hud > .shopbg'), null, 'backdrop hides with folded shop');
@@ -127,10 +152,10 @@ test('in-game canvas shop matches normal size and keeps its backdrop and targets
     await page.setViewport({ width: 640, height: 360 });
     await page.waitForFunction(() => {
       const el = document.querySelector('.shop-webgl__slot:not([hidden])');
-      return el && el.getBoundingClientRect().width > 65 && el.getBoundingClientRect().width < 75;
+      return el && el.getBoundingClientRect().width > 55 && el.getBoundingClientRect().width < 65;
     });
     const phone = await width();
-    assert.ok(phone > 65 && phone < 75, `100% phone card width: ${phone}`);
+    assert.ok(phone > 55 && phone < 65, `75% phone card width: ${phone}`);
     const slots = (await hotspots(page)).filter((h) => h.slot !== null && inside(h, 640, 360));
     assert.ok(slots.length >= 4, 'phone has at least four visible card targets');
     for (const h of slots) assert.equal(await reach(page, ...center(h)), h.slot, `slot ${h.slot} remains clickable`);

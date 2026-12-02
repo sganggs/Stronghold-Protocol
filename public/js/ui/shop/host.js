@@ -729,11 +729,9 @@ export async function createShopHost(opts = {}) {
     fitKey = key;
     const rootStyle = getComputedStyle(document.documentElement);
     const rem = parseFloat(rootStyle.fontSize);
-    const uiScale = parseFloat(rootStyle.getPropertyValue('--sp-ui')) || 1;
-    const baseRem = rem / uiScale;
     const right = hud.getBoundingClientRect().left + container.offsetLeft + container.clientWidth;
-    const available = right - corner.getBoundingClientRect().right - .12 * baseRem;
-    const scale = canvasShopScale({ rem: baseRem, unit: scene.unitCss, width, height, left, top, available, viewportHeight: globalThis.innerHeight });
+    const available = right - corner.getBoundingClientRect().right - .12 * rem;
+    const scale = canvasShopScale({ rem, unit: scene.unitCss, width, height, left, top, available, viewportHeight: globalThis.innerHeight });
     stage.style.setProperty('--shop-stage-scale', String(scale));
   }
 
