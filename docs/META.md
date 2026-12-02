@@ -709,6 +709,12 @@ registry.garrison('SERVER_ADD_BOND_METHOD', {
 });
 ```
 
+A comma-separated `bbStr.bond` is a list (`ids` in `garrisons/meta.js`). `SERVER_ADD_BOND_BOARD_SELL_PRICE`
+(棘刺) adds the same capped on-board sell-price total to each listed bond and skips an inactive bond on its own.
+[ASSUMED] 「每回合至多叠加N层」 is that cap on each bond, matching the other multi-bond grants. V3_1's single
+`iberiaShip` is one bond and is unchanged. The sum is the carrier's own board (`chess` only); a teammate's
+board is not included.
+
 ### 2.4 The handler context (`ctx`)
 Reads: `playerId seat name round phase modeId difficulty isSolo isCoop data (frozen raw data) gd (GameData) rng`
 (`rng()`, `rng.int(n)`, `rng.pick(a)`, `rng.chance(p)`, `rng.shuffle(a)` — the match's meta stream, never
