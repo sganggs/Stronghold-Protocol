@@ -232,7 +232,7 @@ const IMAGE_EXT = new Set(['png', 'jpg', 'jpeg', 'webp']);
 const AUDIO_EXT = new Set(['ogg', 'mp3']);
 const TOP_KEYS = new Set([
   'spTheme', 'id', 'name', 'author', 'version', 'description', 'thumbnail', 'preview',
-  'colors', 'tokens', 'images', 'banners', 'voice', 'voiceLangs', 'character',
+  'colors', 'tokens', 'images', 'banners', 'voice', 'voiceLangs', 'character', 'offsets',
 ]);
 const SPINE_EXT = new Set(['skel', 'atlas', 'json']);
 
@@ -272,6 +272,34 @@ const GAME_START_FROM = new Set(['INFO_CHECK', 'BAND_DRAFT', 'CUSTOM_CHECK', 'BA
 /** @type {(v: unknown) => v is Record<string, any>} */
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const own = (obj) => Object.keys(obj).filter((k) => Object.hasOwn(obj, k) && k !== '__proto__' && k !== 'constructor' && k !== 'prototype');
+
+/** @typedef {{ center?: { x?: number, y?: number }, right?: { x?: number, y?: number } }} ThemeOffsets */
+const OFFSET_LIMIT = 2;
+
+/** @param {unknown} raw @param {{ path: string, code: string }[]} [refused] @returns {ThemeOffsets} */
+function offsetsOf(raw, refused = []) {
+  /** @type {ThemeOffsets} */
+  const offsets = {};
+  if (raw === undefined) return offsets;
+  if (!isObj(raw)) { refused.push({ path: 'offsets', code: 'bad-type' }); return offsets; }
+  for (const key of own(raw)) {
+    if (key !== 'center' && key !== 'right') { refused.push({ path: `offsets.${key}`, code: 'bad-type' }); continue; }
+    const point = raw[key];
+    if (!isObj(point)) { refused.push({ path: `offsets.${key}`, code: 'bad-type' }); continue; }
+    /** @type {{ x?: number, y?: number }} */
+    const accepted = {};
+    for (const axis of own(point)) {
+      const value = point[axis];
+      if ((axis !== 'x' && axis !== 'y') || typeof value !== 'number' || !Number.isFinite(value) || Math.abs(value) > OFFSET_LIMIT) {
+        refused.push({ path: `offsets.${key}.${axis}`, code: 'bad-type' });
+        continue;
+      }
+      accepted[axis] = value;
+    }
+    if (Object.keys(accepted).length) offsets[key] = accepted;
+  }
+  return offsets;
+}
 
 // sha256.js utf8(): the TextEncoder bytes, without the browser / Node global (jsconfig lib ES2022)
 function utf8Size(text) {
@@ -658,6 +686,8 @@ export function assessTheme(input) {
 
   for (const key of own(doc)) if (!TOP_KEYS.has(key)) unused.keys.push(key);
 
+  const offsets = offsetsOf(doc.offsets, refused);
+
   const colors = {};
   if (doc.colors != null && !isObj(doc.colors)) refused.push({ path: 'colors', code: 'bad-color' });
   else if (isObj(doc.colors)) {
@@ -901,7 +931,7 @@ export function assessTheme(input) {
     author: cleanText(doc.author, THEME_LIMITS.author) || '',
     version: cleanText(doc.version, THEME_LIMITS.version) || '',
     description: cleanText(doc.description, THEME_LIMITS.description) || '',
-    colors, tokens, images, banners, voice, voiceLangs, thumbnail, preview, character,
+    colors, tokens, images, banners, voice, voiceLangs, thumbnail, preview, character, offsets,
     used, unused, refused, ignored,
   };
 }
@@ -1242,13 +1272,24 @@ export function ownUiTint(colors) {
 /**
  * CSS custom properties for one resolved pack. `null` and the built-in pack paint nothing.
  * Image values are `url("blob:…")` only. A slot with no url is omitted, so the built-in rule stays.
- * @param {{ id?: string, builtin?: boolean, colors?: Record<string, string>, tokens?: Record<string, string>, images?: Record<string, { url?: string, slice?: number[] | null, close?: number[] }>, banners?: Record<string, string | { url?: string, slice?: number[] | null }> } | null} pack
+ * @param {{ id?: string, builtin?: boolean, offsets?: ThemeOffsets, colors?: Record<string, string>, tokens?: Record<string, string>, images?: Record<string, { url?: string, slice?: number[] | null, close?: number[] }>, banners?: Record<string, string | { url?: string, slice?: number[] | null }> } | null} pack
  */
 export function themeDeclarations(pack) {
-  const empty = { id: '', props: {}, slots: [], slices: [], banners: [], colors: [], dialogX: false };
+  const empty = { id: '', props: {}, slots: [], slices: [], banners: [], colors: [], dialogX: false, offset: false };
   if (!pack || pack.builtin || typeof pack.id !== 'string' || !pack.id || pack.id === BUILTIN_ID) return empty;
   /** @type {Record<string, string>} */
   const props = {};
+  const offsets = offsetsOf(pack.offsets);
+  if (pack.id === 'ac_n_iron' || pack.id === 'ac_s_closur') {
+    offsets.right = { x: .3, y: -.2, ...offsets.right };
+  }
+  for (const key of ['center', 'right']) {
+    for (const axis of ['x', 'y']) {
+      const value = offsets[key]?.[axis];
+      if (value !== undefined) props[`--sp-offset-${key}-${axis}`] = `${value}rem`;
+    }
+  }
+  const offset = Object.keys(props).length > 0;
   const slots = [];
   const slices = [];
   const banners = [];
@@ -1310,7 +1351,7 @@ export function themeDeclarations(pack) {
     }
   }
   if (!Object.keys(props).length) return empty;
-  return { id: pack.id, props, slots, slices, banners, colors, dialogX };
+  return { id: pack.id, props, slots, slices, banners, colors, dialogX, offset };
 }
 
 /** Serialized custom properties. Empty when nothing is themed — the default look adds no text. */
@@ -1348,6 +1389,7 @@ export function applyThemeTo(root, pack) {
     delete root.dataset.spBanner;
     delete root.dataset.spColor;
     delete root.dataset.spOwnDialogX;
+    delete root.dataset.spOffset;
     return;
   }
   root.dataset.spTheme = decl.id;
@@ -1358,6 +1400,8 @@ export function applyThemeTo(root, pack) {
   // a pack's own dialog frame with its ✕ (images.own_dialog.close); an official default is applyOfficialOwnSprites'
   if (decl.dialogX) root.dataset.spOwnDialogX = '1';
   else delete root.dataset.spOwnDialogX;
+  if (decl.offset) root.dataset.spOffset = 'true';
+  else delete root.dataset.spOffset;
 }
 
 /**

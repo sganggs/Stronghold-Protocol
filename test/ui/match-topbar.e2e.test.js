@@ -264,6 +264,59 @@ describe('match top bar (headless Chrome)', { skip: !ENABLED && 'set SP_E2E=1 (a
     await context.close();
   });
 
+  test('theme offsets move both top bar groups', async () => {
+    const { page, problems, context } = await open({ phase: 'FINAL_ASSAULT', variant: 'boss,solo', noart: true, width: 1280, height: 720 });
+    const boxes = () => page.evaluate(() => {
+      const rect = (selector) => {
+        const r = document.querySelector(selector).getBoundingClientRect();
+        return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+      };
+      return { hud: rect('.gm__hud'), center: rect('.gtop__center'), right: rect('.gtop__right'), rem: parseFloat(getComputedStyle(document.documentElement).fontSize) };
+    });
+    const normal = await boxes();
+    assert.ok(normal.right.top > normal.hud.top && normal.right.right < normal.hud.right, 'default retains padding');
+    for (const id of ['ac_n_iron', 'ac_s_closur', 'custom']) {
+      await page.evaluate(async (themeId) => {
+        const { applyThemeTo } = await import('/shared/uiTheme.js');
+        applyThemeTo(document.documentElement, { id: themeId, offsets: themeId === 'custom' ? { right: { x: .3, y: -.2 } } : {} });
+      }, id);
+      const edge = await boxes();
+      assert.ok(Math.abs(edge.right.top - edge.hud.top) < 1, `${id}: top`);
+      assert.ok(Math.abs(edge.right.right - edge.hud.right) < 1, `${id}: right`);
+    }
+    await page.evaluate(() => {
+      document.documentElement.style.setProperty('--sa-t', '20px');
+      document.documentElement.style.setProperty('--sa-r', '30px');
+    });
+    const safe = await boxes();
+    assert.ok(Math.abs(safe.hud.top - 20) < 1 && Math.abs(safe.hud.right - 1250) < 1);
+    assert.ok(Math.abs(safe.right.top - safe.hud.top) < 1 && Math.abs(safe.right.right - safe.hud.right) < 1);
+    await page.evaluate(async () => {
+      const { applyThemeTo } = await import('/shared/uiTheme.js');
+      applyThemeTo(document.documentElement, null);
+      document.documentElement.style.removeProperty('--sa-t');
+      document.documentElement.style.removeProperty('--sa-r');
+    });
+    const restored = await boxes();
+    assert.ok(Math.abs(restored.right.top - normal.right.top) < 1);
+    assert.ok(Math.abs(restored.right.right - normal.right.right) < 1);
+    await page.evaluate(async () => {
+      const { applyThemeTo } = await import('/shared/uiTheme.js');
+      applyThemeTo(document.documentElement, { id: 'custom', offsets: { center: { x: -.1, y: .15 }, right: { x: .2, y: -.3 } } });
+    });
+    const shifted = await boxes();
+    assert.ok(Math.abs(shifted.center.left - normal.center.left + .1 * normal.rem) < 1);
+    assert.ok(Math.abs(shifted.center.top - normal.center.top - .15 * normal.rem) < 1);
+    assert.ok(Math.abs(shifted.right.left - normal.right.left - .2 * normal.rem) < 1);
+    assert.ok(Math.abs(shifted.right.top - normal.right.top + .3 * normal.rem) < 1);
+    await page.evaluate(async () => {
+      const { applyThemeTo } = await import('/shared/uiTheme.js');
+      applyThemeTo(document.documentElement, null);
+    });
+    assert.deepEqual(problems, []);
+    await context.close();
+  });
+
   for (const [width, height] of [[640, 360], [667, 375]]) {
     test(`a boss round on a ${width}×${height} phone: the corners clear the centre (solo clock + pause, 观战席 pill)`, async () => {
       const { page, problems, context } = await open({ phase: 'FINAL_ASSAULT', variant: 'boss,solo,spectators', width, height, phone: true });
@@ -273,6 +326,16 @@ describe('match top bar (headless Chrome)', { skip: !ENABLED && 'set SP_E2E=1 (a
         return { left: Math.max(...shown('.gtop__left *').map((b) => b.right)), right: Math.min(...shown('.gtop__right *').map((b) => b.left)), c: [c.left, c.right] };
       });
       assert.ok(m.left <= m.c[0] && m.right >= m.c[1], JSON.stringify(m));
+      await page.evaluate(async () => {
+        const { applyThemeTo } = await import('/shared/uiTheme.js');
+        applyThemeTo(document.documentElement, { id: 'custom', offsets: { right: { x: .3, y: -.2 } } });
+      });
+      const edge = await page.evaluate(() => {
+        const c = document.querySelector('.gtop__center').getBoundingClientRect();
+        const r = document.querySelector('.gtop__right').getBoundingClientRect();
+        return { centerRight: c.right, rightLeft: r.left };
+      });
+      assert.ok(edge.rightLeft >= edge.centerRight, JSON.stringify(edge));
       assert.deepEqual(problems, []);
       await context.close();
     });
