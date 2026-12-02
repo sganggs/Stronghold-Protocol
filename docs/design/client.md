@@ -1205,7 +1205,17 @@ owner's recordings of 2026-11-30. `screens/lobby.js` decides (`official = season
   初始生命值 only where it changed; leaders with their handbook abilities (隐秘核心 a heading line); the new 战术特训敌人 — from
   the version's own data (the official log words strategies more vaguely [ASSUMED: the data's wording]); 快速前往 lists the
   sections and groups to jump to [ASSUMED: never opened in the recording], ↑ goes back to the top. The lists are checked
-  against 第二期下半's and 规程's data by the unit test (new / gone / changed, the 初始生命值 flags).
+  against 第二期下半's and 规程's data by the unit test (new / gone / changed, the 初始生命值 flags). 第三期下半 (the
+  2026-12-02 update) shows 调整 1.0.1 (2026.12.2) above the same 协议开放 [ASSUMED: the title, PRTS's — the in-game one is not
+  published]: PRTS's transcription in its sections and order (盟约调整 / 策略调整 / 预设干员调整 / 干员特质调整 / 装备调整 /
+  敌人出场调整 / 模式参数调整), each list under its mark (新增 / 增加 / 轮替 / 移除 / 调整 / 变更). The changed bonds and
+  strategies are cards led by what changed (PRTS's lines, ↗ up / ↘ down / ⇒ replaced coloured); operators are rows of tier,
+  name and 盟约 from the data with their 特质 (garrisons.json, the elite's numbers after a slash where only the numbers
+  differ, else the elite's text on a line of its own) or a line of what changed; the rotated operators greyed (their art by
+  charId: their chess ids belong to others in that data), the 盟约调整 table (等阶 | 干员 | joined | left), 定期存折's row,
+  the enemy taken out of the draw, the parameter lines. Where PRTS and the data disagree the data wins (归溟幽灵鲨 Ⅳ,
+  隐德来希 Ⅴ, 耶拉's “不眠雪山”, 折光's 层数, 承曦格雷伊's items); the unit test checks the entry against 第三期上半's and
+  第三期下半's data (the bonds, strategies, roster, membership, 特质 rows, passbook and enemy that changed).
 - **Every 盟约 version** (§37.406, the owner's request of 2026-11-30): a 协议数据库 tile under the 成就统计 card in the hub's
   own style (`HubTile`, `data-testid="db-tile"`; on short screens `ProtocolDbPlate` `compact` `look="covenant"`, the white
   plate with a book in the glyph square) and the bottom-left 更换主题. The window there wears 盟约's title (the lobby's

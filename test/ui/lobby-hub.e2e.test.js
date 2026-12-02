@@ -33,7 +33,8 @@
 // → 创建同盟 makes the room, whose top-bar button reads 物资调配处 and whose pill opens the same picker (终极 → 标准) with
 // 确认; on the phones 844×390 and 667×375 the hub, the solo picker, 选择同盟方式 and the start plate stay in view. With
 // 设置「经典界面」 on, the 规程 lobby keeps the classic cards, 选择模拟协议 with its numbered cells and 干员调配, until the
-// switch in 设置 → 外观 is turned off.
+// switch in 设置 → 外观 is turned off. 第三期下半's 协议数据库 (1920×1080 and a 390×844 window held upright): 更新日志 lists
+// 调整 1.0.1 above 协议开放 — its cards with what changed, the operator rows, the 盟约调整 table, 快速前往 to its sections.
 // The other doctors' read-only view: test/ui/room-settings.e2e.test.js.
 // Every page must finish with zero console errors / page errors / failed requests. Screenshots: test/e2e/out/lobby-hub-*.png
 
@@ -641,6 +642,67 @@ describe('hub lobby (real server, headless Chrome)', { skip: !ENABLED && 'set SP
       assert.deepEqual(problems, []);
     } finally { await ctx.close(); }
   });
+
+  // 第三期下半 (the 2026-12-02 update): 调整 1.0.1 above 协议开放 in its log, on a desktop and in a window held upright
+  const REG2 = 'act3autochess@V3_1_1';
+  for (const [w, h] of [[1920, 1080], [390, 844]]) {
+    test(`${w}×${h} 第三期下半: 更新日志 lists 调整 1.0.1 (2026.12.2) above 协议开放 — its cards, rows and table, 快速前往 to every section, the section names on one line`, async () => {
+      const { ctx, page, problems } = await open({ w, h, version: REG2 });
+      try {
+        await page.waitForFunction((v) => globalThis.__SP__?.data.get('config')?.version?.id === v, { timeout: 30000 }, REG2);
+        await settleReg(page);
+        // the plate shown at this size (the left column's, or the right column's on a short screen)
+        await page.evaluate(() => [...document.querySelectorAll('[data-testid="db-plate"], [data-testid="db-plate-short"]')].find((b) => b.offsetParent !== null).click());
+        await page.waitForSelector('.modal__box.pdb', { visible: true });
+        await press(page, '[data-testid="pdb-log"]');
+        await page.waitForSelector('[data-testid="pdb-home"]', { visible: true });
+        assert.deepEqual(await page.$$eval('.pdb-tab--log', (els) => els.map((b) => b.innerText.replace(/\s+/g, ' ').trim())),
+          ['首页', '调整 1.0.1 2026.12.2', '协议开放 2026.11.8'], 'the update on top');
+        await press(page, '.pdb-tab--log[data-id="adjust101"]');
+        await page.waitForSelector('.pdb-log[data-entry="adjust101"]', { visible: true, timeout: 15000 });
+        const log = await page.evaluate(() => {
+          const count = (el, q) => el.querySelectorAll(q).length;
+          const sec = [...document.querySelectorAll('.pdb-sec')];
+          const a = document.querySelector('.pdb-article');
+          return {
+            heads: sec.map((x) => x.querySelector('.pdb-sec__name').textContent),
+            // each on one line (a window held upright broke them after every character)
+            oneLine: sec.every((x) => { const n = x.querySelector('.pdb-sec__name'); return n.getBoundingClientRect().height < 1.9 * parseFloat(getComputedStyle(n).fontSize); }),
+            cards: ['bond', 'band'].map((k) => count(document, `.pdb-card--${k}`)),
+            changes: count(document, '.pdb-chg'),
+            rows: sec.map((x) => count(x, '.pdb-row')),
+            table: count(document, '.pdb-tbl tbody tr'),
+            ghost: document.querySelector('.pdb-tbl tr[data-id="chess_char_4_10_a"] .pdb-tbl__tier')?.textContent,
+            wide: a.scrollWidth - a.clientWidth,
+          };
+        });
+        assert.deepEqual({ ...log, wide: 0 }, { heads: ['盟约调整', '策略调整', '预设干员调整', '干员特质调整', '装备调整', '敌人出场调整', '模式参数调整'],
+          oneLine: true, cards: [5, 4], changes: 9, rows: [0, 0, 5, 36, 1, 1, 0], table: 20, ghost: 'IV', wide: 0 });
+        assert.ok(log.wide <= 24, `nothing wider than the article but 快速前往's overhang: ${log.wide}`);
+        assert.deepEqual(await pdbFits(page), [true, true, true]);
+        await page.screenshot({ path: path.join(OUT, `lobby-hub-reg2-db-log-${w}.png`) });
+        // 快速前往 lists the seven sections and their ten marked lists; → 模式参数调整
+        await press(page, '[data-testid="pdb-jump"]');
+        await page.waitForSelector('.pdb-jump__list', { visible: true });
+        assert.deepEqual(await page.$$eval('.pdb-jump__item', (els) => els.map((b) => b.textContent)), ['盟约调整', '策略调整', '调整', '变更',
+          '预设干员调整', '新增', '轮替', '盟约调整', '干员特质调整', '变更', '增加', '调整', '装备调整', '调整', '敌人出场调整', '移除', '模式参数调整']);
+        await page.evaluate(() => [...document.querySelectorAll('.pdb-jump__item')].find((b) => b.textContent === '模式参数调整').click());
+        await page.waitForFunction(() => {
+          const a = document.querySelector('.pdb-article'), sec = document.getElementById('pdb-adjust101-params');
+          // (the last section: as near as the article scrolls)
+          return a.scrollTop > 0 && (Math.abs(sec.getBoundingClientRect().top - a.getBoundingClientRect().top) < 40 || Math.ceil(a.scrollTop + a.clientHeight) >= a.scrollHeight - 1);
+        }, { timeout: 10000 });
+        assert.equal(await page.$('.pdb-jump__list'), null, 'the list closes');
+        // 协议开放 below it reads this version's data
+        await press(page, '.pdb-tab--log[data-id="open"]');
+        await page.waitForSelector('.pdb-log[data-entry="open"]', { visible: true, timeout: 15000 });
+        assert.deepEqual(await page.evaluate(() => ['bond', 'band', 'boss', 'type'].map((k) => document.querySelectorAll(`.pdb-card--${k}`).length)), [12, 47, 4, 2]);
+        await escape(page);
+        await page.waitForSelector('.modal__box.pdb', { hidden: true });
+        assert.deepEqual(problems, []);
+      } finally { await ctx.close(); }
+    });
+  }
 
   for (const [w, h] of [[844, 390], [667, 375]]) {
     test(`phone ${w}×${h} (touch): the hub and both dialogs fit, their buttons in view without scrolling`, async () => {

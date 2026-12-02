@@ -1,8 +1,10 @@
 // test/ui/protocol-db.test.js — 规程's 协议数据库 (§37.403, the owner's recording of 2026-11-30): the contents
 // (ui/protocolDb.js: 卫戍百科's four tabs of official text with their 玩法说明 pages, the 序列Ⅰ update log's lists) against
 // the data of 第二期下半 (data/) and 规程 (data/versions/act3autochess-v3_1/), the card helpers, and the hook-free views of
-// screens/protocolDb.js drawn as vnode trees; the plate's place in the lobby (official look only). The browser side:
-// test/ui/lobby-hub.e2e.test.js.
+// screens/protocolDb.js drawn as vnode trees; the plate's place in the lobby (official look only). 第三期下半's 调整 1.0.1
+// (the 2026-12-02 update, PRTS's transcription corrected by the data) against 第三期上半's and 第三期下半's data
+// (data/versions/act3autochess-v3_1_1/): its cards, rows, 盟约调整 table, item and enemy, the schema helpers. The browser
+// side: test/ui/lobby-hub.e2e.test.js.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -24,13 +26,25 @@ const old = { bonds: readJson('data/bonds.json'), bands: readJson('data/bands.js
 const reg = {
   bonds: readJson(`${V}bonds.json`), bands: readJson(`${V}bands.json`), bosses: readJson(`${V}bosses.json`),
   enemies: readJson(`${V}enemies.json`), chess: readJson(`${V}chess.json`), factions: readJson(`${V}factions.json`),
+  garrisons: readJson(`${V}garrisons.json`), items: readJson(`${V}items.json`),
+};
+const V1 = 'data/versions/act3autochess-v3_1_1/';
+const upd = {
+  bonds: readJson(`${V1}bonds.json`), bands: readJson(`${V1}bands.json`), bosses: readJson(`${V1}bosses.json`),
+  enemies: readJson(`${V1}enemies.json`), chess: readJson(`${V1}chess.json`), factions: readJson(`${V1}factions.json`),
+  garrisons: readJson(`${V1}garrisons.json`), items: readJson(`${V1}items.json`),
 };
 const entry = C.logEntries('act3autochess@V3_1')[0];
 const section = (id) => entry.sections.find((s) => s.id === id);
 const group = (id) => entry.sections.flatMap((s) => s.groups).find((g) => g.id === id);
+const [adjust, openAgain] = C.logEntries('act3autochess@V3_1_1');
+const ugroup = (id) => adjust.sections.flatMap((s) => s.groups).find((g) => g.id === id);
+/** A version's operators by name (the normal pieces). @param {Record<string, any>} chess */
+const byName = (chess) => new Map(Object.values(chess).filter((c) => !c.isGolden).map((c) => [c.name, c]));
 const H = '<@autochess.dgreen>';
 
-const EXPAND = new Set(['Summary', 'Chip', 'Card', 'BondCard', 'BandCard', 'BossCard', 'TypeCard', 'Squares', 'RichTextLine']);
+const EXPAND = new Set(['Summary', 'Chip', 'Card', 'BondCard', 'BandCard', 'BossCard', 'TypeCard', 'Squares', 'RichTextLine',
+  'GroupBody', 'Changes', 'ChangeText', 'OpRow', 'OutRow', 'ItemRow', 'EnemyRow', 'MemberTable', 'OpFace', 'BondTags', 'MarkGlyph']);
 function* walk(v) {
   if (Array.isArray(v)) { for (const x of v) yield* walk(x); return; }
   if (!v || typeof v !== 'object') return;
@@ -183,6 +197,196 @@ test('LogArticle: per section its header, the 新增 / 轮替 table and the card
   assert.equal(hpLines.length, 12, '初始生命值 only where it changed');
   assert.equal(byClass(cards('boss')[0], 'is-title').length, 1, '隐秘核心 as a heading line');
   assert.match(textOf(v), /条目的文字取自本版本的官方数据/, 'the source line');
+});
+
+/** Lookups over a version's files (the data store in the page). @param {typeof upd} d */
+const lookups = (d) => ({
+  bond: (id) => d.bonds[id] || null, band: (id) => d.bands[id] || null, boss: (id) => d.bosses[id] || null,
+  enemy: (k) => d.enemies[k] || null, chess: (id) => d.chess[id] || null, garrison: (id) => d.garrisons[id] || null,
+  item: (id) => d.items[id] || null, type: (id) => d.factions.types[id] || null,
+  name: (zh) => zh, m: { bonds: {}, bands: {}, enemies: {}, chars: {}, ui: {}, items: {} },
+});
+const U = lookups(upd);
+
+test('调整 1.0.1 helpers: arrowParts marks ↗ / ↘ / ⇒; pairText puts the elite\'s numbers after a slash only where the words agree; traitLines reads garrisons.json', () => {
+  assert.deepEqual(C.arrowParts('6% ↗ 20%'), [{ text: '6% ' }, { text: '↗', arrow: 'up' }, { text: ' 20%' }]);
+  assert.deepEqual(C.arrowParts('a ↘ b ⇒ c').filter((p) => p.arrow).map((p) => p.arrow), ['down', 'to']);
+  assert.deepEqual(C.arrowParts(null), []);
+  assert.equal(C.pairText('层数+12', '层数+24'), '层数+12 / +24');
+  assert.equal(C.pairText('每叠加5层，攻击力+1%', '每叠加5层，攻击力+2%'), '每叠加5层，攻击力+1% / +2%', 'an equal number stays single');
+  assert.equal(C.pairText('同样的话', '同样的话'), '同样的话');
+  assert.equal(C.pairText('获得一枚', '获得两枚'), null, 'the words differ (no numbers to pair)');
+  assert.equal(C.pairText('层数+1', '层数+1（此干员在整备区也生效）'), null);
+  const named = byName(upd.chess);
+  const lines = (name, garrison = null) => C.traitLines(named.get(name), U, garrison).map((x) => (x.elite ? `精锐 ${x.text}` : x.text));
+  assert.deepEqual(lines('褐果'), ['<售出时>下回合额外获得1 / 2资金']);
+  assert.deepEqual(lines('锏'), ['<获得时>自身所属盟约层数+8 / +16（无需激活盟约）', '<战斗中>部署时使自身已激活的盟约层数+8 / +16（每场战斗至多叠加24 / 48层）'],
+    'a 特质 of two lines (PRTS: +8 / +16 … 24 / 48层)');
+  assert.deepEqual(lines('角峰'), ['<获得时>【谢拉格】层数+1（每次触发后升级，至多叠加8层）'], 'the running number at its start, the elite\'s the same');
+  assert.deepEqual(lines('诗怀雅'), ['<获得时>获得一枚“盟约之币”', '精锐 <获得时>获得两枚“盟约之币”'], 'as the data words it (PRTS: 1/2个)');
+  assert.deepEqual(lines('镜匠'), ['<休整期结束时>使已激活的附加盟约层数+1', '精锐 <休整期结束时>使已激活的附加盟约层数+1（此干员在整备区也生效）']);
+  assert.deepEqual(lines('杰克', 'garrison_249_a'), ['<战斗中>攻击力和生命上限+25% / +50%'], 'the 特质 it gained');
+  assert.deepEqual(lines('杰克', 'garrison_nope'), []);
+  assert.deepEqual(C.traitLines(null, U), []);
+});
+
+test('更新日志 of 第三期下半: 调整 1.0.1 (2026.12.2) above 协议开放 — the very entry of 第三期上半, which keeps it alone; 快速前往 covers every section and list', () => {
+  assert.deepEqual(C.logEntries('act3autochess@V3_1'), [entry], '第三期上半: 协议开放 alone, unchanged');
+  assert.deepEqual(C.logEntries('act3autochess@V3_1_1').map((e) => [e.id, e.name, e.date]), [['adjust101', '调整 1.0.1', '2026.12.2'], ['open', '协议开放', '2026.11.8']]);
+  assert.equal(openAgain, entry, 'the same 协议开放 below it');
+  assert.deepEqual(adjust.sections.map((s) => s.name), ['盟约调整', '策略调整', '预设干员调整', '干员特质调整', '装备调整', '敌人出场调整', '模式参数调整'], 'PRTS\'s sections in its order');
+  assert.deepEqual(C.logAnchors(adjust).map((a) => [a.id.replace('pdb-adjust101-', ''), a.mark || a.name, a.depth]), [
+    ['bonds', '盟约调整', 0],
+    ['bands', '策略调整', 0], ['bands-adjust', 'adjust', 1], ['bands-change', 'change', 1],
+    ['ops', '预设干员调整', 0], ['ops-new', 'add', 1], ['ops-out', 'out', 1], ['ops-bonds', '盟约调整', 1],
+    ['traits', '干员特质调整', 0], ['traits-change', 'change', 1], ['traits-more', 'more', 1], ['traits-adjust', 'adjust', 1],
+    ['items', '装备调整', 0], ['items-adjust', 'adjust', 1],
+    ['enemies', '敌人出场调整', 0], ['enemies-out', 'remove', 1],
+    ['params', '模式参数调整', 0],
+  ], 'a list without a head (the bond cards, the plain lines) goes under its section\'s anchor');
+  const ids = C.logAnchors(adjust).map((a) => a.id);
+  assert.equal(new Set(ids).size, ids.length, 'unique anchors');
+  for (const id of ids) assert.match(id, /^[A-Za-z][\w-]*$/, `${id}: a plain id for querySelector`);
+  assert.deepEqual(['add', 'more', 'out', 'remove', 'adjust', 'change'].map(S.markWord), ['新增', '增加', '轮替', '移除', '调整', '变更'], 'PRTS\'s words');
+  assert.equal(S.markWord('nope'), '');
+  const kinds = adjust.sections.flatMap((s) => s.groups).map((g) => g.kind);
+  assert.deepEqual([...new Set(kinds)].sort(), ['band', 'bond', 'enemy', 'item', 'members', 'op', 'out', 'text']);
+});
+
+test('调整 1.0.1 against the data (第三期上半 → 第三期下半): the five bonds and four strategies, the operators in and out, the 盟约调整 table, the 特质 rows, the passbook, the enemy', () => {
+  // 盟约调整: every bond whose text or numbers changed, in PRTS's order, each with what changed
+  const bonds = ugroup('bonds-changed');
+  const changedBonds = Object.keys(upd.bonds).filter((id) => reg.bonds[id]
+    && (reg.bonds[id].desc !== upd.bonds[id].desc || JSON.stringify(reg.bonds[id].bb) !== JSON.stringify(upd.bonds[id].bb)));
+  assert.deepEqual([...bonds.ids].sort(), changedBonds.sort());
+  assert.deepEqual(bonds.ids.map((id) => upd.bonds[id].name), ['炎', '叙拉古', '谢拉格', '萨尔贡', '卡西米尔']);
+  for (const id of bonds.ids) assert.ok(bonds.changes[id]?.[0]?.lines.length, `${id}: what changed`);
+  assert.deepEqual([reg.bonds.yanShip.bb.ex_atk_scale_base, upd.bonds.yanShip.bb.ex_atk_scale_base], [0.06, 0.2], '炎: 6% ↗ 20%');
+  // 策略调整: every strategy whose text or 初始生命值 changed — 调整 (unlock, 初始生命值), 变更 (the effect replaced)
+  const bandsChanged = Object.keys(upd.bands).filter((id) => reg.bands[id] && (reg.bands[id].desc !== upd.bands[id].desc || reg.bands[id].totalHp !== upd.bands[id].totalHp));
+  assert.deepEqual([...ugroup('bands-adjust').ids, ...ugroup('bands-change').ids].sort(), bandsChanged.sort());
+  assert.deepEqual(ugroup('bands-adjust').ids.map((id) => upd.bands[id].name), ['引星棘刺', '复奏']);
+  assert.deepEqual(ugroup('bands-change').ids.map((id) => upd.bands[id].name), ['裁度', '耶拉']);
+  assert.deepEqual([reg.bands.band_bonus.totalHp, upd.bands.band_bonus.totalHp], [24, 18], '复奏: 初始生命值：24 ↘ 18');
+  assert.match(reg.bands.band_iberia.desc, /盟约激活人数达到4时解锁/);
+  assert.doesNotMatch(upd.bands.band_iberia.desc, /解锁/, '引星棘刺: 取消局内解锁条件');
+  assert.match(upd.bands.band_kjerag2.desc, /“不眠雪山”/, '耶拉\'s summon is “不眠雪山” in the data');
+  const kjera = ugroup('bands-change').changes.band_kjerag2.flatMap((b) => b.lines).join('\n');
+  assert.match(kjera, /“不眠雪山”/);
+  assert.doesNotMatch(kjera, /雪山巨人/, 'not PRTS\'s 雪山巨人');
+  // 预设干员调整: 新增 = every operator new to the roster, 轮替 = every one gone (its art by charId: its chess id is
+  // another operator's in 第三期下半)
+  const now = byName(upd.chess);
+  const was = byName(reg.chess);
+  assert.deepEqual(ugroup('ops-new').rows.map((r) => upd.chess[r.id].name), ['镜匠', '截云', '诗怀雅']);
+  assert.deepEqual(ugroup('ops-new').rows.map((r) => upd.chess[r.id].name).sort(), [...now.keys()].filter((n) => !was.has(n)).sort());
+  assert.deepEqual(ugroup('ops-out').rows.map(([, n]) => n).sort(), [...was.keys()].filter((n) => !now.has(n)).sort());
+  for (const [charId, name, tier] of ugroup('ops-out').rows) {
+    assert.deepEqual([was.get(name).charId, was.get(name).tier], [charId, tier], `${name}: its art and tier`);
+    assert.ok(!Object.values(upd.chess).some((c) => c.charId === charId), `${name} is not in 第三期下半's data`);
+    assert.notEqual(upd.chess[was.get(name).chessId]?.name, name, `${name}'s old chess id is someone else's now`);
+  }
+  // the 盟约调整 table: every operator whose 盟约 changed, joined and left as the data has them, by tier
+  const rows = ugroup('ops-bonds').rows;
+  const diff = [...now.values()].filter((c) => was.has(c.name)).map((c) => {
+    const o = was.get(c.name);
+    return [c.chessId, c.bonds.filter((b) => !o.bonds.includes(b)), o.bonds.filter((b) => !c.bonds.includes(b))];
+  }).filter(([, joined, left]) => joined.length || left.length);
+  assert.equal(rows.length, 20);
+  assert.deepEqual(rows.map((r) => JSON.stringify(r)).sort(), diff.map((r) => JSON.stringify(r)).sort(), 'the whole table');
+  const tiers = rows.map(([id]) => upd.chess[id].tier);
+  assert.deepEqual(tiers, [...tiers].sort((a, b) => a - b), 'by tier');
+  assert.deepEqual([upd.chess.chess_char_4_10_a.name, upd.chess.chess_char_4_10_a.tier], ['归溟幽灵鲨', 4], '归溟幽灵鲨 is Ⅳ (PRTS: Ⅵ)');
+  // 干员特质调整: 变更 (a new 特质), 增加 (a 特质 gained), 调整 (a line of what changed), each by tier
+  const names = (id) => ugroup(id).rows.map((r) => upd.chess[r.id]?.name);
+  assert.deepEqual(names('traits-change'), ['角峰', '褐果', '奥斯塔', '铸铁', '宴', '极光', '忍冬', 'W', '艾丽妮', '老鲤', '隐德来希', '蕾缪安', '锏']);
+  assert.deepEqual([upd.chess.chess_char_5_16_a.name, upd.chess.chess_char_5_16_a.tier], ['隐德来希', 5], '隐德来希 is Ⅴ (PRTS: Ⅵ)');
+  assert.deepEqual(names('traits-more'), ['杰克', '哈洛德']);
+  assert.deepEqual(names('traits-adjust'), ['拉普兰德', '陨星', '拜松', '卡达', '艾丝黛尔', '慕斯', '深靛', '地灵', '折光', '泡泡', '复奏',
+    '承曦格雷伊', '黑键', '森蚺', '霍尔海雅', '棘刺', '贝洛内', '焰尾', '冻河', '引星棘刺', '史尔特尔']);
+  for (const id of ['traits-change', 'traits-more', 'traits-adjust']) {
+    const t = ugroup(id).rows.map((r) => upd.chess[r.id].tier);
+    assert.deepEqual(t, [...t].sort((a, b) => a - b), `${id}: by tier`);
+  }
+  const firstTrait = (d, c) => d.garrisons[c.garrisonIds[0]]?.desc;
+  for (const r of [...ugroup('traits-change').rows, ...ugroup('traits-adjust').rows]) {
+    const c = upd.chess[r.id];
+    assert.notEqual(firstTrait(upd, c), firstTrait(reg, was.get(c.name)), `${c.name}: its 特质 changed`);
+  }
+  for (const r of ugroup('traits-adjust').rows) assert.match(r.text, /[↗↘⇒]/, `${upd.chess[r.id].name}: a line with a mark`);
+  for (const r of ugroup('traits-more').rows) {
+    const c = upd.chess[r.id];
+    assert.ok(c.garrisonIds.includes(r.garrison) && !was.get(c.name).garrisonIds.includes(r.garrison), `${c.name}: ${r.garrison} is new to it`);
+  }
+  const line = (id) => ugroup('traits-adjust').rows.find((r) => r.id === id).text;
+  assert.match(line('chess_char_2_01_a'), /\+4 \/ \+8 ↘ \+3 \/ \+6/, '折光\'s 层数 as well (PRTS leaves it out)');
+  assert.deepEqual([reg.garrisons.garrison_205_a.desc.slice(-2), upd.garrisons.garrison_205_a.desc.slice(-2)], ['+4', '+3']);
+  assert.match(line('chess_char_2_14_a'), /灵巧涡轮手套、精准狙击镜或随身身份牌/, '承曦格雷伊\'s items in the data\'s order');
+  assert.match(upd.garrisons.garrison_119_a.desc, /灵巧涡轮手套、精准狙击镜或随身身份牌/);
+  // 装备调整: 定期存折's starting funds 0 ↗ 1
+  const [item] = ugroup('items-adjust').rows;
+  assert.equal(upd.items[item.id].name, '定期存折');
+  assert.deepEqual([reg.items[item.id].params.value, upd.items[item.id].params.value], [0, 1]);
+  // 敌人出场调整: “左手”泰特斯·白杨 out of the draw (its weight 10 → 0)
+  const [key] = ugroup('enemies-out').rows;
+  assert.equal(upd.enemies[key].name, '“左手”泰特斯·白杨');
+  assert.deepEqual([reg.factions.entries[key].weight, upd.factions.entries[key].weight], [10, 0]);
+  assert.equal(ugroup('params-lines').rows.length, 6);
+});
+
+test('LogArticle of 调整 1.0.1: cards led by what changed, rows with tier, name and 盟约 from the data, the 盟约调整 table, the marks, its own source line', () => {
+  const v = S.LogArticle({ entry: adjust, L: U });
+  const secs = byClass(v, 'pdb-sec');
+  assert.deepEqual(secs.map((x) => x.props.id.replace('pdb-adjust101-', '')), ['bonds', 'bands', 'ops', 'traits', 'items', 'enemies', 'params']);
+  assert.equal(byClass(v, 'pdb-sum').length, 0, 'no 新增 / 轮替 table of faces');
+  assert.deepEqual(byClass(v, 'pdb-pill').map((p) => textOf(p).trim()), ['调整', '变更', '新增', '轮替', '- 盟约调整', '变更', '增加', '调整', '调整', '移除']);
+  const cards = (kind) => byClass(v, `pdb-card--${kind}`);
+  assert.deepEqual([cards('bond').length, cards('band').length], [5, 4]);
+  assert.equal(byClass(v, 'pdb-chg').length, 9, 'what changed on every card');
+  const yan = cards('bond')[0];
+  assert.equal(textOf(byClass(yan, 'pdb-card__name')[0]), '炎');
+  assert.deepEqual(byClass(yan, 'pdb-chg__head').map(textOf), ['<在场6名不同的【炎】干员>']);
+  assert.deepEqual(byClass(yan, 'pdb-arw').map((a) => a.props.class), ['pdb-arw pdb-arw--up', 'pdb-arw pdb-arw--up']);
+  assert.match(textOf(byClass(yan, 'pdb-lines')[0]), /^激活所需人数 3/, 'then the data\'s lines');
+  assert.equal(byClass(yan, 'pdb-op').length, 10, 'and the members');
+  const bonus = cards('band')[1];
+  assert.equal(textOf(byClass(bonus, 'pdb-chg__lines')[0]), '初始生命值：24 ↘ 18');
+  assert.doesNotMatch(textOf(byClass(bonus, 'pdb-lines')[0]), /^初始生命值 \d/, 'no 初始生命值 line beside it');
+  // rows: the new and rotated operators, 36 特质 rows, the passbook, the enemy
+  assert.deepEqual(secs.map((s) => byClass(s, 'pdb-row').length), [0, 0, 5, 36, 1, 1, 0]);
+  assert.deepEqual(byClass(secs[2], 'pdb-row').filter((r) => hasClass(r, 'is-out')).map((r) => textOf(byClass(r, 'pdb-row__name')[0])), ['矩', '乌有']);
+  const row = (id) => byClass(v, 'pdb-row').find((r) => r.props['data-id'] === id);
+  const enl = row('chess_char_5_16_a');
+  assert.equal(textOf(byClass(enl, 'pdb-row__name')[0]), '隐德来希');
+  assert.equal(textOf(byClass(enl, 'pdb-op__tier')[0]), 'V', '隐德来希 at its data tier');
+  assert.deepEqual(byClass(enl, 'pdb-tag').map(textOf), ['灵巧', '不屈'], 'its 盟约 from the data');
+  assert.deepEqual(byClass(enl, 'pdb-row__text').map(textOf), ['<休整期结束时>使自身已激活的盟约层数+12 / +24']);
+  const mirror = row('chess_char_1_20_a');
+  assert.deepEqual(byClass(mirror, 'pdb-row__text').map(textOf), ['<休整期结束时>使已激活的附加盟约层数+1', '精锐<休整期结束时>使已激活的附加盟约层数+1（此干员在整备区也生效）']);
+  assert.equal(byClass(mirror, 'pdb-elite').length, 1, 'the elite\'s own line marked');
+  const refr = row('chess_char_2_01_a');
+  assert.deepEqual(byClass(refr, 'pdb-arw').map((a) => a.props.class.split('--')[1]), ['to', 'down']);
+  assert.equal(textOf(byClass(row('chess_item_3_15_e_a'), 'pdb-row__name')[0]), '定期存折');
+  assert.equal(textOf(byClass(row('chess_item_3_15_e_a'), 'pdb-op__tier')[0]), 'III');
+  assert.ok(hasClass(row('enemy_1104_lfkght_3'), 'is-out'));
+  // the 盟约调整 table: a head and 20 rows, tiers and names from the data
+  const trs = [...walk(byClass(secs[2], 'pdb-tbl')[0])].filter((x) => x.type === 'tr');
+  assert.equal(trs.length, 21);
+  const ghost = trs.find((tr) => tr.props['data-id'] === 'chess_char_4_10_a');
+  assert.deepEqual([textOf(byClass(ghost, 'pdb-tbl__tier')[0]), textOf(byClass(ghost, 'pdb-tbl__who')[0])], ['IV', '归溟幽灵鲨']);
+  assert.deepEqual(byClass(ghost, 'pdb-tag').map(textOf), ['不屈'], 'the bond it left');
+  const seafoam = trs.find((tr) => tr.props['data-id'] === 'chess_char_3_04_a');
+  assert.deepEqual(byClass(seafoam, 'pdb-tag').map(textOf), ['灵巧', '不屈'], '海沫: 灵巧 in, 不屈 out');
+  assert.equal(byClass(secs[6], 'pdb-lines')[0].props.children.length, 6, 'the six plain lines');
+  assert.match(textOf(v), /各项调整的说明取自 PRTS 整理的更新记录/, 'its own source line');
+  assert.doesNotMatch(textOf(v), /条目的文字取自本版本的官方数据/);
+});
+
+test('协议开放 under 第三期下半: every list of the 11-08 entry still finds its records in that version\'s data', () => {
+  const v = S.LogArticle({ entry: openAgain, L: U });
+  const cards = (kind) => byClass(v, `pdb-card--${kind}`);
+  assert.deepEqual([cards('bond').length, cards('band').length, cards('boss').length, cards('type').length], [12, 47, 4, 2]);
+  assert.equal(byClass(v, 'pdb-chg').length, 0, 'no changes on its cards');
 });
 
 test('卫戍百科 in 盟约 (§37.406): the official page without its 规程-only blocks, with 盟约\'s own draw line', () => {

@@ -331,6 +331,60 @@
 .pdb-op--t4 .pdb-op__tier { background: #8ec9ff; }
 .pdb-op--t5 .pdb-op__tier { background: #f5d36b; }
 .pdb-op--t6 .pdb-op__tier { background: #ff9d57; }
+/* 调整 1.0.1 (第三期下半): the change marks of its lists (PRTS's: + in a box, − in an outlined box, a pen, a half disc) */
+.pdb-mk { flex: none; display: block; width: max(.24rem, 14px); height: max(.24rem, 14px); }
+.pdb-mk__fill { fill: currentColor; }
+.pdb-mk__line { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+/* the cut-outs in the ground they stand on (the pill's, the table head's) */
+.pdb-mk__cut { fill: none; stroke: #2c3231; stroke-width: 2.2; stroke-linecap: round; }
+.pdb-mk__ink { fill: #2c3231; }
+.pdb-mk--add, .pdb-mk--more { color: var(--pdb-teal); }
+.pdb-mk--out, .pdb-mk--remove { color: #d9dedd; }
+.pdb-mk--adjust { color: #f0c36a; }
+.pdb-mk--change { color: #8ec9ff; }
+/* what changed: ↗ up in the window's teal, ↘ down in amber, ⇒ replaced in blue */
+.pdb-arw { padding: 0 .03em; font-weight: 900; }
+.pdb-arw--up { color: #2ee6b0; }
+.pdb-arw--down { color: #ff9d57; }
+.pdb-arw--to { color: #8ec9ff; }
+/* a card's changes: a teal-ruled block leading its lines, each condition in teal over its lines */
+.pdb-chg { display: flex; flex-direction: column; gap: .08rem; padding: .08rem .16rem .1rem; background: rgba(34, 211, 166, .06); border-left: 3px solid var(--pdb-teal); }
+.pdb-chg__head { margin: 0; font-size: max(calc(.2 * var(--t)), 12px); font-weight: 800; line-height: 1.5; color: var(--pdb-teal); overflow-wrap: anywhere; }
+.pdb-chg__lines { margin: 0; padding: 0; list-style: none; }
+.pdb-chg__lines li { position: relative; padding-left: .22rem; font-size: max(calc(.21 * var(--t)), 12px); line-height: 1.6; color: #eef1f0; overflow-wrap: anywhere; }
+.pdb-chg__lines li::before { content: ''; position: absolute; left: .03rem; top: .8em; width: .1rem; height: 2px; background: rgba(238, 241, 240, .55); }
+/* rows: the face (avatar or icon with its tier), the name with its 盟约 tags, then the lines */
+.pdb-rows { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: .1rem; }
+.pdb-row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: .08rem .2rem; padding: .1rem .16rem .12rem .12rem;
+  background: linear-gradient(90deg, rgba(255, 255, 255, .055), rgba(255, 255, 255, .015) 70%, transparent); border-left: 2px solid rgba(34, 211, 166, .45); }
+.pdb-row__body { min-width: 0; display: flex; flex-direction: column; gap: .03rem; }
+.pdb-row__head { display: flex; flex-wrap: wrap; align-items: center; gap: .05rem .14rem; margin: 0; min-height: max(.4rem, 20px); }
+.pdb-row__name { font-size: max(calc(.23 * var(--t)), 13px); font-weight: 800; letter-spacing: .03em; color: #eef1f0; }
+.pdb-row__text { margin: 0; font-size: max(calc(.21 * var(--t)), 12px); line-height: 1.6; color: var(--pdb-text); overflow-wrap: anywhere; }
+.pdb-row__text.is-chg { color: #eef1f0; }
+.pdb-elite { display: inline-block; margin-right: .08rem; padding: 0 .06rem; font-size: .82em; font-weight: 800; line-height: 1.45; color: #1a1408; background: #f0c36a; border-radius: 2px; }
+.pdb-row.is-out { border-left-color: rgba(255, 255, 255, .25); }
+.pdb-row.is-out .pdb-op { border-color: rgba(255, 255, 255, .3); background: #222625; }
+.pdb-row.is-out .pdb-op img { filter: grayscale(1) brightness(.75); }
+.pdb-row.is-out .pdb-op::after { content: ''; position: absolute; inset: 0;
+  background: linear-gradient(45deg, transparent calc(50% - 1px), rgba(255, 255, 255, .55) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)); }
+.pdb-row.is-out .pdb-row__name { color: rgba(217, 222, 221, .7); }
+.pdb-op--item, .pdb-op--enemy { border-color: rgba(255, 255, 255, .4); background: radial-gradient(circle at 50% 45%, rgba(34, 211, 166, .18), #121615 72%); }
+.pdb-op--item img, .pdb-op--enemy img { object-fit: contain; }
+.pdb-tags { display: inline-flex; flex-wrap: wrap; gap: .04rem; }
+.pdb-tag { padding: 0 .07rem; font-size: max(calc(.16 * var(--t)), 11px); font-weight: 700; line-height: 1.5; white-space: nowrap; color: #bff3e2;
+  background: rgba(34, 211, 166, .12); border: 1px solid rgba(34, 211, 166, .45); border-radius: 2px; }
+/* the 盟约调整 table: 等阶 | 干员 | joined | left */
+.pdb-tbl-box { max-width: 100%; overflow-x: auto; }
+.pdb-tbl { width: 100%; border-collapse: collapse; font-size: max(calc(.21 * var(--t)), 12px); color: var(--pdb-text); }
+.pdb-tbl th { padding: .06rem .12rem; font-weight: 800; text-align: left; white-space: nowrap; color: #eef1f0; background: #2c3231; border-bottom: 2px solid rgba(34, 211, 166, .6); }
+.pdb-tbl td { padding: .05rem .12rem; vertical-align: middle; border-bottom: 1px solid rgba(255, 255, 255, .08); }
+.pdb-tbl tbody tr:nth-child(even) td { background: rgba(255, 255, 255, .025); }
+.pdb-tbl__tier { width: 1%; white-space: nowrap; text-align: center; font-family: var(--font-display); font-weight: 900; color: #eef1f0; }
+.pdb-tbl__who { display: inline-flex; align-items: center; gap: .1rem; font-weight: 700; color: #eef1f0; }
+.pdb-tbl .pdb-op { width: max(.56rem, 28px); height: max(.56rem, 28px); border-width: 1px; }
+.pdb-tbl__none { color: rgba(221, 226, 225, .4); }
+.pdb-pill--mark { gap: .08rem; padding-left: .12rem; }
 /* 快速前往 (top right of the article) and ↑ (bottom right) */
 .pdb-jump { position: absolute; z-index: 1; top: .5rem; right: -.2rem; display: flex; flex-direction: column; align-items: flex-end; gap: .06rem; }
 .pdb-jump__btn { display: inline-flex; align-items: center; gap: .08rem; height: max(.5rem, 32px, calc(40px * var(--sp-ui, 1))); padding: 0 .2rem 0 .14rem; font: inherit; font-size: max(calc(.26 * var(--t)), 13px); font-weight: 800; letter-spacing: .04em; color: #0f1413;
@@ -388,6 +442,12 @@
   .pdb-card { grid-template-columns: minmax(0, 1fr); }
   .pdb-card__face { flex-direction: row; justify-content: flex-start; }
   .pdb-card__pic { width: 1.2rem; }
+  /* the log's section heads keep their names on a line (they broke after every character): no mark, room on the right
+     only where 快速前往 floats over the first head; the article's sides as on a phone held sideways */
+  .pdb__panel[data-view="log"] .pdb-article { padding-right: .5rem; padding-left: .32rem; }
+  .pdb-sec__mark { display: none; }
+  .pdb-sec__head { padding-right: .24rem; }
+  .pdb-log > .pdb-sec:first-child > .pdb-sec__head { padding-right: 1.6rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   .hub-db { transition: none; }

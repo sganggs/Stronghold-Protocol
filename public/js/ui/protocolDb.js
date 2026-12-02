@@ -20,6 +20,13 @@
 //     new in 规程, a 轮替 one is gone, an adjusted one is in both and changed, and 初始生命值 shows only where it changed
 //     (as the official cards do). Rotated records are not in 规程's data: their names travel with the log (game names,
 //     shown through data.localeName) and their icons come from the shared art manifest.
+//     第三期下半 (act3autochess@V3_1_1, the official update of 2026-12-02) shows the update's entry on top of 协议开放, as the
+//     official log does since: 「调整 1.0.1」 (2026.12.2). Its in-game wording is not published; its sections and their
+//     order are PRTS's transcription (卫戍协议·规程/更新记录, read 2026-12-02), whose structure a community render of the
+//     in-game log shares. The lines of what changed (↗ up, ↘ down, ⇒ replaced) are PRTS's words, corrected where the data
+//     says otherwise; the tiers, names, 盟约 and new 特质 of its rows are read from the version's data (chess.json,
+//     garrisons.json, bonds.json, items.json, enemies.json), so they follow the data's texts and their translations.
+//     test/ui/protocol-db.test.js checks it against 第三期上半's and 第三期下半's data the same way.
 // Every 盟约 version has the window too (§37.406, the owner's request of 2026-11-30): its 卫戍百科 is the same official
 // page without the blocks that hold only in 规程 (`only: 'regulation'`: 规程等级 and its cross-level unlocks, the two core
 // groups and the coreless rule, 序列 and its periods, 个人模拟 / 极速模拟, the 自选编队 rules and 关键目标) and with one
@@ -27,6 +34,7 @@
 // 盟约 version of the official page exists]; 盟约 has no update log (logEntries is empty, the window shows 卫戍百科 only).
 
 import { N_ } from '../../../shared/i18n.js';
+import { fillShowTags, garrisonShowStart } from './showTags.js';
 
 /** Highlight markup of the official text (the game's own style id: autochess.dgreen → .rt-mint). */
 export const WIKI_HIGHLIGHT = 'autochess.dgreen';
@@ -202,54 +210,194 @@ export function wikiSections(tab) {
 }
 
 /**
- * The update log of each 规程 version: entries in the official order (1:05 – 2:30 of the 2026-11-30 recording). An
- * entry's sections have their 新增 row (`added`: ids of records of the section's `kind`, or [kind, id] pairs for the
- * enemies' mixed row) and 轮替 row (`rotated`: [id, game name] — the record is not in this version's data), then groups of
- * cards (`kind` bond | band | boss | type; `ids` null: the section's 新增 row; `hp`: the adjusted strategies whose 初始生命值
- * changed — the only ones whose card shows it, as officially).
+ * The update log of each 规程 version: entries in the official order, the newest first (1:05 – 2:30 of the 2026-11-30
+ * recording; 第三期下半 puts 调整 1.0.1 above 协议开放). An entry's sections have their 新增 row (`added`: ids of records of
+ * the section's `kind`, or [kind, id] pairs for the enemies' mixed row) and 轮替 row (`rotated`: [id, game name] — the
+ * record is not in this version's data), then groups. A group of cards (`kind` bond | band | boss | type; `ids` null: the
+ * section's 新增 row; `hp`: the adjusted strategies whose 初始生命值 changed — the only ones whose card shows it, as
+ * officially; `changes`: card id → what changed, blocks of msgid lines under an optional `head`, the condition they fall
+ * under), or a group of rows (`rows`, 调整 1.0.1 on):
+ *   op       operators of this version's data: { id } shows its 特质 (the first of garrisonIds), { id, garrison } that
+ *            特质 (one it gained), both read from garrisons.json with the elite's numbers after a slash (traitLines);
+ *            { id, text } a line of what changed (a msgid);
+ *   out      rotated operators, not in this version's data: [charId (the art), game name, tier];
+ *   members  the 盟约调整 table: [chess id, bond ids it joined, bond ids it left];
+ *   item     equipment: { id, text };
+ *   enemy    enemies taken out of the draw (their factions.json weight 0): enemy keys;
+ *   text     plain lines (msgids).
+ * A group is headed by its `name` (a msgid), by its `mark` (调整 1.0.1's subsections, PRTS's marks: add 新增, more 增加,
+ * out 轮替, remove 移除, adjust 调整, change 变更 — their words in screens/protocolDb.js markWord), or by nothing (its
+ * section's header heads it). `src`: the entry's source line (default: the data's texts).
  */
-export const UPDATE_LOG = Object.freeze({
-  'act3autochess@V3_1': Object.freeze([
-    Object.freeze({ id: 'open', name: N_('协议开放'), date: '2026.11.8', sections: Object.freeze([
-      Object.freeze({ id: 'bonds', name: N_('盟约调整'), icon: 'link', kind: 'bond',
-        added: Object.freeze(['ursusShip', 'iberiaShip', 'lethaniaShip', 'docShip']),
-        rotated: Object.freeze([Object.freeze(['lateranoShip', '拉特兰'])]), // i18n-ignore (a game name: data.localeName)
-        groups: Object.freeze([
-          Object.freeze({ id: 'bonds-new', name: N_('新增盟约'), kind: 'bond', ids: Object.freeze(['ursusShip', 'iberiaShip', 'lethaniaShip', 'docShip']) }),
-          Object.freeze({ id: 'bonds-changed', name: N_('盟约效果调整'), kind: 'bond',
-            ids: Object.freeze(['yanShip', 'sargonShip', 'kjeragShip', 'siracusaShip', 'kazimierzShip', 'egirShip', 'visiShip', 'arcaneShip']) }),
-        ]) }),
-      Object.freeze({ id: 'bands', name: N_('策略调整'), icon: 'rook', kind: 'band',
-        added: Object.freeze([
-          'band_rich', 'band_random', 'band_price', 'band_support', 'band_closeout', 'band_bonus', 'band_smith',
-          'band_equipment', 'band_pudd', 'band_limit', 'band_jenga', 'band_dance', 'band_prepfin', 'band_breakaway',
-          'band_transfer', 'band_protect', 'band_treasure', 'band_survive', 'band_evolve', 'band_mech', 'band_sell',
-          'band_high', 'band_kazimier', 'band_siracusa', 'band_victoria', 'band_egir', 'band_lethania', 'band_ursus',
-          'band_yan2', 'band_iberia', 'band_kjerag2',
-        ]),
-        rotated: Object.freeze([
-          ['band_orchid', '梓兰'], ['band_ermengard', '埃芒加德'], ['band_kirara', '绮良'], // i18n-ignore (game names)
-          ['band_paganini', '潘格尼尼'], ['band_humus', '休谟斯'], ['band_yu', '余'], ['band_doberm', '杜宾'], // i18n-ignore (game names)
-          ['band_cathy', '凯瑟琳'], ['band_malkie', '马克维茨'], ['band_makiri', '松桐'], // i18n-ignore (game names)
-        ].map((x) => Object.freeze(x))),
-        groups: Object.freeze([
-          Object.freeze({ id: 'bands-new', name: N_('新增策略'), kind: 'band', ids: null }),
-          Object.freeze({ id: 'bands-changed', name: N_('策略效果调整'), kind: 'band',
-            ids: Object.freeze(['band_copy', 'band_damaztic', 'band_takecare', 'band_shield', 'band_upgrade', 'band_fund', 'band_mess', 'band_bond',
-              'band_sargon', 'band_sarkazb', 'band_weakness', 'band_mlynar', 'band_yan', 'band_kjerag', 'band_gain', 'band_substitute']),
-            hp: Object.freeze(['band_damaztic', 'band_takecare', 'band_shield', 'band_mess', 'band_bond', 'band_sargon', 'band_sarkazb',
-              'band_weakness', 'band_mlynar', 'band_yan', 'band_kjerag', 'band_substitute']) }),
-        ]) }),
-      Object.freeze({ id: 'enemies', name: N_('敌人调整'), icon: 'skull', kind: null,
-        added: Object.freeze([['type', 'REBORN'], ['type', 'CRITIC'], ['boss', 'boss_12'], ['boss', 'boss_13'], ['boss', 'boss_11'], ['boss', 'boss_17']]
-          .map((x) => Object.freeze(x))),
-        rotated: Object.freeze([]),
-        groups: Object.freeze([
-          Object.freeze({ id: 'bosses-new', name: N_('新增领袖'), kind: 'boss', ids: Object.freeze(['boss_12', 'boss_13', 'boss_11', 'boss_17']) }),
-          Object.freeze({ id: 'types-new', name: N_('新增战术特训敌人'), kind: 'type', ids: Object.freeze(['REBORN', 'CRITIC']) }),
-        ]) }),
+const OPEN = Object.freeze({ id: 'open', name: N_('协议开放'), date: '2026.11.8', sections: Object.freeze([
+  Object.freeze({ id: 'bonds', name: N_('盟约调整'), icon: 'link', kind: 'bond',
+    added: Object.freeze(['ursusShip', 'iberiaShip', 'lethaniaShip', 'docShip']),
+    rotated: Object.freeze([Object.freeze(['lateranoShip', '拉特兰'])]), // i18n-ignore (a game name: data.localeName)
+    groups: Object.freeze([
+      Object.freeze({ id: 'bonds-new', name: N_('新增盟约'), kind: 'bond', ids: Object.freeze(['ursusShip', 'iberiaShip', 'lethaniaShip', 'docShip']) }),
+      Object.freeze({ id: 'bonds-changed', name: N_('盟约效果调整'), kind: 'bond',
+        ids: Object.freeze(['yanShip', 'sargonShip', 'kjeragShip', 'siracusaShip', 'kazimierzShip', 'egirShip', 'visiShip', 'arcaneShip']) }),
     ]) }),
-  ]),
+  Object.freeze({ id: 'bands', name: N_('策略调整'), icon: 'rook', kind: 'band',
+    added: Object.freeze([
+      'band_rich', 'band_random', 'band_price', 'band_support', 'band_closeout', 'band_bonus', 'band_smith',
+      'band_equipment', 'band_pudd', 'band_limit', 'band_jenga', 'band_dance', 'band_prepfin', 'band_breakaway',
+      'band_transfer', 'band_protect', 'band_treasure', 'band_survive', 'band_evolve', 'band_mech', 'band_sell',
+      'band_high', 'band_kazimier', 'band_siracusa', 'band_victoria', 'band_egir', 'band_lethania', 'band_ursus',
+      'band_yan2', 'band_iberia', 'band_kjerag2',
+    ]),
+    rotated: Object.freeze([
+      ['band_orchid', '梓兰'], ['band_ermengard', '埃芒加德'], ['band_kirara', '绮良'], // i18n-ignore (game names)
+      ['band_paganini', '潘格尼尼'], ['band_humus', '休谟斯'], ['band_yu', '余'], ['band_doberm', '杜宾'], // i18n-ignore (game names)
+      ['band_cathy', '凯瑟琳'], ['band_malkie', '马克维茨'], ['band_makiri', '松桐'], // i18n-ignore (game names)
+    ].map((x) => Object.freeze(x))),
+    groups: Object.freeze([
+      Object.freeze({ id: 'bands-new', name: N_('新增策略'), kind: 'band', ids: null }),
+      Object.freeze({ id: 'bands-changed', name: N_('策略效果调整'), kind: 'band',
+        ids: Object.freeze(['band_copy', 'band_damaztic', 'band_takecare', 'band_shield', 'band_upgrade', 'band_fund', 'band_mess', 'band_bond',
+          'band_sargon', 'band_sarkazb', 'band_weakness', 'band_mlynar', 'band_yan', 'band_kjerag', 'band_gain', 'band_substitute']),
+        hp: Object.freeze(['band_damaztic', 'band_takecare', 'band_shield', 'band_mess', 'band_bond', 'band_sargon', 'band_sarkazb',
+          'band_weakness', 'band_mlynar', 'band_yan', 'band_kjerag', 'band_substitute']) }),
+    ]) }),
+  Object.freeze({ id: 'enemies', name: N_('敌人调整'), icon: 'skull', kind: null,
+    added: Object.freeze([['type', 'REBORN'], ['type', 'CRITIC'], ['boss', 'boss_12'], ['boss', 'boss_13'], ['boss', 'boss_11'], ['boss', 'boss_17']]
+      .map((x) => Object.freeze(x))),
+    rotated: Object.freeze([]),
+    groups: Object.freeze([
+      Object.freeze({ id: 'bosses-new', name: N_('新增领袖'), kind: 'boss', ids: Object.freeze(['boss_12', 'boss_13', 'boss_11', 'boss_17']) }),
+      Object.freeze({ id: 'types-new', name: N_('新增战术特训敌人'), kind: 'type', ids: Object.freeze(['REBORN', 'CRITIC']) }),
+    ]) }),
+]) });
+
+/** A block of change lines under a card: `head` the condition they fall under (null: none), then the lines (msgids). */
+const chg = (head, ...lines) => Object.freeze({ head, lines: Object.freeze(lines) });
+/** An operator row: its 特质 (no `more`), or `more` — a line of what changed (a msgid) or { garrison } (a 特质 it gained). */
+const op = (id, more = null) => Object.freeze({ id, ...(typeof more === 'string' ? { text: more } : more) });
+/** A 盟约调整 row: the operator, the bonds it joined, the bonds it left. */
+const member = (id, joined, left = []) => Object.freeze([id, Object.freeze(joined), Object.freeze(left)]);
+
+// 调整 1.0.1 (2026.12.2): 第三期下半's update, in PRTS's sections and order (the header). Corrections from the data (data
+// wins): 耶拉's summon is “不眠雪山” (PRTS: 雪山巨人); 折光's 层数 went +4 / +8 → +3 / +6 as well (PRTS leaves it out; the
+// wording of that half [ASSUMED]); 承曦格雷伊's three items in the data's order and words; every tier is the data's — 归溟幽灵鲨
+// is Ⅳ and 隐德来希 Ⅴ there (PRTS: Ⅵ), each moved to the end of its tier's rows [ASSUMED: the place]. 诗怀雅's new 特质
+// reads 一枚 / 两枚“盟约之币” as the data words it (PRTS: 1/2个). PRTS's ASCII colons and its spaces after a colon are
+// written the full-width way of the other lines.
+// [ASSUMED] the title: PRTS's 「调整 1.0.1」 — the in-game title is not published.
+const ADJUST_101 = Object.freeze({ id: 'adjust101', name: N_('调整 1.0.1'), date: '2026.12.2',
+  src: N_('各项调整的说明取自 PRTS 整理的更新记录（游戏内原文未公开），卡片、干员、特质与装备的文字取自本版本的官方数据。'),
+  sections: Object.freeze([
+    Object.freeze({ id: 'bonds', name: N_('盟约调整'), icon: 'link', groups: Object.freeze([
+      Object.freeze({ id: 'bonds-changed', kind: 'bond', ids: Object.freeze(['yanShip', 'siracusaShip', 'kjeragShip', 'sargonShip', 'kazimierzShip']),
+        changes: Object.freeze({
+          yanShip: Object.freeze([chg(N_('<在场6名不同的【炎】干员>'), N_('附加随机元素损伤比例：6% ↗ 20%'),
+            N_('全场敌人元素损伤恢复增加速度：(40+0.3×层数)% ↗ (80+1.5×层数)%'))]),
+          siracusaShip: Object.freeze([chg(N_('<在场6名不同【叙拉古】干员>'), N_('撤销修改'))]),
+          kjeragShip: Object.freeze([chg(N_('<在场6名不同【谢拉格】干员>'), N_('撤销修改'))]),
+          sargonShip: Object.freeze([chg(N_('<在场6名不同【萨尔贡】干员>'), N_('干员技能持续期间，流沙地面每秒法术伤害：(800+4×层数) ↗ (1200+8×层数)'))]),
+          kazimierzShip: Object.freeze([chg(N_('<在场6名不同的【卡西米尔】干员>'), N_('【卡西米尔】干员开启技能或部署后真实伤害攻击力比例：65% ↘ 55%'))]),
+        }) }),
+    ]) }),
+    Object.freeze({ id: 'bands', name: N_('策略调整'), icon: 'rook', groups: Object.freeze([
+      Object.freeze({ id: 'bands-adjust', mark: 'adjust', kind: 'band', ids: Object.freeze(['band_iberia', 'band_bonus']),
+        changes: Object.freeze({
+          band_iberia: Object.freeze([chg(null, N_('取消局内解锁条件'))]),
+          band_bonus: Object.freeze([chg(null, N_('初始生命值：24 ↘ 18'))]),
+        }) }),
+      Object.freeze({ id: 'bands-change', mark: 'change', kind: 'band', ids: Object.freeze(['band_siracusa', 'band_kjerag2']),
+        changes: Object.freeze({
+          band_siracusa: Object.freeze([chg(N_('<在场6名不同【叙拉古】干员>'),
+            N_('每次攻击时有一定概率为敌人随机附加一个异常状态（存在0.2秒冷却），持续一定时间（受层数影响）；敌人存在2种或以上异常状态时，每秒对自身及周围一定范围内的敌人造成一次真实伤害（受层数影响）'),
+            N_('附加异常状态概率：30% ↗ 65%'), N_('异常状态持续时间：(1+0.0018×层数)秒 ↗ (1.5+0.003×层数)秒'),
+            N_('造成真实伤害：(800+10×层数)点 ↗ (1400+12×层数)点'))]),
+          band_kjerag2: Object.freeze([chg(null, N_('基础效果中获得的物资：1个<谢拉格不融冰> ⇒ 1名干员<耶拉>'),
+            N_('<在场6名不同【谢拉格】干员>效果：战场上每25秒吹过一阵寒风使敌人受到寒冷效果 ⇒ 战斗开始时召唤可自主行动的“不眠雪山”，其攻击力和生命值随谢拉格层数提升而提升。'),
+            N_('“不眠雪山”基础生命、攻击、阻挡数：21000、920、3 ↗ 33000、1500、5'), N_('“不眠雪山”技能技力：18 ↘ 14'),
+            N_('提升攻击力和生命值所需层数：3 ↘ 1'))]),
+        }) }),
+    ]) }),
+    Object.freeze({ id: 'ops', name: N_('预设干员调整'), icon: 'users', groups: Object.freeze([
+      // 镜匠, 截云, 诗怀雅
+      Object.freeze({ id: 'ops-new', mark: 'add', kind: 'op', rows: Object.freeze([op('chess_char_1_20_a'), op('chess_char_2_24_a'), op('chess_char_3_27_a')]) }),
+      // 矩, 乌有: their chess ids belong to other operators in this version's data (星极, 历阵锐枪芬) — the art by charId
+      Object.freeze({ id: 'ops-out', mark: 'out', kind: 'out',
+        rows: Object.freeze([['char_4221_ju', '矩', 2], ['char_455_nothin', '乌有', 3]].map((x) => Object.freeze(x))) }), // i18n-ignore (game names: data.localeName)
+      Object.freeze({ id: 'ops-bonds', name: N_('盟约调整'), kind: 'members', rows: Object.freeze([
+        member('chess_char_1_03_a', ['indomShip']), // 幽灵鲨
+        member('chess_char_1_18_a', ['soloShip']), // 拉普兰德
+        member('chess_char_1_14_a', ['steadShip']), // 拜松
+        member('chess_char_1_17_a', ['skillfulShip']), // 陨星
+        member('chess_char_1_09_a', ['skillfulShip']), // 卡达
+        member('chess_char_2_20_a', ['arcaneShip']), // 真理
+        member('chess_char_2_22_a', ['miraShip']), // 星源
+        member('chess_char_2_01_a', ['preciShip']), // 折光
+        member('chess_char_3_09_a', ['swiftShip']), // 初雪
+        member('chess_char_3_04_a', ['skillfulShip'], ['indomShip']), // 海沫
+        member('chess_char_4_07_a', [], ['steadShip']), // 余
+        member('chess_char_4_09_a', [], ['swiftShip']), // 灵知
+        member('chess_char_4_04_a', [], ['arcaneShip']), // 维伊
+        member('chess_char_4_01_a', [], ['preciShip']), // 黑键
+        member('chess_char_4_10_a', [], ['indomShip']), // 归溟幽灵鲨 (Ⅳ; PRTS: Ⅵ, after 艾丽妮)
+        member('chess_char_5_18_a', ['swiftShip']), // 溯光星源
+        member('chess_char_5_12_a', ['docShip']), // 铃兰
+        member('chess_char_5_03_a', ['soloShip']), // 艾丽妮
+        member('chess_char_6_06_a', ['arcaneShip']), // 荒芜拉普兰德
+        member('chess_char_6_18_a', ['swiftShip']), // 蕾缪安
+      ]) }),
+    ]) }),
+    Object.freeze({ id: 'traits', name: N_('干员特质调整'), icon: 'user', groups: Object.freeze([
+      // 角峰, 褐果, 奥斯塔, 铸铁, 宴, 极光, 忍冬, W, 艾丽妮, 老鲤, 隐德来希 (Ⅴ; PRTS: Ⅵ, after 锏), 蕾缪安, 锏
+      Object.freeze({ id: 'traits-change', mark: 'change', kind: 'op', rows: Object.freeze([
+        op('chess_char_1_06_a'), op('chess_char_1_15_a'), op('chess_char_2_08_a'), op('chess_char_2_21_a'), op('chess_char_2_16_a'),
+        op('chess_char_3_07_a'), op('chess_char_3_13_a'), op('chess_char_4_17_a'), op('chess_char_5_03_a'), op('chess_char_5_19_a'),
+        op('chess_char_5_16_a'), op('chess_char_6_18_a'), op('chess_char_6_14_a'),
+      ]) }),
+      // 杰克, 哈洛德: the 特质 each gained (a garrison of its own; their first one shows the whole new text)
+      Object.freeze({ id: 'traits-more', mark: 'more', kind: 'op', rows: Object.freeze([
+        op('chess_char_1_12_a', { garrison: 'garrison_249_a' }), op('chess_char_2_10_a', { garrison: 'garrison_248_a' }),
+      ]) }),
+      Object.freeze({ id: 'traits-adjust', mark: 'adjust', kind: 'op', rows: Object.freeze([
+        op('chess_char_1_18_a', N_('【叙拉古】层数：+2 / +4 ↗ +3 / +6')), // 拉普兰德
+        op('chess_char_1_17_a', N_('可增加层数盟约：【迅捷】 ⇒ 【迅捷】【灵巧】')), // 陨星
+        op('chess_char_1_14_a', N_('可增加层数盟约：【炎】 ⇒ 【炎】【坚守】')), // 拜松
+        op('chess_char_1_09_a', N_('可增加层数盟约：【奥术】 ⇒ 【奥术】【灵巧】')), // 卡达
+        op('chess_char_1_02_a', N_('【萨尔贡】层数：+1（上限2） / +2（上限4） ↗ +3（上限3） / +6（上限6）')), // 艾丝黛尔
+        op('chess_char_1_05_a', N_('【维多利亚】层数：+1 / +2 ↗ +3 / +6')), // 慕斯
+        op('chess_char_1_08_a', N_('【伊比利亚】层数：+2 / +4 ↗ +3 / +6')), // 深靛
+        op('chess_char_1_19_a', N_('【莱塔尼亚】层数：+1（上限1） / +2（上限2） ↗ +2（上限4） / +4（上限8）')), // 地灵
+        op('chess_char_2_01_a', N_('可增加层数盟约：【莱塔尼亚】 ⇒ 【莱塔尼亚】【精准】；层数：+4 / +8 ↘ +3 / +6')), // 折光
+        op('chess_char_2_03_a', N_('【萨尔贡】【坚守】层数：+2（上限4） / +4（上限8） ↗ +5（上限5） / +10（上限10）')), // 泡泡
+        op('chess_char_2_07_a', N_('【莱塔尼亚】【叙拉古】层数：+2 / +4 ↗ +3 / +6')), // 复奏
+        op('chess_char_2_14_a', N_('获得的物资：1件 / 2件精准狙击镜 ⇒ 在灵巧涡轮手套、精准狙击镜或随身身份牌中随机；精锐时重复1次')), // 承曦格雷伊
+        op('chess_char_4_01_a', N_('可增加层数盟约：【莱塔尼亚】【精准】 ⇒ 【莱塔尼亚】；【莱塔尼亚】层数上限：8 / 16 ↗ 14 / 28')), // 黑键
+        op('chess_char_4_08_a', N_('【萨尔贡】【不屈】层数：+4（上限12） / +8（上限24） ↗ +6（上限12） / +12（上限24）')), // 森蚺
+        op('chess_char_4_18_a', N_('自身已激活的盟约层数上限：12 / 24 ↘ 8 / 16')), // 霍尔海雅
+        op('chess_char_5_04_a', N_('可增加层数盟约：【伊比利亚】 ⇒ 【伊比利亚】【奥术】；叠加层数倍率：1倍（上限12层） / 2倍（上限24层） ↗ 1倍（上限16层） / 2倍（上限32层）')), // 棘刺
+        op('chess_char_5_13_a', N_('提升攻击力所需层数：3 ↘ 2')), // 贝洛内
+        op('chess_char_5_24_a', N_('【卡西米尔】层数：+1 / +2 ↗ +2 / +4')), // 焰尾
+        op('chess_char_5_25_a', N_('【迅捷】层数上限：16 / 32 ↘ 8 / 16')), // 冻河
+        op('chess_char_6_01_a', N_('【伊比利亚】【迅捷】层数：+12 / +24 ↗ +16 / +32')), // 引星棘刺
+        op('chess_char_6_13_a', N_('层数叠加条件：每击倒一名敌人 ⇒ 部署时')), // 史尔特尔
+      ]) }),
+    ]) }),
+    Object.freeze({ id: 'items', name: N_('装备调整'), icon: 'shield', groups: Object.freeze([
+      Object.freeze({ id: 'items-adjust', mark: 'adjust', kind: 'item',
+        rows: Object.freeze([Object.freeze({ id: 'chess_item_3_15_e_a', text: N_('获取时的初始存储资金 0 ↗ 1') })]) }), // 定期存折
+    ]) }),
+    Object.freeze({ id: 'enemies', name: N_('敌人出场调整'), icon: 'skull', groups: Object.freeze([
+      Object.freeze({ id: 'enemies-out', mark: 'remove', kind: 'enemy', rows: Object.freeze(['enemy_1104_lfkght_3']) }), // “左手”泰特斯·白杨
+    ]) }),
+    Object.freeze({ id: 'params', name: N_('模式参数调整'), icon: 'gear', groups: Object.freeze([
+      Object.freeze({ id: 'params-lines', kind: 'text', rows: Object.freeze([
+        N_('调整部分模拟难度以及对应的模拟强度'), N_('调整部分领袖敌人的属性'), N_('调整部分敌人组合、属性及能力'),
+        N_('调整“一个小节”“一个乐部”生命流失的比例 10%/s ↗ 15%/s'), N_('调整部分领袖敌人的移动路径，优先在地图下方移动'),
+        N_('调整部分地图的出现权重'),
+      ]) }),
+    ]) }),
+  ]) });
+
+export const UPDATE_LOG = Object.freeze({
+  'act3autochess@V3_1': Object.freeze([OPEN]),
+  'act3autochess@V3_1_1': Object.freeze([ADJUST_101, OPEN]),
 });
 
 /** The update-log entries of a version (none for a version without a log: every 盟约 version). @param {string} version */
@@ -264,17 +412,71 @@ export function groupIds(group, section) {
 }
 
 /**
- * The quick-jump list (快速前往) of an entry: each section, then its groups, with the anchor id the reader gives them.
+ * The quick-jump list (快速前往) of an entry: each section, then its headed groups (a `name` msgid, or a `mark` the
+ * reader words), with the anchor id the reader gives them.
  * @param {any} entry
- * @returns {Array<{ id: string, name: string, depth: 0 | 1 }>}
+ * @returns {Array<{ id: string, name: string, mark: string|null, depth: 0 | 1 }>}
  */
 export function logAnchors(entry) {
   const out = [];
   for (const s of entry?.sections || []) {
-    out.push({ id: `pdb-${entry.id}-${s.id}`, name: s.name, depth: 0 });
-    for (const g of s.groups || []) out.push({ id: `pdb-${entry.id}-${g.id}`, name: g.name, depth: 1 });
+    out.push({ id: `pdb-${entry.id}-${s.id}`, name: s.name, mark: null, depth: 0 });
+    for (const g of s.groups || []) {
+      if (g.name || g.mark) out.push({ id: `pdb-${entry.id}-${g.id}`, name: g.name || '', mark: g.mark || null, depth: 1 });
+    }
   }
   return out;
+}
+
+const ARROWS = Object.freeze({ '↗': 'up', '↘': 'down', '⇒': 'to' });
+
+/**
+ * A line of what changed, split at its marks (PRTS's: ↗ a value up, ↘ down, ⇒ replaced) for the reader to colour.
+ * @param {any} s
+ * @returns {Array<{ text: string, arrow?: 'up'|'down'|'to' }>}
+ */
+export function arrowParts(s) {
+  return String(s ?? '').split(/(↗|↘|⇒)/).filter(Boolean).map((x) => (ARROWS[x] ? { text: x, arrow: ARROWS[x] } : { text: x }));
+}
+
+// a number of a 特质 text with its sign and unit: +12, 2, 0.01, +1%
+const NUM = /[+-]?\d+(?:\.\d+)?%?/g;
+
+/**
+ * The normal and the elite text of a 特质 as one: the elite's numbers after a slash where the two differ only in their
+ * numbers (「层数+12 / +24」, as PRTS writes the 12-02 log), null where the words differ.
+ * @param {string} a @param {string} b
+ * @returns {string|null}
+ */
+export function pairText(a, b) {
+  if (a === b) return a;
+  const nb = b.match(NUM) || [];
+  if ((a.match(NUM) || []).length !== nb.length || a.replace(NUM, '#') !== b.replace(NUM, '#')) return null;
+  let i = 0;
+  return a.replace(NUM, (x) => { const y = nb[i++]; return x === y ? x : `${x} / ${y}`; });
+}
+
+/** A 特质's plain text, its running numbers at their start (ui/showTags.js). @param {any} g */
+const traitText = (g) => fillShowTags(typeof g?.desc === 'string' ? g.desc : '', null, garrisonShowStart(g));
+
+/**
+ * An operator row's 特质 lines (garrisons.json): its `garrisonId` (else its first), with the elite's numbers after a
+ * slash (pairText); where the elite's words differ, its text follows on lines of its own (`elite`).
+ * @param {any} chess @param {{ chess: (id: string) => any, garrison: (id: string) => any }} L @param {string|null} [garrisonId]
+ * @returns {Array<{ text: string, elite: boolean }>}
+ */
+export function traitLines(chess, L, garrisonId = null) {
+  const ids = Array.isArray(chess?.garrisonIds) ? chess.garrisonIds : [];
+  const i = garrisonId ? ids.indexOf(garrisonId) : 0;
+  const g = i >= 0 && ids[i] ? L.garrison(ids[i]) : null;
+  if (!g) return [];
+  const golden = chess.goldenId ? L.chess(chess.goldenId) : null;
+  const ge = Array.isArray(golden?.garrisonIds) && golden.garrisonIds[i] ? L.garrison(golden.garrisonIds[i]) : null;
+  const a = traitText(g);
+  const b = ge ? traitText(ge) : a;
+  const both = pairText(a, b);
+  const lines = (text, elite) => splitLines(text).map((x) => ({ text: x, elite }));
+  return both != null ? lines(both, false) : [...lines(a, false), ...lines(b, true)];
 }
 
 /**

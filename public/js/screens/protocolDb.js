@@ -7,9 +7,12 @@
 // it, the article at the right, × at the top right corner and the 卫戍百科 | 更新日志 switch on the bottom edge.
 //   卫戍百科 — 基础规则 / 模拟细则 / 战斗细则 / 协议规则 (bracketed ▶ selection): the official page's text with the
 //              matching 玩法说明 pages (contents and sources: ui/protocolDb.js);
-//   更新日志 — a timeline of 首页 (the season's key art and title) and the version's entries (序列Ⅰ: 协议开放 2026.11.8):
-//              per section a 新增 / 轮替 table, then the cards (bonds with their members and effect lines, strategies,
-//              leaders with their abilities, the new 战术特训敌人), 快速前往 (a list of the sections to jump to
+//   更新日志 — a timeline of 首页 (the season's key art and title) and the version's entries (序列Ⅰ: 协议开放 2026.11.8;
+//              第三期下半 adds 调整 1.0.1 2026.12.2 on top): per section a 新增 / 轮替 table, then the cards (bonds with their
+//              members and effect lines, strategies, leaders with their abilities, the new 战术特训敌人; under 调整 1.0.1
+//              a card leads with what changed), and 调整 1.0.1's rows — operators (tier, name, 盟约, their 特质 or what
+//              changed), the rotated ones greyed, the 盟约调整 table, the equipment, the enemy taken out, plain lines —
+//              each list under its mark (新增 / 增加 / 轮替 / 移除 / 调整 / 变更); 快速前往 (a list of the sections to jump to
 //              [ASSUMED: the recording never opens it]) and ↑ (back to the top).
 // The window is a Modal (focus trap, Esc, the focus back on the plate); the tabs and the switch are tab lists (↑/↓ and
 // ←/→, Home/End); the article scrolls (and takes the keyboard). The open page and tab are remembered (sp.pref).
@@ -18,7 +21,7 @@
 import { useEffect, useRef, useState } from '../../vendor/hooks.module.js';
 import { html, Icon, Modal, Button, roman } from '../ui/components.js';
 import { Img, GIcon, Sprite } from '../ui/gameComponents.js';
-import { bondIconUrl, bandIconUrl, enemyIconUrl, factionIconUrl, chessAvatarUrl } from '../ui/assetUrls.js';
+import { bondIconUrl, bandIconUrl, enemyIconUrl, factionIconUrl, chessAvatarUrl, itemIconUrl } from '../ui/assetUrls.js';
 import { data, useData, localAsset, artUrls, nextArtUrl } from '../data.js';
 import { contentSet, pageVersion, retryContentSet } from '../content.js';
 import { DEFAULT_VERSION, shownVersion, seasonOf, versionLabel } from '../versions.js';
@@ -28,8 +31,9 @@ import { GUIDE_CHAPTERS } from '../ui/guide.js';
 import { parseRichText, rtClassName } from '../ui/richText.js';
 import {
   WIKI_TABS, wikiTab, wikiBlocks, logEntries, groupIds, logAnchors, bondLines, bandLines, abilityLines, membersInOrder,
+  arrowParts, traitLines,
 } from '../ui/protocolDb.js';
-import { t } from '../../../shared/i18n.js';
+import { t, tc } from '../../../shared/i18n.js';
 import { scriptOf } from '../../../shared/i18nPacks.js';
 
 const cx = (...p) => p.flat().filter(Boolean).join(' ');
@@ -92,6 +96,34 @@ const UpArrow = () => html`<svg class="pdb-up__svg" viewBox="0 0 24 24" aria-hid
 /** The 协议开放 entry's cycle glyph (original drawing). */
 const Cycle = () => html`<svg class="pdb-cyc" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
   <path d="M19 12a7 7 0 0 1-11.9 5M5 12a7 7 0 0 1 11.9-5" /><path d="M17.5 3.5V7.5H13.5M6.5 20.5V16.5H10.5" /></svg>`;
+/** 调整 1.0.1's change marks (after PRTS's icons, original drawings): a plus in a box, a minus in an outlined box, a pen in
+ * a disc, a half-filled disc. */
+const MARK_SHAPE = { add: 'plus', more: 'plus', out: 'minus', remove: 'minus', adjust: 'pen', change: 'half' };
+const MarkGlyph = ({ mark }) => {
+  const shape = MARK_SHAPE[mark];
+  return html`<svg class=${cx('pdb-mk', `pdb-mk--${mark}`)} viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+    ${shape === 'plus' ? html`<rect x="2.5" y="2.5" width="15" height="15" rx="2.5" class="pdb-mk__fill" /><path d="M10 6v8M6 10h8" class="pdb-mk__cut" />`
+      : shape === 'minus' ? html`<rect x="3" y="3" width="14" height="14" rx="2.5" class="pdb-mk__line" /><path d="M6.5 10h7" class="pdb-mk__line" />`
+        : shape === 'pen' ? html`<circle cx="10" cy="10" r="7.6" class="pdb-mk__fill" /><path d="M6.6 13.4l.7-2.6 4.4-4.4 1.9 1.9-4.4 4.4z" class="pdb-mk__ink" />`
+          : shape === 'half' ? html`<circle cx="10" cy="10" r="7" class="pdb-mk__line" /><path d="M10 3a7 7 0 0 1 0 14z" class="pdb-mk__fill" />` : null}
+  </svg>`;
+};
+
+/**
+ * The word of a change mark (调整 1.0.1's subsections, ui/protocolDb.js UPDATE_LOG): a context of its own — 增加 / 移除
+ * name a list here, where the buttons elsewhere say them as verbs. @param {string|null|undefined} mark
+ */
+export function markWord(mark) {
+  switch (mark) {
+    case 'add': return tc('update-log', '新增');
+    case 'more': return tc('update-log', '增加');
+    case 'out': return tc('update-log', '轮替');
+    case 'remove': return tc('update-log', '移除');
+    case 'adjust': return tc('update-log', '调整');
+    case 'change': return tc('update-log', '变更');
+    default: return '';
+  }
+}
 
 // ---- 卫戍百科 --------------------------------------------------------------------------------------------------------
 
@@ -171,6 +203,8 @@ export const storeLookups = () => ({
   boss: (id) => data.lookup('bosses', id),
   enemy: (key) => data.lookup('enemies', key),
   chess: (id) => data.lookup('chess', id),
+  garrison: (id) => data.lookup('garrisons', id),
+  item: (id) => data.lookup('items', id),
   type: (id) => data.get('factions')?.types?.[id] || null,
   name: (zh) => (typeof data.localeName === 'function' ? data.localeName(zh) : zh),
   m: data.get('assets'),
@@ -204,14 +238,18 @@ function Summary({ section, L }) {
   </div>`;
 }
 
-/** A card: the face (picture and name) at the left, the lines at the right, an optional block between. */
-function Card({ kind, src, name, lines, extra = null, fallback = null }) {
+/**
+ * A card: the face (picture and name) at the left, the lines at the right, an optional block between; what changed
+ * (调整 1.0.1's cards) leads the lines.
+ */
+function Card({ kind, src, name, lines, extra = null, fallback = null, changes = null }) {
   return html`<div class=${cx('pdb-card', `pdb-card--${kind}`)}>
     <div class="pdb-card__face">
       <span class="pdb-card__pic"><i class="pdb-card__c" aria-hidden="true"></i><${Img} src=${src} fallback=${fallback || html`<span class="pdb-card__txt">${[...(name || '?')][0]}</span>`} /></span>
       <b class="pdb-card__name">${name}</b>
     </div>
     <div class="pdb-card__body">
+      ${changes ? html`<${Changes} blocks=${changes} />` : null}
       ${extra}
       <ul class="pdb-lines">${lines}</ul>
     </div>
@@ -220,7 +258,20 @@ function Card({ kind, src, name, lines, extra = null, fallback = null }) {
 
 const line = (key, text, cls = null) => html`<li key=${key} class=${cls || undefined}>${text}</li>`;
 
-function BondCard({ id, L }) {
+/** A line of what changed (a translated msgid) with its ↗ / ↘ / ⇒ marked for colour. @param {{ text: string }} props */
+function ChangeText({ text }) {
+  return arrowParts(text).map((p, i) => (p.arrow ? html`<b key=${i} class=${`pdb-arw pdb-arw--${p.arrow}`}>${p.text}</b>` : p.text));
+}
+
+/** What changed on a card (blocks of msgid lines, each under its condition when it has one). */
+function Changes({ blocks }) {
+  return html`<div class="pdb-chg">${blocks.map((b, i) => html`<div key=${i} class="pdb-chg__block">
+    ${b.head ? html`<p class="pdb-chg__head">${t(b.head)}</p>` : null}
+    <ul class="pdb-chg__lines">${b.lines.map((x, k) => html`<li key=${k}><${ChangeText} text=${t(x)} /></li>`)}</ul>
+  </div>`)}</div>`;
+}
+
+function BondCard({ id, group = null, L }) {
   const bond = L.bond(id);
   if (!bond) return null;
   const { need, lines } = bondLines(bond);
@@ -230,7 +281,7 @@ function BondCard({ id, L }) {
       <${Img} src=${chessAvatarUrl(L.m, c)} fallback=${html`<span class="pdb-op__txt">${[...(c.name || '?')][0]}</span>`} />
       <span class="pdb-op__tier">${roman(c.tier)}</span>
     </span>`)}</div>` : null;
-  return html`<${Card} kind="bond" src=${bondIconUrl(L.m, id)} name=${bond.name} extra=${ops}
+  return html`<${Card} kind="bond" src=${bondIconUrl(L.m, id)} name=${bond.name} extra=${ops} changes=${group?.changes?.[id] || null}
     lines=${[need != null ? line('need', `${t('激活所需人数')} ${need}`) : null, ...lines.map((x, i) => line(i, x))]} />`;
 }
 
@@ -238,7 +289,7 @@ function BandCard({ id, group, L }) {
   const band = L.band(id);
   if (!band) return null;
   const { hp, lines } = bandLines(band, group);
-  return html`<${Card} kind="band" src=${bandIconUrl(L.m, id)} name=${band.name}
+  return html`<${Card} kind="band" src=${bandIconUrl(L.m, id)} name=${band.name} changes=${group?.changes?.[id] || null}
     lines=${[hp != null ? line('hp', `${t('初始生命值')} ${hp}`) : null, ...lines.map((x, i) => line(i, x))]} />`;
 }
 
@@ -259,9 +310,116 @@ function TypeCard({ id, L }) {
 
 const CARDS = { bond: BondCard, band: BandCard, boss: BossCard, type: TypeCard };
 
+/** An operator's face for the rows: the avatar with its tier (Ⅰ–Ⅵ) in the corner (`tier`), as a bond card's members. */
+function OpFace({ c, L, tier = true }) {
+  return html`<span class=${cx('pdb-op', `pdb-op--t${c.tier}`)} title=${c.name}>
+    <${Img} src=${chessAvatarUrl(L.m, c)} fallback=${html`<span class="pdb-op__txt">${[...(c.name || '?')][0]}</span>`} />
+    ${tier ? html`<span class="pdb-op__tier">${roman(c.tier)}</span>` : null}
+  </span>`;
+}
+
+/** The names of bonds as tags (bonds.json names: the data's language). @param {{ ids: ReadonlyArray<string>, L: any }} props */
+function BondTags({ ids, L }) {
+  const bonds = (ids || []).map((id) => L.bond(id)).filter(Boolean);
+  return bonds.length ? html`<span class="pdb-tags">${bonds.map((b) => html`<span key=${b.bondId} class="pdb-tag">${b.name}</span>`)}</span>` : null;
+}
+
+/**
+ * An operator row: tier, name and 盟约 from this version's data, then a line of what changed (`text`) or its 特质 —
+ * the elite's numbers after a slash, else the elite's text on a line of its own (ui/protocolDb.js traitLines).
+ */
+function OpRow({ row, L }) {
+  const c = L.chess(row.id);
+  if (!c) return null;
+  const lines = row.text ? null : traitLines(c, L, row.garrison || null);
+  return html`<li class="pdb-row" data-id=${row.id}>
+    <${OpFace} c=${c} L=${L} />
+    <div class="pdb-row__body">
+      <p class="pdb-row__head"><b class="pdb-row__name">${c.name}</b><${BondTags} ids=${c.bonds} L=${L} /></p>
+      ${row.text ? html`<p class="pdb-row__text is-chg"><${ChangeText} text=${t(row.text)} /></p>`
+        : lines.map((x, i) => html`<p key=${i} class=${cx('pdb-row__text', x.elite && 'is-elite')}>${x.elite ? html`<span class="pdb-elite">${t('精锐')}</span>` : null}${x.text}</p>`)}
+    </div>
+  </li>`;
+}
+
+/** A rotated operator (not in this version's data): its art by charId, its game name, its tier; greyed as the 轮替 faces. */
+function OutRow({ row, L }) {
+  const [charId, zh, tier] = row;
+  const name = L.name(zh);
+  return html`<li class="pdb-row is-out">
+    <span class=${cx('pdb-op', `pdb-op--t${tier}`)} title=${name}>
+      <${Img} src=${chessAvatarUrl(L.m, { charId })} fallback=${html`<span class="pdb-op__txt">${[...(name || '?')][0]}</span>`} />
+      <span class="pdb-op__tier">${roman(tier)}</span>
+    </span>
+    <div class="pdb-row__body"><p class="pdb-row__head"><b class="pdb-row__name">${name}</b></p></div>
+  </li>`;
+}
+
+/** An equipment row: the item's icon with its tier, its name, and what changed. */
+function ItemRow({ row, L }) {
+  const it = L.item(row.id);
+  if (!it) return null;
+  return html`<li class="pdb-row" data-id=${row.id}>
+    <span class=${cx('pdb-op', 'pdb-op--item', `pdb-op--t${it.tier}`)} title=${it.name}>
+      <${Img} src=${itemIconUrl(L.m, it)} fallback=${html`<span class="pdb-op__txt">${[...(it.name || '?')][0]}</span>`} />
+      <span class="pdb-op__tier">${roman(it.tier)}</span>
+    </span>
+    <div class="pdb-row__body">
+      <p class="pdb-row__head"><b class="pdb-row__name">${it.name}</b></p>
+      <p class="pdb-row__text is-chg"><${ChangeText} text=${t(row.text)} /></p>
+    </div>
+  </li>`;
+}
+
+/** An enemy taken out of the draw: its icon and name (enemies.json), greyed. */
+function EnemyRow({ id, L }) {
+  const e = L.enemy(id);
+  if (!e) return null;
+  return html`<li class="pdb-row is-out" data-id=${id}>
+    <span class="pdb-op pdb-op--enemy" title=${e.name}>
+      <${Img} src=${enemyIconUrl(L.m, id)} fallback=${html`<span class="pdb-op__txt">${[...(e.name || '?')][0]}</span>`} />
+    </span>
+    <div class="pdb-row__body"><p class="pdb-row__head"><b class="pdb-row__name">${e.name}</b></p></div>
+  </li>`;
+}
+
+/** The 盟约调整 table (等阶 | 干员 | the bonds joined | the bonds left), every name from this version's data. */
+function MemberTable({ rows, L }) {
+  const cell = (ids) => (ids.length ? html`<${BondTags} ids=${ids} L=${L} />` : html`<span class="pdb-tbl__none" title=${t('无')}>—</span>`);
+  return html`<div class="pdb-tbl-box"><table class="pdb-tbl">
+    <thead><tr>
+      <th scope="col">${t('等阶')}</th><th scope="col">${t('干员')}</th>
+      <th scope="col" title=${t('加入的盟约')}><${MarkGlyph} mark="add" /><span class="sr-only">${t('加入的盟约')}</span></th>
+      <th scope="col" title=${t('离开的盟约')}><${MarkGlyph} mark="out" /><span class="sr-only">${t('离开的盟约')}</span></th>
+    </tr></thead>
+    <tbody>${rows.map(([id, joined, left]) => {
+      const c = L.chess(id);
+      return c ? html`<tr key=${id} data-id=${id}>
+        <td class="pdb-tbl__tier num">${roman(c.tier)}</td>
+        <td class="pdb-tbl__op"><span class="pdb-tbl__who"><${OpFace} c=${c} L=${L} tier=${false} /><span>${c.name}</span></span></td>
+        <td>${cell(joined)}</td><td>${cell(left)}</td>
+      </tr>` : null;
+    })}</tbody>
+  </table></div>`;
+}
+
+/** A group's body: its cards (bond | band | boss | type) or its rows (op | out | members | item | enemy | text). */
+function GroupBody({ g, s, L }) {
+  const C = CARDS[g.kind];
+  if (C) return groupIds(g, s).map((id) => html`<${C} key=${id} id=${id} group=${g} L=${L} />`);
+  const rows = Array.isArray(g.rows) ? g.rows : [];
+  if (g.kind === 'members') return html`<${MemberTable} rows=${rows} L=${L} />`;
+  if (g.kind === 'text') return html`<ul class="pdb-lines">${rows.map((x, i) => html`<li key=${i}><${ChangeText} text=${t(x)} /></li>`)}</ul>`;
+  const items = g.kind === 'op' ? rows.map((r) => html`<${OpRow} key=${r.id} row=${r} L=${L} />`)
+    : g.kind === 'out' ? rows.map((r) => html`<${OutRow} key=${r[0]} row=${r} L=${L} />`)
+      : g.kind === 'item' ? rows.map((r) => html`<${ItemRow} key=${r.id} row=${r} L=${L} />`)
+        : g.kind === 'enemy' ? rows.map((id) => html`<${EnemyRow} key=${id} id=${id} L=${L} />`) : [];
+  return html`<ul class="pdb-rows">${items}</ul>`;
+}
+
 /**
  * One update-log entry's article (hook-free: unit-tested with lookups of its own): its sections, each with its header,
- * the 新增 / 轮替 table and its groups of cards.
+ * the 新增 / 轮替 table (when it has one) and its groups — each headed by its name or its change mark, or by nothing.
  * @param {{ entry: any, L: ReturnType<typeof storeLookups> }} props
  */
 export function LogArticle({ entry, L }) {
@@ -272,23 +430,20 @@ export function LogArticle({ entry, L }) {
         <h3 class="pdb-sec__name">${t(s.name)}</h3>
         <span class="pdb-sec__mark" aria-hidden="true">RHODES ISLAND<br />STRONGHOLD PROTOCOL</span>
       </header>
-      <${Summary} section=${s} L=${L} />
-      ${(s.groups || []).map((g) => {
-        const C = CARDS[g.kind];
-        const cards = C ? groupIds(g, s).map((id) => html`<${C} key=${id} id=${id} group=${g} L=${L} />`) : [];
-        return html`<div key=${g.id} class="pdb-group" id=${`pdb-${entry.id}-${g.id}`}>
-          <h4 class="pdb-pill"><${Squares} /><span>- ${t(g.name)}</span></h4>
-          ${cards}
-        </div>`;
-      })}
+      ${s.added?.length || s.rotated?.length ? html`<${Summary} section=${s} L=${L} />` : null}
+      ${(s.groups || []).map((g) => html`<div key=${g.id} class="pdb-group" id=${`pdb-${entry.id}-${g.id}`}>
+        ${g.mark ? html`<h4 class="pdb-pill pdb-pill--mark"><${MarkGlyph} mark=${g.mark} /><span>${markWord(g.mark)}</span></h4>`
+          : g.name ? html`<h4 class="pdb-pill"><${Squares} /><span>- ${t(g.name)}</span></h4>` : null}
+        <${GroupBody} g=${g} s=${s} L=${L} />
+      </div>`)}
     </section>`)}
-    <p class="pdb-src">${t('条目的文字取自本版本的官方数据，与官方更新日志的措辞不尽相同。')}</p>
+    <p class="pdb-src">${entry.src ? t(entry.src) : t('条目的文字取自本版本的官方数据，与官方更新日志的措辞不尽相同。')}</p>
   </div>`;
 }
 
 /** The selected entry with its data: the version set has to be on the page (as 敌方资料's report). */
 function LogEntry({ entry, scroller }) {
-  const filesReady = useData('bonds', 'bands', 'bosses', 'factions', 'enemies', 'chess', 'assets');
+  const filesReady = useData('bonds', 'bands', 'bosses', 'factions', 'enemies', 'chess', 'garrisons', 'items', 'assets');
   useData('local');
   const version = useStore(shownVersion);
   const content = useStore((s) => s, Object.is, contentSet);
@@ -314,7 +469,7 @@ function LogEntry({ entry, scroller }) {
       <button type="button" class=${cx('pdb-jump__btn', jump && 'is-on')} aria-expanded=${jump ? 'true' : 'false'} aria-controls="pdb-jump-list"
         data-testid="pdb-jump" onClick=${() => setJump((v) => !v)}><${Squares} /><span>${t('快速前往')}</span></button>
       ${jump ? html`<ul class="pdb-jump__list" id="pdb-jump-list">
-        ${logAnchors(entry).map((a) => html`<li key=${a.id}><button type="button" class=${cx('pdb-jump__item', a.depth && 'is-sub')} onClick=${() => go(a.id)}>${t(a.name)}</button></li>`)}
+        ${logAnchors(entry).map((a) => html`<li key=${a.id}><button type="button" class=${cx('pdb-jump__item', a.depth && 'is-sub')} onClick=${() => go(a.id)}>${a.mark ? markWord(a.mark) : t(a.name)}</button></li>`)}
       </ul>` : null}
     </div>`;
 }
