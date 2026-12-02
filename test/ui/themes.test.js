@@ -305,7 +305,7 @@ test('theme offsets validate each axis and report invalid entries', () => {
   assert.ok(infinite.refused.some((item) => item.path === 'offsets.right.y'));
 });
 
-test('offsets persist, override official defaults per axis, and clear on theme switches', async () => {
+test('offsets persist and clear on theme switches', async () => {
   const offsets = { center: { x: .1, y: -.15 }, right: { x: -.2, y: .25 } };
   const open = memoryOpen();
   const lib = library({ openDb: open });
@@ -322,13 +322,26 @@ test('offsets persist, override official defaults per axis, and clear on theme s
     '--sp-offset-center-x': '0.1rem', '--sp-offset-center-y': '-0.15rem',
     '--sp-offset-right-x': '-0.2rem', '--sp-offset-right-y': '0.25rem',
   });
-  for (const pack of [{ id: 'ac_n_iron' }, { id: 'ac_s_closur', offsets: { right: { x: 0 } } }]) {
-    applyThemeTo(root, pack);
-    assert.equal(root.dataset.spOffset, 'true', pack.id);
-    assert.equal(props['--sp-offset-right-x'], pack.offsets ? '0rem' : '0.3rem');
-    assert.equal(props['--sp-offset-right-y'], '-0.2rem');
-    assert.equal(props['--sp-offset-center-x'], undefined);
-  }
+  applyThemeTo(root, { id: 'ac_n_iron' });
+  assert.equal(root.dataset.spOffset, undefined);
+  assert.equal(props['--sp-offset-right-x'], undefined);
+  assert.equal(props['--sp-offset-right-y'], undefined);
+
+  applyThemeTo(root, { id: 'ac_s_closur' });
+  assert.equal(root.dataset.spOffset, undefined);
+  assert.equal(props['--sp-offset-right-x'], undefined);
+  assert.equal(props['--sp-offset-right-y'], undefined);
+
+  applyThemeTo(root, { id: 'ac_s_closur', offsets: { right: { x: 0 } } });
+  assert.equal(root.dataset.spOffset, 'true');
+  assert.equal(props['--sp-offset-right-x'], '0rem');
+  assert.equal(props['--sp-offset-right-y'], undefined);
+
+  applyThemeTo(root, { id: 'ac_n_iron', offsets: { right: { x: .3, y: -.2 } } });
+  assert.equal(root.dataset.spOffset, 'true');
+  assert.equal(props['--sp-offset-right-x'], '0.3rem');
+  assert.equal(props['--sp-offset-right-y'], '-0.2rem');
+
   for (const pack of [{ id: 'ac_n_initial' }, { id: 'other', colors: { skinLightColor: '#ffffff' } }, null]) {
     applyThemeTo(root, pack);
     assert.equal(root.dataset.spOffset, undefined);
