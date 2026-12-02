@@ -65,6 +65,7 @@
  * @property {number} amount
  * @property {'heal'|'regen'|'restore'} [mode]
  * @property {boolean} [self]
+ * @property {boolean} [lifesteal] 汲取者之喙 / 汲取者之镰 healing from damage dealt.
  * @property {boolean} [silent]
  * @property {boolean} [ignoreHealFree]
  * @property {boolean} [overheal]

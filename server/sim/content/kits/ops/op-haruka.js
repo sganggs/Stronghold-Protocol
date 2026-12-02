@@ -212,12 +212,12 @@ export default {
           }, { owner: unit });
           battle.on('deploy', (c) => { if (c.unit === unit) { unit.mem.harukaS2Uses = 0; unit.mem.harukaS2Endless = false; } }, { owner: unit });
         } },
-        { install(battle, unit) { // 幽隙栖萤: each heal of hers while S2 runs ⇒ arts damage around the healed unit
+        { install(battle, unit) { // 幽隙栖萤: splash around the patient. [ASSUMED] 汲取者 item lifesteal cannot trigger another splash.
           if (unit.skill?.id !== S2) return;
           const scale = num(b2.atk_scale_extra), n = Math.max(0, Math.floor(num(b2.max_target_extra)));
           const r = num(b2.ability_range_radius, S2_RADIUS);
           battle.on('heal', (c) => {
-            if (c.source !== unit || c.opts?.regen || !skillOn(unit, S2) || !(c.amount > 0) || !(scale > 0) || !n) return;
+            if (c.source !== unit || c.opts?.regen || c.opts?.lifesteal || !skillOn(unit, S2) || !(c.amount > 0) || !(scale > 0) || !n) return;
             const t = c.target;
             const foes = battle.foesInRadius(t.x, t.y, r);
             foes.sort((x, y) => hypot(x.x - t.x, x.y - t.y) - hypot(y.x - t.x, y.y - t.y) || x.spawnSeq - y.spawnSeq);
