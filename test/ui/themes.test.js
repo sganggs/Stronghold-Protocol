@@ -290,6 +290,53 @@ test('the built-in look adds no CSS; a pack writes blob URLs and a default frame
   assert.deepEqual(props, {});
 });
 
+test('theme offsets validate each axis and report invalid entries', () => {
+  const offsets = { center: { x: -2, y: 0 }, right: { x: 2, y: -.49 } };
+  assert.deepEqual(assess({ offsets }).offsets, offsets);
+  assert.deepEqual(assess({}).offsets, {});
+  const invalid = assess({ offsets: { center: { x: '1', y: .1, z: 0 }, right: { x: 2.01, y: null }, other: {} } });
+  assert.deepEqual(invalid.offsets, { center: { y: .1 } });
+  for (const path of ['offsets.center.x', 'offsets.center.z', 'offsets.right.x', 'offsets.right.y', 'offsets.other']) {
+    assert.ok(invalid.refused.some((item) => item.path === path && item.code === 'bad-type'), path);
+  }
+  assert.ok(assess({ offsets: null }).refused.some((item) => item.path === 'offsets'));
+  assert.ok(assess({ offsets: { center: [] } }).refused.some((item) => item.path === 'offsets.center'));
+  const infinite = assessTheme({ jsonText: '{"spTheme":1,"id":"test","name":"test","offsets":{"right":{"y":1e999}}}' });
+  assert.ok(infinite.refused.some((item) => item.path === 'offsets.right.y'));
+});
+
+test('offsets persist, override official defaults per axis, and clear on theme switches', async () => {
+  const offsets = { center: { x: .1, y: -.15 }, right: { x: -.2, y: .25 } };
+  const open = memoryOpen();
+  const lib = library({ openDb: open });
+  const json = JSON.stringify(manifest({ offsets }));
+  assert.equal((await lib.importEntries([entry('theme.json', json)], json.length)).ok, true);
+  const reloaded = library({ openDb: open });
+  await reloaded.boot();
+  assert.deepEqual(reloaded.get('iron-fan').offsets, offsets);
+
+  const props = {};
+  const root = { style: { setProperty(k, v) { props[k] = v; }, removeProperty(k) { delete props[k]; } }, dataset: {} };
+  applyThemeTo(root, reloaded.get('iron-fan'));
+  assert.deepEqual(props, {
+    '--sp-offset-center-x': '0.1rem', '--sp-offset-center-y': '-0.15rem',
+    '--sp-offset-right-x': '-0.2rem', '--sp-offset-right-y': '0.25rem',
+  });
+  for (const pack of [{ id: 'ac_n_iron' }, { id: 'ac_s_closur', offsets: { right: { x: 0 } } }]) {
+    applyThemeTo(root, pack);
+    assert.equal(root.dataset.spOffset, 'true', pack.id);
+    assert.equal(props['--sp-offset-right-x'], pack.offsets ? '0rem' : '0.3rem');
+    assert.equal(props['--sp-offset-right-y'], '-0.2rem');
+    assert.equal(props['--sp-offset-center-x'], undefined);
+  }
+  for (const pack of [{ id: 'ac_n_initial' }, { id: 'other', colors: { skinLightColor: '#ffffff' } }, null]) {
+    applyThemeTo(root, pack);
+    assert.equal(root.dataset.spOffset, undefined);
+    assert.equal(props['--sp-offset-right-x'], undefined);
+    assert.equal(props['--sp-offset-right-y'], undefined);
+  }
+});
+
 test('theme paint rules are gated, and the sheets load after the device sheet', () => {
   const css = read('public/css/ui-theme.css');
   const clean = css.replace(/\/\*[\s\S]*?\*\//g, '');
