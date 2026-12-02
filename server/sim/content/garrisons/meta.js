@@ -669,13 +669,16 @@ H.SERVER_CONVERT_TEMP_BOND_BY_BOND_CHAR = {
   },
 };
 
-// [ASSUMED] the carrier is included, each chess once. max caps this garrison's grant this round.
+// The carrier is included, each chess once. max caps this garrison's grant this round.
+// bbStr.bond may list several bonds (棘刺 V3_1_1: "iberiaShip,arcaneShip"). Each listed bond receives the
+// same capped total; an inactive one is skipped on its own. A single id (V3_1 iberiaShip) is that one bond.
+// [ASSUMED] 「每回合至多叠加N层」 is the cap on each listed bond, not one pool shared across them — the same
+// reading as SERVER_ADD_BOND, which gives every listed bond the full amount. The text names both bonds and one cap.
 H.SERVER_ADD_BOND_BOARD_SELL_PRICE = {
   run(ctx) {
     const { bb, bbStr, garrison } = ctx.source;
-    const bond = bbStr.bond;
-    if (!bond) return;
-    if (requireActiveOf(garrison) && !ctx.bondActive(bond)) return;
+    const bonds = ids(bbStr.bond);
+    if (!bonds.length) return;
     const seen = new Set();
     let sum = 0;
     for (const p of chessOnBoard(ctx)) {
@@ -685,7 +688,7 @@ H.SERVER_ADD_BOND_BOARD_SELL_PRICE = {
     }
     let n = sum * num(bb.multi, 1);
     if ('max' in bb) n = Math.min(n, num(bb.max, 0));
-    if (n > 0) ctx.addLayers(bond, n, { requireActive: requireActiveOf(garrison) });
+    if (n > 0) addAll(ctx, bonds, n, requireActiveOf(garrison));
   },
 };
 
