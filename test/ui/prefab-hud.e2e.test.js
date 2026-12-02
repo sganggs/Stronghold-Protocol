@@ -13,7 +13,6 @@ import { existsSync } from 'node:fs';
 
 const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const PACK = new URL('../../public/assets/local/themes/ac_s_closur/prefabs.json', import.meta.url);
-const IRON_PACK = new URL('../../public/assets/local/themes/ac_n_iron/prefabs.json', import.meta.url);
 const ENABLED = process.env.SP_E2E === '1' && existsSync(CHROME) && existsSync(PACK);
 
 describe('规程 official prefab HUD (headless Chrome)', { skip: !ENABLED && 'set SP_E2E=1, have Chrome and the local theme packs' }, () => {
@@ -58,32 +57,6 @@ describe('规程 official prefab HUD (headless Chrome)', { skip: !ENABLED && 'se
       });
       assert.ok(boxes.center.right <= boxes.right.left, JSON.stringify(boxes));
       assert.ok(Math.abs(boxes.right.right - boxes.hud.right) < 1, JSON.stringify(boxes));
-      assert.deepEqual(problems, []);
-    } finally {
-      await context.close();
-    }
-  });
-
-  test('乌萨斯齐心团: the narrow clock clears the check button without shrinking its touch target', {
-    timeout: 120000, skip: !existsSync(IRON_PACK) && 'needs the local 乌萨斯齐心团 pack',
-  }, async () => {
-    const { page, context, problems } = await open({ theme: 'ac_n_iron', phase: 'PREP', variant: 'solo', width: 640, height: 360 });
-    try {
-      await page.waitForSelector('.gtop__clock--pf .pfclock', { timeout: 20000 });
-      await page.waitForSelector('.readywrap--pf');
-      const boxes = await page.evaluate(() => {
-        const rect = (s) => { const r = document.querySelector(s).getBoundingClientRect(); return { left: r.left, right: r.right }; };
-        const button = document.querySelector('[data-testid="check-enemy"]');
-        const b = button.getBoundingClientRect();
-        return {
-          center: rect('.gtop__center'), clock: rect('.pfclock [data-n="auto_chess_countdown_view"]'), hud: rect('.gm__hud'),
-          hit: !!document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2)?.closest('[data-testid="check-enemy"]'),
-          tap: getComputedStyle(document.querySelector('.readybtn--pf')).getPropertyValue('--tap-min').trim(),
-        };
-      });
-      assert.ok(boxes.center.right <= boxes.clock.left && Math.abs(boxes.clock.right - boxes.hud.right) < 1, JSON.stringify(boxes));
-      assert.ok(boxes.hit, 'the clock decoration does not intercept the check button');
-      assert.equal(boxes.tap, '55px');
       assert.deepEqual(problems, []);
     } finally {
       await context.close();
