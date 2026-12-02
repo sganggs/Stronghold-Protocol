@@ -1280,9 +1280,6 @@ export function themeDeclarations(pack) {
   /** @type {Record<string, string>} */
   const props = {};
   const offsets = offsetsOf(pack.offsets);
-  if (pack.id === 'ac_n_iron' || pack.id === 'ac_s_closur') {
-    offsets.right = { x: .3, y: -.2, ...offsets.right };
-  }
   for (const key of ['center', 'right']) {
     for (const axis of ['x', 'y']) {
       const value = offsets[key]?.[axis];
