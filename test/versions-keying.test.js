@@ -8,7 +8,8 @@
 //     empty after the 第一期 charId kits, §35.22.9);
 //   * resolve every 自选 pick (owned pool and prototypes, each slot) and every 补位 stand-in to the kit of its charId, or
 //     be a 预备干员 (GENERIC_KIT_CHARS, generic by design) or a version's 自选 pick listed in PENDING_DIY_KIT_CHARS
-//     (empty after the borrowed tier kits), which the kitted gate (KITTED_CHARS) then drops;
+//     (empty after the borrowed tier kits) or PENDING_NEW_DIY_CHARS (a new pool operator with no kit yet), which the
+//     kitted gate (KITTED_CHARS) then drops;
 //   * dispatch every item to the handler of its own effectId, and bind each meta override only to item keys whose
 //     record carries its effectId and the buff it reads;
 //   * match its pinned resolution counts (EXPECT; a directory without an entry fails until it gets one);
@@ -28,7 +29,8 @@ import { loadData, getData, setData, resetData } from '../server/data.js';
 import { DataSource } from '../server/sim/simdata.js';
 import { KITS, officialKitKey } from '../server/sim/content/index.js';
 import {
-  KIT_CHAR_IDS, KIT_FILES, TIER_KITS, TIER_KIT_KEYS_BY_CHAR, PENDING_KIT_CHARS, PENDING_DIY_KIT_CHARS, GENERIC_KIT_CHARS, KITTED_CHARS,
+  KIT_CHAR_IDS, KIT_FILES, TIER_KITS, TIER_KIT_KEYS_BY_CHAR, PENDING_KIT_CHARS, PENDING_DIY_KIT_CHARS, PENDING_NEW_DIY_CHARS,
+  GENERIC_KIT_CHARS, KITTED_CHARS,
 } from '../server/sim/content/kits/index.js';
 import { diyPool, diySlot, diySlotIds, isPrototypePick } from '../shared/diy.js';
 import { checkDiyPicks } from '../shared/protocol.js';
@@ -89,7 +91,8 @@ const versioned = (data) => ({ ...data, config: { ...data.config, version: SHANG
 /**
  * The pinned resolution of each directory: kits over the normal official chess records (own = its id's kit, tier = an
  * operator's tier kit under another id, op = a 自选 op-* kit, pending = distinct charIds without a kit), the 自选 picks
- * (distinct charIds over every slot's pool: kitted, generic = 预备干员, pending = PENDING_DIY_KIT_CHARS) and the 补位
+ * (distinct charIds over every slot's pool: kitted, generic = 预备干员, pending = PENDING_DIY_KIT_CHARS or
+ * PENDING_NEW_DIY_CHARS) and the 补位
  * stand-in records (kitted, generic = 预备干员), items with a
  * BY_EFFECT handler (records, golden included) and the distinct handlers, 蒸汽之心's hammer keys, the item records with
  * a battle part, and the item keys each meta override binds (items/meta.js OVERRIDES).
@@ -131,6 +134,14 @@ const EXPECT = Object.freeze({
     kits: { own: 3, tier: 66, op: 74, pending: 0 }, diy: { kitted: 68, generic: 3, pending: 0 }, standIns: { kitted: 112, generic: 22 },
     // its items reuse few 盟约 effects (24 records, 13 handlers): no meta override binds, no 突变细胞.
     // 终极维式重锤's hammer_1..5 are the five special hammers; battle parts also cover the regulation buff hooks.
+    items: 24, handlers: 13, battleEffect: 88,
+    hammers: ['chess_item_4_05_e', 'chess_item_3_08_e', 'chess_item_3_09_e', 'chess_item_2_03_e', 'chess_item_5_07_e'],
+    meta: { dispatchTicket: [], pager: [], pointer: [], customerBounty: [], scroll: [], customerDestroy: [], cauldron: [] }, cells: [],
+  },
+  // 规程·序列Ⅱ: 镜匠 is one more charId kit. 瑰盐, 凯瑟琳 and 诗怀雅 keep a tier kit, so the tier count is one higher
+  // and the charId-kit count stays. 莫菲丝 is the one pending 自选 pick (PENDING_NEW_DIY_CHARS).
+  'data/versions/act3autochess-v3_1_1': {
+    kits: { own: 3, tier: 67, op: 74, pending: 0 }, diy: { kitted: 68, generic: 3, pending: 1 }, standIns: { kitted: 112, generic: 22 },
     items: 24, handlers: 13, battleEffect: 88,
     hammers: ['chess_item_4_05_e', 'chess_item_3_08_e', 'chess_item_3_09_e', 'chess_item_2_03_e', 'chess_item_5_07_e'],
     meta: { dispatchTicket: [], pager: [], pointer: [], customerBounty: [], scroll: [], customerDestroy: [], cauldron: [] }, cells: [],
@@ -245,6 +256,15 @@ for (const dir of DIRS) {
   });
 }
 
+test('PENDING_NEW_DIY_CHARS: a version 自选 operator with no kit yet (the kitted gate drops the pick)', () => {
+  assert.equal(new Set(PENDING_NEW_DIY_CHARS).size, PENDING_NEW_DIY_CHARS.length);
+  for (const c of PENDING_NEW_DIY_CHARS) {
+    assert.ok(!Object.hasOwn(KITS, c) && !KITTED_CHARS.includes(c), `${c} has a kit now: remove it from PENDING_NEW_DIY_CHARS`);
+    assert.ok(!TIER_KIT_KEYS_BY_CHAR[c], `${c} has a tier kit: list it in PENDING_DIY_KIT_CHARS instead`);
+    assert.ok(!PENDING_DIY_KIT_CHARS.includes(c) && !PENDING_KIT_CHARS.includes(c) && !GENERIC_KIT_CHARS.includes(c), c);
+  }
+});
+
 test('PENDING_DIY_KIT_CHARS: operators with a tier kit only, never a 自选 kit (one that gets a 自选 kit leaves the list)', () => {
   assert.equal(new Set(PENDING_DIY_KIT_CHARS).size, PENDING_DIY_KIT_CHARS.length);
   for (const c of PENDING_DIY_KIT_CHARS) {
@@ -280,7 +300,8 @@ for (const dir of DIRS) {
           assert.ok(kept, `${slotId} ${charId}: a 预备干员 is kept by the gate`);
           diy.generic.add(charId);
         } else {
-          assert.ok(!isDefault(dir) && PENDING_DIY_KIT_CHARS.includes(charId), `${slotId} ${charId} has no 自选 kit and is not in PENDING_DIY_KIT_CHARS`);
+          const pendingDiy = PENDING_DIY_KIT_CHARS.includes(charId) || PENDING_NEW_DIY_CHARS.includes(charId);
+          assert.ok(!isDefault(dir) && pendingDiy, `${slotId} ${charId} has no 自选 kit and is not pending`);
           assert.ok(!kept && !diyPool(tier, { data, kitted: KITTED_CHARS }).includes(charId), `${slotId} ${charId}: the gate drops a pending pick`);
           diy.pending.add(charId);
         }
@@ -320,6 +341,11 @@ const GROUPS = Object.freeze({
   'data/versions/act2autochess-v2_1': { abyssal: ['char_1023_ghost2', 'char_143_ghost', 'char_263_skadi', 'char_4145_ulpia', 'char_474_glady'], rhineMissed: [] },
   // 规程·序列Ⅰ: 安哲拉 is a shop chess again; 淬羽赫默 is on 缪尔赛思's regulation list (rhineOf)
   'data/versions/act3autochess-v3_1': {
+    abyssal: ['char_1023_ghost2', 'char_143_ghost', 'char_218_cuttle', 'char_263_skadi', 'char_4145_ulpia', 'char_474_glady'],
+    rhineMissed: [],
+  },
+  // 安哲拉 is still a shop chess (chess_char_2_23). 莫菲丝 is not 深海猎人.
+  'data/versions/act3autochess-v3_1_1': {
     abyssal: ['char_1023_ghost2', 'char_143_ghost', 'char_218_cuttle', 'char_263_skadi', 'char_4145_ulpia', 'char_474_glady'],
     rhineMissed: [],
   },
