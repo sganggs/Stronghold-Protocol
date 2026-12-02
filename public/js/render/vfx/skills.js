@@ -1442,7 +1442,8 @@ export function chargeKeys(plan) {
  *   token       a token defId this binding's loop follows (可露希尔's 指挥中心, 机械师's 结构性原理). The kind is
  *               not a kit fx kind, so the procedural summon or shield stays
  *   projectiles projectile ids a binding flies itself, when no plan attack does. bindingKeys preloads each main
- *               and its onHit / onReached. `facing` maps a direction to one of them (机械师 S3)
+ *               and its onHit / onReached. `facing` maps the owner's dir (UP / RIGHT / DOWN / LEFT) to one of
+ *               them: 机械师 S3's charge reads it itself; a `flight` binding resolves it in SkillFx._flight
  * The R11 entries (0.3.0 official-effects audit, history §32.14.44) bind a kit area or strike to the official prefab
  * the client plays there: the areas are the skill projectiles' reached effects (the projectile stays where it lands —
  * AuraHitBehaviour — for the area's life), the strikes their hit effects.
@@ -1470,6 +1471,42 @@ export const FX_BINDINGS = Object.freeze({
   // (_clearReachedEffectWhenStop; its life time from the blackboard: projectile_life_time — the kit's tile lock)
   skchr_clemnt_3: Object.freeze({
     lock: binding({ owner: 'src', projectile: 'projectile_chr_clemnt_s3', at: 'point', hold: 'projectile_life_time', holdS: 5, cover: ['blast'] }),
+  }),
+  // 克莱门莎 S2 风暴潮 (op-clemnt.js startCabin / finishCabin). The mode S2 / S2[Down] ability
+  // EmitProjectile (PassiveBuffAbility, template clemnt_s2[emit_projectile]) lists
+  // projectile_chr_clemnt_s2_lr, projectile_chr_clemnt_s2_ud and projectile_chr_clemnt_s2_range, but its
+  // uses only kept the owner's mark loop. TalentFx already plays clemnt_skill_02_mark_01 while that mode
+  // is on; the skill loop clemnt_skill_02_buff_01 and the mode attack's start / hit play on their own
+  // signals. They are not rebound here (copying them into the skill graph would draw them twice).
+  // 'anchor' is the cabin's flight to the kit's stop (AdvancedMovement speed 2, distance 3, main
+  // bullet_01 / bullet_02). 'tide' is the vortex left there (projectile_chr_clemnt_s2_range, lifeTimeType
+  // INFINITY, main clemnt_skill_02_bullet_range_01) for the fx's dur, which is the skill time still left.
+  // [ASSUMED] lr is LEFT/RIGHT and ud is UP/DOWN: the projectile names, not a selector node in the uses.
+  // S2[Down] is the down-facing attack mode, not a third bullet. Passengers' 'teleport' has no clemnt
+  // prefab and stays the procedural carry.
+  skchr_clemnt_2: Object.freeze({
+    anchor: binding({
+      owner: 'id',
+      flight: true,
+      during: true,
+      projectiles: Object.freeze(['projectile_chr_clemnt_s2_lr', 'projectile_chr_clemnt_s2_ud']),
+      facing: Object.freeze({
+        LEFT: 'projectile_chr_clemnt_s2_lr',
+        RIGHT: 'projectile_chr_clemnt_s2_lr',
+        UP: 'projectile_chr_clemnt_s2_ud',
+        DOWN: 'projectile_chr_clemnt_s2_ud',
+      }),
+    }),
+    tide: binding({
+      owner: 'id',
+      keys: ['clemnt_skill_02_bullet_range_01'],
+      projectile: 'projectile_chr_clemnt_s2_range',
+      at: 'point',
+      hold: 'fx',
+      holdS: 14,
+      during: true,
+      cover: ['tide'],
+    }),
   }),
   // 锡人 S1 / S2 (chess_char_2_19-tinman.js: the 'zone' on the struck tile, id = him, dur = the area's time): the client's
   // flask (projectile_chr_tinman_s1 / _s2) lands there — its reached effects are the ring (tinman_skill_0N_range_01,
