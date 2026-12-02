@@ -822,7 +822,8 @@ const BY_BUFF = {
     onDamageEnemies(S, u, (_t, c) => {
       if (isProc(c.dmg)) return;
       const amt = c.amount * sc * (doubled() ? 2 : 1);
-      if (amt > 0) battle.heal(u, u, amt, { self: true });
+      // Lifesteal. 遥 S2 splashes on her other heals and skips this one (§37.427).
+      if (amt > 0) battle.heal({ source: u, target: u, amount: amt, self: true, lifesteal: true });
     });
   },
   // 汲取者之心: atk / attack_speed live on this buff. Lose hp_ratio_base of max HP per second (流失, never below 1).

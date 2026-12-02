@@ -11,7 +11,7 @@ import { canTargetAlly, areaSelectable } from '../../targeting.js';
 import { isHpLoss } from '../../attack.js';
 import {
   hurt, elem, areaAllies, areaAlliesInTiles, fieldAllies, targetsNear, auraAllies, remainingRoute, stayRoute, spawnChildren, nthOf, canCast, BOOM_RADIUS, auraBuff, watchDeaths,
-  unbalancedNow, castSlot, stepToward,
+  unbalancedNow, castSlot, stepToward, setForm,
 } from './helpers.js';
 import { skill, stealth, ep, refraction, reborn, deathBoom, blockWeight, noAirTargets } from './archetypes.js';
 
@@ -123,6 +123,8 @@ function plusTiles(r, c, n) {
  * because applyWay is MELEE). Talent FirstAttack.attack@first_atk_scale. Then melee only.
  * The cross radius is not on the blackboard. [ASSUMED] plus-1, the target tile and four orthogonal neighbours.
  * The client draws the existing 'lob' arc from the attack event; the sim shell uses the same speed.
+ * Once that snowball is in the air the model switches to form 'thrown' (B_* clips). [ASSUMED] B_* is the pose
+ * after the snowball leaves; A_* is the throw (§37.428).
  */
 function kitWingnt(ab) {
   const scale = tv(ab, 'FirstAttack.attack@first_atk_scale', 1.5);
@@ -142,7 +144,9 @@ function kitWingnt(ab) {
       e.profile.melee = true;
       e.profile.deferHit = false;
       e.base.rangeRadius = 0;
+      let threw = false;
       for (const t of c.targets) {
+        threw = true;
         b.addProjectile({
           from: e, target: t, speed: PROJECTILE_SPEEDS.lob, visual: 'lob', source: e, hitDead: true,
           onHit: (hit) => {
@@ -154,6 +158,7 @@ function kitWingnt(ab) {
           },
         });
       }
+      if (threw) setForm(b, e, 'thrown');
     },
   }];
 }
