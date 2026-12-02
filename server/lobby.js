@@ -1093,6 +1093,10 @@ export class Lobby {
       return OK;
     }
     if (cur && cur.match) return fail(ERR.ROOM_STARTED, 'leave your running match first');
+    // A player who left this room's running match keeps a departed seat until it ends (roomOf no longer finds the
+    // room). Joining as a spectator too would be both: Match refuses to watch a player, roomOf drops the session's
+    // room, and every retry would push another entry until the spectator seats are full.
+    if (room.seatOf(session.playerId) || room.spectatorOf(session.playerId)) return fail(ERR.ROOM_STARTED, 'you left this match');
     if (room.mode === 'solo') return fail(ERR.ROOM_FULL, 'solo room');
     if (room.spectators.length >= (room.maxSpectators ?? MAX_SPECTATORS)) return fail(ERR.ROOM_FULL, 'no free spectator seat');
     if (cur) this.removeMember(cur, session.playerId);

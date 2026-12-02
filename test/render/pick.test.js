@@ -8,7 +8,8 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { presetCamera, pickTile } from '../../public/js/render/projection.js';
-import { pickOnTile, pickBattle, ENEMY_REACH, AREA_PICK, hitRectAt } from '../../public/js/render/pick.js';
+import { pickOnTile, pickBattle, ENEMY_REACH, AREA_PICK, hitRectAt, pickPropBox } from '../../public/js/render/pick.js';
+import { DEVICE_BOX } from '../../public/js/render/tiles.js';
 import { hitRect } from '../../server/sim/body.js';
 import { unitDepthKey } from '../../public/js/render/units.js';
 import { TILE_H } from '../../public/js/render/style.js';
@@ -28,6 +29,18 @@ function board(kind, W, H, raised = []) {
   const spot = (row, col, u = 0, v = 0) => cam.project(col + u, row + v, heightAt(row, col));
   return { cam, heightAt, ground, unit, spot };
 }
+
+test('the 2D cannon box can be picked above another tile without taking clicks beside its body', () => {
+  const { cam, ground } = board('prep', 1600, 900, [[13, 6, 0.15]]);
+  const cannon = { ...DEVICE_BOX.cannon, row: 13, col: 6, z: 0.15 };
+  const top = cam.project(6, 13, cannon.z + cannon.height);
+  assert.notEqual(ground(top.x, top.y)?.row, 13);
+  assert.equal(pickPropBox(cam, top.x, top.y, cannon), true);
+  const front = cam.project(6, 13 - cannon.size / 2, cannon.z + cannon.height / 2);
+  assert.equal(pickPropBox(cam, front.x, front.y, cannon), true);
+  const beside = cam.project(5, 13, cannon.z + cannon.height);
+  assert.equal(pickPropBox(cam, beside.x, beside.y, cannon), false);
+});
 
 /** Spots inside a tile's top face: the centre and near its four edges and corners (0.4 of a tile out). */
 const SPOTS = [[0, 0], [-0.4, 0], [0.4, 0], [0, -0.4], [0, 0.4], [-0.4, -0.4], [0.4, 0.4], [-0.4, 0.4], [0.4, -0.4]];

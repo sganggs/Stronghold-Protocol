@@ -33,6 +33,7 @@
 import { tileAtlas, fxAtlas, rng, groundTexture } from './textures.js';
 import { GLYPH, TILEKEY_GLYPH, TILE_H, COLORS, ORIGINIUM } from './style.js';
 import { parsePenRect, PEN_RECT } from './pen.js';
+import { pickPropBox } from './pick.js';
 
 /**
  * Depth-sort key (unit layer zIndex) of block row `row`: the row's far edge. Units use
@@ -388,6 +389,13 @@ export class TileField {
   }
 
   // ---- geometry ------------------------------------------------------------------------------------------
+
+  pickPrepCannon(cam, x, y, ground) {
+    const { size, height } = DEVICE_BOX.cannon;
+    return this.devBoxes.find(({ role, visible, row, col }) => role === 'cannon' && visible
+      && ((ground?.row === row && ground?.col === col)
+        || pickPropBox(cam, x, y, { row, col, z: this.tile(row, col).h, size, height }))) || null;
+  }
 
   _buildQuads() {
     const uv = this.atlas.uv;

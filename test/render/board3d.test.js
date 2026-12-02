@@ -13,7 +13,7 @@ import { SURFACES, SOURCES, surfaceUV, resolveUvTable, cleanSurface, sideRect, t
 import { parseObj, mapMesh } from '../../public/js/render/board3d/obj.js';
 import {
   buildBoard, classifyStage, heightOf, AREAS, areaFor, unionAreas, objToBoard, boxProjectUV, tube, Geom, uvAt, ROWS, COLS,
-  DEVICE_H, RAISED_FOOT,
+  DEVICE_H, RAISED_FOOT, BASIN,
 } from '../../public/js/render/board3d/layout.js';
 import { BoardScene, gatePulse, GATE_TINT, DIR_TURNS, boxData, LIGHTING } from '../../public/js/render/board3d/scene.js';
 import { loadBoardPack, loadThree, resetBoardPack, PACK_IMAGES } from '../../public/js/render/board3d/load.js';
@@ -208,8 +208,10 @@ describe('board geometry (layout.js)', () => {
         for (let i = 0; i < P.length; i += 3) {
           const d = slabs.find((x) => Math.abs(P[i] - x.c) <= 0.5 && Math.abs(P[i + 1] - x.r) <= 0.5);
           assert.ok(d, `${id}: every raised vertex is on a slab tile`);
-          const h = b.grid[d.r][d.c].h;
-          assert.ok(near(P[i + 2], h + DEVICE_H[d.kind]) || near(P[i + 2], h - RAISED_FOOT), `${id}: a slab top or its foot, z ${P[i + 2]}`);
+          const t = b.grid[d.r][d.c], h = t.h;
+          // a slab in a deep-sea basin ('d') starts at the basin floor, not at the ground
+          const floor = t.glyph === 'd' ? Math.min(h, -BASIN) : h;
+          assert.ok(near(P[i + 2], h + DEVICE_H[d.kind]) || near(P[i + 2], floor - RAISED_FOOT), `${id}: a slab top or its foot, z ${P[i + 2]}`);
         }
       }
     }
@@ -218,6 +220,24 @@ describe('board geometry (layout.js)', () => {
     assert.ok(buildBoard(stages.act1autochess_m03, { area: AREAS.normal }).buckets.raised.vertexCount > 0);
     assert.equal(buildBoard(stages.act1autochess_m05, { area: AREAS.normal }).devices.filter((d) => d.kind === 'waterPlatform').length, 16);
     for (const id of ['act2autochess_m01', 'act2autochess_m02']) assert.equal(buildBoard(stages[id], { area: AREAS.normal }).buckets.raised.vertexCount, 0, id);
+  });
+
+  test('a 特制水上平台 in a deep-sea basin reaches down to the basin floor on the procedural board (no slit over the water)', () => {
+    const b = buildBoard(stages.act1autochess_m05, { area: AREAS.normal });
+    const water = b.devices.filter((d) => d.kind === 'waterPlatform');
+    assert.ok(water.length > 0 && water.every((d) => b.grid[d.r][d.c].glyph === 'd'), 'the platforms stand in basins');
+    for (const d of water) {
+      // the slab's side faces: vertices strictly inside the tile (the basin tile itself spans the full ±½)
+      const P = b.buckets.board.position;
+      let zMin = Infinity, zMax = -Infinity;
+      for (let i = 0; i < P.length; i += 3) {
+        if (Math.abs(P[i] - d.c) < 0.48 && Math.abs(P[i + 1] - d.r) < 0.48 && Math.abs(Math.abs(P[i] - d.c) - 0.47) < 1e-6) {
+          zMin = Math.min(zMin, P[i + 2]); zMax = Math.max(zMax, P[i + 2]);
+        }
+      }
+      assert.ok(near(zMax, DEVICE_H.waterPlatform), `top at the standing height, z ${zMax}`);
+      assert.ok(near(zMin, -BASIN), `sides from the basin floor, z ${zMin}`);
+    }
   });
 
   test('round 40: with the official 射击台 model (platformMesh) the 射击台 get no slab on either board; water platforms and sealed floors keep theirs', () => {

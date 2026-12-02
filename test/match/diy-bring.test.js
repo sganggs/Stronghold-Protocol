@@ -179,7 +179,7 @@ test('规程: empty stock until 选择自编, reroll keeps it empty, cap and a b
   assert.deepEqual(qs.diyBring, []);
 });
 
-test('规程: a timed 选择自编 that nobody confirms brings the first legal slots per tier', (t) => {
+test('规程: a timed 选择自编 that nobody confirms keeps both shops free of custom slots', (t) => {
   const { picks, chars } = protoPicks(act3, 3, 3);
   const h = makeMatch({
     data: act3, mode: 'coop', difficulty: 'FUNNY', seed: 9, kitted: chars,
@@ -191,15 +191,15 @@ test('规程: a timed 选择自编 that nobody confirms brings the first legal s
   t.after(() => h.m.dispose());
   h.start();
   toCustom(h);
+  for (const id of ['p', 'q']) {
+    assert.ok(legalOf(h.ps(id), h.m).length > 0, 'the player has legal candidates');
+    assert.equal(h.ps(id).privateView().diyBring, null);
+  }
   assert.equal(h.run(() => h.m.phase === 'BATTLE_CHECK'), true);
   for (const id of ['p', 'q']) {
     const ps = h.ps(id);
-    assert.ok(Array.isArray(ps.diyBring));
-    for (const tier of [5, 6]) {
-      const want = legalOf(ps, h.m).filter((slot) => diySlot(slot, act3)?.tier === tier).slice(0, 2);
-      const got = [...ps.diyStock.entries.keys()].filter((slot) => diySlot(slot, act3)?.tier === tier).sort();
-      assert.deepEqual(got, [...want].sort(), `${id} tier ${tier}`);
-    }
+    assert.deepEqual(ps.privateView().diyBring, [], id);
+    assert.equal(ps.diyStock.entries.size, 0, id);
   }
 });
 

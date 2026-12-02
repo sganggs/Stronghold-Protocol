@@ -59,6 +59,27 @@ const inBox = (b, px, py) => !!b && b.hw > 0 && b.s > 0 && Math.abs(px - b.x) <=
   && py >= Math.min(b.top, b.feet) && py <= Math.max(b.top, b.feet);
 
 const EPS = 1e-9;
+
+/** Does the view ray cross the prop between the top and bottom of its rendered box? */
+export function pickPropBox(cam, x, y, { row, col, z, size, height }) {
+  const top = cam.unproject(x, y, z + height);
+  const bottom = cam.unproject(x, y, z);
+  if (!top || !bottom) return false;
+  const half = size / 2;
+  let enter = 0, exit = 1;
+  for (const [origin, end, center] of [[top.x, bottom.x, col], [top.y, bottom.y, row]]) {
+    const delta = end - origin;
+    if (Math.abs(delta) < EPS) {
+      if (Math.abs(origin - center) > half) return false;
+      continue;
+    }
+    const a = (center - half - origin) / delta, b = (center + half - origin) / delta;
+    enter = Math.max(enter, Math.min(a, b));
+    exit = Math.min(exit, Math.max(a, b));
+  }
+  return enter <= exit;
+}
+
 const isTile = (t) => !!t && Number.isInteger(t.row) && Number.isInteger(t.col);
 const onTile = (u, t) => isTile(u.tile) && isTile(t) && u.tile.row === t.row && u.tile.col === t.col;
 const depthOf = (u) => (u && Number.isFinite(u.depth) ? u.depth : 0);
