@@ -52,10 +52,13 @@
   position: relative; overflow: visible;
   justify-content: center; gap: .04rem;
   width: 1.68rem; min-width: 1.44rem; height: .72rem;
+  max-width: 1.78rem; max-height: .83rem;
   padding: 0 .08rem;
   border: 0; box-shadow: none;
   background-color: transparent;
-  background-repeat: no-repeat; background-size: 100% 100%;
+  /* contain, not 100% 100%: the plate's aspect matches this box, and a square state
+     sprite stays inside it instead of becoming the button (#1025). */
+  background-repeat: no-repeat; background-position: center; background-size: contain;
   font-size: .16rem; letter-spacing: .06em;
 }
 .shopbar--reg .toolbtn kbd { display: none; }
@@ -74,9 +77,11 @@
   color: #041018;
   background-color: var(--reg-frozen-bg, #8ec8f0);
   background-image: var(--reg-frozen-on, var(--reg-frozen, none));
+  background-repeat: no-repeat; background-position: center; background-size: contain;
 }
 .shopbar--reg .toolbtn--ice:disabled {
   background-image: var(--reg-frozen-lock, var(--reg-frozen, none));
+  background-repeat: no-repeat; background-position: center; background-size: contain;
 }
 .shopbar--reg .toolbtn--ice:not(.is-on):hover:not(:disabled) {
   background-color: var(--reg-frozen-bg, #3d86b4);
@@ -97,8 +102,13 @@
   background-image: var(--sp-img-shop_refresh, var(--reg-refresh, none));
   filter: brightness(1.08);
 }
+.shopbar--reg .toolbtn--amber:active:not(:disabled),
+.shopbar--reg .toolbtn--ice:active:not(:disabled) {
+  background-repeat: no-repeat; background-position: center; background-size: contain;
+}
 .shopbar--reg .toolbtn--amber:disabled {
   background-image: var(--reg-refresh-lock, var(--reg-refresh, none));
+  background-repeat: no-repeat; background-position: center; background-size: contain;
   filter: grayscale(.35);
 }
 .shopbar--reg .toolbtn--amber .hex,
@@ -134,7 +144,20 @@
 .shopbar--reg[data-reg-theme] .toolbtn > .icon {
   left: calc(50% + var(--ico-x)); top: calc(50% - var(--ico-y));
   width: var(--ico-w); height: var(--ico-w);
+  max-width: var(--ico-w); max-height: var(--ico-w);
 }
+/* The glyph is the prefab's 31×31 icon, painted from --reg-frozen-icon / --reg-frozen-icon-on /
+   --reg-refresh-icon (ui/regHud.js). Not an <img>: a replaced image was what grew into the square
+   tile and covered 冻结 / 刷新 (#1025). [ASSUMED] the phone's used box; the plate size is the prefab's. */
+.shopbar--reg .toolbtn > .toolbtn__img {
+  flex: none; z-index: 0; pointer-events: none;
+  width: .31rem; height: .31rem; max-width: .31rem; max-height: .31rem;
+  background-repeat: no-repeat; background-position: center; background-size: contain;
+}
+.shopbar--reg .toolbtn--ice > .toolbtn__img { background-image: var(--reg-frozen-icon, none); }
+.shopbar--reg .toolbtn--ice.is-on > .toolbtn__img { background-image: var(--reg-frozen-icon-on, var(--reg-frozen-icon, none)); }
+.shopbar--reg .toolbtn--amber > .toolbtn__img { background-image: var(--reg-refresh-icon, none); }
+.shopbar--reg .toolbtn > .toolbtn__lbl { position: relative; z-index: 1; }
 .shopbar--reg[data-reg-theme="ac_n_iron"] .toolbtn > .toolbtn__img,
 .shopbar--reg[data-reg-theme="ac_n_iron"] .toolbtn > .icon,
 .shopbar--reg[data-reg-theme="ac_s_closur"] .toolbtn > .toolbtn__img,
@@ -374,7 +397,11 @@
    short of width (shopBar.js useRegFit) — so the row never wraps and nothing scrolls or clips (GitHub #963's armed
    card lift included). The cards keep their width: a flex row must not squeeze them. */
 .shopbar--reg .shopbar__cards > *, .shopbar--reg .shopbar__row > * { flex-shrink: 0; }
-.sp-coarse .shopbar--reg .toolbtn,
+/* #1025: these plates stay the prefab box. --tap-min (44px) does not apply to them;
+   the extra hit area stays on ::before (devices.css). [ASSUMED] which rule grew the glyph. */
+.sp-coarse .shopbar--reg .toolbtn {
+  min-width: 1.44rem; min-height: .72rem; max-width: 1.78rem; max-height: .83rem;
+}
 .sp-coarse .shopbar--reg .funds__collapse,
 .sp-coarse .shopbar--reg .lvcard,
 .sp-coarse .shopbar--reg .scard,

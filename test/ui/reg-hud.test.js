@@ -758,3 +758,39 @@ test('a card material draws its base texture in its own colours, tinted, masked 
   assert.equal(tinted.animation, undefined, 'still: no scroll');
   assert.equal(regMaterialStyle({ color: '#FFFFFF', material: { fx: 1 } }, box, pack), null, 'no base texture → no layer');
 });
+
+test('规程 freeze and refresh keep the plate, the label and a 31px glyph (#1025)', () => {
+  const bar = read('public/js/ui/shopBar.js');
+  const css = read('public/css/screens/game-reghud.css');
+  const block = (marker, nth) => {
+    let from = -1;
+    for (let i = 0; i <= nth; i++) from = bar.indexOf(marker, from + 1);
+    assert.ok(from >= 0, marker);
+    return bar.slice(from, bar.indexOf('</button>', from));
+  };
+  const regFreeze = block("cx('toolbtn', 'toolbtn--ice'", 0);
+  const regRefresh = block('class="toolbtn toolbtn--amber"', 0);
+  const covenantFreeze = block("cx('toolbtn', 'toolbtn--ice'", 1);
+  assert.doesNotMatch(regFreeze, /<\$\{Img\}/);
+  assert.doesNotMatch(regRefresh, /<\$\{Img\}/);
+  assert.match(regFreeze, /<span class="toolbtn__img" aria-hidden="true"><\/span>/);
+  assert.match(regRefresh, /<span class="toolbtn__img" aria-hidden="true"><\/span>/);
+  assert.match(regFreeze, /<span class="toolbtn__lbl">\$\{frozen \? t\('解冻'\) : t\('冻结'\)\}<\/span>/);
+  assert.match(regRefresh, /<span class="toolbtn__lbl">\$\{t\('刷新'\)\}<\/span>/);
+  assert.match(bar, /themeKey !== 'ac_n_iron' && themeKey !== 'ac_s_closur'/);
+  assert.ok(bar.indexOf("themeKey !== 'ac_n_iron'") < bar.indexOf(regFreeze));
+  assert.match(covenantFreeze, /<\$\{Img\} src=\$\{uiUrl\(data\.get\('assets'\), frozen \? 'shopPanel\/frozen_icon2' : 'shopPanel\/frozen_icon'\)\}/);
+  assert.match(css, /\.shopbar--reg \.toolbtn \{[^}]*overflow: visible;[^}]*width: 1\.68rem;[^}]*max-width: 1\.78rem; max-height: \.83rem;[^}]*background-size: contain/);
+  assert.match(css, /\.shopbar--reg \.toolbtn--ice\.is-on \{[^}]*background-size: contain/);
+  assert.match(css, /\.shopbar--reg \.toolbtn--amber:active:not\(:disabled\),\s*\.shopbar--reg \.toolbtn--ice:active:not\(:disabled\) \{[^}]*background-size: contain/);
+  assert.match(css, /\.shopbar--reg \.toolbtn > \.toolbtn__img \{[^}]*width: \.31rem; height: \.31rem; max-width: \.31rem; max-height: \.31rem;[^}]*background-size: contain/);
+  assert.match(css, /\.shopbar--reg \.toolbtn--ice\.is-on > \.toolbtn__img \{ background-image: var\(--reg-frozen-icon-on, var\(--reg-frozen-icon, none\)\); \}/);
+  assert.match(css, /\.shopbar--reg \.toolbtn--amber > \.toolbtn__img \{ background-image: var\(--reg-refresh-icon, none\); \}/);
+  assert.match(css, /\.shopbar--reg \.toolbtn > \.toolbtn__lbl \{ position: relative; z-index: 1; \}/);
+  assert.match(css, /\.shopbar--reg\[data-reg-theme="ac_s_closur"\] \.toolbtn > \.toolbtn__img,[\s\S]*?display: none;/);
+  const coarse = /\.sp-coarse \.shopbar--reg \.toolbtn \{([^}]*)\}/.exec(css);
+  assert.ok(coarse, 'the plate has its own coarse rule');
+  assert.doesNotMatch(coarse[1], /--tap-min/);
+  assert.match(coarse[1], /max-width: 1\.78rem; max-height: \.83rem/);
+  assert.match(css, /min-height: var\(--tap-min\)/, 'other 规程 controls still use the 44px minimum');
+});
