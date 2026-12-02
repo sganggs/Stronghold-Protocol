@@ -41,6 +41,10 @@
 .shopbar--reg .shopbar__cards { gap: .06rem; }
 .shopbar--reg .shopbar__item { padding-left: .06rem; border-left: 0; }
 .shopbar--reg.is-frozen .shopbar__row { border-color: transparent; }
+/* the reward row in the shop row's slots (game-shop.css): the cards' gap, the header a 规程 card's width after the
+   equipment slot's padding, its type shrunk with the card (1.87rem tall against the 盟约 card's 2.24rem) */
+.shopbar--reg .shopbar__rwfronts, .shopbar--reg .shopbar__reward, .shopbar--reg .shopbar__rwcards { gap: .06rem; }
+.shopbar--reg .rwtag { --rw-k: .83; width: 1.55rem; margin-left: .06rem; }
 
 /* Freeze (blue) and refresh (gold) sit on the right end of the group. */
 .shopbar--reg .shopbar__tools { gap: .06rem .08rem; }

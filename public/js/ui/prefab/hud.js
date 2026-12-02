@@ -190,16 +190,63 @@ export function RegReadyFace({ pack, ready, still = false }) {
  * @returns {{ x: string, y: string } | null}
  */
 export function cornerOffset(pack) {
-  const cd = pack?.doc?.prefabs?.panel_countdown;
-  const ready = pack?.doc?.prefabs?.panel_prep_ready;
-  if (!cd || !ready) return null;
-  const skip = (n) => !!n.fx;
-  const a = layoutPrefab(cd, { skip, pose: buildPose(pack, cd, { status: countdownStatus({ remain: 1, ready: false }), hide: CD_HIDE }) }).bounds;
-  let on = null;
-  for (const s of ready.scripts || []) if (s?.anims?._animationLocation?.on != null) on = s.anims._animationLocation.on;
-  const b = layoutPrefab(ready, { skip, pose: buildPose(pack, ready, { poses: [{ on, clip: 'btn_ready_switch', at: 'start' }] }) }).bounds;
+  const a = countdownLaid(pack, countdownStatus({ remain: 1, ready: false }))?.bounds;
+  const b = a ? readyFaceLaid(pack)?.bounds : null;
+  if (!a || !b) return null;
   const rem = (u) => `${Number(((u * OFFICIAL_SCALE) / 100).toFixed(4))}rem`;
   return { x: rem(b.left - a.left), y: rem(b.top - a.top) };
+}
+
+const skipFx = (n) => !!n.fx;
+
+/** panel_countdown laid out at a status (root_sp hidden, fx nodes left out, as RegCountdown draws it), or null. */
+function countdownLaid(pack, status) {
+  const cd = pack?.doc?.prefabs?.panel_countdown;
+  return cd ? layoutPrefab(cd, { skip: skipFx, pose: buildPose(pack, cd, { status, hide: CD_HIDE }) }) : null;
+}
+
+/** panel_prep_ready laid out as the not-ready face (btn_ready_switch at its start, the player list off), or null. */
+function readyFaceLaid(pack) {
+  const ready = pack?.doc?.prefabs?.panel_prep_ready;
+  if (!ready) return null;
+  let on = null;
+  for (const s of ready.scripts || []) if (s?.anims?._animationLocation?.on != null) on = s.anims._animationLocation.on;
+  const active = new Map();
+  const player = ref(ready, '_panelPlayer');
+  if (Number.isInteger(player)) active.set(player, false);
+  return layoutPrefab(ready, { skip: skipFx, pose: buildPose(pack, ready, { active, poses: [{ on, clip: 'btn_ready_switch', at: 'start' }] }) });
+}
+
+/** The box PrefabView draws for a laid-out prefab: the root's own box when it has a size, else the drawn bounds. */
+const frameOf = (laid) => (laid.box.w > 0 && laid.box.h > 0 ? laid.box : laid.bounds);
+
+/**
+ * The 已就绪 n/m line under the ready face on the countdown (`.readywrap` gap .05rem + `.readywrap__count`, about .25rem).
+ */
+export const READY_COUNT_REM = 0.3;
+
+/**
+ * How far down from the clock's top edge the top-right cluster of an official pack reaches, in rem at OFFICIAL_SCALE:
+ * the countdown's frame at its normal status (the box RegCountdown draws), or the ready face cornerOffset lays over it
+ * with the 已就绪 line under the face (READY_COUNT_REM), whichever is lower. 0 without panel_countdown (the hand-made
+ * clock). The strategy column (screens/game.js `--gm-cd-foot`) starts under it: 可露希尔's TV, its ready face over the
+ * lower TV, covered the strategy commands and their icons (community report 「可露希尔主题的倒计时会挡住那些要拖动或者点击
+ * 使用的策略」). [ASSUMED] the normal status: the last seconds' light of 乌萨斯齐心团 (light_last, a glow that fades out
+ * long before its box ends) does not push the column down.
+ * @param {any} pack
+ * @returns {number}
+ */
+export function countdownFoot(pack) {
+  const cd = countdownLaid(pack, countdownStatus({ remain: 30, ready: false }));
+  if (!cd) return 0;
+  const unit = OFFICIAL_SCALE / 100;
+  let foot = frameOf(cd).h * unit;
+  const face = readyFaceLaid(pack);
+  // the face sits where cornerOffset puts it: its bounds' top against the countdown's (the last-seconds status, whose
+  // top and left are the normal one's)
+  const at = countdownLaid(pack, countdownStatus({ remain: 1, ready: false }))?.bounds;
+  if (face && at) foot = Math.max(foot, (face.bounds.top - at.top + frameOf(face).h) * unit + READY_COUNT_REM);
+  return Number(foot.toFixed(4));
 }
 
 /**

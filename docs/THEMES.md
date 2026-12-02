@@ -299,6 +299,13 @@ cards. Other small tier chips keep the shared Roman numeral.
   (`sp.pref.settings.themeMotion`, default on; only `false` turns it off), or the system's reduce-motion, draws them still.
 - The ready button sits on the countdown where both roots meet ([ASSUMED] one holder point: 可露希尔's button over the
   lower TV, 乌萨斯齐心团's under the tubes, as both previews show).
+- The strategy column (`.gm__effects`: the band command a 规程 strategy is dragged or clicked from, and the effect icons)
+  starts .3rem under that cluster: `ui/prefab/hud.js countdownFoot` is the countdown's frame at its normal status or the
+  ready face with the 已就绪 line under it, whichever is lower (可露希尔 2.95rem, 乌萨斯齐心团 2.32rem), and
+  `screens/game.js` hands it to the HUD as `--gm-cd-foot`; the hand-made clock keeps the column at 2.4rem. The combat DP
+  counter (`.dpbox`, mid-height on the right edge) moves down as far, so as many rows stay clear of it. A fixed 2.4rem
+  put 可露希尔's ready face (z-index 3) over the command and the first icon (community report). [ASSUMED] the last seconds'
+  light of 乌萨斯齐心团 (`light_last`, a glow that fades out long before its box ends) does not move the column.
 - Not drawn: particle systems (UIParticle), sprite-less Images with a shader material of their own (wireline glows,
   dissolves, flows), external sprites. [ASSUMED] `ready_continue` is the countdown once the own seat is ready;
   `root_sp`'s hand (a pointer under the TV) stays hidden, as in the previews; tween ease ids are DOTween's; the 1 % of
