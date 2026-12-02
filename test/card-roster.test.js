@@ -47,7 +47,7 @@ test('data/card-roster.json is what the version data gives, byte for byte (else:
   assert.equal(roster.format, CARD_ROSTER_FORMAT);
 });
 
-test('each period\'s rows are exactly its card candidates (187 / 182 / 167 / 166 / 200), 250 in all', async () => {
+test('each period\'s rows are exactly its card candidates (187 / 182 / 167 / 166 / 200 / 202), 253 in all', async () => {
   const roster = readRoster();
   const counts = {};
   for (const src of await sources()) {
@@ -56,9 +56,10 @@ test('each period\'s rows are exactly its card candidates (187 / 182 / 167 / 166
     assert.deepEqual(got, want, src.id);
     counts[src.id] = got.length;
   }
-  assert.deepEqual(counts, { act2autochess: 187, 'act2autochess@V2_1': 182, act1autochess: 167, 'act1autochess@V1_1': 166, 'act3autochess@V3_1': 200 });
-  assert.equal(roster.operators.length, 250);
-  assert.equal(parseCardRoster(roster).ids.size, 250, 'every committed row parses');
+  // 第三期下半 (2026-12-02): 镜匠, 截云 and 莫菲丝 (自选) are new, 矩 and 乌有 left its pool (still 第三期上半's)
+  assert.deepEqual(counts, { act2autochess: 187, 'act2autochess@V2_1': 182, act1autochess: 167, 'act1autochess@V1_1': 166, 'act3autochess@V3_1': 200, 'act3autochess@V3_1_1': 202 });
+  assert.equal(roster.operators.length, 253);
+  assert.equal(parseCardRoster(roster).ids.size, 253, 'every committed row parses');
   assert.ok(roster.operators.every((o) => isCharId(o.charId)), 'every row passes room.card\'s wire check (shared/protocol.js isCharId)');
 });
 
@@ -99,7 +100,7 @@ test('the elite rule: 蜜蜡 (第二期上半 only, an elite record) is golden; 
   assert.equal(rows.get('char_003_kalts').appellation, 'Kal\'tsit', 'a 自选-only row has its appellation (backups.units)');
   const counts = { golden: 0, plain: 0 };
   for (const o of rows.values()) counts[o.golden ? 'golden' : 'plain']++;
-  assert.deepEqual(counts, { golden: 217, plain: 33 });
+  assert.deepEqual(counts, { golden: 219, plain: 34 });
 });
 
 test('no hidden preset and no stand-in body: char_616_pithst and char_600_cpione are in no period', () => {
@@ -201,5 +202,5 @@ test('the CLI: writes, --check passes on a current file and fails (exit 1, the n
 test('the committed file passes the CLI\'s --check', () => {
   const r = spawnSync(process.execPath, [TOOL, '--check'], { encoding: 'utf8', timeout: 60_000 });
   assert.equal(r.status, 0, r.stderr);
-  assert.match(r.stdout, /checked data\/card-roster\.json: 250 operators/);
+  assert.match(r.stdout, /checked data\/card-roster\.json: 253 operators/);
 });

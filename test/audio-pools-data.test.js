@@ -58,9 +58,10 @@ test('every generated attack/hit reference resolves to a valid pool and its sele
   // plain mode-bank slots on 19 operators, and 弑君者 / 莱伊 / 望 / 灰毫's normal attack from their mode-0 banks
   // The four-version art union adds nine references to installed sounds and 46 official pool records; the online
   // regeneration of 2026-11-03 (DESIGN §37.93) adds the attack / hit files of 16 第一期 operators and 2 enemies (+37).
-  // 规程's local AudioClips and pinned new bank names extend the five-version union.
-  assert.equal(refs, 1275);
-  assert.equal(Object.keys(pools).length, 1262);
+  // 规程's local AudioClips and pinned new bank names extend the five-version union. 第三期下半 (2026-12-02) adds 16: 镜匠,
+  // 截云, 莫菲丝 and 卡尔顿, 乌萨斯突击者队长 and 联合政府军犬pro (attack / hit and their mode banks), and 16 pools.
+  assert.equal(refs, 1291);
+  assert.equal(Object.keys(pools).length, 1278);
   const p = pools[units.char_4064_mlynar.attackPools[2]];
   assert.equal(p.sounds['player/p_imp/p_imp_loyalsword_h.mp3'].delay, 0.1);
 });
