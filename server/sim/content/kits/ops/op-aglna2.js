@@ -60,7 +60,7 @@
 import { num, talentBb, skillRec, batMod, up, installAura, toggleBuff } from '../shared/tier1.js';
 import { absoluteRangeKeys, canTargetEnemy, sortEnemyTargets } from '../../../targeting.js';
 import { bodyInRange } from '../../../body.js';
-import { hasHp } from '../../../attack.js';
+import { damageAttackType, hasHp } from '../../../attack.js';
 import { RESIST_STATUSES } from '../../../buffs.js';
 import { TICK } from '../../../constants.js';
 import { hypot } from '../../../detmath.js';
@@ -262,9 +262,12 @@ export default {
           const hi = num(t0.atk_scale_hi), lo = num(t0.atk_scale_lo), mass = num(t0.mass_level, 3);
           const extra = (target, dmg) => {
             if (!up(unit) || !target || target.side !== 'enemy' || !target.alive || !hasHp(target) || !dmg) return;
-            if (dmg.type === 'element' || dmg.type === 'elemental' || (dmg.tags && (dmg.tags.includes(TAG_EXTRA) || dmg.tags.includes('dot')))) return;
+            // PRTS 备注: 附加伤害 (ADDITION) and continuous damage do not trigger it. The extra hit is itself ADDITION,
+            // so 伊比利亚骨刺刀 (a NORMAL item hit) follows once and does not chain (§37.427).
+            if (dmg.type === 'element' || dmg.type === 'elemental' || damageAttackType(dmg) === 'ADDITION') return;
+            if (dmg.tags && (dmg.tags.includes(TAG_EXTRA) || dmg.tags.includes('dot'))) return;
             const s = target.weight <= mass ? hi : lo;
-            if (s > 0) battle.dealDamage(unit, target, { amount: unit.s.atk * s, type: 'arts', tags: ['talent', TAG_EXTRA] });
+            if (s > 0) battle.dealDamage({ source: unit, target, amount: unit.s.atk * s, type: 'arts', attackType: 'ADDITION', tags: ['talent', TAG_EXTRA] });
           };
           battle.on('damaged', (ctx) => { if (ctx.source === unit && ctx.type !== 'element') extra(ctx.target, ctx.dmg); }, { owner: unit });
           battle.on('dodge', (ctx) => { if (ctx.source === unit) extra(ctx.target, ctx.dmg); }, { owner: unit });

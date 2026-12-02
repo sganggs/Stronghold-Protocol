@@ -373,6 +373,11 @@ test('投石机 throws one snowball with a plus splash, then only melees', () =>
   const blast = h.eventsOf('fx').filter((e) => e[1] === 'explode');
   assert.equal(blast.length, 1);
   assert.deepEqual(blast[0][4].tiles, [[9, 6], [10, 6], [8, 6], [9, 7], [9, 5]]);
+  const wing = h.enemies().find((e) => e.defId === WING);
+  assert.equal(wing.form, 'thrown');
+  const phases = h.eventsOf('fx').filter((e) => e[1] === 'phase');
+  assert.equal(phases.length, 1);
+  assert.equal(phases[0][4].form, 'thrown');
 
   const afterP = primary.hp, afterO = ortho.hp;
   assert.equal(h.b.relocate(wall, 9, 4), true);
@@ -381,6 +386,21 @@ test('投石机 throws one snowball with a plus splash, then only melees', () =>
   assert.equal(w0 - wall.hp, 800);
   assert.equal(primary.hp, afterP);
   assert.equal(ortho.hp, afterO);
+  assert.equal(h.b.errors.length, 0);
+});
+
+test('榴弹炮 uses the same thrown form after its one snowball', () => {
+  const h = fight({ units: [{ chessId: 't_gun', row: 9, col: 6, uid: 1 }] });
+  h.step(1);
+  const primary = h.allies().find((u) => u.uid === 1);
+  const p0 = primary.hp;
+  const e = put(h, 'enemy_1388_wingnt_2', [9, 4]);
+  assert.equal(h.runUntil(() => primary.hp < p0, 8), true);
+  assert.equal(e.form, 'thrown');
+  const phases = h.eventsOf('fx').filter((ev) => ev[1] === 'phase');
+  assert.equal(phases.length, 1);
+  assert.equal(phases[0][4].form, 'thrown');
+  assert.equal(h.eventsOf('atk').filter((ev) => ev[3] === 'lob').length, 1);
   assert.equal(h.b.errors.length, 0);
 });
 

@@ -902,8 +902,8 @@
         "enemy_9006_actoxi": [1,0,1,3118,13302]
       },
       "hooks": [1,104,5100,841,831,1828,1766,2260,65,86,77,85,20,26479,1166,64,67,8,1,66,5,3,0],
-      "events": {"atk":1124,"bounty":5,"cast":11,"deploy":34,"die":78,"dmg":1751,"engage":12,"fx":162,"heal":204,"layer":5,"leak":8,"rate":299,"skill":172,"spawn":95,"status":684},
-      "fx": {"aoe":43,"buff":1,"burst":3,"dilemma":5,"explode":5,"firewall":2,"frostNova":33,"garrison":3,"link":4,"revive":1,"shield":5,"sp":10,"substitute":3,"summon":12,"swap":3,"telegraph":11,"thorns":18},
+      "events": {"atk":1124,"bounty":5,"cast":11,"deploy":34,"die":78,"dmg":1751,"engage":12,"fx":163,"heal":204,"layer":5,"leak":8,"rate":299,"skill":172,"spawn":95,"status":684},
+      "fx": {"aoe":43,"buff":1,"burst":3,"dilemma":5,"explode":5,"firewall":2,"frostNova":33,"garrison":3,"link":4,"phase":1,"revive":1,"shield":5,"sp":10,"substitute":3,"summon":12,"swap":3,"telegraph":11,"thorns":18},
       "snaps": "1e08b66d c9272f27 decce404 f538d40e 5b009662 2bb4f868 9f72d738 9b008383 2b6b6ed5 1bda3ff3 74533850 0097d882 304940d2 e7bb9eb1 56957991 1c11ccc7 d3a7b616"
     },
     "roster-014": {
@@ -977,8 +977,8 @@
         "enemy_9007_acelem": [1,1,0,15333,196806]
       },
       "hooks": [1,145,5385,1098,1129,3783,4179,12859,72,135,40,37,0,20064,581,80,115,61,1,93,5,5,11],
-      "events": {"atk":1767,"bounty":6,"cast":3,"deploy":27,"die":74,"dmg":3890,"engage":10,"fx":311,"heal":347,"layer":5,"leak":61,"rate":356,"skill":77,"spawn":132,"status":1219},
-      "fx": {"bandage":6,"beam":2,"blink":2,"bondMilestone":1,"burst":5,"charge":3,"crit":54,"displace":107,"dodge":11,"explode":2,"garrison":5,"garrisonGrant":1,"iceSpike":63,"palsy":7,"shieldBreak":21,"spGift":11,"teleport":2,"undying":1,"volley":3,"weightless":3,"zone":1},
+      "events": {"atk":1767,"bounty":6,"cast":3,"deploy":27,"die":74,"dmg":3890,"engage":10,"fx":312,"heal":347,"layer":5,"leak":61,"rate":356,"skill":77,"spawn":132,"status":1219},
+      "fx": {"bandage":6,"beam":2,"blink":2,"bondMilestone":1,"burst":5,"charge":3,"crit":54,"displace":107,"dodge":11,"explode":2,"garrison":5,"garrisonGrant":1,"iceSpike":63,"palsy":7,"phase":1,"shieldBreak":21,"spGift":11,"teleport":2,"undying":1,"volley":3,"weightless":3,"zone":1},
       "snaps": "b4a3513a f170dcf2 009da9bb ad8344dc eb7ddd47 7b771d60 cebf19d1 a7e75dca ae139ae6 b1010022 de0fc1c1 738837ea 8918bc41 06838180 323e599d db01699a 005eb0b2 bd12481f"
     },
     "roster-015": {
@@ -1758,8 +1758,8 @@
         "enemy_9010_acpupp": [1,0,0,234,11526]
       },
       "hooks": [1,41,2700,359,359,540,540,13,28,28,25,25,0,11501,91,28,28,0,1,45,0,0,0],
-      "events": {"atk":407,"bounty":4,"cast":3,"deploy":13,"die":28,"dmg":530,"engage":7,"fx":15,"heal":7,"rate":26,"skill":50,"spawn":40,"status":75},
-      "fx": {"ember":1,"explode":1,"phase":3,"revive":1,"shieldBreak":2,"summon":1,"telegraph":4,"undying":2},
+      "events": {"atk":407,"bounty":4,"cast":3,"deploy":13,"die":28,"dmg":530,"engage":7,"fx":16,"heal":7,"rate":26,"skill":50,"spawn":40,"status":75},
+      "fx": {"ember":1,"explode":1,"phase":4,"revive":1,"shieldBreak":2,"summon":1,"telegraph":4,"undying":2},
       "snaps": "b83f3f4c 52892150 ed16db28 b8e50e70 b47f157d e11509ae efad33c5 63cca97a 9bc68eba"
     },
     "roster-026": {
@@ -2195,8 +2195,8 @@
         "enemy_9011_acrefr": [1,0,1,0,0]
       },
       "hooks": [1,86,4200,765,752,1174,1165,4425,39,75,21,20,0,21065,334,37,66,36,1,39,1,0,4],
-      "events": {"atk":1033,"bounty":2,"cast":1,"deploy":20,"die":39,"dmg":1165,"engage":10,"fx":52,"heal":123,"layer":1,"leak":36,"rate":181,"skill":41,"spawn":78,"status":436},
-      "fx": {"dodge":4,"explode":2,"garrison":1,"liberate":16,"phase":20,"shell":2,"takeoff":2,"telegraph":1,"zone":4},
+      "events": {"atk":1033,"bounty":2,"cast":1,"deploy":20,"die":39,"dmg":1165,"engage":10,"fx":53,"heal":123,"layer":1,"leak":36,"rate":181,"skill":41,"spawn":78,"status":436},
+      "fx": {"dodge":4,"explode":2,"garrison":1,"liberate":16,"phase":21,"shell":2,"takeoff":2,"telegraph":1,"zone":4},
       "snaps": "cf353977 3db1fa8b bf1140cf 4d0c67c7 58c0caa2 b05dea5d dd6f4a6b ad84e1d1 2fd439d7 44a9cfe1 dccf67ca 90560458 17e1cd58 7fcd7eab"
     },
     "roster-033": {

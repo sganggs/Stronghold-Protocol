@@ -1,12 +1,13 @@
 // 规程·序列Ⅰ (act3autochess@V3_1) equipment: new and changed items.
-// Numbers come from the loaded record. Battle uses content 'lite' (generic skill, no bond modules)
-// plus the item installer. Prep uses the built-in registry only, so bond/garrison hooks stay quiet.
+// Numbers come from the loaded record. Most battle tests install items on 'lite' content. Rider tests
+// use the full operator and bond installers. Prep uses the built-in registry only.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { getVersionData, setData, resetData } from '../../server/data.js';
 import { setGameData, unitBonds } from '../../server/sim/content/support/index.js';
 import { createRegistry, resetDefaultRegistry } from '../../server/match/effectsMeta.js';
 import { makeBattle, chessRec, enemyRec } from '../helpers/battleHarness.js';
+import { DataSource } from '../../server/sim/simdata.js';
 import { makeMatch, give, giveItem } from '../match/harness.js';
 import { install as installItems, installItem, lendItemEffects } from '../../server/sim/content/items/battle.js';
 import { createBotPrepSteps } from '../../server/match/bot.js';
@@ -508,6 +509,88 @@ test('天马之耀 does not proc on an ADDITION hit and its own hit is ADDITION:
   close(hp - e.hp, 1000 + 10 + u.s.atk * glory.atk_scale, 'base + rider + one extra true hit');
   assert.equal(h.b.errorCount ?? (h.b.errors || []).length, 0, 'no hook-depth errors');
 });
+
+// The enemy is one tile from the carrier and from the ally 遥 heals (§37.427).
+function riderBattle(carrier, { allies = [], bonds = {} } = {}) {
+  const h = makeBattle({
+    content: 'full', data: new DataSource({ ...V3, enemies: { dummy: enemyRec({ key: 'dummy', hp: 1e7, speed: 0 }) } }),
+    units: [{ uid: 1, row: 10, col: 4, ...carrier }, ...allies], bonds,
+    enemies: [{ key: 'dummy', pos: [10, 5] }], hooks: ['damaged'], captureNoisy: true,
+  });
+  h.step(1);
+  return h;
+}
+
+const kazimierzSix = { kazimierzShip: { count: 6, active: true, tier: 2, layers: 10 } };
+
+test('伊比利亚骨刺刀 allows a 卡西米尔 rider on its own arts hit', () => {
+  // chess_char_6_05_a is 耀骑士临光 on this version. Her deploy burst is before the slice.
+  const h = riderBattle({ chessId: 'chess_char_6_05_a', items: [A('3_14')] }, { bonds: kazimierzSix });
+  const start = h.hooksOf('damaged').length;
+  h.b.dealDamage({ source: h.unit(1), target: h.enemies()[0], amount: 500, type: 'phys' });
+  const hits = h.hooksOf('damaged').slice(start);
+  const knife = hits.filter((c) => c.dmg.tags.includes('item:bone'));
+  assert.equal(hits.filter((c) => c.dmg.tags.includes('bond:kazimierz')).length, 2, 'one for the base hit and one for the knife');
+  assert.equal(knife.length, 1);
+  assert.equal(knife[0].dmg.attackType, 'NORMAL');
+  assert.equal(hits.length, 4);
+  assert.deepEqual(h.b.errors, []);
+});
+
+test('伊比利亚骨刺刀 triggers one 予愿安洁莉娜 T1 addition from the knife hit', () => {
+  const h = riderBattle({ diy: { slot: 6, charId: 'char_1015_aglna2', skillIndex: 2 }, items: [A('3_14')] });
+  const source = h.unit(1), target = h.enemies()[0];
+  assert.equal(source.defId, 'chess_char_6_diy1_a');
+  assert.equal(source.skill.id, 'skchr_aglna2_3');
+  const start = h.hooksOf('damaged').length;
+  // The knife follows a DoT tick. T1 skips the tick, so its only eligible hit is the knife.
+  h.b.dealDamage({ source, target, amount: 500, type: 'arts', attackType: 'BUFF', tags: ['dot'] });
+  const hits = h.hooksOf('damaged').slice(start);
+  const talent = hits.filter((c) => c.dmg.tags.includes('aglna2:extra'));
+  const knife = hits.filter((c) => c.dmg.tags.includes('item:bone'));
+  assert.deepEqual({ talent: talent.length, knife: knife.length, hits: hits.length, errors: h.b.errors.map((e) => e.label) },
+    { talent: 1, knife: 1, hits: 3, errors: [] });
+  assert.equal(talent[0].dmg.attackType, 'ADDITION');
+  assert.equal(knife[0].dmg.attackType, 'NORMAL');
+
+  const beforeAddition = h.hooksOf('damaged').length;
+  h.b.dealDamage({ source, target, amount: 100, type: 'arts', attackType: 'ADDITION' });
+  assert.equal(h.hooksOf('damaged').length - beforeAddition, 1, 'neither T1 nor the knife follows an incoming addition');
+
+  const beforeNormal = h.hooksOf('damaged').length;
+  h.b.dealDamage({ source, target, amount: 500, type: 'phys' });
+  const normalHits = h.hooksOf('damaged').slice(beforeNormal);
+  assert.equal(normalHits.filter((c) => c.dmg.tags.includes('aglna2:extra')).length, 2, 'T1 follows the base hit and the knife once each');
+  assert.equal(normalHits.filter((c) => c.dmg.tags.includes('item:bone')).length, 1);
+  assert.equal(normalHits.length, 4, 'base, knife and two T1 additions');
+  assert.equal(h.b.errorCount, 0);
+  assert.deepEqual(h.b.errors, []);
+});
+
+for (const item of [A('4_14'), A('6_10')]) {
+  test(`${V3.items[item].name} lifesteal heals 遥 without repeating her S2 splash`, () => {
+    // 遥 is not a 自选 pick. chess_char_6_11_a with skillIndex 1 is skchr_haruka_2.
+    const h = riderBattle({ chessId: 'chess_char_6_11_a', skillIndex: 1, items: [item] },
+      { allies: [{ uid: 2, chessId: 'chess_char_1_02_a', row: 9, col: 5 }] });
+    const u = h.unit(1), ally = h.unit(2);
+    assert.equal(u.skill.id, 'skchr_haruka_2');
+    u.hp = u.s.maxHp / 2;
+    ally.hp = ally.s.maxHp / 2;
+    u.skill.gainSp(999);
+    assert.ok(h.runUntil(() => u.skill.active, 4), 'S2 activates');
+    const splashes = () => h.hooksOf('damaged').filter((c) => c.source === u && c.dmg.tags.includes('haruka:s2')).length;
+    const start = splashes(), hp = u.hp;
+    h.b.heal(u, ally, 400);
+    assert.deepEqual({ splashes: splashes() - start, errors: h.b.errors.map((e) => e.label) }, { splashes: 1, errors: [] });
+    assert.ok(u.hp > hp, 'the splash heals the carrier through lifesteal');
+
+    const beforeSelf = splashes();
+    h.b.heal(u, u, 200, { self: true });
+    assert.equal(splashes() - beforeSelf, 1, 'a non-lifesteal self-heal still splashes');
+    assert.equal(h.b.errorCount, 0);
+    assert.deepEqual(h.b.errors, []);
+  });
+}
 
 test('防暴装备 spreads control while the skill is on; 卫护系统 attracts on skill start', () => {
   const riot = bb(A('6_05'), 'act3autochess_equip_acarm145_ability');
