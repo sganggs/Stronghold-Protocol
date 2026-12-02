@@ -31,6 +31,10 @@ export default Object.freeze({
     default: '9a71210244df6a1db918b9637a43418c4727a5fd', // Kengxxiao, 2026-12-02, Client 2.8.01, data 26-11-27-15-06-12
   }),
   adapters: Object.freeze([]),
+  // bandDataDict.unlockDesc in this pin is a string-table key (AutoChessPassModeCnt and eight others) with no
+  // parameters and no string table. The same key is several different sentences. Copy that bandId's Chinese
+  // from 第三期上半's built bands (the old pin's bandDataDict, already Chinese). A real sentence is left as written.
+  unlockDescFrom: 'act3autochess-v3_1',
   research: 'docs/research/versions/act3autochess-v3_1_1/',
   tables: Object.freeze({
     // Per-item equipment caps from the community pool test BV1QV1czHE9o (1:20–1:34, 2026-11-24, 规程等级5; §37.357):

@@ -63,8 +63,16 @@ function roundCounter(ctx, key) {
 }
 const bumpRound = (ctx, key, n = 1) => { roundCounter(ctx, key); return ctx.incCounter(key, n); };
 
-/** Grant a chess or an item by id. */
+/**
+ * Grant a chess or an item by id. Official `bbStr.type` selects the table when the row names one:
+ * `char` is an operator (hand, then the same overflow queue as every other operator grant),
+ * `equip` / `trap` are items. Every typed row in the built seasons agrees with the id lookup below
+ * (item table first, then chess), so a missing type keeps that lookup.
+ */
 function grant(ctx, id, opts = {}) {
+  const type = opts.type;
+  if (type === 'char') return ctx.gd.chess(id) ? ctx.grantChess(id, opts) : null;
+  if (type === 'equip' || type === 'trap') return ctx.gd.item(id) ? ctx.grantItem(id, opts) : null;
   if (ctx.gd.item(id)) return ctx.grantItem(id, opts);
   if (ctx.gd.chess(id)) return ctx.grantChess(id, opts);
   return null;
@@ -159,7 +167,7 @@ K.preparation_start_gain_chess_from_round = (ps) => ({
     for (const p of ps) {
       const id = p.chess ?? p.chess_id;
       if (ctx.round !== int(p.round, -1) || !id) continue;
-      for (let k = 0; k < timesOf(p.count, 1); k++) grant(ctx, id, { requirePool: false, source: 'band' });
+      for (let k = 0; k < timesOf(p.count, 1); k++) grant(ctx, id, { requirePool: false, source: 'band', type: p.type });
     }
   },
 });
@@ -170,7 +178,7 @@ K.preparation_start_gain_chess_every_n_round = (ps) => ({
       const n = int(p.round, 0);
       const id = p.chess ?? p.chess_id;
       if (n <= 0 || ctx.round % n !== 0 || !id) continue;
-      for (let k = 0; k < timesOf(p.count, 1); k++) grant(ctx, id, { source: 'band' });
+      for (let k = 0; k < timesOf(p.count, 1); k++) grant(ctx, id, { source: 'band', type: p.type });
     }
   },
 });
