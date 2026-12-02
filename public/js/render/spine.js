@@ -447,6 +447,78 @@ export function stepClipBounds(budgetMs = CLIP_BOUNDS_BUDGET_MS) {
 /** Clips still waiting to be sampled, the one in progress included (dev / tests). */
 export function pendingClipBounds() { return boundsQueue.reduce((s, r) => s + r.todo.length + (r.job ? 1 : 0), 0); }
 
+// Spine 3.8 colour timeline (pixi-spine `_ColorTimeline`): property id high byte 5, frames [time, r, g, b, a].
+const COLOR_TIMELINE = 5;
+const COLOR_ENTRIES = 5;
+
+/**
+ * True when `anim` paints every slot with one colour key, white at alpha 0. False when it does not: a real fade has
+ * two keys, a partly hidden pose does not cover every slot.
+ * @param {any} anim
+ * @param {number} slotCount
+ */
+function flatWhiteHide(anim, slotCount) {
+  const timelines = anim && anim.timelines;
+  if (!timelines || typeof timelines.length !== 'number') return false;
+  let n = 0;
+  const seen = new Set();
+  for (const tl of timelines) {
+    const id = tl && typeof tl.getPropertyId === 'function' ? tl.getPropertyId() : -1;
+    if ((id >> 24) !== COLOR_TIMELINE) continue;
+    n += 1;
+    const slot = tl.slotIndex | 0;
+    if (slot < 0 || slot >= slotCount || seen.has(slot)) return false;
+    seen.add(slot);
+    const frames = tl.frames;
+    if (!frames || frames.length !== COLOR_ENTRIES) return false;
+    if (Math.abs(frames[1] - 1) > 1e-3 || Math.abs(frames[2] - 1) > 1e-3 || Math.abs(frames[3] - 1) > 1e-3) return false;
+    if (!(frames[4] <= 0.004)) return false;
+  }
+  return n === slotCount && seen.size === slotCount;
+}
+
+/**
+ * Put setup alpha back on a clip that hides the whole skeleton with one white key at alpha 0.
+ *
+ * 卡尔顿 (`token_10073_morphs_ghost`) is the one skeleton in the extracted roster whose Idle, Attack, Start and Die
+ * do this on all 31 slots, while the setup pose and the zero-length Default clip stay opaque and the bone curves
+ * still differ between Idle and Attack. The client's `Torappu/Spine/Skeleton-AlphaSplit (Z-Distorted)` writes
+ * `alpha = tex.a * vertex.a` and `rgb = tex.rgb * tex.a * vertex.rgb` (fragment of the `_USEALPHATEX_OFF` +
+ * `_USEBLEED_ON` variant). The Front renderer has `pmaVertexColors` on, so a vertex alpha of 0 also zeros the rgb
+ * the mesh uploads: the body draws no pixels. [ASSUMED] the battle `SpineAnimator` puts the setup alpha back after
+ * that first-frame key (`_ResetSetAlphaInFirstFrame`); the decompiled body of that method is not in the client
+ * assets. A one-slot model is left alone: 战术锚点's Idle hides its only attachment and the manifest plays Default.
+ * A slot that is already transparent in the setup pose is left alone, so a form that fades out (a colour curve, or
+ * one slot born at alpha 0) is not opened.
+ *
+ * Mutates the shared skeleton data once. Returns whether any clip changed. Safe on a test double with no slots.
+ * @param {any} data pixi-spine skeleton data
+ */
+export function restoreFlatHiddenAlpha(data) {
+  const slots = data && data.slots;
+  const anims = data && data.animations;
+  if (!Array.isArray(slots) || slots.length < 2 || !Array.isArray(anims)) return false;
+  for (const slot of slots) {
+    const a = slot && slot.color ? slot.color.a : 1;
+    if (!(a > 0.9)) return false;
+  }
+  const hidden = [];
+  let visible = false;
+  for (const anim of anims) {
+    if (flatWhiteHide(anim, slots.length)) hidden.push(anim);
+    else visible = true;
+  }
+  // A skeleton whose every clip is hidden has no pose that shows it was meant to be seen.
+  if (!visible || hidden.length === 0) return false;
+  for (const anim of hidden) {
+    for (const tl of anim.timelines) {
+      const id = tl && typeof tl.getPropertyId === 'function' ? tl.getPropertyId() : -1;
+      if ((id >> 24) === COLOR_TIMELINE) tl.frames[4] = 1;
+    }
+  }
+  return true;
+}
+
 export class SpineActor {
   /**
    * @param {any} spineData PIXI.spine skeleton data
@@ -454,6 +526,8 @@ export class SpineActor {
    */
   constructor(spineData, entry) {
     const P = globalThis.PIXI;
+    // before the runtime copies slot colours into the mesh (see restoreFlatHiddenAlpha)
+    try { restoreFlatHiddenAlpha(spineData); } catch { /* a test double is not a skeleton */ }
     this.entry = entry;
     this.roles = entry.anims || {};
     this.durations = entry.animations || {};
