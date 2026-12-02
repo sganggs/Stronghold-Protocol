@@ -117,6 +117,14 @@ test('in-game canvas shop follows UI size and keeps its backdrop and targets', {
     await waitScale();
     const full = await width();
     assert.ok(full > 120 && full < 130, `100% desktop card width: ${full}`);
+    const resolution = await page.$eval('.shop-webgl__canvas', (canvas) => ({
+      ratio: canvas.width / parseFloat(canvas.style.width),
+      scale: parseFloat(canvas.closest('.shop-webgl__stage').style.getPropertyValue('--shop-stage-scale')),
+      devicePixelRatio: window.devicePixelRatio,
+    }));
+    assert.ok(resolution.scale > 1, `the Closure stage is enlarged: ${resolution.scale}`);
+    assert.ok(Math.abs(resolution.ratio - Math.min(3, resolution.devicePixelRatio * resolution.scale)) < .02,
+      `backing resolution follows CSS enlargement: ${JSON.stringify(resolution)}`);
     assert.equal(await page.$$eval('.gm__hud > .shopbg .shopbg__layer--bg_deco', (els) => els.length), 1);
     await page.click('button.gm__gear[aria-label="设置"]');
     await page.click('[data-settings-tab="interface"]');

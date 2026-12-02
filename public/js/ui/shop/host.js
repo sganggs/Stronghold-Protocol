@@ -711,6 +711,7 @@ export async function createShopHost(opts = {}) {
    */
   const cardEls = new Map();
   const gameShop = container.classList.contains('shop-webgl--game');
+  const baseDpr = options.dpr != null ? Number(options.dpr) : Math.min(2, (typeof devicePixelRatio === 'number' ? devicePixelRatio : 1));
   let fitKey = '';
 
   function fitGameShop() {
@@ -721,18 +722,23 @@ export async function createShopHost(opts = {}) {
     const top = Math.min(...visible.map((el) => parseFloat(el.style.top)));
     const width = parseFloat(canvas.style.width);
     const height = parseFloat(canvas.style.height);
-    const key = [width, height, Math.round(left * 10), Math.round(top * 10)].join(':');
-    if (key === fitKey) return;
     const corner = document.querySelector('.gm__corner');
     const hud = container.parentElement;
     if (!corner || !hud) return;
-    fitKey = key;
     const rootStyle = getComputedStyle(document.documentElement);
     const rem = parseFloat(rootStyle.fontSize);
+    const viewportHeight = globalThis.innerHeight;
     const right = hud.getBoundingClientRect().left + container.offsetLeft + container.clientWidth;
     const available = right - corner.getBoundingClientRect().right - .12 * rem;
-    const scale = canvasShopScale({ rem, unit: scene.unitCss, width, height, left, top, available, viewportHeight: globalThis.innerHeight });
+    const key = [width, height, Math.round(left * 10), Math.round(top * 10), rem, available, viewportHeight, baseDpr].join(':');
+    if (key === fitKey) return;
+    fitKey = key;
+    const scale = canvasShopScale({ rem, unit: scene.unitCss, width, height, left, top, available, viewportHeight });
     stage.style.setProperty('--shop-stage-scale', String(scale));
+    const renderDpr = Math.min(3, (baseDpr || 1) * Math.max(1, scale));
+    if (Math.abs(scene.dpr - renderDpr) > .01) {
+      scene.resize(Math.max(1, Math.round(container.clientWidth || DESIGN[0])), renderDpr);
+    }
   }
 
   function createCardEl(index) {
@@ -992,8 +998,7 @@ export async function createShopHost(opts = {}) {
   function resize() {
     if (dead) return;
     const width = Math.max(1, Math.round(container.clientWidth || DESIGN[0]));
-    const dpr = options.dpr != null ? Number(options.dpr) : Math.min(2, (typeof devicePixelRatio === 'number' ? devicePixelRatio : 1));
-    scene.resize(width, dpr || 1);
+    scene.resize(width, baseDpr || 1);
     needsPaint = true;
   }
 
