@@ -64,7 +64,7 @@ export function versionById(id) {
 
 /**
  * The file-system name of a version: the last segment of its dir, or its id for the default ('act2autochess').
- * @param {OfficialVersion} entry
+ * @param {Pick<OfficialVersion, 'id' | 'dir'>} entry
  * @returns {string}
  */
 export function versionSlug(entry) {

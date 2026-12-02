@@ -32,7 +32,13 @@
 //             'default' (every deliberate deviation meets its official
 //             TAKE_DAMAGE row), 'present' (those of the operators the version has) or 'none' (no TAKE_DAMAGE row at all)
 
-import { VERSIONS, versionById, versionSlug } from '../../shared/versions.js';
+import { VERSIONS, versionSlug } from '../../shared/versions.js';
+
+// The December 2 tables can be built before the maintainer chooses how the lobby offers the adjustment (#1007).
+// shared/versions.js lists the versions the server can offer to players.
+export const BUILD_VERSIONS = Object.freeze([...VERSIONS, Object.freeze({
+  id: 'act3autochess@V3_1_1', season: 'act3autochess', family: 'regulation', dir: 'versions/act3autochess-v3_1_1/',
+})]);
 
 /** The four measured tables a profile can turn on one by one (tools/build-data.mjs). */
 export const TABLE_NAMES = Object.freeze(['stock', 'shopDraft', 'tacticDraft', 'bountyDrafts']);
@@ -225,8 +231,8 @@ export function gamedataSummary(groups) {
  * @param {string} id
  */
 export async function loadProfile(id) {
-  const entry = versionById(id);
-  if (!entry) throw new Error(`unknown version ${JSON.stringify(id)} (valid: ${VERSIONS.map((v) => v.id).join(', ')})`);
+  const entry = BUILD_VERSIONS.find((v) => v.id === id);
+  if (!entry) throw new Error(`unknown version ${JSON.stringify(id)} (valid: ${BUILD_VERSIONS.map((v) => v.id).join(', ')})`);
   const slug = versionSlug(entry);
   const profile = (await import(`./${slug}.mjs`)).default;
   if (!profile || profile.id !== entry.id || profile.season !== entry.season) {

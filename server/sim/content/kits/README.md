@@ -120,7 +120,8 @@ export default {
    generic kit, so check the server log when a kit seems to do nothing.
    Add its line to `KIT_CHAR_IDS` at the same place (`chess_char_3_04_a: 'char_1033_swire2', // 琳琅诗怀雅` — the
    charId the file's first line names). A 第一期 shop operator with no tier file is `ops/ver-<codename>.js` in
-   `VERSION_KIT_FILES`, not a `KIT_FILES` entry (DESIGN §35.22.9); `PENDING_KIT_CHARS` is empty. An operator that
+   `VERSION_KIT_FILES`, not a `KIT_FILES` entry (DESIGN §35.22.9). `PENDING_KIT_CHARS` lists official shop and 自选
+   operators that do not yet have any kit. An operator that
    later gets a kit leaves whichever pending list still names it. `node --test test/versions-keying.test.js` checks both.
 4. `node --test test/content/kits_layout.test.js` checks the name, the registry entry and the imports;
    `node tools/kit-coverage.mjs --missing` lists selectable skills that still fall back to the generic spec.

@@ -9,7 +9,7 @@ fails while it is stale).
 `data/assets.json` is written by `tools/fetch-assets.mjs`, which keeps the current file rather than drop entries whose
 downloads failed on this machine unless `--allow-shrink` (or `--prune`) is passed (docs/ASSETS.md, DESIGN §21.25).
 `data/card-roster.json` (the 名片干员 roster of every official period) is written by `node tools/build-card-roster.mjs`,
-which `tools/build-data.mjs` runs after writing a version's default output directory ("Cross-period 名片干员 roster" below).
+which `tools/build-data.mjs` runs after writing a playable version's default output directory ("Cross-period 名片干员 roster" below).
 
 ```
 node tools/build-data.mjs              # build (downloads missing official files into .cache/gamedata@<commit>/, the profile's pins)
@@ -879,6 +879,19 @@ every file system and URL).
 
 **Profiles** (`tools/versions/<slug>.mjs`, loaded by `tools/versions/profiles.mjs loadProfile`, which checks `id` and
 `season` against the registry): `{ id, season, section?, source?, layout?, pins, adapters, research, tables, config: { hiddenCore, bans?, rules? }, expect }` (`tools/versions/profiles.mjs` documents each field).
+
+**December 2 regulation data.** Run `node tools/build-data.mjs --version act3autochess@V3_1_1` to regenerate
+`data/versions/act3autochess-v3_1_1/`. The build reads `activity.AUTOCHESS.act3autochess.V3_1_1` from CN 2.8.01.
+That snapshot also contains the launch section `V3_1`. The two sections have 141 and 142 visible preset operators.
+Comparing `charId` values shows that 15 existing shop IDs change operator. 镜匠, 截云 and 诗怀雅 join the rotation, and 矩 and 乌有 leave.
+The launch and adjusted tables give 复奏 24 and 18 starting HP, and 定期存折 0 and 1 starting coin, respectively.
+[December 2 notice](https://ak.hypergryph.com/news/6239) · [Pinned activity table](https://github.com/Kengxxiao/ArknightsGameData/blob/9a71210244df6a1db918b9637a43418c4727a5fd/zh_CN/gamedata/excel/activity_table.json)
+
+`BUILD_VERSIONS` includes this target for data work. The playable registry and lobby still use the launch version.
+The adjusted build inherits the launch profile's measured settings, including encounter scaling and draft tables
+([ASSUMED] until verified after the adjustment). 承曦格雷伊's `garrison_119_a/b` grants one or two draws from the three
+items its text names. Their relative odds are unpublished and the build uses equal weights [ASSUMED].
+[Maintainer discussion](https://github.com/sganggs/Stronghold-Protocol/pull/1007#issuecomment-7284530819)
 
 - **`pins`**: the Kengxxiao/ArknightsGameData commit each file group is read from (`pins[group] ?? pins.default`;
   `null` = master; the default version is pinned too since 2026-11-02, DESIGN §37.91). Groups: `activity` (`excel/activity_table.json`), `character` (character / skill /

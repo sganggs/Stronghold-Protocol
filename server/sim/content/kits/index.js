@@ -430,12 +430,14 @@ export const DIY_BORROW_CHARS = Object.freeze([
 ]);
 
 /**
- * Operators of another official version that have no kit yet — they play the generic kit until their ver-* file lands.
- * Empty: the 19 第一期 operators became VERSION_KIT_FILES in §35.22.9, 规程·序列Ⅰ's 37 in round 67 (four batches).
- * test/versions-keying.test.js accepts a chess without a kit only when its charId is listed here, and fails once a listed
- * operator gets a kit (it then leaves the list).
+ * Operators in official data with no kit yet. A shop piece resolves to the generic kit and the 自选 gate omits
+ * an owned pick until it has a kit. test/versions-keying.test.js fails once a listed operator gets one.
  */
-export const PENDING_KIT_CHARS = Object.freeze([]);
+export const PENDING_KIT_CHARS = Object.freeze([
+  'char_4169_caledo', // 镜匠, V3_1_1 shop
+  'char_4078_bdhkgt', // 截云, V3_1_1 shop
+  'char_4152_morphs', // 莫菲丝, V3_1_1 owned 自选
+]);
 
 /**
  * 自选 picks of another official version that still have no charId kit. Empty: 第一期 and V2_1's 25, and 规程·序列Ⅰ's

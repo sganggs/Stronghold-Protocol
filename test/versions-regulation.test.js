@@ -7,12 +7,15 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { versionById } from '../shared/versions.js';
 import { normalizeMirror, sourceOfProfile, SOURCES } from '../tools/versions/sources.mjs';
 import { cannonDistance, composeRegulationStage, placeRegulationTemplate, regulationArena, TEMPLATE_OFFSETS } from '../tools/versions/layouts.mjs';
 import { loadProfile, pinnedShaOf } from '../tools/versions/profiles.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const readJson = (...p) => JSON.parse(readFileSync(join(ROOT, ...p), 'utf8'));
+const launchDir = 'data/versions/act3autochess-v3_1';
+const adjustedDir = 'data/versions/act3autochess-v3_1_1';
 
 test('official per-form equipment slot counts survive the regulation build', {
   skip: !existsSync(join(ROOT, '.cache/gamedata@6f63c14e27b847ef74b53b00fe51fc322b3cd7ff/excel/activity_table.json')) && 'pinned official activity table is not installed',
@@ -64,6 +67,62 @@ test('the 规程 profile reads Kengxxiao (6f63c14e, CN data 79.2.0) with the reg
   assert.equal(aa.mirror, true);
   assert.equal(aa.cacheTag('abc'), 'aa-abc');
   assert.match(aa.url('abc'), /ArknightsAssets\/ArknightsGamedata\/abc\/cn\/gamedata\/$/);
+});
+
+test('the December 2 build selects V3_1_1 from CN 2.8.01 and stays outside the playable versions', async () => {
+  const id = 'act3autochess@V3_1_1';
+  const { profile } = await loadProfile(id);
+  assert.deepEqual(profile.section, ['AUTOCHESS', 'act3autochess', 'V3_1_1']);
+  assert.equal(pinnedShaOf(profile, 'excel/activity_table.json'), '9a71210244df6a1db918b9637a43418c4727a5fd');
+  assert.equal(readJson(adjustedDir, 'config.json').version.id, id);
+  assert.equal(versionById(id), null);
+});
+
+test('the December 2 shop rotates three operators in, two out and reassigns 15 normal chess IDs', () => {
+  const before = readJson(launchDir, 'chess.json');
+  const after = readJson(adjustedDir, 'chess.json');
+  const visibleIds = (chess) => Object.values(chess).filter(c => c.visible && !c.isGolden).map(c => c.charId).sort();
+  const oldRoster = visibleIds(before);
+  const newRoster = visibleIds(after);
+  assert.equal(oldRoster.length, 141);
+  assert.equal(newRoster.length, 142);
+  assert.deepEqual(newRoster.filter(id => !oldRoster.includes(id)), ['char_308_swire', 'char_4078_bdhkgt', 'char_4169_caledo']);
+  assert.deepEqual(oldRoster.filter(id => !newRoster.includes(id)), ['char_4221_ju', 'char_455_nothin']);
+
+  const reassigned = Object.entries(before).filter(([id, c]) => !c.isGolden && c.charId !== after[id]?.charId);
+  assert.deepEqual(Object.fromEntries(reassigned.map(([id]) => [id, after[id]?.charId])), {
+    chess_char_2_18_a: 'char_274_astesi', chess_char_2_19_a: 'char_4163_rosesa', chess_char_2_20_a: 'char_195_glassb',
+    chess_char_2_21_a: 'char_333_sidero', chess_char_2_22_a: 'char_135_halo', chess_char_2_23_a: 'char_218_cuttle',
+    chess_char_2_24_a: 'char_4078_bdhkgt', chess_char_3_20_a: 'char_1036_fang2', chess_char_3_21_a: 'char_4162_cathy',
+    chess_char_3_22_a: 'char_616_pithst', chess_char_3_23_a: 'char_4016_kazema', chess_char_3_24_a: 'char_4054_malist',
+    chess_char_3_25_a: 'char_4245_alga', chess_char_3_26_a: 'char_488_buildr', chess_char_3_27_a: 'char_308_swire',
+  });
+  for (const [id, charId, tier, skillId] of [
+    ['chess_char_1_20_a', 'char_4169_caledo', 1, 'skchr_caledo_2'],
+    ['chess_char_2_24_a', 'char_4078_bdhkgt', 2, 'skchr_bdhkgt_1'],
+    ['chess_char_3_27_a', 'char_308_swire', 3, 'skchr_swire_1'],
+  ]) {
+    const normal = after[id];
+    for (const c of [normal, after[normal.goldenId]]) {
+      assert.deepEqual([c.charId, c.tier, c.skill.skillId, c.visible], [charId, tier, skillId, true], c.chessId);
+    }
+  }
+});
+
+test('the December 2 data gives 复奏 18 HP, 定期存折 one starting coin and 承曦格雷伊 three reward choices', () => {
+  for (const [dir, hp, coins] of [[launchDir, 24, 0], [adjustedDir, 18, 1]]) {
+    assert.equal(readJson(dir, 'bands.json').band_bonus.totalHp, hp);
+    assert.deepEqual(readJson(dir, 'items.json').chess_item_3_15_e_a.params, { value: coins, n: 1, delta: 1 });
+  }
+  const garrisons = readJson(adjustedDir, 'garrisons.json');
+  const pool = readJson(adjustedDir, 'choices.json').pools.pool_equip_greyy;
+  const items = readJson(adjustedDir, 'items.json');
+  assert.deepEqual(pool.items.map(id => items[id].effectId).sort(), ['eff_acarm063', 'eff_acarm124', 'eff_acarm132']);
+  assert.equal(pool.assumed, true);
+  for (const [id, count] of [['garrison_119_a', 1], ['garrison_119_b', 2]]) {
+    assert.equal(garrisons[id].bbStr.pool, 'pool_equip_greyy');
+    assert.equal(garrisons[id].bb.count, count);
+  }
 });
 
 /** A level of the given rows (top first, one char per cell) with one tile per char. */

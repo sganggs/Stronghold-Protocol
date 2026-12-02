@@ -8,7 +8,7 @@
 //
 // Usage:  node tools/build-data.mjs [--version <id>] [--gamedata-commit <sha>] [--refresh | --offline] [--out <dir>]
 //                                   [--cache <dir>] [--report <file>] [--quiet] [--no-research] [--force]
-//   --version      the official version to build (shared/versions.js; default act2autochess, today's data/*.json).
+//   --version      the data version to build (tools/versions/profiles.mjs; default act2autochess, today's data/*.json).
 //                  Another version reads its profile tools/versions/<slug>.mjs: the official commits it is pinned to,
 //                  its field adapters and expected counts; it writes data/versions/<slug>/ (docs/DATA.md "Official
 //                  versions (M0)")
@@ -63,9 +63,9 @@ import { bandBondIds } from '../shared/bandBonds.js';
 import { statusKey, composeUnitRecord } from '../shared/standIn.js';
 import { FULL_RANK, atRank, stripPotential } from '../shared/potential.js';
 import { createOfficialUnitBuilders } from '../server/plugins/officialUnitBuilder.js';
-import { DEFAULT_VERSION, VERSIONS } from '../shared/versions.js';
+import { DEFAULT_VERSION, versionById } from '../shared/versions.js';
 import { itemTextForbidsDiy } from '../shared/itemRules.js';
-import { commitNote, commitShaError, gamedataReport, gamedataSummary, loadProfile, originOf, tableSpecError, TABLE_NAMES } from './versions/profiles.mjs';
+import { BUILD_VERSIONS, commitNote, commitShaError, gamedataReport, gamedataSummary, loadProfile, originOf, tableSpecError, TABLE_NAMES } from './versions/profiles.mjs';
 import { applyAdapters } from './versions/adapters.mjs';
 import { normalizeMirror, sourceOfProfile, SOURCES } from './versions/sources.mjs';
 import { cannonDistance, composeRegulationStage, placeRegulationTemplate, regulationArena } from './versions/layouts.mjs';
@@ -105,8 +105,8 @@ function parseArgs(argv) {
     }
     if (name === '--version') {
       const v = inline ?? argv[++i];
-      if (!v || v.startsWith('--')) throw new Error(`--version needs a version id (${VERSIONS.map((x) => x.id).join(', ')})\n${USAGE}`);
-      if (!VERSIONS.some((x) => x.id === v)) throw new Error(`unknown version ${v} (valid: ${VERSIONS.map((x) => x.id).join(', ')})\n${USAGE}`);
+      if (!v || v.startsWith('--')) throw new Error(`--version needs a version id (${BUILD_VERSIONS.map((x) => x.id).join(', ')})\n${USAGE}`);
+      if (!BUILD_VERSIONS.some((x) => x.id === v)) throw new Error(`unknown version ${v} (valid: ${BUILD_VERSIONS.map((x) => x.id).join(', ')})\n${USAGE}`);
       opts.version = v;
       continue;
     }
@@ -3938,7 +3938,7 @@ async function main() {
     }
     // the cross-period 名片干员 roster (DESIGN §37.325, tools/build-card-roster.mjs) reads every version's chess and
     // backups: rebuilt whenever a version's default output directory changed (an --out elsewhere leaves data/ alone)
-    if (resolve(OPTS.out) === resolve(join(ROOT, 'data', VERSION.dir))) {
+    if (versionById(VERSION.id) && resolve(OPTS.out) === resolve(join(ROOT, 'data', VERSION.dir))) {
       try {
         const r = await writeCardRoster({ dataDir: join(ROOT, 'data') });
         log(`wrote data/card-roster.json (${r.operators} operators)`);

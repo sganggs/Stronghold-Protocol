@@ -14,7 +14,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 import { DEFAULT_VERSION, LOBBY_DEFAULT_VERSION, VERSIONS, versionById, versionSlug, versionOfData } from '../shared/versions.js';
-import { loadProfile, pinGroupOf, pinnedShaOf } from '../tools/versions/profiles.mjs';
+import { BUILD_VERSIONS, loadProfile, pinGroupOf, pinnedShaOf } from '../tools/versions/profiles.mjs';
 import { bondActiveType, selfBackupPreset, launchModes, launchMilestones, applyAdapters } from '../tools/versions/adapters.mjs';
 import { validateReferences } from '../shared/plugins/validate.js';
 import { DATA_DIR, VERSION_DATA_FILES, getData, getVersionData, loadData, resetVersionData, versionDataDir } from '../server/data.js';
@@ -28,7 +28,7 @@ const EN =JSON.parse(readFileSync(join(ROOT, 'public', 'i18n', 'en.json'), 'utf8
 const BUILT = ['backups', 'bands', 'bonds', 'bosses', 'chess', 'choices', 'config', 'effects', 'enemies', 'factions', 'garrisons',
   'items', 'stages', 'tokens', 'waves'];
 const OTHERS = VERSIONS.filter((v) => v.id !== DEFAULT_VERSION);
-const REBUILD_ALL = `rebuild every version: ${VERSIONS.map((v) => `node tools/build-data.mjs --version ${v.id}`).join('; ')} `
+const REBUILD_ALL = `rebuild every version: ${BUILD_VERSIONS.map((v) => `node tools/build-data.mjs --version ${v.id}`).join('; ')} `
   + '(a version also reads data/assets.json, data/tuning.json and docs/research/*.json, so a default-side change to those can make it stale)';
 /**
  * The expected counts of each non-default build, written out (DESIGN §35.22.3), independent of the
@@ -43,6 +43,7 @@ const PINNED = Object.freeze({
   act1autochess: { bonds: 18, bands: 30, visibleNonDiy: 95, chess: 200, items: 89, effects: 281, hiddenCore: [300, 1000], milestones: 60 },
   'act1autochess@V1_1': { bonds: 18, bands: 20, visibleNonDiy: 95, chess: 200, items: 89, effects: 281, hiddenCore: [300, 1000], milestones: 35 },
   'act3autochess@V3_1': { bonds: 26, bands: 61, visibleNonDiy: 141, chess: 310, items: 116, effects: 465, hiddenCore: [350, 1200], milestones: 0 },
+  'act3autochess@V3_1_1': { bonds: 26, bands: 61, visibleNonDiy: 142, chess: 312, items: 116, effects: 467, hiddenCore: [350, 1200], milestones: 0 },
 });
 
 const readJson = (dir, name) => JSON.parse(readFileSync(join(dir, `${name}.json`), 'utf8'));
@@ -139,7 +140,7 @@ test('profiles: the default is today\'s build; pins pick a commit per file group
 // the committed version directories
 // ---------------------------------------------------------------------------------------------------
 
-for (const v of OTHERS) {
+for (const v of BUILD_VERSIONS.filter((entry) => entry.id !== DEFAULT_VERSION)) {
   test(`data/${v.dir}: mode and shop fields come from this version's pinned activity table`, async (t) => {
     const { profile } = await loadProfile(v.id);
     const sha = pinnedShaOf(profile, 'excel/activity_table.json');
@@ -177,7 +178,7 @@ for (const v of OTHERS) {
     }
   });
 
-  test(`data/${v.dir}: the 16 files, under 6 MB, config.version, the profile's counts, no effectRef, the trigger deviations of its profile, references resolve`, async () => {
+  test(`data/${v.dir}: the 16 files fit the profile's size limit, counts, trigger deviations and reference checks`, async () => {
     const { profile } = await loadProfile(v.id);
     const dir = join(ROOT, 'data', v.dir);
     const names = readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).sort();

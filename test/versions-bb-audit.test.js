@@ -175,7 +175,10 @@ const MISSING_KEYS = Object.freeze({
 });
 // 规程·序列Ⅰ: a new season, not a sub-version — its inventory of mechanics no code handles yet is a fixture (round 67);
 // an entry leaves it when its handler lands
-const REGULATION = Object.freeze({ 'data/versions/act3autochess-v3_1': JSON.parse(readFileSync(new URL('./fixtures/versions-bb-audit-act3.json', import.meta.url), 'utf8')) });
+const REGULATION = Object.freeze({
+  'data/versions/act3autochess-v3_1': JSON.parse(readFileSync(new URL('./fixtures/versions-bb-audit-act3.json', import.meta.url), 'utf8')),
+  'data/versions/act3autochess-v3_1_1': JSON.parse(readFileSync(new URL('./fixtures/versions-bb-audit-act3-v3_1_1.json', import.meta.url), 'utf8')),
+});
 
 for (const dir of VERSION_DIRS) {
   test(`${path.relative(ROOT, dir) || dir}: historical field gaps stay visible, without the modern raid idle trigger`, () => {

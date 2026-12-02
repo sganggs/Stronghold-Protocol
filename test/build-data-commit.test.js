@@ -218,6 +218,24 @@ test('--version act3autochess@V3_1 --gamedata-commit --offline lists the 规程 
   ]);
 });
 
+test('the December adjustment fetches levels from V3_1_1 when the pinned table contains both sections', (t) => {
+  const { dir, cache, out, report } = scratch(t);
+  const activity = structuredClone(REGULATION_ACTIVITY);
+  const sections = activity.activity.AUTOCHESS.act3autochess;
+  sections.V3_1_1 = structuredClone(sections.V3_1);
+  sections.V3_1_1.battleDataDict.mode_x[1][0].levelId = 'Activities/ACT3AUTOCHESS/level_act3autochess_t02';
+  const fetch = fakeFetch(dir, activity);
+  // The empty level files stop the build after the requests identify the selected section.
+  const runResult = run(['--version', 'act3autochess@V3_1_1', '--cache', cache, '--out', out, '--report', report], { preload: fetch.preload });
+  assert.equal(runResult.status, 1, runResult.stderr);
+  const urls = fetch.requests();
+  const pinned = BASE + '9a71210244df6a1db918b9637a43418c4727a5fd/zh_CN/gamedata/';
+  const levels = pinned + 'levels/activities/act3autochess/';
+  assert.ok(urls.includes(levels + 'level_act3autochess_t02.json'));
+  assert.ok(!urls.includes(levels + 'level_act3autochess_t01.json'));
+  assert.ok(urls.every(u => u.startsWith(pinned)));
+});
+
 test('--gamedata-commit --offline with a templated 规程 row and character_table missing lists the files instead of failing on the merge', (t) => {
   // the missing character_table stands in as a frozen {}: the templated-operator merge writes into it, so it has to wait
   // for the missing-file check, or the run would end in a TypeError with a partial list

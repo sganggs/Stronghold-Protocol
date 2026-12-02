@@ -149,10 +149,10 @@ test('cardEntries keeps the old whitelist (visible non-自选 chess ∪ the 自�
   assert.equal(g.get('char_1_a').golden, true);
 });
 
-test('tools/build-data.mjs rebuilds the roster after it wrote a version\'s default output directory', () => {
+test('tools/build-data.mjs rebuilds the card roster after writing a playable version to its default directory', () => {
   const src = readFileSync(join(ROOT, 'tools', 'build-data.mjs'), 'utf8');
   assert.match(src, /import \{ writeCardRoster \} from '\.\/build-card-roster\.mjs';/);
-  assert.match(src, /if \(resolve\(OPTS\.out\) === resolve\(join\(ROOT, 'data', VERSION\.dir\)\)\) \{\s*try \{\s*const r = await writeCardRoster\(\{ dataDir: join\(ROOT, 'data'\) \}\);/);
+  assert.match(src, /if \(versionById\(VERSION\.id\) && resolve\(OPTS\.out\) === resolve\(join\(ROOT, 'data', VERSION\.dir\)\)\) \{\s*try \{\s*const r = await writeCardRoster\(\{ dataDir: join\(ROOT, 'data'\) \}\);/);
   const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
   assert.equal(pkg.scripts['build:roster'], 'node tools/build-card-roster.mjs');
 });

@@ -7,8 +7,8 @@
 //   * resolve every chess to a kit written for its own charId, or list its charId in PENDING_KIT_CHARS (generic kit;
 //     empty after the 第一期 charId kits, §35.22.9);
 //   * resolve every 自选 pick (owned pool and prototypes, each slot) and every 补位 stand-in to the kit of its charId, or
-//     be a 预备干员 (GENERIC_KIT_CHARS, generic by design) or a version's 自选 pick listed in PENDING_DIY_KIT_CHARS
-//     (empty after the borrowed tier kits), which the kitted gate (KITTED_CHARS) then drops;
+//     be a 预备干员 (GENERIC_KIT_CHARS, generic by design) or a pending 自选 pick (no kit, or only a tier kit),
+//     which the kitted gate (KITTED_CHARS) then drops;
 //   * dispatch every item to the handler of its own effectId, and bind each meta override only to item keys whose
 //     record carries its effectId and the buff it reads;
 //   * match its pinned resolution counts (EXPECT; a directory without an entry fails until it gets one);
@@ -89,7 +89,7 @@ const versioned = (data) => ({ ...data, config: { ...data.config, version: SHANG
 /**
  * The pinned resolution of each directory: kits over the normal official chess records (own = its id's kit, tier = an
  * operator's tier kit under another id, op = a 自选 op-* kit, pending = distinct charIds without a kit), the 自选 picks
- * (distinct charIds over every slot's pool: kitted, generic = 预备干员, pending = PENDING_DIY_KIT_CHARS) and the 补位
+ * (distinct charIds over every slot's pool: kitted, generic = 预备干员, pending = missing a 自选 kit) and the 补位
  * stand-in records (kitted, generic = 预备干员), items with a
  * BY_EFFECT handler (records, golden included) and the distinct handlers, 蒸汽之心's hammer keys, the item records with
  * a battle part, and the item keys each meta override binds (items/meta.js OVERRIDES).
@@ -107,6 +107,14 @@ const SHANG = Object.freeze({
   meta: { dispatchTicket: [], pager: [], pointer: ['chess_item_6_03_m'], customerBounty: ['chess_item_6_01_m'], scroll: ['chess_item_6_02_m'],
     customerDestroy: ['chess_item_6_01_m'], cauldron: ['chess_item_6_02_e'] },
   cells: ['chess_item_6_08_e_a'],
+});
+// Both 规程 tables have the same equipment and stand-in coverage. The shop and 自选 splits follow each roster.
+const REGULATION = Object.freeze({
+  standIns: { kitted: 112, generic: 22 },
+  // The 24 item records use 13 盟约 handlers. 终极维式重锤 contributes five hammers.
+  items: 24, handlers: 13, battleEffect: 88,
+  hammers: ['chess_item_4_05_e', 'chess_item_3_08_e', 'chess_item_3_09_e', 'chess_item_2_03_e', 'chess_item_5_07_e'],
+  meta: { dispatchTicket: [], pager: [], pointer: [], customerBounty: [], scroll: [], customerDestroy: [], cauldron: [] }, cells: [],
 });
 const EXPECT = Object.freeze({
   data: {
@@ -126,14 +134,12 @@ const EXPECT = Object.freeze({
     hammers: ['chess_item_4_09_e', 'chess_item_3_09_e', 'chess_item_3_10_e', 'chess_item_2_03_e'], meta: DEFAULT_META,
     cells: ['chess_item_5_08_e_a'],
   },
-  // 规程·序列Ⅰ: every operator has its kit (PENDING_KIT_CHARS is empty); the 10 owned 自选 picks borrow their tier kits
+  // At launch 10 owned 自选 picks borrow their tier kits.
   'data/versions/act3autochess-v3_1': {
-    kits: { own: 3, tier: 66, op: 74, pending: 0 }, diy: { kitted: 68, generic: 3, pending: 0 }, standIns: { kitted: 112, generic: 22 },
-    // its items reuse few 盟约 effects (24 records, 13 handlers): no meta override binds, no 突变细胞.
-    // 终极维式重锤's hammer_1..5 are the five special hammers; battle parts also cover the regulation buff hooks.
-    items: 24, handlers: 13, battleEffect: 88,
-    hammers: ['chess_item_4_05_e', 'chess_item_3_08_e', 'chess_item_3_09_e', 'chess_item_2_03_e', 'chess_item_5_07_e'],
-    meta: { dispatchTicket: [], pager: [], pointer: [], customerBounty: [], scroll: [], customerDestroy: [], cauldron: [] }, cells: [],
+    ...REGULATION, kits: { own: 3, tier: 66, op: 74, pending: 0 }, diy: { kitted: 68, generic: 3, pending: 0 },
+  },
+  'data/versions/act3autochess-v3_1_1': {
+    ...REGULATION, kits: { own: 3, tier: 67, op: 72, pending: 2 }, diy: { kitted: 68, generic: 3, pending: 1 },
   },
 });
 
@@ -280,7 +286,8 @@ for (const dir of DIRS) {
           assert.ok(kept, `${slotId} ${charId}: a 预备干员 is kept by the gate`);
           diy.generic.add(charId);
         } else {
-          assert.ok(!isDefault(dir) && PENDING_DIY_KIT_CHARS.includes(charId), `${slotId} ${charId} has no 自选 kit and is not in PENDING_DIY_KIT_CHARS`);
+          assert.ok(!isDefault(dir) && (PENDING_KIT_CHARS.includes(charId) || PENDING_DIY_KIT_CHARS.includes(charId)),
+            `${slotId} ${charId}: missing 自选 kit must be listed as pending`);
           assert.ok(!kept && !diyPool(tier, { data, kitted: KITTED_CHARS }).includes(charId), `${slotId} ${charId}: the gate drops a pending pick`);
           diy.pending.add(charId);
         }
@@ -306,6 +313,11 @@ for (const dir of DIRS) {
 // for 缪尔赛思. Per directory, the shop chess and 自选 operators
 // each list sees, as literals: a roster that brings in a new member fails until the list follows (DESIGN §35.22.4). The
 // additions of M0 (安哲拉, 星源) apply on a version's build only.
+// 安哲拉 is a shop chess in both 规程 rosters and rhineOf includes 淬羽赫默.
+const REGULATION_GROUPS = {
+  abyssal: ['char_1023_ghost2', 'char_143_ghost', 'char_218_cuttle', 'char_263_skadi', 'char_4145_ulpia', 'char_474_glady'],
+  rhineMissed: [],
+};
 const GROUPS = Object.freeze({
   'data': { abyssal: ['char_1023_ghost2', 'char_143_ghost', 'char_263_skadi', 'char_4145_ulpia', 'char_474_glady'], rhineMissed: [] },
   'data/versions/act1autochess': {
@@ -318,11 +330,8 @@ const GROUPS = Object.freeze({
     rhineMissed: ['char_1031_slent2', 'char_134_ifrit'],
   },
   'data/versions/act2autochess-v2_1': { abyssal: ['char_1023_ghost2', 'char_143_ghost', 'char_263_skadi', 'char_4145_ulpia', 'char_474_glady'], rhineMissed: [] },
-  // 规程·序列Ⅰ: 安哲拉 is a shop chess again; 淬羽赫默 is on 缪尔赛思's regulation list (rhineOf)
-  'data/versions/act3autochess-v3_1': {
-    abyssal: ['char_1023_ghost2', 'char_143_ghost', 'char_218_cuttle', 'char_263_skadi', 'char_4145_ulpia', 'char_474_glady'],
-    rhineMissed: [],
-  },
+  'data/versions/act3autochess-v3_1': REGULATION_GROUPS,
+  'data/versions/act3autochess-v3_1_1': REGULATION_GROUPS,
 });
 
 test('深海猎人 lists: on a version\'s build both lists hold the same six operators (every character_table groupId "abyssal" member); without config.version the lists of before M0', () => {
