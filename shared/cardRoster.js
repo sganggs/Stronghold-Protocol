@@ -34,7 +34,7 @@ export const CARD_ROSTER_FORMAT = 1;
  * The official periods in time order, oldest first (shared/versions.js VERSIONS lists them by another order: the
  * default first). A row's `periods` follow it; the picker groups the other periods newest first.
  */
-export const CARD_PERIOD_ORDER = Object.freeze(['act1autochess@V1_1', 'act1autochess', 'act2autochess@V2_1', 'act2autochess', 'act3autochess@V3_1']);
+export const CARD_PERIOD_ORDER = Object.freeze(['act1autochess@V1_1', 'act1autochess', 'act2autochess@V2_1', 'act2autochess', 'act3autochess@V3_1', 'act3autochess@V3_1_1']);
 
 /**
  * Is a chess record a card candidate: a visible operator record of the shop pool (no 自选 slot, no hidden preset)?
