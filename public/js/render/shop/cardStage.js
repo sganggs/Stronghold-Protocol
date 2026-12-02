@@ -1227,7 +1227,10 @@ export function create(canvas, card, view, options = {}) {
           (sr.x + softShift.x) * unitPx + padPx.left,
           (sr.y + softShift.y) * unitPx + padPx.top,
           sr.w * unitPx, sr.h * unitPx);
-        gl.uniform1f(U.uSoftMix, soft ? 1 : 0);
+        // A mask picture that cannot load (404, a decode error, a revoked blob of an imported theme) leaves the
+        // transparent 1x1 placeholder, and masking with it would hide the portrait for good (a 可露希尔 theme report,
+        // 2026-12-02): draw it unmasked instead. One still loading keeps the mask, so it never flashes square edges.
+        gl.uniform1f(U.uSoftMix, soft && !soft.failed ? 1 : 0);
       }
       gl.uniform4f(U.uTint, tint[0], tint[1], tint[2], tint[3]);
       if (sliced) {

@@ -7,7 +7,8 @@
 //    leave a live context behind (the host builds a fresh canvas per mount);
 // 4. the sampler state of a texture record reaches the GL and the texture cache key, and a record without
 //    TextureSettings keeps the bare URL as its key;
-// 5. an image with `fitCanvas` (the shop card's trimmed item icon) draws at its own aspect in that canvas, centred.
+// 5. an image with `fitCanvas` (the shop card's trimmed item icon) draws at its own aspect in that canvas, centred;
+// 6. a soft mask whose picture failed to load does not mask (the portrait would vanish); one still loading does.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -365,6 +366,52 @@ test('an image with fitCanvas draws at its own aspect, centred in the node', () 
     near(fx + fw / 2, x + w / 2, 'centred across');
     near(fy + fh / 2, y + h / 2, 'centred down');
     assert.equal(pad.length, 1, 'an image without fitCanvas keeps the node rect (UV 0..1)');
+    stage.destroy();
+  } finally {
+    if (had) globalThis.Image = previous;
+    else delete globalThis.Image;
+  }
+});
+
+// A portrait masked by the official SoftMask picture: the picture failing to load (a revoked blob of an imported theme,
+// a 404) used to keep the mask on with the transparent placeholder, so the portrait drew fully transparent for the rest
+// of the match (a 可露希尔 theme report, 2026-12-02).
+test('a soft mask whose picture failed draws the portrait unmasked; one still loading keeps the mask', () => {
+  const portrait = {
+    active: true,
+    node: { name: 'char_portrait', image: { file: 'portrait.png', color: '#FFFFFF' } },
+    abs: { x: 0, y: 0, w: 157, h: 207 },
+    pose: {},
+    softMask: { file: 'sprites/mask_char_portrait.png', rect: { x: 0, y: 0, w: 157, h: 207 }, weights: { r: 1, g: 0, b: 0, a: 0 } },
+  };
+  const images = [];
+  const had = Object.prototype.hasOwnProperty.call(globalThis, 'Image');
+  const previous = globalThis.Image;
+  globalThis.Image = class LoadableImage {
+    constructor() { images.push(this); }
+
+    set src(value) { this.currentSrc = String(value); }
+
+    get src() { return this.currentSrc; }
+  };
+  try {
+    const { stage, calls } = makeStage({ records: [portrait] });
+    const softMixAtDraw = () => {
+      let mix = null;
+      for (const entry of calls.seq) {
+        if (entry[0] === 'u1f' && entry[1] === 'uSoftMix') mix = entry[2];
+        if (entry[0] === 'draw') return mix;
+      }
+      return mix;
+    };
+    stage.draw(0);
+    assert.equal(softMixAtDraw(), 1, 'while the mask loads the portrait stays masked');
+    const mask = images.find((image) => /mask_char_portrait/.test(image.currentSrc));
+    assert.ok(mask, 'the mask picture was requested');
+    mask.onerror();
+    calls.seq.length = 0;
+    stage.draw(0);
+    assert.equal(softMixAtDraw(), 0, 'a failed mask picture no longer hides the portrait');
     stage.destroy();
   } finally {
     if (had) globalThis.Image = previous;
