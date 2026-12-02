@@ -2532,6 +2532,76 @@ describe('规程·序列Ⅰ bonds', { concurrency: 1 }, () => {
     assert.equal(dev.findBuff(`bond:doc:regen:${m.id}`), null, 'a device is not a 我方单位');
   });
 
+  test('聚合: 暴躁铁皮 regenerates; a direct heal still does not land', (t) => {
+    const h = realBattle(t, [
+      { chessId: chessIdOf('char_179_cgbird'), row: 10, col: 4, skillIndex: 0 },
+      { chessId: chessIdOf('char_618_acrbot'), row: 10, col: 5, skillIndex: 0 },
+    ], { docShip: bond(1, 0, 1) });
+    const bird = h.unit(chessIdOf('char_179_cgbird'));
+    const bot = h.unit(chessIdOf('char_618_acrbot'));
+    assert.ok(bot && bot.deployed, '暴躁铁皮 stands in front of 夜莺');
+    assert.equal(bot.def.charId, 'char_618_acrbot');
+    assert.equal(bot.profile.noHeal, true, '不屈者 cannot be healed by allies');
+    assert.equal(!!bot.def.bonds?.includes('docShip'), false, 'she is not herself a 聚合 member');
+    assert.equal(bird.rangeKeySet.has(bot.tileR * COLS + bot.tileC), true, 'y-2 covers the next tile');
+    bot.hp = bot.s.maxHp * 0.5;
+    bot.elem.burn = 100;
+    assert.equal(h.b.heal(bird, bot, 500), 0, 'profile.noHeal still refuses a direct heal');
+    const start = bot.hp;
+    h.run(1.2);
+    assert.ok(bot.findBuff(`bond:doc:regen:${bird.id}`), 'the member aura is an hpRegen buff');
+    close(bot.s.hpRegen, bird.s.atk * 0.16, 'layers 0: 16% of the member ATK');
+    assert.ok(bot.hp > start + 30, `不屈者 HP rose by regeneration (${start} → ${bot.hp})`);
+    assert.ok(bot.elem.burn < 90 && bot.elem.burn > 50, `element recovery uses the same target (${bot.elem.burn})`);
+  });
+
+  test('聚合: a spawned summon and 夜莺幻影 regenerate under 禁疗', (t) => {
+    const h = realBattle(t, [
+      { uid: 1, chessId: chessIdOf('char_179_cgbird'), row: 10, col: 4, skillIndex: 0 },
+      { uid: 3, kind: 'token', tokenId: 'token_10003_cgbird_bird', row: 10, col: 6, ownerUid: 1 },
+    ], { docShip: bond(1, 0, 1) });
+    const bird = h.unit(1);
+    const cage = h.unit(3);
+    assert.equal(cage.kind, 'token');
+    assert.equal(cage.defId, 'token_10003_cgbird_bird');
+    assert.equal(!!cage.s.flags.noHeal, true, '幻影 abnormal healFree blocks ally heals');
+    assert.equal(bird.rangeKeySet.has(cage.tileR * COLS + cage.tileC), true, 'the cage tile is inside y-2');
+    const spawned = h.b.spawnToken(bird, 'token_10003_cgbird_bird', 11, 4, { force: true });
+    assert.ok(spawned && spawned.kind === 'token' && spawned.deployed, 'a summon placed during the battle');
+    assert.equal(bird.rangeKeySet.has(spawned.tileR * COLS + spawned.tileC), true);
+    cage.hp = 1500;
+    spawned.hp = 1500;
+    cage.elem.burn = 100;
+    assert.equal(h.b.heal(bird, cage, 500), 0, '幻影 refuses an ally heal');
+    assert.equal(h.b.heal(bird, spawned, 500), 0, 'the spawned 幻影 refuses an ally heal');
+    h.run(1.2);
+    // Talent drains 3% max HP (90) once per second. One 夜莺 at 0 layers restores 44.8/s, so the bar still
+    // falls, but by less than the drain alone (1500 - 90 = 1410 when the aura is missing).
+    for (const u of [cage, spawned]) {
+      assert.ok(u.findBuff(`bond:doc:regen:${bird.id}`), `${u.defId}#${u.id} holds the aura`);
+      close(u.s.hpRegen, bird.s.atk * 0.16, 'layers 0: 16% of the member ATK');
+      assert.ok(u.hp > 1440, `regen offsets the phantom drain (${u.hp})`);
+    }
+    assert.ok(cage.elem.burn < 90 && cage.elem.burn > 50, `幻影 element recovery (${cage.elem.burn})`);
+  });
+
+  test('聚合 庇护 stays on operators; a summon in range does not take it', (t) => {
+    const id = chessIdOf('char_179_cgbird');
+    const h = realBattle(t, [
+      { uid: 1, chessId: id, row: 10, col: 4, skillIndex: 0 },
+      { uid: 2, chessId: chessIdOf('char_618_acrbot'), row: 10, col: 5, skillIndex: 0 },
+      { uid: 4, chessId: id, row: 10, col: 3, skillIndex: 0 },
+      { uid: 5, chessId: id, row: 11, col: 4, skillIndex: 0 },
+      { uid: 3, kind: 'token', tokenId: 'token_10003_cgbird_bird', row: 10, col: 6, ownerUid: 1 },
+    ], { docShip: bond(3, 0, 2) });
+    h.run(1.1);
+    const bot = h.unit(2);
+    const cage = h.unit(3);
+    assert.ok(bot.findBuff('bond:doc:res'), '不屈者 is still an operator, so 庇护 applies');
+    assert.equal(cage.findBuff('bond:doc:res'), null, '幻影 is not 「所有干员」');
+    assert.ok(cage.buffs.some((b) => b.key.startsWith('bond:doc:regen:')), 'the summon still regenerates');
+  });
+
   test('奥术 rider arts, RES floor at 3, stealth stripped in range', (t) => {
     const one = fight(t, {
       bonds: { arcaneShip: bond(1, 0, 1) },
