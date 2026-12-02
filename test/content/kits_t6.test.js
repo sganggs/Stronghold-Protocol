@@ -346,6 +346,22 @@ test('浊心斯卡蒂: S3 = true damage in her + 海嗣 ranges, 鼓舞 +65 % of 
   checkInvariants(h.b);
 });
 
+test('浊心斯卡蒂 S3: the drain empties her whatever the offset of the cast from the trait pulse (issue #1030)', () => {
+  // The drain rides a 0.5 s pulse aligned to deployment. Casts that started and ended on a pulse drained 19 times and left
+  // her on 5 %. Shift the cast across one pulse period in 0.05 s steps: every full cast must still drain her to 0.
+  for (let k = 0; k < 20; k++) {
+    const h = battle({
+      units: [{ chessId: 'chess_char_6_04_a', row: 11, col: 4, carryState: { sp: 38 + k * 0.05 } }],
+      enemies: [{ key: 'enemy_dummy', pos: [11, 5] }],
+    });
+    const u = h.unit('chess_char_6_04_a');
+    assert.ok(h.runUntil(() => u.skill.active, 5), `cast ${k}`);
+    assert.ok(h.runUntil(() => !u.alive, u.def.skill.duration + 2), `offset ${k}: the drain knocks her out (hp ${u.hp})`);
+    assert.equal(u.hp, 0, `offset ${k}`);
+    assert.equal(u.removeReason, 'killed', `offset ${k}`);
+  }
+});
+
 test('浊心斯卡蒂 S3: healing that outpaces the 5 % drain keeps her deployed', () => {
   const h = battle({
     units: [{ chessId: 'chess_char_6_04_a', row: 11, col: 4, carryState: { sp: 38 } }],
