@@ -34,7 +34,13 @@ describe('同盟盟约速查 flyout (PR #922)', { skip: !ENABLED && 'set SP_E2E=
       await page.setViewport({ width: 1600, height: 900 });
       await page.goto(`${srv.url}${URL_FLYOUT}`, { waitUntil: 'domcontentloaded' });
       await page.waitForSelector('.team__fly-window');
-      // the mock answers g.peek like the server: the teammates' rows fill in, the elite one framed
+      // the mock answers g.peek like the server: the teammates' rows fill in, the elite one framed.
+      // Thumbs can arrive from g.watch's field before g.peek is recorded: mockRequest waits 40–100 ms, and the peek
+      // effect runs a frame after the avatar click's g.watch. Wait for the request itself; an empty list still fails.
+      await page.waitForFunction(() => {
+        const peeks = globalThis.__MOCK__.S().requests.filter(([t]) => t === 'g.peek');
+        return peeks.length === 1 && peeks[0][1]?.open === true;
+      }, { timeout: 3000 });
       await page.waitForSelector('.team__fly-row:nth-child(2) .team__fly-ops .uthumb');
       const peeks = await page.evaluate(() => globalThis.__MOCK__.S().requests.filter(([t]) => t === 'g.peek'));
       assert.deepEqual(peeks, [['g.peek', { open: true }]], 'one open, no mount-time { open: false }');

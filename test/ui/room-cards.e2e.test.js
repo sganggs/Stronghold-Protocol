@@ -357,11 +357,13 @@ describe('名片干员 seat cards (real server)', { skip: !ENABLED && 'set SP_E2
       for (const c of [host, guest]) await waitOp(c, '凯尔希', null, 'the host\'s default portrait');
       assert.ok(reqs.host.length && reqs.guest.length, 'the request logs see the pages');
 
-      // the groups: 本房间版本 first with 默认 as its first tile, then the other periods newest first, each operator once
+      // the groups: 本房间版本 first with 默认 as its first tile, then the other periods newest first, each operator once.
+      // Round 96 added 第三期下半 (act3autochess@V3_1_1) as the newest period. Counts are cardGroups() for a 第二期下半 room
+      // (test/ui/seat-art.test.js): 187 / 43 / 2 / 6 / 15. Empty periods (第一期上半, and the room's own version) stay out.
       await openPicker(host);
       await host.page.waitForSelector(`.cardpick__op[data-char="${BEE}"]`, { timeout: 10000 }); // the roster is in
       let pk = await picker(host);
-      assert.deepEqual(pk.groups, ['room', 'act3autochess@V3_1', 'act2autochess@V2_1', 'act1autochess']);
+      assert.deepEqual(pk.groups, ['room', 'act3autochess@V3_1_1', 'act3autochess@V3_1', 'act2autochess@V2_1', 'act1autochess']);
       const layout = await host.page.evaluate(() => {
         const grid = document.querySelector('[data-testid="card-picker"]');
         const tiles = [...grid.querySelectorAll('.cardpick__op[data-char]:not([data-char=""])')];
@@ -378,7 +380,13 @@ describe('名片干员 seat cards (real server)', { skip: !ENABLED && 'set SP_E2
       });
       assert.equal(layout.first, '', '默认 is the first tile');
       assert.ok(layout.unique, 'each operator once');
-      assert.ok(layout.per.room > 100 && Object.keys(layout.per).length === 4 && Object.values(layout.per).every((n) => n > 0), JSON.stringify(layout.per));
+      assert.deepEqual(layout.per, {
+        room: 187,
+        'act3autochess@V3_1_1': 43,
+        'act3autochess@V3_1': 2,
+        'act2autochess@V2_1': 6,
+        act1autochess: 15,
+      }, JSON.stringify(layout.per));
       assert.ok(layout.headingWide, 'each heading spans the grid');
       assert.match(layout.title, /^蜜蜡 · 第二期上半$/, 'a cross-period tile names its period');
       assert.deepEqual(layout.notices, [], 'nothing loading, nothing failed, no lost pick');
@@ -441,12 +449,13 @@ describe('名片干员 seat cards (real server)', { skip: !ENABLED && 'set SP_E2
         await waitOp(c, '凯尔希', '蜜蜡', 'the card after the switch');
         assert.match((await seatNamed(c, '凯尔希')).art, E2_ART, `${c.label}: her elite portrait in the 规程 room`);
       }
-      // in the 规程 room she is still another period's: in 第二期上半's group, the choice
+      // in the 第三期上半 room she is still another period's: in 第二期上半's group, the choice.
+      // The room's own version is not a group of others; 第三期下半 (operators that half alone) and 第二期下半 are.
+      // cardGroups() for this room's roster: room, V3_1_1, act2autochess, V2_1, act1autochess (200 / 4 / 28 / 6 / 15).
       await openPicker(host);
       await host.page.waitForSelector(`.cardpick__op.is-on[data-char="${BEE}"]`, { timeout: 10000 });
       pk = await picker(host);
-      assert.equal(pk.groups[0], 'room');
-      assert.ok(pk.groups.includes('act2autochess@V2_1') && !pk.groups.includes('act3autochess@V3_1'), JSON.stringify(pk.groups));
+      assert.deepEqual(pk.groups, ['room', 'act3autochess@V3_1_1', 'act2autochess', 'act2autochess@V2_1', 'act1autochess']);
       assert.equal(await host.page.$eval(`.cardpick__op[data-char="${BEE}"]`, (el) => el.dataset.group), 'act2autochess@V2_1');
       await host.shot('picker-v3');
       await closePicker(host);
@@ -500,7 +509,7 @@ describe('名片干员 seat cards (real server)', { skip: !ENABLED && 'set SP_E2
       await host.click('[data-testid="card-roster-failed"] button');
       await host.page.waitForSelector(`.cardpick__op.is-on[data-char="${BEE}"]`, { timeout: 10000 });
       pk = await picker(host);
-      assert.ok(pk.groups.length > 1 && pk.groups.includes('act2autochess@V2_1'), JSON.stringify(pk.groups));
+      assert.ok(pk.groups.length > 1 && pk.groups.includes('act3autochess@V3_1_1') && pk.groups.includes('act2autochess@V2_1'), JSON.stringify(pk.groups));
       assert.deepEqual(pk.on, [BEE]);
       assert.equal(await host.page.$('.cardpick__notice'), null, 'no notice left');
       await closePicker(host);
