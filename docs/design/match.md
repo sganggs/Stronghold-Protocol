@@ -9,8 +9,13 @@ even though these tiles are passable. Ordinary passable ground remains eligible;
 round's already-marked cells retain their existing restrictions. See META §1.1a and the PR #940 follow-up recording.
 
 投机骰子 (`skill_change_1`) and 追随者们 (`skill_change_2`) each offer one row of every other strategy chain:
-the ACTIVE or PASSIVE row the player would hold now. A chain still on NONE, the chain already held, a 变约 row
-(`auto_chess_effect_replace`) and 追随者们' own per-round choice are left out. See META §1.1a.
+the ACTIVE or PASSIVE row the player would hold now, except a row that can no longer take effect (an opening-only
+passive with no buffs, a preparation-start grant whose rounds have all passed, a bond grant whose bond is not
+playable). A chain still on NONE is left out, except a leading round gate whose next row is
+`skill_transform_char_up_tier` (昆图斯: the draft offers that active row from round 1). The chain already held is
+left out. A 变约 row (`auto_chess_effect_replace`) is left out unless its only other buffs are `skill_gain_bond_char`
+and that bond is playable (歌蕾蒂娅). 追随者们' own per-round choice is left out. Picking a card starts that effect's
+cost and stock fresh; an in-place upgrade keeps the record. See META §1.1a.
 
 ### 6.1 State machine (Match.js)
 

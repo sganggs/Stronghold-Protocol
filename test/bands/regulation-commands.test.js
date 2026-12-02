@@ -236,7 +236,7 @@ test('the special-recruit lock ends with the prep: an unpicked offer lapses at i
   assert.notEqual(ps.privateView().command.reason, 'specialRecruit', 'the view carries no special-recruit state');
 });
 
-test('ALL_LIMIT persists across rounds and replacement drafts; drafts queue and survive snapshots', t => {
+test('ALL_LIMIT persists across rounds while held; a draft re-pick starts that effect fresh', t => {
   const { ps, use, view } = setup(t, 'band_upgrade');
   const p = grant(ps); assert.ok(use({ uid: p.uid }).ok); assert.equal(ps.gd.isGolden(p.id), true);
   next(ps, 2); assert.equal(view().usesLeft, 0);
@@ -245,7 +245,10 @@ test('ALL_LIMIT persists across rounds and replacement drafts; drafts queue and 
   assert.equal(ps.privateView().commandDraft.cards.length, 3); assert.equal(ps.privateView().canReady, false);
   const draft = ps.commandDrafts[0]; assert.ok(ps.pickCommand('stale', 0).error); assert.ok(ps.pickCommand(draft.id, 0).ok);
   ps.commandDrafts[0].cards[0] = 'aceffect_band_99'; assert.ok(ps.pickCommand(ps.commandDrafts[0].id, 0).ok);
-  assert.equal(view().usesLeft, 0); assert.equal(openSkillChangeDraft(ps, 'bad'), false);
+  assert.equal(view().effectId, 'aceffect_band_99');
+  assert.equal(view().usesLeft, 1);
+  assert.equal(ps.command.records.aceffect_band_99.totalUsed, 0);
+  assert.equal(openSkillChangeDraft(ps, 'bad'), false);
 });
 
 test('cost decay, reset, permanent growth and bond purchase discount follow their blackboards', t => {
@@ -634,7 +637,13 @@ test('skill-change pool offers the unlocked active or passive row and omits lock
   const { ps } = setup(t, 'band_dance', 1);
   const bandOf = id => Object.values(data.bands).find(b => b.skills?.some(s => s.effectId === id))?.bandId;
   const excluded = new Set(['auto_chess_effect_replace', 'gain_band_skill_from_pool_in_prep']);
-  const replaceIds = ['aceffect_band_83', 'aceffect_band_69', 'aceffect_band_66', 'aceffect_band_67', 'aceffect_band_68', 'aceffect_band_62', 'aceffect_band_104', 'aceffect_band_65'];
+  const replaceIds = ['aceffect_band_83', 'aceffect_band_69', 'aceffect_band_66', 'aceffect_band_67', 'aceffect_band_62', 'aceffect_band_104', 'aceffect_band_65'];
+  const bondGrantRow = (s) => {
+    const buffs = s.buffs || [];
+    if (!buffs.some(b => b.key === 'auto_chess_effect_replace')) return false;
+    const rest = buffs.filter(b => b.key !== 'auto_chess_effect_replace');
+    return rest.length > 0 && rest.every(b => b.key === 'skill_gain_bond_char');
+  };
   const capturePool = () => {
     let seen = null;
     const rng = { shuffle(arr) { seen = [...arr]; return [...arr]; } };
@@ -647,7 +656,7 @@ test('skill-change pool offers the unlocked active or passive row and omits lock
     const bands = pool.map(s => bandOf(s.effectId));
     assert.equal(new Set(bands).size, bands.length, `${label}: one row per chain`);
     assert.ok(pool.every(s => s.type === 'ACTIVE' || s.type === 'PASSIVE'), `${label}: only ACTIVE and PASSIVE`);
-    assert.ok(pool.every(s => !(s.buffs || []).some(b => excluded.has(b.key))), `${label}: no 变约 or followers-prep row`);
+    assert.ok(pool.every(s => bondGrantRow(s) || !(s.buffs || []).some(b => excluded.has(b.key))), `${label}: no 变约 or followers-prep row`);
     assert.equal(pool.some(s => s.effectId === 'aceffect_band_72'), false, `${label}: 追随者们 is not a card`);
     for (const id of replaceIds) assert.equal(pool.some(s => s.effectId === id), false, `${label}: ${id} stays out`);
     assert.equal(pool.some(s => bandOf(s.effectId) === ps.bandId), false, `${label}: held chain stays out`);
@@ -664,11 +673,16 @@ test('skill-change pool offers the unlocked active or passive row and omits lock
   assert.ok(pool.some(s => s.effectId === 'aceffect_band_12' && s.type === 'PASSIVE'), '以己之长 is offered');
   assert.deepEqual(row(pool, 'band_takecare'), ['aceffect_band_31']);
   assert.deepEqual(row(pool, 'band_jenga'), []);
-  assert.deepEqual(row(pool, 'band_mess'), []);
+  assert.deepEqual(row(pool, 'band_mess'), ['aceffect_band_112'], '昆图斯 ignores its leading round gate');
   assert.deepEqual(row(pool, 'band_protect'), []);
   assert.deepEqual(row(pool, 'band_rich'), []);
   assert.deepEqual(row(pool, 'band_iberia'), []);
   assert.deepEqual(row(pool, 'band_egir'), []);
+  assert.equal(pool.some(s => s.effectId === 'aceffect_band_7'), false, '歌利亚 opening passive is not a card');
+  assert.equal(pool.some(s => s.effectId === 'aceffect_band_103'), false, '森蚺 round-1 grant has already fired');
+  assert.equal(pool.some(s => s.effectId === 'aceffect_band_14'), false, 'Pith round-1 grant has already fired');
+  assert.deepEqual(row(pool, 'band_fang'), ['aceffect_band_19'], '芬 still has later rounds');
+  assert.deepEqual(row(pool, 'band_amedic'), ['aceffect_band_61'], 'Touch stays');
 
   next(ps, 3);
   assert.deepEqual(row(assertShape('R3'), 'band_jenga'), [], '但书 stays out through round 3');
@@ -692,7 +706,12 @@ test('skill-change pool offers the unlocked active or passive row and omits lock
   assert.deepEqual(row(assertShape('shop 3'), 'band_takecare'), ['aceffect_band_32']);
   assert.deepEqual(row(assertShape('egir shop 3'), 'band_egir'), []);
   ps.shop.level = 4;
-  assert.deepEqual(row(assertShape('egir shop 4'), 'band_egir'), [], '歌蕾蒂娅 unlocks into a 变约 row and stays out');
+  assert.equal(ps.m.bondPlayable('egirShip'), true);
+  assert.deepEqual(row(assertShape('egir shop 4'), 'band_egir'), ['aceffect_band_68'], '歌蕾蒂娅 is the bond grant while 阿戈尔 is playable');
+  ps.m.disabledBonds = ['egirShip'];
+  assert.equal(ps.m.bondPlayable('egirShip'), false);
+  assert.deepEqual(row(assertShape('egir banned'), 'band_egir'), [], '歌蕾蒂娅 stays out when 阿戈尔 is a grey core');
+  ps.m.disabledBonds = [];
   ps.shop.level = 5;
   assert.deepEqual(row(assertShape('shop 5'), 'band_takecare'), ['aceffect_band_33']);
 
@@ -801,4 +820,104 @@ test('坚雷 on the receiver of a handed-out layer trait: the result audit allow
   };
   assert.equal(allowance(0), 40 * 2 + 20, 'two receivers × 40 + the own trait 20');
   assert.equal(allowance(9), 40 * 2 + 20 + 9 + 9, 'the raised operator: its own trait 29 and the received one 49');
+});
+
+test('a preparation-start grant stays offered until that round\'s prep start, then drops once every round has passed', t => {
+  const { ps } = setup(t, 'band_dance', 1);
+  const capture = () => {
+    let seen = null;
+    const rng = { shuffle(arr) { seen = [...arr]; return [...arr]; } };
+    ps.commandDrafts = [];
+    assert.equal(openSkillChangeDraft(ps, 'skill_change_1', { rng }), true);
+    return seen.map(s => s.effectId);
+  };
+  const has = (ids, id) => ids.includes(id);
+  ps.m.phase = 'ROUND_START';
+  let ids = capture();
+  assert.equal(has(ids, 'aceffect_band_103'), true, '森蚺 is still ahead of round-1 prep start');
+  assert.equal(has(ids, 'aceffect_band_14'), true, 'Pith is still ahead of round-1 prep start');
+  ps.m.phase = 'PREP';
+  ids = capture();
+  assert.equal(has(ids, 'aceffect_band_103'), false);
+  assert.equal(has(ids, 'aceffect_band_14'), false);
+  assert.equal(has(ids, 'aceffect_band_18'), true, '杰西卡 round 4 is still ahead');
+  assert.equal(has(ids, 'aceffect_band_13'), true, '变形者集群 round 5 is still ahead');
+  next(ps, 8);
+  ids = capture();
+  assert.equal(has(ids, 'aceffect_band_19'), true, '芬 still has rounds 10, 12 and 14');
+  next(ps, 13);
+  ids = capture();
+  assert.equal(has(ids, 'aceffect_band_18'), false, '杰西卡\'s last grant is this prep');
+  assert.equal(has(ids, 'aceffect_band_19'), true, '芬\'s round 14 is still ahead');
+  ps.m.phase = 'ROUND_START';
+  ids = capture();
+  assert.equal(has(ids, 'aceffect_band_18'), true, 'round 13 has not fired yet');
+  ps.m.phase = 'PREP';
+  next(ps, 14);
+  ids = capture();
+  assert.equal(has(ids, 'aceffect_band_19'), false, '芬\'s last grant is this prep');
+  next(ps, 15);
+  ids = capture();
+  assert.equal(has(ids, 'aceffect_band_13'), false, '变形者集群 rounds 5, 10 and 15 are spent');
+});
+
+test('re-picking a command through the draft resets cost and stock; an upgrade keeps the next row', t => {
+  const { ps, use, view } = setup(t, 'band_lethania');
+  assert.equal(view().currentCost, 1);
+  assert.ok(use().ok);
+  assert.equal(view().currentCost, 2);
+  assert.equal(view().usesLeft, 0);
+  assert.equal(ps.command.records.aceffect_band_70.totalUsed, 1);
+  syncCommand(ps);
+  assert.equal(view().currentCost, 2, 'syncCommand does not refund a use');
+  assert.equal(ps.command.records.aceffect_band_70.totalUsed, 1);
+  ps.commandDrafts = [{ id: 'away', choiceId: 'skill_change_1', cards: ['aceffect_band_112'] }];
+  assert.ok(ps.pickCommand('away', 0).ok);
+  assert.equal(ps.command.currentEffectId, 'aceffect_band_112');
+  assert.equal(ps.bandId, 'band_lethania');
+  ps.commandDrafts = [{ id: 'back', choiceId: 'skill_change_1', cards: ['aceffect_band_70'] }];
+  assert.ok(ps.pickCommand('back', 0).ok);
+  assert.equal(view().effectId, 'aceffect_band_70');
+  assert.equal(view().currentCost, 1);
+  assert.equal(view().usesLeft, 1);
+  assert.equal(ps.command.records.aceffect_band_70.used, 0);
+  assert.equal(ps.command.records.aceffect_band_70.totalUsed, 0);
+  assert.equal(ps.command.records.aceffect_band_70.readyRound, 0);
+
+  ps.commandDrafts = [{ id: 'xi', choiceId: 'skill_change_1', cards: ['aceffect_band_96'] }];
+  assert.ok(ps.pickCommand('xi', 0).ok);
+  const copied = grant(ps);
+  assert.ok(ps.useCommand('aceffect_band_96', { uid: copied.uid }).ok);
+  assert.equal(commandView(ps).usesLeft, 0);
+  ps.commandDrafts = [{ id: 'away2', choiceId: 'skill_change_1', cards: ['aceffect_band_70'] }];
+  assert.ok(ps.pickCommand('away2', 0).ok);
+  ps.commandDrafts = [{ id: 'xi2', choiceId: 'skill_change_1', cards: ['aceffect_band_96'] }];
+  assert.ok(ps.pickCommand('xi2', 0).ok);
+  assert.equal(commandView(ps).effectId, 'aceffect_band_96');
+  assert.equal(commandView(ps).usesLeft, 1);
+  assert.equal(ps.command.records.aceffect_band_96.totalUsed, 0);
+
+  ps.bandId = 'band_rich';
+  ps.stats.gold = 60;
+  next(ps, 4);
+  assert.equal(commandView(ps).effectId, 'aceffect_band_54');
+  ps.command.records.aceffect_band_55 = { currentCost: 9, used: 0, round: ps.m.round, readyRound: 3, totalUsed: 3 };
+  ps.command.records.aceffect_band_54.used = 1;
+  ps.command.records.aceffect_band_54.round = ps.m.round;
+  ps.stats.gold = 120;
+  syncCommand(ps);
+  assert.equal(commandView(ps).effectId, 'aceffect_band_55');
+  assert.equal(ps.command.records.aceffect_band_55.currentCost, 9);
+  assert.equal(ps.command.records.aceffect_band_55.totalUsed, 3);
+  assert.equal(ps.command.records.aceffect_band_55.used, 1, 'the same-round upgrade copies uses');
+  assert.equal(ps.command.records.aceffect_band_55.readyRound, 3);
+  ps.commandDrafts = [{ id: 'away3', choiceId: 'skill_change_1', cards: ['aceffect_band_70'] }];
+  assert.ok(ps.pickCommand('away3', 0).ok);
+  ps.commandDrafts = [{ id: 'rich', choiceId: 'skill_change_2', cards: ['aceffect_band_55'] }];
+  assert.ok(ps.pickCommand('rich', 0).ok);
+  assert.equal(commandView(ps).effectId, 'aceffect_band_55');
+  assert.equal(ps.command.records.aceffect_band_55.currentCost, 0);
+  assert.equal(ps.command.records.aceffect_band_55.totalUsed, 0);
+  assert.equal(ps.command.records.aceffect_band_55.used, 0);
+  assert.equal(ps.command.records.aceffect_band_55.readyRound, 0);
 });
