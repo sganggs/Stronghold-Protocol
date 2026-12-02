@@ -171,9 +171,10 @@ export const VERSION_PERIODS = Object.freeze({
   'act2autochess@V2_1': { half: 'second', sub: 'V2_1', from: '2026-03-14', to: '2026-03-27' },
   act1autochess: { half: 'first', sub: 'V1_2', from: '2025-11-25', to: '2025-12-12' },
   'act1autochess@V1_1': { half: 'first', sub: 'V1_1', from: '2025-11-14', to: '2025-11-25' },
-  // 第三期上半: open from 2026-11-08 16:00 until the 2026-12-02 update (PRTS 卫戍协议·规程: its 修订期 started 2026-11-30 04:00)
+  // 第三期上半: 序列Ⅰ opened 2026-11-08 16:00 (official notice of 11-08) and ran until the 2026-12-02 update
   'act3autochess@V3_1': { half: 'regulation', sub: 'V3_1', from: '2026-11-08', to: '2026-12-02' },
-  // 第三期下半: the 2026-12-02 update (maintenance 06:00–12:00) onwards; no end date announced yet
+  // 第三期下半: the update (maintenance 2026-12-02 06:00–12:00; PRTS: 「【序列Ⅰ】更新调整」 12:00) onwards. No end date
+  // is announced: PRTS expects a 内容更新 in 2027-01, the 修订期 in 2027-03 and the end of 序列Ⅰ in 2027-05
   'act3autochess@V3_1_1': { half: 'regulation', sub: 'V3_1_1', from: '2026-12-02', to: null },
 });
 

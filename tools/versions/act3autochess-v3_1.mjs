@@ -1,5 +1,6 @@
-// tools/versions/act3autochess-v3_1.mjs — build profile of 规程·序列Ⅰ: 「卫戍协议·规程」 (act3autochess), sequence Ⅰ (V3_1,
-// open since 2026-11-08 16:00; PRTS 卫戍协议·规程: 修订期 from 2026-11-30 04:00, 序列Ⅱ later). The season's tables are
+// tools/versions/act3autochess-v3_1.mjs — build profile of 第三期上半 (formerly labelled 规程·序列Ⅰ): 「卫戍协议·规程」
+// (act3autochess), sequence Ⅰ as it opened (V3_1, 2026-11-08 16:00) until the 2026-12-02 update (V3_1_1, 第三期下半,
+// tools/versions/act3autochess-v3_1_1.mjs). The season's tables are
 // activity.AUTOCHESS.act3autochess.V3_1 (no AUTOCHESS_SEASON entry any more) in the 下半 schema plus new tables (指令
 // skills skillInfoDataDict, modeGroupDataDict, trainingData, seasonShop …).
 // Kengxxiao/ArknightsGameData 6f63c14e (2026-11-09, CN data 79.2.0, change 127796 of 2026-11-05). Until Kengxxiao
