@@ -28,7 +28,9 @@
   grid-area: 1 / 2; align-self: stretch; margin: 0;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
   border-inline-start: 1px solid var(--line);
-  color: var(--diy-accent); background: linear-gradient(270deg, color-mix(in srgb, var(--diy-accent) 8%, transparent), transparent);
+  color: var(--diy-accent);
+  background: rgba(255, 255, 255, .035);
+  background: linear-gradient(270deg, color-mix(in srgb, var(--diy-accent) 8%, transparent), transparent);
 }
 .diy-check__tierhead .tier { --tier-h: clamp(25px, 2.4vw, 40px); }
 .diy-check__count {
