@@ -482,6 +482,33 @@ test('天马之枪 is only the ATK bonus; 天马之耀 adds true damage and rege
   close(hp3 - e3.hp, 1000 + u3.s.atk * glory.atk_scale, 'glory extra');
 });
 
+// 天马之耀 + 奥术 (DESIGN §37.423): 奥术's rider appends an ADDITION arts hit to each non-ADDITION hit of a member, and
+// 天马之耀 appended a true hit to each non-item hit — so on an 奥术 carrier each one triggered the other until the hook guard
+// cut the chain (第三期下半 golden roster-022: 484 hookDepth errors). As 天马之枪 (eff_acarm117), the extra hit is ADDITION
+// and an ADDITION hit does not trigger it.
+test('天马之耀 does not proc on an ADDITION hit and its own hit is ADDITION: a rider of the same rule ends the chain', () => {
+  const glory = bb(A('6_12'), 'act3autochess_equip_acarm156_global_buff');
+  const h = fight({ items: [A('6_12')], ehp: 1e7 });
+  h.step(1);
+  const u = unit(h);
+  const e = h.enemies()[0];
+  const seen = [];
+  h.b.on('damaged', (c) => {
+    if (c.source !== u && c.dmg?.credit !== u) return;
+    seen.push(`${c.dmg?.attackType || 'PLAIN'}:${(c.dmg?.tags || []).join('+') || '-'}`);
+    // an 奥术-like rider: one ADDITION arts hit for every non-ADDITION hit of the carrier
+    if (c.source === u && c.dmg?.attackType !== 'ADDITION') {
+      h.b.dealDamage({ source: u, target: c.target, amount: 10, type: 'arts', attackType: 'ADDITION', tags: ['addition', 'bond:arcane'] });
+    }
+  });
+  const hp = e.hp;
+  h.b.dealDamage(u, e, { amount: 1000, type: 'true' });
+  assert.deepEqual(seen.sort(), ['ADDITION:addition+bond:arcane', 'ADDITION:item+item:pegasus', 'NORMAL:-'].sort(),
+    'the base hit, one rider hit and one 天马之耀 hit — neither extra hit triggers the other');
+  close(hp - e.hp, 1000 + 10 + u.s.atk * glory.atk_scale, 'base + rider + one extra true hit');
+  assert.equal(h.b.errorCount ?? (h.b.errors || []).length, 0, 'no hook-depth errors');
+});
+
 test('防暴装备 spreads control while the skill is on; 卫护系统 attracts on skill start', () => {
   const riot = bb(A('6_05'), 'act3autochess_equip_acarm145_ability');
   const h = fight({

@@ -850,14 +850,17 @@ const BY_BUFF = {
   },
   // 天马之耀: extra true damage atk_scale × ATK on each non-proc hit, and hp_recovery_per_sec_by_max_hp_ratio regen.
   // The ATK / max-HP percents are the attr buff. No "both equipped" gate — this record is already the fusion.
+  // As its 天马之枪 half (eff_acarm117): the extra hit is ADDITION and an ADDITION hit (a bond rider: 奥术, 卡西米尔,
+  // 伊比利亚) does not trigger it. Without that, 奥术's rider and this hit triggered each other on an 奥术 carrier until
+  // the hook guard cut the chain (第三期下半 golden roster-022, DESIGN §37.423).
   act3autochess_equip_acarm156_global_buff(battle, u, p, S) {
     const sc = num(p.atk_scale);
     const regen = num(p.hp_recovery_per_sec_by_max_hp_ratio);
     if (regen) S.stat('regen', { hpRegenRatio: regen });
     if (!(sc > 0)) return;
     onDamageEnemies(S, u, (t, c) => {
-      if (isProc(c.dmg)) return;
-      battle.dealDamage(u, t, { amount: u.s.atk * sc, type: 'true', tags: procTags('pegasus') });
+      if (isProc(c.dmg) || damageAttackType(c.dmg) === 'ADDITION') return;
+      battle.dealDamage(u, t, { amount: u.s.atk * sc, type: 'true', attackType: 'ADDITION', tags: procTags('pegasus') });
     });
   },
   // 不退者之盾 / 浓缩嗅盐 share this key. hp_ratio 0 cancels the CC list whenever the carrier is alive. A second
