@@ -178,6 +178,26 @@ export const VERSION_PERIODS = Object.freeze({
   'act3autochess@V3_1_1': { half: 'regulation', sub: 'V3_1_1', from: '2026-12-02', to: null },
 });
 
+/**
+ * A list of versions (ids, or entries with an `id`) from the oldest official period to the newest: 第一期上半 at the top,
+ * 第三期下半 at the bottom (owner 2026-12-03: 「版本切换的地方一二三期按照顺序从上往下排」), by VERSION_PERIODS `from`. A version
+ * the table lacks keeps its place after them. A new array; the registry order itself stays (the server, goldens and the
+ * data build follow it). Used by the version picker and the stats screen's version filter.
+ * @param {readonly any[]} list
+ * @returns {any[]}
+ */
+export function inPeriodOrder(list) {
+  const from = (v) => VERSION_PERIODS[typeof v === 'string' ? v : v?.id]?.from ?? null;
+  return [...list].sort((a, b) => {
+    const fa = from(a);
+    const fb = from(b);
+    if (fa === fb) return 0;
+    if (fa === null) return 1;
+    if (fb === null) return -1;
+    return fa < fb ? -1 : 1;
+  });
+}
+
 const PERIOD_TEXT = { first: N_('官方「盟约·上半」{sub}（{from} – {to}）'), second: N_('官方「盟约·下半」{sub}（{from} – {to}）'),
   regulation: N_('官方「卫戍协议·规程」{sub}（{from} – {to}）') };
 /** The line of a period still running (no `to`). */

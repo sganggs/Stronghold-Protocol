@@ -16,6 +16,7 @@ globalThis.localStorage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), se
 const V = await import('../../public/js/versions.js');
 const { createStore, initialState } = await import('../../public/js/store.js');
 const { DIFFICULTIES } = await import('../../shared/constants.js');
+const { VERSIONS } = await import('../../shared/versions.js');
 
 const CS = (c) => c.repeat(64);
 const LIST = V.sanitizeVersions([
@@ -107,6 +108,18 @@ test('needsContent / seasonOf / versionLabel / periodLine', () => {
   assert.equal(V.periodLine('zzz'), '');
   assert.equal(V.isDefaultVersion(null), true);
   assert.equal(V.isDefaultVersion('act1autochess'), false);
+});
+
+test('inPeriodOrder: version lists run 第一期 → 第二期 → 第三期, 上半 before 下半; unknown ids after them, in their order', () => {
+  const registry = ['act2autochess', 'act2autochess@V2_1', 'act1autochess', 'act1autochess@V1_1', 'act3autochess@V3_1', 'act3autochess@V3_1_1'];
+  const periods = ['act1autochess@V1_1', 'act1autochess', 'act2autochess@V2_1', 'act2autochess', 'act3autochess@V3_1', 'act3autochess@V3_1_1'];
+  assert.deepEqual(V.inPeriodOrder(registry), periods);
+  assert.deepEqual(V.inPeriodOrder(registry.map((id) => ({ id }))).map((v) => v.id), periods, 'welcome entries too');
+  assert.deepEqual(V.inPeriodOrder([{ id: 'zz' }, { id: 'act2autochess' }, { id: 'yy' }, { id: 'act1autochess' }]).map((v) => v.id),
+    ['act1autochess', 'act2autochess', 'zz', 'yy']);
+  assert.equal(registry[0], 'act2autochess', 'the list given is not sorted in place');
+  // every registry version has a period, so none drops to the end of the picker
+  for (const v of VERSIONS) assert.ok(V.VERSION_PERIODS[v.id], `${v.id} has an official period`);
 });
 
 test('the client renders no research texts of the data (spec / implFormula / howToPlay / note)', () => {

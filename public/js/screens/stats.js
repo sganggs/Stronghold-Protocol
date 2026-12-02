@@ -50,7 +50,7 @@ import { t, N_ } from '../../../shared/i18n.js';
 import { scriptOf } from '../../../shared/i18nPacks.js';
 import { VersionTag } from '../ui/pluginTag.js';
 import { contentSet, lobbyPreview, retryContentSet } from '../content.js';
-import { DEFAULT_VERSION, REGULATION_SEASON, roomPluginCs, shownVersion, seasonOf, versionContentStatus, versionLabel, welcomeVersion } from '../versions.js';
+import { DEFAULT_VERSION, REGULATION_SEASON, inPeriodOrder, roomPluginCs, shownVersion, seasonOf, versionContentStatus, versionLabel, welcomeVersion } from '../versions.js';
 import { REGULATION_ART } from '../ui/regulationBackdrop.js';
 import { VERSIONS } from '../../../shared/versions.js';
 
@@ -483,7 +483,7 @@ function CombatSums({ agg }) {
 }
 
 /**
- * The version filter (see the header): the version shown, every version with records, 全部版本 — only once records of
+ * The version filter (see the header): the version shown, every version with records (oldest period first), 全部版本 — only once records of
  * another version exist or the server enables versions.
  */
 function VersionFilter({ records, value, shown }) {
@@ -491,7 +491,7 @@ function VersionFilter({ records, value, shown }) {
   const have = new Set((records || []).map(recordVersion));
   have.add(shown);
   if (!enabled && have.size < 2) return null;
-  const options = [...VERSIONS.filter((v) => have.has(v.id)).map((v) => ({ id: v.id, name: versionLabel(v.id) })), { id: 'all', name: t('全部版本') }];
+  const options = [...inPeriodOrder(VERSIONS.filter((v) => have.has(v.id))).map((v) => ({ id: v.id, name: versionLabel(v.id) })), { id: 'all', name: t('全部版本') }];
   return html`<div class="st-verfilter" role="radiogroup" aria-label=${t('版本')} data-testid="stats-version">
     <span class="st-verfilter__k">${t('版本')}</span>
     ${options.map((o) => html`<button key=${o.id} type="button" role="radio" aria-checked=${value === o.id ? 'true' : 'false'} data-version=${o.id}

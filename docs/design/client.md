@@ -1027,7 +1027,8 @@ resume would otherwise draw frames with the lobby's data, whose chess ids name o
 adds ` version=<id>`.
 
 **Lobby.** `ui/versionPicker.js`: VersionSwitch (the chip before 恢复本机对局; a single non-default entry is a plain tag;
-载入中 n% / 校验失败 + 重试) and VersionPicker (the project's Modal: one row per enabled version — its name, the official
+载入中 n% / 校验失败 + 重试) and VersionPicker (the project's Modal: one row per enabled version, oldest official period on top — `inPeriodOrder`, by
+`VERSION_PERIODS` `from`; the stats screen's version filter uses the same order — its name, the official
 period line, 当前 / 服务器默认 / 预览 with 「核心规则已按该版本。悬赏抽取、部分数值和六名敌人的攻击前摇仍是推算」 [ASSUMED], and in a language other than
 Simplified Chinese that its game texts are Chinese for now). The title shows a non-default version under 盟约.
 选择模拟协议 lists `offeredDifficulties(config, roomMode)` of the version shown (its config's modes) and selects

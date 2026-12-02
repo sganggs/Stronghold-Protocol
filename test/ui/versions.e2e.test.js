@@ -76,6 +76,9 @@ describe('official versions (real server, SP_VERSIONS=all)', { skip: !ENABLED &&
       // the lobby switch → 第一期下半
       await openWith(host, '[data-testid="version-switch"]', null, '[data-testid="version-picker"]');
       assert.equal(await host.page.$$eval('.verpick__pick', (b) => b.length), VERSIONS.length, 'every enabled version');
+      // 第一期 → 第二期 → 第三期 from top to bottom (owner 2026-12-03)
+      assert.deepEqual(await host.page.$$eval('.verpick__pick', (b) => b.map((e) => e.dataset.version)),
+        ['act1autochess@V1_1', 'act1autochess', 'act2autochess@V2_1', 'act2autochess', 'act3autochess@V3_1', 'act3autochess@V3_1_1'], 'oldest period on top');
       await sleep(600);
       await host.shot('picker');
       await pickVersion(host, 'act1autochess');
