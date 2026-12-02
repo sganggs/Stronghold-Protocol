@@ -19,6 +19,8 @@
 .shop-webgl--game .shop-webgl__stage {
   position: relative;
   margin: 0 auto;
+  transform: scale(var(--shop-stage-scale, 1));
+  transform-origin: bottom right;
 }
 
 .shop-webgl--game .shop-webgl__canvas {

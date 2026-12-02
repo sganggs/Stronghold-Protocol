@@ -13,13 +13,14 @@
 // The host's callbacks are registered once at mount, so the click handlers read the live state through
 // refs (a plain `armed` state captured by the mount effect would never see the second tap).
 
-import { useEffect, useRef, useState } from '../../../vendor/hooks.module.js';
-import { html } from '../components.js';
+import { useEffect, useMemo, useRef, useState } from '../../../vendor/hooks.module.js';
+import { html, Fragment } from '../components.js';
 import { t } from '../../../../shared/i18n.js';
 import { PHASE } from '../../../../shared/constants.js';
 import { PLUGIN_OFFER_SLOTS } from '../../../../shared/plugins/limits.js';
 import { data } from '../../data.js';
-import { mergeHint } from '../shopBar.js';
+import { mergeHint, ShopBackdrop } from '../shopBar.js';
+import { regShopBackdropModel } from '../regHud.js';
 import { shopBlockReason, mergeProgress, handFull, offerHeader } from '../gameLogic.js';
 import { useStore } from '../../store.js';
 import { skinsStore, ownerSkin } from '../skins.js';
@@ -395,6 +396,12 @@ export function ShopCanvas(props) {
   // on the card hotspots, so a switch change only repaints the mounted host. 可晋升 and the owned-copy pips
   // share the progress switch; 替补 and 自选 share the stand-in one.
   const settings = useSettings();
+  const backdrop = useMemo(() => {
+    const model = regShopBackdropModel(props.runtime?.docs?.pack, { still: !!props.still });
+    if (!model) return null;
+    const layers = model.layers.filter((layer) => layer.name !== 'matte_back');
+    return layers.length ? { ...model, layers } : null;
+  }, [props.runtime, props.still]);
   const marksOnRef = useRef(null);
   marksOnRef.current = cardMarkSwitches(settings);
   // The live push: the data subscription below is created once, so calling a closure captured at mount would push
@@ -506,7 +513,7 @@ export function ShopCanvas(props) {
       container: el,
       priv: shopDisplayPrivate(propsRef.current.priv, !!propsRef.current.rewardMin, propsRef.current.phase),
       view: viewOf(),
-      options: { runtime, still },
+      options: { runtime, still, externalBackdrop: backdrop?.layers.map((layer) => layer.name) || [] },
       callbacks: {
         onCard: (index) => tapCard(index),
         // The host's right-click path (contextmenu on the card hotspot); the old shop bar opened the same
@@ -550,7 +557,7 @@ export function ShopCanvas(props) {
       hostApi.current = null;
       if (host) host.dispose();
     };
-  }, [props.runtime, failed, shopMountKey(props.lang, !!props.still)]);
+  }, [props.runtime, backdrop, failed, shopMountKey(props.lang, !!props.still)]);
 
   // m.private / fold / selection changes are plain model pushes; the host repaints.
   useEffect(() => {
@@ -691,9 +698,9 @@ export function ShopCanvas(props) {
   // highlights or drops on these cards.
   const rewardRowOn = shopRewardRowActive(props.priv, !!props.rewardMin, props.phase);
 
-  return html`<div class="shop-webgl shop-webgl--game" data-shop-webgl="" data-shop-reward-row=${rewardRowOn ? '1' : undefined} role="region" aria-label=${t('商店')}
+  return html`<${Fragment}>${!props.collapsed && backdrop ? html`<${ShopBackdrop} model=${backdrop} />` : null}<div class="shop-webgl shop-webgl--game" data-shop-webgl="" data-shop-reward-row=${rewardRowOn ? '1' : undefined} role="region" aria-label=${t('商店')}
     ref=${(el) => {
       hostEl.current = el;
       if (props.barRef) props.barRef.current = el;
-    }}></div>`;
+    }}></div><//>`;
 }
