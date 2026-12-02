@@ -1317,6 +1317,18 @@ function kitDsdivi(ab) {
   }];
 }
 
+/**
+ * 乌萨斯突击者队长 (enemy_1111_ucommd_2). The handbook line 「只能被阻挡数大于等于2的单位阻挡」
+ * has no blackboard: the pinned enemy_database row leaves talentBlackboard and skills null, and the
+ * built blockCnt stays 1. [ASSUMED] that line is block weight 2, the same contract as 狂暴凶豕兽, so
+ * only a blocker whose blockCnt can cover that weight holds it (battle/blocking.js _blockerFor).
+ * The other line names 乌萨斯平民 and 斗士塔露拉. Those units are not in this mode's enemy table.
+ */
+const UCOMMD_BLOCK = 2;
+function kitUcommd() {
+  return [blockWeight(UCOMMD_BLOCK)];
+}
+
 const same = (kit) => kit;
 
 export const REGULATION_KITS = Object.freeze({
@@ -1381,4 +1393,5 @@ export const REGULATION_KITS = Object.freeze({
   enemy_9039_acrefm: kitAcrefm,
   enemy_9031_acrefd: kitAcrefd,
   enemy_9038_achest: kitAchest,
+  enemy_1111_ucommd_2: kitUcommd,
 });

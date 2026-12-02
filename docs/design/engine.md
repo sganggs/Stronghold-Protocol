@@ -479,7 +479,9 @@ four line bombs, then speed +0.7 and weight −2), 补给车 / 改装补给车 (
 share per living unsilenced cart, at most 5, on every 重生造物 — 大君之触, 仁慈之触, 大君之赐, 慷慨之赐), 新生血裔 (attack
 scale 1 + 0.2 × the enemies its target blocks, 220 % lifesteal), the bombardiers' shell (it blows up 4 s after landing),
 骸骨卫士长 (its damager loses 40 ASPD for 5 s, not stacked or restarted), 狂暴凶豕兽 (weight 2, rush layers, crash and
-first-hit damage from its current move speed, precomputed), 神勇的帕拉杜利斯 (the initial mode's mark and charge; the 入戏
+first-hit damage from its current move speed, precomputed), 乌萨斯突击者队长 (`enemy_1111_ucommd_2`, weight 2 [ASSUMED] from the
+handbook line 「只能被阻挡数大于等于2的单位阻挡」; the pinned row has no blackboard and `blockCnt` stays 1; the line that
+names 乌萨斯平民 and 斗士塔露拉 has no such unit in this mode), 神勇的帕拉杜利斯 (the initial mode's mark and charge; the 入戏
 branch needs a field state 规程 has not) and 诡核 / 异光体集养者 (one split below half HP). The kits mark their
 assumptions.
 
