@@ -206,6 +206,7 @@
 .gtop__clock { display: flex; align-items: flex-start; gap: .14rem; }
 
 /* solo pause / resume (ui/hud.js PauseButton, official battle pause: two bars on a dark square) */
+.gm__pause { position: absolute; right: .3rem; bottom: .24rem; }
 .pausebtn {
   display: grid; place-items: center; width: .6rem; height: .6rem; flex: none;
   background: rgba(10, 14, 12, .88); border: 2px solid rgba(242, 242, 242, .75); color: #fff;
