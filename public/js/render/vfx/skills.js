@@ -1508,6 +1508,34 @@ export const FX_BINDINGS = Object.freeze({
       cover: ['tide'],
     }),
   }),
+  // 截云 S2 掷旧尘 (ver-bdhkgt.js onStart: one 'zone' on the farthest attack-range tile she faces,
+  // id = her, dur = projectile_delay_time, skill 'bdhkgt:wheel'). index.json skchr_bdhkgt_2's only
+  // ability is ProjectileToTileAbility of projectile_chr_bdhkgt_s2 (mount MUZZLE, AdvancedMovement
+  // speed 11, lifeTime 10, main bdhkgt_skill_02_trail_01, onReached the looping wheel
+  // bdhkgt_skill_02_loop_01 at GROUND_CENTER, onHit bdhkgt_skill_02_hit_01). Not an attack, so the
+  // plan lists the projectile and nothing flies it. The cast row bdhkgt_skill_02_start_01 already
+  // plays at the skill start (plan.start). The debuff loop bdhkgt_skill_02_dubuff_01 is the ability's
+  // _activeBuffs on targets (plan.targets) and is not this area. `fly` throws the trail from her
+  // muzzle (wiring._fly's default mount). `arrive` holds the wheel until that flight lands, for the
+  // fx's dur — the kit's projectile_delay_time, 15 s in the record — measured from the throw
+  // (承曦格雷伊 / Miss.Christine). The hit still plays once at landing.
+  // [ASSUMED] the wheel stays for that fx dur, not the projectile's lifeTime 10
+  // (_clearReachedEffectWhenStop). The kit's first damage pulse is immediate and does not wait out
+  // the flight; the sim is unchanged.
+  skchr_bdhkgt_2: Object.freeze({
+    zone: binding({
+      owner: 'id',
+      projectile: 'projectile_chr_bdhkgt_s2',
+      at: 'point',
+      hold: 'fx',
+      holdS: 15,
+      during: true,
+      cover: ['zone'],
+      fly: true,
+      tag: 'bdhkgt:wheel',
+      arrive: ['bdhkgt_skill_02_loop_01'],
+    }),
+  }),
   // 锡人 S1 / S2 (chess_char_2_19-tinman.js: the 'zone' on the struck tile, id = him, dur = the area's time): the client's
   // flask (projectile_chr_tinman_s1 / _s2) lands there — its reached effects are the ring (tinman_skill_0N_range_01,
   // looping), the flask on the ground (_token_01, looping) and the splash (_start_01 / _02)
