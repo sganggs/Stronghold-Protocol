@@ -76,6 +76,166 @@ with tempfile.TemporaryDirectory() as tmp:
     assert.equal(out.stem, 'char_a');
   });
 
+  test('theme index opens the file resolve opens, for both walk orders and an unpatched tree', () => {
+    const out = py(`
+import tempfile
+from pathlib import Path
+import autochess_themes as at
+import bundle_paths as bp
+
+def with_order(order, fn):
+    real = at.os.walk
+    def ordered(top, *args, **kwargs):
+        for dirpath, dirnames, filenames in real(top, *args, **kwargs):
+            names = list(filenames)
+            if order is not None:
+                rank = {name: i for i, name in enumerate(order)}
+                names = sorted(names, key=lambda n: (rank.get(n, 10**9), n))
+            yield dirpath, dirnames, names
+    at.os.walk = ordered
+    try:
+        return fn()
+    finally:
+        at.os.walk = real
+
+def read_pair(root, suffix, logical):
+    index = at._index_bundles([root])
+    found = at._find_ending(index, suffix)
+    resolved = bp.resolve(root, logical)
+    return {
+        'index': None if found is None else found.read_text(),
+        'resolve': None if resolved is None else resolved.read_text(),
+        'indexName': None if found is None else found.name,
+        'resolveName': None if resolved is None else resolved.name,
+        'filenameKey': 'ac_n_initial.ab' in index,
+        'filenameBody': index['ac_n_initial.ab'].read_text() if 'ac_n_initial.ab' in index else None,
+    }
+
+def outer(hashed_name, order):
+    def run():
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ui = root / 'ui'
+            ui.mkdir()
+            (ui / hashed_name).write_text('hashed')
+            (ui / '[uc]autochessouter.ab').write_text('plain')
+            (ui / 'notes.txt').write_text('skip')
+            return read_pair(root, 'ui/[uc]autochessouter.ab', 'ui/[uc]autochessouter.ab')
+    return with_order(order, run)
+
+def voice(order, with_cn):
+    def run():
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            voice_dir = root / 'audio/sound_beta_2/voice'
+            voice_dir.mkdir(parents=True)
+            (voice_dir / 'ac_n_initial.111111.ab').write_text('low')
+            (voice_dir / 'ac_n_initial.ffffff.ab').write_text('high')
+            if with_cn:
+                cn = root / 'audio/sound_beta_2/voice_cn'
+                cn.mkdir()
+                (cn / 'ac_n_initial.ffffff.ab').write_text('cn')
+            return read_pair(root, 'voice/ac_n_initial.ab', 'audio/sound_beta_2/voice/ac_n_initial.ab')
+    return with_order(order, run)
+
+def one_file():
+    def run():
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            voice_dir = root / 'audio/sound_beta_2/voice'
+            voice_dir.mkdir(parents=True)
+            (voice_dir / 'ac_n_initial.111111.ab').write_text('only')
+            return read_pair(root, 'voice/ac_n_initial.ab', 'audio/sound_beta_2/voice/ac_n_initial.ab')
+    return with_order(None, run)
+
+def two_dirs():
+    def run():
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'a/voice').mkdir(parents=True)
+            (root / 'b/voice').mkdir(parents=True)
+            (root / 'a/voice/ac_n_initial.ab').write_text('a')
+            (root / 'b/voice/ac_n_initial.ffffff.ab').write_text('b')
+            index = at._index_bundles([root])
+            found = at._find_ending(index, 'voice/ac_n_initial.ab')
+            return {
+                'filenameKey': 'ac_n_initial.ab' in index,
+                'ending': None if found is None else found.read_text(),
+                'a': index['a/voice/ac_n_initial.ab'].read_text(),
+                'b': index['b/voice/ac_n_initial.ab'].read_text(),
+            }
+    return with_order(['ac_n_initial.ffffff.ab', 'ac_n_initial.ab'], run)
+
+def first_root():
+    def run():
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            r1 = base / 'r1'
+            r2 = base / 'r2'
+            (r1 / 'ui').mkdir(parents=True)
+            (r2 / 'ui').mkdir(parents=True)
+            (r1 / 'ui/a.ab').write_text('first')
+            (r2 / 'ui/a.ffffff.ab').write_text('second')
+            return {
+                'r1ThenR2': at._index_bundles([r1, r2])['ui/a.ab'].read_text(),
+                'r2ThenR1': at._index_bundles([r2, r1])['ui/a.ab'].read_text(),
+            }
+    return with_order(None, run)
+
+def file_root():
+    def run():
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'solo.ab'
+            path.write_text('file')
+            index = at._index_bundles([path])
+            return index['solo.ab'].read_text()
+    return with_order(None, run)
+
+low_high = ['ac_n_initial.111111.ab', 'ac_n_initial.ffffff.ab']
+high_low = ['ac_n_initial.ffffff.ab', 'ac_n_initial.111111.ab']
+print(json.dumps({
+    'hashedThenPlain': outer('[uc]autochessouter.759d59.ab', ['[uc]autochessouter.759d59.ab', '[uc]autochessouter.ab']),
+    'plainThen03': outer('[uc]autochessouter.03c094.ab', ['[uc]autochessouter.ab', '[uc]autochessouter.03c094.ab']),
+    'hash03ThenPlain': outer('[uc]autochessouter.03c094.ab', ['[uc]autochessouter.03c094.ab', '[uc]autochessouter.ab']),
+    'unpatchedOuter': outer('[uc]autochessouter.759d59.ab', None),
+    'lowThenHigh': voice(low_high, True),
+    'highThenLow': voice(high_low, True),
+    'unpatchedVoice': voice(None, True),
+    'filenameKey': voice(low_high, False),
+    'oneFile': one_file(),
+    'twoDirs': two_dirs(),
+    'firstRoot': first_root(),
+    'fileRoot': file_root(),
+}))
+`);
+    for (const key of ['hashedThenPlain', 'plainThen03', 'hash03ThenPlain', 'unpatchedOuter']) {
+      assert.equal(out[key].index, 'plain', key);
+      assert.equal(out[key].resolve, 'plain', key);
+      assert.equal(out[key].indexName, '[uc]autochessouter.ab', key);
+      assert.equal(out[key].resolveName, out[key].indexName, key);
+    }
+    for (const key of ['lowThenHigh', 'highThenLow', 'unpatchedVoice', 'filenameKey']) {
+      assert.equal(out[key].index, 'high', key);
+      assert.equal(out[key].resolve, 'high', key);
+      assert.equal(out[key].indexName, 'ac_n_initial.ffffff.ab', key);
+      assert.equal(out[key].resolveName, out[key].indexName, key);
+    }
+    assert.equal(out.lowThenHigh.filenameKey, false, 'voice and voice_cn share a basename, so no filename key');
+    assert.equal(out.filenameKey.filenameKey, true);
+    assert.equal(out.filenameKey.filenameBody, 'high');
+    assert.equal(out.oneFile.index, 'only');
+    assert.equal(out.oneFile.resolve, 'only');
+    assert.equal(out.oneFile.indexName, 'ac_n_initial.111111.ab');
+    assert.equal(out.oneFile.filenameBody, 'only');
+    assert.equal(out.twoDirs.filenameKey, false);
+    assert.equal(out.twoDirs.ending, 'a');
+    assert.equal(out.twoDirs.a, 'a');
+    assert.equal(out.twoDirs.b, 'b');
+    assert.equal(out.firstRoot.r1ThenR2, 'first');
+    assert.equal(out.firstRoot.r2ThenR1, 'second');
+    assert.equal(out.fileRoot, 'file');
+  });
+
   test('theme suffix match ignores a hash and does not treat voice_cn as voice', () => {
     const out = py(`
 from pathlib import Path

@@ -1372,30 +1372,47 @@ def bundle_key(name):
 
 
 def _index_bundles(roots):
-    """`bundle_key` of the relative path (lower-case, no content hash) → file. The first root wins.
+    """Logical relative path → the file `bundle_paths.choose` opens.
 
-    Filename keys are stored only when unique.
+    Every candidate for one logical key is collected (the plain name and every
+    `<stem>.<6 hex>.ab` sibling), then `choose`: the plain name wins, else the
+    greatest 6-hex suffix. That is the same file `bundle_paths.resolve` opens, so
+    two walks of one directory no longer disagree with it. The first root that
+    has a logical key wins; a later root does not replace it. Filename keys (the
+    basename only) are stored only when that basename lives in one directory —
+    hash siblings there are one key, the same `choose`.
     """
-    found, names = {}, {}
+    grouped = {}
     for root in roots:
         root = Path(root)
         if not root.exists():
             continue
         if root.is_file():
-            found.setdefault(bundle_key(root.name), root)
+            key = bundle_key(root.name)
+            if key not in grouped:
+                grouped[key] = [root]
             continue
+        local = {}
         for dirpath, _dirnames, filenames in os.walk(root):
             for filename in filenames:
                 if not filename.lower().endswith('.ab'):
                     continue
                 path = Path(dirpath) / filename
                 rel = bundle_key(path.relative_to(root).as_posix())
-                if rel not in found:
-                    found[rel] = path
-                    names.setdefault(bundle_key(filename), []).append(path)
+                local.setdefault(rel, []).append(path)
+        for rel, paths in local.items():
+            if rel not in grouped:
+                grouped[rel] = paths
+    found, names = {}, {}
+    for rel, paths in grouped.items():
+        found[rel] = bundle_paths.choose(paths)
+        if '/' not in rel:
+            continue
+        for path in paths:
+            names.setdefault(bundle_key(path.name), []).append(path)
     for filename, paths in names.items():
-        if len(paths) == 1:
-            found.setdefault(filename, paths[0])
+        if len({path.parent for path in paths}) == 1:
+            found.setdefault(filename, bundle_paths.choose(paths))
     return found
 
 
