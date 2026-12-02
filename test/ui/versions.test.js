@@ -102,6 +102,8 @@ test('needsContent / seasonOf / versionLabel / periodLine', () => {
   assert.equal(V.versionLabel('zzz'), 'zzz');
   assert.match(V.periodLine('act1autochess@V1_1'), /盟约·上半.*V1_1.*2025-11-14.*2025-11-25/);
   assert.match(V.periodLine('act2autochess'), /盟约·下半.*V2_2.*2026-03-27/);
+  assert.match(V.periodLine('act3autochess@V3_1'), /卫戍协议·规程.*V3_1.*2026-11-08.*2026-12-02/);
+  assert.match(V.periodLine('act3autochess@V3_1_1'), /卫戍协议·规程.*V3_1_1.*2026-12-02 起/);
   assert.equal(V.periodLine('zzz'), '');
   assert.equal(V.isDefaultVersion(null), true);
   assert.equal(V.isDefaultVersion('act1autochess'), false);

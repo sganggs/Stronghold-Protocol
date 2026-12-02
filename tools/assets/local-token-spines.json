@@ -2106,6 +2106,51 @@
       ],
       "hits": {},
       "bounds": null
+    },
+    "token_10073_morphs_ghost": {
+      "skel": "token_10073_morphs_ghost.skel",
+      "atlas": "token_10073_morphs_ghost.atlas",
+      "textures": [
+        "token_10073_morphs_ghost.png"
+      ],
+      "pma": false,
+      "anims": {
+        "idle": "Idle",
+        "deploy": "Start",
+        "attack": {
+          "begin": null,
+          "loop": "Attack",
+          "end": null
+        },
+        "attackDown": null,
+        "skill": {
+          "begin": null,
+          "loop": "Attack",
+          "end": null,
+          "via": "attack",
+          "index": 0,
+          "idle": null
+        },
+        "die": "Die",
+        "move": null,
+        "stun": null
+      },
+      "animations": {
+        "Attack": 1.6,
+        "Default": 0,
+        "Die": 1.6,
+        "Idle": 1.6,
+        "Start": 0.8
+      },
+      "events": [
+        "OnAttack"
+      ],
+      "hits": {
+        "Attack": [
+          0.4
+        ]
+      },
+      "bounds": null
     }
   }
 }

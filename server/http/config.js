@@ -200,7 +200,7 @@ function applyEnvLimits(target, table, log) {
 /**
  * The official versions this server offers (DESIGN §35.23): the `versions` option, else SP_VERSIONS ('all' or a comma
  * list of registry ids), SP_VERSION_DEFAULT and SP_MAX_VERSION_HOSTS. Nothing set enables every registry id (the lobby
- * switch on; the lobby preselects shared/versions.js LOBBY_DEFAULT_VERSION, 规程·序列Ⅰ, else act2autochess). SP_VERSIONS
+ * switch on; the lobby preselects shared/versions.js LOBBY_DEFAULT_VERSION, 第三期下半, else act2autochess). SP_VERSIONS
  * or `versions.enabled` narrows that list — SP_VERSIONS=act2autochess is 第二期下半 alone, the switch off. An unknown id is warned about and dropped; nothing left
  * keeps act2autochess alone; a default that is not enabled is warned about and replaced by the first enabled id in
  * registry order. `enabled` comes out in registry order. `maxHosts` caps the version match hosts (server/match/host,

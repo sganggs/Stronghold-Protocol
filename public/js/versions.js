@@ -171,17 +171,23 @@ export const VERSION_PERIODS = Object.freeze({
   'act2autochess@V2_1': { half: 'second', sub: 'V2_1', from: '2026-03-14', to: '2026-03-27' },
   act1autochess: { half: 'first', sub: 'V1_2', from: '2025-11-25', to: '2025-12-12' },
   'act1autochess@V1_1': { half: 'first', sub: 'V1_1', from: '2025-11-14', to: '2025-11-25' },
-  // 序列Ⅰ: open from 2026-11-08 16:00; its 修订期 starts 2026-11-30 04:00 (PRTS 卫戍协议·规程)
-  'act3autochess@V3_1': { half: 'regulation', sub: 'V3_1', from: '2026-11-08', to: '2026-11-30' },
+  // 第三期上半: open from 2026-11-08 16:00 until the 2026-12-02 update (PRTS 卫戍协议·规程: its 修订期 started 2026-11-30 04:00)
+  'act3autochess@V3_1': { half: 'regulation', sub: 'V3_1', from: '2026-11-08', to: '2026-12-02' },
+  // 第三期下半: the 2026-12-02 update (maintenance 06:00–12:00) onwards; no end date announced yet
+  'act3autochess@V3_1_1': { half: 'regulation', sub: 'V3_1_1', from: '2026-12-02', to: null },
 });
 
 const PERIOD_TEXT = { first: N_('官方「盟约·上半」{sub}（{from} – {to}）'), second: N_('官方「盟约·下半」{sub}（{from} – {to}）'),
   regulation: N_('官方「卫戍协议·规程」{sub}（{from} – {to}）') };
+/** The line of a period still running (no `to`). */
+const PERIOD_OPEN_TEXT = { regulation: N_('官方「卫戍协议·规程」{sub}（{from} 起）') };
 
 /** The official period line of a version (VERSION_PERIODS), or '' for one the table lacks. @param {string} id */
 export function periodLine(id) {
   const p = VERSION_PERIODS[id];
-  return p ? t(PERIOD_TEXT[p.half], { sub: p.sub, from: p.from, to: p.to }) : '';
+  if (!p) return '';
+  if (!p.to && PERIOD_OPEN_TEXT[p.half]) return t(PERIOD_OPEN_TEXT[p.half], { sub: p.sub, from: p.from });
+  return t(PERIOD_TEXT[p.half], { sub: p.sub, from: p.from, to: p.to });
 }
 
 /**

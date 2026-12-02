@@ -47,7 +47,7 @@ const LIST = path.join(ROOT, 'data/local-fx.json');
 const USAGE = 'usage: node tools/vfx-missing-fx.mjs [--version <id>|all] [--summary] [--index <path>]';
 const MODE_WHEN = new Set(['passive', 'deploy', 'toggle']);
 /** 规程 first, then the covenant periods (shared/versions.js). */
-const VERSION_ORDER = ['act3autochess@V3_1', 'act2autochess', 'act2autochess@V2_1', 'act1autochess', 'act1autochess@V1_1'];
+const VERSION_ORDER = ['act3autochess@V3_1_1', 'act3autochess@V3_1', 'act2autochess', 'act2autochess@V2_1', 'act1autochess', 'act1autochess@V1_1'];
 
 const lc = (k) => (typeof k === 'string' && k ? k.toLowerCase() : '');
 

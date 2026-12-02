@@ -7,19 +7,21 @@
 //              sub-version
 //   season     the activity id the build reads (`config.season` of the built data)
 //   family     'covenant' (盟约, AUTOCHESS_SEASON) or 'regulation' (规程, activity.AUTOCHESS: one entry per sub-version,
-//              序列Ⅰ = V3_1 from 2026-11-08 16:00): the build adapters and the rule switches of one engine
+//              V3_1 from 2026-11-08 16:00, V3_1_1 from the 2026-12-02 update): the build adapters and the rule switches
+//              of one engine
 //   label      a msgid (public/i18n/*.json): the maintainer's names by period (2026-10-22) — 第一期 is act1autochess, the
 //              official 「卫戍协议：盟约」 上半期活动, 第二期 act2autochess, its 下半期活动; each period's 上半 / 下半 are its
-//              sub-versions V1_1 / V1_2 and V2_1 / V2_2. Not the official activity names [ASSUMED translations]. 规程·序列Ⅰ
-//              is the official name of 「卫戍协议·规程」's first sequence (act3autochess V3_1); its id keeps the sub-version
-//              suffix, the season still running
+//              sub-versions V1_1 / V1_2 and V2_1 / V2_2. Not the official activity names [ASSUMED translations]. 第三期 is
+//              「卫戍协议·规程」 (act3autochess): 第三期上半 its first sub-version V3_1 (formerly labelled 规程·序列Ⅰ), 第三期下半
+//              the 2026-12-02 update V3_1_1 (the maintainer, 2026-12-02: 「新版本就作为三期下吧，之前的规程作为三期上」); the ids
+//              keep the sub-version suffix
 //   roomModes  the room modes the version offers
 //   dir        where the built data lives under data/: '' for the default (data/*.json, unchanged), otherwise
 //              versions/<slug>/ — lowercase and safe on every OS (no '@'); a path or a file name uses versionSlug()
 //
 // The default is a code constant, never a server setting: data, rooms and logs without a version mean act2autochess.
-// The lobby's preselected version is another constant (LOBBY_DEFAULT_VERSION, 规程·序列Ⅰ since 2026-11-09) that a server
-// setting may override.
+// The lobby's preselected version is another constant (LOBBY_DEFAULT_VERSION: the running official season — 第三期上半 from
+// 2026-11-09, 第三期下半 from the 2026-12-02 update) that a server setting may override.
 // tools/versions/<slug>.mjs holds each version's build profile (pins, adapters, expected counts). M0 built the data;
 // M2 tools bootstrap a selected version per process/worker (DESIGN §35.22.7–§35.22.9). Since M1 (DESIGN §35.23) a
 // server serves the versions it enables, plays their rooms in version match hosts, and the page loads their data
@@ -34,11 +36,11 @@ export const DEFAULT_VERSION = 'act2autochess';
 
 /**
  * The version a server preselects in the lobby when its configuration names none (server/http/config.js versionsFrom;
- * SP_VERSION_DEFAULT / the `versions.default` option override it): the running official season, 规程·序列Ⅰ (owner
- * 2026-11-09: 「规程做完整后就改成默认」). It is not DEFAULT_VERSION: data, rooms, replays and logs without a version still
- * mean act2autochess, and a server that does not enable it falls back to DEFAULT_VERSION.
+ * SP_VERSION_DEFAULT / the `versions.default` option override it): the running official season — 第三期上半 from 2026-11-09
+ * (owner: 「规程做完整后就改成默认」), 第三期下半 since the 2026-12-02 update. It is not DEFAULT_VERSION: data, rooms, replays and
+ * logs without a version still mean act2autochess, and a server that does not enable it falls back to DEFAULT_VERSION.
  */
-export const LOBBY_DEFAULT_VERSION = 'act3autochess@V3_1';
+export const LOBBY_DEFAULT_VERSION = 'act3autochess@V3_1_1';
 
 /**
  * @typedef {{ id: string, season: string, family: 'covenant' | 'regulation', label: string, roomModes: readonly string[], dir: string }} OfficialVersion

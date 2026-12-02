@@ -43,6 +43,9 @@ const PINNED = Object.freeze({
   act1autochess: { bonds: 18, bands: 30, visibleNonDiy: 95, chess: 200, items: 89, effects: 281, hiddenCore: [300, 1000], milestones: 60 },
   'act1autochess@V1_1': { bonds: 18, bands: 20, visibleNonDiy: 95, chess: 200, items: 89, effects: 281, hiddenCore: [300, 1000], milestones: 35 },
   'act3autochess@V3_1': { bonds: 26, bands: 61, visibleNonDiy: 141, chess: 310, items: 116, effects: 465, hiddenCore: [350, 1200], milestones: 0 },
+  // the 2026-12-02 update: 镜匠 added (chess 312), 截云 / 诗怀雅 in and 矩 / 乌有 out of the pool, aceffect_band_85 gone and
+  // aceffect_enemy_37–39 new (effects 467)
+  'act3autochess@V3_1_1': { bonds: 26, bands: 61, visibleNonDiy: 142, chess: 312, items: 116, effects: 467, hiddenCore: [350, 1200], milestones: 0 },
 });
 
 const readJson = (dir, name) => JSON.parse(readFileSync(join(dir, `${name}.json`), 'utf8'));
@@ -75,11 +78,12 @@ test('registry: unique ids, one default with dir \'\', OS-safe unique dirs, msgi
   assert.equal(versionSlug(versionById('act1autochess@V1_1')), 'act1autochess-v1_1');
   assert.equal(versionSlug(versionById('act2autochess@V2_1')), 'act2autochess-v2_1');
   // the maintainer's names by period (2026-10-22): 第一期 = act1autochess, 第二期 = act2autochess, 上半 / 下半 = V*_1 / V*_2;
-  // 规程·序列Ⅰ is the official name of act3autochess V3_1
+  // 第三期 = act3autochess (规程): 上半 = V3_1, 下半 = the 2026-12-02 update V3_1_1 (maintainer, 2026-12-02)
   assert.deepEqual(Object.fromEntries(VERSIONS.map((v) => [v.id, v.label])), {
     act2autochess: '第二期下半', 'act2autochess@V2_1': '第二期上半', act1autochess: '第一期下半', 'act1autochess@V1_1': '第一期上半',
-    'act3autochess@V3_1': '规程·序列Ⅰ',
+    'act3autochess@V3_1': '第三期上半', 'act3autochess@V3_1_1': '第三期下半',
   });
+  assert.equal(versionSlug(versionById('act3autochess@V3_1_1')), 'act3autochess-v3_1_1');
   assert.equal(versionSlug(versionById('act3autochess@V3_1')), 'act3autochess-v3_1');
   assert.equal(versionById('nope'), null);
   assert.equal(versionOfData({ config: { version: { id: 'act1autochess' } } }), 'act1autochess');
