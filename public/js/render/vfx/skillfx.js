@@ -153,6 +153,25 @@ const ARRIVAL = new Set(['summonBurst', 'summonStun', 'radiantSword', 'paperDoll
 /** The 驭械术士's kit fx: render/vfx/funnelfx.js decides them (its floating units). */
 const FUNNEL_KINDS = new Set(['drone', 'drones', 'droneLock', 'overload']);
 const lc = (k) => (typeof k === 'string' && k ? k.toLowerCase() : null);
+
+/**
+ * The projectile a `flight` or `fly` binding throws. `facing` maps the owner's dir onto one id
+ * (skills.js). A dir the map does not name does not fall through to another facing. No matching
+ * `facing` entry uses `projectile`, so a binding that only names `projectile` is unchanged.
+ */
+function thrownProjectile(bind, v, idx) {
+  let id = null;
+  const map = bind?.facing;
+  if (map && typeof map === 'object') {
+    const dir = String(v?.dir || '').toUpperCase();
+    const pk = map[dir];
+    if (typeof pk === 'string' && pk) id = pk;
+  }
+  if (!id && typeof bind?.projectile === 'string') id = bind.projectile;
+  const key = lc(id);
+  return key && idx?.projectiles ? idx.projectiles[key] || null : null;
+}
+
 /** Battle seconds after a release in which a stale energy reading is ignored (the next store takes an attack interval). */
 const RELEASE_GUARD_S = 0.35;
 /** A fx on the unit: its (x, y) within this many tiles (render/fx/simfx.js ANCHOR_SNAP). */
@@ -1885,13 +1904,15 @@ export class SkillFx {
   }
 
   /**
-   * An FX_BINDINGS `flight` entry (乌尔比安 S3's anchor): the fx is the projectile's throw, not a lasting area.
-   * The trail flies from the caster to the fx's point; the landing plays the projectile's own onHit and onReached
-   * (wiring._arrive — bindsReached skips a `flight` binding, so they are not swallowed). False when the trail is
-   * not installed (the procedural fx stays). Not used when an attack of the skill already flies the same projectile.
+   * An FX_BINDINGS `flight` entry (乌尔比安 S3's anchor, 克莱门莎 S2's cabin): the fx is the projectile's throw,
+   * not a lasting area. The trail flies from the caster to the fx's point; the landing plays the projectile's own
+   * onHit and onReached (wiring._arrive — bindsReached skips a `flight` binding, so they are not swallowed).
+   * `facing` picks the projectile from the owner's dir (克莱门莎 S2: lr left/right, ud up/down). A binding with
+   * only `projectile` is unchanged. False when that trail is not installed, or a facing map names no projectile
+   * for this dir and the binding has no `projectile` (the procedural fx stays).
    */
   _flight(U, bind, x, y) {
-    const proj = bind.projectile ? this.w.idx?.projectiles?.[lc(bind.projectile)] : null;
+    const proj = thrownProjectile(bind, U.v, this.w.idx);
     const main = proj ? lc(proj.main) : '';
     if (!proj || !main || !this.w.ofx.lib.has(main) || !U.v || !Number.isFinite(x) || !Number.isFinite(y)) return false;
     this._flyThrown(U, bind, x, y);
@@ -1922,12 +1943,13 @@ export class SkillFx {
 
   /**
    * Fly a binding's projectile from the caster to the fx's tile (FX_BINDINGS `fly`: 旅骨's 炼金单元,
-   * 承曦格雷伊's ball; also `flight`). The kit emits the area and no 'atk', so wiring.attack never starts the trail.
+   * 承曦格雷伊's ball; also `flight`, whose `facing` picks the projectile). The kit emits the area and no 'atk',
+   * so wiring.attack never starts the trail.
    * Time is distance / the projectile's speed, clamped to 0.04–3 s [ASSUMED: the sim lands the unit at once
    * and does not wait on this flight]. `followUp` keeps the ground point out of the expected-hit table.
    */
   _flyThrown(U, bind, x, y) {
-    const proj = bind.projectile ? this.w.idx?.projectiles?.[lc(bind.projectile)] : null;
+    const proj = thrownProjectile(bind, U.v, this.w.idx);
     const src = U.v;
     if (!proj || !src || !Number.isFinite(x) || !Number.isFinite(y)) return;
     const speed = Number(proj.movement?.speed);
