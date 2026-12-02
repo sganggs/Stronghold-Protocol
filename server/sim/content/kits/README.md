@@ -196,8 +196,9 @@ const b = JSON.parse(readFileSync('data/backups.json', 'utf8')); for (const id o
    `shared/diy.js diyPool` / `validateDiyPicks` with `kitted`) — never register it under a chess or slot id. A version's
    自选 pick whose only hand-written kit is a tier kit borrows it (`ops/ver-diy.js`, `DIY_BORROW_CHARS`) instead of an
    `op-*` file; `PENDING_DIY_KIT_CHARS` is empty after DESIGN §35.22.9 (`node --test test/versions-keying.test.js` checks it).
-4. `node --test test/content/kits_layout.test.js` checks the name, the key (an owned pick), the registry and that every
-   skill of every form is authored under `skills`.
+4. `node --test test/content/kits_layout.test.js` checks the name, the key (an owned pick of `data/backups.json` or of a
+   version `data/versions/*/backups.json`), the registry and that every skill of every form is authored under `skills`
+   (a version-only pick is built with that version's chess and backups).
 
 **The kit contract** (as for a stand-in): `bb` = the blackboard of the picked skill at the slot's rank; `chess` = the
 composed record (`shared/diy.js diyRecordOf`): `skills` (all three at that rank), `talents` with the picked module's

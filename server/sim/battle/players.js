@@ -227,12 +227,14 @@ export class BattlePlayers {
   /**
    * Field an operator that was not on the board (规程 bench switch: 卡西米尔 melee piece, 阿戈尔 any piece).
    * Field tiles, like spawnToken. Does not spend the match hand. Refuses a tile outside the rect, a living unit
-   * (`unitAt`) or a knocked-out operator (`downOn`). `opts.loadout` is getChess's loadout (null = the record's
-   * default); `opts.stats` overwrite base stats before setup. Returns the operator, or null.
+   * (`unitAt`, except a 卡尔顿 that `yieldsDeployTile`) or a knocked-out operator (`downOn`). `opts.loadout` is
+   * getChess's loadout (null = the record's default); `opts.stats` overwrite base stats before setup. Returns the
+   * operator, or null.
    */
   spawnOperator(playerId, chessId, row, col, opts = {}) {
     if (!Number.isInteger(row) || !Number.isInteger(col) || !this.grid.inRect(row, col)) return null;
-    if (this.unitAt(row, col) || this.downOn(row, col)) return null;
+    const occ = this.unitAt(row, col);
+    if ((occ && !this.yieldsDeployTile(occ)) || this.downOn(row, col)) return null;
     const ps = this.getPlayer(playerId);
     if (!ps) return null;
     const def = this.data.getChess(chessId, opts.loadout ?? null);
