@@ -3,14 +3,15 @@
 // exactly the kit of `<chessId>_a`, whose data record has that charId code name; a 补位 file `standin-<codename>.js`
 // registers exactly the kit of the stand-in character whose charId has that code name (data/backups.json `units`); a
 // 自选 file `op-<codename>.js` registers exactly the kit of the owned-6★ pick with that code name (data/backups.json
-// `diy.ownedPool`) and writes every skill of the operator under `skills`; the registry is the tier groups in order, then
+// `diy.ownedPool`, or a version pool under data/versions/*/backups.json) and writes every skill of the operator under
+// `skills`; the registry is the tier groups in order, then
 // the stand-ins, then the 自选 operators, then the version charId kits (`ver-<codename>.js`, one key) and the borrowed
 // 自选 file `ver-diy.js` (DIY_BORROW_CHARS); content/index.js serves that object; KITTED_CHARS = the 预备干员 +
 // every registered stand-in / operator charId + the borrowed 自选 charIds; no kit file imports a Node-only or
 // server-only module or reads the clock / Math.random (the sim is deterministic and also runs in the browser, /sim/).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { KIT_FILES, TIER_KITS, KITS, STANDIN_KIT_FILES, STANDIN_KITS, OPERATOR_KIT_FILES, OPERATOR_KITS, GENERIC_KIT_CHARS, KITTED_CHARS, VERSION_KIT_FILES, VERSION_KITS, DIY_BORROW_KIT_FILES, DIY_BORROW_KITS, DIY_BORROW_CHARS } from '../../server/sim/content/kits/index.js';
@@ -23,6 +24,33 @@ const KIT_DIR = join(ROOT, 'server/sim/content/kits');
 const CHESS = JSON.parse(readFileSync(join(ROOT, 'data/chess.json'), 'utf8'));
 const BACKUPS = JSON.parse(readFileSync(join(ROOT, 'data/backups.json'), 'utf8'));
 const jsIn = (dir) => readdirSync(join(KIT_DIR, dir)).filter((f) => f.endsWith('.js')).sort();
+
+/** Default backups first, then each version that ships chess + backups. A version-only owned 6★ resolves here. */
+function ownedSources() {
+  const sources = [{ chess: CHESS, backups: BACKUPS }];
+  const root = join(ROOT, 'data/versions');
+  for (const name of readdirSync(root, { withFileTypes: true })) {
+    if (!name.isDirectory()) continue;
+    const dir = join(root, name.name);
+    const chessPath = join(dir, 'chess.json');
+    const backupsPath = join(dir, 'backups.json');
+    if (!existsSync(chessPath) || !existsSync(backupsPath)) continue;
+    sources.push({
+      chess: JSON.parse(readFileSync(chessPath, 'utf8')),
+      backups: JSON.parse(readFileSync(backupsPath, 'utf8')),
+    });
+  }
+  return sources;
+}
+const OWNED_SOURCES = ownedSources();
+function ownedOf(codename) {
+  for (const src of OWNED_SOURCES) {
+    const pool = src.backups?.diy?.ownedPool ?? [];
+    const charId = pool.find((id) => id.replace(/^char_\d+_/, '') === codename);
+    if (charId) return { charId, chess: src.chess, backups: src.backups };
+  }
+  return null;
+}
 
 test('kits/index.js lists every kit file of kits/ops/ exactly once, and only those', () => {
   const listed = [...KIT_FILES.flat(), ...STANDIN_KIT_FILES, ...OPERATOR_KIT_FILES, ...VERSION_KIT_FILES, ...DIY_BORROW_KIT_FILES];
@@ -45,23 +73,24 @@ test('a stand-in kit file standin-<codename>.js registers the kit of that stand-
   }
 });
 
-test('a 自选 kit file op-<codename>.js registers the kit of that owned-6★ pick (data/backups.json diy.ownedPool), every skill under `skills`', async () => {
-  const pool = BACKUPS.diy.ownedPool;
+test('a 自选 kit file op-<codename>.js registers the kit of that owned-6★ pick (data/backups.json diy.ownedPool, or a version pool), every skill under `skills`', async () => {
   for (const file of OPERATOR_KIT_FILES) {
     const m = /^op-([a-z0-9]+)\.js$/.exec(file);
     assert.ok(m, `${file}: name`);
-    const charId = pool.find((id) => id.replace(/^char_\d+_/, '') === m[1]);
-    assert.ok(charId, `${file}: no owned-6★ pick with the code name ${m[1]}`);
+    const owned = ownedOf(m[1]);
+    assert.ok(owned, `${file}: no owned-6★ pick with the code name ${m[1]}`);
+    const { charId, chess, backups } = owned;
     const mod = await import(`../../server/sim/content/kits/ops/${file}`);
     assert.deepEqual(Object.keys(mod.default), [charId], `${file}: default export`);
     assert.equal(typeof mod.default[charId], 'function', `${file}: kit builder`);
     assert.equal(OPERATOR_KITS[charId], mod.default[charId], `${file}: registered`);
     assert.equal(KITS[charId], mod.default[charId], `${file}: in the merged registry`);
     // every skill of every slot form is authored (a 自选 piece has no default skill: the pick chooses any), built from the
-    // composed record and its def as the sim does (shared/diy.js diyRecord, simdata normalizeChess)
+    // composed record and its def as the sim does (shared/diy.js diyRecord, simdata normalizeChess). A version-only
+    // pick uses that version's chess and backups.
     for (const slot of ['chess_char_5_diy1_a', 'chess_char_6_diy1_a']) {
       for (const elite of [false, true]) {
-        const rec = diyRecord(slot, { charId, skillIndex: 0 }, { elite, data: { chess: CHESS, backups: BACKUPS } });
+        const rec = diyRecord(slot, { charId, skillIndex: 0 }, { elite, data: { chess, backups } });
         assert.ok(rec, `${file}: a legal pick of ${slot}`);
         const kit = mod.default[charId](rec.skill.bb, rec, normalizeChess(rec));
         assert.deepEqual(Object.keys(kit.skills || {}).sort(), rec.skills.map((s) => s.skillId).sort(), `${file}@${slot}${elite ? ' elite' : ''}: skills`);

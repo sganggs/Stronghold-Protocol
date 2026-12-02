@@ -139,9 +139,9 @@ const EXPECT = Object.freeze({
     meta: { dispatchTicket: [], pager: [], pointer: [], customerBounty: [], scroll: [], customerDestroy: [], cauldron: [] }, cells: [],
   },
   // 规程·序列Ⅱ: 镜匠 is one more charId kit. 瑰盐, 凯瑟琳 and 诗怀雅 keep a tier kit, so the tier count is one higher
-  // and the charId-kit count stays. 莫菲丝 is the one pending 自选 pick (PENDING_NEW_DIY_CHARS).
+  // and the charId-kit count stays. 莫菲丝 has op-morphs.js (PENDING_NEW_DIY_CHARS is empty).
   'data/versions/act3autochess-v3_1_1': {
-    kits: { own: 3, tier: 67, op: 74, pending: 0 }, diy: { kitted: 68, generic: 3, pending: 1 }, standIns: { kitted: 112, generic: 22 },
+    kits: { own: 3, tier: 67, op: 74, pending: 0 }, diy: { kitted: 69, generic: 3, pending: 0 }, standIns: { kitted: 112, generic: 22 },
     items: 24, handlers: 13, battleEffect: 88,
     hammers: ['chess_item_4_05_e', 'chess_item_3_08_e', 'chess_item_3_09_e', 'chess_item_2_03_e', 'chess_item_5_07_e'],
     meta: { dispatchTicket: [], pager: [], pointer: [], customerBounty: [], scroll: [], customerDestroy: [], cauldron: [] }, cells: [],

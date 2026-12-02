@@ -1,5 +1,5 @@
 // 第三期下半 (act3autochess@V3_1_1): 镜匠, 截云, 诗怀雅's existing kit, 定期存折, 星极's merge count,
-// 风丸 / 凯瑟琳 tokens, and 莫菲丝 left pending.
+// 风丸 / 凯瑟琳 tokens, and 莫菲丝's 自选 kit.
 // File-level setGameData: node:test runs the tests in one file concurrently. Run this file in its own
 // `node --test` process, apart from test/versions-keying.test.js.
 import { test, before, after } from 'node:test';
@@ -484,13 +484,13 @@ test('星极 merges at 2 on the chess id that version gives her; 瑰盐 stays 3'
   assert.deepEqual(V3.config.economy.mergeCountOverrides, { chess_char_2_19_a: 2 });
 });
 
-test('莫菲丝 is a legal 自选 pick the kitted gate drops; 卡尔顿 lives on the backup token table', () => {
-  assert.ok(PENDING_NEW_DIY_CHARS.includes('char_4152_morphs'));
+test('莫菲丝 is a legal 自选 pick the kitted gate keeps; 卡尔顿 lives on the backup token table', () => {
+  assert.equal(PENDING_NEW_DIY_CHARS.includes('char_4152_morphs'), false);
   assert.ok(V31.backups.diy.ownedPool.includes('char_4152_morphs'));
   assert.equal(V3.backups.diy.ownedPool.includes('char_4152_morphs'), false);
   assert.equal(diyPool(6, { data: V31 }).includes('char_4152_morphs'), true);
   assert.equal(diyPool(5, { data: V31 }).includes('char_4152_morphs'), true);
-  assert.equal(diyPool(6, { data: V31, kitted: KITTED_CHARS }).includes('char_4152_morphs'), false);
+  assert.equal(diyPool(6, { data: V31, kitted: KITTED_CHARS }).includes('char_4152_morphs'), true);
   assert.equal(V31.tokens.token_10073_morphs_ghost, undefined);
   assert.ok(V31.backups.tokens.token_10073_morphs_ghost);
   const ds = new DataSource(V31);
@@ -499,5 +499,5 @@ test('莫菲丝 is a legal 自选 pick the kitted gate drops; 卡尔顿 lives on
   const def = ds.getChess(slot, { diy: { charId: 'char_4152_morphs', skillIndex: 0, uniEquipId: null } });
   assert.ok(def);
   assert.equal(def.charId, 'char_4152_morphs');
-  assert.equal(officialKitKey(def, V31), null);
+  assert.equal(officialKitKey(def, V31), 'char_4152_morphs');
 });
