@@ -69,7 +69,7 @@ export default Object.freeze({
   // [ASSUMED] Advanced communicators and elite carriers use the same exception; the recording verifies normal on normal only.
   recruitTierExempt: Object.freeze(['chess_char_5_22_a']),
   config: Object.freeze({
-    // Per-round added aceffect_enemy_* . 终极: one new global_effect per round in two CN co-op matches on
+    // Per-round added aceffect_enemy_* . 第三期上半's 终极: one new global_effect per round in two CN co-op matches on
     // 2026-11-25 (m06 / m11), §37.353. 绝境 / 险境 / 标准: the same public spawn preview
     // (https://www.lubiao.wiki/tools/garrison-spawn-preview, data script https://www.lubiao.wiki/_nuxt/DQTTtovG.js,
     // key seq1). That file's covenant-lower.mode_multi_abyss matches 下半 co-op 终极 in data/config.json (research 01
@@ -81,7 +81,17 @@ export default Object.freeze({
     // level_event_1 with co-op 险境/标准, while 绝境 and 终极 both use level_event_2 and still differ, so the event
     // id does not give a solo list. 标准 is 14 rounds in the preview (no hidden round).
     enemyRoundEffects: Object.freeze({
-      mode_multi_abyss: roundEffects(['8', '6', '1', '7', '2_2', '7', '7', '9', '16', '2_2', '8', '10', '15', '7', '2_2']),
+      // 第三期下半 (2.8.01) co-op 终极, re-measured (§37.426). A CN player compared two live co-op 终极 matches (NGA tid
+      // 48023613, 2026-12-02: live_20261110_143725 on 2.7.91, live_20261202_135525 on 2.8.01). The 2.7.91 curve is
+      // 第三期上半's list ['8', '6', '1', '7', '2_2', '7', '7', '9', '16', '2_2', '8', '10', '15', '7', '2_2'] to the
+      // last digit (HP ×15.96, ATK ×2.14 at R15). On 2.8.01 the +30 % move speed from R3 (急行军) and every attack-speed
+      // add are gone, HP ends at ×11.19 and ATK at ×2.14. One effect per round with the official values reproduces
+      // every point of both published curves: R3 / R8 / R15 HP ×1.08, R5 / R7 / R12 HP ×1.2, R9 HP ×1.25, R10 the new
+      // 攻坚装备LIX (ATK ×1.1, HP ×1.25), R13–R14 ATK ×1.1 HP ×1.15, the other rounds ATK ×1.1 HP ×1.2. [ASSUMED] the ids
+      // where several effects share those values: one without attack speed, of the same exclusion family (the
+      // supply-style list for HP-only rounds). 绝境 / 险境 / 标准 below keep 第三期上半's lists [ASSUMED]: no 2.8.01
+      // measurement of them yet.
+      mode_multi_abyss: roundEffects(['9', '7', '2', '7', '2_3', '7', '2_3', '2', '16', '38', '9', '2_3', '27', '27', '2']),
       mode_multi_hard: roundEffects(['7', '7', null, '7', '2_2', '7', '7', null, '2_2', '2_2', '7', '2_3', '21', '21', '2']),
       mode_multi_normal: roundEffects(['4', '7', null, '7', '2', '2', '12', '14', '13', '2', '13', '13', '20', null, '2']),
       mode_multi_funny: roundEffects(['4', '2', null, null, null, '2', null, null, null, null, null, '3', null, null]),

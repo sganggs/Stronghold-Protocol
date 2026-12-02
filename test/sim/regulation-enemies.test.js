@@ -683,6 +683,34 @@ test('蕴核饲育者 children keep move_speed as a multiplier', () => {
   assert.equal(h.b.errors.length, 0);
 });
 
+test('第三期下半 co-op 终极 follows the 2.8.01 live match: no 急行军, no attack speed, HP ×11.19 at R15 (§37.426)', () => {
+  const scales = V11.config.modes.mode_multi_abyss.enemyScale;
+  // per-round factors read off the published 2.7.91 / 2.8.01 curves (NGA tid 48023613, live co-op 终极 matches)
+  const hpStep = [1.2, 1.2, 1.08, 1.2, 1.2, 1.2, 1.2, 1.08, 1.25, 1.25, 1.2, 1.2, 1.15, 1.15, 1.08];
+  const atkUp = [1, 1, 0, 1, 0, 1, 0, 0, 0, 1, 1, 0, 1, 1, 0];
+  let hp = 1, atk = 1;
+  for (let i = 0; i < 15; i++) {
+    hp *= hpStep[i];
+    if (atkUp[i]) atk *= 1.1;
+    const r = scales[i + 1];
+    assert.ok(near(r.hp, hp), `R${i + 1} HP: ${r.hp} vs ${hp}`);
+    assert.ok(near(r.atk, atk), `R${i + 1} ATK: ${r.atk} vs ${atk}`);
+    assert.equal(r.aspdAdd, 0, `R${i + 1} ASPD`);
+    assert.equal(r.speed, 1, `R${i + 1} 移速`);
+  }
+  assert.ok(Math.abs(scales[15].hp - 11.19) < 0.005, `R15 HP ${scales[15].hp}: ×11.19 as published`);
+  assert.ok(Math.abs(scales[15].atk - 2.14) < 0.005, `R15 ATK ${scales[15].atk}: ×2.14 as published`);
+  // the published 2.8.01 / 2.7.91 HP ratios
+  const old = V.config.modes.mode_multi_abyss.enemyScale;
+  for (const [r, ratio] of [[3, 1.08], [4, 1.08], [8, 0.9], [12, 0.8], [15, 0.7]]) {
+    assert.ok(Math.abs(scales[r].hp / old[r].hp - ratio) < 0.005, `R${r} HP ratio ${scales[r].hp / old[r].hp}`);
+  }
+  // 绝境 / 险境 / 标准 keep 第三期上半's lists [ASSUMED]: no 2.8.01 measurement of them
+  for (const mode of ['mode_multi_hard', 'mode_multi_normal', 'mode_multi_funny']) {
+    assert.deepEqual(V11.config.modes[mode].enemyScale, V.config.modes[mode].enemyScale, mode);
+  }
+});
+
 test('规程 co-op 终极 round stats match the observed R1–R15 global effects', () => {
   const scales = V.config.modes.mode_multi_abyss.enemyScale;
   const hp = [1.2, 1.44, 1.44, 1.728, 2.2464, 2.69568, 3.234816, 3.881779, 4.852224, 6.307891, 7.569469,
