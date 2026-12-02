@@ -275,8 +275,10 @@ describe('3: the temp overflow row (临时整备区)', () => {
     assert.match(game, /const readyWhy = phase === PHASE\.PREP && alive && !priv\?\.ready && \(hasPersonalChoice \|\| temp\.count > 0\);/);
     assert.match(game, /readyWhy && 'has-readywhy'/);
     const css = read('public/css/screens/game.css');
-    assert.match(css, /\.gm__effects \{ position: absolute; right: \.3rem; top: 2\.4rem; \}/);
-    assert.match(css, /\.gm\.has-readywhy \.gm__effects \{ top: calc\(2\.4rem \+ max\(\.3rem, 16px\)\); \}/);
+    // 2.4rem under the hand-made clock, under an official pack's countdown cluster otherwise (--gm-cd-foot: the community
+    // report on 可露希尔's countdown, test/ui/countdown-strategy.test.js); the reason line moves it from either top
+    assert.match(css, /\.gm__effects \{ position: absolute; right: \.3rem; top: max\(2\.4rem, calc\(var\(--gm-cd-foot, 0rem\) \+ \.3rem\)\); \}/);
+    assert.match(css, /\.gm\.has-readywhy \.gm__effects \{ top: calc\(max\(2\.4rem, calc\(var\(--gm-cd-foot, 0rem\) \+ \.3rem\)\) \+ max\(\.3rem, 16px\)\); \}/);
   });
 });
 

@@ -471,31 +471,63 @@ export function useTwoTap({ editable, keys }) {
  * 其中1件". Each slot is drawn by its kind: an item slot is an item card (icon, name, tier, description, FREE) — player
  * report #6 after 0.1.0, the items used to be drawn as nameless operator cards — and the header names the offer
  * (gameLogic.offerHeader: 晋升奖励 / the strategy's effect name …; "之后还有 N 项" while more offers wait behind it).
+ * The offer keeps the shop row's slots (community report 「三合一等给的自选商店卡片会被抬高」): `fronts` empty slots, then
+ * the cards in the last operator slots, as the canvas shop (ShopCanvas.shopRewardRow) and the official shop draw them,
+ * and the header in the equipment slot's place, a card's size — the cards keep the shop cards' place and size.
+ * @param {{ fronts?: number, frontFace?: any }} props  frontFace: the face pack's empty card (EmptyArt), as on the shop's
+ *   own empty slots
  */
-export function RewardCards({ offer, priv, editable, onPick, onDetail, onLater, armed, onTap, offBonds = null, reg = false, faceModels = null, facePack = null, still = false, backing = null }) {
+export function RewardCards({ offer, priv, editable, onPick, onDetail, onLater, armed, onTap, offBonds = null, reg = false, faceModels = null, facePack = null, still = false, backing = null,
+  fronts = 0, frontFace = null }) {
   const head = offerHeader(offer);
-  return html`<div class=${cx('shopbar__reward', head.items && 'is-items')} role="group" aria-label=${head.title}>
-    <div class="rwtag">
-      <${Icon} name=${head.icon} class="rwtag__icon" />
-      <b class="rwtag__title">${head.title}</b>
-      <span class="rwtag__micro">${head.micro}</span>
-      <span class="rwtag__sub">${head.sub}</span>
-      ${head.more ? html`<span class="rwtag__sub rwtag__more">${head.more}</span>` : null}
-      <button type="button" class="rwtag__later" onClick=${onLater} title=${t('稍后选择（回合结束后消失）')}><${Icon} name="minus" />${t('稍后')}</button>
+  const lead = Math.max(0, fronts | 0);
+  return html`<${Fragment}>
+    ${lead ? html`<div class="shopbar__rwfronts" aria-hidden="true">${Array.from({ length: lead }, (_, i) => html`<${RewardFront} key=${`f${i}`} reg=${reg} face=${frontFace} />`)}</div>` : null}
+    <div class=${cx('shopbar__reward', head.items && 'is-items')} role="group" aria-label=${head.title}>
+      <div class="rwtag">
+        <${Icon} name=${head.icon} class="rwtag__icon" />
+        <b class="rwtag__title">${head.title}</b>
+        <span class="rwtag__micro">${head.micro}</span>
+        <span class="rwtag__sub">${head.sub}</span>
+        ${head.more ? html`<span class="rwtag__sub rwtag__more">${head.more}</span>` : null}
+        <button type="button" class="rwtag__later" onClick=${onLater} title=${t('稍后选择（回合结束后消失）')}><${Icon} name="minus" />${t('稍后')}</button>
+      </div>
+      <div class="shopbar__rwcards">
+        ${offer.slots.map((s, i) => {
+          if (!s || s.sold) return html`<div key=${`rw${i}`} class=${cx('scard', 'scard--sold', reg && 'scard--reg', s && s.kind === 'item' && 'scard--item')}><span class="scard__soldtxt"><span>${t('已选择')}</span></span></div>`;
+          const kind = s.kind === 'item' ? 'item' : 'chess';
+          const reason = shopBlockReason('reward', { config: data.get('config'), priv, editable, slot: s, ...LOOKUPS });
+          const tier = Math.max(1, Math.min(6, Number((kind === 'item' ? LOOKUPS.getItem(s.id) : LOOKUPS.getChess(s.id))?.tier) || 1));
+          const props = { slot: { ...s, price: 0 }, idx: i, free: true, reason, reg, faceModel: reg ? faceModels?.[kind]?.[tier - 1] : null, facePack, still, backing: reg ? null : backing,
+            armed: armed === armKey('r', i, s), onBuy: onPick, onDetail,
+            onTap: (idx) => onTap('r', idx, s, kind, reason, onPick) };
+          return kind === 'item' ? html`<${ItemCard} key=${`rw${i}:${s.id}`} ...${props} />` : html`<${ChessCard} key=${`rw${i}:${s.id}`} priv=${priv} offBonds=${offBonds} ...${props} />`;
+        })}
+      </div>
     </div>
-    <div class="shopbar__rwcards">
-      ${offer.slots.map((s, i) => {
-        if (!s || s.sold) return html`<div key=${`rw${i}`} class=${cx('scard', 'scard--sold', reg && 'scard--reg', s && s.kind === 'item' && 'scard--item')}><span class="scard__soldtxt"><span>${t('已选择')}</span></span></div>`;
-        const kind = s.kind === 'item' ? 'item' : 'chess';
-        const reason = shopBlockReason('reward', { config: data.get('config'), priv, editable, slot: s, ...LOOKUPS });
-        const tier = Math.max(1, Math.min(6, Number((kind === 'item' ? LOOKUPS.getItem(s.id) : LOOKUPS.getChess(s.id))?.tier) || 1));
-        const props = { slot: { ...s, price: 0 }, idx: i, free: true, reason, reg, faceModel: reg ? faceModels?.[kind]?.[tier - 1] : null, facePack, still, backing: reg ? null : backing,
-          armed: armed === armKey('r', i, s), onBuy: onPick, onDetail,
-          onTap: (idx) => onTap('r', idx, s, kind, reason, onPick) };
-        return kind === 'item' ? html`<${ItemCard} key=${`rw${i}:${s.id}`} ...${props} />` : html`<${ChessCard} key=${`rw${i}:${s.id}`} priv=${priv} offBonds=${offBonds} ...${props} />`;
-      })}
-    </div>
+  <//>`;
+}
+
+/**
+ * An empty operator slot in front of the reward cards: the face pack's empty card, as the shop's own empty slots and the
+ * canvas's reward row show it; a bare inert frame without a pack (the lite package). Decoration (its row is aria-hidden):
+ * no label, no tap.
+ * @param {{ reg?: boolean, face?: any }} props
+ */
+function RewardFront({ reg = false, face = null }) {
+  return html`<div class=${cx('scard', 'scard--sold', 'scard--empty', 'scard--vacant', 'scard--rwfront', reg && 'scard--reg', face && 'has-empty-art')}>
+    <${EmptyArt} face=${face} reg=${reg} />
   </div>`;
+}
+
+/**
+ * How many empty slots go in front of a reward offer's cards: the shop row's operator slots and its equipment slot (the
+ * lone empty one included, as ShopBar draws it) less the offer's cards and the header's slot. A longer offer (a 6-card
+ * 精锐版一次性促销券) grows the row, as on the canvas.
+ * @param {number} chessSlots @param {number} itemCards @param {number} offerSlots
+ */
+export function rewardFronts(chessSlots, itemCards, offerSlots) {
+  return Math.max(0, (chessSlots | 0) + (itemCards | 0) - (offerSlots | 0) - 1);
 }
 
 /**
@@ -597,6 +629,9 @@ export function ShopBar({ priv, editable, collapsed, refreshBusy = false, onColl
   const frzReason = editable ? null : shopBlockReason('freeze', { config: data.get('config'), priv, editable });
   const free = Number(shop.freeRefreshes) || 0;
   const showReward = !!(reward && Array.isArray(reward.slots) && reward.slots.length);
+  // the reward row keeps the shop row's slots: its operator slots and its equipment slot (one drawn empty when the layout
+  // has one and no card is there, as below)
+  const fronts = showReward ? rewardFronts(chessSlots.length, itemSlots.length || (layout?.item === 0 ? 0 : 1), reward.slots.length) : 0;
 
   // A completed upgrade changes the level, so its confirmation cannot carry into the next upgrade.
   const levelKey = `lv:${shop.level ?? 1}`;
@@ -678,7 +713,7 @@ export function ShopBar({ priv, editable, collapsed, refreshBusy = false, onColl
         <div class="shopbar__row">
           <${RegLevelCard} shop=${shop} reason=${lvReason} armed=${armed === levelKey} onTap=${tapLevel} themeId=${settings?.uiTheme} />
           ${showReward ? html`<${RewardCards} offer=${reward} priv=${priv} editable=${editable} onPick=${onReward} onDetail=${onDetail} onLater=${onRewardLater}
-              armed=${armed} onTap=${tapCard} offBonds=${offBonds} reg=${true} faceModels=${faceModels} facePack=${facePack} still=${still} />`
+              armed=${armed} onTap=${tapCard} offBonds=${offBonds} reg=${true} faceModels=${faceModels} facePack=${facePack} still=${still} fronts=${fronts} frontFace=${emptyFace} />`
             : html`<div class="shopbar__cards">
             ${chessSlots.map(({ s, i }) => {
               if (!s) return html`<${EmptyCard} key=${`e${i}`} reg=${true} face=${emptyFace} />`;
@@ -732,7 +767,7 @@ export function ShopBar({ priv, editable, collapsed, refreshBusy = false, onColl
     <div class="shopbar__row">
       <${LevelCard} shop=${shop} reason=${lvReason} armed=${armed === levelKey} onTap=${tapLevel} />
       ${showReward ? html`<${RewardCards} offer=${reward} priv=${priv} editable=${editable} onPick=${onReward} onDetail=${onDetail} onLater=${onRewardLater}
-          armed=${armed} onTap=${tapCard} offBonds=${offBonds} backing=${covenantBacking} />`
+          armed=${armed} onTap=${tapCard} offBonds=${offBonds} backing=${covenantBacking} fronts=${fronts} frontFace=${emptyFace} />`
         : html`<div class="shopbar__cards">
         ${chessSlots.map(({ s, i }) => {
           if (!s) return html`<${EmptyCard} key=${`e${i}`} face=${emptyFace} />`;

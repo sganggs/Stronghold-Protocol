@@ -230,20 +230,31 @@
 
 /* (no drag-to-sell zone: selling is the underframe's 出售 +N button — research 09 §5) */
 
-/* ---- merge reward (inline: replaces the operator cards) ---- */
-.shopbar__reward { display: flex; gap: .08rem; padding: 0 .08rem 0 0; position: relative; animation: pop-in var(--t-slow) var(--ease-out); }
+/* ---- merge reward (inline: in place of the operator cards and the equipment slot) ---- */
+/* The free pick-one row keeps the shop row's slots (community report 「三合一等给的自选商店卡片会被抬高」): the empty
+   slots' faces in front, the cards in the last operator slots, the header (rwtag) a card's size in the equipment slot's
+   place (shopBar.js RewardCards / rewardFronts), as the canvas shop draws the offer in the normal row. The header never
+   sizes the row (`contain: size`, as the 盟约 funds column, §37.233): it used to be a column 2.38rem tall beside the cards,
+   taller than either shop's cards, and the cards hung from its top — up to .66rem above the shop cards' bottom edge in 规程,
+   whose cluster also grew to its fit scale (useRegFit) on the narrower row. */
+.shopbar__rwfronts { display: flex; gap: .08rem; }
+.shopbar__reward { position: relative; display: flex; gap: .08rem; animation: pop-in var(--t-slow) var(--ease-out); }
 .shopbar__reward::before { content: ''; position: absolute; inset: -.06rem -.04rem; border: 1px solid rgba(255, 198, 0, .55);
   box-shadow: 0 0 .24rem rgba(255, 198, 0, .18), inset 0 0 .3rem rgba(255, 198, 0, .08); pointer-events: none; }
+/* After the cards on screen, first in the DOM (its title names the group). The margin is the equipment slot's padding and
+   dashed edge (.shopbar__item): the row keeps its width. --rw-k scales the type with the card (game-reghud.css). */
 .rwtag {
-  width: .92rem; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .06rem; padding: .08rem .04rem;
+  --rw-k: 1;
+  order: 1; flex: none; width: 1.56rem; margin-left: calc(.08rem + 1px); contain: size;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(.06rem * var(--rw-k)); padding: calc(.08rem * var(--rw-k)) .06rem;
   background: linear-gradient(180deg, rgba(255, 198, 0, .22), rgba(255, 198, 0, .06)); color: var(--gold); text-align: center;
 }
-.rwtag__icon { width: .34rem; height: .34rem; filter: drop-shadow(0 0 .08rem rgba(255, 198, 0, .6)); }
-.rwtag__title { writing-mode: vertical-rl; font-size: .22rem; font-weight: 900; letter-spacing: .2em; line-height: 1; }
-.rwtag__micro { font-family: var(--font-display); font-size: .09rem; letter-spacing: .14em; opacity: .75; }
-.rwtag__sub { font-size: .12rem; color: var(--text-md); line-height: 1.3; }
+.rwtag__icon { flex: none; width: calc(.34rem * var(--rw-k)); height: calc(.34rem * var(--rw-k)); filter: drop-shadow(0 0 .08rem rgba(255, 198, 0, .6)); }
+.rwtag__title { font-size: calc(.22rem * var(--rw-k)); font-weight: 900; letter-spacing: .06em; line-height: 1.15; overflow-wrap: anywhere; }
+.rwtag__micro { font-family: var(--font-display); font-size: calc(.09rem * var(--rw-k)); letter-spacing: .14em; opacity: .75; }
+.rwtag__sub { font-size: calc(.12rem * var(--rw-k)); color: var(--text-md); line-height: 1.3; }
 .rwtag__more { color: var(--gold); }
-.rwtag__later { display: flex; align-items: center; gap: .02rem; margin-top: .04rem; padding: .02rem .08rem; font-size: .13rem; color: var(--text-lo);
+.rwtag__later { display: flex; align-items: center; gap: .02rem; margin-top: calc(.04rem * var(--rw-k)); padding: .02rem .08rem; font-size: calc(.13rem * var(--rw-k)); color: var(--text-lo);
   background: rgba(0, 0, 0, .35); border: 1px solid var(--line-2); }
 .rwtag__later .icon { width: .12rem; height: .12rem; }
 .rwtag__later:hover { color: var(--text-hi); border-color: var(--line-3); }

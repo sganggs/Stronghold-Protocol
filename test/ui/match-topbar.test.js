@@ -101,7 +101,8 @@ test('screens/game.js: the HUD waits only while 协议启动！ shows, comes in 
   assert.match(g, /useEffect\(\(\) => \{\n\s+if \(bootShown\) \{ if \(!reducedMotion\(\) && hudCame\.current !== boot\.key\) setHudIn\('wait'\); return; \}\n\s+if \(boot\) hudCame\.current = boot\.key;\n\s+setHudIn\(\(s\) => \(s === 'wait' \? 'enter' : s\)\);\n\s+\}, \[bootShown\]\);/);
   assert.match(g, /if \(hudIn !== 'enter'\) return undefined;\n\s+const id = setTimeout\(\(\) => setHudIn\(null\), 1200\);/);
   assert.doesNotMatch(g, /roundPopShown|setHudIn\('enter'\), 4000/, 'no wait for the round plate, no 4 s cap');
-  assert.match(g, /<div class=\$\{cx\('gm__hud', hudIn && `is-\$\{hudIn\}`\)\} ref=\$\{hudElRef\}>/);
+  // (style: an official pack's countdown foot for the strategy column and the DP counter, test/ui/countdown-strategy.test.js)
+  assert.match(g, /<div class=\$\{cx\('gm__hud', hudIn && `is-\$\{hudIn\}`\)\} ref=\$\{hudElRef\} style=\$\{cdFootStyle\}>/);
   assert.match(g, /held=\$\{hudIn === 'wait'\} \/>/);
 });
 
