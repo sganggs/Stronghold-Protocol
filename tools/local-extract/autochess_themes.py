@@ -141,8 +141,6 @@ TRIGGER_ORDER = (
 # (audio/sound_beta_2/voice_cn|voice|voice_en|voice_kr/<id>.ab, docs/ASSETS.md 干员战斗语音). Each dub is written under
 # voice/<dub>/ with the Chinese clip names and listed in theme.json `voiceLangs`.
 VOICE_DUBS = (('jp', 'voice'), ('en', 'voice_en'), ('kr', 'voice_kr'))
-# The content hash the 2.8 Windows client puts before `.ab` (bundle_key).
-BUNDLE_HASH = re.compile(r'\.[0-9a-f]{6}(?=\.ab$)')
 HEX_COLOR = re.compile(r'^#[0-9A-F]{6}([0-9A-F]{2})?$')
 PIN_RE = re.compile(r"default:\s*'([0-9a-f]{40})'")
 VERSION_RE = re.compile(r'CN data (\d+\.\d+\.\d+)')
@@ -1367,9 +1365,10 @@ def bundle_key(name):
     The Windows client of 2.8 (2026-11-24) names every bundle `<stem>.<6 hex>.ab`
     (`ui/autochess/autochessvariantskin/[uc]ac_s_closur.759d59.ab`, `audio/autochess_skin_se/ac_n_iron.03c094.ab`); the
     iOS client, a hot-update cache from before 2.8 and a backup keep `<stem>.ab`. Both are indexed under the plain
-    name, so `_find_ending(index, 'voice_cn/ac_s_closur.ab')` finds either.
+    name, so `_find_ending(index, 'voice_cn/ac_s_closur.ab')` finds either. The hash rule is bundle_paths' (one
+    6-hex suffix right before `.ab`), shared with every other lookup of the extractor.
     """
-    return BUNDLE_HASH.sub('', str(name).lower())
+    return bundle_paths.logical_posix(str(name).lower())
 
 
 def _index_bundles(roots):
