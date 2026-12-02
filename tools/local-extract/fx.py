@@ -53,6 +53,8 @@ import zlib
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
+import bundle_paths
+
 FX_SUB = 'fx'
 FORMAT_VERSION = 1      # the descriptors and textures.json (§33.4–§33.8)
 MESH_VERSION = 2        # the meshes (§33.9): 2 since Phase 1c — vertex colours 0…1 (version 1 wrote the bytes, 0…255)
@@ -644,9 +646,27 @@ def scan_cabs(ab_root, dirs=CAB_DIRS, files=CAB_FILES):
     paths = []
     for d in dirs:
         base = Path(ab_root) / d
-        if base.is_dir():
-            paths += [p for p in base.rglob('*') if p.is_file() and p.suffix in ('.ab', '.bin')]
-    paths += [Path(ab_root) / f for f in files if (Path(ab_root) / f).is_file()]
+        if not base.is_dir():
+            continue
+        # Walk order stays the plain-tree order. A hashed sibling replaces that slot
+        # (the plain file wins when both names are present).
+        slot = {}
+        for p in base.rglob('*'):
+            if not p.is_file() or p.suffix not in ('.ab', '.bin'):
+                continue
+            if p.suffix == '.bin':
+                paths.append(p)
+                continue
+            logical = bundle_paths.logical_posix(p.relative_to(base).as_posix())
+            if logical not in slot:
+                slot[logical] = len(paths)
+                paths.append(p)
+            else:
+                paths[slot[logical]] = bundle_paths.choose([paths[slot[logical]], p])
+    for name in files:
+        found = bundle_paths.resolve(ab_root, name)
+        if found is not None:
+            paths.append(found)
     for p in paths:
         try:
             for name in bundle_nodes(p, lz4.block, decompress_lz4ak):
@@ -722,7 +742,10 @@ class AssetEnv:
         return self.loaded[path]
 
     def load_rel(self, rel):
-        return self.load(self.ab_root / rel)
+        path = bundle_paths.resolve(self.ab_root, rel)
+        if path is None:
+            raise FileNotFoundError(rel)
+        return self.load(path)
 
     def _index(self):
         def walk(f):
@@ -1466,7 +1489,8 @@ def container_index(ab_root, globs, cache_file, jobs, log):
         cache = json.loads(Path(cache_file).read_text(encoding='utf-8'))
     except (OSError, ValueError):
         cache = {}
-    rels = sorted({p.relative_to(ab_root).as_posix() for g in globs for p in Path(ab_root).glob(g) if p.is_file()})
+    root = Path(ab_root)
+    rels = sorted({p.relative_to(root).as_posix() for g in globs for p in bundle_paths.glob_bundles(root, g)})
     todo = []
     for rel in rels:
         st = (Path(ab_root) / rel).stat()
@@ -1483,8 +1507,13 @@ def container_index(ab_root, globs, cache_file, jobs, log):
         for rel, size, mtime, names in results:
             cache[rel] = {'size': size, 'mtime': mtime, 'prefabs': names}
         log(f'  container index: {len(todo)} bundles read in {time.time() - t0:.1f}s')
-        Path(cache_file).parent.mkdir(parents=True, exist_ok=True)
-        Path(cache_file).write_text(json.dumps({r: cache[r] for r in rels if r in cache}), encoding='utf-8')
+        # The scan result is already in memory. A cache the process cannot write (read-only
+        # .cache/, or a full disk) must not drop the prefab map the caller is about to use.
+        try:
+            Path(cache_file).parent.mkdir(parents=True, exist_ok=True)
+            Path(cache_file).write_text(json.dumps({r: cache[r] for r in rels if r in cache}), encoding='utf-8')
+        except OSError as err:
+            log(f'  warn container index: cannot write {cache_file} ({err})')
     out = {}
     for rel in rels:
         for n in cache.get(rel, {}).get('prefabs', []):
@@ -2167,7 +2196,8 @@ def parse_unit(env, rel, name, kind):
     root = env.prefabs(rel).get(name)
     if root is None:
         return None
-    unit = {'kind': kind, 'prefab': rel, 'rootClass': None, 'modes': [], 'startEffect': None, 'deadEffect': None, 'graphic': None}
+    unit = {'kind': kind, 'prefab': bundle_paths.logical_posix(rel), 'rootClass': None, 'modes': [],
+            'startEffect': None, 'deadEffect': None, 'graphic': None}
     strings, gos, mbs_of = set(), [], {}
     gkey = lambda o: (id(o.assets_file), o.path_id)  # noqa: E731
     stack = [(root, '')]
@@ -3113,7 +3143,7 @@ def crawl_units(ab_root, cabs, unit_ids, gd, eff, enemy_idx, token_idx, log):
         try:
             if uid.startswith('char_'):
                 rel = f'charpack/{uid}.ab'
-                u = parse_unit(env, rel, uid, 'char') if (Path(ab_root) / rel).exists() else None
+                u = parse_unit(env, rel, uid, 'char') if bundle_paths.resolve(ab_root, rel) is not None else None
             elif uid.startswith('enemy_'):
                 rel = enemy_idx.get(uid)
                 u = parse_unit(env, rel, uid, 'enemy') if rel else None
@@ -3219,7 +3249,7 @@ def crawl_units(ab_root, cabs, unit_ids, gd, eff, enemy_idx, token_idx, log):
             if uid.startswith('char_'):
                 arts = f'chararts/{uid}.ab'
                 pts = skin_points(env, arts, 'defaultskin', u.get('graphic'), container=f'/{uid}/defaultskin.prefab') \
-                    if (Path(ab_root) / arts).exists() else None
+                    if bundle_paths.resolve(ab_root, arts) is not None else None
                 src = f'{arts} defaultskin'
             else:
                 pts, src = skin_points(env, rel, uid, None, bound_mounts=uid == CANNON_UNIT), f'{rel} {uid}'
@@ -3511,7 +3541,8 @@ def export_fx(ab_root, out_root, manifest, log, selection='sample', keys=None, j
     timings['units'] = time.time() - t0
 
     generic = {v for group in FX_GENERIC.values() for v in group.values()}
-    generic |= {k for k, rel in eff.items() if rel in FX_GENERIC_BUNDLES}
+    generic |= {k for k, rel in eff.items()
+                if rel in FX_GENERIC_BUNDLES or bundle_paths.logical_posix(rel) in FX_GENERIC_BUNDLES}
     if keys:
         wanted = set(keys)
     elif units_only:              # what the re-crawled units name (the set lacks some of it: below)

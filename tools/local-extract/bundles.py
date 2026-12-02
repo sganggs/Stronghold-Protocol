@@ -6,6 +6,8 @@ import tempfile
 from contextlib import contextmanager
 from pathlib import Path, PurePosixPath
 
+import bundle_paths
+
 
 def resource_index(path):
     doc = json.loads(path.read_text(encoding='utf-8'))
@@ -44,14 +46,25 @@ def client_bundles(base, log=print):
     if (downloaded.get('manifestName'), downloaded.get('manifestVersion')) != (
             current.get('manifestName'), current.get('manifestVersion')):
         raise ValueError('hot update and installed resource indexes disagree')
+    # The hot list names bundles without a hash; the packaged index names the file on disk.
+    # An exact index key still wins. A plain name then finds that hashed row and file.
+    original_logical = bundle_paths.logical_record_map(original)
+    installed_logical = bundle_paths.logical_record_map(installed)
     selected, updated, missing = {}, 0, 0
     for name, rec in active.items():
         src = None
-        if installed.get(name, {}).get('hash') == rec['hash'] and (hot / name).is_file():
-            src = hot / name
-            updated += 1
-        elif original.get(name, {}).get('hash') == rec['hash'] and (base / name).is_file():
-            src = base / name
+        got = bundle_paths.lookup_record(installed, installed_logical, name)
+        if got is not None and got.get('hash') == rec['hash']:
+            found = bundle_paths.resolve(hot, name)
+            if found is not None:
+                src = found
+                updated += 1
+        if src is None:
+            got = bundle_paths.lookup_record(original, original_logical, name)
+            if got is not None and got.get('hash') == rec['hash']:
+                found = bundle_paths.resolve(base, name)
+                if found is not None:
+                    src = found
         if src is not None:
             selected[name] = src
         else:

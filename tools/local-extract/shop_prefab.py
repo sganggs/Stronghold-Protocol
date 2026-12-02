@@ -25,6 +25,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import aklz4  # noqa: F401  (registers the LZ4AK decoder)
 import autochess_themes as themes  # noqa: E402
+import bundle_paths  # noqa: E402
 import card_prefab as cp  # noqa: E402
 import unity_deps  # noqa: E402
 
@@ -269,12 +270,15 @@ def main():
 
     themes_root = Path(args.themes)
     out = Path(args.out)
-    theme_bundle = next(iter(themes_root.glob(f'ui/autochess/autochessvariantskin/[[]uc]{args.theme}.ab')), None)
+    theme_rel = f'ui/autochess/autochessvariantskin/[uc]{args.theme}.ab'
+    theme_bundle = bundle_paths.resolve(themes_root, theme_rel)
     if theme_bundle is None:
         raise SystemExit(f'theme bundle not under {themes_root}')
-    battle_bundle = Path(args.battle) if args.battle else themes_root / 'ui/autochess/[uc]autochessbattle.ab'
-    if not battle_bundle.exists():
-        raise SystemExit(f'battle bundle not found: {battle_bundle}')
+    battle_rel = 'ui/autochess/[uc]autochessbattle.ab'
+    # An explicit --battle path is opened as given. The default name is resolved.
+    battle_bundle = Path(args.battle) if args.battle else bundle_paths.resolve(themes_root, battle_rel)
+    if battle_bundle is None or not battle_bundle.is_file():
+        raise SystemExit(f'battle bundle not found: {args.battle or (themes_root / battle_rel)}')
     scanned = [themes_root] + ([Path(args.game)] if args.game else [])
     index = unity_deps.index_bundles(scanned, cache=unity_deps.cache_path(REPO_ROOT), log=print)
     export_shop(theme_bundle, battle_bundle, out, theme=args.theme, index=index, log=print)

@@ -37,6 +37,7 @@ import math
 import re
 from pathlib import Path
 
+import bundle_paths
 import scenes
 
 # m01–m06 and m09–m12. m07 / m08 are not in the season's levelprefab list.
@@ -138,8 +139,8 @@ def prefab_rel(stage_id, piece):
 def find_prefab(stage_id, piece, roots):
     rel = prefab_rel(stage_id, piece)
     for root in roots:
-        path = Path(root) / rel
-        if path.is_file():
+        path = bundle_paths.resolve(root, rel)
+        if path is not None:
             return path
     return None
 
@@ -687,7 +688,11 @@ def export_regulation(ab_root, out_root, manifest, log, ids, roots, material_inf
     for stage_id in REGULATION_IDS:
         if stage_id not in ids:
             continue
-        deps = [root / rel for rel in STAGE_DEPS[stage_id]] + shaders
+        deps = []
+        for rel in STAGE_DEPS[stage_id]:
+            found = bundle_paths.resolve(root, rel)
+            deps.append(found if found is not None else root / rel)
+        deps.extend(shaders)
         paths = []
         missing = None
         for piece in (1, 2, 3):
@@ -704,7 +709,8 @@ def export_regulation(ab_root, out_root, manifest, log, ids, roots, material_inf
             token = root / tokens['trap_196_cnnon'] if 'trap_196_cnnon' in tokens else None
             if token and token.is_file():
                 paths.append(token)
-                deps.append(root / 'arts/maps/common/trap/trap_19.ab')
+                trap = bundle_paths.resolve(root, 'arts/maps/common/trap/trap_19.ab')
+                deps.append(trap if trap is not None else root / 'arts/maps/common/trap/trap_19.ab')
             else:
                 log(f'  warn {stage_id}: no cannon prefab; keep the procedural device')
         if missing:

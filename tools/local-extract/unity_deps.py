@@ -25,7 +25,9 @@ import re
 import struct
 from pathlib import Path
 
-CACHE_VERSION = 1
+import bundle_paths
+
+CACHE_VERSION = 2
 CACHE_NAME = 'ab-cab-index.json'
 # Roots are scanned in this priority order: a hot-updated bundle wins over the shipped copy of the same CAB.
 PRIORITY = ('persistentdata', 'ab\\windows\\', 'ab/windows/')
@@ -131,10 +133,12 @@ def _rank(path):
 def index_bundles(roots, cache=None, log=print, force=False):
     """CAB name → bundle path, from a cached scan of `roots` (absolute directories or single bundle files)."""
     wanted = [str(Path(root).resolve()) for root in roots]
+    # A cache keyed only by directory would survive a client that renames stem.ab to stem.<hash>.ab.
+    fingerprint = bundle_paths.ab_name_fingerprint(wanted)
     cache = Path(cache) if cache is not None else None
     if cache is not None and not force:
         cached = _read_cache(cache)
-        if cached is not None and cached.get('roots') == wanted:
+        if cached is not None and cached.get('roots') == wanted and cached.get('names') == fingerprint:
             log(f'cab index: {len(cached["cabs"])} bundles cached in {cache}')
             return cached['cabs']
     found = {}
@@ -145,12 +149,12 @@ def index_bundles(roots, cache=None, log=print, force=False):
         for file in files:
             scanned += 1
             try:
-                names = bundle_cabs(file)
+                cab_names = bundle_cabs(file)
             except Exception:  # noqa: BLE001  a damaged or unusual file is not an error for the index
                 continue
-            if not names:
+            if not cab_names:
                 continue
-            for name in names:
+            for name in cab_names:
                 found.setdefault(name, []).append(str(file))
     best = {}
     for name, paths in found.items():
@@ -158,7 +162,7 @@ def index_bundles(roots, cache=None, log=print, force=False):
     if cache is not None:
         try:
             cache.parent.mkdir(parents=True, exist_ok=True)
-            cache.write_text(json.dumps({'version': CACHE_VERSION, 'roots': wanted, 'cabs': best},
+            cache.write_text(json.dumps({'version': CACHE_VERSION, 'roots': wanted, 'names': fingerprint, 'cabs': best},
                                         ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
         except OSError as err:
             log(f'warn cab index: cannot write {cache} ({err})')

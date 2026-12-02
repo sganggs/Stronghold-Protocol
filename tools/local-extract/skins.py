@@ -45,6 +45,8 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+import bundle_paths
+
 SUB = 'skins'
 LIB_SUB = 'library'
 DEFAULT_OUT = 'out/local-extract'  # relative to the checkout, when extract.py gets no --out
@@ -421,7 +423,7 @@ def _sprite_name(obj):
 def _sprites(ab_root, glob, log):
     """(bundle name, Sprite object) of every Sprite of the bundles a glob names, a bundle at a time."""
     import UnityPy
-    for bundle in sorted(Path(ab_root).glob(glob)):
+    for bundle in bundle_paths.glob_bundles(ab_root, glob):
         try:
             env = UnityPy.load(str(bundle))
         except Exception as err:
@@ -670,9 +672,9 @@ def export(ab_root, out_root, log, jobs, installed=(), version='', limit=0, pack
         for job in jobs:
             by_owner.setdefault(job['char'], []).append(job)
         for cid in sorted(by_owner):
-            bundle = Path(ab_root) / SKIN_PACK.format(cid)
+            bundle = bundle_paths.resolve(ab_root, SKIN_PACK.format(cid))
             env = objects = None
-            if bundle.is_file():
+            if bundle is not None:
                 try:
                     env = UnityPy.load(str(bundle))
                     objects = {o.path_id: o for o in env.objects}
@@ -704,8 +706,8 @@ def export(ab_root, out_root, log, jobs, installed=(), version='', limit=0, pack
         for job in tokens:
             by_token.setdefault(job['tokenId'], []).append(job)
         for tid in sorted(by_token):
-            bundle = Path(ab_root) / SKIN_PACK.format(tid)
-            if not bundle.is_file():
+            bundle = bundle_paths.resolve(ab_root, SKIN_PACK.format(tid))
+            if bundle is None:
                 log(f'skip (not in this client) {SKIN_PACK.format(tid)}')
                 continue
             try:
@@ -880,7 +882,7 @@ def export_library(ab_root, out_root, log, kinds, limit=0):
         try:
             if kind == 'opillust':
                 for glob in ILLUST_PACKS:
-                    for bundle in sorted(Path(ab_root).glob(glob)):
+                    for bundle in bundle_paths.glob_bundles(ab_root, glob):
                         if limit and len(entries) >= limit:
                             break
                         try:

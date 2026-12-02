@@ -21,6 +21,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import bundle_paths  # noqa: E402
 from extract import ROOT, locate_client  # noqa: E402
 
 STANDARD = 0.27
@@ -88,7 +89,7 @@ def main():
     enemies = json.loads((ROOT / 'data' / 'enemies.json').read_text('utf8'))
     wanted = {e.get('spine') or k for k, e in enemies.items()}
     scales = {}
-    for f in sorted((ab_root / 'battle').glob('enm_pfb*.ab')):
+    for f in bundle_paths.glob_bundles(ab_root / 'battle', 'enm_pfb*.ab'):
         env = UnityPy.load(str(f))
         by_id = {o.path_id: o for o in env.objects}
         for name, obj in env.container.items():

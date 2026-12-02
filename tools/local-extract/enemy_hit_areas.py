@@ -14,6 +14,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import bundle_paths  # noqa: E402
 from bundles import client_bundles  # noqa: E402
 from extract import ROOT, locate_client  # noqa: E402
 
@@ -39,7 +40,7 @@ def probe(ab_root, records):
 
     rows = []
     missing = set(records)
-    for bundle in sorted((ab_root / 'battle').glob('enm_pfb*.ab')):
+    for bundle in bundle_paths.glob_bundles(ab_root / 'battle', 'enm_pfb*.ab'):
         env = UnityPy.load(str(bundle))
         digest = None
         for key, ptr in env.container.items():
