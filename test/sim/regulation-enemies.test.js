@@ -15,6 +15,7 @@ import { buildBossWave, buildNormalWave, buildUniteWave, setupMatchWaves, isFlyK
 import { createRng } from '../../server/sim/rng.js';
 
 const V = getVersionData('act3autochess@V3_1');
+const V11 = getVersionData('act3autochess@V3_1_1');
 const MECH = 'enemy_9029_acfnc';
 const MECH_2 = 'enemy_9029_acfnc_2';
 const ARMOR = 'enemy_9027_acfnca';
@@ -60,7 +61,7 @@ test('regulation keys stay off the default kit maps and carry fly / beFactor', (
   for (const k of Object.keys(REGULATION_KITS)) {
     assert.equal(enemiesMod.KITS[k], undefined, k);
     assert.equal(bossesMod.BOSS_KITS[k], undefined, k);
-    const e = V.enemies[k];
+    const e = V.enemies[k] || V11.enemies[k];
     assert.ok(e, k);
     assert.equal(typeof e.beFactor, 'number', k);
     assert.ok(e.beFactor > 0, k);
@@ -69,7 +70,7 @@ test('regulation keys stay off the default kit maps and carry fly / beFactor', (
   for (const k of Object.keys(REGULATION_BOSS_KITS)) {
     assert.equal(bossesMod.BOSS_KITS[k], undefined, k);
     assert.equal(enemiesMod.KITS[k], undefined, k);
-    const e = V.enemies[k];
+    const e = V.enemies[k] || V11.enemies[k];
     assert.ok(e, k);
     assert.equal(typeof e.beFactor, 'number', k);
     assert.equal(typeof e.isFlyEnemy, 'boolean', k);
