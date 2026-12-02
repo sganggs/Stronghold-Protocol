@@ -15,8 +15,9 @@
 //     start (RoundPopup on the pack's round_start), the round result, the 联防 plate, 轮到你选 with
 //     the 机变 countdown, the avatar badges and the goal plate (RegGameStart). 设置「主题动画」 off or the system's reduced
 //     motion draws them still, as in a match. A custom pack shows the banner pictures it has; one without any says so.
-//   * 卫戍语音: the theme's background art and its lines (official titles, ui/themeScreenModel.js voiceRows); a tap
-//     plays the line at the 干员语音 volume (uiTheme.js playThemeVoiceLine), another tap stops it.
+//   * 卫戍语音: the theme's background art and its lines (official titles, ui/themeScreenModel.js voiceRows) in the
+//     player's 语音语言 (Chinese where the theme has no such dub, as a match speaks them); a tap plays the line at the
+//     干员语音 volume (uiTheme.js playThemeVoiceLine), another tap stops it.
 // The back plate (and Esc) goes back from a sub-view, then closes. Styles: css/screens/theme.css.
 
 import { useEffect, useMemo, useRef, useState } from '../../vendor/hooks.module.js';
@@ -27,7 +28,9 @@ import { createStore, useStore, selectRoute } from '../store.js';
 import { settingsStore } from '../ui/settingsStore.js';
 import { useDocClass } from '../ui/device.js';
 import { t } from '../../../shared/i18n.js';
-import { BUILTIN_ID, officialAssetUrl, officialThemeById, themeRelPath } from '../../../shared/uiTheme.js';
+import {
+  BUILTIN_ID, THEME_VOICE_DUBS, derivedVoiceLangs, officialAssetUrl, officialThemeById, themeRelPath, themeVoiceIn,
+} from '../../../shared/uiTheme.js';
 import { applyThemeChoice, bootUiThemes, importThemeZip, playThemeVoiceLine, prepareTheme, themeCards, themePack } from '../uiTheme.js';
 import { packFailText } from '../ui/themeImport.js';
 import { packJson, usePrefabPack } from '../ui/prefab/view.js';
@@ -100,24 +103,37 @@ function hasVoice(entry, groups) {
 }
 
 /**
- * The voice of an entry, trigger → line URLs: the library's pack (an import, or an official pack already loaded),
- * else the official group's theme.json `voice` resolved through the local manifest (no line is fetched before a tap).
+ * The voice of an entry in the player's 语音语言 `lang`, trigger → line URLs (shared/uiTheme.js themeVoiceIn: the dub's
+ * line, else the Chinese one): the library's pack (an import, or an official pack already loaded), else the official
+ * group's theme.json `voice` / `voiceLangs` resolved through the local manifest (no line is fetched before a tap). A group
+ * extracted before theme.json listed its dubs has them as listed voice/<dub>/ files beside voice/ (derivedVoiceLangs).
+ * @param {any} entry @param {Record<string, any> | null | undefined} groups @param {string} lang
  */
-async function themeVoice(entry, groups) {
+async function themeVoice(entry, groups, lang) {
   const live = themePack(entry.id);
-  if (live?.voice && Object.keys(live.voice).length) return live.voice;
+  if (live?.voice && Object.keys(live.voice).length) return themeVoiceIn(live.voice, live.voiceLangs, lang);
   const row = officialThemeById(entry.id);
   const g = row ? groups?.[row.group] : null;
   const themeUrl = g ? officialAssetUrl(row.group, g['theme.json']) : null;
   if (!themeUrl) return {};
   const doc = await packJson(themeUrl);
-  /** @type {Record<string, string[]>} */
-  const out = {};
-  for (const [trigger, paths] of Object.entries(doc?.voice || {})) {
-    const urls = (Array.isArray(paths) ? paths : []).map((p) => officialAssetUrl(row.group, g[themeRelPath(p) || ''])).filter(Boolean);
-    if (urls.length) out[trigger] = urls;
-  }
-  return out;
+  const urlOf = (p) => officialAssetUrl(row.group, g[themeRelPath(p) || '']);
+  /** trigger → paths as trigger → URLs (a line the group does not list is left out) */
+  const urls = (lines) => {
+    /** @type {Record<string, string[]>} */
+    const out = {};
+    for (const [trigger, paths] of Object.entries(lines && typeof lines === 'object' ? lines : {})) {
+      const got = (Array.isArray(paths) ? paths : []).map(urlOf).filter(Boolean);
+      if (got.length) out[trigger] = got;
+    }
+    return out;
+  };
+  const listed = doc?.voiceLangs && typeof doc.voiceLangs === 'object' && Object.keys(doc.voiceLangs).length
+    ? doc.voiceLangs : derivedVoiceLangs(doc?.voice, (p) => !!urlOf(p));
+  /** @type {Record<string, Record<string, string[]>>} */
+  const langs = {};
+  for (const dub of THEME_VOICE_DUBS) if (listed[dub]) langs[dub] = urls(listed[dub]);
+  return themeVoiceIn(urls(doc?.voice), langs, lang);
 }
 
 const entryName = (e) => (e.i18n ? t(e.name) : e.name);
@@ -220,7 +236,7 @@ function ThemeScreen() {
       voice=${hasVoice(chosen, groups)} busy=${busy} broken=${broken} note=${note} onApply=${apply}
       onImport=${() => zipRef.current?.click()} onEffects=${() => setView('effects')} onVoice=${() => setView('voice')} />` : null}
     ${chosen && view === 'effects' ? html`<${ThemeEffects} key=${chosen.id} entry=${chosen} groups=${groups} still=${still} />` : null}
-    ${chosen && view === 'voice' ? html`<${ThemeVoice} key=${chosen.id} entry=${chosen} groups=${groups}
+    ${chosen && view === 'voice' ? html`<${ThemeVoice} key=${chosen.id} entry=${chosen} groups=${groups} lang=${settings.voiceLang}
       quiet=${settings.muted === true || !(Number(settings.voice) > 0)} />` : null}
     <input ref=${zipRef} type="file" accept=".zip,application/zip" class="theme-file" tabindex="-1" aria-hidden="true"
       data-testid="theme-screen-import-zip" onChange=${onZip} />
@@ -446,15 +462,15 @@ function ThemeEffects({ entry, groups, still }) {
 
 // ---- 卫戍语音 ----------------------------------------------------------------------------------------------------------
 
-function ThemeVoice({ entry, groups, quiet }) {
+function ThemeVoice({ entry, groups, quiet, lang }) {
   const [rows, setRows] = useState(/** @type {ReturnType<typeof voiceRows> | null} */ (null));
   const [playing, setPlaying] = useState(/** @type {string | null} */ (null));
   const stop = useRef(/** @type {(() => void) | null} */ (null));
   useEffect(() => {
     let live = true;
-    themeVoice(entry, groups).then((v) => { if (live) setRows(voiceRows(v)); }, () => { if (live) setRows([]); });
+    themeVoice(entry, groups, lang).then((v) => { if (live) setRows(voiceRows(v)); }, () => { if (live) setRows([]); });
     return () => { live = false; stop.current?.(); };
-  }, [entry.id]);
+  }, [entry.id, lang]);
   const listRef = useRef(null);
   useEffect(() => {
     if (!rows?.length || listRef.current?.contains(document.activeElement)) return;

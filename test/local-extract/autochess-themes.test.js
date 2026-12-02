@@ -273,6 +273,80 @@ print(json.dumps({
     assert.ok(out.short.includes('colors'));
   });
 
+  test('every dub the client holds is listed in theme.json voiceLangs, with the Chinese rows and clip names', () => {
+    const out = py(`colors = ${JSON.stringify(COLORS)}
+rows = [
+  {'sortId': 1, 'voiceId': 'CN_001', 'placeType': 'AUTOCHESS_GAME_START'},
+  {'sortId': 2, 'voiceId': 'CN_002', 'placeType': 'AUTOCHESS_GAME_START'},
+  {'sortId': 19, 'voiceId': 'CN_021', 'placeType': 'AUTOCHESS_FREEZE'},
+]
+meta = {'id': 'ac_s_closur', 'name': 'x', 'description': 'd', 'version': '79.2.0'}
+voice = t.voice_groups(rows, {'cn_001', 'cn_002', 'cn_021'})
+langs = t.dub_groups(rows, {'kr': {'cn_021': 'voice/kr/cn_021.mp3'}, 'jp': {'cn_001': 'voice/jp/cn_001.mp3', 'cn_021': 'voice/jp/cn_021.mp3'}, 'en': {}, 'de': {'cn_001': 'x'}})
+doc = t.build_theme(meta, colors, {}, {}, voice, langs)
+plain = t.build_theme(meta, colors, {}, {}, voice, t.dub_groups(rows, {}))
+bad_prefix = dict(doc, voiceLangs={'jp': {'AUTOCHESS_GAME_START': ['voice/cn_001.mp3']}})
+bad_dub = dict(doc, voiceLangs={'de': {'AUTOCHESS_GAME_START': ['voice/de/cn_001.mp3']}})
+print(json.dumps({
+  'dubs': [d for d, _ in t.VOICE_DUBS],
+  'folders': dict(t.VOICE_DUBS),
+  'langs': langs,
+  'keys': list(doc.keys()),
+  'plainKeys': list(plain.keys()),
+  'errors': t.theme_errors(doc),
+  'badPrefix': t.theme_errors(bad_prefix),
+  'badDub': t.theme_errors(bad_dub),
+}))`);
+    assert.deepEqual(out.dubs, ['jp', 'en', 'kr'], 'the 语音语言 values other than 中文');
+    assert.deepEqual(out.folders, { jp: 'voice', en: 'voice_en', kr: 'voice_kr' }, 'the operators\' AssetBundle folders');
+    assert.deepEqual(out.langs, {
+      jp: { AUTOCHESS_GAME_START: ['voice/jp/cn_001.mp3'], AUTOCHESS_FREEZE: ['voice/jp/cn_021.mp3'] },
+      kr: { AUTOCHESS_FREEZE: ['voice/kr/cn_021.mp3'] },
+    }, 'dub order, trigger order and the clip names of the Chinese rows; no file, no dub; an unknown folder is not a dub');
+    assert.deepEqual(out.keys.slice(-2), ['voice', 'voiceLangs']);
+    assert.ok(!out.plainKeys.includes('voiceLangs'), 'a theme with the Chinese lines alone writes the same theme.json as before');
+    assert.deepEqual(out.errors, []);
+    assert.deepEqual(out.badPrefix, ['voiceLangs']);
+    assert.deepEqual(out.badDub, ['voiceLangs']);
+  });
+
+  test('bundle names are matched without the 2.8 Windows client\'s content hash', () => {
+    const out = py(`import tempfile, pathlib
+with tempfile.TemporaryDirectory() as tmp:
+    root = pathlib.Path(tmp)
+    for rel in ['audio/sound_beta_2/voice_cn/ac_s_closur.1a2b3c.ab', 'audio/sound_beta_2/voice/ac_s_closur.4d5e6f.ab',
+                'audio/sound_beta_2/voice_kr/ac_s_closur.ab', 'audio/autochess_skin_se/ac_n_iron.03c094.ab',
+                'ui/autochess/autochessvariantskin/[uc]ac_s_closur.759d59.ab', 'other/name.1234567.ab']:
+        path = root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b'')
+    index = t._index_bundles([root])
+    def found(suffix):
+        hit = t._find_ending(index, suffix)
+        return hit.relative_to(root).as_posix() if hit else None
+    print(json.dumps({
+      'key': [t.bundle_key('UI/AutoChess/AutoChessVariantSkin/[UC]ac_s_closur.759D59.ab'), t.bundle_key('voice/ac_s_closur.ab'),
+              t.bundle_key('a/name.1234567.ab'), t.bundle_key('a/cafe12.ab')],
+      'cn': found('voice_cn/ac_s_closur.ab'),
+      'jp': found('voice/ac_s_closur.ab'),
+      'en': found('voice_en/ac_s_closur.ab'),
+      'kr': found('voice_kr/ac_s_closur.ab'),
+      'iron': found('audio/autochess_skin_se/ac_n_iron.ab'),
+      'theme': found('autochessvariantskin/[uc]ac_s_closur.ab'),
+      'seven': found('other/name.1234567.ab'),
+    }))`);
+    assert.deepEqual(out.key, [
+      'ui/autochess/autochessvariantskin/[uc]ac_s_closur.ab', 'voice/ac_s_closur.ab', 'a/name.1234567.ab', 'a/cafe12.ab',
+    ], 'only `.<6 hex>` right before `.ab` is the hash');
+    assert.equal(out.cn, 'audio/sound_beta_2/voice_cn/ac_s_closur.1a2b3c.ab');
+    assert.equal(out.jp, 'audio/sound_beta_2/voice/ac_s_closur.4d5e6f.ab', 'voice/ is the Japanese folder, not voice_cn/');
+    assert.equal(out.en, null);
+    assert.equal(out.kr, 'audio/sound_beta_2/voice_kr/ac_s_closur.ab', 'a plain name (iOS, a backup) still matches');
+    assert.equal(out.iron, 'audio/autochess_skin_se/ac_n_iron.03c094.ab');
+    assert.equal(out.theme, 'ui/autochess/autochessvariantskin/[uc]ac_s_closur.759d59.ab');
+    assert.equal(out.seven, 'other/name.1234567.ab');
+  });
+
   test('hub slots, the funds character, and a shop row that is not the end card', () => {
     const out = py(`
 def node(name, sprite, w, h, path):

@@ -113,7 +113,7 @@ import { findSpecifiers } from './check-imports.mjs';
 import { rewriteManifest } from '../server/http/assetViews.js';
 import { mergeLocalManifests, planFromManifests } from '../public/js/assetPack.js';
 import { writePackIndex } from './packs.mjs';
-import { OFFICIAL_PACK_EXT, OFFICIAL_PACK_LIMITS, THEME_LIMITS, officialThemeById } from '../shared/uiTheme.js';
+import { OFFICIAL_PACK_EXT, OFFICIAL_PACK_LIMITS, THEME_LIMITS, THEME_VOICE_DUBS, officialThemeById } from '../shared/uiTheme.js';
 import { compareVersions, diffBases, manifestText, readBase, updateText } from './package-update.mjs';
 import {
   APPLIED_FILE, MANIFEST_FILE, UPDATE_FILE, affectsRuntime, digestFile, inManifest, isSetupArt, listedArtFiles,
@@ -1284,6 +1284,10 @@ export function themePackReadme(p) {
   const notice = `${GITHUB_REPO}/blob/${releaseTag(p.version)}/NOTICE.md`;
   const line = `${String(p.version).split('.').slice(0, 2).join('.')}.x`;
   const canvas = THEME_PACK_CANVAS_DOCS.every((f) => p.files.includes(f));
+  // the voice dubs the pack carries beside the Chinese lines (voice/<dub>/, docs/THEMES.md "Dubs (语音语言)")
+  const dubs = THEME_VOICE_DUBS.filter((dub) => p.files.some((f) => f.startsWith(`voice/${dub}/`)));
+  const DUB_ZH = { jp: '日文', en: '英文', kr: '韩文' };
+  const DUB_EN = { jp: 'Japanese', en: 'English', kr: 'Korean' };
   const zh = [
     `卫戍协议：盟约 ${v} 界面主题包「${title}」`,
     `Stronghold Protocol: Alliance ${v} interface theme pack "${p.id}"`,
@@ -1293,6 +1297,7 @@ export function themePackReadme(p) {
     '游戏的完整包、更新包和素材包都不带这个主题，需要的玩家自己导入。',
     ...(canvas ? ['包里带有商店文档：选用后，规程和盟约的商店按官方样式绘制（浏览器要支持 WebGL2，否则用普通商店）。',
       '官方字体不在包里：服务器没有提取官方字体时，商店上的文字用系统字体。'] : []),
+    ...(dubs.length ? [`主题语音有中文和${dubs.map((d) => DUB_ZH[d]).join('、')}配音：按「设置 → 声音 → 语音语言」播放，没有的语言播中文。`] : []),
     '',
     '【怎么导入】',
     '1. 打开游戏，在标题画面、大厅或对局里点「设置」，找到「界面主题」。',
@@ -1316,6 +1321,8 @@ export function themePackReadme(p) {
     ...(canvas ? ['It carries the shop documents: with it selected, the Regulation and Covenant shops are drawn in the official',
       'style (the browser needs WebGL2; otherwise the plain shop). The official fonts are not in the pack: unless the server',
       'extracted them, the shop text uses the system fonts.'] : []),
+    ...(dubs.length ? [`The voice lines come in Chinese and ${dubs.map((d) => DUB_EN[d]).join(', ')}: the game plays the one chosen in`,
+      'Settings → Sound → Voice Language, and Chinese for any other.'] : []),
     '',
     '[How to import]',
     '1. In the game press Settings (on the title screen, in the lobby or in a match) and open "Interface theme".',

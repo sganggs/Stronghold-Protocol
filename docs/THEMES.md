@@ -39,6 +39,7 @@ is stripped). Other files that the manifest does not name are ignored and listed
   "images": { "shop_main": "ui/shop.png", "prep_ready": { "src": "ui/ready.png", "slice": [12, 24, 12, 24] } },
   "banners": { "gameStart": "fx/start.webp", "rest": { "src": "fx/rest.webp", "slice": [8, 9, 10, 11] } },
   "voice": { "AUTOCHESS_GAME_START": ["v/start1.ogg", "v/start2.ogg"] },
+  "voiceLangs": { "jp": { "AUTOCHESS_GAME_START": ["v/jp/start1.ogg"] } },
   "character": { "image": "ui/char.webp" }
 }
 ```
@@ -53,6 +54,10 @@ centre stays the element's own fill. A banner may be a path or the same `{ "src"
 The official 卫戍协议终端 pack (`ac_n_initial`) is the exception on the ready button, the 联防 plate and the result box:
 there its sliced sprites are drawn as the game draws them, whole (`fill`), with none of our fill or shadow under or
 round them, so ready_bg's glow and round_bg's / bg_all's soft shadow lie over the field (GitHub #963).
+`voiceLangs` is optional: the same triggers in other dubs, keyed by the 语音语言 names `jp`, `en` and `kr`
+(`shared/uiTheme.js` `THEME_VOICE_DUBS`); `voice` holds the Chinese lines and is the fallback. Each dub is checked as
+`voice` is (≤ 8 lines per trigger, audio files the pack has); an unknown dub or trigger is reported unused. The rule
+that picks a dub is under [Voice](#voice).
 `character` is optional. It is either `{ "image" }` (a path or `{ "src", "slice" }`) or
 `{ "spine": { "skel", "atlas", "textures" }, "anims": { "idle", "voice": { "cn_001": "Happy" } } }`, not both.
 A bad character drops that key and keeps the pack. A bad `anims` drops only `anims`.
@@ -181,7 +186,7 @@ A fetch that fails does show that notice.
 
 ### 可露希尔 is imported, not built in (§37.232)
 
-The maintainer's decision of 2026-11-15 (「可露希尔主题可以支持单独导入吗，不想直接内置」): the full, update and asset zips leave out `themes/ac_s_closur` and its sprites in `ui/outer` (the skin preview, its background, the card thumbnail and nine stickers, which the client never draws), with their entries in the shipped `data/local-assets.json` (`tools/package.mjs` `HELD_THEME_GROUPS` / `HELD_THEME_ENTRIES`). A server of the packages therefore lists no 可露希尔 card. `node tools/package.mjs --theme-packs` writes the extracted group as `Stronghold-Protocol-v<version>-theme-ac_s_closur.zip` (every file the importer keeps, `layout.json` left out, and a Chinese / English `README.txt`); the maintainer offers it for download beside the asset pack, not as a release asset. A server that extracted the group from its own client still serves it as before.
+The maintainer's decision of 2026-11-15 (「可露希尔主题可以支持单独导入吗，不想直接内置」): the full, update and asset zips leave out `themes/ac_s_closur` and its sprites in `ui/outer` (the skin preview, its background, the card thumbnail and nine stickers, which the client never draws), with their entries in the shipped `data/local-assets.json` (`tools/package.mjs` `HELD_THEME_GROUPS` / `HELD_THEME_ENTRIES`). A server of the packages therefore lists no 可露希尔 card. `node tools/package.mjs --theme-packs` writes the extracted group as `Stronghold-Protocol-v<version>-theme-ac_s_closur.zip` (every file the importer keeps — the Japanese dub under `voice/jp/` included —, `layout.json` left out, and a Chinese / English `README.txt`); the maintainer offers it for download beside the asset pack, not as a release asset. A server that extracted the group from its own client still serves it as before.
 
 The shop-documents job is opt-in (§37.240): a plain extraction writes no theme group at all — the theme pack comes from `--only theme`, which writes it alone (`theme.json`, `layout.json`, sprites, voice, spine, `prefabs.json`), and the shop documents from `--only shopdocs`, which adds `card.json` / `shop.json` with its warn-only enrichment (`tools/local-extract/SHOPDOCS.md` is the producer's provenance). Each run registers its own output, so `--only theme` leaves `card.json` / `shop.json` out of the group even when the files are on disk; a group without them gets the DOM shop. A maintainer building the 可露希尔 pack — or a server that extracted the group itself — runs `tools/local-extract/extract.py --only shopdocs` (with `--themes` pointing at the client's AssetBundle roots and `--game` at the install, which the enrichment reads for `Arknights_Data`; without it the enrichment only warns and the base documents stay) into the local extraction (`--out public/assets/local --manifest data/local-assets.json`) **before** `node tools/package.mjs --theme-packs`, because the pack copies the files the manifest lists under that group. A pack whose group lacks the two documents keeps the DOM shop: run the job, rebuild the zip and import it again — the same `id` replaces the stored pack — or delete it and import the new zip. `--theme-packs` checks this before it writes anything: a held group without `prefabs.json` / `card.json` / `shop.json` is a plan problem and no zip is built (§37.367).
 
@@ -338,8 +343,8 @@ description, 卫戍语音 for a theme with voice lines, 效果预览, and 设置
   trap, the TV and the floating card) has it on the board where the official preview puts it, above the board and under the
   HUD and the banners (`themeScreenModel.js PREVIEW_TRAP_BOX`).
 - **卫戍语音** lists the pack's `voice` lines in the trigger order of the Voice table below, named after the official
-  `skinSoundPreviewDict` (模拟开始1–3, 完美作战1–2, … 冻结: one title per trigger, numbered when a title has several lines), and
-  plays one at the voice volume. The thumbnail, preview and background pictures of an official pack come from its group
+  `skinSoundPreviewDict` (模拟开始1–3, 完美作战1–2, … 冻结: one title per trigger, numbered when a title has several lines), in
+  the player's 语音语言 ([Dubs](#dubs-语音语言)), and plays one at the voice volume. The thumbnail, preview and background pictures of an official pack come from its group
   (`thumb.webp`, `preview.webp`, `background.webp`); a custom pack's `thumbnail` and `preview`.
 
 ## Banners
@@ -387,6 +392,25 @@ line and anything else, including a missing tier, is the low line. One buy, one 
 [ASSUMED] Opening the page already in 休整期 does not speak (a reconnect, or the dev mock). The first 休整期 of
 the run, before any fight, is silent. LP is compared with the value from when the fight phase opened, because the
 loss is applied at settlement, between that phase and the next prep.
+
+### Dubs (语音语言)
+
+A theme speaks in the player's 设置 → 声音 → 语音语言 (`settings.voiceLang`, the operators' choice): a trigger plays the
+pack's `voiceLangs[<lang>]` lines when that dub has the trigger, else its `voice` lines (Chinese) — the operators' rule
+for a missing dub (`public/js/voicePrefs.js voiceLangFor`); 中文 always plays `voice`. A per-operator choice (此干员语音)
+does not apply to the theme. The theme screen's 卫戍语音 lists the lines in the same dub (`shared/uiTheme.js`
+`themeVoiceLines` / `themeVoiceIn`). The dub keeps the Chinese clip names, so a character's `anims.voice` maps both.
+
+The official client keeps a theme's dubs as it keeps the operators' (`audio/sound_beta_2/voice_cn|voice|voice_en|voice_kr/<id>.ab`,
+Japanese in `voice/`), and `skinDataDict.voicePackType` says how many it has: `ac_n_initial` `NONE` (no voice),
+`ac_n_iron` `SINGLE` (one pack, the theme's sound-effect bundle `audio/autochess_skin_se/ac_n_iron.ab`: 19 Chinese
+lines, played whatever the language), `ac_s_closur` `MULTI` (`voice_cn/` and `voice/`: 19 lines each in Chinese and
+Japanese; the client's resource list of 2026-11-13 has no English, Korean or other dub of any theme). The extractor
+writes the Chinese lines to `voice/` and each other dub to `voice/<dub>/` with the same file names, listed in
+theme.json `voiceLangs` (`tools/local-extract/autochess_themes.py` `VOICE_DUBS`). An official pack whose theme.json
+has no `voiceLangs` — the installed groups of 0.4.x and the 可露希尔 packs of 0.4.0 / 0.4.1, which already carry
+`voice/jp/` — speaks the `voice/<dub>/<file>` files it has beside each `voice/<file>` line (`derivedVoiceLangs`; the
+imported pack's stored files, or the group's listed entries — a URL is never guessed), so those packs need no rebuild.
 
 ## Match cue ownership
 
