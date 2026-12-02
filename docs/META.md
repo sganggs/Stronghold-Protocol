@@ -137,9 +137,12 @@ untimed. Solo: free pick, no timer, no skip. Starting LP = `bands[id].totalHp` (
 
 `server/match/bandCommands.js` owns the command chain of a band with `skills` (currently 61 regulation strategies,
 74 skill rows). Covenant data has no command state. Unlocks advance monotonically by round, shop level, cumulative
-spending or bond member count. Each effect keeps its cost, round uses, total uses and ready round across command swaps.
-`ROUND_RESET` refills at prep start; `ALL_LIMIT` persists for the match; `DEFAULT` has no numeric stock. A cooldown N
-used in R is ready at R+N. These timing/stock choices are `[ASSUMED]` where the official tables specify no swap rule.
+spending or bond member count. Holding an effect keeps its cost, round uses, total uses and ready round, including
+across an in-place upgrade of the same chain. Picking that effect again from a 投机骰子 / 追随者们 draft replaces the
+record: cost returns to the row's `skill.cost`, uses and total uses return to 0, and it is ready (official screenshots,
+#1023, §37.429). `ROUND_RESET` refills at prep start; `ALL_LIMIT` persists for the match while the effect stays held;
+`DEFAULT` has no numeric stock. A cooldown N used in R is ready at R+N. These timing choices are `[ASSUMED]` where the
+official tables specify no clock.
 
 The private snapshot's `command` contains `effectId`, `bandId`, type, cost, cooldown, uses left, refusal reason, rich
 text, unlock parameters and exact valid targets. `g.command {effectId,target}` accepts `{}`, `{uid}`, `{slot}` or
@@ -161,9 +164,17 @@ ITEMS integration: import `openSkillChangeDraft(player, choiceId, ctx?)` from `s
 It returns false for unknown choices or commandless data. The pool is one row per other strategy chain, at the
 level the player would hold now: start at `skills[0]` and walk `next` while that row's unlock holds (the same rule
 as the held command). Official Followers screenshots (PR #940, 2026-11-14) include both ACTIVE and PASSIVE cards.
-A chain still on a NONE row is left out, as is the held chain. A resolved row whose buffs include
-`auto_chess_effect_replace` (变约 stays on the opening band) or `gain_band_skill_from_pool_in_prep` (追随者们' own
-per-round choice) is left out. `[ASSUMED]` exact server weights are unavailable. `commandDraft` exposes the first
+A chain still on a NONE row is left out, as is the held chain, except a leading empty NONE `band_skill_load_by_round`
+gate whose next row is ACTIVE and has `skill_transform_char_up_tier`: the draft offers that row from round 1
+(昆图斯, #1023). `[ASSUMED]` other leading round gates (但书, 信仰搅拌机) stay locked until their round. A resolved
+row is left out when it can no longer take effect: a PASSIVE with no buffs (opening LP only, 歌利亚); a row whose
+buffs are only `preparation_start_gain_chess_from_round` once every listed round has passed — the current round
+counts as passed once the phase is PREP or later, because these drafts open at or after `onPrepStart` (森蚺, Pith;
+芬 stays while any listed round is still ahead) `[ASSUMED]`. A resolved row whose buffs include
+`auto_chess_effect_replace` is left out unless every other buff is `skill_gain_bond_char` and `Match.bondPlayable`
+is true for that bond (歌蕾蒂娅; a grey 阿戈尔 core stays out; picking still applies 变约) `[ASSUMED]`.
+`gain_band_skill_from_pool_in_prep` (追随者们' own per-round choice) is left out. Touch (`auto_chess_change_map`)
+stays. `[ASSUMED]` exact server weights are unavailable. `commandDraft` exposes the first
 queued draft; `g.commandChoice {choiceId,idx}` takes a card. Ready waits for these choices, while bots and the prep
 deadline resolve them deterministically.
 
