@@ -52,7 +52,7 @@
 // waves · stages · bosses · config · validation · main.
 
 import { mkdir, readFile, writeFile, rename } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
@@ -1621,6 +1621,46 @@ function buildItems(ctx, effects) {
 
 // ===== bands (策略) ===============================================================================
 
+// An official unlockDesc that is only a string-table key (AutoChessPassModeCnt, …). Chinese sentences are not keys.
+const RAW_UNLOCK_KEY = /^[A-Za-z][A-Za-z0-9_]*$/;
+const UNLOCK_FROM_SLUG = /^[a-z0-9]+(?:[-_][a-z0-9]+)*$/;
+let priorUnlockRows = null;
+
+/**
+ * unlockDesc stored on the band. A real sentence is kept. An ASCII key is not: 第三期下半's bandDataDict
+ * replaced the sentences with keys, one key covers several different sentences, and that pin has no
+ * parameters and no string table for them. A profile may name an earlier version slug
+ * (`unlockDescFrom`); the same bandId's sentence there is the text. A key with no sentence is omitted
+ * so the field never holds the raw key.
+ * @param {string} bandId
+ * @param {string|null|undefined} official
+ * @returns {string|null}
+ */
+function unlockDescOf(bandId, official) {
+  const text = typeof official === 'string' && official ? official : null;
+  if (!text || !RAW_UNLOCK_KEY.test(text)) return text;
+  const slug = PROFILE.unlockDescFrom;
+  if (typeof slug !== 'string' || !UNLOCK_FROM_SLUG.test(slug)) {
+    warn(`band ${bandId}: unlockDesc ${text} is a raw key and this profile has no unlockDescFrom; omitted`);
+    return null;
+  }
+  if (!priorUnlockRows) {
+    const abs = join(ROOT, 'data', 'versions', slug, 'bands.json');
+    try {
+      priorUnlockRows = JSON.parse(readFileSync(abs, 'utf8'));
+    } catch (e) {
+      warn(`unlockDescFrom ${slug} unreadable (${e.message}); raw keys omitted`);
+      priorUnlockRows = {};
+    }
+  }
+  const fallback = priorUnlockRows[bandId]?.unlockDesc;
+  if (typeof fallback !== 'string' || !fallback || RAW_UNLOCK_KEY.test(fallback)) {
+    warn(`band ${bandId}: no Chinese unlockDesc for key ${text} in ${slug}; omitted`);
+    return null;
+  }
+  return fallback;
+}
+
 /**
  * Build data/bands.json: the 40 season strategies. `bondIds` (the bonds a strategy is built around: shared/bandBonds.js
  * over its text and blackboards, needing bonds.json and choices.json pools) is added in main() once those are built.
@@ -1646,7 +1686,7 @@ function buildBands(ctx, effects) {
       buffs: (eff?.buffs || []).map((x) => ({ key: x.key, bb: x.bb, bbStr: x.bbStr })),
       params: eff?.params || {},
       victorCount: b.victorCount, rewardModulus: b.bandRewardModulus ?? 1,
-      unlockDesc: meta.unlockDesc || null,
+      unlockDesc: unlockDescOf(bandId, meta.unlockDesc),
       ...(act.skillInfoDataDict ? { skills: buildBandSkills(ctx, b.effectId, effects) } : {}),
       // 规程 types its strategies (bandType GENERAL 44 / BONDRELEVANT 17: the draft's 盟约型策略 section) and names the
       // bond of a BONDRELEVANT one (relateBondList, folded into bondIds in main()); older seasons have neither and keep
