@@ -830,9 +830,10 @@ export function layVisualOps(base, sets, { failed = null } = {}) {
 }
 
 /**
- * A plugin's track replaces that music in every season: the seasons' own tables (`audio.seasons[season].bgm` /
- * `.bossBgm`, public/js/audio.js resolveBgm) outrank the top level, so a written `audio.bgm.<key>` /
- * `audio.bossBgm.<id>` also takes that key away from each season present (its 联防 `unite: null` too). `combatAlts`
+ * A plugin's track replaces that music in every season: the seasons' own tables (`audio.seasons[<season or version
+ * id>].bgm` / `.bossBgm`, public/js/audio.js resolveBgm) outrank the top level, so a written `audio.bgm.<key>` /
+ * `audio.bossBgm.<id>` also takes that key away from each entry present, a version id included (its 联防
+ * `unite: null` too). `combatAlts`
  * stays: a plugin's `combat` plays only where no 开战 track does, in every season alike (docs/PLUGINS.md).
  * @param {any} base
  * @param {ResolvedOp[]} ops

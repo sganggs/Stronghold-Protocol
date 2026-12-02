@@ -494,8 +494,16 @@ async function boot() {
   // a cosmetic plugin's sound that will not load falls back like its art (content.js, DESIGN §32 P1a)
   installAudio({ getManifest: () => data.get('assets'), subscribe: store.subscribe, getState: store.get, selectRoute, seasonOf: musicSeason, settings: settingsStore.get(),
     onFailed: (url) => cosmetics.fail(url) });
-  // …and the music follows the art: the screen's track again when the cosmetic layers change its URLs
+  // …and the music follows the art: the screen's track again when the cosmetic layers change its URLs.
+  // installAudio runs before assets load, so the seasons key is chosen again once the manifest is in: a version id
+  // only when that file lists audio.seasons[<id>] (versions.js musicSeason). A missing file leaves the key alone.
   cosmetics.subscribe(() => audio.refreshBgm());
+  data.subscribe((name) => {
+    if (name !== 'assets') return;
+    const manifest = data.get('assets');
+    if (!manifest || typeof manifest !== 'object') return;
+    audio.setSeason(musicSeason(store.get(), manifest));
+  });
   // 自定义大厅背景与音乐 (ui/lobbyMedia.js): the player's own files of this browser, the music from the title on
   installLobbyMedia();
   data.load('assets').catch(() => {});

@@ -51,7 +51,7 @@ function phoneReady() {
 
 /**
  * Decode the cue (and warm the lobby music) while the pictures load; null when nothing can be heard now.
- * @param {string} version  the version whose lobby track the film hands over to
+ * @param {string} version  the version whose lobby track the film hands over to (resolveBgm: that id's table, else its season)
  */
 async function prepareSound(version) {
   const ctx = audio.ctx;

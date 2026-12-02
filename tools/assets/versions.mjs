@@ -173,17 +173,35 @@ function analyzeSeasonMusic(season, levels) {
   return spec;
 }
 
+/** Resolved banks only. Notes are within one version and do not by themselves split a season. */
+function sameMusic(a, b) {
+  const pack = (spec) => JSON.stringify({
+    combat: spec.combat ?? null,
+    bosses: spec.bosses,
+    unite: Object.hasOwn(spec, 'unite') ? spec.unite : null,
+    uniteNamed: Object.hasOwn(spec, 'unite'),
+  });
+  return pack(a) === pack(b);
+}
+
 /**
  * Per-season BGM bank names for the asset plan, from each non-default version's built `waves.json`.
  * The default season (act2autochess, both sub-versions) is skipped: it stays the top-level `audio.bgm` / `audio.bossBgm`.
- * Two versions of one season are merged; a disagreement fails that season's split / boss / 联防 check and is a note.
+ * Each version is read on its own. Versions of one season whose resolved banks agree are merged into
+ * `audio.seasons[<season>]`, as before (both 第一期 versions). When they disagree, that season key keeps the
+ * earlier registry version (the first one in `VERSIONS`, or the first `opts.versions` row of that season —
+ * 第三期上半 for act3autochess) and each later version that differs gets `audio.seasons[<version id>]`.
+ * A note is only a disagreement inside one version's own levels, never between versions.
+ * Every spec carries `season` (the activity id) so the lobby bank stays `sys.ON_ACTIVITY_LOADED.<season>`
+ * even when the table is keyed by a version id.
  * @param {string} root repo root (ignored when `opts.versions` is passed)
  * @param {{ versions?: { id?: string, season: string, waves: any }[] }} [opts]
  *   `versions` replaces the registry read (tests). Each `waves` is a built waves object (level id → level).
- * @returns {{ seasons: Record<string, ReturnType<typeof analyzeSeasonMusic>> }}
+ *   `id` is the version id written when that version's music differs from the season's earlier version.
+ * @returns {{ seasons: Record<string, ReturnType<typeof analyzeSeasonMusic> & { season: string }> }}
  */
 export function seasonMusicSpec(root, opts = {}) {
-  /** @type {{ season: string, waves: any }[]} */
+  /** @type {{ id: string, season: string, waves: any }[]} */
   let versions;
   if (Array.isArray(opts.versions)) versions = opts.versions;
   else {
@@ -192,20 +210,44 @@ export function seasonMusicSpec(root, opts = {}) {
       if (v.season === DEFAULT_VERSION) continue;
       const file = join(root, 'data', v.dir, 'waves.json');
       if (!existsSync(file)) continue;
-      versions.push({ season: v.season, waves: JSON.parse(readFileSync(file, 'utf8')) });
+      versions.push({ id: v.id, season: v.season, waves: JSON.parse(readFileSync(file, 'utf8')) });
     }
   }
+  /** @type {Map<string, { id: string, levels: any[] }[]>} */
   const bySeason = new Map();
   for (const v of versions) {
     if (!v || v.season === DEFAULT_VERSION || typeof v.season !== 'string' || !v.season) continue;
     const waves = v.waves;
     const levels = waves && typeof waves === 'object' && !Array.isArray(waves) ? Object.values(waves) : [];
+    const id = typeof v.id === 'string' ? v.id : '';
+    const row = { id, levels };
     const bucket = bySeason.get(v.season);
-    if (bucket) bucket.push(...levels);
-    else bySeason.set(v.season, [...levels]);
+    if (bucket) bucket.push(row);
+    else bySeason.set(v.season, [row]);
   }
   const seasons = {};
-  for (const [season, levels] of bySeason) seasons[season] = analyzeSeasonMusic(season, levels);
+  for (const [season, rows] of bySeason) {
+    const bodies = rows.map((row) => analyzeSeasonMusic(row.id || season, row.levels));
+    const agree = bodies.every((spec) => sameMusic(spec, bodies[0]));
+    if (agree) {
+      const spec = analyzeSeasonMusic(season, rows.flatMap((row) => row.levels));
+      spec.season = season;
+      seasons[season] = spec;
+      continue;
+    }
+    // The season key is the earlier version alone. Merging would fail the split and drop both tables.
+    const head = analyzeSeasonMusic(season, rows[0].levels);
+    head.season = season;
+    seasons[season] = head;
+    for (let i = 1; i < rows.length; i++) {
+      if (sameMusic(bodies[i], bodies[0])) continue;
+      const id = rows[i].id;
+      if (!id || id === season) continue;
+      const spec = bodies[i];
+      spec.season = season;
+      seasons[id] = spec;
+    }
+  }
   return { seasons };
 }
 
