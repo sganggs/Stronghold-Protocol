@@ -1,8 +1,10 @@
 // Maintainer battle sandbox. No Match, rooms, writes or simulation singleton changes.
-import { newScenario, validateShape, scenarioDevices, fail, ScenarioError } from '../../shared/studio/scenario.js';
+import { validateShape, scenarioDevices, fail, ScenarioError, emptyPlayer, SCENARIO_VERSION, defaultModeId, defaultStageId, defaultBossId } from '../../shared/studio/scenario.js';
 import { GEO } from '../../shared/constants.js';
 import { checkDiyPick, diyModuleOf, isDiyModule } from '../../shared/diy.js';
 import { attackRangeGrid } from '../../shared/loadoutRecord.js';
+import { grantedBondsByMorph } from '../../shared/plugins/rules.js';
+import { DEFAULT_VERSION, LOBBY_DEFAULT_VERSION, VERSIONS, versionById, versionOfData } from '../../shared/versions.js';
 import { buildDeployMap, positionClass, canPlace, ownerRangeKeys } from '../match/board.js';
 import { GameData } from '../match/gamedata.js';
 import { diyGameData } from '../match/player/diy.js';
@@ -11,6 +13,7 @@ import { createRng } from '../sim/rng.js';
 import { buildBattleSpec } from '../sim/spec.js';
 import { DataSource } from '../sim/simdata.js';
 import { bountyOf, mapAliases, hasBattlePart, gateOf, benchGate } from '../sim/content/choices.js';
+import { getVersionData } from '../data.js';
 import { StudioError } from './files.js';
 import { bossLayerGainsEnabled } from '../match/finalAssault.js';
 
@@ -19,9 +22,64 @@ const requireRecord = (map, id, path) => own(map, id) || fail(path, 'unknown');
 const bossLike = s => s.kind === 'boss' || s.kind === 'hidden';
 const playerId = i => `console-${i + 1}`;
 
-export function consoleOptions(raw) {
-  return { scenario: newScenario(), choices: (raw.choices?.cards?.tactic || []).map(c => ({ ...c,
-    supported: hasBattlePart(raw.effects[c.effectId]) })), bounties: raw.choices?.cards?.bounty || [] };
+/**
+ * A new scenario for one official version's data. The default version omits `version` unless the author picked
+ * it explicitly, so a root scenario stays byte-for-byte the old `newScenario()` when the data agrees.
+ * @param {any} raw @param {string} versionId @param {boolean} [explicit]
+ */
+export function freshScenario(raw, versionId = DEFAULT_VERSION, explicit = false) {
+  const modeId = defaultModeId(raw?.config) || fail('modeId', 'unknown');
+  const stageId = defaultStageId(raw?.config, raw?.stages, modeId) || fail('stageId', 'unknown');
+  const s = { v: SCENARIO_VERSION, name: '', stageId, kind: 'normal', modeId, round: 1, seed: 1, seconds: 240,
+    waveId: null, bossId: null, enemyMode: 'official', enemies: [], bounties: [], players: [emptyPlayer()], flags: {} };
+  if (explicit || versionId !== DEFAULT_VERSION) s.version = versionId;
+  return s;
+}
+
+/** `{ id, cs, family, label }` for every registry version. `cs` comes from the server's version service when it has one. */
+export function consoleVersionList(versionsSvc) {
+  const welcome = typeof versionsSvc?.welcome === 'function' ? versionsSvc.welcome() : null;
+  const byId = new Map((welcome || []).map((v) => [v.id, v]));
+  return VERSIONS.map((v) => ({ id: v.id, cs: byId.get(v.id)?.cs || null, family: v.family, label: v.label }));
+}
+
+/**
+ * The version an options or build body names. Absent uses `fallback` (the lobby default for a fresh options
+ * request, the root data for a build). A present value that is not a registry id is a scenario error.
+ * @param {any} body @param {string} fallback
+ */
+export function versionFromBody(body, fallback) {
+  if (!body || typeof body !== 'object' || Array.isArray(body) || !Object.hasOwn(body, 'version')) return fallback;
+  if (typeof body.version !== 'string' || !versionById(body.version)) fail('version', 'value');
+  return body.version;
+}
+
+export function consoleOptions(raw, versionId = versionOfData(raw), versionsSvc = null, explicit = false) {
+  const id = versionId || versionOfData(raw);
+  if (!versionById(id)) fail('version', 'value');
+  return { scenario: freshScenario(raw, id, explicit), versions: consoleVersionList(versionsSvc),
+    choices: (raw.choices?.cards?.tactic || []).map(c => ({ ...c, supported: hasBattlePart(raw.effects[c.effectId]) })),
+    bounties: raw.choices?.cards?.bounty || [] };
+}
+
+/**
+ * options or build for the studio route. Loads that version's data. Unknown ids fail with path `version`
+ * before any file is read.
+ * @param {'console/options' | 'console/build'} route @param {any} body @param {{ welcome?: Function } | null} [versionsSvc]
+ */
+export function handleConsole(route, body, versionsSvc = null) {
+  try {
+    if (route === 'console/options') {
+      const explicit = !!(body && typeof body === 'object' && !Array.isArray(body) && Object.hasOwn(body, 'version'));
+      const id = versionFromBody(body, LOBBY_DEFAULT_VERSION);
+      return consoleOptions(getVersionData(id), id, versionsSvc, explicit);
+    }
+    const id = versionFromBody(body, DEFAULT_VERSION);
+    return buildConsoleScenario(body, getVersionData(id));
+  } catch (e) {
+    if (e instanceof ScenarioError) throw new StudioError('PLUGIN_STUDIO_CONSOLE_SCENARIO', 400, { path: e.path, reason: e.reason });
+    throw e;
+  }
 }
 
 /** Server validation/building errors contain a field path, never an absolute path or imported script. */
@@ -33,8 +91,44 @@ export function buildConsoleScenario(input, raw) {
   }
 }
 
+/** Bonds a bench piece carries: the chess record, plus a 变形同构体 grant from its items. */
+function pieceBonds(raw, rec, items) {
+  const bonds = Array.isArray(rec?.bonds) ? rec.bonds.slice() : [];
+  for (const id of grantedBondsByMorph(items, (itemId) => own(raw.items, itemId))) if (!bonds.includes(id)) bonds.push(id);
+  return bonds;
+}
+
+/**
+ * Opening command of a band that has skill rows, and the effect-id map those rows publish
+ * (`auto_chess_effect_replace` on the band, then the live row — the same order as commandBondOverrides).
+ * A band with no skills contributes nothing. [ASSUMED] the first skill row is the opening command,
+ * which is what a match activates before any upgrade.
+ */
+function commandFields(raw, bandId, commandEffectId) {
+  if (!bandId) {
+    if (commandEffectId) fail('commandEffectId', 'field');
+    return null;
+  }
+  const band = requireRecord(raw.bands, bandId, 'bandId');
+  const skills = Array.isArray(band.skills) ? band.skills : [];
+  if (!skills.length) {
+    if (commandEffectId) fail('commandEffectId', 'field');
+    return null;
+  }
+  const effectId = commandEffectId || skills[0].effectId;
+  if (!skills.some((row) => row && row.effectId === effectId)) fail('commandEffectId', 'value');
+  const overrides = {};
+  const apply = (buffs) => {
+    for (const b of buffs || []) if (b?.key === 'auto_chess_effect_replace') Object.assign(overrides, { ...(b.bb || {}), ...(b.bbStr || {}) });
+  };
+  apply(band.buffs);
+  apply(skills.find((row) => row && row.effectId === effectId)?.buffs);
+  return { commandEffectId: effectId, bondEffectOverrides: overrides };
+}
+
 function build(input, raw) {
   const s = validateShape(input);
+  if (versionOfData(raw) !== (s.version || DEFAULT_VERSION)) fail('version', 'value');
   const stage = requireRecord(raw.stages, s.stageId, 'stageId');
   requireRecord(raw.config.modes, s.modeId, 'modeId');
   const gd = new GameData(raw, s.modeId), ds = new DataSource(raw, null);
@@ -42,7 +136,7 @@ function build(input, raw) {
   let wave;
   let bossId = s.bossId;
   if (bossLike(s)) {
-    bossId ||= s.kind === 'hidden' ? 'boss_8' : 'boss_1';
+    bossId ||= defaultBossId(raw.bosses, s.modeId, s.kind === 'hidden') || fail('bossId', 'unknown');
     const boss = requireRecord(raw.bosses, bossId, 'bossId');
     if (!!boss.hidden !== (s.kind === 'hidden')) fail('bossId', 'field');
     const candidate = s.waveId || boss.templates?.[s.modeId]?.template
@@ -95,7 +189,7 @@ function build(input, raw) {
     const map = buildDeployMap(deployStage, { deviceOverrides: overrides, field });
     maps.push([...map].map(([key, type]) => ({ row: +key.split(',')[0], col: +key.split(',')[1], type })));
     const records = new Map(), used = new Set(), available = [];
-    for (const u of p.units.filter(u => u.kind === 'chess')) {
+    const checkChess = (u) => {
       const rec = requireRecord(raw.chess, u.chessId, 'chessId');
       if (rec.isDiy) {
         if (!u.diy || checkDiyPick(u.chessId, u.diy, raw).error) fail('unit.diy', 'loadout');
@@ -116,6 +210,10 @@ function build(input, raw) {
       const def = ds.getChess(u.chessId, u);
       if (!def) fail('chessId', 'loadout');
       if (def.raw.diyProto && (u.potential !== undefined || u.cultivate !== undefined)) fail('unit.diy', 'loadout');
+      return { rec, def };
+    };
+    for (const u of p.units.filter(u => u.kind === 'chess')) {
+      const { def } = checkChess(u);
       records.set(u.uid, def.raw);
       const ownerData = u.diy ? diyGameData(gd, new Map([[u.chessId, def.raw]])) : gd;
       if (!u.standIn) for (const { tokenId, count } of ownerData.placeableTokens(u.chessId, def.loadout)) {
@@ -155,10 +253,30 @@ function build(input, raw) {
     }
     if (p.bandId) requireRecord(raw.bands, p.bandId, 'bandId');
     for (const id of p.facts?.extraBands || []) requireRecord(raw.bands, id, 'facts.extraBands');
+    const command = commandFields(raw, p.bandId, p.commandEffectId || null);
+    // Bench is the match hand the 规程 switch garrisons read. Empty stays off the spec, so a covenant
+    // scenario is unchanged. idx is the hand slot (0 = leftmost), the same index handPieces.slot uses.
+    const bench = (p.bench || []).map((u, idx) => {
+      const { rec } = checkChess(u);
+      return { uid: u.uid, kind: 'chess', chessId: u.chessId, idx, dir: u.dir, items: u.items,
+        bonds: pieceBonds(raw, rec, u.items),
+        ...(u.diy ? { diy: u.diy } : {}),
+        ...(u.standIn ? { standIn: true } : {}),
+        ...(u.skillIndex !== undefined ? { skillIndex: u.skillIndex } : {}),
+        ...(u.moduleId !== undefined ? { moduleId: u.moduleId } : {}),
+        ...(u.potential !== undefined ? { potential: u.potential } : {}),
+        ...(u.cultivate !== undefined ? { cultivate: u.cultivate } : {}) };
+    });
+    const handPieces = bench.map((u) => ({
+      slot: u.idx, id: u.chessId, bonds: u.bonds, uid: u.uid,
+      position: raw.chess[u.chessId]?.position ? String(raw.chess[u.chessId].position).toUpperCase() : null,
+    }));
     return { playerId: playerId(i), seat: i, side: i ? 'R' : 'L', colOffset: s.kind === 'unite' ? i * 8 : 0,
-      units: p.units, bonds, bandId: p.bandId, playerEffects: choices, deviceOverrides: overrides,
+      units: p.units, bonds, bandId: p.bandId, ...(command || {}), ...(bench.length ? { bench } : {}),
+      playerEffects: choices, deviceOverrides: overrides,
       contentInfo: { round: s.round, kind: s.kind, shopLevel: p.facts?.shopLevel ?? 1, funds: p.facts?.funds ?? 0,
-        handUnits: p.handUnits, handChess: p.facts?.handChess ?? 0, roundStats: p.facts?.roundStats ?? {},
+        handUnits: p.handUnits, handChess: p.facts?.handChess ?? (bench.length || 0), roundStats: p.facts?.roundStats ?? {},
+        ...(handPieces.length ? { handPieces } : {}),
         matchBands: [...new Set([...s.players.map(v => v.bandId), ...(p.facts?.extraBands || [])].filter(Boolean))],
         teammates: s.players.flatMap((v, j) => i === j ? [] : [{ playerId: playerId(j), bandId: v.bandId }]) } };
   });
@@ -188,6 +306,7 @@ function build(input, raw) {
   const spec = buildBattleSpec({ battleId: 'studio-console', fieldId: 'studio-console', seed: s.seed, kind: s.kind, modeId: s.modeId,
     round: s.round, stageId: s.stageId, rect: bossLike(s) ? GEO.BOSS_RECT : s.kind === 'unite' ? GEO.UNITE_RECT : GEO.NORMAL_RECT,
     timeLimit: Math.min(s.seconds, wave.timeLimit || s.seconds), players, spawns, routes: wave.routes, flags,
-    waveId: wave.templateId, bossId, enemyOverrides: wave.overrides, boss: hp ? { poolHp: hp, poolMax: hp } : null });
+    waveId: wave.templateId, bossId, enemyOverrides: wave.overrides, boss: hp ? { poolHp: hp, poolMax: hp } : null,
+    version: raw.config?.version?.id });
   return { scenario: s, spec, cap: s.seconds, maps, tokens, scale: gd.enemyScale(s.round) };
 }

@@ -1,4 +1,6 @@
 // Studio sandbox format, independent of normal rooms. [ASSUMED] Work/size bounds are authoring limits.
+import { officialModeId, versionById } from '../versions.js';
+
 export const SCENARIO_VERSION = 1;
 export const SCENARIO_BYTES = 512 * 1024;
 export const LAST_SCENARIO = 'sp.studio.console.v1';
@@ -16,6 +18,74 @@ export function newScenario() {
     round: 1, seed: 1, seconds: 240, waveId: null, bossId: null, enemyMode: 'official', enemies: [], bounties: [],
     players: [emptyPlayer()], flags: {} };
 }
+
+const modesSorted = (config) => Object.entries(config?.modes || {}).filter(([, m]) => m && typeof m === 'object')
+  .sort(([a, x], [b, y]) => (Number(x.sortId) || 0) - (Number(y.sortId) || 0) || (a < b ? -1 : 1));
+
+/**
+ * The solo mode a new scenario plays: the version's NORMAL solo mode (险境模拟, or 规程等级5 on 规程), else the
+ * first non-training solo mode. Data fields only — a mode id is never preferred by name.
+ * @param {any} config
+ * @returns {string | null}
+ */
+export function defaultModeId(config) {
+  const named = officialModeId(config, 'solo', 'normal');
+  if (named) return named;
+  const modes = modesSorted(config);
+  return modes.find(([id, m]) => m.type === 'SINGLE' && !id.startsWith('mode_training'))?.[0]
+    || modes.find(([id]) => !id.startsWith('mode_training'))?.[0]
+    || modes[0]?.[0]
+    || null;
+}
+
+/**
+ * The first playable stage of a mode: listed on the mode, present, not inactive, weight > 0. Else the first
+ * active stage id. Same filter as the match's stage draw (server/match/waves.js).
+ * @param {any} config @param {Record<string, any> | null | undefined} stages @param {string | null} modeId
+ * @returns {string | null}
+ */
+export function defaultStageId(config, stages, modeId) {
+  const ids = config?.modes?.[modeId]?.stages;
+  if (Array.isArray(ids)) {
+    for (const id of ids) {
+      if (typeof id !== 'string') continue;
+      const rec = stages?.[id];
+      if (rec && rec.active !== false && Number(rec.weight) > 0) return id;
+    }
+  }
+  const any = Object.keys(stages || {}).filter((id) => stages[id] && stages[id].active !== false).sort();
+  return any[0] || null;
+}
+
+/**
+ * A leader of the requested kind that has this mode's template, else the first leader of that kind.
+ * Compared by bossId only as a stable tie-break, never as a preferred official id.
+ * @param {Record<string, any> | null | undefined} bosses @param {string | null} modeId @param {boolean} hidden
+ * @returns {string | null}
+ */
+export function defaultBossId(bosses, modeId, hidden) {
+  const list = Object.values(bosses || {}).filter((b) => b && !!b.hidden === !!hidden && typeof b.bossId === 'string');
+  list.sort((a, b) => (a.bossId < b.bossId ? -1 : a.bossId > b.bossId ? 1 : 0));
+  const withTpl = list.find((b) => b.templates && b.templates[modeId]);
+  return (withTpl || list[0])?.bossId || null;
+}
+
+/**
+ * The round a field kind starts on for this mode. Reads bossRound / hiddenRound / lastRound. The funny
+ * fallback matches GameData when a mode omits lastRound.
+ * @param {any} config @param {string | null} modeId @param {string} kind
+ * @returns {number}
+ */
+export function modeRound(config, modeId, kind) {
+  const mode = config?.modes?.[modeId] || {};
+  const last = Number.isInteger(mode.lastRound) && mode.lastRound > 0 ? mode.lastRound : (modeId === 'mode_single_funny' ? 9 : 14);
+  const boss = Number.isInteger(mode.bossRound) && mode.bossRound > 0 ? mode.bossRound : last;
+  const hidden = Number.isInteger(mode.hiddenRound) && mode.hiddenRound > 0 ? mode.hiddenRound : null;
+  if (kind === 'hidden') return hidden || 15;
+  if (kind === 'boss') return boss;
+  return 1;
+}
+
 export class ScenarioError extends Error {
   constructor(path, reason = 'value') { super(`${path}: ${reason}`); this.path = path; this.reason = reason; }
 }
@@ -48,9 +118,33 @@ export function parseScenario(text) {
   try { value = JSON.parse(text); } catch { fail('scenario', 'json'); }
   return validateShape(value);
 }
+function benchUnit(u, uids) {
+  keys(u, ['uid', 'kind', 'chessId', 'dir', 'items', 'skillIndex', 'moduleId', 'potential', 'cultivate', 'standIn', 'diy'], 'bench');
+  number(u.uid, 1, 10000, 'uid', true);
+  if (uids.has(u.uid)) fail('uid', 'duplicate');
+  uids.add(u.uid);
+  oneOf(u.kind, ['chess'], 'unit.kind');
+  oneOf(u.dir, ['UP', 'RIGHT', 'DOWN', 'LEFT'], 'unit.dir');
+  identifier(u.chessId, 'unit.chessId');
+  array(u.items, 2, 'unit.items').forEach((id) => identifier(id, 'unit.items'));
+  if (u.skillIndex !== undefined) number(u.skillIndex, 0, 9, 'unit.skillIndex', true);
+  if (u.moduleId !== undefined) identifier(u.moduleId, 'unit.moduleId');
+  if (u.potential !== undefined) number(u.potential, 1, 6, 'unit.potential', true);
+  if (u.cultivate !== undefined) number(u.cultivate, 0, 3, 'unit.cultivate', true);
+  if (u.standIn !== undefined) oneOf(u.standIn, [true], 'unit.standIn');
+  if (u.diy !== undefined) {
+    keys(u.diy, ['charId', 'skillIndex', 'uniEquipId'], 'unit.diy'); identifier(u.diy.charId, 'unit.diy.charId');
+    if (u.diy.skillIndex != null) number(u.diy.skillIndex, 0, 9, 'unit.diy.skillIndex', true);
+    if (u.diy.uniEquipId != null) identifier(u.diy.uniEquipId, 'unit.diy.uniEquipId');
+  }
+}
+
 export function validateShape(s) {
-  keys(s, ['v', 'name', 'stageId', 'kind', 'modeId', 'round', 'seed', 'seconds', 'waveId', 'bossId', 'enemyMode', 'enemies', 'bounties', 'players', 'flags'], 'scenario');
+  keys(s, ['v', 'name', 'stageId', 'kind', 'modeId', 'round', 'seed', 'seconds', 'waveId', 'bossId', 'enemyMode', 'enemies', 'bounties', 'players', 'flags', 'version'], 'scenario');
   if (s.v !== SCENARIO_VERSION) fail('v', 'version');
+  // Absent means the root data (第二期下半). Present must be a registry id. `@` is part of a sub-version id, so this
+  // is not identifier(). null and any other shape are malformed, not "absent".
+  if (Object.hasOwn(s, 'version') && (typeof s.version !== 'string' || !versionById(s.version))) fail('version', 'value');
   if (typeof s.name !== 'string' || s.name.length > 120) fail('name', 'size');
   identifier(s.stageId, 'stageId'); identifier(s.modeId, 'modeId');
   oneOf(s.kind, ['normal', 'boss', 'hidden', 'unite'], 'kind');
@@ -63,7 +157,7 @@ export function validateShape(s) {
   const uids = new Set();
   for (const [i, p] of s.players.entries()) {
     const path = `players[${i}]`;
-    keys(p, ['units', 'bonds', 'bandId', 'choices', 'deviceOverrides', 'handUnits', 'facts'], path);
+    keys(p, ['units', 'bonds', 'bandId', 'choices', 'deviceOverrides', 'handUnits', 'facts', 'commandEffectId', 'bench'], path);
     number(p.handUnits, 0, 15, `${path}.handUnits`, true);
     if (p.facts !== undefined) {
       keys(p.facts, ['shopLevel', 'funds', 'handChess', 'roundStats', 'extraBands'], `${path}.facts`);
@@ -77,6 +171,8 @@ export function validateShape(s) {
       }
     }
     if (p.bandId !== null) identifier(p.bandId, `${path}.bandId`);
+    if (p.commandEffectId != null) identifier(p.commandEffectId, `${path}.commandEffectId`);
+    if (p.bench !== undefined) array(p.bench, 10, `${path}.bench`).forEach((u) => benchUnit(u, uids));
     object(p.bonds, `${path}.bonds`); object(p.deviceOverrides, `${path}.deviceOverrides`);
     if (Object.keys(p.bonds).length > 32 || Object.keys(p.deviceOverrides).length > 256) fail(path, 'size');
     for (const [id, b] of Object.entries(p.bonds)) {

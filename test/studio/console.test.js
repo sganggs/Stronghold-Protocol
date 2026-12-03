@@ -30,14 +30,23 @@ const raw = readStudioData(path.resolve('data'));
 setSimData(raw); setGameData(raw);
 const ds = new DataSource(raw);
 const build = s => buildConsoleScenario(s, raw);
+
+test('root options keep today\'s scenario and an unknown version is refused on the field path', () => {
+  assert.deepEqual(consoleOptions(raw).scenario, newScenario());
+  reject({ ...newScenario(), version: 'nope' }, 'version');
+  reject({ ...newScenario(), version: 'act3autochess@V3_1' }, 'version');
+});
 const op = (id = 'chess_char_1_01_a', uid = 1, row = 12, col = 4) => ({ uid, kind: 'chess', chessId: id, row, col, dir: 'RIGHT', items: [] });
 const reject = (s, field) => assert.throws(() => build(s), e => e.code === 'PLUGIN_STUDIO_CONSOLE_SCENARIO' && (!field || e.params.path.includes(field)));
 const scenario = () => { const s = newScenario(); s.players[0].units.push(op()); return s; };
 
 test('JSON round-trip, schema version, byte cap, prototype keys and unknown fields', () => {
   const s = newScenario(); assert.deepEqual(parseScenario(JSON.stringify(s)), s);
+  const versioned = { ...s, version: 'act3autochess@V3_1_1' };
+  assert.deepEqual(parseScenario(JSON.stringify(versioned)), versioned);
   for (const text of ['{', 'null', '[]', JSON.stringify({ ...s, v: 2 }), JSON.stringify({ ...s, scripts: [] }), '{"__proto__":{}}', ' '.repeat(SCENARIO_BYTES + 1)]) assert.throws(() => parseScenario(text));
   assert.throws(() => parseScenario(JSON.stringify({ ...s, name: '炎'.repeat(180000) })));
+  for (const version of ['nope', null, 1, 'act3autochess@V3_1_1 ']) assert.throws(() => parseScenario(JSON.stringify({ ...s, version })));
 });
 
 test('reject malformed, oversized and non-finite numeric input without coercion', () => {
@@ -147,6 +156,8 @@ test('bond tiers/layers, band and gated battle choices are explicit', () => {
   s.players[0].choices = supported.slice(0, 2).map(c => c.effectId);
   const { spec } = build(s); assert.deepEqual(spec.players[0].bonds.yanShip, { count: 9, active: true, tier: 3, layers: 55 });
   assert.equal(spec.players[0].playerEffects.length, 2);
+  assert.equal(spec.players[0].commandEffectId, undefined);
+  assert.equal(spec.version, undefined);
   const bad = structuredClone(s); bad.players[0].bonds.yanShip.tier = 4; reject(bad, 'bonds');
   bad.players[0].bonds = {}; bad.players[0].choices = [consoleOptions(raw).choices.find(c => !c.supported).effectId]; reject(bad, 'choices');
 });
@@ -398,6 +409,10 @@ test('keyed console API: no key, wrong key, foreign origin/Host, public/forwarde
     for (const [opts, code] of [[{ key: null }, 404], [{ key: 'wrong' }, 403], [{ headers: { origin: 'https://evil.example' } }, 404], [{ headers: { host: 'evil.example' } }, 404], [{ ip: '203.0.113.2' }, 404], [{ headers: { 'x-forwarded-for': '203.0.113.2' } }, 404], [{ method: 'GET' }, 404]]) assert.equal((await request(studio, route, opts)).status, code);
   }
   assert.equal((await request(studio, 'build', { body: { ...newScenario(), seed: -1 } })).status, 400);
+  assert.equal((await request(studio, 'build', { body: { ...newScenario(), version: 'nope' } })).status, 400);
+  assert.equal((await request(studio, 'options', { body: { version: 'nope' } })).status, 400);
+  const optionsBody = JSON.parse((await request(studio, 'options', { body: {} })).body);
+  assert.equal(optionsBody.scenario.version, 'act3autochess@V3_1_1');
   assert.equal((await request(studio, 'build', { body: ' '.repeat(SCENARIO_BYTES + 1) })).status, 413);
   const disabled = createStudio({ ...args, mode: 'off' }); t.after(() => disabled.close());
   assert.equal((await request(disabled, 'options')).status, 404);
