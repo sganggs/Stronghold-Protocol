@@ -396,7 +396,44 @@ test('swire on V3_1_1 uses the tier-3 kit and its melee aura, including the skil
   h.run(0.3);
   approx(near.findBuff('talent:swire_guide').mods.atkPct, 0.24, 1e-9, 'scaled');
   approx(wide.findBuff('talent:swire_guide').mods.atkPct, 0.24, 1e-9, 'skill range');
+  approx(self.s.atk, self.base.atk * 1.24, 1e-6, 'S1 gives Swire only the scaled aura');
   assert.equal(far.findBuff('talent:swire_guide'), null);
+});
+
+for (const [id, atkBonus, talentScale] of [[ID.swire, 0.4, 2.4], [ID.swireE, 0.5, 2.7]]) {
+  test(`swire S2 on ${id} refreshes the base melee aura as soon as the skill starts and ends`, () => {
+    const h = battle([op(1, id, 4, 1), op(2, ID.caledo, 5), op(3, ID.caledo, 6)]);
+    h.step();
+    const self = h.unit(1), near = h.unit(2), wide = h.unit(3);
+    assert.equal(self.skill.id, 'skchr_swire_2');
+    const aura = 'talent:swire_guide';
+    assert.equal(near.findBuff(aura).mods.atkPct, 0.12);
+    assert.ok(open(self));
+    const boosted = 0.12 * talentScale;
+    approx(near.findBuff(aura).mods.atkPct, boosted, 1e-9, 'adjacent melee on cast');
+    approx(self.s.atk, self.base.atk * (1 + atkBonus + boosted), 1e-6, 'self ATK plus the aura');
+    assert.equal(wide.findBuff(aura), null, 'two tiles out stays outside S2');
+    self.skill.stop();
+    assert.equal(near.findBuff(aura).mods.atkPct, 0.12, 'base aura on skill end');
+    approx(self.s.atk, self.base.atk * 1.12, 1e-6, 'self returns to the base aura');
+  });
+}
+
+test('swire elite INS-X scales attacks against enemies she does not block', () => {
+  assert.equal(rec('swireE').module.id, 'uniequip_002_swire');
+  const h = battle([op(1, ID.swireE, 4, 1), op(2, ID.caledo, 5)]);
+  const selfBlocked = foe(h.battle, 9, 4);
+  const allyBlocked = foe(h.battle, 9, 5);
+  h.step();
+  const self = h.unit(1);
+  assert.equal(selfBlocked.blockedBy, self);
+  assert.equal(allyBlocked.blockedBy, h.unit(2));
+  assert.ok(open(self));
+  for (const [target, scale] of [[selfBlocked, 1], [allyBlocked, 1.3]]) {
+    const hp = target.hp;
+    assert.ok(h.battle.forceAttack(self, [target]));
+    approx(lost(hp, target), self.s.atk * scale, 1e-6, 'INS-X attack');
+  }
 });
 
 // ---------------------------------------------------------------------------------------------------------------

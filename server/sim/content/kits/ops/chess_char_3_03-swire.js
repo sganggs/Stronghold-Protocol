@@ -10,19 +10,18 @@ export default {
     const d = defOf(chess, def);
     const t0 = talentBb(d, 0);
     const tGrid = copyGrid(d.talents?.[0]?.rangeGrid) ?? NINE;
+    // The loader builds the talent for the equipped skill, including when that skill is an alternate.
     const scale = num(bb.talent_scale, 1);
     // "第一天赋生效范围扩大" (talent_range_flag): the selected skill's range replaces the talent's while it is active
     const skillTGrid = num(bb.talent_range_flag) > 0 ? copyGrid(d.skill?.rangeGrid) : null;
     const refresh = ({ unit }) => unit.mem.swireAura?.();
+    const duration = { kind: 'duration', onStart: refresh, onEnd: refresh };
+    const s2 = (sbb) => ({ ...duration, mods: { atkPct: num(sbb.atk) } });
     return {
-      skill: {
-        kind: 'duration',
-        mods: { atkPct: num(bb.atk) },
-        onStart: refresh,
-        onEnd: refresh,
-      },
+      skill: s2(bb),
       skills: altSkills(chess, d, bb, {
-        skchr_swire_1: () => ({ kind: 'duration', onStart: refresh, onEnd: refresh }),
+        skchr_swire_1: () => duration,
+        skchr_swire_2: (s) => s2(s.bb),
       }),
       talents: [{ install(battle, unit) {
         unit.mem.swireAura = aura(battle, unit, {
