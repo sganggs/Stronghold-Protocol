@@ -803,7 +803,7 @@
       "time": 200,
       "ticks": 6000,
       "reason": "forced",
-      "killed": 10,
+      "killed": 12,
       "total": 14,
       "unspawned": 0,
       "bossHpLeft": 7396869,
@@ -811,11 +811,11 @@
       "errors": {"count":0,"kinds":[]},
       "players": {
         "p1": {
-          "killed": 10,
+          "killed": 12,
           "total": 14,
           "perfect": false,
-          "leaks": 2,
-          "leaksUncounted": 2,
+          "leaks": 4,
+          "leaksUncounted": 0,
           "coins": 0,
           "dmg": 1693673,
           "bossDmg": 1094628,
@@ -823,7 +823,7 @@
           "deaths": 21,
           "layerGains": {"swiftShip":2}
         },
-        "p2": {"killed":0,"total":0,"perfect":true,"leaks":0,"leaksUncounted":2,"coins":0,"dmg":442262,"bossDmg":126902,"heal":44962,"deaths":18,"layerGains":{}}
+        "p2": {"killed":0,"total":0,"perfect":false,"leaks":2,"leaksUncounted":0,"coins":0,"dmg":442262,"bossDmg":126902,"heal":44962,"deaths":18,"layerGains":{}}
       },
       "units": [
         ["p1",1,"op","chess_char_5_17_b",0,"uniequip_002_demkni",0,0,13,0,348,8175,10278,9,6],
@@ -907,7 +907,7 @@
         "veenBounce": 21,
         "veenVolley": 3
       },
-      "snaps": "2291f387 52f74823 1d291fd8 398f392b 1ae4da4e be64ef15 c69e86d6 4c03a484 a2affb7b 1d6db909 00b2e123 c9caac41 747ca5fa b646df53 b0696a8a a4c9a3fb 591bbd97 c9eb3df4 03656353 daeaad71"
+      "snaps": "2291f387 52f74823 1d291fd8 398f392b 1ae4da4e be64ef15 c69e86d6 d0f7b05b 0eb79d7f 24444bb3 9279effe eb74ae71 b9d531b2 9ebc2731 bb3715b1 abc8eaba fd6bd536 1105ca93 e346de31 4e46a30b"
     },
     "hidden-boss_8-solo": {
       "about": "假想敌：胄 solo pool 2154600: chess_char_4_13_b chess_char_4_14_b chess_char_4_16_b chess_char_4_15_b chess_char_4_21_b chess_char_4_19_b chess_char_4_12_b chess_char_4_17_b chess_char_4_18_b chess_char_4_20_b token_10032_jesca2_jckshd token_10027_ironmn_pile3 token_10027_ironmn_pile3",

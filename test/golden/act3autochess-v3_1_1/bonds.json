@@ -2141,13 +2141,13 @@
       "time": 73.57,
       "ticks": 2207,
       "reason": "cleared",
-      "killed": 6,
+      "killed": 10,
       "total": 6,
       "unspawned": 0,
       "bossHpLeft": null,
       "rngDraws": 60,
       "errors": {"count":0,"kinds":[]},
-      "players": {"p1":{"killed":6,"total":6,"perfect":true,"leaks":0,"leaksUncounted":1,"coins":0,"dmg":46266,"bossDmg":0,"heal":2704,"deaths":0,"layerGains":{}}},
+      "players": {"p1":{"killed":10,"total":6,"perfect":false,"leaks":1,"leaksUncounted":0,"coins":0,"dmg":46266,"bossDmg":0,"heal":2704,"deaths":0,"layerGains":{}}},
       "units": [
         ["p1",1,"op","chess_char_4_13_a",2,null,3565.1,1,2,1,299,0,0,1,1],
         ["p1",2,"op","chess_char_4_16_a",1,null,3256,1,5,0,1290,0,0,0,1],
@@ -2174,7 +2174,7 @@
       "hooks": [1,25,2207,180,174,234,252,21,10,17,19,24,0,9996,25,6,11,1,1,10,0,0,5],
       "events": {"atk":186,"deploy":14,"die":16,"dmg":247,"engage":6,"fx":59,"heal":21,"leak":1,"rate":7,"skill":49,"spawn":25,"status":50},
       "fx": {"aoe":27,"buff":1,"dilemma":2,"dodge":5,"link":1,"shield":1,"summon":11,"telegraph":6,"thorns":5},
-      "snaps": "17b633b3 04ecfcee 672d0d06 3ab06e40 1aea40e0 260c5d98 577217be a939d3c9"
+      "snaps": "17b633b3 04ecfcee 8c208a80 9a8bb5a7 88cc0e41 a68558cf 4e5fd84b e1c34df0"
     },
     "bond-victoriaShip-high": {
       "about": "维多利亚 high: tier 2 layers 999; chess_char_4_14_b chess_char_3_21_b chess_char_1_05_b chess_char_2_09_b chess_char_2_10_b chess_char_3_15_b chess_char_5_20_b chess_char_5_21_b token_10032_jesca2_jckshd token_10041_cathy_catsld token_10041_cathy_catsld token_10050_monstr_prosts token_10066_closur_ourbase",

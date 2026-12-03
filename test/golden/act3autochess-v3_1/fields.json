@@ -838,7 +838,7 @@
       "time": 200,
       "ticks": 6000,
       "reason": "forced",
-      "killed": 12,
+      "killed": 20,
       "total": 14,
       "unspawned": 0,
       "bossHpLeft": 6827840,
@@ -846,7 +846,7 @@
       "errors": {"count":0,"kinds":[]},
       "players": {
         "p1": {
-          "killed": 12,
+          "killed": 20,
           "total": 14,
           "perfect": true,
           "leaks": 0,
@@ -958,7 +958,7 @@
         "veenBounce": 39,
         "veenVolley": 7
       },
-      "snaps": "3c2f3e06 1cf8bfce 091bf439 aafbdae6 2df35fe4 f823c800 0af00fe8 52b5ba0a 7821d462 398bcfe9 03d24bcb 5e08dd03 f8a73a8c 7e6b105b 6ad5b9d7 abc563a5 7567123b fa336c68 aa3be1e7 1cc0af90"
+      "snaps": "3c2f3e06 1cf8bfce 091bf439 aafbdae6 2df35fe4 f823c800 0af00fe8 ce77960f 78ada770 5863dde9 cccf7646 da11941b 75d6251c 5ef42e92 2a83c205 cf922f1f 6306b7b2 c7db66ba 716c46cf 78339194"
     },
     "hidden-boss_8-solo": {
       "about": "假想敌：胄 solo pool 2052000: chess_char_4_13_b chess_char_4_14_b chess_char_4_16_b chess_char_4_15_b chess_char_4_21_b chess_char_4_19_b chess_char_4_12_b chess_char_4_17_b chess_char_4_18_b chess_char_4_20_b token_10032_jesca2_jckshd token_10027_ironmn_pile3 token_10027_ironmn_pile3",
@@ -2173,7 +2173,7 @@
       "time": 200,
       "ticks": 6000,
       "reason": "forced",
-      "killed": 10,
+      "killed": 16,
       "total": 10,
       "unspawned": 0,
       "bossHpLeft": 6375459,
@@ -2181,11 +2181,11 @@
       "errors": {"count":0,"kinds":[]},
       "players": {
         "p1": {
-          "killed": 10,
+          "killed": 16,
           "total": 10,
-          "perfect": true,
-          "leaks": 0,
-          "leaksUncounted": 2,
+          "perfect": false,
+          "leaks": 2,
+          "leaksUncounted": 0,
           "coins": 0,
           "dmg": 485685,
           "bossDmg": 216616,
@@ -2282,7 +2282,7 @@
         "weightless": 5,
         "zone": 337
       },
-      "snaps": "cf706ffb c3cf7368 a1d29715 1247852d 907d18c4 109c90fc eaf0ebd6 7b22ab36 d3b3f0d7 debdce85 8cf43396 61714ba6 ada5997a aee3deec fb9d79b7 fae4f6d3 fbfee0b0 e57df7a8 0d0450fd d9b38024"
+      "snaps": "cf706ffb 2fecb537 91092f7b 0fdfba1a bb699592 6b0e8746 71663dcc 3d9f431c f6b499b8 246cff59 f93251b7 896b8019 22037919 44cc9fb5 245b4e7a 459d838e 2541b267 886becfb 331396b0 b8830dca"
     },
     "hidden-boss_16-solo": {
       "about": "假想敌：鳍 solo pool 1852500: chess_char_6_15_b chess_char_6_14_b chess_char_6_16_b chess_char_6_13_b chess_char_6_09_b chess_char_6_10_b chess_char_6_11_b chess_char_6_12_b chess_char_6_17_b chess_char_6_18_b token_10069_mcnist_mcgraf",

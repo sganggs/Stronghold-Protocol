@@ -1847,13 +1847,13 @@
       "time": 206.6,
       "ticks": 6198,
       "reason": "cleared",
-      "killed": 47,
+      "killed": 172,
       "total": 81,
       "unspawned": 0,
       "bossHpLeft": null,
       "rngDraws": 108,
       "errors": {"count":0,"kinds":[]},
-      "players": {"p1":{"killed":47,"total":81,"perfect":false,"leaks":34,"leaksUncounted":42,"coins":0,"dmg":887528,"bossDmg":0,"heal":0,"deaths":18,"layerGains":{}}},
+      "players": {"p1":{"killed":172,"total":81,"perfect":false,"leaks":40,"leaksUncounted":36,"coins":0,"dmg":887528,"bossDmg":0,"heal":0,"deaths":18,"layerGains":{}}},
       "units": [
         ["p1",1,"op","chess_char_5_diy1_a",0,null,0,0,2,33,131711,2063,0,29,3],
         ["p1",2,"op","chess_char_5_diy2_a",1,null,0,0,3,36,116963,2063,0,28,1],
@@ -1877,7 +1877,7 @@
       "hooks": [1,321,6198,368,368,980,980,0,243,319,14,14,134,10629,0,26,301,76,1,243,0,0,0],
       "events": {"atk":1135,"cast":89,"deploy":20,"die":243,"dmg":980,"engage":12,"fx":166,"leak":76,"skill":28,"spawn":313},
       "fx": {"reload":23,"summon":136,"zone":7},
-      "snaps": "1a2ff850 a367fbe6 9aea4c20 ecf0ab83 48d6f7d0 afa916b3 b684e84a 151cb8b0 ecca9669 c4c009f6 27ebd647 69106ce4 211fa634 cc7c92e1 cc524c07 1dbbc651 213b4a97 b8f37e6c f53f4116 3aade0db 829e784e"
+      "snaps": "1a2ff850 f774e42f 0477c65e 443969e0 6c24cce3 72b52f72 45148c1b 1e6ae733 fdda4681 9b2c4686 1f597a93 f8aec84d 4a7926b0 6fd45c96 9c2db38b cfedd9ba b9c76a0b f58be708 63a91f07 0c2352e6 34f71f27"
     },
     "diy-046": {
       "about": "6_diy1_a=chen2/S1 6_diy2_a=chen2/S2 6_diy3_a=chen2/S3 6_diy4_b=chen2/S1 6_diy5_b=chen2/S2 6_diy6_b=chen2/S3 6_diy1_b=chen2/S1/002_chen2 6_diy2_b=chen2/S2/002_chen2 6_diy3_b=chen2/S3/002_chen2 6_diy4_b=chen2/S1/003_chen2 6_diy5_b=chen2/S2/003_chen2 6_diy6_b=chen2/S3/003_chen2",
