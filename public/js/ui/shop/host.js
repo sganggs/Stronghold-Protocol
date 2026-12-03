@@ -48,6 +48,22 @@ const CONTROL_HOTSPOT_SPECS = [
 export const CONTROL_HOTSPOTS = Object.freeze(CONTROL_HOTSPOT_SPECS);
 
 const DESIGN = Object.freeze([1920, 372]);
+/** [ASSUMED] #692: the middle deploy level keeps the shop at 70% (game-shop.css `.shopbar`). */
+const DEPLOY_PARTIAL_SCALE = .7;
+
+/**
+ * Match the DOM regulation shop's 1.3 maximum, width fit and 42% height fit in its rem-based coordinate system.
+ * The middle deploy level folds its 70% into the same value, so the canvas has one stage transform rather than a
+ * second one on the host (whose default origin would be the centre instead of the shop's bottom-right).
+ * @param {{ rem: number, unit: number, width: number, height: number, left: number, top: number, available: number, viewportHeight: number, partial?: boolean }} geometry
+ */
+export function canvasShopScale({ rem, unit, width, height, left, top, available, viewportHeight, partial = false }) {
+  const base = rem / (100 * unit);
+  const contentWidth = Math.max(1, width - left);
+  const contentHeight = Math.max(1, height - top);
+  const fit = Math.max(.6 * base, Math.min(1.3 * base, Math.max(0, available) / contentWidth, .42 * viewportHeight / contentHeight));
+  return fit * (partial ? DEPLOY_PARTIAL_SCALE : 1);
+}
 
 /** Accessible labels for the prefab hotspots; the freeze label is refreshed from the model. */
 const CONTROL_LABELS = Object.freeze({
@@ -534,7 +550,7 @@ export async function createShopHost(opts = {}) {
     particlesEnabled: !!options.particles,
     statusEnabled: options.status !== false,
     particleComponents: null,
-    options: shopSceneOptions(options),
+    options: { ...shopSceneOptions(options), externalBackdrop: options.externalBackdrop || [] },
   });
   let priv = opts.priv || {};
   let view = { state: 'unfold', ...(opts.view || {}) };
@@ -699,6 +715,38 @@ export async function createShopHost(opts = {}) {
    * `barRef.current.contains(card)`. N is the 0-based display index; the model slotId is N + 1.
    */
   const cardEls = new Map();
+  const gameShop = container.classList.contains('shop-webgl--game');
+  const gm = gameShop ? container.closest('.gm') : null;
+  const baseDpr = options.dpr != null ? Number(options.dpr) : Math.min(2, (typeof devicePixelRatio === 'number' ? devicePixelRatio : 1));
+  let fitKey = '';
+
+  function fitGameShop() {
+    if (!gameShop) return;
+    const visible = [...hotspots.children].filter((el) => !el.hidden);
+    if (!visible.length) return;
+    const left = Math.min(...visible.map((el) => parseFloat(el.style.left)));
+    const top = Math.min(...visible.map((el) => parseFloat(el.style.top)));
+    const width = parseFloat(canvas.style.width);
+    const height = parseFloat(canvas.style.height);
+    const corner = document.querySelector('.gm__corner');
+    const hud = container.parentElement;
+    if (!corner || !hud) return;
+    const rootStyle = getComputedStyle(document.documentElement);
+    const rem = parseFloat(rootStyle.fontSize);
+    const viewportHeight = globalThis.innerHeight;
+    const right = hud.getBoundingClientRect().left + container.offsetLeft + container.clientWidth;
+    const available = right - corner.getBoundingClientRect().right - .12 * rem;
+    const partial = !!gm?.classList.contains('is-deploy-partial');
+    const key = [width, height, Math.round(left * 10), Math.round(top * 10), rem, available, viewportHeight, baseDpr, partial ? 1 : 0].join(':');
+    if (key === fitKey) return;
+    fitKey = key;
+    const scale = canvasShopScale({ rem, unit: scene.unitCss, width, height, left, top, available, viewportHeight, partial });
+    stage.style.setProperty('--shop-stage-scale', String(scale));
+    const renderDpr = Math.min(3, (baseDpr || 1) * Math.max(1, scale));
+    if (Math.abs(scene.dpr - renderDpr) > .01) {
+      scene.resize(Math.max(1, Math.round(container.clientWidth || DESIGN[0])), renderDpr);
+    }
+  }
 
   function createCardEl(index) {
     const el = document.createElement('button');
@@ -875,6 +923,7 @@ export async function createShopHost(opts = {}) {
     }
     stage.style.width = canvas.style.width;
     stage.style.height = canvas.style.height;
+    fitGameShop();
   }
 
   function tickButtons(now) {
@@ -956,8 +1005,7 @@ export async function createShopHost(opts = {}) {
   function resize() {
     if (dead) return;
     const width = Math.max(1, Math.round(container.clientWidth || DESIGN[0]));
-    const dpr = options.dpr != null ? Number(options.dpr) : Math.min(2, (typeof devicePixelRatio === 'number' ? devicePixelRatio : 1));
-    scene.resize(width, dpr || 1);
+    scene.resize(width, baseDpr || 1);
     needsPaint = true;
   }
 
@@ -1059,6 +1107,21 @@ export async function createShopHost(opts = {}) {
 
   const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(() => resize()) : null;
   if (observer) observer.observe(container);
+  const refit = () => { fitKey = ''; needsPaint = true; };
+  const corner = gameShop ? document.querySelector('.gm__corner') : null;
+  const cornerObserver = corner && typeof ResizeObserver === 'function' ? new ResizeObserver(refit) : null;
+  if (cornerObserver) cornerObserver.observe(corner);
+  // The middle deploy level is a class on `.gm` (game.js), so the host has to notice that one transition to fold the
+  // 70% into the stage scale; every other class there (drag, overlays, readiness) leaves the fit alone.
+  let lastPartial = !!(gm && gm.classList.contains('is-deploy-partial'));
+  const partialObserver = gm && typeof MutationObserver === 'function'
+    ? new MutationObserver(() => {
+        const partial = gm.classList.contains('is-deploy-partial');
+        if (partial !== lastPartial) { lastPartial = partial; refit(); }
+      })
+    : null;
+  if (partialObserver) partialObserver.observe(gm, { attributes: true, attributeFilter: ['class'] });
+  if (gameShop) globalThis.addEventListener('resize', refit);
 
   // A mount that throws after the PIXI app, the card renderer and the observer exist must not leave them behind:
   // a leaked WebGL context per failed round would eventually cost every later mount. Tear down exactly like
@@ -1089,6 +1152,9 @@ export async function createShopHost(opts = {}) {
     if (raf) cancelAnimationFrame(raf);
     raf = 0;
     if (observer) observer.disconnect();
+    if (cornerObserver) cornerObserver.disconnect();
+    if (partialObserver) partialObserver.disconnect();
+    if (gameShop) globalThis.removeEventListener('resize', refit);
     canvas.removeEventListener('webglcontextlost', onContextLost);
     try { spine.destroy(); } catch (err) { errors.push(String((err && err.message) || err)); }
     try { scene.renderer.destroy(); } catch (err) { errors.push(String((err && err.message) || err)); }

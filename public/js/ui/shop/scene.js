@@ -396,6 +396,11 @@ export class ShopScene {
     const panelDoc = this.theme.shop.prefabs.panel_shop_main;
     this.panelDoc = panelDoc;
     this.panel = cloneNode(panelDoc.root);
+    const backdrop = findPath(this.panel, 'state_unfold/group_bg');
+    for (const name of this.options.externalBackdrop || []) {
+      const node = backdrop?.children?.find((child) => child.name === name);
+      if (node) node.image = null;
+    }
     this.index = indexNodes(this.panel);
     this.components = componentRefs(this.panel, this.index);
 

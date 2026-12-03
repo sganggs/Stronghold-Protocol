@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs';
 import { GEO } from '../../shared/constants.js';
 import { shopSignature, cardModelFromSlot, shopModelFromPrivate, refreshSeqFor } from '../../public/js/ui/shop/adapter/model.js';
 import { shopCardFlags, shopCardFlagsWithHand, shopControlReasons } from '../../public/js/ui/shop/ShopCanvas.js';
-import { controlGuardFor } from '../../public/js/ui/shop/host.js';
+import { canvasShopScale, controlGuardFor } from '../../public/js/ui/shop/host.js';
 import { AutoChessBattleShopMainView, ctrlKey } from '../../public/js/ui/shop/mainView.js';
 import { shopBlockReason } from '../../public/js/ui/gameLogic.js';
 import { canRefreshOf } from '../../public/js/ui/shop/ctrl.js';
@@ -333,6 +333,18 @@ test('the ctrl view data carries the caller\'s refresh block from the model', ()
 
 // ---- the middle deploy level shrinks the canvas shop exactly like the DOM bar ------------------------------
 
+test('canvas shop matches the rem-scaled DOM fit and respects width and height limits', () => {
+  const desk = { rem: 66.667, unit: 1280 / 1920, width: 1280, height: 248, left: 432.7, top: 50, available: 1023, viewportHeight: 720 };
+  assert.ok(Math.abs(canvasShopScale(desk) - 1023 / (1280 - 432.7)) < .001, '100% fits beside the corner');
+  assert.ok(Math.abs(canvasShopScale({ ...desk, rem: 50 }) - .975) < .001, '75% follows the smaller rem');
+  const phone = { rem: 40, unit: 640 / 1920, width: 640, height: 124, left: 216.3, top: 25, available: 550, viewportHeight: 360 };
+  assert.ok(Math.abs(canvasShopScale(phone) - 550 / (640 - 216.3)) < .001, 'phone width constrains the design size');
+  assert.ok(Math.abs(canvasShopScale({ ...phone, rem: 30 }) - 1.17) < .001, 'phone root font floor is respected');
+  assert.ok(canvasShopScale({ ...desk, viewportHeight: 400 }) <= .42 * 400 / (desk.height - desk.top));
+  assert.ok(Math.abs(canvasShopScale({ ...desk, partial: true }) - canvasShopScale(desk) * .7) < .001,
+    'the middle deploy 70% is part of the same scale');
+});
+
 test('the canvas shop takes the #692 70% deploy-partial scale the DOM bar takes', () => {
   // CSS rule text: these two rules are matched as text because there is no browser (no computed style) in this
   // suite; the assertion is the rule's declaration, not its formatting around the selector.
@@ -340,6 +352,8 @@ test('the canvas shop takes the #692 70% deploy-partial scale the DOM bar takes'
   const canvas = readFileSync(new URL('../../public/css/screens/game-shop-canvas.css', import.meta.url), 'utf8');
   assert.match(bar, /\.gm\.is-deploy-partial \.shopbar \{ transform: scale\(\.7\); animation: none; \}/,
     'the DOM bar rule the canvas must match');
-  assert.match(canvas, /\.gm\.is-deploy-partial \.gm__hud > \.shop-webgl\.shop-webgl--game \{\s*transform: scale\(\.7\);\s*animation: none;\s*\}/,
-    'the canvas root scales the same way (canvas, hotspots and overlays move together)');
+  assert.match(canvas, /\.gm\.is-deploy-partial \.gm__hud > \.shop-webgl\.shop-webgl--game \{\s*animation: none;\s*\}/,
+    'the canvas root only drops the entry animation');
+  assert.doesNotMatch(canvas, /\.gm\.is-deploy-partial \.gm__hud > \.shop-webgl\.shop-webgl--game \{[^}]*transform/,
+    'the 70% is not a second transform on the host');
 });

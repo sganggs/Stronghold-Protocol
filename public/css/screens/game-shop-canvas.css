@@ -19,6 +19,8 @@
 .shop-webgl--game .shop-webgl__stage {
   position: relative;
   margin: 0 auto;
+  transform: scale(var(--shop-stage-scale, 1));
+  transform-origin: bottom right;
 }
 
 .shop-webgl--game .shop-webgl__canvas {
@@ -59,9 +61,10 @@
 
 /* [ASSUMED] #692 parity with the DOM bar (game-shop.css `.gm.is-deploy-partial .shopbar`): the shop keeps
    showing at 70% during the middle deploy level instead of filling the board, and the entry animation is off so
-   the scale needs no restart. The transform covers the canvas and its hotspots. */
+   the scale needs no restart.
+   Update: The 70% is folded into the stage's one scale in public/js/ui/shop/host.js
+   and handled by canvasShopScale (by setting partial = true when calling). */
 .gm.is-deploy-partial .gm__hud > .shop-webgl.shop-webgl--game {
-  transform: scale(.7);
   animation: none;
 }
 
@@ -176,4 +179,3 @@
 }
 
 .shop-webgl--game .shop-mark--skill.is-custom { border-color: var(--mint-400); }
-

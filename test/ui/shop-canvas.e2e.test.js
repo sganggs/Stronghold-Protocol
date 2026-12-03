@@ -2,6 +2,7 @@
 // interaction and state, the accessibility tree and keyboard, and WebGL context loss + remount, at
 // 1600x900 and 1280x720.
 //   SP_E2E=1 CHROME_PATH=… node --test test/ui/shop-canvas.e2e.test.js
+// The in-game sizing test can also use an imported official pack via SP_SHOP_TEST_THEME_ZIP.
 //
 // The page is the dev host (public/dev/shop-webgl.html): it mounts the renderer with a mock m.private and the
 // local ac_s_closur pack (the three documents in data/local-assets.json), owns window.__shopWebglDebug and
@@ -34,6 +35,8 @@ function artReady() {
 }
 
 const ENABLED = process.env.SP_E2E === '1' && !!CHROME && artReady();
+const THEME_ZIP = process.env.SP_SHOP_TEST_THEME_ZIP || '';
+const GAME_ENABLED = process.env.SP_E2E === '1' && !!CHROME && (artReady() || (THEME_ZIP && existsSync(THEME_ZIP)));
 const OUT = path.resolve(process.env.SP_SHOP_E2E_OUTPUT || path.join(os.tmpdir(), 'shop-canvas-e2e'));
 
 const center = (h) => [h.x + h.w / 2, h.y + h.h / 2];
@@ -79,6 +82,111 @@ function reach(page, x, y) {
     return slot ? slot.dataset.shopSlot : null;
   }, [x, y]);
 }
+
+test('in-game canvas shop follows UI size and keeps its backdrop and targets', {
+  skip: !GAME_ENABLED && 'set SP_E2E=1 and install ac_s_closur or set SP_SHOP_TEST_THEME_ZIP to its pack',
+  timeout: 180000,
+}, async () => {
+  const [{ default: puppeteer }, { startServer }] = await Promise.all([
+    import('puppeteer-core'), import('../../server/index.js'),
+  ]);
+  const server = await startServer({ port: 0, host: '127.0.0.1', quiet: true, versions: { enabled: 'all' } });
+  const browser = await puppeteer.launch({
+    executablePath: CHROME, headless: true,
+    args: ['--no-sandbox', '--force-device-scale-factor=1', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+  });
+  const page = await browser.newPage();
+  const problems = [];
+  page.on('pageerror', (err) => problems.push(err.message));
+  try {
+    await page.setViewport({ width: 1280, height: 720 });
+    if (!THEME_ZIP) {
+      await page.evaluateOnNewDocument(() => localStorage.setItem('sp.pref.settings', JSON.stringify({ uiTheme: 'ac_s_closur' })));
+    }
+    await page.goto(`http://127.0.0.1:${server.port}/dev/game-mock.html?shot=1&render=fallback&phase=PREP&version=regulation`, { waitUntil: 'networkidle0', timeout: 60000 });
+    if (THEME_ZIP) {
+      await page.click('button.gm__gear[aria-label="设置"]');
+      await page.click('[data-settings-tab="appearance"]');
+      await (await page.$('[data-testid="theme-import-zip"]')).uploadFile(path.resolve(THEME_ZIP));
+      await page.waitForFunction(() => document.documentElement.dataset.spTheme === 'ac_s_closur', { timeout: 60000 });
+      await page.reload({ waitUntil: 'networkidle0', timeout: 60000 });
+    }
+    await page.waitForSelector('.shop-webgl__slot', { timeout: 60000 });
+    const width = () => page.$eval('.shop-webgl__slot:not([hidden])', (el) => el.getBoundingClientRect().width);
+    const waitScale = () => page.waitForFunction(() => !!document.querySelector('.shop-webgl__stage')?.style.getPropertyValue('--shop-stage-scale'));
+    await waitScale();
+    const full = await width();
+    assert.ok(full > 120 && full < 130, `100% desktop card width: ${full}`);
+    const resolution = await page.$eval('.shop-webgl__canvas', (canvas) => ({
+      ratio: canvas.width / parseFloat(canvas.style.width),
+      scale: parseFloat(canvas.closest('.shop-webgl__stage').style.getPropertyValue('--shop-stage-scale')),
+      devicePixelRatio: window.devicePixelRatio,
+    }));
+    assert.ok(resolution.scale > 1, `the Closure stage is enlarged: ${resolution.scale}`);
+    assert.ok(Math.abs(resolution.ratio - Math.min(3, resolution.devicePixelRatio * resolution.scale)) < .02,
+      `backing resolution follows CSS enlargement: ${JSON.stringify(resolution)}`);
+    assert.equal(await page.$$eval('.gm__hud > .shopbg .shopbg__layer--bg_deco', (els) => els.length), 1);
+    await page.click('button.gm__gear[aria-label="设置"]');
+    await page.click('[data-settings-tab="interface"]');
+    await page.waitForSelector('[data-testid="ui-size"]');
+    for (let i = 0; i < 5; i += 1) {
+      await page.evaluate(() => document.querySelector('[data-testid="ui-size"] .set-fit__step').click());
+    }
+    await page.waitForFunction(() => document.querySelector('[data-testid="ui-size-pct"]')?.textContent === '75%');
+    await page.waitForFunction(() => {
+      const el = document.querySelector('.shop-webgl__slot:not([hidden])');
+      return el && el.getBoundingClientRect().width > 95 && el.getBoundingClientRect().width < 105;
+    });
+    const small = await width();
+    assert.ok(small > 95 && small < 110, `75% desktop card width: ${small}`);
+    await page.reload({ waitUntil: 'networkidle0', timeout: 60000 });
+    await page.waitForSelector('.shop-webgl__slot', { timeout: 60000 });
+    await waitScale();
+    await page.waitForFunction((before) => {
+      const el = document.querySelector('.shop-webgl__slot:not([hidden])');
+      return el && Math.abs(el.getBoundingClientRect().width - before) < 1;
+    }, {}, small);
+    await page.evaluate(async () => (await import('/js/ui/settings.js')).updateSettings({ textSize: 'md' }));
+    await page.waitForFunction((before) => document.querySelector('.shop-webgl__slot:not([hidden])').getBoundingClientRect().width > before * 1.1, {}, small);
+    assert.ok(Math.abs((await width()) - full) < 1, 'medium text uses 100%');
+    await page.evaluate(async () => (await import('/js/ui/settings.js')).updateSettings({ textSize: 'sm' }));
+    await page.waitForFunction((before) => document.querySelector('.shop-webgl__slot:not([hidden])').getBoundingClientRect().width < before * .9, {}, full);
+    await page.evaluate(() => document.querySelector('[data-shop-webgl-action="close"]').click());
+    await page.waitForFunction(() => !document.querySelector('[data-shop-webgl-action="open"]').hidden);
+    assert.equal(await page.$('.gm__hud > .shopbg'), null, 'backdrop hides with folded shop');
+    await page.evaluate(() => document.querySelector('[data-shop-webgl-action="open"]').click());
+    await page.waitForFunction(() => !document.querySelector('[data-shop-webgl-action="close"]').hidden);
+    assert.equal(await page.$$eval('.gm__hud > .shopbg .shopbg__layer--bg_deco', (els) => els.length), 1);
+    await page.setViewport({ width: 640, height: 360 });
+    await page.waitForFunction(() => {
+      const el = document.querySelector('.shop-webgl__slot:not([hidden])');
+      return el && el.getBoundingClientRect().width > 55 && el.getBoundingClientRect().width < 65;
+    });
+    const phone = await width();
+    assert.ok(phone > 55 && phone < 65, `75% phone card width: ${phone}`);
+    const slots = (await hotspots(page)).filter((h) => h.slot !== null && inside(h, 640, 360));
+    assert.ok(slots.length >= 4, 'phone has at least four visible card targets');
+    for (const h of slots) assert.equal(await reach(page, ...center(h)), h.slot, `slot ${h.slot} remains clickable`);
+    await page.evaluate(async () => (await import('/js/ui/screenFit.js')).updateFit({ ui: 100, l: 24, r: 20, b: 14 }));
+    await page.waitForFunction(() => document.documentElement.style.getPropertyValue('--sp-ui') === ''
+      && Math.round(document.querySelector('.gm__hud').getBoundingClientRect().left) === 24);
+    // The inset change moves and narrows the HUD: wait for the host to re-place the stage (and its hotspots) at the
+    // new width before taking their centres. Reading them on the same frame as the fit measures the pre-inset
+    // stage, whose right side is already clipped by the narrower .gm.
+    await page.waitForFunction(() => {
+      const host = document.querySelector('.gm__hud > [data-shop-webgl]');
+      const stage = host && host.querySelector('.shop-webgl__stage');
+      return !!stage && Math.abs(parseFloat(stage.style.width) - host.clientWidth) < 1;
+    });
+    const insetSlots = (await hotspots(page)).filter((h) => h.slot !== null && inside(h, 640, 360));
+    assert.ok(insetSlots.length >= 4, 'safe-area insets leave four card targets visible');
+    for (const h of insetSlots) assert.equal(await reach(page, ...center(h)), h.slot, `inset slot ${h.slot} remains clickable`);
+    assert.deepEqual(problems, []);
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+});
 
 test('canvas shop: hotspots on top, fold state, accessibility and context loss at two widths', {
   skip: !ENABLED && 'set SP_E2E=1, have Chrome and a local ac_s_closur extraction (shop/card/prefabs.json)',
