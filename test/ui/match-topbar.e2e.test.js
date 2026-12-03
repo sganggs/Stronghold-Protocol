@@ -275,15 +275,22 @@ describe('match top bar (headless Chrome)', { skip: !ENABLED && 'set SP_E2E=1 (a
     });
     const normal = await boxes();
     assert.ok(normal.right.top > normal.hud.top && normal.right.right < normal.hud.right, 'default retains padding');
-    for (const id of ['ac_n_iron', 'ac_s_closur', 'custom']) {
+    for (const id of ['ac_n_iron', 'ac_s_closur']) {
       await page.evaluate(async (themeId) => {
         const { applyThemeTo } = await import('/shared/uiTheme.js');
-        applyThemeTo(document.documentElement, { id: themeId, offsets: themeId === 'custom' ? { right: { x: .3, y: -.2 } } : {} });
+        applyThemeTo(document.documentElement, { id: themeId });
       }, id);
-      const edge = await boxes();
-      assert.ok(Math.abs(edge.right.top - edge.hud.top) < 1, `${id}: top`);
-      assert.ok(Math.abs(edge.right.right - edge.hud.right) < 1, `${id}: right`);
+      const plain = await boxes();
+      assert.ok(Math.abs(plain.right.top - normal.right.top) < 1, `${id}: no offsets keeps the top padding`);
+      assert.ok(Math.abs(plain.right.right - normal.right.right) < 1, `${id}: no offsets keeps the right padding`);
     }
+    await page.evaluate(async () => {
+      const { applyThemeTo } = await import('/shared/uiTheme.js');
+      applyThemeTo(document.documentElement, { id: 'custom', offsets: { right: { x: .3, y: -.2 } } });
+    });
+    const edge = await boxes();
+    assert.ok(Math.abs(edge.right.top - edge.hud.top) < 1, 'custom: top');
+    assert.ok(Math.abs(edge.right.right - edge.hud.right) < 1, 'custom: right');
     await page.evaluate(() => {
       document.documentElement.style.setProperty('--sa-t', '20px');
       document.documentElement.style.setProperty('--sa-r', '30px');
