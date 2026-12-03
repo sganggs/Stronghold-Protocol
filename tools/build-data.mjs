@@ -1777,7 +1777,9 @@ function definedFields(over) {
  */
 const ENEMY_STAT_FIELDS = {
   maxHp: 'maxHp', atk: 'atk', def: 'def', magicResistance: 'res', moveSpeed: 'moveSpeed',
-  baseAttackTime: 'bat', attackSpeed: 'aspd', blockCnt: 'blockCnt', massLevel: 'massLevel',
+  // blockVolume = 占用阻挡数, the block slots the enemy takes, like blockCnt; level overrides use it (卫戍协议's 矩兽:
+  // blockVolume 2, PRTS 更新记录 2026-11-06 「占用阻挡数变为2」, its kit's Overload.block_volume 1 — dropped until round 100)
+  baseAttackTime: 'bat', attackSpeed: 'aspd', blockCnt: 'blockCnt', blockVolume: 'blockCnt', massLevel: 'massLevel',
   hpRecoveryPerSec: 'hpRecoveryPerSec', tauntLevel: 'tauntLevel', epDamageResistance: 'elementDmgRes',
   epResistance: 'elementRes', damageHitratePhysical: 'hitRatePhys', damageHitrateMagical: 'hitRateArts',
   rangeRadius: 'rangeRadius', lifePointReduce: 'lpr',
@@ -2116,7 +2118,7 @@ function buildEnemies(ctx) {
       moveSpeed: cleanNum(mv(at.moveSpeed, 1)), bat: cleanNum(mv(at.baseAttackTime, 1)), aspd: cleanNum(mv(at.attackSpeed, 100)),
       rangeRadius: effectiveRangeRadius(applyWay, rawRangeRadius),
       rawRangeRadius,
-      blockCnt: at.blockCnt?.m_defined ? at.blockCnt.m_value : 1,
+      blockCnt: at.blockVolume?.m_defined && at.blockVolume.m_value > 0 ? at.blockVolume.m_value : at.blockCnt?.m_defined ? at.blockCnt.m_value : 1,
       massLevel: mv(at.massLevel, 0), lpr: mv(data.lifePointReduce, 1),
       hpRecoveryPerSec: cleanNum(mv(at.hpRecoveryPerSec, 0)),
       elementRes: cleanNum(mv(at.epResistance, 0)), elementDmgRes: cleanNum(mv(at.epDamageResistance, 0)),

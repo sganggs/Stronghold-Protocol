@@ -60,8 +60,9 @@ export default Object.freeze({
     pool_equip_vict: { items: SPECIAL_HAMMERS, assumed: true },
     pool_equip_pasngr: { weighted: [['eff_acarm066', 45], ['eff_acarm050', 45], ['eff_acarm069', 10]], assumed: true },
     pool_equip_kjeragbond2: { items: ['eff_acarm062'] },
-    // 承曦格雷伊's trait (garrison_119): 「获得一件灵巧涡轮手套、精准狙击镜或随身身份牌」. [ASSUMED] one third each.
-    pool_equip_greyy: { items: ['eff_acarm132', 'eff_acarm063', 'eff_acarm124'], assumed: true },
+    // 承曦格雷伊's trait (garrison_119): 「获得一件灵巧涡轮手套、精准狙击镜或随身身份牌」 — one third each: the pool is the three at
+    // ×10 each, and what it gives takes the equipment caps (BV1eLkrzaEE6 04:30–04:40, 黑蓑影卫攻略组 2026-12-03).
+    pool_equip_greyy: { items: ['eff_acarm132', 'eff_acarm063', 'eff_acarm124'] },
   }),
 
   // Official recording BV1FVWN6VEAr 01:15–01:19: a normal communicator on normal Ironhide recruits it at shop II.
