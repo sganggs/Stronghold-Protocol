@@ -483,7 +483,7 @@ Sarkaz, sand-beast, rock-spider and giant rock-spider death spawns use their spa
 During normal rounds each counted leak costs 1 LP if it survives 联防 or nobody intercepts it. Leader rounds use
 the enemy's `lpr`. The giant rock spider's recurring SummonToken skill creates uncounted children. The wave counter
 uses the original spawn schedule, and 联防 bills surviving leaks brought in from the normal field.
-See [§37.427](../history/0.4.0.md#37427-规程亡语子体计入漏怪pr-1035).
+See [§37.444](../history/0.4.0.md#37444-规程亡语子体计入漏怪pr-1035).
 
 ### Regulation companion abilities
 
