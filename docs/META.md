@@ -126,11 +126,15 @@ Sources: season `constData.maxDeckChessCnt = 10`, `maxDeckEquipmentChessCnt = 5`
 Co-op: random order (all seats, bots included), one pick per turn, ONE countdown: `BAND_TURN_SECONDS` 50 s per turn,
 published as `m.public.deadline` (= `draft.turnDeadline`; `draft.turnSeconds` its length) — no step cap; AI seats pick
 at once. A turn that runs out takes the strategy the player highlights in the draft screen (`g.bandFocus {bandId?}`,
-`Match.timeoutBand`) while it is allowed and no teammate holds it, else `bandDraft.timeoutBandId` 华法琳, else the first
-free strategy by sortId (`defaultBand`; a departing seat keeps its place, the AI drafts for it, §37.65). One skip per player (`g.bandSkip`: the
+`Match.timeoutBand`) while it is allowed and no teammate holds it, else the version's default strategy
+(`bandDraft.timeoutBandId` — 华法琳 in the 盟约 seasons) while the mode offers it, else the first
+free strategy by sortId (`defaultBand`; 序列Ⅰ renamed 华法琳 to `band_takecare` (sortId 14) while the config still names
+`band_bldsk`, so its fallback is 阿米娅 [ASSUMED], the maintainer's choice; a departing seat keeps its place, the AI
+drafts for it, §37.65). One skip per player (`g.bandSkip`: the
 player moves to the end of the order; refused when nobody is left to pass to). The draft screen disables skip when
 no other unpicked player remains; finished players stay in the published order but are not skip targets. A strategy a teammate already took is
-refused (队友已选); band must list the mode type in `modeTypeList`. A single human (co-op with AI teammates only):
+refused (队友已选); band must list the mode type in `modeTypeList` and must not list the mode in `inactiveModeIds`
+(复奏 and 29 others in 极速模拟: the draft does not show them at all). A single human (co-op with AI teammates only):
 untimed. Solo: free pick, no timer, no skip. Starting LP = `bands[id].totalHp` (a seat gone before its pick keeps 0, §37.65).
 
 ### 1.1a Regulation commands

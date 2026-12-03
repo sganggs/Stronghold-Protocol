@@ -7,7 +7,10 @@ import { loadData } from '../../server/data.js';
 import { setGameData } from '../../server/sim/content/support/index.js';
 import { SharedPool } from '../../server/match/pool.js';
 import { createRegistry } from '../../server/match/effectsMeta.js';
-import { makeMatch } from '../match/harness.js';
+import { makeMatch, checkInvariants } from '../match/harness.js';
+import { GameData } from '../../server/match/gamedata.js';
+import { BAND_TURN_SECONDS } from '../../server/match/Match.js';
+import { allowedBands } from '../../public/js/screens/bandDraft.js';
 import { beginCommandPrep, commandView, commandBattleInput, commandBondOverrides } from '../../server/match/bandCommands.js';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
@@ -180,4 +183,29 @@ test('下半 unlockDesc is the 上半 Chinese sentence, never the raw string-tab
   assert.equal(data.bands.band_kjerag2.unlockDesc, '累计获得50名【谢拉格】干员解锁');
   assert.equal(data.bands.band_bonus.unlockDesc, v31.bands.band_bonus.unlockDesc);
   assert.match(v31.bands.band_bonus.unlockDesc, /奇迹/);
+});
+
+test('极速模拟 offers only the 31 strategies the mode leaves on, and the default falls back to the first', () => {
+  const gd = new GameData(data, 'mode_single_funny');
+  const wall = allowedBands(Object.values(data.bands), 'SINGLE', 'mode_single_funny').map((b) => b.bandId);
+  assert.deepEqual(wall, gd.bandIds(), 'the draft wall is the server list');
+  assert.equal(wall.length, 31, '61 strategies minus the 30 switched off');
+  assert.ok(!wall.includes('band_bonus'), '复奏 is switched off in 极速模拟');
+  assert.ok(allowedBands(Object.values(data.bands), 'SINGLE').some((b) => b.bandId === 'band_bonus'), 'other modes still offer it');
+  // the 盟约-era default id went away with 序列Ⅰ's new strategy ids: the fallback is the first strategy the mode offers
+  assert.equal(gd.bandDraft.timeoutBandId, 'band_amiya');
+  assert.equal(gd.defaultBandId, 'band_amiya');
+});
+
+test('同盟模拟 without a highlight: the timeout assigns the first free strategy (阿米娅), not an unknown id', (t) => {
+  const h = makeMatch({ data, mode: 'coop', humans: 2, fake: true, seed: 5 }).start();
+  t.after(() => { assert.equal(h.m.errorCount, 0); h.m.dispose(); });
+  for (const ps of h.m.players.values()) if (!ps.isBot) h.m.handle(ps.playerId, { t: 'g.infoReady' });
+  h.sched.advance(1);
+  const first = h.m.draftTurn();
+  assert.equal(h.m.defaultBand(first), 'band_amiya');
+  h.sched.advance(BAND_TURN_SECONDS * 1000 + 10);
+  assert.equal(h.m.players.get(first).bandId, 'band_amiya');
+  assert.equal(h.m.players.get(first).lp, data.bands.band_amiya.totalHp);
+  checkInvariants(h.m);
 });

@@ -243,8 +243,9 @@ export class MatchPhases {
 
   /**
    * The strategy an automatic assignment gives `playerId` (a timed-out turn without a usable highlight, timeoutBand; a
-   * seat still to pick when finishBandDraft ends the draft): the official default 「华法琳」 (bandDraft.timeoutBandId)
-   * while no teammate holds it, else the first strategy of the mode (sortId order, gd.bandIds) that nobody else picked —
+   * seat still to pick when finishBandDraft ends the draft): the official default (`bandDraft.timeoutBandId`, resolved by
+   * GameData: the configured id while the mode offers it — 华法琳 in the 盟约 seasons — else the mode's first, 阿米娅 in
+   * 序列Ⅰ) while no teammate holds it, else the first strategy of the mode (sortId order, gd.bandIds) that nobody else picked —
    * never a duplicate (队友已选; the client shows the same choice: public/js/screens/bandDraft.js timeoutBand). Solo drafts
    * have no teammates, so it is always the default.
    * @param {string} playerId

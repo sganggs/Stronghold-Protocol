@@ -323,7 +323,14 @@ export class GameData {
     const extra = Object.values(this.raw.bands || {}).filter(b => b.effectRef && ids.includes(b.effectRef)).map(b => b.bandId);
     return extra.length ? [...ids, ...extra] : ids;
   }
-  get defaultBandId() { return typeof this.economy.defaultBandId === 'string' ? this.economy.defaultBandId : DEFAULTS.defaultBandId; }
+  // the configured default where the mode offers it; otherwise the first strategy it offers (sortId order). 序列Ⅰ
+  // still has 华法琳 (renamed band_takecare, sortId 14) but no band_bldsk, so its fallback is the mode's first — 阿米娅
+  // [ASSUMED: no official source settles 序列Ⅰ's timeout default; the maintainer chose "the first", which is 华法琳
+  // in the 盟约 seasons because it is sortId 1 there]
+  get defaultBandId() {
+    const id = typeof this.economy.defaultBandId === 'string' ? this.economy.defaultBandId : DEFAULTS.defaultBandId;
+    return this.bandAllowed(id) ? id : (this.bandIds()[0] ?? id);
+  }
   get defaultStartLp() { return posIntOr(this.economy.defaultStartLp, DEFAULTS.defaultStartLp); }
 
   rewardOffer() {
@@ -583,7 +590,7 @@ export class GameData {
     const b = this.config.bandDraft && typeof this.config.bandDraft === 'object' ? this.config.bandDraft : {};
     return {
       skipsPerPlayer: Number.isInteger(b.skipsPerPlayer) && b.skipsPerPlayer >= 0 ? b.skipsPerPlayer : DEFAULTS.bandDraft.skipsPerPlayer,
-      timeoutBandId: typeof b.timeoutBandId === 'string' && this.band(b.timeoutBandId) ? b.timeoutBandId : this.defaultBandId,
+      timeoutBandId: typeof b.timeoutBandId === 'string' && this.bandAllowed(b.timeoutBandId) ? b.timeoutBandId : this.defaultBandId,
     };
   }
 

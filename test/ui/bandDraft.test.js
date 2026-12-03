@@ -9,7 +9,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { ERR, PHASE } from '../../shared/constants.js';
 import { makeMatch, DATA } from '../match/harness.js';
-import { teammateBands, timeoutBand, allowedBands, autoPickBand, draftClock, draftTip, draftSelection } from '../../public/js/screens/bandDraft.js';
+import { teammateBands, timeoutBand, allowedBands, autoPickBand, draftClock, draftTip, draftSelection, draftBands } from '../../public/js/screens/bandDraft.js';
 import { BAND_TURN_SECONDS } from '../../server/match/Match.js';
 
 const TURN_MS = BAND_TURN_SECONDS * 1000;
@@ -252,6 +252,18 @@ describe('UI: timeoutBand (the tip names what a timeout gives me)', () => {
   test('allowedBands keeps the server order (sortId, then id) and the mode filter', () => {
     assert.deepEqual(bands.map((b) => b.bandId), ['band_bldsk', 'band_amiya', 'band_duyaoy']);
   });
+  test('allowedBands drops the strategies a mode switches off (inactiveModeIds: 复奏 in 极速模拟)', () => {
+    const list = [
+      { bandId: 'band_amiya', sortId: 1 },
+      { bandId: 'band_bonus', sortId: 2, inactiveModeIds: ['mode_single_funny'] },
+      { bandId: 'band_takecare', sortId: 3, inactiveModeIds: ['mode_multi_normal'] },
+    ];
+    assert.deepEqual(allowedBands(list, 'SINGLE', 'mode_single_funny').map((b) => b.bandId), ['band_amiya', 'band_takecare']);
+    assert.deepEqual(allowedBands(list, 'SINGLE', 'mode_single_1').map((b) => b.bandId), ['band_amiya', 'band_bonus', 'band_takecare']);
+    assert.deepEqual(allowedBands(list, 'SINGLE').map((b) => b.bandId), ['band_amiya', 'band_bonus', 'band_takecare'], 'no modeId (older data): unchanged');
+    assert.deepEqual(allowedBands(list, 'MULTI', 'mode_multi_normal').map((b) => b.bandId), ['band_amiya', 'band_bonus']);
+    assert.equal(timeoutBand(allowedBands(list, 'SINGLE', 'mode_single_funny'), new Map(), 'band_bldsk'), 'band_amiya', 'a configured default the version lacks falls to the first');
+  });
   test('华法琳 while free; else the first free one; never a taken one', () => {
     assert.equal(timeoutBand(bands, new Map()), 'band_bldsk');
     assert.equal(timeoutBand(bands, new Map([['band_amiya', ['a']]])), 'band_bldsk');
@@ -339,4 +351,22 @@ describe('UI: one countdown and the highlighted band (user playtest #4 item 4)',
     if (m.draft.order.length - m.draft.idx > 1) assert.deepEqual(m.handle('p_0', { t: 'g.bandSkip' }), { ok: true }, 'the co-op skip stays');
     m.dispose();
   });
+});
+
+test('draftBands: the wall takes the match\'s mode, so a strategy the mode switches off never reaches it', () => {
+  const list = [
+    { bandId: 'band_amiya', sortId: 1 },
+    { bandId: 'band_bonus', sortId: 2, inactiveModeIds: ['mode_single_funny'] },
+    { bandId: 'band_takecare', sortId: 3, inactiveModeIds: ['mode_multi_normal'] },
+  ];
+  const gd = {
+    config: { modes: { mode_single_funny: { type: 'SINGLE' }, mode_single_1: { type: 'SINGLE' }, mode_multi_normal: { type: 'MULTI' } } },
+    list: () => list,
+  };
+  assert.deepEqual(draftBands(gd, { modeId: 'mode_single_funny' }).map((b) => b.bandId), ['band_amiya', 'band_takecare']);
+  assert.deepEqual(draftBands(gd, { modeId: 'mode_single_1' }).map((b) => b.bandId), ['band_amiya', 'band_bonus', 'band_takecare']);
+  assert.deepEqual(draftBands(gd, { modeId: 'mode_multi_normal' }).map((b) => b.bandId), ['band_amiya', 'band_bonus']);
+  assert.deepEqual(draftBands(gd, {}).map((b) => b.bandId), ['band_amiya', 'band_bonus', 'band_takecare'], 'no mode id: only the type filter');
+  assert.deepEqual(draftBands({ ...gd, config: { modes: {} } }, { modeId: 'mode_unknown' }, true).map((b) => b.bandId),
+    ['band_amiya', 'band_bonus', 'band_takecare'], 'a room whose data has no mode entry falls back to its solo type');
 });

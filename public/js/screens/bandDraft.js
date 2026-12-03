@@ -1,13 +1,16 @@
 // Band draft — BAND_DRAFT "2/2 选择策略" (research 06 §4.2, D1). Left = the draft order as name cards (OrderRow: the
 // doctor's 名片干员 art, avatar, name, state 等待中 / 决策中 / the picked strategy, the strategy box and ✓), the current
-// picker framed; centre = the wall of every strategy allowed for the mode type (portrait and name); one a teammate already
+// picker framed; centre = the wall of every strategy allowed for the mode type and mode (portrait and name; 规程 turns
+// strategies off per mode in bands.json inactiveModeIds — 复奏 and 29 others in 极速模拟, which the official draft does not
+// show at all; server/match/gamedata.js bandAllowed is the authority); one a teammate already
 // picked reads 已被选择 and cannot be chosen again (research 09 §5, guidebook 策略与轮选; the server refuses it too);
 // right = the detail pane once a portrait is tapped (icon, 初始生命值, name, effect name + rich description) with
 // 确认选择. 跳过选择 / 无法跳过 (co-op, once) sits in the step header's turn line on the player's own turn.
 // One countdown (user playtest #4 item 4): every turn has the same clock (Match BAND_TURN_SECONDS, m.public.draft
 // turnSeconds) and the step header counts it down — m.public.deadline IS the turn's end; the order rows carry no
 // seconds of their own. The highlighted band (the detail pane's) is what a turn that runs out takes: every change of it
-// is reported (g.bandFocus) and the server assigns it while it is free, else 「华法琳」, else the first free strategy
+// is reported (g.bandFocus) and the server assigns it while it is free, else the version's default strategy (华法琳 in
+// the 盟约 seasons; the first otherwise), else the first free strategy
 // (timeoutBand). It starts on that default, so the tip under the order list always names what a timeout gives.
 // Solo, and a co-op match with a single human (the server's soloUntimed: draft.untimed): no clock at all.
 // A strategy built around a bond the mode switches off (bands.json bondIds ∩ the mode's inactive bonds — 标准: 潘格尼尼
@@ -79,23 +82,40 @@ export function BandOffNote({ names = [] }) {
 }
 
 /**
- * Bands selectable in a mode (modeTypeList contains the mode's type), sorted by sortId.
+ * Bands selectable in a mode (modeTypeList contains the mode's type; inactiveModeIds excludes the modes a 规程 strategy
+ * is switched off in), sorted by sortId.
  * @param {any[]} bands
  * @param {string|null} modeType 'SINGLE'|'MULTI'
+ * @param {string|null} [modeId] the official mode id (m.public.modeId); absent ⇒ no per-mode filter, as older data
  */
-export function allowedBands(bands, modeType) {
+export function allowedBands(bands, modeType, modeId = null) {
   const sid = (b) => (Number.isFinite(b.sortId) ? b.sortId : 99);
   return (Array.isArray(bands) ? bands : [])
     .filter((b) => b && (!modeType || !Array.isArray(b.modeTypeList) || b.modeTypeList.includes(modeType)))
+    .filter((b) => !(modeId && Array.isArray(b.inactiveModeIds) && b.inactiveModeIds.includes(modeId)))
     .sort((a, b) => sid(a) - sid(b) || (a.bandId < b.bandId ? -1 : a.bandId > b.bandId ? 1 : 0));
 }
 
-/** The official default strategy of an automatic assignment (data/config.json bandDraft.timeoutBandId). */
+/** The fallback strategy id of the official default (data/config.json bandDraft.timeoutBandId; a version may lack it — timeoutBand then takes the first). */
 export const DEFAULT_TIMEOUT_BAND = 'band_bldsk';
 
 /**
- * The strategy the server assigns me when my turn times out (server/match/match/phases.js defaultBand): the official default
- * 「华法琳」 while no teammate holds it, else the first free strategy in draft order (sortId) — never one a teammate
+ * The strategies the draft wall offers: allowedBands under the match's mode id and type. Held drafts and replays carry
+ * modeId too.
+ * @param {any} gd the game data view
+ * @param {any} pub m.public (or the draft it ended with)
+ * @param {boolean} [roomSolo] the room's mode, when the data has no mode entry
+ * @returns {any[]}
+ */
+export function draftBands(gd, pub, roomSolo = false) {
+  const mode = gd.config?.modes?.[pub?.modeId];
+  const solo = roomSolo || mode?.type === 'SINGLE' || String(pub?.modeId || '').includes('single');
+  return allowedBands(gd.list('bands'), mode?.type || (solo ? 'SINGLE' : 'MULTI'), pub?.modeId);
+}
+
+/**
+ * The strategy the server assigns me when my turn times out (server/match/match/phases.js defaultBand): the configured
+ * default strategy while the wall has it, else the first free strategy in draft order (sortId) — never one a teammate
  * already picked (队友已选).
  * @param {any[]} bands allowedBands(...) (sortId order)
  * @param {Map<string, any>} taken teammateBands(...)
@@ -126,7 +146,7 @@ export function teammateBands(picks, myId) {
 
 /**
  * The band the detail pane shows (= the highlighted band a turn that runs out takes): the current one, else my pick,
- * else the band a timeout would give me (timeoutBand: 「华法琳」 while free, else the first free one). When it is my
+ * else the band a timeout would give me (timeoutBand: the version's default while free, else the first free one). When it is my
  * turn and the shown band was taken meanwhile (队友已选), that default instead (confirm would be disabled).
  * @param {string|null} sel
  * @param {{ bands: any[], taken: Map<string, any>, myPick: string|null, myTurn: boolean, defaultId?: string }} o
@@ -280,7 +300,7 @@ export function BandDraftScreen({ held = null } = {}) {
   const mode = gd.config?.modes?.[pub?.modeId];
   const offBonds = modeOffBonds(mode); // the bonds this mode never activates (标准: 10 of 23)
   const solo = roomSolo || mode?.type === 'SINGLE' || String(pub?.modeId || '').includes('single');
-  const bands = useMemo(() => allowedBands(gd.list('bands'), mode?.type || (solo ? 'SINGLE' : 'MULTI')), [gd.ready, mode?.type, solo, data.locale(), data.contentId()]);
+  const bands = useMemo(() => draftBands(gd, pub, roomSolo), [gd.ready, pub?.modeId, roomSolo, data.locale(), data.contentId()]);
   const players = sortedPlayers(pub);
   const draft = normalizeDraft(pub?.draft, players);
   const myPick = draft.picks.get(myId) || priv?.bandId || null;
@@ -297,9 +317,14 @@ export function BandDraftScreen({ held = null } = {}) {
     pickers.get(bid).push(p || { playerId: pid, name: '?' });
   }
 
-  // default selection: my pick, else what a timeout gives me (华法琳 while free); when my turn comes while the selected
+  // default selection: my pick, else what a timeout gives me (the version's default while free); when my turn comes while the selected
   // band has been taken by a teammate meanwhile (队友已选), move the selection back to that default
-  const defaultId = gd.config?.bandDraft?.timeoutBandId || DEFAULT_TIMEOUT_BAND;
+  // mirror the server's fallback chain (gamedata.js defaultBandId): the configured strategy while the wall offers it,
+  // then economy.defaultBandId, then the constant (timeoutBand ignores one the wall lacks, taking the first free); a
+  // mode may override either field (the server merges mode.economy / mode.bandDraft over the config)
+  const defaultId = [mode?.bandDraft?.timeoutBandId ?? gd.config?.bandDraft?.timeoutBandId,
+    mode?.economy?.defaultBandId ?? gd.config?.economy?.defaultBandId, DEFAULT_TIMEOUT_BAND]
+    .find((id) => id && bands.some((b) => b.bandId === id)) || DEFAULT_TIMEOUT_BAND;
   const takenKey = [...taken.keys()].sort().join(',');
   useEffect(() => {
     const next = draftSelection(sel, { bands, taken, myPick, myTurn, defaultId });
