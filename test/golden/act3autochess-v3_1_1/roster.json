@@ -2336,7 +2336,7 @@
       "hooks": [1,167,5100,2019,2019,4113,4136,8377,142,143,110,108,0,16866,1342,76,145,1,1,153,0,2,24],
       "events": {"atk":2628,"bounty":3,"cast":20,"deploy":19,"die":142,"dmg":3857,"engage":10,"fx":246,"heal":831,"leak":1,"rate":111,"skill":220,"spawn":162,"status":224},
       "fx": {"aoe":1,"burst":2,"camouflage":1,"dodge":24,"ember":10,"revive":2,"shell":5,"shield":17,"shieldBreak":52,"sp":38,"substitute":1,"summon":40,"swap":1,"takeoff":3,"telegraph":10,"zone":39},
-      "snaps": "35caf449 392461fc 48716829 4f54a294 3ff067b4 469ab467 63c70291 6b8e922b 974dd696 2e141db6 343def9f 423dc2f2 b03867c5 1c1fca6d 2c1ab654 9d429e1d fff9184d"
+      "snaps": "35caf449 392461fc 48716829 769e4aaa 0ae08946 98361f79 1e4c297f 647594f9 f4c11e54 2ef04658 c009e071 d4fc65d4 bc455d88 870031aa 8fbe6493 18adeaae 412fcc1e"
     },
     "roster-035": {
       "about": "pass 1 band 4: chess_char_3_10_b chess_char_3_12_b chess_char_3_13_b chess_char_3_07_b chess_char_3_11_b chess_char_3_18_b chess_char_3_08_b chess_char_3_09_b chess_char_3_14_b chess_char_3_15_b chess_char_3_16_b chess_char_3_17_b",
@@ -2429,10 +2429,10 @@
         ["p1",1,"op","chess_char_3_19_b",0,"none",0,0,3,2,8389,5062,0,31,1],
         ["p1",2,"op","chess_char_3_21_b",0,"none",5512.85,1,98,0,5990,5763,0,9,0],
         ["p1",3,"op","chess_char_3_23_b",0,"none",559.47,1,7,9,54675,11334,0,57,8],
-        ["p1",4,"op","chess_char_3_25_b",0,"none",2819.14,1,89,6,60354,4665,0,53,17],
+        ["p1",4,"op","chess_char_3_25_b",0,"none",2819.14,1,89,6,60207,4665,0,53,17],
         ["p1",5,"op","chess_char_3_26_b",1,"none",0,0,95,0,8045,7878,0,51,2],
-        ["p1",6,"op","chess_char_3_27_b",1,"none",0,0,83,0,36326,5540,0,49,2],
-        ["p1",7,"op","chess_char_3_20_b",0,"none",916.78,1,86,8,60321,5702,0,90,32],
+        ["p1",6,"op","chess_char_3_27_b",1,"none",0,0,83,0,36620,5540,0,49,2],
+        ["p1",7,"op","chess_char_3_20_b",0,"none",916.78,1,86,8,60174,5702,0,90,32],
         ["p1",8,"op","chess_char_4_03_a",0,null,4713.27,1,11,4,29529,6311,1625,38,9],
         ["p1",9,"op","chess_char_3_24_b",0,"none",1808.13,1,8,8,56918,0,0,87,2],
         ["p1",10,"op","chess_char_4_01_a",0,null,1258.23,1,9,6,48890,710,0,28,4],
@@ -2463,7 +2463,7 @@
       "hooks": [1,96,5100,833,830,1290,1304,452,63,80,82,83,0,16380,35,74,72,16,1,66,1,0,0],
       "events": {"atk":827,"bounty":2,"cast":3,"deploy":22,"die":64,"dmg":1298,"engage":13,"fx":47,"heal":333,"layer":1,"leak":16,"rate":427,"skill":172,"spawn":91,"status":71},
       "fx": {"aoe":2,"garrison":1,"palsy":7,"revive":1,"stone":1,"substitute":2,"summon":7,"swap":2,"telegraph":3,"veenVolley":14,"volley":7},
-      "snaps": "f01accb6 a43dabb9 bbdd4d1a 37b0833c fe7d0393 f2170e3c 90644d37 3e66d88e aab755f1 843d876d 8ae287fd 0a53133b 551c632e ff41a65f d62eb974 f3dd9427 206922e0"
+      "snaps": "f01accb6 a43dabb9 01b577d9 749ef1ba 379d3ac9 e48e3ea6 7f31b4d9 92de7854 a45bd94b 0e7af2b7 4aa14a7f 2a961e8c 91e0a4e3 ffe76950 d5ce1bf5 d2722038 26f5e583"
     },
     "roster-037": {
       "about": "pass 1 band 4: chess_char_4_07_a chess_char_4_13_a chess_char_4_14_a chess_char_4_16_a chess_char_4_10_a chess_char_4_15_a chess_char_4_08_a chess_char_4_11_a chess_char_4_05_a chess_char_4_06_a chess_char_4_09_a chess_char_4_12_a token_10032_jesca2_jckshd token_10027_ironmn_pile1 token_10027_ironmn_pile1 token_10009_weedy_cannon",
