@@ -18,6 +18,10 @@ describe('Modal keyboard focus', { skip: !ENABLED && 'set SP_E2E=1 and have Chro
   });
   after(async () => { await browser?.close(); await srv?.close(); });
   const active = (page) => page.evaluate(() => document.activeElement.id);
+  // the outer fixture's first control is a text field: a dialog never hands the first focus to one (on a touch screen it
+  // opened the keyboard, §37.441), the dialog box itself takes it; Tab goes on from there
+  const boxFocused = (page) => page.waitForFunction(() => document.activeElement?.classList.contains('modal__box')
+    && !!document.activeElement.querySelector('#first'));
   const tab = async (page, reverse = false) => {
     if (reverse) await page.keyboard.down('Shift');
     await page.keyboard.press('Tab');
@@ -62,7 +66,7 @@ describe('Modal keyboard focus', { skip: !ENABLED && 'set SP_E2E=1 and have Chro
     try {
       await fixture(page);
       await page.click('#open');
-      await page.waitForFunction(() => document.activeElement.id === 'first');
+      await boxFocused(page);
       await tab(page, true);
       assert.equal(await active(page), 'last', 'hidden, disabled, inert and negative-tabindex controls are excluded');
       await tab(page);
@@ -79,14 +83,14 @@ describe('Modal keyboard focus', { skip: !ENABLED && 'set SP_E2E=1 and have Chro
       await page.waitForFunction(() => document.querySelectorAll('.modal').length === 1);
       assert.equal(await active(page), 'inner-open');
       await page.focus('#open');
-      assert.equal(await active(page), 'first', 'focus escaping to the background returns to the active dialog');
+      await boxFocused(page); // focus escaping to the background returns to the active dialog (the box: its first control types)
       await page.keyboard.press('Escape');
       await page.waitForSelector('.modal', { hidden: true });
       assert.equal(await active(page), 'open');
       await tab(page);
       assert.equal(await active(page), 'empty-open', 'closed dialogs no longer trap focus');
       await page.click('#open');
-      await page.waitForFunction(() => document.activeElement.id === 'first');
+      await boxFocused(page);
       await tab(page, true);
       assert.equal(await active(page), 'last', 'reopening does not leave stale listeners');
     } finally { await page.close(); }
@@ -97,7 +101,7 @@ describe('Modal keyboard focus', { skip: !ENABLED && 'set SP_E2E=1 and have Chro
     try {
       await fixture(page);
       await page.click('#open');
-      await page.waitForFunction(() => document.activeElement.id === 'first');
+      await boxFocused(page);
       for (const nested of [false, true]) {
         if (nested) {
           await page.click('#inner-open');

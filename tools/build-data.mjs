@@ -3448,6 +3448,16 @@ function dailyMission(c) {
  * Build data/config.json: modes (rounds, timers, shop, enemy scaling), economy, bans, timers,
  * titles, tips, broadcasts, trophies and other global tunables.
  */
+/**
+ * The official default strategy of an automatic assignment, 「华法琳」: band_bldsk in 盟约; 规程 has no band_bldsk, her
+ * strategy there is band_takecare — the band with her icon (icon_bldsk). Else the first band (GitHub #1048: 规程's config
+ * named the missing band_bldsk). @param {Record<string, any>} bands buildBands(...)
+ */
+function timeoutBandOf(bands) {
+  if (bands.band_bldsk) return 'band_bldsk';
+  return Object.keys(bands).find((id) => bands[id]?.iconId === 'icon_bldsk') || Object.keys(bands)[0] || null;
+}
+
 function buildConfig(ctx, waves, stages, bands, chess, items) {
   const { act, ac } = ctx;
   // a mode's active bonds, the ones the season loads: 规程's 入门协议 (mode_training_2) lists 拉特兰 lateranoShip, which
@@ -3647,7 +3657,7 @@ function buildConfig(ctx, waves, stages, bands, chess, items) {
       rule: PROFILE.config.rules?.bondDraw === 'regulation'
         ? 'solo chooses one of two shuffled core groups; multi greys floor(n/2) cores; banned iff any core is off OR all add-ons are off; add-on counts from recordings (终极 / 规程等级20 5 of 16, 规程等级1 / 极速 2 of 10), the other modes [ASSUMED] alike'
         : 'banned iff every bond of a visible non-DIY chess is in (drawn set D ∪ mode.inactiveBondIds); core = isCore bonds, addon = other bonds with weight > 0; uniform draw' },
-    bandDraft: { skipsPerPlayer: 1, order: 'random', duplicatesAllowed: true, timeoutBandId: 'band_bldsk' },
+    bandDraft: { skipsPerPlayer: 1, order: 'random', duplicatesAllowed: true, timeoutBandId: timeoutBandOf(bands) },
     titles: Object.values(act.playerTitleDataDict || {}).map((t) => ({ id: t.id, picId: t.picId, name: t.txt, ...(titleRules[t.id] || {}) })),
     titleRule: 'each player gets at most one title; each title is used at most once per match; assign by the category where the player ranks best relative to teammates [ASSUMED]',
     tips: (Array.isArray(ac.gameTipsList) ? ac.gameTipsList : Object.values(ac.gameTipsList || {})).map((t) => ({ tip: String(t.tip).trim(), weight: t.weight })),
