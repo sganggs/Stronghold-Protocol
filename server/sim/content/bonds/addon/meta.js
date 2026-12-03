@@ -1,7 +1,7 @@
 // server/sim/content/bonds/addon/meta.js — prep side of the add-on bonds (research 02 §3.14–§3.17, §3.20).
 //
-//   助力 deputShip  onPrepEnd: every currently active bond +`layer` (tier 2 = 3 助力 by name or elite state:
-//                  +`more_layer`) — buff bond_activated_add_layer
+//   助力 deputShip  onPrepEnd: every currently active bond +`layer` (tier 2 = 3 distinct 助力: +`more_layer`)
+//                  — buff bond_activated_add_layer
 //   远见 visiShip   every `layer` layers +`count` funds (bond_layer_gain_coin); first time at `layer1`: 远见 chess cost
 //                  −`discount`; first time at `layer2`: every chess costs −`discount` instead (latched, permanent; 第二期下半
 //                  bond_multi_layer_…, 「以上效果改为」). 第一期 has the all-chess key alone (100 layers). 第二期上半 has two

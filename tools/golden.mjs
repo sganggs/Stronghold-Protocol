@@ -536,7 +536,7 @@ export function bondScenarios() {
         const ids = CHESS.filter((c) => c.baseId === base).map((c) => c.chessId).sort(byId);
         picks.push((level === 'high' || golden) && ids.length > 1 ? ids[ids.length - 1] : ids[0]);
       }
-      // 助力: the upper tier counts operators that differ in name OR elite state — add the other copy of two members
+      // Exercise the 助力 upper tier with three distinct members and two extra copies of those members.
       if (bondId === 'deputShip' && level === 'high') {
         for (const base of bases.slice(0, 2)) for (const c of CHESS.filter((x) => x.baseId === base)) if (!picks.includes(c.chessId)) picks.push(c.chessId);
       }

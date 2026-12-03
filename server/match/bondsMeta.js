@@ -13,8 +13,6 @@
 //                    (bondList: m.private bonds, m.public players[].bonds), so the client's bond popup can say where the
 //                    extra count comes from without re-deriving the rule (DESIGN §21.26); the battle input does not
 //                    (bondSnapshot).
-//   助力 (deputShip): tier 1 needs `thresholds[0]` distinct operators; the upper tiers count operators that differ
-//                    in name OR elite state (PRTS 修正).
 //   独行 (soloShip, count_threshold_downward): active iff 1 ≤ count ≤ maxCount (distinct 独行 operators).
 //   Bonds in the mode's static inactive list (FUNNY) never activate and are omitted from computeBonds (the battle
 //                    input never sees them); the views list the ones the player has members of as `off: true`
@@ -28,7 +26,6 @@ import { layerGainRoom } from '../../shared/constants.js';
 import { grantedBondsByMorph, ruleOption } from '../../shared/plugins/rules.js';
 
 export const HARMONY_BOND = 'maniShip';
-export const DEPUTY_BOND = 'deputShip';
 
 /**
  * Bonds of a chess piece: own bonds ∪ bonds granted by 变形同构体 pairings.
@@ -73,27 +70,26 @@ function pieceInfo(gd, p, rules) {
 
 /**
  * Who carries which bond (computeBonds' and offBondCounts' shared first step): bondId → Set(baseId) on the board / in
- * the hand (the 5 temporary slots never count), bondId → Set(baseId|golden) on the board, and the elite chess on the board.
+ * the hand (the 5 temporary slots never count), and the number of elite chess on the board.
  */
 function membership(gd, ps) {
   const boardChess = [];
   for (const p of ps.board.values()) if (p && p.kind === 'chess') boardChess.push(p);
   const handChess = ps.hand.filter((p) => p && p.kind === 'chess');
   const onBoard = new Map();
-  const onBoardVariant = new Map();
   const inHand = new Map();
   const add = (m, bond, key) => { let s = m.get(bond); if (!s) m.set(bond, (s = new Set())); s.add(key); };
   let goldenOnBoard = 0;
   for (const p of boardChess) {
     const { base, golden, bonds } = pieceInfo(gd, p, ps.m?.rules);
     if (golden) goldenOnBoard++;
-    for (const b of bonds) { add(onBoard, b, base); add(onBoardVariant, b, `${base}|${golden ? 1 : 0}`); }
+    for (const b of bonds) add(onBoard, b, base);
   }
   for (const p of handChess) {
     const { base, bonds } = pieceInfo(gd, p, ps.m?.rules);
     for (const b of bonds) add(inHand, b, base);
   }
-  return { onBoard, onBoardVariant, inHand, goldenOnBoard };
+  return { onBoard, inHand, goldenOnBoard };
 }
 
 /** A bond's member count by its counting mode (before 调和's +1), with the effects' per-bond count bonus. */
@@ -126,13 +122,11 @@ const layersIn = (ps, id, gd) => {
  */
 export function computeBonds(gd, ps) {
   const mem = membership(gd, ps);
-  const { onBoard, onBoardVariant } = mem;
+  const { onBoard } = mem;
 
   /** @type {Record<string, { count: number, active: boolean, tier: number, layers: number, harmony?: number }>} */
   const out = {};
   const layersOf = (id) => layersIn(ps, id, gd);
-  const bonus = ps.bondCountBonus || {};
-  const bonusOf = (id) => (Number.isInteger(bonus[id]) ? bonus[id] : 0);
 
   // first pass: raw counts
   const raw = {};
@@ -147,15 +141,7 @@ export function computeBonds(gd, ps) {
     const bond = gd.bond(id);
     const harmonyBonus = harmonyActive && bond.isCore && (onBoard.get(id)?.size ?? 0) >= 1 ? 1 : 0;
     const count = raw[id] + harmonyBonus;
-    let tier = tierFor(bond, count);
-    if (id === DEPUTY_BOND && tier >= 1) {
-      // upper tiers: operators differing in name OR elite state
-      const variants = (onBoardVariant.get(id)?.size ?? 0) + bonusOf(id);
-      const th = thresholdsOf(bond);
-      let t = 1;
-      for (let i = 1; i < th.length; i++) if (variants >= th[i]) t = i + 1;
-      tier = t;
-    }
+    const tier = tierFor(bond, count);
     out[id] = { count, active: tier >= 1, tier, layers: layersOf(id) };
     if (harmonyBonus) out[id].harmony = harmonyBonus;
   }

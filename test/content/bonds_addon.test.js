@@ -820,7 +820,7 @@ test('registry: the add-on meta handlers are registered by the real content', ()
   assert.equal(reg.warnings.filter((w) => w.startsWith('bond:') || w.startsWith('global:bondaddon')).length, 0, 'no misspelt hooks');
 });
 
-test('助力 meta: prep end → every active bond +2, +4 with 3 助力 (distinct name or elite state)', () => {
+test('助力 meta: prep end → every active bond +2, +4 with 3 distinct 助力 operators', () => {
   const { h, m, ps } = metaMatch(addonRegistry());
   onBoard(m, ps, 'chess_char_1_13_a'); // 波登可 助力
   onBoard(m, ps, 'chess_char_6_14_a'); // 流明 助力
@@ -832,11 +832,16 @@ test('助力 meta: prep end → every active bond +2, +4 with 3 助力 (distinct
   assert.equal(ps.layers.deputShip, 2);
   assert.equal(ps.layers.preciShip, 2);
   assert.ok(!ps.layers.skillfulShip, 'inactive bond unchanged');
-  onBoard(m, ps, 'chess_char_1_13_b'); // elite 波登可: 3rd 助力 by elite state
+  onBoard(m, ps, 'chess_char_1_13_b'); // elite 波登可; the same 助力 member
+  assert.equal(ps.bonds.deputShip.tier, 1);
+  m.dispatch(ps, 'onPrepEnd', { round: m.round });
+  assert.equal(ps.layers.deputShip, 4);
+  assert.equal(ps.layers.preciShip, 4);
+  onBoard(m, ps, 'chess_char_2_14_a'); // 调香师 助力
   assert.equal(ps.bonds.deputShip.tier, 2);
   m.dispatch(ps, 'onPrepEnd', { round: m.round });
-  assert.equal(ps.layers.deputShip, 6);
-  assert.equal(ps.layers.preciShip, 6);
+  assert.equal(ps.layers.deputShip, 8);
+  assert.equal(ps.layers.preciShip, 8);
   h.invariants();
   m.dispose();
 });

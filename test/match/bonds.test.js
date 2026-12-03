@@ -121,13 +121,21 @@ test('独行 (downward): active only while exactly 1 distinct 独行 operator is
   assert.equal(s.soloShip.active, false);
 });
 
-test('助力: upper tier counts operators differing in name OR elite state', () => {
-  const d = members('deputShip', 2);
-  let s = computeBonds(gd, state({ board: [piece(d[0]), piece(d[1])] }));
-  assert.equal(s.deputShip.tier, 1);
-  s = computeBonds(gd, state({ board: [piece(d[0]), piece(d[1]), piece(DATA.chess[d[1]].goldenId)] }));
-  assert.equal(s.deputShip.count, 2);
-  assert.equal(s.deputShip.tier, 2, 'normal + elite count as different for the 3-member tier');
+test('助力: both tiers count distinct operators, including in the third-season lower half', () => {
+  const raw = loadData(fileURLToPath(new URL('../../data/versions/act3autochess-v3_1_1', import.meta.url)), { log: { warn() {} } });
+  const regulation = new GameData(raw, 'mode_multi_abyss');
+  const [a, b, c] = members('deputShip', 3);
+  for (const [data, ids] of [
+    [gd, [a, DATA.chess[a].goldenId, b, c]],
+    [regulation, ['chess_char_5_15_a', 'chess_char_5_15_b', 'chess_char_6_20_a', 'chess_char_1_11_a']],
+  ]) {
+    const board = ids.map(id => piece(id));
+    const expected = [[1, 0], [2, 1], [3, 2]];
+    for (const [index, [count, tier]] of expected.entries()) {
+      const s = computeBonds(data, state({ board: board.slice(0, index + 2), hand: index < 2 ? [board[3]] : [] }));
+      assert.deepEqual(s.deputShip, { count, active: tier > 0, tier, layers: 0 });
+    }
+  }
 });
 
 test('layers persist on every bond; Σ activated layers only counts active bonds; FUNNY inactive bonds omitted', () => {
