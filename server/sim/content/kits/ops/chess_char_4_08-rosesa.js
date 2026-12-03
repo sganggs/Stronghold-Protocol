@@ -3,17 +3,19 @@
 
 import { COLS } from '../../../constants.js';
 import {
-  AURA, num, tbb, batFlat, keySet, whileDeployed, pulse, skillActive, applyModuleRange, withDefaults,
+  AURA, num, tbb, batFlat, keySet, whileDeployed, pulse, skillActive, applyModuleRange, isSel, alt, instantKind, withDefaults,
 } from '../shared/tier4.js';
 
 export default withDefaults({
-  // ===== 瑰盐 (ringhealer, hidden) S2 绝妙的长效药呀 — allies in range: 20 % of phys/arts damage → 5 s HP loss
+  // PRTS 瑰盐: S1 上佳的应急药呀 scales the next group heal. S2 绝妙的长效药呀 defers damage per hit.
   chess_char_4_08_a: (bb, chess, def) => {
     const t0 = tbb(def, 0);
-    const scale = num(bb['attack@damage_scale'], 0.8), fin = num(bb['attack@final_duration'], 5), iv = Math.max(0.1, num(bb['attack@interval'], 1));
     return {
       skill: { kind: 'duration', heal: true, mods: { batPct: batFlat(def, bb.base_attack_time) },
         onStart({ battle, unit }) { battle.fx('saltWard', { x: unit.x, y: unit.y, id: unit.id }); } },
+      skills: alt(def, {
+        skchr_rosesa_1: () => ({ kind: instantKind(def), heal: true, attack: { healScale: num(bb.heal_scale, 1) } }),
+      }),
       talents: [{ install(battle, unit) { // 最好的草药医生: own ATK −5 %, operators in range receive +15 % healing
         battle.addBuff(unit, { key: 'rosesa:t1', mods: { atkPct: num(t0.atk, -0.05) }, persist: true, allowDead: true });
         whileDeployed(battle, unit, AURA, () => {
@@ -21,6 +23,12 @@ export default withDefaults({
         });
       } }],
       install(battle, unit) {
+        // RIN-X expands the normal heal range for either skill.
+        applyModuleRange(battle, unit, def);
+        if (!isSel(def, 'skchr_rosesa_2')) return;
+        const scale = num(bb['attack@damage_scale'], 0.8);
+        const fin = num(bb['attack@final_duration'], 5);
+        const iv = Math.max(0.1, num(bb['attack@interval'], 1));
         const deferred = new WeakSet();
         battle.on('hit', (c) => {
           const t = c.target;
@@ -39,8 +47,6 @@ export default withDefaults({
           battle.addBuff(c.target, { key: 'rosesa:dot', refresh: 'independent', maxStacks: 1000, duration: fin + 1e-6, interval: iv,
             onTick: ({ unit: tgt }) => battle.loseHp(tgt, per, { source: src && src.side === 'enemy' ? src : null }) });
         }, { owner: unit });
-        // module (elite) RIN-X: 攻击范围扩大 (module range grid)
-        applyModuleRange(battle, unit, def);
       },
     };
   },
