@@ -127,6 +127,11 @@ describe('界面主题 (headless Chrome)', { skip: !ENABLED && 'set SP_E2E=1 (an
     await page.waitForSelector('[data-testid="theme-import-zip"]');
     await (await page.$('[data-testid="theme-import-zip"]')).uploadFile(zipPath);
     await page.waitForFunction(() => document.documentElement.dataset.spTheme === 'hud-e2e');
+    const waitForImage = (selector) => page.waitForFunction(
+      (sel) => getComputedStyle(document.querySelector(sel)).backgroundImage !== 'none',
+      { timeout: 15000, polling: 100 },
+      selector,
+    );
     for (const selector of ['[data-testid="check-player"]', '[data-testid="check-enemy"]']) {
       for (const sprite of [false, true]) {
         await page.mouse.move(0, 0);
@@ -135,6 +140,7 @@ describe('界面主题 (headless Chrome)', { skip: !ENABLED && 'set SP_E2E=1 (an
           el.classList.remove('is-on');
           el.style.setProperty('--chk-sprite', 'none');
         }, sprite);
+        await waitForImage(selector);
         await new Promise((resolve) => setTimeout(resolve, 250));
         const normal = await page.$eval(selector, (el) => getComputedStyle(el).backgroundImage);
         assert.notEqual(normal, 'none');

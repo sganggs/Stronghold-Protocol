@@ -433,8 +433,6 @@
 }
 .gtop__iconbtn.has-sprite.is-wide, .enemybtn.has-sprite.is-wide { width: .967rem; }
 .gtop__iconbtn.has-sprite:hover, .enemybtn.has-sprite:hover:not(.is-grey) { filter: brightness(1.2); box-shadow: none; }
-html:not([data-sp-slot~="img_check_player"]) .gtop__iconbtn.has-sprite:is(:hover, .is-on),
-html:not([data-sp-slot~="img_check_enemy"]) .enemybtn.has-sprite:hover:not(.is-grey) { background-color: transparent; }
 
 /* the 准备 question (funds left, an unused command — §37.201): its sentences, then the 「本局不再提醒」 box */
 .ready-ask .modal__text + .modal__text { margin-top: .06rem; }
