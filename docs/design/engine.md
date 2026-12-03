@@ -305,6 +305,10 @@ attachment blink instead of sliding it.
 蕾缪安's wanted tiles extend both attacks and the existing content skill-trigger range (§28.4). New detection
 requires selectability; an attached timer needs continuous detection range, and each on-field source owns its timers
 and marks. Leaving clears that source's state without clearing another still-deployed source's marks.
+With DEA-X 胜算 at stage 3, detection includes operators of the Laterano faction. At full potential an elite or leader
+becomes Wanted after 4 s. Laterano hits then deal ×1.25 damage and the module holder's own hits deal ×1.35. Below
+data rank 4 (潜能 1–4), these values are 6 s, ×1.22 and ×1.32. With multiple sources each hit uses the strongest
+applicable multiplier, with the personal bonus belonging to its source.
 
 凯尔希·思衡托 S2 uses its mixed attack/heal target condition for automatic activation: either an injured, healable ally
 or a selectable enemy in its expanded running range; operation cooldown and other controls still apply (§28.10).

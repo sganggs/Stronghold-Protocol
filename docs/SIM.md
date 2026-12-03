@@ -1614,6 +1614,10 @@ const bombard = (battle, unit, locks) => {
 ```
 (`blast` emits fx `'bombard'` at (x, y) and deals `proj_atk_scale_1` / `_2` × the cached ATK to every enemy within
 `dist_2`, once each; the full kit is `content/kits/ops/chess_char_6_01-lemuen.js`.)
+With DEA-X 胜算, the hit hook scales normal attacks, S1 shots, S2 snipes and each S3 shell hit after mitigation.
+It uses the distance from Lemuen to each enemy at impact. The module's `min_dist`, `max_dist` and `damage_scale`
+give a linear increase from ×1 at 1 tile to ×1.15 at 4.5 tiles, capped at both ends. The shell's own blast radius
+still selects its centre or outer ATK scale.
 
 ---
 

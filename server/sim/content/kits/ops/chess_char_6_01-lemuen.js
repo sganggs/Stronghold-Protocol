@@ -4,6 +4,7 @@
 import { sortEnemyTargets, canTargetEnemy } from '../../../targeting.js';
 import { rotateOffset } from '../../../dir.js';
 import { bodyDist, bodyKeys, bodyInRange } from '../../../body.js';
+import { hypot } from '../../../detmath.js';
 import { num, tbb, live, isElite, hasBond, ANY, bstate } from '../shared/tier6.js';
 
 // ------------------------------------------------------------------------------------------------------------------
@@ -17,6 +18,11 @@ const LEMUEN_SHELL_WINDOW = 10;
  * PRTS count (≤ 33 in the 10 s window) lands inside it; the renderer draws the shell over this time (fx bombardShell).
  */
 const LEMUEN_SHELL_FLIGHT = 0.3;
+
+// The DEA-X talent detects the Laterano faction (PRTS 跨境追缉许可); regulation has no Laterano bond.
+// The original talent uses the covenant's Laterano membership.
+const wantedAlly = (lem, ally) => hasBond(ally, 'lateranoShip')
+  || (lem.mem.wantedSelfAdd > 0 && ally.def?.raw?.nationId === 'laterano');
 
 function ensureWanted(battle) {
   const S = bstate(battle);
@@ -42,8 +48,8 @@ function ensureWanted(battle) {
   battle.every(0.25, () => {
     const lems = activeLem();
     for (const u of W.sources.keys()) if (!lems.includes(u)) W.sources.delete(u);
-    const lat = battle.allyUnits.filter((a) => live(a) && a.kind === 'op' && hasBond(a, 'lateranoShip'));
     for (const u of lems) {
+      const lat = battle.allyUnits.filter((a) => live(a) && a.kind === 'op' && wantedAlly(u, a));
       let state = W.sources.get(u);
       if (!state) W.sources.set(u, state = { time: new WeakMap(), marks: new Set() });
       for (const e of state.marks) if (!e.alive) state.marks.delete(e);
@@ -61,11 +67,15 @@ function ensureWanted(battle) {
   });
   battle.on('hit', (ctx) => {
     const s = ctx.source, t = ctx.target;
-    if (!s || !t || s.side !== 'ally' || t.side !== 'enemy' || !hasBond(s, 'lateranoShip')) return;
+    if (!s || !t || s.side !== 'ally' || t.side !== 'enemy') return;
     if (!ctx.dmg.isAttack && !ctx.dmg.isSkill) return;
     if (!t.findBuff('lemuen:wanted')) return;
-    const lems = activeLem();
-    if (lems.length) ctx.dmg.mul *= Math.max(...lems.map((u) => u.mem.wantedScale));
+    // [ASSUMED] With multiple Lemuens, take the strongest applicable talent; only its owner gets the personal addend.
+    let scale = 1;
+    for (const u of activeLem()) {
+      if (wantedAlly(u, s)) scale = Math.max(scale, u.mem.wantedScale + (s === u ? u.mem.wantedSelfAdd : 0));
+    }
+    ctx.dmg.mul *= scale;
   });
   return W;
 }
@@ -216,14 +226,26 @@ function lemuen(bb, chess, def) {
         if (reason !== 'death' && unit.alive) bombard(battle, unit, locks);
       },
     },
-    // elite module: "攻击的敌人未被击倒时自身额外获得1点技力"
+    // DEA-Y: "攻击的敌人未被击倒时自身额外获得1点技力"
     trait: num(tb.sp) > 0 ? {
       afterHit(battle, unit, target) { if (target && target.alive && unit.skill && !unit.skill.active) unit.skill.gainSp(num(tb.sp), 'trait'); },
     } : null,
+    install(battle, unit) {
+      const bonus = num(tb.damage_scale), min = num(tb.min_dist), max = num(tb.max_dist);
+      if (!bonus || max <= min) return;
+      // DEA-X scales damage after DEF, including S2 snipes and each S3 shell hit by Lemuen's distance to each enemy
+      // at impact (tested in-game).
+      battle.on('hit', ({ source, target, dmg }) => {
+        if (source !== unit || target.side !== 'enemy' || !(dmg.isAttack || dmg.isSkill)) return;
+        const distance = hypot(target.x - unit.x, target.y - unit.y);
+        dmg.mul *= 1 + bonus * Math.max(0, Math.min(1, (distance - min) / (max - min)));
+      }, { owner: unit });
+    },
     talents: [
       { install(battle, unit) { // 跨境追缉许可
         unit.mem.wantedInterval = num(t0.interval, 8);
         unit.mem.wantedScale = num(t0.damage_scale, 1);
+        unit.mem.wantedSelfAdd = num(t0.damage_scale_add);
         const wanted = ensureWanted(battle);
         wanted.lemuens.add(unit);
         const wantedKeys = () => {
