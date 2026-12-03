@@ -33,7 +33,7 @@ function seaBoundary(points) {
   function half(vertices) {
     const hull = [];
     for (const p of vertices) {
-      while (hull.length >= 2 && cross(hull.at(-2), hull.at(-1), p) <= 0) hull.pop();
+      while (hull.length >= 2 && cross(hull.at(-2), hull.at(-1), p) <= 0) hull.pop(); // loop-cap: each point is pushed once, popped at most once
       hull.push(p);
     }
     hull.pop(); // the other half starts with this endpoint
