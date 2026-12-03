@@ -42,6 +42,8 @@ using textureRectOffset (bottom-left), so a button file matches the rect the pre
 shadow, a deco strip, or the end-card character: the named shop sprites are that ~200px card.
 [ASSUMED] The funds-card portrait is the unfolded shop image named char / avater_img / avatar_img,
 else the first UI Spine in the theme bundle (not the board trap).
+[ASSUMED] The top-bar offsets in offsets.py are eyeballed from the official screenshots, not extracted from the
+theme layout; a theme missing from that table keeps the stock top bar.
 """
 import json
 import math
@@ -55,6 +57,7 @@ import bundle_paths
 import skin_trap
 import ui_components as uic
 import unity_deps
+from offsets import THEME_OFFSETS
 
 THEME_IDS = ('ac_n_initial', 'ac_n_iron', 'ac_s_closur')
 DEFAULT_THEME = 'ac_n_initial'
@@ -131,14 +134,6 @@ THEME_KEYS = (
     'spTheme', 'id', 'name', 'author', 'version', 'description',
     'thumbnail', 'preview', 'colors', 'images', 'banners', 'voice',
 )
-THEME_OPTIONAL_KEYS = frozenset({'character', 'offsets'})
-THEME_OFFSETS = {
-    'ac_n_iron': {'right': {'x': .3, 'y': -.2}},
-    'ac_s_closur': {
-        "center": { "y": -0.2 },
-        "right": { "x": 0.36, "y": -0.6 },
-    },
-}
 TRIGGER_ORDER = (
     'AUTOCHESS_GAME_START', 'AUTOCHESS_REST_NO_HP_LOSS', 'AUTOCHESS_REST_HP_LOSS',
     'AUTOCHESS_REST_BOSS', 'AUTOCHESS_REST_HIDDEN_BOSS', 'AUTOCHESS_SAME_OPERATOR',

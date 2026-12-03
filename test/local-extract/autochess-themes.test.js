@@ -27,21 +27,24 @@ const COLORS = {
 };
 
 describe('autochess theme pack rules (no UnityPy)', { skip: !PY && 'no python3' }, () => {
-  test('the extracted Ursus manifest carries a valid right top-bar offset', () => {
-    const out = py(`meta = {'id': 'ac_n_iron', 'name': 'Ursus'}
-theme = t.build_theme(meta, ${JSON.stringify(COLORS)}, {}, {}, {}, t.THEME_OFFSETS.get('ac_n_iron'))
+  test('the extracted theme manifests carry the [ASSUMED] top-bar offsets', () => {
+    const out = py(`import offsets as o
+meta = {'id': 'ac_n_iron', 'name': 'Ursus'}
+theme = t.build_theme(meta, ${JSON.stringify(COLORS)}, {}, {}, {}, offsets=o.THEME_OFFSETS.get('ac_n_iron'))
 bad = dict(theme)
 bad['offsets'] = {'right': {'x': 2.1}}
 print(json.dumps({
   'offsets': theme.get('offsets'),
   'errors': t.theme_errors(theme),
   'invalidErrors': t.theme_errors(bad),
-  'other': t.THEME_OFFSETS.get('ac_s_closur'),
+  'closure': o.THEME_OFFSETS.get('ac_s_closur'),
+  'wired': t.THEME_OFFSETS is o.THEME_OFFSETS,
 }))`);
     assert.deepEqual(out.offsets, { right: { x: .3, y: -.2 } });
     assert.deepEqual(out.errors, []);
     assert.ok(out.invalidErrors.includes('offsets'));
-    assert.equal(out.other, undefined);
+    assert.deepEqual(out.closure, { center: { y: -0.2 }, right: { x: 0.36, y: -0.6 } });
+    assert.equal(out.wired, true);
   });
 
   test('Unity border (left, bottom, right, top) becomes a 9-slice [top, right, bottom, left]', () => {
