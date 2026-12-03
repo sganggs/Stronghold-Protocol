@@ -37,3 +37,22 @@ Ambers, silence, leaks, last-enemy completion, remaining routes, owner/source at
 non-duplicated bounty rewards, plus the shared four-child spider callback. Existing Regulation enemy tests also pass.
 Full simulation/golden and browser verification remain deferred; expected golden files are not edited speculatively.
 The upstream PR is limited to this death-summon lifecycle fix; deployment is outside its scope.
+
+## Goal leaks
+
+`replaceLater` set `countInTotal: false` on the child. The field's scheduled wave counter already excludes
+runtime spawns, so this override instead suppressed leak accounting and marked the round perfect after a child
+reached the goal. The four children now use the pinned enemy table's default target value of 1. The same value is
+listed for [大君之触](https://prts.wiki/w/大君之触), [仁慈之触](https://prts.wiki/w/仁慈之触),
+[大君之赐](https://prts.wiki/w/大君之赐) and [慷慨之赐](https://prts.wiki/w/慷慨之赐).
+The same hook spawns 畸变赘生物 and 畸变恶性瘤 when 变异沙地兽, 变异岩蛛 or 变异巨岩蛛 is defeated. Both children
+have an explicit `lifePointReduce = 1` in both Regulation enemy tables. Both tables leave `notCountInTotal` unset on
+all six child records. The parent records identify the children in `talentBlackboard`, and the giant rock spider also
+has a separate `SummonToken` skill. [First half enemy table](https://github.com/Kengxxiao/ArknightsGameData/blob/6f63c14e27b847ef74b53b00fe51fc322b3cd7ff/zh_CN/gamedata/levels/enemydata/enemy_database.json),
+[second half enemy table](https://github.com/Kengxxiao/ArknightsGameData/blob/9a71210244df6a1db918b9637a43418c4727a5fd/zh_CN/gamedata/levels/enemydata/enemy_database.json).
+
+[ASSUMED] Death spawns use the child record's default leak eligibility. The tables identify the source and child
+records, and official footage of a death spawn reaching the goal would verify the inheritance directly. The giant
+rock spider's periodic skill summons keep their existing `counted: false`. Normal rounds charge one LP per counted
+leak, and leader rounds use `lpr`. Normal-field leaks can re-enter 联防, where children born during the fight carry
+`uniteRuntime` and are exempt from the LP charge.

@@ -477,6 +477,14 @@ until they fire; immediate punisher replacement has no artificial one-second del
 silence does not suppress these death talents. Sources, exact ids and retained placement assumptions:
 [Regulation death-summon investigation](../research/sarkaz-death-spawns-20261113.md).
 
+### Regulation death-spawn accounting
+
+Sarkaz, sand-beast, rock-spider and giant rock-spider death spawns use their spawned enemy record for `counted`.
+During normal rounds each counted leak costs 1 LP if it survives 联防 or nobody intercepts it. Leader rounds use
+the enemy's `lpr`. The giant rock spider's recurring SummonToken skill creates uncounted children. The wave counter
+uses the original spawn schedule, and 联防 bills surviving leaks brought in from the normal field.
+See [§37.427](../history/0.4.0.md#37427-规程亡语子体计入漏怪pr-1035).
+
 ### Regulation companion abilities
 
 The companions the round-83 audit left on their stats follow their PRTS pages and buff templates

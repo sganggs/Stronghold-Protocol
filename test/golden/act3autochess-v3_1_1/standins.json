@@ -646,14 +646,14 @@
       "time": 185.8,
       "ticks": 5574,
       "reason": "cleared",
-      "killed": 143,
+      "killed": 157,
       "total": 143,
       "unspawned": 0,
       "bossHpLeft": null,
       "rngDraws": 738,
       "errors": {"count":0,"kinds":[]},
       "players": {
-        "p1": {"killed":143,"total":143,"perfect":true,"leaks":0,"leaksUncounted":0,"coins":8,"dmg":1378115,"bossDmg":0,"heal":8012,"deaths":3,"layerGains":{"preciShip":32}}
+        "p1": {"killed":157,"total":143,"perfect":true,"leaks":0,"leaksUncounted":0,"coins":8,"dmg":1378115,"bossDmg":0,"heal":8012,"deaths":3,"layerGains":{"preciShip":32}}
       },
       "units": [
         ["p1",1,"op","chess_char_5_17_b",2,"uniequip_002_acfend",3371,1,2,0,0,0,0,0,0],
@@ -687,7 +687,7 @@
       "hooks": [1,172,5574,551,551,1225,1582,666,161,161,32,31,0,22748,29,34,158,0,1,161,4,0,0],
       "events": {"atk":734,"bounty":4,"cast":1,"deploy":14,"die":161,"dmg":1582,"engage":8,"fx":119,"heal":170,"layer":4,"rate":149,"skill":65,"spawn":170,"status":170},
       "fx": {"dp":35,"garrison":4,"slash":74,"summon":6},
-      "snaps": "7e44126a c66d632d 33b423ac aa098202 6e345929 2cc0a47d ce46d358 70ed2eaf 5b0bf2cc 6f55c14f 7fedb454 125ed82a 77a09bec af0c1475 f84fc071 279a13d4 0ab0d5dd effb533e ca2a9991"
+      "snaps": "7e44126a c66d632d b144e9c4 00839e74 84c5c3cb 298914e3 043c3132 37116131 46292346 4a0049ab 2681f001 d31fef7f b709b5c2 0812008b 80cc6257 76f219a1 91819f76 70652e33 a17204ab"
     },
     "standin-11": {
       "about": "elite band 7 as stand-ins: chess_char_6_04_b→char_617_sharp2 chess_char_6_01_b→char_615_acspec chess_char_6_05_b→char_601_cguard chess_char_5_25_b→char_611_acnipe chess_char_6_02_b→char_604_ccast chess_char_6_03_b→char_614_acsupo chess_char_6_06_b→char_612_accast chess_char_6_07_b→char_614_acsupo chess_char_6_08_b→char_612_accast chess_char_6_09_b→char_604_ccast chess_char_6_10_b→char_604_ccast chess_char_6_11_b→char_614_acsupo",
@@ -701,7 +701,7 @@
       "time": 230,
       "ticks": 6900,
       "reason": "timeout",
-      "killed": 19,
+      "killed": 21,
       "total": 77,
       "unspawned": 0,
       "bossHpLeft": null,
@@ -709,11 +709,11 @@
       "errors": {"count":0,"kinds":[]},
       "players": {
         "p1": {
-          "killed": 19,
+          "killed": 21,
           "total": 77,
           "perfect": false,
-          "leaks": 58,
-          "leaksUncounted": 2,
+          "leaks": 60,
+          "leaksUncounted": 0,
           "coins": 4,
           "dmg": 513064,
           "bossDmg": 0,
@@ -753,7 +753,7 @@
       "hooks": [1,116,6900,381,381,840,912,3263,53,112,14,17,0,4659,3167,5,89,59,1,54,20,3,0],
       "events": {"atk":484,"bounty":2,"cast":8,"deploy":27,"die":53,"dmg":912,"engage":10,"fx":23,"layer":20,"leak":59,"rate":59,"skill":37,"spawn":101,"status":481},
       "fx": {"aoe":2,"burst":3,"dodge":7,"garrisonGrant":1,"sp":1,"summon":9},
-      "snaps": "e8286b3b 98be2f82 1d3da2e5 50954242 c307f115 9e9790ef 800a3362 79ccd6ad d79304bf 08b8220c 84613f64 33573dee 581ae7a1 7c19df72 8516155a d0514a4a 3dfe522d 60697889 5eaf6bed 22575867 4dbe9103 09aa34dd 09ac23e0"
+      "snaps": "e8286b3b 98be2f82 1d3da2e5 50954242 c307f115 eb464a53 95a900ca 726b26c7 3428444b 242b96fb cd2837b8 ecc588db dd92e57c 944ae83d 193629ba f311115b 0efd8eb0 24ffe6a2 c494cd22 0c5c7293 833bfa0a 1c4dbb5e 8a86dad5"
     },
     "standin-12": {
       "about": "elite band 7 as stand-ins: chess_char_6_20_b→char_610_acfend chess_char_6_19_b→char_608_acpion chess_char_6_13_b→char_609_acguad chess_char_6_14_b→char_609_acguad chess_char_6_16_b→char_609_acguad chess_char_6_17_b→char_612_accast chess_char_6_18_b→char_611_acnipe",
