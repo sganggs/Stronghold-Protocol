@@ -170,6 +170,14 @@ test('in-game canvas shop follows UI size and keeps its backdrop and targets', {
     await page.evaluate(async () => (await import('/js/ui/screenFit.js')).updateFit({ ui: 100, l: 24, r: 20, b: 14 }));
     await page.waitForFunction(() => document.documentElement.style.getPropertyValue('--sp-ui') === ''
       && Math.round(document.querySelector('.gm__hud').getBoundingClientRect().left) === 24);
+    // The inset change moves and narrows the HUD: wait for the host to re-place the stage (and its hotspots) at the
+    // new width before taking their centres. Reading them on the same frame as the fit measures the pre-inset
+    // stage, whose right side is already clipped by the narrower .gm.
+    await page.waitForFunction(() => {
+      const host = document.querySelector('.gm__hud > [data-shop-webgl]');
+      const stage = host && host.querySelector('.shop-webgl__stage');
+      return !!stage && Math.abs(parseFloat(stage.style.width) - host.clientWidth) < 1;
+    });
     const insetSlots = (await hotspots(page)).filter((h) => h.slot !== null && inside(h, 640, 360));
     assert.ok(insetSlots.length >= 4, 'safe-area insets leave four card targets visible');
     for (const h of insetSlots) assert.equal(await reach(page, ...center(h)), h.slot, `inset slot ${h.slot} remains clickable`);
