@@ -5,11 +5,13 @@ import { initLang, useLang, LangToggle } from '../../../js/ui/lang.js';
 import { data } from '../../../js/data.js';
 import { t } from '../../../../shared/i18n.js';
 import { LAST_SCENARIO, SCENARIO_BYTES, parseScenario, cloneScenario } from '../../../../shared/studio/scenario.js';
+import { DEFAULT_VERSION, LOBBY_DEFAULT_VERSION } from '../../../../shared/versions.js';
 import { post, takeKeyFromAddress, keepStudioKey } from '../api.js';
 import { errorText } from '../issues.js';
 import { Editor } from './editor.js';
 import { ConsoleView } from './view.js';
 import { scenarioText } from './problems.js';
+import { prepareConsoleSim, showConsoleVersion } from './version.js';
 
 function describe(e) {
   // The console has its own key box. Do not reuse the plugin studio's "change a plugin" wording.
@@ -29,19 +31,23 @@ function App() {
   const [error, setError] = useState(''), [valid, setValid] = useState(false), [key, setKey] = useState('');
   const [side, setSide] = useState(0), [selected, setSelected] = useState(null);
   const [palette, setPalette] = useState({ kind: 'chess', chessId: 'chess_char_1_01_a', dir: 'RIGHT', items: [] });
-  const [json, setJson] = useState(''), [storage, setStorage] = useState(true);
+  const [json, setJson] = useState(''), [storage, setStorage] = useState(true), [note, setNote] = useState('');
   const seq = useRef(0), file = useRef(null);
   const boot = async () => {
     setError('');
+    let saved = null, savedError = null;
     try {
-      const o = await post('console/options');
-      await data.loadAll('assets', 'stages', 'chess', 'tokens', 'enemies', 'items', 'bonds', 'bands', 'backups', 'config', 'waves', 'bosses');
-      let initial = o.scenario;
-      try {
-        const saved = localStorage.getItem(LAST_SCENARIO);
-        if (saved) initial = (await post('console/build', parseScenario(saved))).scenario;
-      } catch (e) { setError(describe(e)); }
-      setOptions(o); setScenario(initial);
+      const text = localStorage.getItem(LAST_SCENARIO);
+      if (text) saved = parseScenario(text);
+    } catch (e) { savedError = e; }
+    // A saved scenario with no version is the root data. A fresh open uses the lobby's default version.
+    const version = saved ? (saved.version || DEFAULT_VERSION) : LOBBY_DEFAULT_VERSION;
+    try {
+      const o = await post('console/options', { version });
+      if (!await showConsoleVersion(version, o)) return;
+      prepareConsoleSim(version);
+      setOptions(o); setScenario(saved || o.scenario);
+      if (savedError) setError(describe(savedError));
     } catch (e) { setError(describe(e)); }
   };
   useEffect(() => { boot(); }, []);
@@ -57,11 +63,34 @@ function App() {
     return () => { clearTimeout(timer); seq.current++; };
   }, [s]);
   const update = next => { setValid(false); setScenario(next); };
+  const switchVersion = async (id) => {
+    setError('');
+    try {
+      const o = await post('console/options', { version: id });
+      if (!await showConsoleVersion(id, o)) return;
+      setError('');
+      prepareConsoleSim(id);
+      const chess = data.getRaw('chess') || {};
+      setPalette((p) => (p?.kind === 'chess' && chess[p.chessId]
+        ? { kind: 'chess', chessId: p.chessId, dir: p.dir || 'RIGHT', items: [] }
+        : { kind: 'chess', chessId: Object.keys(chess)[0] || '', dir: 'RIGHT', items: [] }));
+      setSide(0); setSelected(null);
+      setNote(t('已切换游戏版本，阵容已清空。同一编号在不同版本不是同一名干员。'));
+      setOptions(o); update(o.scenario);
+    } catch (e) {
+      setError(e?.code === 'CONSOLE_VERSION_DATA' ? t('这个版本的客户端数据还没有准备好。') : describe(e));
+    }
+  };
   const importText = async text => {
-    // Parse and validate before replacing the current editor or last saved scenario.
+    // Parse and validate before replacing the current editor or last saved scenario. The imported
+    // lineup is kept: the author named those units for that version on purpose.
     const next = parseScenario(text);
     await post('console/build', next);
-    setSide(0); setSelected(null); update(next);
+    const version = next.version || DEFAULT_VERSION;
+    const o = await post('console/options', { version });
+    if (!await showConsoleVersion(version, o)) return;
+    prepareConsoleSim(version);
+    setNote(''); setOptions(o); setSide(0); setSelected(null); update(next);
   };
   const restore = async () => {
     try {
@@ -82,7 +111,7 @@ function App() {
     if (s.kind === 'boss' || s.kind === 'hidden') { at = col > 10 && s.players.length > 1 ? 1 : 0; row += 7; if (at) col = 20 - col; }
     else if (s.kind === 'unite') { at = col > 10 && s.players.length > 1 ? 1 : 0; col -= at * 8; }
     const next = cloneScenario(s), player = next.players[at];
-    const uid = Math.max(0, ...next.players.flatMap(p => p.units.map(u => u.uid))) + 1;
+    const uid = Math.max(0, ...next.players.flatMap(p => [...p.units, ...(p.bench || [])].map(u => u.uid))) + 1;
     const { uid: _uid, row: _r, col: _c, carryState: _carry, ...choice } = palette;
     player.units.push({ ...choice, uid, row, col }); setSide(at); setSelected(uid); update(next);
   };
@@ -97,14 +126,16 @@ function App() {
         <button type="button" onClick=${() => file.current.click()}>${t('导入场景 JSON')}</button><input ref=${file} type="file" accept="application/json,.json" hidden onChange=${load} />
         <button type="button" onClick=${restore}>${t('打开上次场景')}</button>
         <span role="status">${valid ? t('场景已验证') : t('等待场景验证')}</span>
+        ${note ? html`<span role="status">${note}</span>` : null}
         ${!storage ? html`<span>${t('控制台无法记住场景，请下载场景 JSON 保存。')}</span>` : null}
       </div>
-      <div class="sc-layout"><${Editor} scenario=${s} compiled=${compiled} options=${options} update=${update} palette=${palette} setPalette=${setPalette} side=${side} setSide=${setSide} selected=${selected} setSelected=${setSelected} />
+      <div class="sc-layout"><${Editor} scenario=${s} compiled=${compiled} options=${options} update=${update} onVersion=${switchVersion} palette=${palette} setPalette=${setPalette} side=${side} setSide=${setSide} selected=${selected} setSelected=${setSelected} />
         <${ConsoleView} compiled=${compiled} valid=${valid} onTile=${placeTile} onSelect=${uid => { if (uid) { const i = s.players.findIndex(p => p.units.some(u => u.uid === uid)); if (i >= 0) { setSide(i); setSelected(uid); setPalette(cloneScenario(s.players[i].units.find(u => u.uid === uid))); } } }}
           onReroll=${() => { const a = new Uint32Array(1); crypto.getRandomValues(a); update({ ...s, seed: a[0] || 1 }); }} />
       </div>
       <details><summary>${t('高级场景 JSON')}</summary><p>${t('可编辑携带生命比例、技力、补位和完整场景字段；未知字段会被拒绝。')}</p><textarea rows="20" value=${json} onInput=${e => setJson(e.currentTarget.value)} aria-label=${t('高级场景 JSON')} /><button type="button" onClick=${async () => { try { await importText(json); } catch (e) { setError(describe(e)); } }}>${t('验证并应用 JSON')}</button></details>
       <details open class="sc-support"><summary>${t('支持范围与限制')}</summary><ul>
+        <li>${t('没有版本字段的旧场景仍使用第二期下半的数据。')}</li>
         <li>${t('策略仅运行战斗部分；商店、资金、获取时特质、整备奖励与跨回合计数不在本沙盒内。')}</li>
         <li>${t('联防官方练习将所选回合的整波敌人视为漏怪；实际漏怪可用自定义列表重现。')}</li>
         <li>${t('领袖使用本场阵地数量对应的共享生命池；不模拟其他战场、队伍生命或超时扣血。')}</li>

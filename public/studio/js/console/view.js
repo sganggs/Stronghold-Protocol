@@ -4,15 +4,14 @@ import { data, useData } from '../../../js/data.js';
 import { useLang } from '../../../js/ui/lang.js';
 import { createAssets } from '../../../js/assets.js';
 import { createFieldView } from '../../../js/render/app.js';
-import { loadBrowserSim } from '../../../js/battle/runner.js';
 import { t } from '../../../../shared/i18n.js';
 import { SPEEDS } from '../../../../shared/studio/scenario.js';
 import { makeRunner, makeLog, observeCombat, observeEffects, inspectUnit, pauseIfHidden } from './runtime.js';
 import { Select } from './editor.js';
+import { loadConsoleSim } from './version.js';
 
 const hooks = { ready: false, runner: null, view: null, compiled: null, errors: [] };
 globalThis.__console = hooks;
-let simPromise;
 export function ConsoleView({ compiled, valid, onTile, onSelect, onReroll }) {
   useLang();
   useData('chess', 'tokens', 'enemies', 'assets', 'stages');
@@ -29,8 +28,8 @@ export function ConsoleView({ compiled, valid, onTile, onSelect, onReroll }) {
     const controller = new AbortController();
     setReady(false); setFailed(''); hooks.ready = false;
     (async () => {
-      const sim = await (simPromise ||= loadBrowserSim().catch(e => { simPromise = null; throw e; }));
-      if (!alive) return;
+      const sim = await loadConsoleSim();
+      if (!alive || !sim) return;
       const b = sim.spec.createBattleFromSpec(compiled.spec, sim.ds, { quiet: true });
       // An empty exercise remains available for deployment/skill inspection until the runner's cap.
       if (!compiled.spec.spawns.length) b.autoFinish = false;

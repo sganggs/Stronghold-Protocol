@@ -75,7 +75,7 @@ import { STUDIO_URL, STUDIO_API, isStudioPath } from './paths.js';
 import { loadStudioKey, sameKey } from './key.js';
 import { createTrialBench, TRIAL_LIMITS } from './trial.js';
 import { trialOptions } from './trialOptions.js';
-import { consoleOptions, buildConsoleScenario } from './console.js';
+import { handleConsole } from './console.js';
 import { SCENARIO_BYTES } from '../../shared/studio/scenario.js';
 import { readStudioData } from './gameData.js';
 import { editMediaDraft } from './mediaDraft.js';
@@ -270,7 +270,7 @@ export function suggestId({ name = '', target = null, template = '' }, taken) {
  *   lobby: the rooms (its autoApplyPlugins is set to the studio's rule; their plugin sets tell which plugins are in use);
  *   sessions: the session registry (a token the page names → its player)
  */
-export function createStudio({ publicDir, pluginsDir, dataDir, registry, lobby = null, sessions = null, log = noopLog, mode = studioMode(), watch, trialSpawn, fetch: fetchImpl = globalThis.fetch }) {
+export function createStudio({ publicDir, pluginsDir, dataDir, registry, lobby = null, sessions = null, log = noopLog, mode = studioMode(), watch, trialSpawn, fetch: fetchImpl = globalThis.fetch, versions = null }) {
   const pageDir = path.join(path.resolve(publicDir), 'studio');
   // the key every change carries (key.js; X-SP-Studio) — read or made when first needed (the boot banner, a studio
   // request: a server that only runs tests or never shows its banner writes no key file); none when the studio is off
@@ -837,8 +837,7 @@ export function createStudio({ publicDir, pluginsDir, dataDir, registry, lobby =
     if ((route === 'console/options' || route === 'console/build') && method === 'POST') {
       if (!mayChange(req)) return false;
       const body = await readJson(req, SCENARIO_BYTES);
-      const data = readStudioData(dataDir);
-      return json(200, route === 'console/options' ? consoleOptions(data) : buildConsoleScenario(body, data));
+      return json(200, handleConsole(route, body, versions));
     }
     if (route === 'trial-options' && read) return json(200, trialOptions(dataDir));
     if (route === 'trial' && method === 'POST') {

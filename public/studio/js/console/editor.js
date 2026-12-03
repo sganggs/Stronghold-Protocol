@@ -3,7 +3,9 @@ import { html } from '../../../js/ui/components.js';
 import { data, useData } from '../../../js/data.js';
 import { useLang } from '../../../js/ui/lang.js';
 import { t } from '../../../../shared/i18n.js';
-import { emptyPlayer, cloneScenario, scenarioDevices } from '../../../../shared/studio/scenario.js';
+import { emptyPlayer, cloneScenario, scenarioDevices, defaultBossId, modeRound } from '../../../../shared/studio/scenario.js';
+import { DEFAULT_VERSION, VERSIONS } from '../../../../shared/versions.js';
+import { inPeriodOrder, versionLabel } from '../../../js/versions.js';
 import { diyPool, lockedSelection } from '../../../../shared/diy.js';
 import { unitForm } from '../../../../shared/standIn.js';
 import { deviceOptionName, lockedModuleLabel, modeOptionLabel, moduleOptionName, moduleOptions, routeLabel, skillOptionName, tokenRemaining } from './labels.js';
@@ -23,8 +25,14 @@ export function Search({ label, records, value, onChange, empty = false }) {
   </div>`;
 }
 const entries = name => Object.entries(data.getRaw(name) || {}).map(([id, r]) => ({ ...r, id }));
-const changeField = (s, kind) => ({ ...s, kind, waveId: null, bossId: kind === 'hidden' ? 'boss_8' : kind === 'boss' ? 'boss_1' : null,
-  round: kind === 'hidden' ? 15 : kind === 'boss' ? 14 : 1, enemies: [], players: (kind === 'normal' ? s.players.slice(0, 1) : s.players).map(p => ({ ...p, units: [], deviceOverrides: {} })) });
+const changeField = (s, kind) => {
+  const config = data.getRaw('config');
+  const bosses = data.getRaw('bosses') || {};
+  const bossLike = kind === 'boss' || kind === 'hidden';
+  return { ...s, kind, waveId: null, bossId: bossLike ? defaultBossId(bosses, s.modeId, kind === 'hidden') : null,
+    round: modeRound(config, s.modeId, kind), enemies: [],
+    players: (kind === 'normal' ? s.players.slice(0, 1) : s.players).map(p => { const next = { ...p, units: [], deviceOverrides: {} }; delete next.bench; return next; }) };
+};
 
 function placedName(u, rawChess) {
   if (!u) return '';
@@ -36,9 +44,9 @@ function placedName(u, rawChess) {
   return data.localeName(rawChess[u.chessId]?.name || u.chessId || '');
 }
 
-export function Editor({ scenario: s, compiled, options, update, palette, setPalette, side, setSide, selected, setSelected }) {
+export function Editor({ scenario: s, compiled, options, update, onVersion, palette, setPalette, side, setSide, selected, setSelected }) {
   useLang();
-  useData('stages', 'chess', 'tokens', 'enemies', 'items', 'bonds', 'bands', 'backups', 'config', 'waves', 'bosses');
+  useData('stages', 'chess', 'tokens', 'enemies', 'items', 'bonds', 'bands', 'backups', 'config', 'waves', 'bosses', 'effects');
   const p = s.players[side] || s.players[0];
   const write = patch => update({ ...s, ...patch });
   const player = patch => write({ players: s.players.map((v, i) => i === side ? { ...v, ...patch } : v) });
@@ -58,7 +66,7 @@ export function Editor({ scenario: s, compiled, options, update, palette, setPal
   const fixedLoadout = palette.kind !== 'chess' || !!palette.standIn || !!locked;
   const unit = p.units.find(u => u.uid === selected);
   const pickChess = id => {
-    id ||= 'chess_char_1_01_a';
+    if (!id || !rawChess[id]) id = Object.keys(rawChess)[0] || '';
     const rec = rawChess[id];
     const first = rec?.isDiy ? diyPool(rec.tier, { data: raw })[0] : null;
     const charId = typeof first === 'string' ? first : first?.charId;
@@ -69,15 +77,31 @@ export function Editor({ scenario: s, compiled, options, update, palette, setPal
     const next = { ...palette, ...patch }; setPalette(next);
     if (unit && unit.kind === palette.kind && (unit.chessId || unit.tokenId) === (palette.chessId || palette.tokenId)) player({ units: p.units.map(u => u.uid === selected ? { ...u, ...patch } : u) });
   };
+  const nextUid = () => Math.max(0, ...s.players.flatMap(v => [...v.units, ...(v.bench || [])].map(u => u.uid))) + 1;
   const remove = uid => { player({ units: p.units.filter(u => u.uid !== uid && u.ownerUid !== uid) }); setSelected(null); };
+  const addBench = () => {
+    if (palette.kind !== 'chess' || !palette.chessId) return;
+    const { uid: _uid, row: _row, col: _col, carryState: _carry, tokenId: _token, ownerUid: _owner, ...choice } = palette;
+    player({ bench: [...(p.bench || []), { ...choice, kind: 'chess', uid: nextUid() }] });
+  };
   const itemOptions = [['', t('无')], ...entries('items').filter(r => r.itemType === 'EQUIP').map(r => [r.id, labelOf(r)])];
   return html`<div class="sc-editor">
     <details open><summary>${t('场地与波次')}</summary><div class="sc-fields">
+      <${Select} label=${t('游戏版本')} value=${s.version || DEFAULT_VERSION} options=${inPeriodOrder(VERSIONS).map(v => [v.id, versionLabel(v.id)])} onChange=${onVersion} />
       <label>${t('场景名称')}<input value=${s.name} maxLength="120" onChange=${e => write({ name: e.currentTarget.value })} /></label>
       <${Select} label=${t('地图')} value=${s.stageId} options=${entries('stages').map(r => [r.id, labelOf(r)])}
         onChange=${id => write({ stageId: id, players: s.players.map(v => ({ ...v, units: [], deviceOverrides: {} })) })} />
       <${Select} label=${t('战场区域')} value=${s.kind} options=${[['normal', t('各自行动')], ['boss', t('最终攻势')], ['hidden', t('隐秘核心')], ['unite', t('联防')]]} onChange=${kind => { setSide(0); update(changeField(s, kind)); }} />
-      <${Select} label=${t('难度')} value=${s.modeId} options=${Object.entries(modes).map(([id, r]) => [id, modeOptionLabel(r, id)])} onChange=${modeId => write({ modeId, waveId: null })} />
+      <${Select} label=${t('难度')} value=${s.modeId} options=${Object.entries(modes).map(([id, r]) => [id, modeOptionLabel(r, id)])} onChange=${modeId => {
+        const patch = { modeId, waveId: null };
+        if (s.kind === 'boss' || s.kind === 'hidden') {
+          const bosses = data.getRaw('bosses') || {};
+          const cur = bosses[s.bossId];
+          patch.round = modeRound(data.getRaw('config'), modeId, s.kind);
+          if (!cur || !!cur.hidden !== (s.kind === 'hidden') || !(cur.templates && cur.templates[modeId])) patch.bossId = defaultBossId(bosses, modeId, s.kind === 'hidden');
+        }
+        write(patch);
+      }} />
       <${Numeric} label=${t('回合')} value=${s.round} min=${1} max=${15} onChange=${round => write({ round })} />
       <${Numeric} label=${t('随机种子')} value=${s.seed} min=${1} max=${4294967295} onChange=${seed => write({ seed })} />
       <${Numeric} label=${t('运行上限（游戏秒）')} value=${s.seconds} min=${1} max=${1200} onChange=${seconds => write({ seconds })} />
@@ -113,12 +137,14 @@ export function Editor({ scenario: s, compiled, options, update, palette, setPal
         return html`<button type="button" key=${`${row},${col}`} class=${`sc-tile ${tile?.type || 'blocked'} ${at?.uid === selected ? 'selected' : ''}`} data-row=${row} data-col=${col}
           disabled=${!tile && !at} title=${`${row},${col}${at ? ` · ${at.chessId || at.tokenId}` : ''}`} onClick=${() => {
             if (at) { setSelected(at.uid); setPalette(cloneScenario(at)); return; }
-            const uid = Math.max(0, ...s.players.flatMap(v => v.units.map(u => u.uid))) + 1;
+            const uid = nextUid();
             const { uid: _uid, row: _row, col: _col, carryState: _carry, ...choice } = palette;
             player({ units: [...p.units, { ...choice, uid, row, col }] }); setSelected(uid);
           }}>${at ? placedName(at, rawChess) : `${row},${col}`}</button>`;
       }))}</div>
       <ul class="sc-unit-list">${p.units.map(u => html`<li key=${u.uid}><button type="button" onClick=${() => { setSelected(u.uid); setPalette(cloneScenario(u)); }}>${u.uid} · ${placedName(u, rawChess)} (${u.row},${u.col})</button><button type="button" onClick=${() => remove(u.uid)}>${t('移除')}</button></li>`)}</ul>
+      <button type="button" disabled=${palette.kind !== 'chess'} onClick=${addBench}>${t('放入备战区')}</button>
+      ${(p.bench || []).length ? html`<p>${t('备战区')}</p><ul class="sc-unit-list">${(p.bench || []).map(u => html`<li key=${u.uid}><span>${u.uid} · ${placedName(u, rawChess)}</span><button type="button" onClick=${() => player({ bench: (p.bench || []).filter(v => v.uid !== u.uid) })}>${t('移除')}</button></li>`)}</ul>` : null}
     </div></details>
     ${s.enemyMode === 'custom' ? html`<${Enemies} s=${s} compiled=${compiled} write=${write} />` : null}
     <details><summary>${t('悬赏精英')}</summary><div class="sc-fields"><${Search} label=${t('添加悬赏')} records=${options.bounties.map(r => ({ ...r, id: r.effectId }))} value="" empty=${true} onChange=${id => { if (id) write({ bounties: [...s.bounties, id] }); }} />
@@ -128,7 +154,9 @@ export function Editor({ scenario: s, compiled, options, update, palette, setPal
 }
 
 function Enemies({ s, compiled, write }) {
-  const [enemyKey, setEnemy] = useState('enemy_1007_slime');
+  const list = entries('enemies');
+  const [picked, setEnemy] = useState('');
+  const enemyKey = list.some(e => e.id === picked) ? picked : (list.find(e => e.id === 'enemy_1007_slime')?.id || list[0]?.id || '');
   const [count, setCount] = useState(1), [time, setTime] = useState(0), [interval, setInterval] = useState(1), [routeIndex, setRoute] = useState(0);
   return html`<details open><summary>${t('自定义敌人')}</summary><div class="sc-fields">
     <${Search} label=${t('敌人')} records=${entries('enemies')} value=${enemyKey} onChange=${setEnemy} />
@@ -141,18 +169,27 @@ function Enemies({ s, compiled, write }) {
   </div></details>`;
 }
 function Globals({ s, p, side, compiled, player, options, write }) {
+  const band = (data.getRaw('bands') || {})[p.bandId] || null;
+  const skills = Array.isArray(band?.skills) ? band.skills : [];
+  const effects = data.getRaw('effects') || {};
+  const dp = data.getRaw('config')?.dp || {};
   return html`<details><summary>${t('盟约、策略与机变')}</summary><div class="sc-fields">
     <p>${t('盟约按指定阶数与层数生效；不会自动按阵容激活。')}</p>
     ${entries('bonds').map(b => html`<div class="sc-bond" key=${b.id}><${Select} label=${data.localeName(b.name)} value=${p.bonds[b.id]?.tier || 0} options=${[[0, t('未激活')], ...b.thresholds.map((n, i) => [i + 1, `${i + 1} (${n})`])]}
       onChange=${v => player({ bonds: { ...p.bonds, [b.id]: { tier: +v, layers: p.bonds[b.id]?.layers || 0 } } })} />
       <${Numeric} label=${t('层数')} value=${p.bonds[b.id]?.layers || 0} onChange=${layers => player({ bonds: { ...p.bonds, [b.id]: { tier: p.bonds[b.id]?.tier || 0, layers } } })} /></div>`)}
-    <${Select} label=${t('策略')} value=${p.bandId} options=${[['', t('无')], ...entries('bands').map(b => [b.id, labelOf(b)])]} onChange=${id => player({ bandId: id || null })} />
+    <${Select} label=${t('策略')} value=${p.bandId} options=${[['', t('无')], ...entries('bands').map(b => [b.id, labelOf(b)])]} onChange=${id => {
+      const next = (data.getRaw('bands') || {})[id];
+      const first = next?.skills?.[0]?.effectId || null;
+      player({ bandId: id || null, commandEffectId: first });
+    }} />
+    ${skills.length ? html`<${Select} label=${t('指令')} value=${p.commandEffectId || skills[0].effectId} options=${skills.map(sk => [sk.effectId, data.localeName(effects[sk.effectId]?.name || sk.effectId)])} onChange=${commandEffectId => player({ commandEffectId })} />` : null}
     <${Numeric} label=${t('手牌数量（机变条件）')} value=${p.handUnits} max=${15} onChange=${handUnits => player({ handUnits })} />
     <${Select} label=${t('添加战斗机变')} value="" options=${[['', t('无')], ...options.choices.filter(c => c.supported).map(c => [c.effectId, labelOf(c)])]} onChange=${id => { if (id) player({ choices: [...p.choices, id] }); }} />
     ${p.choices.map((id, i) => html`<button type="button" key=${i} onClick=${() => player({ choices: p.choices.filter((_, n) => n !== i) })}>${data.localeName(options.choices.find(c => c.effectId === id)?.name || id)} · ${t('移除')}</button>`)}
     <details><summary>${t('不支持的机变（整备阶段）')}</summary><ul>${options.choices.filter(c => !c.supported).map(c => html`<li key=${c.effectId}>${labelOf(c)}</li>`)}</ul></details>
-    <${Numeric} label=${t('初始部署费用')} value=${s.flags.dpInit ?? 10} max=${99} onChange=${dpInit => write({ flags: { ...s.flags, dpInit } })} />
-    <${Numeric} label=${t('每秒部署费用')} value=${s.flags.dpPerSec ?? 1} max=${99} step=${0.25} onChange=${dpPerSec => write({ flags: { ...s.flags, dpPerSec } })} />
+    <${Numeric} label=${t('初始部署费用')} value=${s.flags.dpInit ?? dp.init ?? 10} max=${99} onChange=${dpInit => write({ flags: { ...s.flags, dpInit } })} />
+    <${Numeric} label=${t('每秒部署费用')} value=${s.flags.dpPerSec ?? dp.perSec ?? 1} max=${99} step=${0.25} onChange=${dpPerSec => write({ flags: { ...s.flags, dpPerSec } })} />
   </div></details>
   <details><summary>${t('场地装置')}</summary><div class="sc-fields">
     <p>${t('装置只能在官方地图预设的位置启用或关闭。')}</p>
