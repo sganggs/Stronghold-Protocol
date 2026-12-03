@@ -45,6 +45,9 @@ export const FLAG_KEYS = Object.freeze([
   // 自缚 (the unit's own immobility: 守墓石像's 转换模式, the 自缚 leaders) beside its `noMove` — 束缚 sets noMove too, and
   // only 自缚 makes a unit "不视为可达目标" for 余 S2's teleport (PRTS 余 S2 备注)
   'selfBound', 'healFree', 'stealthOff',
+  // 放逐 (PRTS 异常效果 ISOLATE, 克莱门莎 S2's cabin): its 无法行动 part — the unit derives `stun` (units.js), the renderer
+  // shows no 晕眩 icon for it (snapshot.js flagsOf; PRTS gives 无法行动 no icon)
+  'exile',
   // 缚地 (status `groundbind`): an enemy air unit counts as a ground unit meanwhile (Unit.isFlying)
   'groundbind',
 ]);

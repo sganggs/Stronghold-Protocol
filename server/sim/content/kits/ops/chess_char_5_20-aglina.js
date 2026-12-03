@@ -32,7 +32,9 @@ export default {
     const weightless = (battle, unit) => {
       const left = Math.max(0.1, num(unit.skill?.timeLeft, 1));
       for (const e of battle.enemies) {
-        if (!e.alive || e.findBuff('aglina:weightless')) continue;
+        // 失重 is one status ("重量下降一个等级"): none while any source's 失重 holds — 予愿安洁莉娜 and op-heyak already wait
+        // for each other and for this one (§37.437; two stacked −1s let a weight-10 leader into 克莱门莎's 8 load)
+        if (!e.alive || e.buffs.some((b) => b.status === 'weightless')) continue;
         // 失重: weight −1 level (engine mod `massFlat`; massLevel never drops below 0)
         battle.addBuff(e, { key: 'aglina:weightless', status: 'weightless', visible: true, duration: left, data: { src: unit }, mods: { massFlat: -WEIGHTLESS_MASS } });
       }

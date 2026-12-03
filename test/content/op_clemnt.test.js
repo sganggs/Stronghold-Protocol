@@ -5,12 +5,17 @@ import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.
 import { KITTED_CHARS } from '../../server/sim/content/kits/index.js';
 import { diyPool } from '../../shared/diy.js';
 import { performAttack, effectiveProfile } from '../../server/sim/ai.js';
+import { canTargetEnemy } from '../../server/sim/targeting.js';
+import { flagsOf } from '../../server/sim/snapshot.js';
+import { UF } from '../../shared/constants.js';
 const C = 'char_4231_clemnt';
 const data = Object.fromEntries(['chess', 'backups'].map((f) => [f, JSON.parse(readFileSync(new URL(`../../data/${f}.json`, import.meta.url)))]));
 const approx = (a, b, label = '') => assert.ok(Math.abs(a - b) < 1e-5 * Math.max(1, Math.abs(b)), `${label}: ${a} != ${b}`);
 const enemy = (key, opts = {}) => enemyRec({ key, hp: 1e8, atk: 0, speed: 0, ...opts });
 const defs = { enemies: { dummy: enemy('dummy'), light: enemy('light', { mass: 3 }), mid: enemy('mid', { mass: 4 }), heavy: enemy('heavy', { mass: 9 }),
+  five: enemy('five', { mass: 5 }), ten: enemy('ten', { mass: 10 }),
   fly: enemy('fly', { motion: 'FLY' }), zero: enemy('zero', { mass: 0 }), armored: enemy('armored', { def: 100 }) } };
+const weightless = (h, e) => h.b.addBuff(e, { key: 'test:weightless', status: 'weightless', mods: { massFlat: -1 } });
 function field({ tier = 6, elite = true, skill = 0, potential = 6, dir = 'RIGHT', row = 10, col = 3, flags = {} } = {}) {
   const h = makeBattle({ seed: 23, autoFinish: false, timeLimit: 180, defs, flags,
     hooks: ['damaged', 'attack', 'elementBurst', 'ammoUsed'], captureNoisy: true,
@@ -108,7 +113,7 @@ test('风暴潮 carries at most eight total weight, excludes flyers/self-bound e
   start(u); assert.ok(u.s.flags.disarm); h.run(0.7);
   assert.equal(u.mem.clemntCabin.passengers.length, 2);
   assert.equal(u.mem.clemntCabin.mass, 2);
-  assert.ok(es[0].s.flags.unblockable && es[0].s.flags.disarm);
+  assert.ok(es[0].s.flags.unblockable && es[0].s.flags.exile && es[0].s.flags.invulnerable && es[0].s.flags.untargetable);
   for (const e of [heavy, fly, bound]) assert.ok(!u.mem.clemntCabin.passengers.includes(e));
   h.run(0.9); assert.ok(u.mem.clemntCabin.stopped); approx(u.mem.clemntCabin.x, 6);
   assert.ok(!u.s.flags.disarm); assert.ok(!es[0].s.flags.unblockable);
@@ -133,7 +138,8 @@ for (const reason of ['death', 'hidden', 'self-bound', 'teleport-immune', 'no-pa
     const c = u.mem.clemntCabin, carry = `clemnt:carry:${u.id}`;
     assert.deepEqual(c.passengers.map((e) => e.id), [victim.id, survivor.id]);
     assert.equal(c.mass, 2);
-    if (reason === 'death') h.b.dealDamage(u, victim, { amount: 1e12, type: 'true' });
+    // 放逐 holds 无敌: no hit kills a rider; a forced kill (an enemy's own 退场 effect …) still can
+    if (reason === 'death') h.b.kill(victim, null);
     if (reason === 'hidden') victim.hidden = true;
     if (reason === 'self-bound') h.b.addBuff(victim, { key: 'test:bound', flags: { selfBound: true } });
     if (reason === 'teleport-immune') victim.def = { ...victim.def, immune: new Set(['teleport']) };
@@ -161,7 +167,7 @@ for (const [kind, count] of [['zero', 15], ['mid', 1]]) {
     start(u); h.run(0.7);
     const c = u.mem.clemntCabin;
     assert.equal(c.passengers.length, count);
-    h.b.dealDamage(u, riders[0], { amount: 1e12, type: 'true' });
+    h.b.kill(riders[0], null);
     const replacement = h.spawn(kind, { pos: [c.y, c.x] });
     h.step();
     assert.equal(c.passengers.length, count);
@@ -172,7 +178,7 @@ for (const [kind, count] of [['zero', 15], ['mid', 1]]) {
   });
 }
 
-test('风暴潮 returns a released passenger’s current weight after a weight modifier', () => {
+test('风暴潮 gives a released rider’s boarding load back, never its current weight', () => {
   const { h, u } = field({ skill: 1 });
   const victim = h.spawn('light', { pos: [10, 4] });
   start(u); h.run(0.7);
@@ -182,7 +188,95 @@ test('风暴潮 returns a released passenger’s current weight after a weight m
   assert.equal(victim.weight, 2);
   h.step();
   assert.equal(c.passengers.length, 0);
-  assert.equal(c.mass, 7, 'return current weight 2, not boarding weight 3');
+  assert.equal(c.mass, 8, 'the 3 it took at boarding, not its current 2');
+  done(h);
+});
+
+test('风暴潮: a 失重 that ends mid-ride never raises the load above eight', () => {
+  const { h, u } = field({ skill: 1 });
+  const rider = h.spawn('light', { pos: [10, 4] }); weightless(h, rider);
+  start(u); h.run(0.7);
+  const c = u.mem.clemntCabin;
+  assert.equal(c.mass, 6, 'boarded at weight 2');
+  h.b.removeBuff(rider, 'test:weightless'); assert.equal(rider.weight, 3);
+  h.b.kill(rider, null); h.step();
+  assert.equal(c.mass, 8, 'gives back the 2 it took');
+  done(h);
+});
+
+test('风暴潮 load per rider and in total (PRTS: current weight ≤ the load left, 8 at launch)', () => {
+  // [weights in spawn order, the indexes expected to ride, the load left]
+  for (const [keys, rides, left] of [
+    [['five', 'mid'], [0], 3],               // 8 − 5 = 3 < 4: the four waits
+    [['mid', 'mid'], [0, 1], 0],             // 4 + 4 = 8
+    [['heavy'], [], 8],                      // 9 > 8
+    [['light', 'zero', 'five'], [0, 1, 2], 0],
+  ]) {
+    const { h, u } = field({ skill: 1 });
+    const es = keys.map((k) => h.spawn(k, { pos: [10, 4] }));
+    start(u); h.run(0.7);
+    const c = u.mem.clemntCabin;
+    assert.deepEqual(c.passengers, rides.map((i) => es[i]), keys.join('+'));
+    assert.equal(c.mass, left, keys.join('+'));
+    es.forEach((e, i) => assert.equal(!!e.findBuff(`clemnt:carry:${u.id}`), rides.includes(i)));
+    done(h);
+  }
+});
+
+test('风暴潮: 失重 counts — a weightless nine fits an empty cabin, a weightless ten never does', () => {
+  for (const [key, rides] of [['heavy', true], ['ten', false]]) {
+    const { h, u } = field({ skill: 1 });
+    const e = h.spawn(key, { pos: [10, 4] }); weightless(h, e);
+    start(u); h.run(0.7);
+    assert.equal(u.mem.clemntCabin.passengers.includes(e), rides, key);
+    assert.equal(u.mem.clemntCabin.mass, rides ? 0 : 8);
+    done(h);
+  }
+});
+
+test('风暴潮 never takes a 巨型单位 (PRTS 非巨型单位), even weight 0 with the whole load free', () => {
+  const { h, u } = field({ skill: 1 });
+  const huge = h.spawn('zero', { pos: [10, 4] }); huge.hitArea = { w: 2.95, h: 2.95, dx: 0, dy: 0 };
+  const small = h.spawn('zero', { pos: [10, 4] });
+  start(u); h.run(0.7);
+  const c = u.mem.clemntCabin;
+  assert.deepEqual(c.passengers, [small]);
+  assert.ok(!huge.findBuff(`clemnt:carry:${u.id}`));
+  approx(huge.x, 4, 'it stays where it stood');
+  done(h);
+});
+
+test('风暴潮: a rider is 放逐 — no walk, attack or skill, 无敌 and unselectable, no 晕眩 icon; all lifted at the stop', () => {
+  const { h, u } = field({ skill: 1 });
+  const rider = h.spawn('light', { pos: [10, 4] });
+  start(u); h.run(0.4);
+  assert.ok(u.mem.clemntCabin.passengers.includes(rider));
+  const f = rider.s.flags;
+  assert.ok(f.exile && f.stun && f.noMove && f.invulnerable && f.untargetable && f.unblockable);
+  assert.equal(rider.canAct, false);
+  assert.equal(canTargetEnemy(u, rider, effectiveProfile(u)), false);
+  const hp = rider.hp;
+  h.b.dealDamage(u, rider, { amount: 1e6, type: 'true' });
+  assert.equal(rider.hp, hp, '无敌: no damage');
+  const bits = flagsOf(rider);
+  assert.equal(bits & UF.STUNNED, 0, 'PRTS 无法行动 has no icon');
+  assert.ok(bits & UF.INVULN);
+  h.run(1.2); assert.ok(u.mem.clemntCabin.stopped);
+  assert.ok(!rider.s.flags.exile && !rider.s.flags.invulnerable && !rider.s.flags.untargetable && rider.canAct);
+  done(h);
+});
+
+test('风暴潮 moves a rider onto the cabin only once it is behind it (PRTS "落后")', () => {
+  const { h, u } = field({ skill: 1 }); // the cabin starts on x = 3 and flies right at 2 tiles/s
+  const rider = h.spawn('light', { pos: [10.4, 4.5] });
+  start(u); h.run(0.6);
+  const c = u.mem.clemntCabin;
+  assert.ok(c.passengers.includes(rider), 'boarded: within the 1.1 square');
+  assert.ok(c.x < 4.5);
+  approx(rider.x, 4.5, 'ahead of the cabin: not moved'); approx(rider.y, 10.4);
+  h.run(0.4);
+  assert.ok(c.x > 4.5);
+  approx(rider.x, c.x, 'behind it now: carried'); approx(rider.y, c.y);
   done(h);
 });
 
