@@ -992,6 +992,12 @@ export function themeDeclarations(pack) {
   }
   if (isObj(pack.banners)) {
     for (const key of WIRED_BANNERS) {
+      // An official pack's 最终攻势 picture is its top bar's leader window (prefab hud_player_info, group_boss: 可露希尔's
+      // boss_window_back_expand, a 332×60 bar sliced only left and right), which the official HUD already draws in the
+      // leader round; the official effect preview's 最终攻势 is that top bar. It is no backdrop for our 最终攻势 plate:
+      // on the plate's full-screen root its two end caps stood as squeezed strips down both screen edges (owner,
+      // 2026-12-03, §37.438). A custom pack's finalAssault picture still paints the plate.
+      if (key === 'finalAssault' && officialThemeById(pack.id)) continue;
       const banner = pack.banners[key];
       const url = cssUrl(typeof banner === 'string' ? banner : banner?.url);
       if (!url) continue;

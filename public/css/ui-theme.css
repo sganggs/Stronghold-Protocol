@@ -389,7 +389,8 @@ html[data-sp-banner~="perfect"]:not([data-sp-slice~="perfect"]) .rdialog[data-ba
     linear-gradient(180deg, rgba(9, 13, 12, .55), rgba(6, 9, 8, .72));
   background-size: cover, auto, auto; background-position: center, 0 0, 0 0; background-repeat: no-repeat;
 }
-html[data-sp-banner~="finalAssault"]:not([data-sp-slice~="finalAssault"]) .bpl--final[data-banner="finalAssault"] {
+/* the 最终攻势 plate's root .bpl is a transparent full-screen layer: its picture goes on the visible panel (§37.438) */
+html[data-sp-banner~="finalAssault"]:not([data-sp-slice~="finalAssault"]) .bpl--final[data-banner="finalAssault"] .bpl__panel {
   background-image: var(--sp-banner-finalAssault);
   background-size: cover; background-position: center; background-repeat: no-repeat;
 }
@@ -404,7 +405,7 @@ html[data-sp-slice~="effectChoose"] .pbanner[data-banner="effectChoose"] .pbanne
 html[data-sp-slice~="coop"] .mpop[data-banner="coop"] .mpop__panel,
 html[data-sp-slice~="battleEnd"] .rdialog[data-banner="battleEnd"] .rdialog__box,
 html[data-sp-slice~="perfect"] .rdialog[data-banner="battleEnd"][data-perfect="1"] .rdialog__box,
-html[data-sp-slice~="finalAssault"] .bpl--final[data-banner="finalAssault"],
+html[data-sp-slice~="finalAssault"] .bpl--final[data-banner="finalAssault"] .bpl__panel::before,
 html[data-sp-slice~="bossDamage"] .capsule--boss[data-banner="bossDamage"] {
   border-style: solid;
   border-image-repeat: stretch;
@@ -440,7 +441,10 @@ html[data-sp-slice~="perfect"] .rdialog[data-banner="battleEnd"][data-perfect="1
   border-image-source: var(--sp-banner-perfect);
   border-image-slice: var(--sp-slice-perfect);
 }
-html[data-sp-slice~="finalAssault"] .bpl--final[data-banner="finalAssault"] {
+/* a sliced 最终攻势 picture frames the visible panel from a pseudo-element: a border on the panel itself would move its
+   absolutely placed rows, lines and node by the border widths (§37.438) */
+html[data-sp-slice~="finalAssault"] .bpl--final[data-banner="finalAssault"] .bpl__panel::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
   border-width: var(--sp-slice-px-finalAssault);
   border-image-source: var(--sp-banner-finalAssault);
   border-image-slice: var(--sp-slice-finalAssault);
