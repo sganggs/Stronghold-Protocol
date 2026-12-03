@@ -75,13 +75,15 @@ export function EffectsList({ effects, command = null }) {
       // One control, on the live command row. Other band rows (a replacement, a retained passive) stay plain icons.
       // A row without `command: false` still takes the control when no effect id is known (older strategy rows).
       const commandControl = e.iconKind === 'band' && e.command !== false && (!commandId || commandId === e.id) ? command : null;
-      return html`<div class="effects__row" key=${key}>${commandControl}<${Tooltip} key=${key} placement="bottom" text=${html`<div class="efftip">
+      const progress = strategyProgressModel(e);
+      return html`<div class="effects__row" key=${key}>${commandControl}
+        ${progress ? html`<span class="effect__progress num">${progress.badge}</span>` : null}
+        <${Tooltip} key=${key} placement="bottom" text=${html`<div class="efftip">
         <b>${tName(e.name) || t('效果')}</b><span class="efftip__kind">${t(KIND[e.iconKind] || '')}${e.counterText ? ` · ${bountyCounterText(e)}` : e.counter != null ? ` · ${e.counter}` : ''}</span>
         <${RichText} as="p" text=${effectDesc(e)} />
         <${StrategyProgress} effect=${e} />
       </div>`}>
       <span class=${`effect effect--${e.iconKind || 'x'}`}>
-        ${strategyProgressModel(e) ? html`<span class="effect__progress num">${strategyProgressModel(e).badge}</span>` : null}
         <${Img} src=${effectIconUrl(m, e)} fallback=${html`<${GIcon} name="bolt" />`} />
         ${e.counter != null && e.counter !== '' ? html`<b class="effect__n num">${e.counter}</b>` : null}
       </span>
