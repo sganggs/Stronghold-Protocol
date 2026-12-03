@@ -1296,7 +1296,7 @@
         "enemy_1389_winbab_2": [1,1,0,2134,5250],
         "enemy_1539_reid": [1,1,0,8773,25875]
       },
-      "hooks": [1,53,2663,296,296,356,356,82,40,41,12,9,0,14214,78,26,38,0,1,41,0,0,0],
+      "hooks": [1,53,2663,296,296,356,356,82,40,41,12,9,0,14214,91,26,38,0,1,41,0,0,0],
       "events": {"atk":357,"bounty":4,"cast":5,"deploy":12,"die":41,"dmg":356,"engage":10,"fx":26,"heal":66,"rate":4,"skill":21,"spawn":53,"status":155},
       "fx": {"buff":1,"charge":2,"crit":17,"dp":2,"explode":1,"phase":1,"revive":1,"telegraph":1},
       "snaps": "062e2964 d82fe11e 678e6793 8cb9dac2 0122377a b795ec5d c35ba8ad 754f50d7 bb92fb4d"
@@ -1405,8 +1405,8 @@
         "enemy_1511_mdrock": [1,0,0,4708,10835],
         "enemy_9006_actoxi": [1,1,0,1801,12000]
       },
-      "hooks": [1,60,3300,412,411,501,504,454,44,44,22,18,0,13151,55,34,37,0,1,44,0,0,0],
-      "events": {"atk":453,"bounty":3,"cast":4,"deploy":20,"die":44,"dmg":486,"engage":10,"fx":17,"heal":45,"rate":263,"skill":40,"spawn":52,"status":100},
+      "hooks": [1,60,3300,412,411,501,504,454,44,44,22,18,0,13151,65,34,37,0,1,44,0,0,0],
+      "events": {"atk":453,"bounty":3,"cast":4,"deploy":20,"die":44,"dmg":486,"engage":10,"fx":17,"heal":45,"rate":263,"skill":40,"spawn":52,"status":120},
       "fx": {"buff":1,"crit":6,"dp":1,"explode":1,"phase":5,"shieldBreak":1,"summon":1,"zone":1},
       "snaps": "2d8935df 7313b290 a249f08c 8b23b101 389679a8 6dda6ba2 7ba1d3d8 3deb6997 501ddb77 1740993a c7be36f0"
     },

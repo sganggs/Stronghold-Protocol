@@ -1948,10 +1948,10 @@
         "enemy_9006_actoxi": [1,0,1,1916,16676],
         "trap_196_cnnon": [1,1,0,3693,60000]
       },
-      "hooks": [1,74,3300,476,476,943,1116,157,51,64,19,18,0,16093,36,33,35,13,1,52,2,3,0],
-      "events": {"atk":605,"bounty":2,"cast":4,"deploy":39,"die":51,"dmg":1108,"engage":30,"fx":33,"heal":101,"layer":2,"leak":13,"rate":12,"skill":37,"spawn":69,"status":145},
+      "hooks": [1,74,3300,476,476,943,1116,157,51,64,19,18,0,16093,39,31,35,13,1,52,2,3,0],
+      "events": {"atk":605,"bounty":2,"cast":4,"deploy":39,"die":51,"dmg":1108,"engage":30,"fx":33,"heal":101,"layer":2,"leak":13,"rate":12,"skill":37,"spawn":69,"status":149},
       "fx": {"appear":4,"buff":1,"burst":3,"disappear":4,"palsy":3,"saltCannonHit":5,"saltCannonShot":5,"shield":3,"strike":2,"zone":3},
-      "snaps": "a3168e59 d91cf591 11d8b518 4cddd6ab 38a9c0f7 29b8a4fe 51a7010d 9246368a a37d002c a0901152 4630985a"
+      "snaps": "a3168e59 d91cf591 11d8b518 4cddd6ab 6a389122 d04094d5 977f4796 f784d115 05dab77f cb007175 15a0e431"
     },
     "roster-029": {
       "about": "pass 1 band 2: chess_char_2_12_a chess_char_2_11_a chess_char_2_16_a chess_char_2_18_a chess_char_2_09_a chess_char_2_10_a chess_char_2_13_a chess_char_2_14_a chess_char_2_15_a chess_char_2_17_a chess_char_2_19_a chess_char_2_20_a token_10037_mitm_trshrb",
