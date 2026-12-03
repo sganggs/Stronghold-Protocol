@@ -59,8 +59,9 @@ const OPS = [
   ['chess_char_6_18_a', 'char_4193_lemuen'], ['chess_char_6_19_a', 'char_249_mlyss'],
 ];
 
-// Authored on neither season. The kits never grew a spec for them.
-const GENERIC_OK = new Set(['char_183_skgoat|skchr_skgoat_2', 'char_4163_rosesa|skchr_rosesa_1']);
+// Skills allowed to run on the generic spec (authored on neither season): none since PR #1046 (地灵 S2) and PR #1047
+// (瑰盐 S1) wrote the last two.
+const GENERIC_OK = new Set();
 
 const ds = new DataSource(DATA);
 

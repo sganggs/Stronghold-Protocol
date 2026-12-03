@@ -96,7 +96,7 @@ for (const skill of [0, 1]) {
       const hits = h.hooksOf('damaged').filter(hit => hit.target === target && hit.dmg.tags.includes('alchemy'));
       assert.equal(hits.length, 1);
       near(hits[0].amount, atk * 1.15 * bb.atk_scale);
-      assert.equal(hits[0].source, null);
+      assert.equal(hits[0].source, u, 'her damage (§37.449: a source-less pulse lost her damage-dealt multipliers)');
       assert.equal(hits[0].credit, u);
     }
     assert.equal(u.findBuff('thorn2:module'), null);
@@ -128,7 +128,7 @@ test('ALC-Y S3 uses its deployment unit as a vertex until the cast expires, incl
   const hits = () => h.hooksOf('damaged').filter(hit => hit.target === inside && hit.dmg.tags.includes('mySea'));
   assert.equal(hits().length, 1);
   near(hits()[0].amount, atk * 1.15 * bb.atk_scale);
-  assert.equal(hits()[0].source, null);
+  assert.equal(hits()[0].source, u);
   assert.equal(hits()[0].credit, u);
   assert.ok(inside.findBuff('thorn2:sea'));
   assert.equal(outside.findBuff('thorn2:sea'), null);
@@ -164,4 +164,31 @@ test('ALC-Y S3 with only the caster connects the deployment unit with a strip 0.
   h.run(1);
   assert.ok(inside.hp < hp, 'an attached special unit persists through permanent retreat');
   assert.equal(vision(inside), 0);
+});
+
+test('ALC-Y pulses keep her damage-dealt multipliers and RES ignore; only the ATK of the throw is fixed (PR #1041 review, §37.449)', () => {
+  const h = field(1, { allies: [[10, 5]] });
+  const u = h.unit(1), bb = u.skill.bb;
+  const target = h.spawn('test_foe', { pos: [10, 5], def: enemyRec({ hp: 1e7, atk: 0, def: 0, res: 20, speed: 0, motion: 'WALK' }) });
+  const atk = u.s.atk;
+  cast(u);
+  h.b.addBuff(u, { key: 'test:laterAtk', mods: { atkFlat: 500, artsDealtMul: 1.5, resIgnoreFlat: 20 } });
+  h.run(1.1);
+  const hits = h.hooksOf('damaged').filter(hit => hit.target === target && hit.dmg.tags.includes('alchemy'));
+  assert.equal(hits.length, 1);
+  // RES 20 ignored in full, ×1.5 arts dealt; the +500 ATK after the throw never counts
+  near(hits[0].amount, atk * 1.15 * bb.atk_scale * 1.5);
+  h.invariants();
+});
+
+test('ALC-Y S3 on a single landing point (the caster alone, facing off the field: the unit lands on her tile) covers the usual disc', () => {
+  const h = field(2, { col: 0, dir: 'LEFT' });
+  const u = h.unit(1);
+  assert.deepEqual(u.mem.visionAnchor, { x: 0, y: 10 }, 'the 视界 unit on her own tile');
+  const near1 = foe(h, [10, 1], 'FLY'), far = foe(h, [10, 2], 'FLY');
+  cast(u);
+  h.run(0.3);
+  assert.ok(near1.findBuff('thorn2:sea'), 'one tile away: inside the RING1 disc');
+  assert.equal(far.findBuff('thorn2:sea'), null, 'two tiles away: outside');
+  h.invariants();
 });

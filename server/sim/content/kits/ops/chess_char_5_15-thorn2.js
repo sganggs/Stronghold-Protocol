@@ -44,7 +44,9 @@ function seaBoundary(points) {
 
 function insideSea(boundary, p) {
   const [a, b] = boundary;
-  if (!b) return p.x === a.x && p.y === a.y;
+  // one landing point (a single operator, the 视界 unit on it or none): the disc every sea draws (RING1) [ASSUMED] — an
+  // exact point hit only an enemy standing on that very spot
+  if (!b) return hypot(p.x - a.x, p.y - a.y) <= RING1;
   // PRTS: a line is 0.65 tiles wide; each edge of a polygon shifts outwards by 0.325.
   const margin = 0.325;
   if (boundary.length === 2) {
@@ -110,7 +112,10 @@ export default {
       const amount = (z.atk ?? unit.s.atk) * scale;
       const hit = { amount, type: 'arts', isSkill: true, tags: ['skill', tag] };
       if (throwScale > 0) {
-        battle.dealDamage({ ...hit, source: null, credit: unit, target, attackType: 'BUFF', calculation: 'precomputed' });
+        // the ATK of the throw (「不受投出后攻击力变动影响」): precomputed, so no calculation event re-derives it from her live
+        // ATK; still her damage — her damage-dealt multipliers, RES ignore and "damage dealt by" hooks apply, as on the
+        // other modules' pulses (a source-less hit dropped them; PR #1041 review, §37.449)
+        battle.dealDamage({ ...hit, source: unit, credit: unit, target, calculation: 'precomputed' });
       } else {
         battle.dealDamage(unit, target, hit);
       }
