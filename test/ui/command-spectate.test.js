@@ -95,3 +95,18 @@ test('the command control hangs only on the live command row inside the ten-row 
   assert.equal(legacyRows.length, 1);
   assert.equal(hasControl(legacyRows[0], marker), true);
 });
+
+test('a swapped strategy receives the watched player’s captured progress, including zero and older inputs', () => {
+  const { bands } = values;
+  const selected = bands.band_victoria.effectId;
+  const player = { playerId: 'p1', bandId: 'band_random', commandEffectId: selected, playerEffects: [] };
+  const watched = () => spectateEffects({ players: [player] }, ['p1']);
+  assert.equal(watched()[0].progress, undefined);
+  player.bandProgress = { progressType: 'purchase', progress: { current: 0, total: 3 } };
+  const [current, retained] = watched();
+  assert.equal(current.id, selected);
+  assert.equal(current.progressType, 'purchase');
+  assert.deepEqual(current.progress, { current: 0, total: 3 });
+  assert.equal(retained.id, bands.band_random.effectId);
+  assert.equal(retained.progress, undefined);
+});

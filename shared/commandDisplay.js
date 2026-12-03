@@ -2,7 +2,6 @@
 // Rules stay in the match/sim code; this helper only points each row at the record that owns its text.
 
 const RETAINED_BUFFS = new Set(['gain_band_skill_from_pool_in_prep']);
-const PROGRESS_BUFFS = new Set(['refresh_shop_count_gain_coin_bond_char_chess']);
 
 const rowsOf = (bands) => Array.isArray(bands) ? bands : Object.values(bands || {});
 const record = (v) => (v && typeof v === 'object' ? v : null);
@@ -12,8 +11,7 @@ const record = (v) => (v && typeof v === 'object' ? v : null);
  * The selected command can come from any strategy, while the original band is kept so a buff whose
  * runtime is still tied to that band can add a second row. `effectOverrides` is commandBondOverrides
  * (opening table, then the live skill); this module does not read skill buffs itself.
- * [ASSUMED] The preparation counter is shown only while the selected skill contains its writer buff,
- * even though the server still counts from the opening band.
+ * The server already resolves preparation progress for the current skill.
  * @param {{ bands?: object|object[], originalBandId?: string, commandEffectId?: string, effectOf?: (id: string) => any,
  *   progress?: object|null, commandType?: string, bonds?: object, bondStates?: object, effectOverrides?: Record<string, string> }} [opts]
  * @returns {any[]|null} null when this is not a command-chain view; an empty list is never returned.
@@ -31,7 +29,6 @@ export function commandDisplayEffects({ bands, originalBandId, commandEffectId, 
   const getEffect = typeof effectOf === 'function' ? effectOf : () => null;
   const commandEffect = record(getEffect(commandEffectId));
   const bandId = commandBand.bandId || commandEffectId;
-  const skillUsesProgress = Array.isArray(skill.buffs) && skill.buffs.some((b) => PROGRESS_BUFFS.has(b?.key));
   const current = {
     viewKey: `command:${commandEffectId}`,
     id: commandEffectId,
@@ -43,8 +40,7 @@ export function commandDisplayEffects({ bands, originalBandId, commandEffectId, 
     command: true,
     commandType: commandType || skill.type || null,
   };
-  // This counter belongs to a row only while that selected skill contains its writer buff.
-  if (skillUsesProgress && progress && typeof progress === 'object') Object.assign(current, progress);
+  if (progress && typeof progress === 'object') Object.assign(current, progress);
   /** @type {any[]} */
   const out = [current];
 
