@@ -1264,6 +1264,13 @@ and unhandled version-only keys must be empty. The earlier M0 inventory below is
 
 ### 7.2 Kits
 
+引星棘刺 with ALC-Y reads the resolved trait's `atk_up` when creating each alchemical unit. S1/S2 use that
+ATK for `hpRegen`. S2/S3 settle the unit's pulses as precomputed, source-less Arts damage credited to the
+operator. Each ALC-Y S3 cast retains its own landing points, including the 视界 deployment unit. A polygon
+extends 0.325 tiles beyond each edge, collinear points form a strip 0.65 tiles wide, and coincident points
+form a point. [ASSUMED] The strip ends at its two outer landing points. The aura and the cast have separate
+lifetimes. [Deployment and aura rules](design/engine.md#regulation-引星棘刺-alc-y)
+
 ```js
 // server/sim/content/kits/ops/<chessId>-<codename>.js — one kit per file, listed in kits/index.js (kits/README.md)
 export default {

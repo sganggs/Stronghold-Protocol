@@ -2,13 +2,62 @@
 // Conventions of the tier-5 kits: ../shared/tier5.js; kit contract and rules: ../README.md.
 
 import { COLS } from '../../../constants.js';
+import { bodyTileReach } from '../../../body.js';
 import { sortEnemyTargets } from '../../../targeting.js';
 import { toLocal } from '../../../dir.js';
 import {
-  AURA_IV, AURA_DUR, RING1, num, on, talent, skillGrid, maxCharges, mods, dist, isOp, selectedId, lazySkills,
+  AURA_IV, AURA_DUR, RING1, num, on, talent, talentRec, traitBb, skillGrid, maxCharges, mods, dist, isOp, selectedId, lazySkills,
   instantKind, whileOn, permBuff,
 } from '../shared/tier5.js';
 import { hypot } from '../../../detmath.js';
+
+function farthestAhead(battle, unit) {
+  let best = null, farthest = 0;
+  for (const k of unit.rangeKeys || []) {
+    const y = Math.floor(k / COLS), x = k % COLS;
+    const [lat, d] = toLocal(y - unit.tileR, x - unit.tileC, unit.dir);
+    if (lat === 0 && d > farthest && battle.grid.inRect(y, x)) {
+      best = { x, y };
+      farthest = d;
+    }
+  }
+  return best;
+}
+
+// PRTS S3 notes: the outermost landing points enclose one area per cast. Ignore interior and collinear points.
+const cross = (a, b, p) => (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
+function seaBoundary(points) {
+  const sorted = points.sort((a, b) => a.x - b.x || a.y - b.y)
+    .filter((p, i, all) => !i || p.x !== all[i - 1].x || p.y !== all[i - 1].y);
+  if (sorted.length <= 2) return sorted;
+  function half(vertices) {
+    const hull = [];
+    for (const p of vertices) {
+      while (hull.length >= 2 && cross(hull.at(-2), hull.at(-1), p) <= 0) hull.pop();
+      hull.push(p);
+    }
+    hull.pop(); // the other half starts with this endpoint
+    return hull;
+  }
+  return half(sorted).concat(half(sorted.reverse()));
+}
+
+function insideSea(boundary, p) {
+  const [a, b] = boundary;
+  if (!b) return p.x === a.x && p.y === a.y;
+  // PRTS: a line is 0.65 tiles wide; each edge of a polygon shifts outwards by 0.325.
+  const margin = 0.325;
+  if (boundary.length === 2) {
+    // [ASSUMED] The strip ends flush with the two landing points.
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const along = (p.x - a.x) * dx + (p.y - a.y) * dy;
+    return along >= 0 && along <= dx * dx + dy * dy && Math.abs(cross(a, b, p)) <= margin * hypot(dx, dy);
+  }
+  return boundary.every((v, i) => {
+    const next = boundary[(i + 1) % boundary.length];
+    return cross(v, next, p) >= -margin * hypot(next.x - v.x, next.y - v.y);
+  });
+}
 
 /** Straight-road length through each tile (max of the horizontal and vertical runs of ground-passable tiles). */
 const ROAD_CACHE = new WeakMap();
@@ -39,7 +88,8 @@ export default {
   // 引星棘刺 — S2 解构涌潮 (instant / 2 charges elite): throws an alchemy unit at the target: for 12/15 s ground enemies
   // around it get healing ×0.5, take 120/140 % ATK arts per second, allies recover 12/15 % ATK per second; the unit drifts
   // along the throw direction and its radius grows. T1 心相: ATK +10 %, +3 s when another op is in range.
-  // T2 视界: allies ASPD +5, enemies −5 (doubled on straight roads ≥ 6 tiles). Module (elite): +0.1 SP/s with a unit out.
+  // T2 视界: double ASPD on long roads. ALC-X grants SP while a skill unit is out. ALC-Y also doubles 视界 near
+  // its deployment unit, which can become a vertex of S3, and boosts the cached ATK of its throws.
   // S1 度算浪波 (instant): an alchemy unit thrown at the ally in her range with the lowest HP ratio: for
   // projectile_delay_time s (+3 s 心相) allies on the landing tile and the 8 around it get DEF +def and recover
   // hp_recovery_per_sec_ratio × ATK per second. The recovery of S1 / S2 ("每秒回复/恢复相当于攻击力…的生命") is 生命回复速度,
@@ -52,6 +102,19 @@ export default {
   // atk_scale × ATK arts per second, everything ramping +per_interval each `interval` s up to max_stack_cnt steps.
   chess_char_5_15_a: (bb, chess, def) => {
     const t0 = talent(chess, 0), t1 = talent(chess, 1), tm = talent(chess, -1);
+    const throwScale = num(traitBb(chess).atk_up);
+    const upgradedVision = talentRec(chess, 1)?.fromModule;
+    // ALC-Y boosts cached ATK only. Other loadouts keep their existing live-ATK settlement.
+    const throwAtk = (unit) => throwScale > 0 ? unit.s.atk * throwScale : undefined;
+    function pulseDamage(battle, unit, target, z, scale, tag) {
+      const amount = (z.atk ?? unit.s.atk) * scale;
+      const hit = { amount, type: 'arts', isSkill: true, tags: ['skill', tag] };
+      if (throwScale > 0) {
+        battle.dealDamage({ ...hit, source: null, credit: unit, target, attackType: 'BUFF', calculation: 'precomputed' });
+      } else {
+        battle.dealDamage(unit, target, hit);
+      }
+    }
     const sid = selectedId(chess, def);
     const baseDur = num(bb.projectile_delay_time, num(bb.remaining_time, 12));
     const r0 = num(bb.projectile_range, 1.1), grow = num(bb.value), speed = num(bb.projectile_move_speed);
@@ -73,7 +136,7 @@ export default {
         for (const a of allies) battle.addBuff(a, { key: z.defKey, duration: AURA_DUR, mods: mods({ defFlat: num(bb.def) }) });
         if (z.acc >= 1 - 1e-9) {
           z.acc -= 1;
-          const regen = unit.s.atk * num(bb.hp_recovery_per_sec_ratio);   // 生命回复速度 (see the header)
+          const regen = (z.atk ?? unit.s.atk) * num(bb.hp_recovery_per_sec_ratio);   // 生命回复速度 (see the header)
           if (regen > 0) for (const a of allies) battle.addBuff(a, { key: z.key, duration: 1 + 2 * battle.dt, source: unit, mods: { hpRegen: regen } });
         }
         return;
@@ -83,7 +146,10 @@ export default {
       if (z.anchor && z.anchor.alive && z.anchor.deployed) { z.x = z.anchor.x; z.y = z.anchor.y; }
       const iv = Math.max(0.1, num(bb.interval, 1));
       const steps = Math.min(Math.max(0, num(bb.max_stack_cnt, 15)), Math.floor((z.t - AURA_IV + 1e-9) / iv));
-      const foes = battle.foesInRadius(z.x, z.y, RING1);
+      const foes = z.boundary
+        ? battle.foesInRadius(z.x, z.y, Infinity).filter(e => insideSea(z.boundary, e)
+          || (e.blockedBy && e.blockedBy.kind !== 'device' && insideSea(z.boundary, e.blockedBy)))
+        : battle.foesInRadius(z.x, z.y, RING1);
       for (const e of foes) seaHits.set(e, Math.max(seaHits.get(e) ?? -1, steps));
       if (z.acc >= iv - 1e-9) {
         z.acc -= iv;
@@ -105,7 +171,7 @@ export default {
             const t = battle.alliesInGrid(unit).filter((a) => a.hp > 0).sort((a, b) => a.hpRatio - b.hpRatio || b.deploySeq - a.deploySeq || a.id - b.id)[0];
             if (!t) return;
             const key = `thorn2:guard:${unit.id}:${unit.mem.zoneSeq = (unit.mem.zoneSeq ?? 0) + 1}`;   // its regen buff ("效果均可叠加")
-            const z = { type: 'guard', r: t.tileR, c: t.tileC, x: t.x, y: t.y, t: 0, acc: 0, dur: num(bb.projectile_delay_time, 6) + extend(battle, unit), key };
+            const z = { type: 'guard', atk: throwAtk(unit), r: t.tileR, c: t.tileC, x: t.x, y: t.y, t: 0, acc: 0, dur: num(bb.projectile_delay_time, 6) + extend(battle, unit), key };
             (unit.mem.zones ??= []).push(z);
             battle.fx('zone', { x: z.x, y: z.y, id: unit.id, r: RING1, duration: z.dur });
           },
@@ -114,11 +180,23 @@ export default {
           kind: instantKind(chess, def),
           onStart({ battle, unit }) {
             const ops = battle.allies(unit.ownerId).filter((a) => isOp(a) && a.hp > 0)
-              .sort((a, b) => a.s.blockCnt - b.s.blockCnt || dist(a, unit) - dist(b, unit) || a.id - b.id)
+              .sort((a, b) => a.s.blockCnt - b.s.blockCnt
+                || (upgradedVision ? b.deploySeq - a.deploySeq : dist(a, unit) - dist(b, unit)) || a.id - b.id)
               .slice(0, Math.max(1, num(bb.max_target_token, 3)));
             const dur = num(bb.projectile_delay_time, 19) + extend(battle, unit);
+            const acc = Math.max(0.1, num(bb.interval, 1)) - AURA_IV;
+            if (upgradedVision && ops.length) {
+              const points = ops.map(a => ({ x: a.x, y: a.y }));
+              const visionAnchor = unit.mem.visionAnchor;
+              if (visionAnchor) points.push(visionAnchor);
+              // Each cast retains its own landing points until it expires, including a special unit left behind.
+              const boundary = seaBoundary(points);
+              (unit.mem.zones ??= []).push({ type: 'sea', boundary, visionAnchor, atk: throwAtk(unit), x: unit.x, y: unit.y, t: 0, acc, dur });
+              for (const p of points) battle.fx('zone', { x: p.x, y: p.y, id: unit.id, r: RING1, duration: dur });
+              return;
+            }
             for (const a of ops) {
-              (unit.mem.zones ??= []).push({ type: 'sea', anchor: a, x: a.x, y: a.y, t: 0, acc: Math.max(0.1, num(bb.interval, 1)) - AURA_IV, dur });
+              (unit.mem.zones ??= []).push({ type: 'sea', anchor: a, atk: throwAtk(unit), x: a.x, y: a.y, t: 0, acc, dur });
               battle.fx('zone', { x: a.x, y: a.y, id: unit.id, r: RING1, duration: dur });
             }
           },
@@ -132,27 +210,15 @@ export default {
         onStart({ battle, unit }) {
           const list = battle.enemiesInKeys(unit.rangeKeys, unit, unit.profile);
           sortEnemyTargets(battle, unit, list, null);
-          let t = list.find((e) => !e.isFlying) ?? list[0] ?? battle.allyTargetsInKeys(unit.rangeKeys, unit)[0];
-          if (!t) {
-            // PRTS 备注: no enemy in range → thrown at the farthest tile straight ahead inside her range
-            let best = null;
-            for (const k of unit.rangeKeys || []) {
-              const r = Math.floor(k / COLS), c = k % COLS;
-              if (!battle.grid.inRect(r, c)) continue;
-              const [lat, d] = toLocal(r - unit.tileR, c - unit.tileC, unit.dir);
-              if (lat !== 0) continue;
-              if (d > 0 && (!best || d > best.d)) best = { d, x: c, y: r };
-            }
-            if (!best) return;
-            t = best;
-          }
+          const t = list.find((e) => !e.isFlying) ?? list[0] ?? battle.allyTargetsInKeys(unit.rangeKeys, unit)[0] ?? farthestAhead(battle, unit);
+          if (!t) return;
           const extra = battle.alliesInGrid(unit).some((a) => a !== unit && isOp(a)) ? Math.min(num(t0.projectile_extend), num(t0.projectile_extend_max, Infinity)) : 0;
           // it drifts away from her deployment tile ("移动方向始终为远离棘刺部署位置中心的方向")
           const dx = t.x - unit.x, dy = t.y - unit.y, len = hypot(dx, dy) || 1;
           // `key`: the fx re-sent every second as the unit drifts and grows is this one zone — the client updates it in
           // place instead of stacking a new layer each second (render/fx/zones.js; community report of 2026-10-06)
           const key = `thorn2:${unit.id}:${unit.mem.zoneSeq = (unit.mem.zoneSeq ?? 0) + 1}`;
-          const z = { x: t.x, y: t.y, vx: (dx / len) * speed, vy: (dy / len) * speed, t: 0, acc: 0, dur: baseDur + extra, key };
+          const z = { atk: throwAtk(unit), x: t.x, y: t.y, vx: (dx / len) * speed, vy: (dy / len) * speed, t: 0, acc: 0, dur: baseDur + extra, key };
           (unit.mem.zones ??= []).push(z);
           battle.fx('zone', { x: z.x, y: z.y, id: unit.id, r: r0, duration: z.dur, key });
         },
@@ -162,15 +228,36 @@ export default {
         { install(battle, unit) { // 视界
           const cnt = num(t1.cnt, 6);
           const ally = num(t1.attack_speed_ally), allyX = num(t1.attack_speed_ally_extra), foe = num(t1.attack_speed_enemy), foeX = num(t1.attack_speed_enemy_extra);
+          if (upgradedVision) {
+            battle.on('deploy', ({ unit: deployed }) => {
+              if (deployed !== unit) return;
+              // Tested in-game: with no forward tile inside the field, the special unit lands on the caster's tile.
+              unit.mem.visionAnchor = farthestAhead(battle, unit) ?? { x: unit.tileC, y: unit.tileR };
+            }, { owner: unit });
+            battle.on('death', ({ unit: departed }) => {
+              if (departed !== unit) return;
+              unit.mem.visionAnchor = null; // an active S3 keeps its own copy
+              for (const u of [...battle.allyUnits, ...battle.enemies]) {
+                const buff = u.findBuff('thorn2:vision');
+                if (buff?.source === unit) battle.removeBuff(u, buff);
+              }
+            }, { owner: unit });
+          }
+          function applyVision(target, r, c, base, extra) {
+            const nearAnchor = p => p && bodyTileReach(target, p.y, p.x) <= 1;
+            // [ASSUMED] On an early redeploy, a special unit retained by a previous S3 still counts for 视界.
+            const doubled = straightRun(battle, r, c) >= cnt || (upgradedVision && (nearAnchor(unit.mem.visionAnchor)
+              || unit.mem.zones?.some(z => z.visionAnchor !== unit.mem.visionAnchor && nearAnchor(z.visionAnchor))));
+            const v = base + (doubled ? extra : 0);
+            const old = target.findBuff('thorn2:vision');
+            if (old?.source && old.source !== unit && Math.abs(old.mods.aspd) > Math.abs(v)) return;
+            if (v) battle.addBuff(target, { key: 'thorn2:vision', source: upgradedVision ? unit : null, duration: AURA_DUR, mods: { aspd: v } });
+          }
           whileOn(battle, unit, AURA_IV, () => {
-            for (const a of battle.alliesFor(unit)) {
-              const v = ally + (straightRun(battle, a.tileR, a.tileC) >= cnt ? allyX : 0);
-              if (v) battle.addBuff(a, { key: 'thorn2:vision', duration: AURA_DUR, mods: { aspd: v } });
-            }
+            for (const a of battle.alliesFor(unit)) applyVision(a, a.tileR, a.tileC, ally, allyX);
             for (const e of battle.enemies) {
               if (!e.alive || e.hidden) continue;
-              const v = foe + (straightRun(battle, Math.round(e.y), Math.round(e.x)) >= cnt ? foeX : 0);
-              if (v) battle.addBuff(e, { key: 'thorn2:vision', duration: AURA_DUR, mods: { aspd: v } });
+              applyVision(e, Math.round(e.y), Math.round(e.x), foe, foeX);
             }
           });
         } },
@@ -181,10 +268,13 @@ export default {
           const g = skillGrid(chess, def);
           if (g) { unit.rangeGrid = g; battle.refreshRange(unit); }
         }
-        // alchemy units keep working after she falls (they are already thrown)
-        battle.every(AURA_IV, () => {
+        // An ALC-Y throw keeps pulsing even if the caster permanently leaves the field.
+        battle.every(AURA_IV, (_battle, timer) => {
           const zones = unit.mem.zones;
-          if (!zones || !zones.length) return;
+          if (!zones?.length) {
+            if (unit.removed) timer.cancel();
+            return;
+          }
           const R = battle.rect;
           const seaHits = new Map();
           for (const z of zones) {
@@ -198,10 +288,10 @@ export default {
             for (const e of foes) battle.addBuff(e, { key: 'thorn2:rot', duration: AURA_DUR, mods: { healingTakenMul: healMul } });
             if (z.acc >= 1 - 1e-9) {
               z.acc -= 1;
-              for (const e of foes) battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale), type: 'arts', isSkill: true, tags: ['skill', 'alchemy'] });
+              for (const e of foes) pulseDamage(battle, unit, e, z, num(bb.atk_scale), 'alchemy');
               // (白铁's 铁钳号 too, like a ground enemy — its kit cancels the hit)
-              for (const a of battle.allyTargetsInRadius(z.x, z.y, r, unit)) battle.dealDamage(unit, a, { amount: unit.s.atk * num(bb.atk_scale), type: 'arts', isSkill: true, tags: ['skill', 'alchemy'] });
-              const regen = unit.s.atk * num(bb.hp_recovery_per_sec_ratio_chr);   // 生命回复速度 (see the header)
+              for (const a of battle.allyTargetsInRadius(z.x, z.y, r, unit)) pulseDamage(battle, unit, a, z, num(bb.atk_scale), 'alchemy');
+              const regen = (z.atk ?? unit.s.atk) * num(bb.hp_recovery_per_sec_ratio_chr);   // 生命回复速度 (see the header)
               if (regen > 0) {
                 for (const a of battle.alliesInRadius(z.x, z.y, r, null)) {
                   if (battle.allySelectable(a, unit)) battle.addBuff(a, { key: `${z.key}:regen`, duration: 1 + 2 * battle.dt, source: unit, mods: { hpRegen: regen } });
@@ -220,12 +310,12 @@ export default {
           }
           for (const z of zones) {
             if (!z.burn) continue;
-            for (const e of z.burn.foes) if (e.alive) battle.dealDamage(unit, e, { amount: unit.s.atk * z.burn.scale, type: 'arts', isSkill: true, tags: ['skill', 'mySea'] });
+            for (const e of z.burn.foes) if (e.alive) pulseDamage(battle, unit, e, z, z.burn.scale, 'mySea');
             z.burn = null;
           }
           unit.mem.zones = zones.filter((z) => z.t < z.dur - 1e-9);
           if (chess?.isGolden && sp > 0 && on(unit) && unit.mem.zones.length) battle.addBuff(unit, { key: 'thorn2:module', duration: AURA_DUR, mods: { spRecoveryFlat: sp } });
-        }, { owner: unit });
+        }, { owner: throwScale > 0 ? null : unit });
       },
     };
   },

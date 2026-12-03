@@ -485,6 +485,17 @@ names 乌萨斯平民 and 斗士塔露拉 has no such unit in this mode), 神勇
 branch needs a field state 规程 has not) and 诡核 / 异光体集养者 (one split below half HP). The kits mark their
 assumptions.
 
+### Regulation 引星棘刺 ALC-Y
+
+In 第三期下半, 引星棘刺's “边界感” module scales the ATK cached by each alchemical throw to 115%.
+On deployment, 视界 places a special unit on the farthest tile straight ahead in his current attack range.
+While he is on the field, 视界 grants allies +10 ASPD and enemies −10. The effect doubles once on the
+landing tile and its eight neighbours or on a straight road of at least five tiles. An active S3 includes
+the special unit in its boundary until that cast expires, even if 引星棘刺 leaves.
+A caster facing out of the field lands the unit on his own tile (tested in-game). [ASSUMED] After an early
+redeployment, a special unit retained by the previous cast counts for 视界 until that cast expires.
+[PRTS skill and module notes](https://m.prts.wiki/w/引星棘刺)
+
 ### Regulation Nymph fear garrison
 
 The enemy-status garrison event reads `check_ab_flag`: 16 means freeze, 33 means fear. Regulation Nymph's
