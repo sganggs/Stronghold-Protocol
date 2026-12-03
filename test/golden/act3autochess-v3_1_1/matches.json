@@ -58,7 +58,7 @@
       "boost": null,
       "setup": {"stageId":"act3autochess_m01","bossId":"boss_12","hiddenBossId":null,"factions":["DOT","CRITIC"]},
       "end": {"victory":true,"roundsPassed":9,"hiddenReached":false,"hiddenCleared":false,"reason":"victory","teamLp":28,"bossPoolLeft":0,"virtualMs":70100},
-      "rng": {"setup":23,"shop":235,"waves":0,"draft":0,"bots":6506,"meta":0},
+      "rng": {"setup":23,"shop":235,"waves":0,"draft":0,"bots":6630,"meta":0},
       "errors": {"engine":0,"logged":0,"sim":0,"dispatcher":0},
       "rounds": [
         {"round":1,"ai_0":[1,28,6,0,0,1,3,"54bb5a5e",0,"preciShip 0/2",4,4,0,6]},

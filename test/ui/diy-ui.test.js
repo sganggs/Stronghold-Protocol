@@ -596,6 +596,52 @@ describe('自选编队 the official way (screens/diyDeck.js, §37.405)', () => {
     assert.deepEqual(draft, { [R6(1)]: KALTS_PICK });
   }));
 
+  test('the picker: a tap anywhere on a card ticks it and taps again untick it, as the box does; a card another tier holds only shows its details (§37.440)', () => withRegulation(() => {
+    const saved = { [R6(1)]: KALTS_PICK };
+    let draft = { ...saved };
+    let touched = null;
+    const kept = new Map();
+    const view = () => expand(DiyDeckPickerView({ m: null, tier: 5, picks: saved, kitted: KIT, draft, touched, kept,
+      onSet() {}, onClose() {}, onDraft: (d) => { draft = d; }, onTouch: (id) => { touched = id; }, notify() {} }));
+    const card = (id) => [...walk(view())].find((v) => hasClass(v, 'diy-dc') && v.props['data-char'] === id);
+    const pick = (id) => [...walk(card(id))].find((v) => v.props?.['data-testid'] === 'diy-deck-card');
+    const face = (id) => [...walk(card(id))].find((v) => hasClass(v, 'diy-dc__card'));
+    const box = (id) => [...walk(card(id))].find((v) => v.props?.['data-testid'] === 'diy-deck-box');
+    // the portrait (the card's big button)
+    pick(SHARP).props.onClick();
+    assert.deepEqual(draft[R5(1)], { charId: SHARP }, 'the portrait ticks it into the first free slot');
+    assert.equal(touched, SHARP, 'and the panel shows it');
+    assert.equal(box(SHARP).props['aria-pressed'], 'true');
+    // the rest of the card (its name, stars, bonds: the face outside its buttons)
+    face(SIEGE).props.onClick({ target: { closest: () => null } });
+    assert.equal(draft[R5(2)]?.charId, SIEGE, 'a tap on the name ticks too');
+    assert.equal(touched, SIEGE);
+    // a tap on the box is not counted twice: the box stops the click (the tap re-renders the card, so the face would see a
+    // detached target), and the face skips what lands in a button
+    let stopped = 0;
+    box(SIEGE).props.onClick({ stopPropagation: () => { stopped++; } });
+    assert.equal(stopped, 1, 'the box stops its click');
+    assert.equal(draft[R5(2)], undefined, 'the box unticked it');
+    box(SIEGE).props.onClick({ stopPropagation: () => { stopped++; } });
+    pick(SIEGE).props.onClick({ stopPropagation: () => { stopped++; } });
+    assert.equal(stopped, 3, 'so does the portrait');
+    assert.equal(draft[R5(2)], undefined, 'ticked by the box, unticked by the portrait');
+    box(SIEGE).props.onClick();
+    face(SIEGE).props.onClick({ target: { closest: (sel) => (sel === 'button' ? {} : null) } });
+    assert.equal(draft[R5(2)]?.charId, SIEGE, 'the face ignores a tap inside a button');
+    // a chosen card unticks on a tap; its pick is kept for a tick again
+    pick(SHARP).props.onClick();
+    assert.equal(draft[R5(1)], undefined, 'a tap on a chosen card unticks it');
+    assert.equal(touched, SHARP, 'the panel keeps showing it');
+    pick(SHARP).props.onClick();
+    assert.deepEqual(draft[R5(1)], { charId: SHARP });
+    // 凯尔希, held by a 6阶 slot: a tap shows its details, nothing ticks
+    const before = draft;
+    pick(KALTS).props.onClick();
+    assert.equal(draft, before, 'a card another tier holds does not tick');
+    assert.equal(touched, KALTS, 'its details show');
+  }));
+
   test('the picker\'s panel: a chosen owned operator\'s skill and module write its pick; a prototype\'s are locked; choosing an unchosen one\'s skill ticks it', () => withRegulation(() => {
     const saved = { [R5(1)]: { charId: SIEGE, skillIndex: 2, uniEquipId: 'uniequip_002_siege' } };
     let draft = { ...saved, [R5(2)]: { charId: SHARP } };

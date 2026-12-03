@@ -42,6 +42,9 @@ test('settings categories/search: controls, localization, imports, keyboard owne
     await page.evaluate(()=>document.fonts.ready);
     await page.waitForFunction(()=>document.querySelector('[data-setting-id="language"]')?.textContent.trim());
     await sleep(300);
+    // the dialog takes the focus, not its search box: on a touch screen that opened the keyboard (the owner, 2026-12-03, §37.441)
+    assert.ok(await page.evaluate(()=>{ const a=document.activeElement; return !!a && a.classList.contains('settings-modal') && a.getAttribute('role')==='dialog'; }),
+      'the settings dialog holds the focus when it opens');
     const shot = async name => { await page.screenshot({path:path.join(out,`${name}.png`)}); };
     const search = async query => {
       await page.click('[data-testid="settings-search"]');

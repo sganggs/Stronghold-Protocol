@@ -143,6 +143,17 @@ describe('multi-device (Chrome device emulation)', { skip: !ENABLED && 'set SP_E
       assert.equal(st.rotate, 'none', 'no rotate hint in landscape');
       assert.equal(st.touchAction, 'pan-x pan-y', 'no pinch / double-tap zoom');
       assert.notEqual(st.focus, 'INPUT', 'no autofocus on touch screens (it would pop the keyboard)');
+      // the row under 开始 (玩法说明 / ⚙ / ⛶): each button is hit at its centre and near both sides by itself — the ⛶'s 44 px
+      // area covered the right half of the ⚙, a tap there went fullscreen instead of opening 设置 (round98, §37.441)
+      const covered = await page.evaluate(() => [...document.querySelectorAll('.title-conn button')].flatMap((el) => {
+        const r = el.getBoundingClientRect();
+        if (!r.width) return [];
+        return [.5, .15, .85].map((fx) => {
+          const t = document.elementFromPoint(r.left + r.width * fx, r.top + r.height / 2);
+          return t?.closest('button') === el ? null : `${el.className} at ${fx} → ${t ? `${t.tagName}.${t.className}` : 'nothing'}`;
+        }).filter(Boolean);
+      }));
+      assert.deepEqual(covered, [], `${dev}: a title button covered by a neighbour's hit area`);
       assert.deepEqual(await layoutProblems(page), []);
       assert.deepEqual(problems, []);
       await page.close();

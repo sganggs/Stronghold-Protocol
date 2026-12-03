@@ -110,7 +110,7 @@ import { bossPoolHp, SharedBossPool, bossLayerGainsEnabled } from './finalAssaul
 import { GEO, REHEARSAL_MAX_CANDIDATES } from '../../shared/constants.js';
 import { mitigate } from '../sim/attack.js';
 import { HOVER_KEYS } from '../sim/content/enemies.js';
-import { SELF_BOUND, PLUS_STRIKE } from '../sim/content/bosses.js';
+import { SELF_BOUND, PLUS_STRIKE, REGULATION_SELF_BOUND } from '../sim/content/bosses.js';
 import { bodyKeys, normHitArea } from '../sim/body.js';
 import { attackRangeGrid, loadoutRecord, resolveRecordLoadout } from '../../shared/loadoutRecord.js';
 import { cultivateMul } from '../../shared/potential.js';
@@ -1333,7 +1333,10 @@ const LEADER_HP = 40000;
  * reached the leader. FA_BODY_PLANS more candidates are planned on the body model (`fieldModel(m, ps, true)`): every
  * damage dealer whose range touches the body adds FA_BODY_WEIGHT × its DPS, without saturation (the pool is millions).
  * They go in after the default plan and the default candidates stay: the rehearsal keeps whichever deals more (solo 终极
- * 1–320 with the damage-first boss score: 52.0 → 55.9 %, every leader ≥ 0).
+ * 1–320 with the damage-first boss score: 52.0 → 55.9 %, every leader ≥ 0). 规程's 假想敌：械 / 茧 (both forms, the same
+ * 5 × 3 body; and 后兽, in no 规程 wave yet) count too since they hold 自缚 (content/bosses.js REGULATION_SELF_BOUND,
+ * §37.436, §37.442): 第三期下半 solo 规程等级20 1–480, the 103 games with a 械 / 茧 leader +6.0 ± 1.9 pool completion
+ * (wins 121 → 126), co-op 终极 1–96 +1.0 ± 0.5 (42 → 43); every game without a 械 / 茧 leader (visible or hidden) unchanged.
  */
 const FA_BODY_PLANS = 1;
 const FA_BODY_WEIGHT = 0.005;
@@ -1450,7 +1453,7 @@ export function fieldModel(m, ps = null, body = false) {
       const air = HOVER.has(s.enemyKey);
       const key = `${s.routeIndex}|${isLeader ? 'boss' : ''}|${air ? 'air' : ''}`;
       const a = per.get(key) || { ri: s.routeIndex, boss: isLeader, air, n: 0, hp: 0, spd: 0,
-        selfBound: isLeader && SELF_BOUND.includes(s.enemyKey), area: isLeader && e ? normHitArea(e.hitArea) : null,
+        selfBound: isLeader && (SELF_BOUND.includes(s.enemyKey) || Object.hasOwn(REGULATION_SELF_BOUND, s.enemyKey)), area: isLeader && e ? normHitArea(e.hitArea) : null,
         strike: isLeader && PLUS_STRIKE.includes(s.enemyKey) ? Number(e?.stats?.rangeRadius) || 0 : 0 };
       a.n += isLeader ? LEADER_WEIGHT : n; a.hp += hp * n; a.spd += spd * n;
       per.set(key, a);

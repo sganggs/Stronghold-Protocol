@@ -80,6 +80,12 @@ html:not(.sp-in-match) .toast-host { margin-top: var(--sa-t); }
 .sp-coarse .ewheel__panel .ewheel__nav.is-prev::before { left: auto; right: 0; }
 .sp-coarse .ewheel__panel .ewheel__nav.is-next::before { left: 0; right: auto; }
 .sp-coarse .ewheel__dot::before { inset: -.02rem -.05rem -.2rem; width: auto; height: auto; transform: none; }
+/* The title screen's ⚙ 设置 and ⛶ 全屏 (.4rem squares, .1rem + .06rem apart, after 玩法说明): their centred 44 px hit areas
+   overlapped, and the later one wins — on a phone (844×390, 1rem = 40 px) the right half of the ⚙ toggled fullscreen instead of
+   opening 设置 (round98). On touch screens the two stand .2rem apart and their areas reach half the gap sideways, so each
+   tap lands on the button under the finger. Selectors above the generic rule's specificity. */
+.sp-coarse .title-conn > .fsbtn.title-settings, .sp-coarse .title-conn > .fsbtn.title-fs { margin-left: .2rem; }
+.sp-coarse .title-conn > .fsbtn.title-settings::before, .sp-coarse .title-conn > .fsbtn.title-fs::before { width: calc(100% + .3rem); }
 
 /* Phones in landscape (short touch screens: 1rem ≈ 40 px here): the most used controls grow a little so they are
    comfortable to hit and to read, without changing the official layout. */

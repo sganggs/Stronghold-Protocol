@@ -87,13 +87,17 @@ export function DiyCard({ m, tier, opt, ch, pick, chosen = false, no = null, tou
   const cv = opt.proto ? null : cultivationView(opt.charId, ops);
   const note = takenTier != null ? t('已在{tier}阶自选中', { tier: takenTier }) : null;
   const touch = () => onTouch?.(opt.charId);
+  // a click on one of the card's buttons stops there: the tap re-renders the card at once (the box's ✕ becomes the tier
+  // badge), so the face's own handler below would see a detached target outside any button and answer the tap a second
+  // time — with the picker's tick on both, a tick and an untick (§37.440)
+  const own = (fn) => (e) => { e?.stopPropagation?.(); fn(); };
   const boxLabel = chosen ? t('{name}：移出编队', { name }) : t('{name}：选入编队', { name });
   return html`<div role="listitem" data-char=${opt.charId} data-slot=${opt.slotId || null} data-testid=${testId}
       class=${cx('lo-op', `lo-op--t${tier}`, 'diy-dc', chosen && 'is-chosen', touched && 'is-sel', note && 'is-taken', bad && 'is-bad', opt.proto && 'is-proto')}>
     <div class="lo-op__card diy-dc__card" onClick=${(e) => { if (!e.target?.closest?.('button')) touch(); }}>
       <div class="lo-op__rail">
         ${onToggle ? html`<button type="button" class=${cx('diy-dc__box', chosen && 'is-on')} data-testid="diy-deck-box" aria-pressed=${chosen ? 'true' : 'false'}
-            aria-label=${boxLabel} title=${note || boxLabel} disabled=${!!note || (!chosen && !opt.listed)} onClick=${() => onToggle(opt.charId)}>
+            aria-label=${boxLabel} title=${note || boxLabel} disabled=${!!note || (!chosen && !opt.listed)} onClick=${own(() => onToggle(opt.charId))}>
             ${chosen ? html`<${TierChip} tier=${tier} size="sm" class="lo-op__tier" />` : html`<i class="diy-dc__x" aria-hidden="true"></i>`}</button>`
           : chosen ? html`<${TierChip} tier=${tier} size="sm" class="lo-op__tier" />` : html`<span class="diy-dc__box"><i class="diy-dc__x" aria-hidden="true"></i></span>`}
         ${chosen && ch ? html`<span class="lo-op__lv" title=${t('普通 / 精锐等级')}>
@@ -103,7 +107,7 @@ export function DiyCard({ m, tier, opt, ch, pick, chosen = false, no = null, tou
           : html`<span class="diy-dc__noinfo" aria-hidden="true">NO INFO</span>`}
         ${cv ? html`<${PotMark} cv=${cv} />` : null}
       </div>
-      <button type="button" class="lo-op__pick diy-dc__pick" data-testid="diy-deck-card" aria-pressed=${touched ? 'true' : 'false'} title=${note || name} onClick=${touch}>
+      <button type="button" class="lo-op__pick diy-dc__pick" data-testid="diy-deck-card" aria-pressed=${touched ? 'true' : 'false'} title=${note || name} onClick=${own(touch)}>
         <span class="lo-op__art"><${OperatorImage} m=${m} chess=${u} portrait avatarFallback fallback=${html`<span class="lo-op__glyph">${[...name][0]}</span>`} /></span>
         <${Img} src=${subProfIconUrl(m, u)} class="lo-op__sub" />
         ${opt.proto ? html`<span class="diy-dc__proto" title=${t('原型')}><${Img} src=${localAsset('ui/outer', 'operator_rhodes')}
@@ -278,6 +282,9 @@ export function DiyDeckPickerView({ m, tier, picks, kitted, ops = {}, onOps = nu
   const tierOfSlot = new Map([5, 6].flatMap((tr) => tierSlotList(tr, D).map((s) => [s.slotId, tr])));
   const nChosen = slots.filter((s) => draft[s.slotId]).length;
   const changes = tierChanges(picks, draft, tier, D);
+  // a tap anywhere on a card ticks or unticks it, as its box does, and the panel shows it (the owner, 2026-12-03: 「点的不是
+  // 干员等级的数字标……没法选择上」, 「取消选择也是的，要点角标才能取消」 — until then the card only showed its details); a card
+  // another tier holds, or one this version cannot use, only shows them
   const toggle = (charId) => {
     onTouch(charId);
     const o = deck.find((x) => x.charId === charId);
@@ -353,7 +360,7 @@ export function DiyDeckPickerView({ m, tier, picks, kitted, ops = {}, onOps = nu
           : html`<div class="lo-tgrid">${list.map((o) => html`<${DiyCard} key=${o.charId} m=${m} tier=${tier} opt=${o}
               ch=${rowChoices(o.charId, o.slotId || first, D)} pick=${o.slotId ? draft[o.slotId] : kept.get(o.charId) || null}
               chosen=${!!o.slotId} no=${o.slotId ? slotNo.get(o.slotId) : null} touched=${o.charId === touched}
-              takenTier=${o.taken ? tierOfSlot.get(o.taken) ?? null : null} bad=${!o.listed} ops=${ops} onTouch=${onTouch} onToggle=${toggle} />`)}</div>`}
+              takenTier=${o.taken ? tierOfSlot.get(o.taken) ?? null : null} bad=${!o.listed} ops=${ops} onTouch=${toggle} onToggle=${toggle} />`)}</div>`}
       </div>
       <footer class="diy-dk__foot">
         <button type="button" class="diy-dk__clear" data-testid="diy-deck-clear" disabled=${!nChosen} onClick=${() => onDraft(clearTier(draft, tier, D))}>

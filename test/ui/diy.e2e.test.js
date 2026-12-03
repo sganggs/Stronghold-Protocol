@@ -345,6 +345,12 @@ async function tickBox(c, id) {
   await c.page.$eval(obox(id), (e) => e.scrollIntoView({ inline: 'center', block: 'nearest' }));
   await c.click(obox(id));
 }
+const ocard = (id) => `${OPICK} .diy-dc[data-char="${id}"] [data-testid="diy-deck-card"]`;
+/** The same by a tap on the card's portrait (§37.440: the whole card ticks and unticks, not only its box). */
+async function tapCard(c, id) {
+  await c.page.$eval(ocard(id), (e) => e.scrollIntoView({ inline: 'center', block: 'nearest' }));
+  await c.click(ocard(id));
+}
 const deckCount = (c) => c.page.$eval(`${OPICK} [data-testid="diy-deck-count"]`, (e) => e.textContent);
 /** The 规程 picks stored in this browser (the version's own key, ui/diyModel.js diyPrefKey). */
 const regSaved = (c) => c.page.evaluate((k) => JSON.parse(localStorage.getItem(k) || 'null')?.picks ?? {}, `sp.pref.${diyPrefKey(REG)}`);
@@ -405,22 +411,29 @@ describe('自选编队 the official way: 规程 outside 经典界面 (real serve
       // again: five prototypes and 凯尔希 fill the six slots in order; a seventh is refused with a toast
       await c.click('[data-testid="diy-ov-row"][data-tier="5"] [data-testid="diy-ov-slot"]');
       await c.page.waitForSelector(`${OPICK}[data-tier="5"]`, { visible: true, timeout: 8000 });
-      for (const id of [...PROTOS, KALTS]) await tickBox(c, id);
+      // (the prototypes by a tap on the card, 凯尔希 by the box: both tick, §37.440)
+      for (const id of PROTOS) await tapCard(c, id);
+      await tickBox(c, KALTS);
       assert.equal(await deckCount(c), '6/6');
       assert.deepEqual(await c.page.$$eval(`${OPICK} .diy-dc.is-chosen`, (els) => els.map((e) => [e.dataset.char, e.querySelector('.diy-dc__num')?.textContent])),
         [...PROTOS, KALTS].map((id, i) => [id, String(i + 1)]), 'each in the next free slot, numbered');
       await tickBox(c, 'char_614_acsupo');
       await c.page.waitForFunction(() => [...document.querySelectorAll('.toast')].some((e) => e.textContent.includes('已选满')), { timeout: 3000 });
       assert.equal(await deckCount(c), '6/6');
-      // unticking frees that slot; the panel of the touched owned pick sets its skill and module
-      await tickBox(c, PROTOS[4]);
+      // a tap on a chosen card unticks it and the panel shows it (§37.440); choosing its skill there ticks it again, into the
+      // slot it left (the only open one), with that skill (§37.411); then its module
+      await tapCard(c, KALTS);
       assert.equal(await deckCount(c), '5/6');
-      await c.click(`${OPICK} .diy-dc[data-char="${KALTS}"] [data-testid="diy-deck-card"]`);
       await c.page.waitForSelector(`${OPICK} .diy-dpanel .lo-skill[data-skill="0"]`, { visible: true, timeout: 5000 });
+      assert.equal(await c.page.$eval(`${OPICK} .diy-dpanel .lo-ddhead__name`, (e) => e.textContent), '凯尔希');
       await c.page.click(`${OPICK} .diy-dpanel .lo-skill[data-skill="0"]`);
+      await c.page.waitForFunction((sel) => document.querySelector(sel)?.textContent === '6/6', { timeout: 3000 }, `${OPICK} [data-testid="diy-deck-count"]`);
       await c.page.click(`${OPICK} .diy-dpanel .lo-ddtab[data-tab="module"]`);
       await c.page.waitForSelector(`${OPICK} .diy-dpanel .lo-mod[data-module="none"]`, { visible: true, timeout: 5000 });
       await c.page.click(`${OPICK} .diy-dpanel .lo-mod[data-module="none"]`);
+      // unticking by a tap frees that slot
+      await tapCard(c, PROTOS[4]);
+      assert.equal(await deckCount(c), '5/6');
       await c.shot('picker');
       await c.click('[data-testid="diy-deck-confirm"]');
       await c.page.waitForSelector(OPICK, { hidden: true, timeout: 3000 });
