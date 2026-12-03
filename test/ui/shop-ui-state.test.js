@@ -341,6 +341,8 @@ test('canvas shop matches the rem-scaled DOM fit and respects width and height l
   assert.ok(Math.abs(canvasShopScale(phone) - 550 / (640 - 216.3)) < .001, 'phone width constrains the design size');
   assert.ok(Math.abs(canvasShopScale({ ...phone, rem: 30 }) - 1.17) < .001, 'phone root font floor is respected');
   assert.ok(canvasShopScale({ ...desk, viewportHeight: 400 }) <= .42 * 400 / (desk.height - desk.top));
+  assert.ok(Math.abs(canvasShopScale({ ...desk, partial: true }) - canvasShopScale(desk) * .7) < .001,
+    'the middle deploy 70% is part of the same scale');
 });
 
 test('the canvas shop takes the #692 70% deploy-partial scale the DOM bar takes', () => {
@@ -350,6 +352,8 @@ test('the canvas shop takes the #692 70% deploy-partial scale the DOM bar takes'
   const canvas = readFileSync(new URL('../../public/css/screens/game-shop-canvas.css', import.meta.url), 'utf8');
   assert.match(bar, /\.gm\.is-deploy-partial \.shopbar \{ transform: scale\(\.7\); animation: none; \}/,
     'the DOM bar rule the canvas must match');
-  assert.match(canvas, /\.gm\.is-deploy-partial \.gm__hud > \.shop-webgl\.shop-webgl--game \{\s*transform: scale\(\.7\);\s*animation: none;\s*\}/,
-    'the canvas root scales the same way (canvas, hotspots and overlays move together)');
+  assert.match(canvas, /\.gm\.is-deploy-partial \.gm__hud > \.shop-webgl\.shop-webgl--game \{\s*animation: none;\s*\}/,
+    'the canvas root only drops the entry animation');
+  assert.doesNotMatch(canvas, /\.gm\.is-deploy-partial \.gm__hud > \.shop-webgl\.shop-webgl--game \{[^}]*transform/,
+    'the 70% is not a second transform on the host');
 });
