@@ -3620,7 +3620,8 @@ function buildConfig(ctx, waves, stages, bands, chess, items) {
       shopOdds: { model: 'copyWeighted', note: 'each slot draws 1 copy uniformly from remaining pool copies of unbanned visible chess with tier <= shop level; items: same tier shares, then uniform within tier [ASSUMED]' },
       borrowCount: act.constData.borrowCount,
       fallbackBondId: act.constData.fallbackBondId,
-      defaultBandId: 'band_bldsk', defaultStartLp: bands.band_bldsk?.totalHp ?? 28,
+      // the default strategy (华法琳, timeoutBandOf) and its LP: 规程 has no band_bldsk (GitHub #1048, §37.443)
+      defaultBandId: timeoutBandOf(bands), defaultStartLp: bands[timeoutBandOf(bands)]?.totalHp ?? 28,
     },
     lpCapPerRound: act.constData.costPlayerHpLimit ?? 10,
     bossOvertimeAfter: 150, bossOvertimeDrainPerSec: 1,

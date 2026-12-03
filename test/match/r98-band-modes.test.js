@@ -43,6 +43,8 @@ test('the default strategy of an automatic assignment is 华法琳 in every vers
     const data = getVersionData(id);
     const want = REGULATION.includes(id) ? 'band_takecare' : 'band_bldsk';
     assert.equal(data.config.bandDraft.timeoutBandId, want, `${id} config`);
+    assert.equal(data.config.economy.defaultBandId, want, `${id} economy.defaultBandId (the bots' last fallback)`);
+    assert.equal(data.config.economy.defaultStartLp, data.bands[want].totalHp, `${id}: its LP`);
     assert.equal(data.bands[want].iconId ?? 'icon_bldsk', 'icon_bldsk', `${id}: 华法琳's strategy`);
     for (const [modeId, mode] of Object.entries(data.config.modes)) {
       if (!['SINGLE', 'MULTI'].includes(mode.type)) continue;
@@ -58,10 +60,14 @@ test('the default strategy of an automatic assignment is 华法琳 in every vers
 test('a configured default the mode does not offer falls back to one it does (the default band, else its first)', () => {
   const data = getVersionData('act3autochess@V3_1_1');
   const off = list(data).find((b) => b.inactiveModeIds?.includes('mode_single_funny')).bandId;
-  const withDraft = (timeoutBandId, extra = {}) => ({ ...data, config: { ...data.config, bandDraft: { ...data.config.bandDraft, timeoutBandId }, ...extra } });
+  const withDraft = (timeoutBandId, defaultBandId = data.config.economy.defaultBandId) => ({ ...data, config: { ...data.config,
+    bandDraft: { ...data.config.bandDraft, timeoutBandId }, economy: { ...data.config.economy, defaultBandId } } });
   const gd = (d, modeId) => new GameData(d, modeId);
-  assert.equal(gd(withDraft('band_missing'), 'mode_single_funny').bandDraft.timeoutBandId, gd(data, 'mode_single_funny').bandIds()[0],
-    'a missing band (and 盟约\'s band_bldsk default, missing too): the mode\'s first strategy');
-  assert.equal(gd(withDraft(off), 'mode_single_funny').bandDraft.timeoutBandId, gd(data, 'mode_single_funny').bandIds()[0], 'not offered here: the first one');
+  const first = gd(data, 'mode_single_funny').bandIds()[0];
+  assert.equal(gd(withDraft('band_missing'), 'mode_single_funny').bandDraft.timeoutBandId, 'band_takecare', 'a missing band: the default band (华法琳)');
+  assert.equal(gd(withDraft('band_missing', 'band_bldsk'), 'mode_single_funny').bandDraft.timeoutBandId, first,
+    'the default band missing too (盟约\'s band_bldsk, as 规程\'s data named it before): the mode\'s first strategy');
+  assert.equal(gd(withDraft(off), 'mode_single_funny').bandDraft.timeoutBandId, 'band_takecare', 'not offered here: the default band');
+  assert.equal(gd(withDraft(off, off), 'mode_single_funny').bandDraft.timeoutBandId, first, 'neither offered here: the first one');
   assert.equal(gd(withDraft(off), 'mode_single_20').bandDraft.timeoutBandId, off, 'offered at 规程等级20: kept');
 });
