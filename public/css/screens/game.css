@@ -533,6 +533,17 @@
 /* 前往查看 / 返回战场 (research 09 §3.1: tapping a teammate's avatar expands a mint button under it) */
 .team__row.is-open .pavatar { box-shadow: 0 0 0 2px var(--mint-400), 0 0 .2rem rgba(23, 249, 183, .45); box-shadow: 0 0 0 2px var(--mint-400), 0 0 .2rem color-mix(in srgb, var(--mint-glow) 45%, transparent); }
 .team__row.is-open .team__info { background: linear-gradient(90deg, rgba(13, 44, 36, .92), rgba(8, 11, 10, 0)); background: linear-gradient(90deg, color-mix(in srgb, var(--mint-900) 92%, transparent), color-mix(in srgb, var(--bg-ink) 0%, transparent)); }
+/* In a battle the field runs under the team list (the Final Assault and boss cameras put units at its left edge): the plate
+   stays opaque across the whole row, so unit sprites, HP bars and level tags never show through the names and life (the
+   owner, 2026-12-04: 「最终攻势那个也修一下」). The preparation keeps the fading plate: nothing stands under it there. */
+.gm--combat .team__info, .gm--settle .team__info {
+  background: linear-gradient(90deg, rgba(8, 11, 10, .9), rgba(8, 11, 10, .8));
+  background: linear-gradient(90deg, color-mix(in srgb, var(--bg-ink) 90%, transparent), color-mix(in srgb, var(--bg-ink) 80%, transparent));
+}
+.gm--combat .team__row.is-open .team__info, .gm--settle .team__row.is-open .team__info {
+  background: linear-gradient(90deg, rgba(13, 44, 36, .92), rgba(8, 11, 10, .8));
+  background: linear-gradient(90deg, color-mix(in srgb, var(--mint-900) 92%, transparent), color-mix(in srgb, var(--bg-ink) 80%, transparent));
+}
 .team__ob, .team__back { align-self: flex-start; margin-top: .04rem; min-width: 1.1rem; animation: pop-in var(--t-fast) var(--ease-out); }
 .team__ob .btn__label, .team__back .btn__label { letter-spacing: .12em; }
 .team__back { border-color: rgba(255, 255, 255, .7); color: #fff; }

@@ -679,6 +679,13 @@ html[data-sp-match][data-sp-slot~="own_team_row"] .team__row.is-open .team__info
   background-image: var(--sp-img-own_team_row);
   background-size: 100% 100%; background-repeat: no-repeat;
 }
+/* in a battle the theme's plate (soft-edged: the official player_bg strips) lies over the opaque battle plate of game.css */
+html[data-sp-match][data-sp-slot~="own_team_row"] :is(.gm--combat, .gm--settle) .team__info {
+  background-image: var(--sp-img-own_team_row), linear-gradient(90deg, rgba(8, 11, 10, .9), rgba(8, 11, 10, .8));
+  background-image: var(--sp-img-own_team_row),
+    linear-gradient(90deg, color-mix(in srgb, var(--bg-ink) 90%, transparent), color-mix(in srgb, var(--bg-ink) 80%, transparent));
+  background-size: 100% 100%, auto; background-repeat: no-repeat;
+}
 
 html[data-sp-match][data-sp-slot~="own_avatar_frame"] .team .pavatar::after {
   content: ''; position: absolute; inset: -.04rem; z-index: 1; pointer-events: none;
