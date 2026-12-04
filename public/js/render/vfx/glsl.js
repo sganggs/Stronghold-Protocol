@@ -18,8 +18,8 @@
 
 const HEAD = '#version 300 es\nprecision highp float;\nprecision highp int;\n';
 
-const VARY_OUT = `out vec2 v_uv; out vec4 v_col; out vec2 v_t0; out vec4 v_t1; out vec4 v_t2; out vec3 v_wpos; out vec3 v_nrm;\n`;
-const VARY_IN = `in vec2 v_uv; in vec4 v_col; in vec2 v_t0; in vec4 v_t1; in vec4 v_t2; in vec3 v_wpos; in vec3 v_nrm;\n`;
+const VARY_OUT = `out vec2 v_uv; out vec4 v_col; out vec2 v_t0; out vec4 v_t1; out vec4 v_t2; out vec3 v_wpos; out vec3 v_nrm; out vec3 v_opos;\n`;
+const VARY_IN = `in vec2 v_uv; in vec4 v_col; in vec2 v_t0; in vec4 v_t1; in vec4 v_t2; in vec3 v_wpos; in vec3 v_nrm; in vec3 v_opos;\n`;
 
 /** Attribute locations (shared by every program so one VAO layout fits all). */
 export const LOC = Object.freeze({
@@ -46,7 +46,7 @@ void main() {
   vec3 n = cross(a_ax, a_ay);
   float l = length(n);
   v_nrm = l > 1e-8 ? n / l : vec3(0.0, 0.0, -1.0);
-  v_wpos = p;
+  v_wpos = p; v_opos = vec3(a_corner, 0.0);
   v_uv = a_uvr.xy + (a_corner + 0.5) * a_uvr.zw;
   v_col = a_color; v_t0 = a_t0; v_t1 = a_t1; v_t2 = a_t2;
   gl_Position = u_vp * vec4(p, 1.0);
@@ -74,7 +74,7 @@ void main() {
   vec3 n = mat3(a_m0, a_m1, a_m2) * a_nrm;
   float l = length(n);
   v_nrm = l > 1e-8 ? n / l : vec3(0.0, 0.0, -1.0);
-  v_wpos = p;
+  v_wpos = p; v_opos = a_pos;
   v_uv = a_uvr.xy + a_uv * a_uvr.zw;
   v_col = a_color * a_vcol; v_t0 = a_t0; v_t1 = a_t1; v_t2 = a_t2;
   gl_Position = u_vp * vec4(p, 1.0);
@@ -89,7 +89,7 @@ layout(location=9) in vec3 a_nrm;
 uniform mat4 u_vp;
 ${VARY_OUT}
 void main() {
-  v_wpos = a_pos;
+  v_wpos = a_pos; v_opos = vec3(0.0);
   float l = length(a_nrm);
   v_nrm = l > 1e-8 ? a_nrm / l : vec3(0.0, 0.0, -1.0);
   v_uv = a_uv; v_col = a_vcol; v_t0 = vec2(0.0); v_t1 = vec4(0.0); v_t2 = vec4(0.0);
@@ -170,6 +170,35 @@ void main() {
   vec4 c = texture(u_MainTex, st(v_uv, u_MainTex_ST)) * u_Color * v_col;
   if (u_EmissionEnabled > 0.5) c.rgb += texture(u_EmissionMap, st(v_uv, u_MainTex_ST)).rgb * u_EmissionColor.rgb;
   o_col = vec4(c.rgb, clamp(c.a, 0.0, 1.0));
+}`,
+  },
+  // 'Torappu/Scene/Trap/Shadow' (board traps, e.g. 可露希尔's shop trap trap_2000_acclsr's skinned parts): the main
+  // texture × _Color × the vertex colour, lit by _Ambient + _Diffuse × N·L. [ASSUMED] One fixed key light from above the
+  // camera; the official realtime shadow is not reproduced (the 3D board's trapMaterial approximates the same shader).
+  trapLit: {
+    tex: ['_MainTex'],
+    src: () => `${S(['_MainTex'])}
+${U4(['_MainTex_ST', '_Color'])}
+${U1(['_Ambient', '_Diffuse'])}
+void main() {
+  vec4 c = texture(u_MainTex, st(v_uv, u_MainTex_ST)) * u_Color * v_col;
+  float l = u_Ambient + u_Diffuse * max(dot(v_nrm, normalize(vec3(0.25, 0.45, -0.86))), 0.0);
+  o_col = vec4(c.rgb * l, clamp(c.a, 0.0, 1.0));
+}`,
+  },
+  // 'Torappu/Furni/Height-Dissolve' (可露希尔's shop trap's body): the main texture × _Color, faded in from the model's
+  // base by height — opaque below _DissolveAmount, gone _DissolveRange above it, along the mesh's own y (its base is
+  // y = 0). The trap's begin clip raises _DissolveAmount −2 → 1 in its first second (the body is 0.77 high), so the TV
+  // builds up from the floor. [ASSUMED] A linear ramp over _DissolveRange (no edge colour: the shader has none).
+  heightDissolve: {
+    tex: ['_MainTex'],
+    src: () => `${S(['_MainTex'])}
+${U4(['_MainTex_ST', '_Color'])}
+${U1(['_DissolveAmount', '_DissolveRange'])}
+void main() {
+  vec4 c = texture(u_MainTex, st(v_uv, u_MainTex_ST)) * u_Color * v_col;
+  float k = 1.0 - clamp((v_opos.y - u_DissolveAmount) / max(u_DissolveRange, 1e-4), 0.0, 1.0);
+  o_col = vec4(c.rgb, clamp(c.a * k, 0.0, 1.0));
 }`,
   },
   // Dissolve AB / Add: the main texture's alpha cut by a noise texture against _Amount with a soft _BorderWidth

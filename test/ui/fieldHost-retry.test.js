@@ -23,7 +23,7 @@ function fixture({ kinds = ['fallback', 'engine'], forced = false, reason = 'tim
     AbortController, DOMException, URLSearchParams, Promise, window, document, navigator,
     location: { search: forced ? '?render=fallback' : '' },
     console: { error() {}, warn() {} },
-    settingsStore: { subscribe: () => () => {} },
+    settingsStore: { subscribe: () => () => {} }, onThemeCues: () => () => {}, importedThemeDocumentBlob: () => null,
     store: { get: () => ({}), subscribe: () => () => {} },
     useState(initial) {
       const i = cursor++; if (!(i in slots)) slots[i] = initial;

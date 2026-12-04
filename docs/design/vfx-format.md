@@ -622,6 +622,15 @@ source never enters it. The common pattern: output = 2 × vertex colour × `_Tin
 0.5 grey is neutral), Dissolve variants cut the alpha by a noise texture against `_Amount` with a soft `_BorderWidth`,
 Disturb variants offset the main UVs by a scrolled distortion texture.
 
+Since §37.456 (可露希尔's board trap, exported in this format into its theme group) three non-particle shaders of its
+parts have families of their own: `Torappu/Furni/Height-Dissolve` (`heightDissolve`: texture × `_Color`, faded in along
+the mesh's own y — opaque below `_DissolveAmount`, gone `_DissolveRange` above it; the fragment reads the object-space
+position `v_opos`, which the mesh kind passes and the quad / strip kinds set to their corner / zero),
+`Torappu/Scene/Trap/Shadow` (`trapLit`: texture × `_Color` × vertex colour × (`_Ambient` + `_Diffuse` · N·L), one fixed key
+light [ASSUMED]) and `Torappu/Furni/AlphaBlend(2Face)` (`basic`). A material whose first pass culls `Front` and second
+culls `Back` (the two-sided transparent idiom: back faces, then front faces) is drawn as one pass without culling; any
+other material keeps its first pass's cull [ASSUMED: faces are not sorted within that pass].
+
 ### 33.8 Textures (`textures.json`, `tex/`)
 
 `textures.json` = `{ format: 'fx-textures', version: 1, textures: { key: Texture } }`:
@@ -669,7 +678,11 @@ whole used set).
 ### 33.10 Animation clips (`descriptor.clips[]`, `node.animator`, `node.animation`)
 
 `node.animator` = `{ controller, clips: [clip index…], default, enabled, cullingMode, updateMode }`: the Animator plays
-`default` from time 0 when the effect starts (every effect controller of the sample has one clip). `node.animation`
+`default` from time 0 when the effect starts (every effect controller of the sample has one clip). An owner may switch an
+Animator's clip at run time (`Effect.playClip(node, clip)`: the clip restarts at 0 and the effect then lives until it is
+stopped, like a loop; `Effect.hideNode(node)` hides a subtree for good) — the board trap's state machine does (§37.456,
+render/vfx/boardTrap.js). Files outside the file list can be served by key through `FxLibrary.addSource(id, { prefabs,
+meshes, textures })` (a theme group's URLs; an imported pack's blob: pictures load through an `<img>`, not fetch). `node.animation`
 (legacy) = `{ clips, default, playAutomatically, wrapMode, enabled }`.
 
 ```

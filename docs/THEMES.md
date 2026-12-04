@@ -182,7 +182,7 @@ A fetch that fails does show that notice.
 |---|---|---|
 | `ac_n_initial` | 卫戍协议终端（官方贴图） | UI Spine `trap_1096_acshopup`, idle `Idle` |
 | `ac_n_iron` | 乌萨斯齐心团 | unfolded `group_bg/char` portrait, file `sprites/char_2.webp` (127×157). `sprites/char.webp` is a different texture that shares the name |
-| `ac_s_closur` | “全能的”可露希尔 | UI Spine `ac_s_closur_spine`. A voice line plays the `skinVoiceAnimDict` clip, then idle. The board trap `trap_2000_acclsr` is not this portrait (a 3D model, not extracted; 效果预览 draws its picture `sprites/special_desc_trap.webp`) |
+| `ac_s_closur` | “全能的”可露希尔 | UI Spine `ac_s_closur_spine`. A voice line plays the `skinVoiceAnimDict` clip, then idle. The board trap `trap_2000_acclsr` is not this portrait: it is the TV on the board ([below](#the-board-trap-棋盘装置-37456)); 效果预览 draws its picture `sprites/special_desc_trap.webp` |
 
 ### 可露希尔 is imported, not built in (§37.232)
 
@@ -195,6 +195,28 @@ The shop-documents job is opt-in (§37.240): a plain extraction writes no theme 
 The pack is stored like any imported pack (IndexedDB `sp-ui-themes`) and does not count toward the 8. Its card is the official one (title, 「官方」 mark and line of the row above) with a 删除 button. Every stored file becomes a blob URL and the group is laid over the local manifest the screens read (`data.get('local')`, `ui/settings.js`; a group the server serves wins), so the prefab HUD, the 规程 card faces, the banners and the shop chrome find their sprites as they do for an installed pack. `shared/uiTheme.js` `officialAssetUrl` accepts a `blob:` URL for such a group only, and `ui/prefab/view.js` reads its `prefabs.json` already parsed (the page's connect-src is 'self': a blob is not fetched). The funds-card character and the window of the 联防 / result banners are its Spine, built from the bytes. A replaced or deleted pack's blob URLs are revoked two seconds later, once the page has moved on.
 
 No `character` leaves the 盟约 funds box as it is today. With one, the 盟约 funds column keeps the cards' height: `contain: size` keeps its content from sizing the shop row, and the portrait shrinks into the room the money and 收起 leave (about 102×50 at 1600×900; §37.233 — the row used to grow and leave an empty band under the cards). On a 规程 match with no selected character, the card uses ac_n_initial's shop-up spine `trap_1096_acshopup` (idle `Idle`) when that group is installed. The portrait does not take taps (收起 stays the button). 规程 bond discs sit under the middle of the top bar (`.gm--reg .gm__bonds`).
+
+## The board trap (棋盘装置, §37.456)
+
+An official skin's `skinTrapId` (activity_table `skinDataDict`) is a token that stands on the board while the skin is
+on. Only “全能的”可露希尔 has one: `trap_2000_acclsr`, a small TV (`render/vfx/boardTrap.js`).
+
+- **Files.** `extract.py --only shopdocs/<id>` exports it with the FX extractor's prefab exporter into the theme's own group:
+  `trap/trap.json` (format `sp-board-trap` 1: the prefab, its meshes and textures, the two facing groups with their
+  Animator node and clip indices, the AnimatorController's first layer as `machine`), `trap/prefabs/`, `trap/mesh/`,
+  `trap/tex/` (FX format, [design/vfx-format.md](design/vfx-format.md)). A plain `--only theme` run does not (its CAB index
+  does not reach the hot-update model bundle). The files belong to the theme: never in the shared fx store, the repository
+  or the full / update / asset zips (`HELD_THEME_GROUPS`); `--theme-packs` carries them, and an imported official pack keeps
+  them like its other json / webp files.
+- **Where.** On the player's own board: the platform left of the field, in the second road row (row 11 of the composed
+  stage), two tiles left of the field's end — the owner's screenshots of two 规程 maps, 2026-12-04. On a 规程 arena only the
+  player block (`sub_01`) has it [ASSUMED]; a boss field, the 联防 board and the pens do not. The `left` facing group (the
+  screen towards the camera); `right` is its mirror.
+- **Motion.** The official state machine on the real clock: `begin` once, then `rest_loop` in preparation and
+  `battle_begin` → `battle_loop` in battle (three floating CLOSURE windows). A tap on its tile plays `rest_click` /
+  `battle_click`; a round without life lost plays `rest_cheer` / `battle_cheer` [ASSUMED]; `rest_long` every 12 s of rest
+  [ASSUMED]. The phases' loops have no official transition between them: the client switches [ASSUMED].
+- **Settings.** It follows 「官方特效」 (off = no TV) and needs the 3D board. A custom pack has no board trap.
 
 ## The canvas shop (official packs, §37.240)
 

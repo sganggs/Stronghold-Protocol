@@ -1169,7 +1169,20 @@ export function noteThemeView(view) {
   const snap = themeViewSnap(view);
   const step = stepThemeCues(cueState, snap);
   cueState = step.state;
-  if (step.cues.length) playCues(step.cues);
+  if (step.cues.length) {
+    playCues(step.cues);
+    for (const fn of cueListeners) {
+      try { fn(step.cues); } catch { /* a listener's failure never stops the cues */ }
+    }
+  }
+}
+
+/** The match cues of noteThemeView, whether or not the pack has a voice for them (the board trap's cheer, §37.456). */
+const cueListeners = new Set();
+/** @param {(cues: string[]) => void} fn @returns {() => void} unsubscribe */
+export function onThemeCues(fn) {
+  cueListeners.add(fn);
+  return () => cueListeners.delete(fn);
 }
 
 /**
