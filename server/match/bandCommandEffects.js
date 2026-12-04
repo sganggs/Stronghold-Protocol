@@ -2,6 +2,9 @@
 import { paramsOf, openSkillChangeDraft, reconcileCommandChests } from './bandCommands.js';
 import { pieceBonds as bondsOfPiece } from './bondsMeta.js';
 
+const DISCOUNT_COUNT_KEY = 'command:discount';
+const DISCOUNT_DONE_LEVEL_KEY = 'command:discount:doneLevel';
+
 const slotsOf = ps => ps.shop.slots.flatMap((s, i) => s?.kind === 'chess' && !s.sold ? [i] : []);
 const mark = (ps, data) => (ps.commandMarks ||= []).push({ id: ps.m.nextUid(), round: ps.m.round, ...data });
 const matches = (ps, id, bond) => ps.gd.chess(id)?.bonds?.includes(bond);
@@ -168,14 +171,34 @@ export const commandPassive = {
       m.prepApplied = true;
     }
   },
+  onLevelUp(ps, s) {
+    if (!buffs(s, 'gain_bond_cnt_shop_up_discount').length) return;
+    const doneLevel = ps.counters[DISCOUNT_DONE_LEVEL_KEY] || 0;
+    if (doneLevel > 0 && doneLevel < ps.shop.level) {
+      ps.counters[DISCOUNT_COUNT_KEY] = 0;
+      ps.counters[DISCOUNT_DONE_LEVEL_KEY] = 0;
+    }
+  },
   onGain(ps, s, ctx, ev) {
     if (ev.kind !== 'chess') return;
     for (const p of buffs(s, 'gain_bond_cnt_shop_up_discount')) {
       if (!matches(ps, ev.piece.id, p.bond)) continue;
-      // [ASSUMED] The gain counter starts anew at each shop level; a gain includes rewards and grants.
-      const key = `command:discount:${ps.shop.level}`;
-      ps.counters[key] = (ps.counters[key] || 0) + 1;
-      if (ps.counters[key] === p.count) ps.shop.upgradePrice = Math.max(0, ps.shop.upgradePrice - p.value);
+      if (ps.shop.level >= ps.gd.maxShopLevel) continue;
+      const doneLevel = ps.counters[DISCOUNT_DONE_LEVEL_KEY] || 0;
+      if (doneLevel === ps.shop.level) continue;
+      if (doneLevel > 0 && doneLevel < ps.shop.level) {
+        ps.counters[DISCOUNT_COUNT_KEY] = 0;
+        ps.counters[DISCOUNT_DONE_LEVEL_KEY] = 0;
+      }
+      // Unspent gain progress carries across shop upgrades; each shop level can trigger the discount at most once.
+      const next = (ps.counters[DISCOUNT_COUNT_KEY] || 0) + 1;
+      if (next >= p.count) {
+        ps.counters[DISCOUNT_COUNT_KEY] = p.count;
+        ps.counters[DISCOUNT_DONE_LEVEL_KEY] = ps.shop.level;
+        ps.shop.upgradePrice = Math.max(0, ps.shop.upgradePrice - p.value);
+      } else {
+        ps.counters[DISCOUNT_COUNT_KEY] = next;
+      }
     }
   },
   onPrice(ps, s, ctx, ev) {
