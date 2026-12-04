@@ -17,7 +17,7 @@ test('mounted fields adopt public skins, follow updates and identity, and unsubs
   vm.runInNewContext(source + `
     mountFieldView = async () => guardView(raw, 'engine');
     useFieldView({ current: {} });
-  `, { store, settingsStore, raw, AbortController, console, window: events, document: events,
+  `, { store, settingsStore, onThemeCues: () => () => {}, importedThemeDocumentBlob: () => null, raw, AbortController, console, window: events, document: events,
     useState: (s) => [s, () => {}], useRef: (s) => ({ current: s }),
     useEffect: (fn) => cleanups.push(fn()),
   });

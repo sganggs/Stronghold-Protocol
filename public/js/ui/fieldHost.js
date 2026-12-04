@@ -14,6 +14,7 @@ import { data } from '../data.js';
 import { audio } from '../audio.js';
 import { store } from '../store.js';
 import { settingsStore } from './settings.js';
+import { importedThemeDocumentBlob, onThemeCues } from '../uiTheme.js';
 
 const LOAD_TIMEOUT_MS = 12000;
 // [ASSUMED] Two automatic retries; keep the existing two event retries available for a later network/tab recovery.
@@ -24,7 +25,18 @@ const METHODS = ['setStage', 'setCamera', 'setPrep', 'enterBattle', 'pushSnapsho
 // setPen (enemy preview pen list), prepField ({ kind, side, mirror } of the Final Assault prep), stripesUnder (the view
 // stripes range previews under the units itself), replayDeploys (the round start's Start-clip replay, PR #416) —
 // render/app.js; the DOM fallback lacks them (→ null)
-const OPTIONAL = ['finishBattle', 'pieceScreenRect', 'pieceAtClientPoint', 'setSettings', 'setMe', 'setSkins', 'off', 'tileScreen', 'holdPiece', 'setPieceDir', 'setPen', 'prepField', 'stripesUnder', 'replayDeploys'];
+/**
+ * A theme group file for the board trap (render/vfx/boardTrap.js): an imported pack's JSON from its stored bytes (the
+ * page's connect-src is 'self', so its blob: URL is not fetched), anything else fetched.
+ * @param {string} url @param {RequestInit} [init]
+ */
+function themeFetch(url, init) {
+  const blob = importedThemeDocumentBlob(url);
+  if (blob) return Promise.resolve(new Response(blob, { headers: { 'content-type': 'application/json' } }));
+  return fetch(url, init);
+}
+
+const OPTIONAL = ['trapCheer', 'finishBattle', 'pieceScreenRect', 'pieceAtClientPoint', 'setSettings', 'setMe', 'setSkins', 'off', 'tileScreen', 'holdPiece', 'setPieceDir', 'setPen', 'prepField', 'stripesUnder', 'replayDeploys'];
 
 /**
  * Camera padding (px) that keeps the field clear of the DOM HUD (top bar + bond strip, team panel, shop bar /
@@ -240,7 +252,7 @@ export async function mountFieldView(host, { signal } = {}) {
   checkActive(signal);
   const pref = renderPref();
   let fallbackReason = 'explicit';
-  const opts = { data, assets: data.get('assets'), audio, settings: settingsStore.get(), padding: hudPadding, hud: hudBands };
+  const opts = { data, assets: data.get('assets'), audio, settings: settingsStore.get(), padding: hudPadding, hud: hudBands, themeFetch };
   if (pref !== 'fallback') {
     const controller = new AbortController();
     const onAbort = () => controller.abort(abortError(signal));
@@ -329,6 +341,8 @@ export function useFieldView(hostRef) {
       }
     }, (err) => { if (!dead && !controller.signal.aborted) console.error('[field] mount failed', err); });
     const unsub = settingsStore.subscribe((s) => viewRef.current?.setSettings?.(s));
+    // [ASSUMED] the theme's board trap cheers for a round won without losing life (render/vfx/boardTrap.js)
+    const unsubCues = onThemeCues((cues) => { if (cues.includes('AUTOCHESS_REST_NO_HP_LOSS')) viewRef.current?.trapCheer?.(); });
     // room.skins is accepted in every phase: update the current field without restarting its battle runner.
     const unsubSkins = store.subscribe((s, prev) => {
       if (s.me?.playerId !== prev.me?.playerId) viewRef.current?.setMe?.(s.me?.playerId || null);
@@ -345,7 +359,7 @@ export function useFieldView(hostRef) {
       if (retryTimer !== null) clearTimeout(retryTimer);
       controller.abort();
       unsub();
-      unsubSkins();
+      unsubCues(); unsubSkins();
       window.removeEventListener('resize', onResize);
       window.removeEventListener('online', onRetry);
       document.removeEventListener('visibilitychange', onRetry);

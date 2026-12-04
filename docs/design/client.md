@@ -1263,7 +1263,7 @@ it is such a pack, imported by its owner.
   reduced motion draw them still, as in a match. The built-in look plays ac_n_initial's pack [ASSUMED: the official default
   theme; a match keeps the hand-made bar and plates]; a custom pack shows its banner pictures (`bannerEffects`); one with
   none says so. An official pack with `sprites/special_desc_trap.webp` (可露希尔's: the theme bundle's
-  `arts/effectpreview` picture of its shop trap `trap_2000_acclsr`, a 3D model that is not extracted) has it on the board
+  `arts/effectpreview` picture of its shop trap `trap_2000_acclsr`; the model itself stands on the match board since §37.456, THEMES.md) has it on the board
   through every effect at the official `img_special_desc_trap_temp` place (`PREVIEW_TRAP_BOX`, fractions of the
   973 × 522 board), above the board and under the HUD, the avatars and the banners.
 - **卫戍语音:** the theme's background art (a custom pack's preview) and its lines in the official trigger order with the

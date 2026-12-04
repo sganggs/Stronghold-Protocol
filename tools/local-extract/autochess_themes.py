@@ -51,6 +51,7 @@ import subprocess
 from pathlib import Path
 
 import bundle_paths
+import skin_trap
 import ui_components as uic
 import unity_deps
 
@@ -2195,6 +2196,24 @@ def _export_one(theme_id, loaded, books, outer_env, index, out_root, manifest, l
         _trap_ref, trap_picture = _ref_for(book, 'special_desc_trap')
         if trap_picture and trap_picture.get('file'):
             board['preview'] = trap_picture['file']
+        # §37.456: a shopdocs run (its CAB index reaches the hot-update model bundle) also exports the trap itself with
+        # the FX extractor into trap/ — the client plays it on the board (render/vfx/boardTrap.js). Theme group only:
+        # it ships with this theme's pack, never in the shared fx store.
+        trap_ab = skin_trap.ab_root_for(game_root) if (shopdocs and cab_index) else None
+        if trap_ab is not None:
+            try:
+                trap_files = skin_trap.export_trap(trap_id, trap_ab, cab_index, dest, log)
+            except Exception as err:  # noqa: BLE001  the theme pack stands without its board trap
+                log(f'  warn {theme_id}: board trap {trap_id}: {err}')
+                trap_files = []
+            for rel in trap_files:
+                _list_file(manifest, group, rel, kind='BoardTrap')
+            if trap_files:
+                board['extracted'] = True
+                board['manifest'] = f'{skin_trap.TRAP_SUB}/trap.json'
+                board['note'] = ('skinTrapId: the theme\'s shop trap on the board, exported with the FX extractor into '
+                                 'trap/ (trap.json: files, facing variants, the Animator\'s state machine). The 效果预览 '
+                                 'keeps the theme bundle\'s picture arts/effectpreview/special_desc_trap (`preview`).')
 
     effects = None
     if src.get('effects'):

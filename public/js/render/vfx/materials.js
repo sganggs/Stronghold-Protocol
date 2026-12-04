@@ -59,6 +59,8 @@ const BY_NAME = {
   'Torappu/Particles-L2D/Rim/Rim Tint (Add)': 'rimTint', 'Torappu/Particles-L2D/Rim/Rim Tint (AlphaBlend)': 'rimTint',
   'Torappu/Particles/Flipbook(Add)': 'flipbook', 'Torappu/Particles/Flipbook(Blend)': 'flipbook',
   'Torappu/Particles/Multiply': 'multiply', 'Torappu/Particles-L2D/Multiply': 'multiply',
+  // 可露希尔's board trap (trap_2000_acclsr, the theme's shop trap): its parts' furniture / trap shaders
+  'Torappu/Furni/AlphaBlend(2Face)': 'basic', 'Torappu/Scene/Trap/Shadow': 'trapLit', 'Torappu/Furni/Height-Dissolve': 'heightDissolve',
 };
 
 const fallbacks = new Map(); // shader name → family it falls back to
@@ -84,7 +86,7 @@ const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 /** Defaults for uniforms a family reads but a shader does not declare. */
 export const UNIFORM_DEFAULTS = Object.freeze({
   _PremultiplyAlpha: 5, _Opacity: 1, _DisturbScale: 1, _MainColorACtrl: 1, _AlphaIntensity: 1, _RimPower: 3, _AddFactor: 0.5,
-  _BorderWidth: 0.1, _Amount: 0.5,
+  _BorderWidth: 0.1, _Amount: 0.5, _Ambient: 1, _Diffuse: 0, _DissolveAmount: 1, _DissolveRange: 1,
 });
 const DEFAULT_VEC = Object.freeze({ _Rotation0: [1, 0, 0, 1], _Rotation1: [1, 0, 0, 1], _Rotation2: [1, 0, 0, 1], _Rotation3: [1, 0, 0, 1], _Color: [1, 1, 1, 1] });
 
@@ -112,7 +114,12 @@ export function compileMaterial(m, opts = {}) {
     const key = typeof t?.tex === 'string' && !t.tex.startsWith('builtin:') ? t.tex : null;
     textures.push({ name, key, def: typeof t?.default === 'string' ? t.default : (/Distur|Disturb|Add|Mask/.test(name) ? 'black' : 'white') });
   }
-  const p = Array.isArray(m?.passes) && m.passes.length ? m.passes[0] : {};
+  const passes = Array.isArray(m?.passes) ? m.passes : [];
+  const p = passes.length ? passes[0] : {};
+  // The two-sided transparent idiom — a back-face pass (cull Front) then a front-face pass (cull Back), the same blend:
+  // both faces are drawn, so one pass without culling (可露希尔's trap body, Torappu/Furni/Height-Dissolve; its first
+  // pass alone drew only the inside of the TV). [ASSUMED] One pass: the faces are not sorted back-to-front within it.
+  const bothFaces = passes.length >= 2 && passes[0]?.cull === 'Front' && passes[1]?.cull === 'Back';
   const b = Array.isArray(p.blend) ? p.blend : ['SrcAlpha', 'OneMinusSrcAlpha', 'Zero', 'OneMinusSrcAlpha'];
   const state = {
     src: BLEND[b[0]] ?? BLEND.SrcAlpha, dst: BLEND[b[1]] ?? BLEND.OneMinusSrcAlpha,
@@ -120,7 +127,7 @@ export function compileMaterial(m, opts = {}) {
     op: String(p.blendOp || 'Add'),
     zTest: Object.prototype.hasOwnProperty.call(ZTEST, p.zTest) ? ZTEST[p.zTest] : 'lequal',
     zWrite: p.zWrite === true || p.zWrite === 1,
-    cull: p.cull === 'Back' || p.cull === 'Front' ? p.cull : 'Off',
+    cull: bothFaces ? 'Off' : p.cull === 'Back' || p.cull === 'Front' ? p.cull : 'Off',
     colorMask: num(p.colorMask, 15) | 0,
   };
   const queue = typeof m?.queue === 'number' ? m.queue : m?.queue === 'Geometry' ? 2000 : m?.queue === 'AlphaTest' ? 2450 : m?.queue === 'Overlay' ? 4000 : 3000;
