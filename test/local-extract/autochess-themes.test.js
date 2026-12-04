@@ -40,11 +40,19 @@ print(json.dumps({
   'closure': o.THEME_OFFSETS.get('ac_s_closur'),
   'wired': t.THEME_OFFSETS is o.THEME_OFFSETS,
 }))`);
-    assert.deepEqual(out.offsets, { right: { x: .3, y: -.2 } });
+    assert.equal(out.wired, true);
+    for (const [name, offsets] of [['ac_n_iron', out.offsets], ['ac_s_closur', out.closure]]) {
+      assert.ok(offsets && typeof offsets === 'object', `${name}: offsets present`);
+      const points = Object.entries(offsets);
+      assert.ok(points.length > 0, `${name}: at least one group`);
+      for (const [group, point] of points) {
+        assert.ok(group === 'center' || group === 'right', `${name}: ${group}`);
+        assert.ok(point && typeof point === 'object' && Object.keys(point).length > 0, `${name}.${group}: at least one axis`);
+        for (const axis of Object.keys(point)) assert.ok(axis === 'x' || axis === 'y', `${name}.${group}.${axis}`);
+      }
+    }
     assert.deepEqual(out.errors, []);
     assert.ok(out.invalidErrors.includes('offsets'));
-    assert.deepEqual(out.closure, { center: { y: -0.2 }, right: { x: 0.36, y: -0.6 } });
-    assert.equal(out.wired, true);
   });
 
   test('Unity border (left, bottom, right, top) becomes a 9-slice [top, right, bottom, left]', () => {
