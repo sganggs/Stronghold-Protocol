@@ -482,12 +482,15 @@
   transition: transform var(--t-fast);
 }
 .team__btn:hover { transform: translateX(.03rem); }
+/* The seat, AI and you marks stay above every frame on the portrait: the theme's own avatar frame (§37.455, ::after z 1),
+   the 最终攻势 pair frame (.team__frame z 1) and the official 首领伤害 badge (.abadge--boss z 2) — the owner, 2026-12-04:
+   「有图标被遮盖」 */
 .team__seat {
-  position: absolute; left: -.02rem; top: -.04rem; font-size: .11rem; padding: 0 .04rem; line-height: 1.3;
+  position: absolute; z-index: 3; left: -.02rem; top: -.04rem; font-size: .11rem; padding: 0 .04rem; line-height: 1.3;
   background: rgba(8, 11, 10, .90); background: color-mix(in srgb, var(--bg-ink) 90%, transparent); color: var(--text-lo); border: 1px solid var(--line-2);
 }
-.team__ai { position: absolute; right: -.04rem; bottom: -.04rem; font-family: var(--font-num); font-size: .11rem; font-weight: 700; padding: 0 .04rem; background: #a9c3d8; color: #0b1520; }
-.team__you { position: absolute; right: -.08rem; top: -.08rem; width: .22rem; height: .22rem; display: grid; place-items: center; background: var(--mint-500); color: var(--text-on-mint); clip-path: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0 50%); }
+.team__ai { position: absolute; z-index: 3; right: -.04rem; bottom: -.04rem; font-family: var(--font-num); font-size: .11rem; font-weight: 700; padding: 0 .04rem; background: #a9c3d8; color: #0b1520; }
+.team__you { position: absolute; z-index: 3; right: -.08rem; top: -.08rem; width: .22rem; height: .22rem; display: grid; place-items: center; background: var(--mint-500); color: var(--text-on-mint); clip-path: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0 50%); }
 .team__you .icon { width: .14rem; height: .14rem; }
 .team__info { display: flex; flex-direction: column; gap: .02rem; min-width: 0; padding: .04rem .12rem .04rem .06rem; background: linear-gradient(90deg, rgba(8, 11, 10, .82), rgba(8, 11, 10, 0)); background: linear-gradient(90deg, color-mix(in srgb, var(--bg-ink) 82%, transparent), color-mix(in srgb, var(--bg-ink) 0%, transparent)); }
 .team__name { font-size: .15rem; font-weight: 500; color: var(--text-md); max-width: 1.5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 2px #000; }

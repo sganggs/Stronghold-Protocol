@@ -212,9 +212,11 @@ test('official own-interface sprites resolve only files that group has', () => {
   assert.equal(OWN_UI_SPRITES.ac_s_closur.own_dialog.sprite, 'sprites/window_main_frame.webp');
   assert.equal(OWN_UI_SPRITES.ac_s_closur.own_side_button.icon, '58%');
   assert.equal(OWN_UI_SPRITES.ac_s_closur.own_side_button.slice, undefined);
-  assert.deepEqual([...OWN_UI_SPRITES.ac_n_iron.own_panel.slice], [6, 6, 6, 6]);
+  assert.deepEqual([...OWN_UI_SPRITES.ac_n_iron.own_panel.slice], [8, 8, 8, 8]);
+  assert.equal(OWN_UI_SPRITES.ac_n_iron.own_panel.sprite, 'sprites/frame_outline.webp', 'a see-through middle (frame2_normal hid the pale DP icon)');
   assert.equal(OWN_UI_SPRITES.ac_n_iron.own_menu_button.sprite, 'sprites/frame2_normal.webp');
-  assert.deepEqual([...OWN_UI_SPRITES.ac_n_initial.own_dialog.slice], [85, 95, 86, 95]);
+  assert.deepEqual([...OWN_UI_SPRITES.ac_n_initial.own_dialog.slice], [8, 8, 8, 8]);
+  assert.equal(OWN_UI_SPRITES.ac_n_initial.own_dialog.sprite, 'sprites/check_frame.webp', 'bg_all drew its inner glow across the dialog');
   assert.equal(OWN_UI_SPRITES.ac_n_initial.own_menu_button.sprite, 'sprites/frame_glow.webp');
   assert.equal(OWN_UI_SPRITES.ac_n_initial.own_team_row.sprite, 'sprites/player_bg.webp');
 });

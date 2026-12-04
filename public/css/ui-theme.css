@@ -657,7 +657,12 @@ html[data-sp-match][data-sp-slot~="own_panel"]:not([data-sp-slice~="own_panel"])
   background-image: var(--sp-img-own_panel);
   background-size: 100% 100%; background-repeat: no-repeat;
 }
-html[data-sp-match][data-sp-slice~="own_panel"] :is(.dpbox, .vswitch) {
+/* The DP box is absolutely placed (right edge, mid height): it keeps its own position — `relative` dropped it into the
+   HUD's flow, a full-width framed band across the board (the owner, 2026-12-04: 「有图标被遮盖」). The view switch is in flow. */
+html[data-sp-match][data-sp-slice~="own_panel"] .dpbox {
+  isolation: isolate; border-color: transparent;
+}
+html[data-sp-match][data-sp-slice~="own_panel"] .vswitch {
   position: relative; isolation: isolate; border-color: transparent;
 }
 html[data-sp-match][data-sp-slice~="own_panel"] .dpbox::before,

@@ -36,14 +36,16 @@ export const OWN_UI_SPRITES = Object.freeze({
   }),
   ac_n_iron: Object.freeze({
     own_dialog: Object.freeze({ sprite: 'sprites/frame_outline.webp', slice: Object.freeze([8, 8, 8, 8]) }),
-    own_panel: Object.freeze({ sprite: 'sprites/frame2_normal.webp', slice: Object.freeze([6, 6, 6, 6]) }),
+    // the thin outline with a see-through middle: frame2_normal's pale fill hid the pale DP icon and the switch arrows
+    own_panel: Object.freeze({ sprite: 'sprites/frame_outline.webp', slice: Object.freeze([8, 8, 8, 8]) }),
     own_team_row: Object.freeze({ sprite: 'sprites/player_bg.webp' }),
     own_avatar_frame: Object.freeze({ sprite: 'sprites/frame1_normal.webp', slice: Object.freeze([8, 8, 8, 8]) }),
     own_side_button: Object.freeze({ sprite: 'sprites/frame2_normal.webp', slice: Object.freeze([6, 6, 6, 6]) }),
     own_menu_button: Object.freeze({ sprite: 'sprites/frame2_normal.webp', slice: Object.freeze([6, 6, 6, 6]) }),
   }),
   ac_n_initial: Object.freeze({
-    own_dialog: Object.freeze({ sprite: 'sprites/bg_all.webp', slice: Object.freeze([85, 95, 86, 95]) }),
+    // its teal outline: bg_all (the round result's glow box) drew its inner glow line across the dialog's content
+    own_dialog: Object.freeze({ sprite: 'sprites/check_frame.webp', slice: Object.freeze([8, 8, 8, 8]) }),
     own_panel: Object.freeze({ sprite: 'sprites/frame.webp', slice: Object.freeze([10, 10, 10, 10]) }),
     own_team_row: Object.freeze({ sprite: 'sprites/player_bg.webp' }),
     own_avatar_frame: Object.freeze({ sprite: 'sprites/frame_glow.webp', slice: Object.freeze([12, 12, 12, 12]) }),
