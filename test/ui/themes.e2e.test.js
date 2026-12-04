@@ -164,4 +164,37 @@ describe('界面主题 (headless Chrome)', { skip: !ENABLED && 'set SP_E2E=1 (an
       }
     }
   });
+
+  test('custom theme offsets survive reload', async (t) => {
+    const dir = mkdtempSync(join(tmpdir(), 'sp-theme-hud-'));
+    const zipPath = join(dir, 'theme.zip');
+    const json = JSON.stringify({
+      spTheme: 1, id: 'hud-offsets-e2e', name: 'HUD', offsets: { center: { x: .1, y: -.1 }, right: { x: .3, y: -.4 } },
+      images: { img_check_player: 'ui/check.png', img_check_enemy: 'ui/check.png' },
+    });
+    writeFileSync(zipPath, zipStored([
+      { name: 'theme.json', data: Buffer.from(json) },
+      { name: 'ui/check.png', data: PNG },
+    ]));
+    t.after(() => { unlinkSync(zipPath); rmdirSync(dir); });
+    const page = await browser.newPage();
+    t.after(() => page.close());
+    await page.setViewport({ width: 1280, height: 800 });
+    await seedReleaseRead(page);
+    await page.goto(`${base}/dev/game-mock.html?shot=1&phase=PREP`, { waitUntil: 'networkidle0', timeout: 60000 });
+    await page.click('button.gm__gear[aria-label="设置"]');
+    await page.click('[data-settings-tab="appearance"]');
+    await page.waitForSelector('[data-testid="theme-import-zip"]');
+    await (await page.$('[data-testid="theme-import-zip"]')).uploadFile(zipPath);
+    await page.waitForFunction(() => document.documentElement.dataset.spTheme === 'hud-offsets-e2e');
+    const readOffsets = () => page.evaluate(() => {
+      const style = document.documentElement.style;
+      return ['center-x', 'center-y', 'right-x', 'right-y'].map((key) => style.getPropertyValue(`--sp-offset-${key}`));
+    });
+    const before = await readOffsets();
+    assert.ok(before.every((value) => /^-?\d+(?:\.\d+)?rem$/.test(value)), JSON.stringify(before));
+    await page.reload({ waitUntil: 'networkidle0', timeout: 60000 });
+    await page.waitForFunction(() => document.documentElement.dataset.spTheme === 'hud-offsets-e2e');
+    assert.deepEqual(await readOffsets(), before);
+  });
 });

@@ -42,8 +42,11 @@ using textureRectOffset (bottom-left), so a button file matches the rect the pre
 shadow, a deco strip, or the end-card character: the named shop sprites are that ~200px card.
 [ASSUMED] The funds-card portrait is the unfolded shop image named char / avater_img / avatar_img,
 else the first UI Spine in the theme bundle (not the board trap).
+[ASSUMED] The top-bar offsets in offsets.py are eyeballed from the official screenshots, not extracted from the
+theme layout; a theme missing from that table keeps the stock top bar.
 """
 import json
+import math
 import os
 import re
 import shutil
@@ -54,6 +57,7 @@ import bundle_paths
 import skin_trap
 import ui_components as uic
 import unity_deps
+from offsets import THEME_OFFSETS
 
 THEME_IDS = ('ac_n_initial', 'ac_n_iron', 'ac_s_closur')
 DEFAULT_THEME = 'ac_n_initial'
@@ -714,8 +718,8 @@ def dub_groups(rows, dub_clips):
     return out
 
 
-def build_theme(meta, colors, images, banners, voice, voice_langs=None):
-    """spTheme 1 object. Keys are exactly the pack's, in the documented order; `voiceLangs` only when a dub exists."""
+def build_theme(meta, colors, images, banners, voice, voice_langs=None, offsets=None):
+    """spTheme 1 object. Optional voice dubs and offsets are kept only when present."""
     banner_out = {}
     for key in BANNER_KEYS:
         if key in (banners or {}):
@@ -736,6 +740,8 @@ def build_theme(meta, colors, images, banners, voice, voice_langs=None):
     }
     if voice_langs:
         doc['voiceLangs'] = voice_langs
+    if offsets is not None:
+        doc['offsets'] = offsets
     return doc
 
 
@@ -760,7 +766,7 @@ def theme_errors(doc):
     errors = []
     if not isinstance(doc, dict):
         return ['not an object']
-    extra = set(doc) - set(THEME_KEYS) - {'character', 'voiceLangs'}
+    extra = set(doc) - set(THEME_KEYS) - {'character', 'voiceLangs', 'offsets'}
     missing = set(THEME_KEYS) - set(doc)
     if extra:
         errors.append('extra keys: ' + ','.join(sorted(extra)))
@@ -768,6 +774,19 @@ def theme_errors(doc):
         errors.append('character')
     if 'voiceLangs' in doc and not voice_langs_ok(doc.get('voiceLangs')):
         errors.append('voiceLangs')
+    if 'offsets' in doc:
+        offsets = doc['offsets']
+        if not isinstance(offsets, dict) or set(offsets) - {'center', 'right'}:
+            errors.append('offsets')
+        else:
+            for point in offsets.values():
+                if not isinstance(point, dict) or set(point) - {'x', 'y'} or any(
+                    isinstance(value, bool) or not isinstance(value, (int, float))
+                    or (isinstance(value, float) and not math.isfinite(value)) or abs(value) > 2
+                    for value in point.values()
+                ):
+                    errors.append('offsets')
+                    break
     if missing:
         errors.append('missing keys: ' + ','.join(sorted(missing)))
     if doc.get('spTheme') != SP_THEME:
@@ -2150,7 +2169,15 @@ def _export_one(theme_id, loaded, books, outer_env, index, out_root, manifest, l
         'description': skin.get('skinDesc') or '',
         'version': version,
     }
-    theme = build_theme(skin_meta, colors_of(color_row), images, banners, voice, voice_langs)
+    theme = build_theme(
+        skin_meta,
+        colors_of(color_row),
+        images,
+        banners,
+        voice,
+        voice_langs,
+        THEME_OFFSETS.get(theme_id),
+    )
     if character:
         theme['character'] = character
     problems = theme_errors(theme)
