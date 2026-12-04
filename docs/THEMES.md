@@ -247,7 +247,10 @@ and the dialog has no 关闭 in its footer: the strategy draft's 本局信息) o
 (the ✕'s centre in sprite units from the top-right corner). `applyOfficialOwnSprites` writes `--sp-own-x-r` /
 `--sp-own-x-t` and `data-sp-own-dialog-x` on `<html>`, and every closable dialog of the match puts a see-through
 `.modal__x` on that ✕ (centre at those units × .0144rem, the frame's corner scale), so the drawn ✕ closes; a `closeX`
-dialog shows no second ✕. A third-party pack's `own_dialog` cannot name a ✕ position yet.
+dialog shows no second ✕. A pack's own frame does the same with `"own_dialog": { "src", "slice", "close": [right, top] }`:
+two integers 0–4096, the ✕'s centre in the picture's pixels from its top-right corner, used only with a slice (explicit,
+as the corner is drawn at the slice scale). `applyThemeTo` writes the same variables and flag; a bad value is refused as
+`bad-close` (关闭按钮位置无效) and only the position is dropped, the picture stays. `close` on another slot is ignored.
 
 **The bond sprites' tint (§37.457).** The bond board sprites (`ui/bondBoardIcon/*`, the ring and the lit centre) are one
 mint picture for every theme. The derived rule also carries `--sp-own-tint` (`ownUiTint` in `shared/uiTheme.js`): the

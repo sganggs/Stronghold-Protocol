@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { cssTintRgb, ownUiTint } from '../../shared/uiTheme.js';
+import { applyThemeTo, assessTheme, cssTintRgb, ownUiTint, themeDeclarations } from '../../shared/uiTheme.js';
 import { OWN_UI_SPRITES, ownUiCssText, resolveOwnUiSprites } from '../../public/js/ui/ownUi.js';
 import { applyOfficialOwnSprites } from '../../public/js/uiTheme.js';
 
@@ -158,4 +158,67 @@ test('Modal: a closable dialog carries the top-right ✕; closeX shows it and fo
   assert.match(rule[1], /color: transparent/);
   assert.match(rule[1], /top: calc\(var\(--sp-own-x-t, 13\) \* \.0144rem\); right: calc\(var\(--sp-own-x-r, 16\) \* \.0144rem\);/);
   assert.match(rule[1], /transform: translate\(50%, -50%\)/, 'centred on the ✕');
+});
+
+const manifest = (images) => JSON.stringify({ spTheme: 1, id: 'own-fan', name: '自制', images });
+const imageFile = (path) => ({ path, size: 16, width: 64, height: 64, measured: true });
+
+test('a pack\'s own dialog frame names its drawn ✕ with images.own_dialog.close; a bad value drops only the position', () => {
+  const files = [imageFile('ui/dialog.png'), imageFile('ui/panel.png')];
+  const ok = assessTheme({ jsonText: manifest({
+    own_dialog: { src: 'ui/dialog.png', slice: [38, 62, 16, 124], close: [16, 13] },
+    own_panel: { src: 'ui/panel.png', slice: [8, 8, 8, 8], close: [4, 4] },
+  }), files });
+  assert.equal(ok.ok, true);
+  assert.deepEqual(ok.images.own_dialog, { path: 'ui/dialog.png', slice: [38, 62, 16, 124], close: [16, 13] });
+  assert.deepEqual(ok.images.own_panel, { path: 'ui/panel.png', slice: [8, 8, 8, 8] }, 'only the dialog frame has a close');
+  assert.equal(ok.refused.length, 0);
+  for (const close of [[1.5, 2], [-1, 3], [1, 2, 3], 'x', [4097, 1], { right: 16, top: 13 }]) {
+    const bad = assessTheme({ jsonText: manifest({ own_dialog: { src: 'ui/dialog.png', slice: [38, 62, 16, 124], close } }), files });
+    assert.deepEqual(bad.images.own_dialog, { path: 'ui/dialog.png', slice: [38, 62, 16, 124] }, JSON.stringify(close));
+    assert.ok(bad.refused.some((row) => row.path === 'images.own_dialog.close' && row.code === 'bad-close'), JSON.stringify(close));
+  }
+  assert.match(read('public/js/ui/themeSettings.js'), /case 'bad-close': return t\('关闭按钮位置无效'\);/);
+  for (const lang of ['en', 'ja', 'ko', 'zh-TW']) {
+    assert.ok(JSON.parse(read(`public/i18n/${lang}.json`))['关闭按钮位置无效'], lang);
+  }
+});
+
+test('the declarations carry a pack\'s ✕ position with a slice; the page flag follows the pack and survives the official pass', () => {
+  const pack = (close, slice = [38, 62, 16, 124]) => ({ id: 'own-fan', images: { own_dialog: { url: 'blob:test/dialog', slice, ...(close ? { close } : {}) } } });
+  const decl = themeDeclarations(pack([16, 13]));
+  assert.equal(decl.props['--sp-own-x-r'], '16');
+  assert.equal(decl.props['--sp-own-x-t'], '13');
+  assert.equal(decl.dialogX, true);
+  assert.equal(themeDeclarations(pack([16, 13], null)).dialogX, false, 'no slice: no frame corner to measure from');
+  assert.equal(themeDeclarations(pack(['16', 'x'])).dialogX, false, 'a damaged stored value');
+  assert.equal(themeDeclarations(pack(null)).dialogX, false);
+  assert.equal(themeDeclarations(null).dialogX, false);
+
+  const root = fakeRoot();
+  applyThemeTo(root, pack([16, 13]));
+  assert.equal(root.dataset.spOwnDialogX, '1');
+  assert.equal(root.props.get('--sp-own-x-r'), '16');
+  applyOfficialOwnSprites(root, pack([16, 13]), {}); // a third-party pack: the official pass clears only its own extras
+  assert.equal(root.dataset.spOwnDialogX, '1');
+  assert.equal(root.props.get('--sp-own-x-t'), '13');
+  applyThemeTo(root, pack(null));
+  assert.equal(root.dataset.spOwnDialogX, undefined);
+  assert.equal(root.props.has('--sp-own-x-r'), false);
+  applyThemeTo(root, pack([16, 13]));
+  applyThemeTo(root, null);
+  assert.equal(root.dataset.spOwnDialogX, undefined, 'no pack');
+
+  // 可露希尔 after a pack with its own ✕: the official default takes over, then a pack without one clears it
+  const group = 'themes/ac_s_closur';
+  const groups = { [group]: { 'sprites/window_main_frame.webp': { path: `/assets/local/${group}/sprites/window_main_frame.webp` } } };
+  applyThemeTo(root, pack([20, 20]));
+  applyThemeTo(root, { id: 'ac_s_closur', builtin: false, colors: {} });
+  applyOfficialOwnSprites(root, { id: 'ac_s_closur' }, groups);
+  assert.equal(root.dataset.spOwnDialogX, '1');
+  assert.equal(root.props.get('--sp-own-x-r'), '16');
+  applyThemeTo(root, pack(null));
+  applyOfficialOwnSprites(root, pack(null), groups);
+  assert.equal(root.dataset.spOwnDialogX, undefined);
+  assert.equal(root.props.has('--sp-own-x-r'), false);
 });

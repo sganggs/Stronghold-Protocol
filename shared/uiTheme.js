@@ -579,6 +579,18 @@ function cleanText(value, max, { required = false } = {}) {
   return text;
 }
 
+/**
+ * `close` of `images.own_dialog`: `[right, top]`, two integers 0–4096 — the centre of a ✕ the picture draws, in its pixels
+ * from the top-right corner (§37.457). Anything else is null.
+ */
+function closeOf(raw) {
+  if (!Array.isArray(raw) || raw.length !== 2) return null;
+  for (const n of raw) {
+    if (typeof n !== 'number' || !Number.isInteger(n) || n < 0 || n > THEME_LIMITS.slice) return null;
+  }
+  return [raw[0], raw[1]];
+}
+
 function sliceOf(raw) {
   if (!Array.isArray(raw) || raw.length !== 4) return null;
   const nums = [];
@@ -710,7 +722,7 @@ export function assessTheme(input) {
     return { ok: true };
   }
 
-  /** @type {Record<string, { path: string, slice: number[] | null }>} */
+  /** @type {Record<string, { path: string, slice: number[] | null, close?: number[] }>} */
   const images = {};
   if (doc.images != null && !isObj(doc.images)) refused.push({ path: 'images', code: 'bad-type' });
   else if (isObj(doc.images)) {
@@ -720,18 +732,25 @@ export function assessTheme(input) {
       let src = raw;
       /** @type {number[] | null} */
       let slice = null;
+      /** @type {number[] | null} */
+      let close = null;
       if (isObj(raw)) {
         src = raw.src;
         if (raw.slice != null) {
           slice = sliceOf(raw.slice);
           if (!slice) { refused.push({ path: `images.${key}`, code: 'bad-slice' }); continue; }
         }
+        // a dialog frame that draws its own ✕ says where (§37.457); a bad value drops only the position, not the picture
+        if (key === 'own_dialog' && raw.close != null) {
+          close = closeOf(raw.close);
+          if (!close) refused.push({ path: `images.${key}.close`, code: 'bad-close' });
+        }
       }
       if (typeof src !== 'string' || src === '') { refused.push({ path: `images.${key}`, code: 'bad-type' }); continue; }
       const file = takeFile(src, 'image');
       if (!file.ok) { refused.push({ path: `images.${key}`, code: file.code }); continue; }
       if (!WIRED_SLOT.has(key)) { unused.images.push(key); continue; }
-      images[key] = { path: themeRelPath(src), slice };
+      images[key] = close ? { path: themeRelPath(src), slice, close } : { path: themeRelPath(src), slice };
       used.images.push(key);
     }
   }
@@ -1223,10 +1242,10 @@ export function ownUiTint(colors) {
 /**
  * CSS custom properties for one resolved pack. `null` and the built-in pack paint nothing.
  * Image values are `url("blob:…")` only. A slot with no url is omitted, so the built-in rule stays.
- * @param {{ id?: string, builtin?: boolean, colors?: Record<string, string>, tokens?: Record<string, string>, images?: Record<string, { url?: string, slice?: number[] | null }>, banners?: Record<string, string | { url?: string, slice?: number[] | null }> } | null} pack
+ * @param {{ id?: string, builtin?: boolean, colors?: Record<string, string>, tokens?: Record<string, string>, images?: Record<string, { url?: string, slice?: number[] | null, close?: number[] }>, banners?: Record<string, string | { url?: string, slice?: number[] | null }> } | null} pack
  */
 export function themeDeclarations(pack) {
-  const empty = { id: '', props: {}, slots: [], slices: [], banners: [], colors: [] };
+  const empty = { id: '', props: {}, slots: [], slices: [], banners: [], colors: [], dialogX: false };
   if (!pack || pack.builtin || typeof pack.id !== 'string' || !pack.id || pack.id === BUILTIN_ID) return empty;
   /** @type {Record<string, string>} */
   const props = {};
@@ -1234,6 +1253,7 @@ export function themeDeclarations(pack) {
   const slices = [];
   const banners = [];
   const colors = [];
+  let dialogX = false;
   for (const key of COLOR_KEYS) {
     const cssName = COLOR_VAR[key];
     const value = pack.colors?.[key];
@@ -1259,6 +1279,13 @@ export function themeDeclarations(pack) {
       if (slice) {
         Object.assign(props, sliceDeclarations(slot, slice));
         slices.push(slot);
+        // the frame's own ✕ (§37.457): the dialogs' close button sits on it (ui-theme.css, data-sp-own-dialog-x)
+        const close = slot === 'own_dialog' && Array.isArray(img.close) && img.close.length === 2 ? img.close.map(Number) : null;
+        if (close && close.every((n) => Number.isInteger(n) && n >= 0 && n <= THEME_LIMITS.slice)) {
+          props['--sp-own-x-r'] = String(close[0]);
+          props['--sp-own-x-t'] = String(close[1]);
+          dialogX = true;
+        }
       }
     }
   }
@@ -1283,7 +1310,7 @@ export function themeDeclarations(pack) {
     }
   }
   if (!Object.keys(props).length) return empty;
-  return { id: pack.id, props, slots, slices, banners, colors };
+  return { id: pack.id, props, slots, slices, banners, colors, dialogX };
 }
 
 /** Serialized custom properties. Empty when nothing is themed — the default look adds no text. */
@@ -1320,6 +1347,7 @@ export function applyThemeTo(root, pack) {
     delete root.dataset.spSlice;
     delete root.dataset.spBanner;
     delete root.dataset.spColor;
+    delete root.dataset.spOwnDialogX;
     return;
   }
   root.dataset.spTheme = decl.id;
@@ -1327,6 +1355,9 @@ export function applyThemeTo(root, pack) {
   setList(root.dataset, 'spSlice', decl.slices);
   setList(root.dataset, 'spBanner', decl.banners);
   setList(root.dataset, 'spColor', decl.colors);
+  // a pack's own dialog frame with its ✕ (images.own_dialog.close); an official default is applyOfficialOwnSprites'
+  if (decl.dialogX) root.dataset.spOwnDialogX = '1';
+  else delete root.dataset.spOwnDialogX;
 }
 
 /**

@@ -189,12 +189,12 @@ export function createThemeLibrary(opts = {}) {
       made.set(path, url);
       return url;
     };
-    /** @type {Record<string, { url: string, slice: number[] | null }>} */
+    /** @type {Record<string, { url: string, slice: number[] | null, close?: number[] }>} */
     const images = {};
     for (const [slot, img] of Object.entries(rec.images || {})) {
       const url = urlFor(img.path);
       if (!url) continue;
-      images[slot] = { url, slice: img.slice || null };
+      images[slot] = Array.isArray(img.close) ? { url, slice: img.slice || null, close: img.close } : { url, slice: img.slice || null };
     }
     /** @type {Record<string, { url: string, slice: number[] | null }>} */
     const banners = {};
@@ -1083,7 +1083,7 @@ export function writeOwnUiStyle(doc, { colors = null, tokens = null, enabled = f
 
 /** Properties and dataset tokens this module painted for official own-interface defaults. */
 function blankOwn() {
-  return { props: [], slots: [], slices: [] };
+  return { props: [], slots: [], slices: [], dialogX: false };
 }
 
 const ownExtras = new WeakMap();
@@ -1129,7 +1129,8 @@ function clearOwnExtras(root, keepSlots) {
     else delete root.dataset.spSlice;
   }
   delete root.dataset.spOwnAround;
-  delete root.dataset.spOwnDialogX;
+  // only the flag this function set: a pack's own dialog ✕ (applyThemeTo) stays
+  if (prev.dialogX) delete root.dataset.spOwnDialogX;
   ownExtras.set(root, blankOwn());
 }
 
@@ -1200,6 +1201,7 @@ export function applyOfficialOwnSprites(root, pack, groups, { enabled = true } =
       rememberOwn(root, '--sp-own-x-r');
       rememberOwn(root, '--sp-own-x-t');
       root.dataset.spOwnDialogX = '1';
+      rec.dialogX = true;
     }
   }
   if (slots.size) root.dataset.spSlot = [...slots].join(' ');

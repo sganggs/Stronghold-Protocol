@@ -24,6 +24,7 @@ function fileFailText(code) {
     case 'audio-too-big': return t('音频过大');
     case 'missing': return t('缺少文件');
     case 'bad-slice': return t('切图参数无效');
+    case 'bad-close': return t('关闭按钮位置无效');
     case 'bad-color': return t('颜色无效');
     case 'bad-token': return t('界面变量无效');
     case 'bad-voice': return t('语音文件无效');

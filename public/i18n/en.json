@@ -2559,6 +2559,7 @@
   "音频过大": "Audio is too large",
   "缺少文件": "File is missing",
   "切图参数无效": "The slice is not valid",
+  "关闭按钮位置无效": "The close button position is not valid",
   "颜色无效": "The colour is not valid",
   "界面变量无效": "The interface variable is not valid",
   "语音文件无效": "The voice file is not valid",
