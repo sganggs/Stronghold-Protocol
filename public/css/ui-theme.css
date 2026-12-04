@@ -685,6 +685,16 @@ html[data-sp-match][data-sp-slice~="own_avatar_frame"] .team .pavatar::after {
   border-image-slice: var(--sp-slice-own_avatar_frame);
   border-image-width: var(--sp-slice-rem-own_avatar_frame);
 }
+/* An official frame with its own geometry around the portrait (ui/ownUi.js `around`: 可露希尔's 首领伤害 ranking frame): placed
+   and sized in the portrait's units (--pa / unit), its window interior filled (the sprite's middle is see-through). */
+html[data-sp-match][data-sp-own-around~="own_avatar_frame"][data-sp-slice~="own_avatar_frame"] .team .pavatar::after {
+  --ava-u: calc(var(--pa) / var(--sp-own-ava-unit, 70));
+  inset: calc(-1 * var(--ava-u) * var(--sp-own-ava-ot, 0)) calc(-1 * var(--ava-u) * var(--sp-own-ava-or, 0))
+    calc(-1 * var(--ava-u) * var(--sp-own-ava-ob, 0)) calc(-1 * var(--ava-u) * var(--sp-own-ava-ol, 0));
+  border-image-slice: var(--sp-slice-own_avatar_frame) fill;
+  border-image-width: calc(var(--ava-u) * var(--sp-own-ava-wt, 0)) calc(var(--ava-u) * var(--sp-own-ava-wr, 0))
+    calc(var(--ava-u) * var(--sp-own-ava-wb, 0)) calc(var(--ava-u) * var(--sp-own-ava-wl, 0));
+}
 
 html[data-sp-match][data-sp-slot~="own_side_button"]:not([data-sp-slice~="own_side_button"]) .effect {
   background-color: transparent; background-image: var(--sp-img-own_side_button);

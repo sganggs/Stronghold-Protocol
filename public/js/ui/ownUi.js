@@ -18,14 +18,19 @@ export const OWN_UI_SLOTS = Object.freeze([
 /**
  * [ASSUMED] Official sprite + slice for a slot the pack's theme.json does not name.
  * `icon` is `--sp-own-side-icon` (the effect glyph). Absent means the CSS default, 86%.
- * @type {Readonly<Record<string, Readonly<Record<string, { sprite: string, slice?: readonly number[], icon?: string }>>>>}
+ * `around` (own_avatar_frame): the official geometry around the portrait in its own units — `unit` the portrait's size, `out`
+ * how far the frame reaches past it [top, right, bottom, left]; the slice widths are in the same units (one sprite pixel each).
+ * @type {Readonly<Record<string, Readonly<Record<string, { sprite: string, slice?: readonly number[], icon?: string, around?: { unit: number, out: readonly number[] } }>>>>}
  */
 export const OWN_UI_SPRITES = Object.freeze({
   ac_s_closur: Object.freeze({
     own_dialog: Object.freeze({ sprite: 'sprites/window_main_frame.webp', slice: Object.freeze([38, 62, 16, 124]) }),
     own_panel: Object.freeze({ sprite: 'sprites/rest_window_back.webp', slice: Object.freeze([12, 8, 4, 8]) }),
     own_team_row: Object.freeze({ sprite: 'sprites/player_bg.webp' }),
-    own_avatar_frame: Object.freeze({ sprite: 'sprites/avatar_desc.webp', slice: Object.freeze([16, 16, 16, 16]) }),
+    // the official player frame of 可露希尔's 首领伤害 ranking (panel_boss_damage boss_damage_rank_2/3 cross_frame: sliced
+    // [26, 0, 15, 0], 80.65 × 83 around a ~70-unit avatar, 3.5 up — its bottom on the avatar's, the title bar half above);
+    // the round-101 first choice, avatar_desc, is a corner tick, not a frame (the owner: 「头像框感觉有点丑」)
+    own_avatar_frame: Object.freeze({ sprite: 'sprites/img_player_damage_frame02.webp', slice: Object.freeze([26, 0, 15, 0]), around: Object.freeze({ unit: 70, out: Object.freeze([13.4, 5.3, 0, 5.3]) }) }),
     own_side_button: Object.freeze({ sprite: 'sprites/frame_highlv_tv.webp', icon: '58%' }),
     own_menu_button: Object.freeze({ sprite: 'sprites/tip_bg.webp' }),
   }),
@@ -73,12 +78,12 @@ function groupUrl(groups, group, name) {
  * @param {Record<string, Record<string, { path?: string, w?: number, h?: number }>> | null | undefined} groups
  * @param {string | null | undefined} themeId
  * @param {ReadonlySet<string>} namedSlots slots the pack's own images already set
- * @returns {Record<string, { url: string, slice: number[] | null, icon: string | null }>}
+ * @returns {Record<string, { url: string, slice: number[] | null, icon: string | null, around: { unit: number, out: number[] } | null }>}
  */
 export function resolveOwnUiSprites(groups, themeId, namedSlots) {
   const theme = officialThemeById(themeId);
   const table = theme ? OWN_UI_SPRITES[theme.id] : null;
-  /** @type {Record<string, { url: string, slice: number[] | null, icon: string | null }>} */
+  /** @type {Record<string, { url: string, slice: number[] | null, icon: string | null, around: { unit: number, out: number[] } | null }>} */
   const out = {};
   if (!theme || !table) return out;
   const named = namedSlots || new Set();
@@ -92,6 +97,7 @@ export function resolveOwnUiSprites(groups, themeId, namedSlots) {
       url,
       slice: row.slice ? [...row.slice] : null,
       icon: row.icon || null,
+      around: row.around ? { unit: row.around.unit, out: [...row.around.out] } : null,
     };
   }
   return out;

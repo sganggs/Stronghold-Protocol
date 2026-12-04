@@ -233,7 +233,7 @@ have no official counterpart. The choices below are ours and get tuned from scre
 | `own_dialog` | `window_main_frame`, slice [38, 62, 16, 124] | `frame_outline`, slice [8, 8, 8, 8] | `bg_all`, slice [85, 95, 86, 95] |
 | `own_panel` | `rest_window_back`, slice [12, 8, 4, 8] | `frame2_normal`, slice [6, 6, 6, 6] | `frame`, slice [10, 10, 10, 10] |
 | `own_team_row` | `player_bg` | `player_bg` | `player_bg` |
-| `own_avatar_frame` | `avatar_desc`, slice [16, 16, 16, 16] | `frame1_normal`, slice [8, 8, 8, 8] | `frame_glow`, slice [12, 12, 12, 12] |
+| `own_avatar_frame` | `img_player_damage_frame02`, slice [26, 0, 15, 0], placed as in its 首领伤害 ranking (80.65 × 83 around a 70-unit portrait, the title bar half above; `around`) | `frame1_normal`, slice [8, 8, 8, 8] | `frame_glow`, slice [12, 12, 12, 12] |
 | `own_side_button` | `frame_highlv_tv` (icon 58%) | `frame2_normal`, slice [6, 6, 6, 6] | `frame_glow`, slice [12, 12, 12, 12] |
 | `own_menu_button` | `tip_bg` | `frame2_normal`, slice [6, 6, 6, 6] | `frame_glow`, slice [12, 12, 12, 12] |
 

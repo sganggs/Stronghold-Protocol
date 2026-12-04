@@ -1108,7 +1108,7 @@ function clearOwnExtras(root, keepSlots) {
   const prev = ownExtras.get(root) || blankOwn();
   const keep = keepSlots || new Set();
   for (const name of prev.props) {
-    if (name === '--sp-own-side-icon') {
+    if (name === '--sp-own-side-icon' || name.startsWith('--sp-own-ava-')) {
       root.style.removeProperty(name);
       continue;
     }
@@ -1128,6 +1128,7 @@ function clearOwnExtras(root, keepSlots) {
     if (slices.length) root.dataset.spSlice = slices.join(' ');
     else delete root.dataset.spSlice;
   }
+  delete root.dataset.spOwnAround;
   ownExtras.set(root, blankOwn());
 }
 
@@ -1179,6 +1180,17 @@ export function applyOfficialOwnSprites(root, pack, groups, { enabled = true } =
     if (info.icon) {
       root.style.setProperty('--sp-own-side-icon', info.icon);
       rememberOwn(root, '--sp-own-side-icon');
+    }
+    if (info.around && info.slice) {
+      // the frame placed as the official one is around its portrait, scaled to ours (ui-theme.css: --pa units)
+      const [t, r, b, l] = info.slice;
+      const [ot, or, ob, ol] = info.around.out;
+      const vals = { unit: info.around.unit, ot, or, ob, ol, wt: t, wr: r, wb: b, wl: l };
+      for (const [k, v] of Object.entries(vals)) {
+        root.style.setProperty(`--sp-own-ava-${k}`, String(v));
+        rememberOwn(root, `--sp-own-ava-${k}`);
+      }
+      root.dataset.spOwnAround = slot;
     }
   }
   if (slots.size) root.dataset.spSlot = [...slots].join(' ');

@@ -306,7 +306,8 @@ test('theme paint rules are gated, and the sheets load after the device sheet', 
   // 卫戍协议终端 pack's ready button / 联防 plate / result box, drawn whole as the game's sliced Images (GitHub #963)
   for (const [, selector, body] of clean.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
     if (!/border-image[^;}]*\bfill\b/.test(body)) continue;
-    for (const one of selector.split(',')) assert.match(one.trim(), /::before$|^html\[data-sp-theme="ac_n_initial"\]\[data-sp-slice~="(?:prep_ready|coop|round_result|battleEnd|perfect)"\] /, one.trim());
+    // …and the own avatar frame laid OVER the portrait (§37.455: 可露希尔's ranking frame, its window interior see-through)
+    for (const one of selector.split(',')) assert.match(one.trim(), /::before$|\[data-sp-own-around~="own_avatar_frame"\]\S* \.team \.pavatar::after$|^html\[data-sp-theme="ac_n_initial"\]\[data-sp-slice~="(?:prep_ready|coop|round_result|battleEnd|perfect)"\] /, one.trim());
   }
   // a theme portrait never makes the 盟约 shop row taller than its cards (§37.233: the empty band under them)
   const hasChar = /\.shopbar:not\(\.shopbar--reg\) \.funds\.has-char\s*\{([^{}]*)\}/.exec(clean);

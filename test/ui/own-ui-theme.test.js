@@ -484,3 +484,15 @@ test('swept match CSS no longer names the old palette literals', () => {
   assert.match(box[0], /var\(--modal-bottom\)/);
   assert.doesNotMatch(box[0], /#1c2320|#111513/);
 });
+
+test('可露希尔\'s avatar frame is its 首领伤害 ranking frame, placed around the portrait in the official geometry', () => {
+  const row = OWN_UI_SPRITES.ac_s_closur.own_avatar_frame;
+  assert.equal(row.sprite, 'sprites/img_player_damage_frame02.webp');
+  assert.deepEqual([...row.slice], [26, 0, 15, 0]);
+  assert.deepEqual({ unit: row.around.unit, out: [...row.around.out] }, { unit: 70, out: [13.4, 5.3, 0, 5.3] });
+  const group = 'themes/ac_s_closur';
+  const got = resolveOwnUiSprites({ [group]: { 'sprites/img_player_damage_frame02.webp': { path: `/assets/local/${group}/sprites/img_player_damage_frame02.webp` } } }, 'ac_s_closur', new Set());
+  assert.deepEqual(got.own_avatar_frame.around, { unit: 70, out: [13.4, 5.3, 0, 5.3] });
+  const css = readFileSync(new URL('../../public/css/ui-theme.css', import.meta.url), 'utf8');
+  assert.match(css, /\[data-sp-own-around~="own_avatar_frame"\]\[data-sp-slice~="own_avatar_frame"\] \.team \.pavatar::after \{[^}]*--ava-u: calc\(var\(--pa\) \/ var\(--sp-own-ava-unit, 70\)\)/);
+});
