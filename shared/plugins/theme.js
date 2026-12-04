@@ -17,6 +17,7 @@ const THEME_VALUE_LIMIT = 400;
 /** @type {Readonly<Record<string, ThemeKind>>} token name → the grammar its value must match */
 export const THEME_TOKENS = Object.freeze({
   '--bg-0': 'colour', '--bg-1': 'colour', '--bg-2': 'colour', '--bg-3': 'colour', '--bg-4': 'colour', '--bg-glass': 'colour',
+  '--bg-ink': 'colour', '--modal-top': 'colour', '--modal-bottom': 'colour',
   '--line': 'colour', '--line-2': 'colour', '--line-3': 'colour',
   '--mint-500': 'colour', '--mint-400': 'colour', '--mint-600': 'colour', '--mint-glow': 'colour',
   '--mint-700': 'colour', '--mint-800': 'colour', '--mint-900': 'colour',

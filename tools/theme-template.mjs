@@ -14,7 +14,7 @@ import {
   BANNER_KEYS, DEFAULT_SKIN_COLORS, UNWIRED_IMAGE_SLOTS, VOICE_TRIGGERS, WIRED_IMAGE_SLOTS,
 } from '../shared/uiTheme.js';
 
-/** The starter manifest. Every slot, banner and trigger is listed and empty. */
+/** The starter manifest. Every slot, banner and trigger is listed and empty, including the own_* match slots. */
 export function themeTemplateDocument() {
   const images = {};
   for (const slot of [...WIRED_IMAGE_SLOTS, ...UNWIRED_IMAGE_SLOTS]) images[slot] = '';

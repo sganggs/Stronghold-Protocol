@@ -807,7 +807,7 @@ describe('keyboard & settings', () => {
   test('sanitizeSettings', () => {
     assert.deepEqual(sanitizeSettings(null), { ...DEFAULT_SETTINGS });
     assert.deepEqual(sanitizeSettings({ bgm: 3, sfx: -1, voice: 2, muted: 'yes', damageNumbers: false, quality: 'ultra' }),
-      { bgm: 1, sfx: 0, voice: 1, voiceLang: 'cn', voiceNative: false, voiceOverrides: {}, muted: false, damageNumbers: false, officialDamageNumbers: false, ammoEnergyCount: false, fullscreenWakeLock: false, bondTimers: false, combatMetrics: false, watchDuringBattle: false, prepDeployFold: true, quality: 'high', officialFx: 'auto', otherSkins: true, textSize: 'sm', uiTheme: '', themeMotion: true, arknightsCursor: false, shopSkillIcon: false, shopMarkStandIn: true, shopMarkProgress: true, shopFoldRewardHint: false, classicUi: false, keys: { ...DEFAULT_SETTINGS.keys } },
+      { bgm: 1, sfx: 0, voice: 1, voiceLang: 'cn', voiceNative: false, voiceOverrides: {}, muted: false, damageNumbers: false, officialDamageNumbers: false, ammoEnergyCount: false, fullscreenWakeLock: false, bondTimers: false, combatMetrics: false, watchDuringBattle: false, prepDeployFold: true, quality: 'high', officialFx: 'auto', otherSkins: true, textSize: 'sm', uiTheme: '', themeMotion: true, themeOwnUi: true, arknightsCursor: false, shopSkillIcon: false, shopMarkStandIn: true, shopMarkProgress: true, shopFoldRewardHint: false, classicUi: false, keys: { ...DEFAULT_SETTINGS.keys } },
       'a saved profile without `keys` (before 0.2.0) gets the default key map (test/ui/feedback5-hotkeys.test.js)');
     // 经典界面 (§37.398): off by default (the official look); only `true` brings the earlier remake screens back
     assert.equal(DEFAULT_SETTINGS.classicUi, false);
@@ -819,6 +819,10 @@ describe('keyboard & settings', () => {
     assert.equal(sanitizeSettings({ bgm: 0.5 }).themeMotion, true, 'a profile saved before the switch keeps the animations');
     assert.equal(sanitizeSettings({ themeMotion: false }).themeMotion, false);
     assert.equal(sanitizeSettings({ themeMotion: 0 }).themeMotion, true);
+    assert.equal(DEFAULT_SETTINGS.themeOwnUi, true);
+    assert.equal(sanitizeSettings({ bgm: 0.5 }).themeOwnUi, true, 'a profile saved before the switch keeps our own interface on the theme');
+    assert.equal(sanitizeSettings({ themeOwnUi: false }).themeOwnUi, false);
+    assert.equal(sanitizeSettings({ themeOwnUi: 0 }).themeOwnUi, true);
     // 显示其他玩家的皮肤 (docs/SKINS.md): on by default, and off only when the profile says so
     assert.equal(DEFAULT_SETTINGS.otherSkins, true);
     assert.equal(sanitizeSettings({ bgm: 0.5 }).otherSkins, true, 'a profile saved before the switch draws other players\' skins');

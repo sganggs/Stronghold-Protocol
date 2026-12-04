@@ -6,7 +6,7 @@
 // skinColorDataDict, skinEffectPreviewDict, skinVoiceTriggerDataDict, skinConsts.defaultAutoChessSkinId
 // ac_n_initial 「卫戍协议终端」. The cd unit and "lower priority wins" are not in that table — see VOICE_TRIGGERS.
 
-import { acceptColour, acceptThemeValue, THEME_VAR_LIMIT } from './plugins/theme.js';
+import { acceptColour, acceptThemeValue, THEME_TOKENS, THEME_VAR_LIMIT } from './plugins/theme.js';
 import { N_ } from './i18n.js';
 import { splitHashedPath } from './assetPaths.js';
 import { utf8 } from './sha256.js';
@@ -133,6 +133,9 @@ export const WIRED_IMAGE_SLOTS = Object.freeze([
   // The shop background's shadow behind both shops (§37.238). The official packs' own is their panel_shop_main bg_shadow.
   'shop_shadow',
   'bond_strip', 'detail_panel',
+  // Our own match interface (§37.455). Any pack may set these. An official pack that omits one still gets a
+  // sprite from public/js/ui/ownUi.js when 自制界面跟随主题 is on. Drawn only inside a match.
+  'own_dialog', 'own_panel', 'own_team_row', 'own_avatar_frame', 'own_side_button', 'own_menu_button',
 ]);
 
 /** Official names with no element here. Accepted and reported unused. */
@@ -162,6 +165,25 @@ const OFFICIAL_UNIT_REM = 1.44 / 100;
  */
 function sliceRem(slice) {
   return slice.map((n) => `${Number((n * OFFICIAL_UNIT_REM).toFixed(4))}rem`).join(' ');
+}
+
+/**
+ * CSS custom properties for one 9-slice. `own_dialog` also sets `--sp-slice-top-own_dialog` (the top width) so the
+ * dialog title can sit under the art's title bar: a `border-image-width` list cannot be read back as one side.
+ * @param {string} slot
+ * @param {readonly number[]} slice
+ * @returns {Record<string, string>}
+ */
+export function sliceDeclarations(slot, slice) {
+  if (!Array.isArray(slice) || slice.length !== 4) return {};
+  /** @type {Record<string, string>} */
+  const props = {
+    [`--sp-slice-${slot}`]: slice.join(' '),
+    [`--sp-slice-px-${slot}`]: slice.map((n) => `${n}px`).join(' '),
+    [`--sp-slice-rem-${slot}`]: sliceRem(slice),
+  };
+  if (slot === 'own_dialog') props['--sp-slice-top-own_dialog'] = `${Number((slice[0] * OFFICIAL_UNIT_REM).toFixed(4))}rem`;
+  return props;
 }
 
 /** skinEffectPreviewDict icon order: 9 模拟开始, 4 休整, 5 完美作战, 1 联防, 2 机变, 3 作战结束, 7 完美连胜, 6 最终攻势, 8 领袖伤害. */
@@ -947,6 +969,155 @@ export function cssUrl(url) {
 }
 
 /**
+ * A blob URL or a same-origin `/assets/` path safe inside `url("…")`. Official own-interface sprites are served
+ * paths, which `cssUrl` refuses; a pack's own file stays a blob URL.
+ * @param {string} url
+ */
+export function assetCssUrl(url) {
+  if (typeof url !== 'string') return null;
+  if (!url.startsWith('blob:') && !url.startsWith('/assets/')) return null;
+  if (/["\\()]/.test(url) || /[\u0000-\u001f]/.test(url)) return null;
+  return `url("${url}")`;
+}
+
+/**
+ * Today's neutral surfaces (public/css/theme.css). `ownUiTokens` tints these toward a pack's dark colour.
+ * A test checks each value against that file.
+ */
+export const OWN_UI_TOKEN_DEFAULTS = Object.freeze({
+  '--bg-0': '#0c0f0e',
+  '--bg-1': '#141816',
+  '--bg-2': '#1e2421',
+  '--bg-3': '#252c29',
+  '--bg-4': '#2d3632',
+  '--bg-glass': 'rgba(16, 20, 18, .82)',
+  '--line': '#2f3a35',
+  '--line-2': '#3e4b45',
+  '--line-3': '#58675f',
+  '--bg-ink': '#080b0a',
+  '--modal-top': '#1c2320',
+  '--modal-bottom': '#111513',
+});
+
+/** How far each neutral moves toward the pack's dark colour. `--bg-glass` keeps its alpha and mixes the rgb only. */
+const NEUTRAL_TOWARD_DARK = Object.freeze({
+  '--bg-0': 0.06,
+  '--bg-1': 0.07,
+  '--bg-2': 0.08,
+  '--bg-3': 0.09,
+  '--bg-4': 0.10,
+  '--line': 0.16,
+  '--line-2': 0.18,
+  '--line-3': 0.20,
+  '--bg-glass': 0.07,
+  '--bg-ink': 0.06,
+  '--modal-top': 0.08,
+  '--modal-bottom': 0.07,
+});
+
+/** sRGB channel 0–255, or null. An 8-digit hex's alpha is ignored. `alpha` is the source text of an rgb() alpha. */
+function colourParts(raw) {
+  if (typeof raw !== 'string') return null;
+  const v = raw.trim();
+  const hex = /^#([0-9a-fA-F]{3,8})$/.exec(v);
+  if (hex) {
+    const h = hex[1];
+    if (h.length !== 3 && h.length !== 4 && h.length !== 6 && h.length !== 8) return null;
+    const exp = h.length <= 4 ? h.slice(0, 3).split('').map((c) => c + c).join('') : h.slice(0, 6);
+    return {
+      rgb: [parseInt(exp.slice(0, 2), 16), parseInt(exp.slice(2, 4), 16), parseInt(exp.slice(4, 6), 16)],
+      alpha: null,
+    };
+  }
+  const fn = /^(?:rgb|rgba)\(([^)]*)\)$/.exec(v);
+  if (!fn) return null;
+  const body = fn[1].trim();
+  /** @type {string[]} */
+  let parts;
+  /** @type {string | null} */
+  let alpha = null;
+  if (body.includes(',')) {
+    parts = body.split(',').map((s) => s.trim());
+    if (parts.length === 4) alpha = parts.pop() ?? null;
+    if (parts.length !== 3) return null;
+  } else {
+    const bits = body.split('/').map((s) => s.trim());
+    if (bits.length > 2) return null;
+    parts = bits[0].split(/\s+/).filter(Boolean);
+    if (bits.length === 2) alpha = bits[1];
+    if (parts.length !== 3) return null;
+  }
+  const rgb = parts.map((p) => {
+    if (p.endsWith('%')) {
+      const n = Number(p.slice(0, -1));
+      return Number.isFinite(n) ? Math.round((n / 100) * 255) : NaN;
+    }
+    const n = Number(p);
+    return Number.isFinite(n) ? Math.round(n) : NaN;
+  });
+  if (rgb.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return null;
+  if (alpha != null && !/^(?:0|1|0?\.\d+)$/.test(alpha)) return null;
+  return { rgb, alpha };
+}
+
+/** `mix(a, b, t)` = a·(1−t) + b·t per channel, rounded. */
+function mixRgb(a, b, t) {
+  return a.map((c, i) => Math.round(c * (1 - t) + b[i] * t));
+}
+
+function hexOf(rgb) {
+  return `#${rgb.map((n) => n.toString(16).padStart(2, '0')).join('')}`;
+}
+
+/** Relative luminance of an sRGB channel triple (IEC 61966-2-1). */
+function relativeLuminance(rgb) {
+  const lin = (c) => {
+    const s = c / 255;
+    return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * lin(rgb[0]) + 0.7152 * lin(rgb[1]) + 0.0722 * lin(rgb[2]);
+}
+
+/**
+ * Design tokens for the interface we made ourselves, derived from a pack's accepted `colors` (§37.455).
+ * Uses `skinLightColor` (L) and `skinDarkColor` (D). One of them stands for both. Neither → `{}`.
+ * Only names in `THEME_TOKENS`. Text, gold, amber, red, ice, tiers, levels and difficulty stay out.
+ * @param {Record<string, string> | null | undefined} colors
+ * @returns {Record<string, string>}
+ */
+export function ownUiTokens(colors) {
+  const src = colors && typeof colors === 'object' ? colors : {};
+  const light = colourParts(src.skinLightColor);
+  const dark = colourParts(src.skinDarkColor);
+  const L = light?.rgb || dark?.rgb || null;
+  const D = dark?.rgb || light?.rgb || null;
+  if (!L || !D) return {};
+  /** @type {Record<string, string>} */
+  const out = {};
+  const put = (name, value) => {
+    if (Object.hasOwn(THEME_TOKENS, name)) out[name] = value;
+  };
+  put('--mint-500', hexOf(L));
+  put('--mint-400', hexOf(mixRgb(L, [255, 255, 255], 0.15)));
+  put('--mint-600', hexOf(mixRgb(L, D, 0.25)));
+  put('--mint-glow', hexOf(mixRgb(L, [255, 255, 255], 0.30)));
+  put('--mint-700', hexOf(mixRgb(mixRgb(L, D, 0.5), [0, 0, 0], 0.30)));
+  put('--mint-800', hexOf(mixRgb(D, [0, 0, 0], 0.60)));
+  put('--mint-900', hexOf(mixRgb(D, [0, 0, 0], 0.80)));
+  put('--mint-a10', `rgba(${L[0]}, ${L[1]}, ${L[2]}, .10)`);
+  put('--mint-a20', `rgba(${L[0]}, ${L[1]}, ${L[2]}, .20)`);
+  put('--mint-a35', `rgba(${L[0]}, ${L[1]}, ${L[2]}, .35)`);
+  put('--text-on-mint', relativeLuminance(L) > 0.40 ? '#0c0f0e' : '#f2f2f2');
+  for (const name of Object.keys(NEUTRAL_TOWARD_DARK)) {
+    const base = colourParts(OWN_UI_TOKEN_DEFAULTS[name]);
+    if (!base) continue;
+    const rgb = mixRgb(base.rgb, D, NEUTRAL_TOWARD_DARK[name]);
+    put(name, base.alpha == null ? hexOf(rgb) : `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${base.alpha})`);
+  }
+  return out;
+}
+
+/**
  * CSS custom properties for one resolved pack. `null` and the built-in pack paint nothing.
  * Image values are `url("blob:…")` only. A slot with no url is omitted, so the built-in rule stays.
  * @param {{ id?: string, builtin?: boolean, colors?: Record<string, string>, tokens?: Record<string, string>, images?: Record<string, { url?: string, slice?: number[] | null }>, banners?: Record<string, string | { url?: string, slice?: number[] | null }> } | null} pack
@@ -983,9 +1154,7 @@ export function themeDeclarations(pack) {
       slots.push(slot);
       const slice = Array.isArray(img.slice) && img.slice.length === 4 ? img.slice : (FRAME_SLOTS.has(slot) ? DEFAULT_FRAME_SLICE : null);
       if (slice) {
-        props[`--sp-slice-${slot}`] = slice.join(' ');
-        props[`--sp-slice-px-${slot}`] = slice.map((n) => `${n}px`).join(' ');
-        props[`--sp-slice-rem-${slot}`] = sliceRem(slice);
+        Object.assign(props, sliceDeclarations(slot, slice));
         slices.push(slot);
       }
     }
@@ -1005,9 +1174,7 @@ export function themeDeclarations(pack) {
       banners.push(key);
       const slice = banner && typeof banner === 'object' && Array.isArray(banner.slice) && banner.slice.length === 4 ? banner.slice : null;
       if (slice) {
-        props[`--sp-slice-${key}`] = slice.join(' ');
-        props[`--sp-slice-px-${key}`] = slice.map((n) => `${n}px`).join(' ');
-        props[`--sp-slice-rem-${key}`] = sliceRem(slice);
+        Object.assign(props, sliceDeclarations(key, slice));
         slices.push(key);
       }
     }

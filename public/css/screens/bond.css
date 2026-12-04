@@ -10,7 +10,7 @@
 .bglyph--mask { background-color: currentColor; -webkit-mask-size: contain; mask-size: contain; -webkit-mask-repeat: no-repeat;
   mask-repeat: no-repeat; -webkit-mask-position: center; mask-position: center; }
 .dbonds { display: flex; flex-wrap: wrap; gap: .08rem; }
-.dbond { display: inline-flex; align-items: center; gap: .05rem; padding: .03rem .1rem .03rem .05rem; font-size: calc(.15 * var(--t)); background: rgba(78, 216, 175, .08); border: 1px solid var(--mint-800); color: var(--mint-400); }
+.dbond { display: inline-flex; align-items: center; gap: .05rem; padding: .03rem .1rem .03rem .05rem; font-size: calc(.15 * var(--t)); background: rgba(78, 216, 175, .08); background: color-mix(in srgb, var(--mint-500) 8%, transparent); border: 1px solid var(--mint-800); color: var(--mint-400); }
 /* the unit's bonds in the header's right column, right under name / class (user playtest #2 item 9): icon, name,
    count / next threshold, tier pips — visible as soon as the card opens */
 .dbonds--top { gap: .05rem; margin-top: .06rem; }
@@ -20,7 +20,7 @@
   background: rgba(255, 255, 255, .03); border: 1px solid var(--line-2); cursor: var(--sp-cursor-default, default); }
 .dbonds--top button.dbond { cursor: var(--sp-cursor-pointer, pointer); }
 .dbonds--top button.dbond:hover { border-color: var(--mint-500); color: #fff; }
-.dbonds--top .dbond.is-active { color: var(--mint-400); background: rgba(78, 216, 175, .1); border-color: var(--mint-700); }
+.dbonds--top .dbond.is-active { color: var(--mint-400); background: rgba(78, 216, 175, .10); background: color-mix(in srgb, var(--mint-500) 10%, transparent); border-color: var(--mint-700); }
 .dbonds--top .dbond.is-core .dbond__name { font-weight: 700; }
 .dbond__icon { width: .26rem; height: .26rem; }
 .dbond:not(.is-active) .dbond__icon img { filter: brightness(0) invert(.6); }
@@ -29,7 +29,7 @@
 .dbond__count.is-max { color: var(--gold-2); }
 .dbond__tiers { display: inline-flex; gap: 2px; margin-left: .02rem; }
 .dbond__tiers i { width: .05rem; height: .12rem; background: rgba(255, 255, 255, .16); transform: skewX(-18deg); }
-.dbond__tiers i.on { background: var(--mint-400); box-shadow: 0 0 .04rem rgba(78, 216, 175, .8); }
+.dbond__tiers i.on { background: var(--mint-400); box-shadow: 0 0 .04rem rgba(78, 216, 175, .80); box-shadow: 0 0 .04rem color-mix(in srgb, var(--mint-500) 80%, transparent); }
 /* a bond the mode never activates (标准: 10 of 23 — gameLogic modeOffBonds) */
 .dbonds--top .dbond.is-off { border-style: dashed; border-color: rgba(255, 255, 255, .16); background: transparent; color: var(--text-dim); }
 .dbond.is-off .dbond__name { text-decoration: line-through; text-decoration-color: rgba(255, 84, 84, .6); }
@@ -138,7 +138,7 @@
 .bonds-toggle:focus-visible { outline: 2px solid var(--mint-500); outline-offset: -4px; }
 .bstrip { display: flex; align-items: flex-start; gap: .1rem; flex-wrap: nowrap; }
 .bstrip.is-frozen .bslot { opacity: .5; filter: saturate(.4); }
-.bstrip--empty { display: inline-flex; align-items: center; gap: .12rem; padding: .08rem .16rem; font-size: .15rem; color: var(--text-dim); background: rgba(8, 11, 10, .6); border: 1px dashed var(--line-2); }
+.bstrip--empty { display: inline-flex; align-items: center; gap: .12rem; padding: .08rem .16rem; font-size: .15rem; color: var(--text-dim); background: rgba(8, 11, 10, .60); background: color-mix(in srgb, var(--bg-ink) 60%, transparent); border: 1px dashed var(--line-2); }
 /* a watched teammate's bonds (DESIGN §20.15): an amber "👁 name" pill in front of the discs, amber rings. Horizontal at
    every width with a pixel floor (a vertical .12rem name was ~6-8 px per glyph on desktop / tablet, ~5 px on phones
    where 1rem is clamped at 40 px); centred on the discs, clear of the team panel below */
@@ -153,17 +153,17 @@
   .bstrip__owner .micro { font-size: max(.12rem, 9px); }
   .bstrip__eye { font-size: max(.15rem, 10px); }}
 .bstrip.is-other .bond__core { box-shadow: 0 0 0 1px rgba(246, 163, 41, .45); }
-.bstrip__more { align-self: center; font-size: .16rem; color: var(--text-lo); padding: .04rem .08rem; border: 1px solid var(--line-2); background: rgba(8, 11, 10, .7); }
+.bstrip__more { align-self: center; font-size: .16rem; color: var(--text-lo); padding: .04rem .08rem; border: 1px solid var(--line-2); background: rgba(8, 11, 10, .70); background: color-mix(in srgb, var(--bg-ink) 70%, transparent); }
 .bslot { position: relative; display: flex; flex-direction: column; align-items: center; width: .74rem; padding-top: .18rem; }
 .bslot .bond { --disc: .52rem; }
 .bslot .bond__name { font-size: .14rem; font-weight: 500; text-shadow: 0 1px 3px #000, 0 0 6px #000; }
-.bslot.is-open .bond__core { box-shadow: 0 0 0 2px var(--mint-400), 0 0 .2rem rgba(23, 249, 183, .6); }
+.bslot.is-open .bond__core { box-shadow: 0 0 0 2px var(--mint-400), 0 0 .2rem rgba(23, 249, 183, .60); box-shadow: 0 0 0 2px var(--mint-400), 0 0 .2rem color-mix(in srgb, var(--mint-glow) 60%, transparent); }
 /* a bond the mode never activates, with members (the server's `off` entry): the briefing's grey ✕ disc, the chips'
    struck name, 本局禁用 under it instead of the count */
 .bslot.is-off .bond__name { color: var(--text-dim); text-decoration: line-through; text-decoration-color: rgba(255, 84, 84, .6); }
 .bslot.is-off .bslot__off {
   position: static; margin-top: .02rem; font-size: .11rem; font-weight: 500; color: var(--text-dim); white-space: nowrap;
-  background: rgba(8, 11, 10, .85); border: 1px dashed rgba(255, 255, 255, .25);
+  background: rgba(8, 11, 10, .85); background: color-mix(in srgb, var(--bg-ink) 85%, transparent); border: 1px dashed rgba(255, 255, 255, .25);
 }
 
 /* Keep every bond reachable without shrinking its disc or extending over the right HUD. */
@@ -173,7 +173,7 @@
   pointer-events: auto; touch-action: pan-x; scrollbar-width: thin; }
 .bstrip-scroll .bslot { flex: none; }
 .gm__bonds .bstrip-scroll__arrow { flex: none; width: 44px; height: 44px; padding: 0;
-  background: rgba(8, 11, 10, .7); color: var(--mint); border: 1px solid var(--line-2); cursor: var(--sp-cursor-pointer, pointer); pointer-events: auto; }
+  background: rgba(8, 11, 10, .70); background: color-mix(in srgb, var(--bg-ink) 70%, transparent); color: var(--mint); border: 1px solid var(--line-2); cursor: var(--sp-cursor-pointer, pointer); pointer-events: auto; }
 .bstrip-scroll__arrow:disabled { opacity: .3; cursor: var(--sp-cursor-default, default); }
 .gm.is-pen .gm__bonds .bstrip-scroll *, .gm.has-sp .gm__bonds .bstrip-scroll * { pointer-events: none; }
 
@@ -352,7 +352,7 @@ button.bpop__harmony:hover { border-style: solid; color: #fff; }
 .bond.is-sprite .bond__core > .bond__icon, .bond.is-sprite .bond__core > .bond__glyph { position: relative; }
 
 /* Fielded members glow; elite portraits retain their existing gold border. */
-.bpop__member.is-on .square-op-thumb__art { border-color: var(--mint-400); box-shadow: 0 0 .1rem rgba(23, 249, 183, .45); }
+.bpop__member.is-on .square-op-thumb__art { border-color: var(--mint-400); box-shadow: 0 0 .1rem rgba(23, 249, 183, .45); box-shadow: 0 0 .1rem color-mix(in srgb, var(--mint-glow) 45%, transparent); }
 .bpop__member.is-on .square-op-thumb.is-golden .square-op-thumb__art { border-color: var(--gold); }
 
 /* Only fielded elite members keep gold; all non-fielded members use the original grey frame. */

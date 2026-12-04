@@ -7,10 +7,12 @@
 
 import { openZip, normalizePackPath } from './assetPack.js';
 import {
-  BUILTIN_ID, OFFICIAL_PACK_EXT, OFFICIAL_PACK_LIMITS, THEME_LIMITS, applyThemeTo, assessTheme, createVoiceGate,
+  BUILTIN_ID, OFFICIAL_PACK_EXT, OFFICIAL_PACK_LIMITS, THEME_LIMITS, applyThemeTo, assessTheme, assetCssUrl, createVoiceGate,
   derivedVoiceLangs, emptyCueState, installedOfficialThemes, officialAssetUrl, officialThemeById, setImportedThemeGroup,
-  stepThemeCues, stripThemePrefix, takeVoiceCues, themePathsOf, themeRelPath, themeRootOf, themeViewSnap, themeVoiceLines,
+  sliceDeclarations, stepThemeCues, stripThemePrefix, takeVoiceCues, themePathsOf, themeRelPath, themeRootOf, themeViewSnap,
+  themeVoiceLines,
 } from '../../shared/uiTheme.js';
+import { OWN_UI_SLOTS, ownUiCssText, resolveOwnUiSprites } from './ui/ownUi.js';
 
 const DB_NAME = 'sp-ui-themes';
 const DB_STORE = 'packs';
@@ -951,6 +953,8 @@ export function createThemeLibrary(opts = {}) {
       groupListeners.add(fn);
       return () => groupListeners.delete(fn);
     },
+    /** The server's local-asset groups (group → entries). Empty until the manifest has loaded. */
+    servedGroups: () => (assetManifest && assetManifest.groups && typeof assetManifest.groups === 'object' ? assetManifest.groups : {}),
     get: (id) => mem.get(id) || null,
     get sessionOnly() { return sessionOnly; },
     get lastReport() { return lastReport; },
@@ -1045,17 +1049,164 @@ function applySlotAspects(root, pack, key) {
   }
 }
 
+/** Drop `own_*` pictures so a switched-off 自制界面跟随主题 does not paint them. Explicit `tokens` stay. */
+export function packWithoutOwnSlots(pack) {
+  if (!pack?.images) return pack;
+  let images = null;
+  for (const slot of OWN_UI_SLOTS) {
+    if (!pack.images[slot]) continue;
+    if (!images) images = { ...pack.images };
+    delete images[slot];
+  }
+  return images ? { ...pack, images } : pack;
+}
+
+/**
+ * Write or clear `#sp-own-ui`. `active` is a real pack (not the built-in look). `enabled` is the setting.
+ * @param {Document | { getElementById: Function, createElement: Function, head?: { appendChild: Function }, documentElement?: { appendChild: Function } }} doc
+ * @param {{ colors?: Record<string, string> | null, tokens?: Record<string, string> | null, enabled?: boolean, active?: boolean }} [opts]
+ */
+export function writeOwnUiStyle(doc, { colors = null, tokens = null, enabled = false, active = false } = {}) {
+  if (!doc?.getElementById || !doc.createElement) return '';
+  let el = doc.getElementById('sp-own-ui');
+  if (!el) {
+    el = doc.createElement('style');
+    el.id = 'sp-own-ui';
+    const parent = doc.head || doc.documentElement;
+    if (!parent?.appendChild) return '';
+    parent.appendChild(el);
+  }
+  const text = active && enabled ? ownUiCssText(colors, tokens) : '';
+  el.textContent = text;
+  return text;
+}
+
+/** Properties and dataset tokens this module painted for official own-interface defaults. */
+function blankOwn() {
+  return { props: [], slots: [], slices: [] };
+}
+
+const ownExtras = new WeakMap();
+
+/** The own_* slot a custom property belongs to, or ''. `--sp-own-side-icon` is not one of these. */
+function slotOfOwnProp(name) {
+  if (name.startsWith('--sp-img-')) return name.slice('--sp-img-'.length);
+  if (name.startsWith('--sp-slice-top-')) return name.slice('--sp-slice-top-'.length);
+  if (name.startsWith('--sp-slice-rem-')) return name.slice('--sp-slice-rem-'.length);
+  if (name.startsWith('--sp-slice-px-')) return name.slice('--sp-slice-px-'.length);
+  if (name.startsWith('--sp-slice-')) return name.slice('--sp-slice-'.length);
+  return '';
+}
+
+/**
+ * Drop the previous official defaults. A slot in `keepSlots` was just written by applyThemeTo from the pack's own
+ * image, so its properties and dataset token stay. `--sp-own-side-icon` is ours alone and always goes.
+ * @param {{ style: { removeProperty: Function }, dataset: Record<string, string> }} root
+ * @param {ReadonlySet<string>} keepSlots
+ */
+function clearOwnExtras(root, keepSlots) {
+  const prev = ownExtras.get(root) || blankOwn();
+  const keep = keepSlots || new Set();
+  for (const name of prev.props) {
+    if (name === '--sp-own-side-icon') {
+      root.style.removeProperty(name);
+      continue;
+    }
+    const slot = slotOfOwnProp(name);
+    if (slot && keep.has(slot)) continue;
+    root.style.removeProperty(name);
+  }
+  const dropSlot = new Set(prev.slots.filter((slot) => !keep.has(slot)));
+  const dropSlice = new Set(prev.slices.filter((slot) => !keep.has(slot)));
+  if (dropSlot.size) {
+    const slots = (root.dataset.spSlot || '').split(/\s+/).filter((s) => s && !dropSlot.has(s));
+    if (slots.length) root.dataset.spSlot = slots.join(' ');
+    else delete root.dataset.spSlot;
+  }
+  if (dropSlice.size) {
+    const slices = (root.dataset.spSlice || '').split(/\s+/).filter((s) => s && !dropSlice.has(s));
+    if (slices.length) root.dataset.spSlice = slices.join(' ');
+    else delete root.dataset.spSlice;
+  }
+  ownExtras.set(root, blankOwn());
+}
+
+function rememberOwn(root, name) {
+  ownExtras.get(root).props.push(name);
+}
+
+/**
+ * Official default pictures for own_* slots the pack did not name. Clears the previous defaults first.
+ * A missing file paints nothing for that slot. `enabled` false only clears.
+ * @param {{ style: { setProperty: Function, removeProperty: Function }, dataset: Record<string, string> }} root
+ * @param {{ id?: string, images?: Record<string, { url?: string }> } | null} pack
+ * @param {Record<string, Record<string, { path?: string, w?: number, h?: number }>> | null | undefined} groups
+ * @param {{ enabled?: boolean }} [opts]
+ */
+export function applyOfficialOwnSprites(root, pack, groups, { enabled = true } = {}) {
+  if (!root?.style?.setProperty || !root.dataset) return;
+  const official = !!(enabled && pack && officialThemeById(pack.id));
+  const named = new Set();
+  if (official) {
+    for (const slot of OWN_UI_SLOTS) {
+      if (pack.images?.[slot]?.url) named.add(slot);
+    }
+  }
+  clearOwnExtras(root, named);
+  if (!official) return;
+  const resolved = resolveOwnUiSprites(groups, pack.id, named);
+  const slots = new Set((root.dataset.spSlot || '').split(/\s+/).filter(Boolean));
+  const slices = new Set((root.dataset.spSlice || '').split(/\s+/).filter(Boolean));
+  const rec = ownExtras.get(root);
+  for (const slot of OWN_UI_SLOTS) {
+    const info = resolved[slot];
+    if (!info) continue;
+    const css = assetCssUrl(info.url);
+    if (!css) continue;
+    const prop = `--sp-img-${slot}`;
+    root.style.setProperty(prop, css);
+    rememberOwn(root, prop);
+    slots.add(slot);
+    rec.slots.push(slot);
+    if (info.slice) {
+      for (const [name, value] of Object.entries(sliceDeclarations(slot, info.slice))) {
+        root.style.setProperty(name, value);
+        rememberOwn(root, name);
+      }
+      slices.add(slot);
+      rec.slices.push(slot);
+    }
+    if (info.icon) {
+      root.style.setProperty('--sp-own-side-icon', info.icon);
+      rememberOwn(root, '--sp-own-side-icon');
+    }
+  }
+  if (slots.size) root.dataset.spSlot = [...slots].join(' ');
+  else delete root.dataset.spSlot;
+  if (slices.size) root.dataset.spSlice = [...slices].join(' ');
+  else delete root.dataset.spSlice;
+}
+
+function themeAssetGroups() {
+  const manifest = composeLocalManifest({ groups: library.servedGroups() }, library.importedGroups());
+  return manifest && manifest.groups ? manifest.groups : {};
+}
+
 /** Paint `id`, or the built-in look when the id is empty or the pack is gone. */
 export function applyUiTheme(id) {
   const pack = themePack(id);
-  const key = pack ? `${pack.id}:${pack.rev}` : '';
+  const ownOn = settingsGet().themeOwnUi !== false;
+  const key = pack ? `${pack.id}:${pack.rev}:${ownOn ? 'own' : 'off'}` : '';
   if (key === appliedKey && (pack ? voicePackId === pack.id : voicePackId === '')) return pack;
   appliedKey = key;
   const root = rootEl();
   if (root) {
-    applyThemeTo(root, pack);
+    applyThemeTo(root, ownOn ? pack : packWithoutOwnSlots(pack));
     applySlotAspects(root, pack, key);
+    applyOfficialOwnSprites(root, pack, themeAssetGroups(), { enabled: ownOn });
   }
+  const doc = globalThis.document;
+  if (doc) writeOwnUiStyle(doc, { colors: pack?.colors, tokens: pack?.tokens, enabled: ownOn, active: !!pack });
   if (!pack) {
     stopVoice();
     voicePackId = '';

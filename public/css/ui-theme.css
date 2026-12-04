@@ -625,3 +625,99 @@ html[data-sp-slot~="shop_shadow"] .gm__hud > .shopbg::before {
   background: var(--sp-img-shop_shadow) center / 100% 100% no-repeat;
 }
 html[data-sp-slot~="shop_shadow"] .shopbg__layer--bg_shadow { display: none; }
+
+/* ---- our own interface (§37.455) -----------------------------------------------------------
+   Painted only inside a match (html[data-sp-match], set while GameScreen is mounted) and only while the slot is
+   on the root. 自制界面跟随主题 off never sets these slots. A sliced dialog / panel / side / menu button is a frame
+   on ::before (centre included). The avatar frame is on ::after and, with a slice, leaves the centre empty so the
+   portrait and the dead / left marks stay. The self and watched rings are box-shadows on .pavatar and stay.
+   These elements are the same in a 盟约 match and a 规程 match. */
+
+html[data-sp-match][data-sp-slice~="own_dialog"] .modal__box {
+  position: relative; isolation: isolate; border-color: transparent;
+  padding-top: var(--sp-slice-top-own_dialog);
+}
+html[data-sp-match][data-sp-slice~="own_dialog"] .modal__stripe { display: none; }
+html[data-sp-match][data-sp-slice~="own_dialog"] .modal__box::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  border: 0 solid transparent; border-image-repeat: stretch;
+  border-image-source: var(--sp-img-own_dialog);
+  border-image-slice: var(--sp-slice-own_dialog) fill;
+  border-image-width: var(--sp-slice-rem-own_dialog);
+}
+html[data-sp-match][data-sp-slot~="own_dialog"]:not([data-sp-slice~="own_dialog"]) .modal__box {
+  background-image: var(--sp-img-own_dialog),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, .016) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, var(--modal-top), var(--modal-bottom));
+  background-size: 100% 100%, auto, auto;
+  background-repeat: no-repeat;
+}
+
+html[data-sp-match][data-sp-slot~="own_panel"]:not([data-sp-slice~="own_panel"]) :is(.dpbox, .vswitch) {
+  background-image: var(--sp-img-own_panel);
+  background-size: 100% 100%; background-repeat: no-repeat;
+}
+html[data-sp-match][data-sp-slice~="own_panel"] :is(.dpbox, .vswitch) {
+  position: relative; isolation: isolate; border-color: transparent;
+}
+html[data-sp-match][data-sp-slice~="own_panel"] .dpbox::before,
+html[data-sp-match][data-sp-slice~="own_panel"] .vswitch::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  border: 0 solid transparent; border-image-repeat: stretch;
+  border-image-source: var(--sp-img-own_panel);
+  border-image-slice: var(--sp-slice-own_panel) fill;
+  border-image-width: var(--sp-slice-rem-own_panel);
+}
+
+html[data-sp-match][data-sp-slot~="own_team_row"] .team__info,
+html[data-sp-match][data-sp-slot~="own_team_row"] .team__row.is-open .team__info {
+  background-image: var(--sp-img-own_team_row);
+  background-size: 100% 100%; background-repeat: no-repeat;
+}
+
+html[data-sp-match][data-sp-slot~="own_avatar_frame"] .team .pavatar::after {
+  content: ''; position: absolute; inset: -.04rem; z-index: 1; pointer-events: none;
+  background: var(--sp-img-own_avatar_frame) center / 100% 100% no-repeat;
+}
+html[data-sp-match][data-sp-slice~="own_avatar_frame"] .team .pavatar::after {
+  background: none; border: 0 solid transparent; border-image-repeat: stretch;
+  border-image-source: var(--sp-img-own_avatar_frame);
+  border-image-slice: var(--sp-slice-own_avatar_frame);
+  border-image-width: var(--sp-slice-rem-own_avatar_frame);
+}
+
+html[data-sp-match][data-sp-slot~="own_side_button"]:not([data-sp-slice~="own_side_button"]) .effect {
+  background-color: transparent; background-image: var(--sp-img-own_side_button);
+  background-size: 100% 100%; background-repeat: no-repeat; border-color: transparent;
+}
+html[data-sp-match][data-sp-slice~="own_side_button"] .effect {
+  position: relative; isolation: isolate; background-color: transparent; border-color: transparent;
+}
+html[data-sp-match][data-sp-slice~="own_side_button"] .effect::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  border: 0 solid transparent; border-image-repeat: stretch;
+  border-image-source: var(--sp-img-own_side_button);
+  border-image-slice: var(--sp-slice-own_side_button) fill;
+  border-image-width: var(--sp-slice-rem-own_side_button);
+}
+html[data-sp-match][data-sp-slot~="own_side_button"] .effect img,
+html[data-sp-match][data-sp-slot~="own_side_button"] .effect .icon {
+  width: var(--sp-own-side-icon, 86%); height: var(--sp-own-side-icon, 86%);
+}
+
+html[data-sp-match][data-sp-slot~="own_menu_button"]:not([data-sp-slice~="own_menu_button"]) :is(.gm__corner .gm__gear, .gm__corner .ewheel__btn:not(.has-sprite), .gm .fsbtn) {
+  background-color: transparent; background-image: var(--sp-img-own_menu_button);
+  background-size: 100% 100%; background-repeat: no-repeat; border-color: transparent;
+}
+html[data-sp-match][data-sp-slice~="own_menu_button"] :is(.gm__corner .gm__gear, .gm__corner .ewheel__btn:not(.has-sprite), .gm .fsbtn) {
+  position: relative; isolation: isolate; background-color: transparent; border-color: transparent;
+}
+html[data-sp-match][data-sp-slice~="own_menu_button"] .gm__corner .gm__gear::before,
+html[data-sp-match][data-sp-slice~="own_menu_button"] .gm__corner .ewheel__btn:not(.has-sprite)::before,
+html[data-sp-match][data-sp-slice~="own_menu_button"] .gm .fsbtn::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  border: 0 solid transparent; border-image-repeat: stretch;
+  border-image-source: var(--sp-img-own_menu_button);
+  border-image-slice: var(--sp-slice-own_menu_button) fill;
+  border-image-width: var(--sp-slice-rem-own_menu_button);
+}

@@ -13,7 +13,7 @@
   --btn-fg: var(--text-hi);
   --btn-bd: var(--line-2);
   --btn-bd-hover: var(--mint-700);
-  --btn-glow: rgba(78, 216, 175, .25);
+  --btn-glow: rgba(78, 216, 175, .25); --btn-glow: color-mix(in srgb, var(--mint-500) 25%, transparent);
   --bk-c: var(--mint-500);
   --bk-l: .1rem;
   position: relative;
@@ -101,7 +101,7 @@
   --btn-fg: var(--text-on-mint);
   --btn-bd: #6fe8c4;
   --btn-bd-hover: #9dffe2;
-  --btn-glow: rgba(23, 249, 183, .45);
+  --btn-glow: rgba(23, 249, 183, .45); --btn-glow: color-mix(in srgb, var(--mint-glow) 45%, transparent);
   --bk-c: var(--mint-400);
 }
 .btn--amber {
@@ -134,7 +134,7 @@
 .btn--secondary { --btn-bg: rgba(20, 24, 22, .9); }
 .btn--ghost {
   --btn-bg: transparent;
-  --btn-bg-hover: rgba(78, 216, 175, .06);
+  --btn-bg-hover: rgba(78, 216, 175, .06); --btn-bg-hover: color-mix(in srgb, var(--mint-500) 6%, transparent);
   --btn-fg: var(--text-lo);
   --btn-bd: transparent;
   --btn-bd-hover: transparent;
@@ -156,7 +156,7 @@
   --btn-bg: #0f1d19;
   --btn-fg: var(--mint-700);
   --btn-bd: var(--mint-800);
-  background-image: repeating-linear-gradient(-55deg, rgba(78, 216, 175, .06) 0 2px, transparent 2px 6px);
+  background-image: repeating-linear-gradient(-55deg, rgba(78, 216, 175, .06) 0 2px, transparent 2px 6px); background-image: repeating-linear-gradient(-55deg, color-mix(in srgb, var(--mint-500) 6%, transparent) 0 2px, transparent 2px 6px);
   background-size: .34rem 100%;
   background-position: right center;
   background-repeat: no-repeat;
@@ -377,9 +377,9 @@
   flex-direction: column;
   background:
     repeating-linear-gradient(0deg, rgba(255, 255, 255, .016) 0 1px, transparent 1px 3px),
-    linear-gradient(180deg, #1c2320, #111513);
+    linear-gradient(180deg, var(--modal-top), var(--modal-bottom));
   border: 1px solid var(--line-2);
-  box-shadow: 0 .3rem .9rem rgba(0, 0, 0, .65), 0 0 .4rem rgba(23, 249, 183, .06);
+  box-shadow: 0 .3rem .9rem rgba(0, 0, 0, .65), 0 0 .4rem rgba(23, 249, 183, .06); box-shadow: 0 .3rem .9rem rgba(0, 0, 0, .65), 0 0 .4rem color-mix(in srgb, var(--mint-glow) 6%, transparent);
   animation: modal-in var(--t-slow) var(--ease-out);
 }
 /* Japanese never starts a line with a small kana or ー in a dialog, as in the room and on the hub (§35.18 review of the

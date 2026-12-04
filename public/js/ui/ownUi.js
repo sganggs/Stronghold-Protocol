@@ -1,0 +1,121 @@
+// Our own in-match interface (§37.455): the elements this remake made, which an official theme does not name.
+// A pack's theme.json entry for a slot wins. These sprites are the fallback for an official pack that omits the slot.
+// [ASSUMED] No official counterpart exists for these elements. The sprite and slice choices below are ours;
+// they get tuned from screenshots (round 101: the light btn_cancel / cancel_bg plates hid the corner icons, so those
+// buttons take the outline frames; the emote button keeps its own official sprite). A third-party pack gets no row
+// here: it sets the slots itself.
+//
+// File resolution matches ui/regHud.js groupUrl (installed and imported official packs), without its 48px floor. A
+// missing file or a placeholder is no picture for that slot. There is no fallback onto another theme.
+
+import { acceptThemeValue } from '../../../shared/plugins/theme.js';
+import { officialAssetUrl, officialThemeById, ownUiTokens } from '../../../shared/uiTheme.js';
+
+export const OWN_UI_SLOTS = Object.freeze([
+  'own_dialog', 'own_panel', 'own_team_row', 'own_avatar_frame', 'own_side_button', 'own_menu_button',
+]);
+
+/**
+ * [ASSUMED] Official sprite + slice for a slot the pack's theme.json does not name.
+ * `icon` is `--sp-own-side-icon` (the effect glyph). Absent means the CSS default, 86%.
+ * @type {Readonly<Record<string, Readonly<Record<string, { sprite: string, slice?: readonly number[], icon?: string }>>>>}
+ */
+export const OWN_UI_SPRITES = Object.freeze({
+  ac_s_closur: Object.freeze({
+    own_dialog: Object.freeze({ sprite: 'sprites/window_main_frame.webp', slice: Object.freeze([38, 62, 16, 124]) }),
+    own_panel: Object.freeze({ sprite: 'sprites/rest_window_back.webp', slice: Object.freeze([12, 8, 4, 8]) }),
+    own_team_row: Object.freeze({ sprite: 'sprites/player_bg.webp' }),
+    own_avatar_frame: Object.freeze({ sprite: 'sprites/avatar_desc.webp', slice: Object.freeze([16, 16, 16, 16]) }),
+    own_side_button: Object.freeze({ sprite: 'sprites/frame_highlv_tv.webp', icon: '58%' }),
+    own_menu_button: Object.freeze({ sprite: 'sprites/tip_bg.webp' }),
+  }),
+  ac_n_iron: Object.freeze({
+    own_dialog: Object.freeze({ sprite: 'sprites/frame_outline.webp', slice: Object.freeze([8, 8, 8, 8]) }),
+    own_panel: Object.freeze({ sprite: 'sprites/frame2_normal.webp', slice: Object.freeze([6, 6, 6, 6]) }),
+    own_team_row: Object.freeze({ sprite: 'sprites/player_bg.webp' }),
+    own_avatar_frame: Object.freeze({ sprite: 'sprites/frame1_normal.webp', slice: Object.freeze([8, 8, 8, 8]) }),
+    own_side_button: Object.freeze({ sprite: 'sprites/frame2_normal.webp', slice: Object.freeze([6, 6, 6, 6]) }),
+    own_menu_button: Object.freeze({ sprite: 'sprites/frame2_normal.webp', slice: Object.freeze([6, 6, 6, 6]) }),
+  }),
+  ac_n_initial: Object.freeze({
+    own_dialog: Object.freeze({ sprite: 'sprites/bg_all.webp', slice: Object.freeze([85, 95, 86, 95]) }),
+    own_panel: Object.freeze({ sprite: 'sprites/frame.webp', slice: Object.freeze([10, 10, 10, 10]) }),
+    own_team_row: Object.freeze({ sprite: 'sprites/player_bg.webp' }),
+    own_avatar_frame: Object.freeze({ sprite: 'sprites/frame_glow.webp', slice: Object.freeze([12, 12, 12, 12]) }),
+    own_side_button: Object.freeze({ sprite: 'sprites/frame_glow.webp', slice: Object.freeze([12, 12, 12, 12]) }),
+    own_menu_button: Object.freeze({ sprite: 'sprites/frame_glow.webp', slice: Object.freeze([12, 12, 12, 12]) }),
+  }),
+});
+
+/** [ASSUMED] iron's bg_close.webp is a 32×25 dump tip, not a plate (ui/regHud.js PLACEHOLDER_SPRITES). */
+const PLACEHOLDER_SPRITES = Object.freeze({
+  'themes/ac_n_iron': Object.freeze(['sprites/bg_close.webp']),
+});
+
+function placeholder(group, name) {
+  const list = PLACEHOLDER_SPRITES[group];
+  return !!list && list.includes(name);
+}
+
+/**
+ * The served URL of one sprite in one group (ui/regHud.js groupUrl without its size floor: these frames, pills and
+ * plates are small on purpose — frame_highlv_tv is 42×40, tip_bg 48×33). No other theme is tried.
+ */
+function groupUrl(groups, group, name) {
+  if (!group || !name || placeholder(group, name)) return '';
+  const entry = groups && groups[group] ? groups[group][name] : null;
+  if (!entry) return '';
+  return officialAssetUrl(group, entry) || '';
+}
+
+/**
+ * Official default pictures for slots the pack did not name. Only files this group actually has.
+ * @param {Record<string, Record<string, { path?: string, w?: number, h?: number }>> | null | undefined} groups
+ * @param {string | null | undefined} themeId
+ * @param {ReadonlySet<string>} namedSlots slots the pack's own images already set
+ * @returns {Record<string, { url: string, slice: number[] | null, icon: string | null }>}
+ */
+export function resolveOwnUiSprites(groups, themeId, namedSlots) {
+  const theme = officialThemeById(themeId);
+  const table = theme ? OWN_UI_SPRITES[theme.id] : null;
+  /** @type {Record<string, { url: string, slice: number[] | null, icon: string | null }>} */
+  const out = {};
+  if (!theme || !table) return out;
+  const named = namedSlots || new Set();
+  for (const slot of OWN_UI_SLOTS) {
+    if (named.has(slot)) continue;
+    const row = table[slot];
+    if (!row) continue;
+    const url = groupUrl(groups, theme.group, row.sprite);
+    if (!url) continue;
+    out[slot] = {
+      url,
+      slice: row.slice ? [...row.slice] : null,
+      icon: row.icon || null,
+    };
+  }
+  return out;
+}
+
+/**
+ * The derived-palette rule. Tokens the pack sets explicitly are left out (they already apply on `<html>`).
+ * Empty when the pack has no usable skin colours, or every derived token was set explicitly.
+ * @param {Record<string, string> | null | undefined} colors
+ * @param {Record<string, string> | null | undefined} explicitTokens
+ */
+export function ownUiCssText(colors, explicitTokens) {
+  const derived = ownUiTokens(colors);
+  const skip = new Set();
+  if (explicitTokens && typeof explicitTokens === 'object') {
+    for (const key of Object.keys(explicitTokens)) {
+      if (acceptThemeValue(key, explicitTokens[key])) skip.add(key);
+    }
+  }
+  const body = [];
+  for (const name of Object.keys(derived)) {
+    if (skip.has(name)) continue;
+    body.push(`${name}: ${derived[name]}`);
+  }
+  if (!body.length) return '';
+  return `html[data-sp-match] { ${body.join('; ')}; }`;
+}

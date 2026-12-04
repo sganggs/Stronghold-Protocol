@@ -232,6 +232,14 @@ export function GameScreen() {
     const id = setTimeout(() => { hold.current = null; endHold((n) => n + 1); }, Math.max(0, hold.current.until - Date.now()));
     return () => clearTimeout(id);
   }, [held]);
+  // Derived palette and own_* frames apply only inside a match, including briefing, draft and the result (§37.455).
+  // Dialogs mount outside .gm, so the attribute is on <html>, not on the screen root.
+  useEffect(() => {
+    const el = globalThis.document?.documentElement;
+    if (!el) return undefined;
+    el.dataset.spMatch = '1';
+    return () => { delete el.dataset.spMatch; };
+  }, []);
   if (!pub || !gd.ready || !versionReady) {
     return html`<div class="screen gload">
       <${Spinner} size="lg" label=${pub ? 'LOADING DATA' : 'ENTERING SIMULATION'} />

@@ -2615,6 +2615,8 @@
   "第 {round} 回合，生命值 {lp}": "Round {round}, HP {lp}",
   "主题动画": "Theme animations",
   "规程里乌萨斯齐心团、可露希尔主题界面的循环动画（倒计时与按钮的闪光等）。关闭后只显示静态画面，适合配置较低的设备；系统开启“减少动态效果”时也不播放。": "The looping animations of the Ursus United Workers and Closure themes in Regulation (the countdown and button glows, and so on). Off shows still pictures, for weaker devices; they also stay still while the system’s “Reduce motion” is on.",
+  "自制界面跟随主题": "Own interface follows the theme",
+  "对局里我们自己做的界面（设置等弹窗、左侧玩家列表、右侧效果栏、左下角按钮）使用主题的配色和边框": "In a match, the interface we made ourselves (settings and other dialogs, the player list, the effect column, the corner buttons) uses the theme's colours and frames",
   "经典界面": "Classic UI",
   "改回重制版早期的界面：规程大厅右下角的独立模拟 / 同盟模拟入口、编号格的选择模拟协议，干员调配默认显示列表。关闭时按官方界面还原。": "Brings back the remake's earlier screens: the Solo Simulation / Team Simulation entries at the bottom right of the Regulation lobby, Select Simulation Protocol with its numbered cells, and Operator Loadout opening on its list. Off: the screens follow the official game.",
   "生命值减少": "HP lost",

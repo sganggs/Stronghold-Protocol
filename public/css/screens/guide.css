@@ -18,7 +18,7 @@
   padding: .16rem .22rem .16rem;
   background: linear-gradient(180deg, rgba(22, 28, 26, .98), rgba(10, 13, 12, .98));
   border: 1px solid var(--line-2);
-  box-shadow: 0 .2rem .6rem rgba(0, 0, 0, .7), 0 0 0 1px rgba(78, 216, 175, .06) inset;
+  box-shadow: 0 .2rem .6rem rgba(0, 0, 0, .7), 0 0 0 1px rgba(78, 216, 175, .06) inset; box-shadow: 0 .2rem .6rem rgba(0, 0, 0, .7), 0 0 0 1px color-mix(in srgb, var(--mint-500) 6%, transparent) inset;
   outline: none;
   animation: guide-pop 220ms var(--ease-out);
 }
@@ -36,7 +36,7 @@
   clip-path: polygon(.12rem 0, 100% 0, calc(100% - .12rem) 100%, 0 100%);
   transition: color var(--t-fast), background var(--t-fast), border-color var(--t-fast);
 }
-.guide__chapter:hover { color: var(--text-hi); background: rgba(78, 216, 175, .06); }
+.guide__chapter:hover { color: var(--text-hi); background: rgba(78, 216, 175, .06); background: color-mix(in srgb, var(--mint-500) 6%, transparent); }
 .guide__chapter.is-on { color: var(--text-on-mint); background: var(--mint-500); border-color: var(--mint-500); }
 .guide__chname { font-size: calc(.19 * var(--t)); font-weight: 700; letter-spacing: .1em; }
 .guide__chmicro { font-family: var(--font-display); font-size: calc(.1 * var(--t)); letter-spacing: .24em; opacity: .75; }
@@ -54,7 +54,7 @@
   position: relative; overflow: hidden;
   width: min(calc(96vw - .5rem), calc((100vh - 2.3rem) * 16 / 9));
   aspect-ratio: 16 / 9;
-  background: #050807 repeating-linear-gradient(135deg, rgba(78, 216, 175, .04) 0 .02rem, transparent .02rem .14rem);
+  background: #050807 repeating-linear-gradient(135deg, rgba(78, 216, 175, .04) 0 .02rem, transparent .02rem .14rem); background: #050807 repeating-linear-gradient(135deg, color-mix(in srgb, var(--mint-500) 4%, transparent) 0 .02rem, transparent .02rem .14rem);
   border: 1px solid var(--line);
 }
 /* the pages are stored squashed to 1024²: stretch back to 16:9 */
@@ -88,7 +88,7 @@
 }
 .guide__dot.is-first { margin-left: .14rem; }
 .guide__dot:hover { background: var(--line-3); }
-.guide__dot.is-on { width: .42rem; background: var(--mint-500); box-shadow: 0 0 .08rem rgba(23, 249, 183, .5); }
+.guide__dot.is-on { width: .42rem; background: var(--mint-500); box-shadow: 0 0 .08rem rgba(23, 249, 183, .50); box-shadow: 0 0 .08rem color-mix(in srgb, var(--mint-glow) 50%, transparent); }
 .guide__count { justify-self: end; font-size: calc(.24 * var(--t)); color: var(--text-md); letter-spacing: .06em; }
 
 /* text fallback: the official tips when no tutorial page can be shown (none listed, or none of a page's copies loads) */

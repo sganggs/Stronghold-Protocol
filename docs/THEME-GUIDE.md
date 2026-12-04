@@ -167,6 +167,25 @@
 
 下面这些键会收下，但本作没有对应的位置，报告里列为「未使用」：`img_check_buff_back`、`img_check_buff_normal`、`img_check_buff_count`、`win_streak`、`effect_choose_group_tip`、`img_shop_sell_equip_normal`、`img_shop_sell_equip_hover`。
 
+### 给我们自己的界面换装
+
+对局里还有一批本作自己画的界面：设置等弹窗、左侧玩家列表、右侧效果栏、左下角按钮。只要 `colors` 里写了 `skinLightColor` 或 `skinDarkColor`，这些地方就会跟着主题变色（只在对局里；设置里的「自制界面跟随主题」可以关掉）。想换成自己的图，用下面六个图位。官方主题没写它们时，游戏会用该主题自己的贴图顶上；第三方主题没有这份默认，要自己填。
+
+| 图位 | 画在哪里 | 画法 |
+|---|---|---|
+| `own_dialog` | 对局中打开的每个弹窗 | 写 `slice` 时整张当边框（中间也铺上），标题让到边框的标题栏下面；不写就拉伸盖在原来的底上 |
+| `own_panel` | 部署费用、战场切换 | 拉伸；写了 `slice` 则同样当边框 |
+| `own_team_row` | 玩家名字和生命值后面的底板 | 拉伸，盖住原来的渐变 |
+| `own_avatar_frame` | 左侧每个头像 | 画在头像上面。写了 `slice` 时中间留空，头像还看得见 |
+| `own_side_button` | 右侧效果栏的每一格 | 换掉原来的底和边，图标留在中间 |
+| `own_menu_button` | 左下角的设置、玩法说明、交流，以及全屏 | 换掉原来的底和边，图标颜色仍跟着主题 |
+
+弹窗边框的例子（上、右、下、左各切多少像素）：
+
+```json
+"own_dialog": { "src": "ui/dialog.png", "slice": [38, 62, 16, 124] }
+```
+
 ## 6. 阶段横幅
 
 `banners` 替换阶段横幅的底图，上面的字仍是游戏自己的。值可以是路径（拉伸），也可以是 `{ "src", "slice" }`（九宫格）。

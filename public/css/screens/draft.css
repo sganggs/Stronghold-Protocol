@@ -68,10 +68,10 @@
 .dorder__box.is-band:hover { box-shadow: inset 0 0 0 2px var(--mint-400); }
 .dorder__zoom { position: absolute; left: 50%; bottom: .04rem; width: .3rem; height: .3rem; transform: translateX(-50%); color: #fff; filter: drop-shadow(0 0 2px #000); }
 .dorder__check { width: .44rem; height: .44rem; display: grid; place-items: center; }
-.dorder.is-done .dorder__check { border: .03rem solid var(--mint-400); border-radius: .06rem; background: rgba(23, 249, 183, .12); color: var(--mint-400); box-shadow: 0 0 .14rem rgba(23, 249, 183, .45); }
+.dorder.is-done .dorder__check { border: .03rem solid var(--mint-400); border-radius: .06rem; background: rgba(23, 249, 183, .12); background: color-mix(in srgb, var(--mint-glow) 12%, transparent); color: var(--mint-400); box-shadow: 0 0 .14rem rgba(23, 249, 183, .45); box-shadow: 0 0 .14rem color-mix(in srgb, var(--mint-glow) 45%, transparent); }
 .dorder__check .icon { width: 80%; height: 80%; }
 /* the doctor deciding: a mint frame around card + box, ▶ on the left */
-.dorder.is-cur .dorder__card { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1), 0 0 0 .03rem var(--mint-400), 0 0 .22rem rgba(23, 249, 183, .3); }
+.dorder.is-cur .dorder__card { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1), 0 0 0 .03rem var(--mint-400), 0 0 .22rem rgba(23, 249, 183, .30); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1), 0 0 0 .03rem var(--mint-400), 0 0 .22rem color-mix(in srgb, var(--mint-glow) 30%, transparent); }
 .dorder.is-cur::before { content: ''; position: absolute; left: -.26rem; top: 50%; transform: translateY(-50%); border: .09rem solid transparent; border-left: .13rem solid var(--mint-400); border-right: 0;
   animation: dorder-mark 1.2s ease-in-out infinite; }
 @keyframes dorder-mark { 50% { transform: translate(-.05rem, -50%); } }
@@ -134,11 +134,11 @@
     linear-gradient(var(--c), var(--c)) top right / var(--l) var(--w) no-repeat, linear-gradient(var(--c), var(--c)) top right / var(--w) var(--l) no-repeat,
     linear-gradient(var(--c), var(--c)) bottom left / var(--l) var(--w) no-repeat, linear-gradient(var(--c), var(--c)) bottom left / var(--w) var(--l) no-repeat,
     linear-gradient(var(--c), var(--c)) bottom right / var(--l) var(--w) no-repeat, linear-gradient(var(--c), var(--c)) bottom right / var(--w) var(--l) no-repeat;
-  filter: drop-shadow(0 0 .06rem rgba(23, 249, 183, .7)); animation: dband-sel 220ms var(--pg-ease) backwards; }
+  filter: drop-shadow(0 0 .06rem rgba(23, 249, 183, .70)); filter: drop-shadow(0 0 .06rem color-mix(in srgb, var(--mint-glow) 70%, transparent)); animation: dband-sel 220ms var(--pg-ease) backwards; }
 @keyframes dband-sel { from { opacity: 0; transform: scale(1.12); } }
 .dband.is-sel::after { content: ''; position: absolute; left: 50%; bottom: -.2rem; transform: translateX(-50%); border: .08rem solid transparent; border-bottom: .1rem solid var(--mint-400); border-top: 0; }
 .dband__selmark { position: absolute; left: 0; right: 0; top: .08rem; text-align: center; font-family: var(--font-num); font-size: calc(.12 * var(--t)); letter-spacing: .1em; color: var(--mint-400); text-shadow: 0 0 3px #000; pointer-events: none; }
-.dband.is-mine { box-shadow: 0 0 0 .04rem var(--mint-400), 0 0 .2rem rgba(23, 249, 183, .35); }
+.dband.is-mine { box-shadow: 0 0 0 .04rem var(--mint-400), 0 0 .2rem rgba(23, 249, 183, .35); box-shadow: 0 0 0 .04rem var(--mint-400), 0 0 .2rem color-mix(in srgb, var(--mint-glow) 35%, transparent); }
 /* 已被选择: dimmed, a red band across the lower third */
 .dband.is-taken { cursor: not-allowed; }
 .dband.is-taken .dband__frame { filter: grayscale(.7) brightness(.55); }
@@ -255,7 +255,7 @@
   50% { opacity: .9; filter: brightness(1.5); clip-path: polygon(0 0, 100% 0, 100% 100%, .5rem 100%, 0 calc(100% - .5rem)); } }
 .draft-done__art { grid-column: 1; grid-row: 1; justify-self: center; }
 .draft-done__head { grid-column: 2; grid-row: 1; align-self: center; display: flex; flex-direction: column; }
-.draft-done__title { margin: 0; font-size: calc(.6 * var(--t)); font-weight: 900; letter-spacing: .04em; color: var(--mint-400); text-shadow: 0 0 .16rem rgba(23, 249, 183, .35); }
+.draft-done__title { margin: 0; font-size: calc(.6 * var(--t)); font-weight: 900; letter-spacing: .04em; color: var(--mint-400); text-shadow: 0 0 .16rem rgba(23, 249, 183, .35); text-shadow: 0 0 .16rem color-mix(in srgb, var(--mint-glow) 35%, transparent); }
 .draft-done__name { font-size: calc(.36 * var(--t)); color: #f2f4f4; }
 .draft-done__hp { grid-column: 1; grid-row: 2; }
 .draft-done__desc { grid-column: 1 / -1; grid-row: 3; margin: .2rem 0 0; padding: 0 .3rem; font-size: calc(.24 * var(--t)); line-height: 1.55; color: #eef2f2; }
@@ -270,7 +270,7 @@
 @keyframes dturn-glass { 0%, 40% { transform: rotate(0); } 50%, 90% { transform: rotate(180deg); } 100% { transform: rotate(180deg); } }
 .dturn.is-turn { flex-direction: column; align-items: flex-end; gap: .06rem; animation: pg-right 380ms var(--pg-ease) backwards; }
 .dturn__go { display: flex; align-items: center; gap: .16rem; }
-.dturn__go b { white-space: nowrap; font-size: min(calc(.4 * var(--t)), .5rem); /* a larger 文字大小 wrapped it over the header on phones */ font-weight: 900; letter-spacing: .06em; color: var(--mint-400); text-shadow: 0 0 .14rem rgba(23, 249, 183, .4); }
+.dturn__go b { white-space: nowrap; font-size: min(calc(.4 * var(--t)), .5rem); /* a larger 文字大小 wrapped it over the header on phones */ font-weight: 900; letter-spacing: .06em; color: var(--mint-400); text-shadow: 0 0 .14rem rgba(23, 249, 183, .40); text-shadow: 0 0 .14rem color-mix(in srgb, var(--mint-glow) 40%, transparent); }
 .dturn__finger { width: .42rem; height: .42rem; color: var(--mint-400); object-fit: contain; animation: dturn-finger 1s ease-in-out infinite; }
 @keyframes dturn-finger { 50% { transform: translateX(.05rem); } }
 .draft-skip { display: inline-flex; align-items: center; gap: .1rem; height: .44rem; padding: 0 .3rem 0 .24rem; border-radius: .22rem;
@@ -338,7 +338,7 @@
 .minfo-dlg__enemies > *, .minfo-dlg__bonds > * { flex-shrink: 0; }
 /* the shared 本局遭遇敌方 block (ui/matchEnemies.js; its briefing layout is scoped under .brief) stacked into the
    dialog's column: portrait + 敌方领袖 | name, round, abilities, battlefield; the special enemies as rows under them */
-.minfo-dlg .brief-enemies { padding: max(.16rem, calc(6px * var(--sp-ui, 1))) max(.2rem, calc(8px * var(--sp-ui, 1))) max(.2rem, calc(8px * var(--sp-ui, 1))); background: rgba(12, 15, 14, .8); border: 1px solid var(--line); }
+.minfo-dlg .brief-enemies { padding: max(.16rem, calc(6px * var(--sp-ui, 1))) max(.2rem, calc(8px * var(--sp-ui, 1))) max(.2rem, calc(8px * var(--sp-ui, 1))); background: rgba(12, 15, 14, .80); background: color-mix(in srgb, var(--bg-0) 80%, transparent); border: 1px solid var(--line); }
 .minfo-dlg .brief-enemy { display: grid; grid-template-columns: max(1.4rem, 32px, calc(70px * var(--sp-ui, 1))) minmax(0, 1fr); align-items: start; gap: max(.16rem, calc(8px * var(--sp-ui, 1))); }
 .minfo-dlg .brief-boss { display: flex; flex-direction: column; align-items: center; gap: max(.04rem, calc(2px * var(--sp-ui, 1))); }
 .minfo-dlg .brief-boss__art {

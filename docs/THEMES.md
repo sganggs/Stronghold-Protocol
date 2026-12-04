@@ -157,6 +157,12 @@ official size: one prefab unit is .0144rem (`--sp-slice-rem-<slot>`; the client 
 | `shop_shadow` | (both shops) the shop background's shadow | `.gm__hud > .shopbg::before` | stretched across the screen's bottom edge, 237 units high (ac_n_initial's `bg_shadow`, about 284 px at 1600×900); the official shadow layer steps aside (§37.238). Official packs omit it: the background is their `panel_shop_main` group (below) |
 | `bond_strip` | (ours) bond strip | `.bstrip` | stretch |
 | `detail_panel` | (ours) detail | `.dpanel` | stretch |
+| `own_dialog` | (ours) dialog | `.modal__box` | see 「自制界面」. Only inside a match, and only while 自制界面跟随主题 is on |
+| `own_panel` | (ours) DP box and the view switch | `.dpbox`, `.vswitch` | stretch, or a frame when `slice` is set |
+| `own_team_row` | (ours) player plate | `.team__info` | stretch over the gradient |
+| `own_avatar_frame` | (ours) avatar frame | `.team .pavatar` | a frame on `::after`. 9-slice without fill when `slice` is set, otherwise stretch |
+| `own_side_button` | (ours) effect column | `.effect` | stretch or a frame, replacing the border and the plate |
+| `own_menu_button` | (ours) corner buttons | `.gm__corner` buttons (settings, guide, emote), `.gm .fsbtn` | stretch or a frame, replacing the plate and the border |
 
 Accepted and reported unused, because this client has no element for them: `img_check_buff_back`,
 `img_check_buff_normal`, `img_check_buff_count`, `win_streak`, `effect_choose_group_tip`,
@@ -166,6 +172,73 @@ Accepted and reported unused, because this client has no element for them: `img_
 The 规程 升级 button is each official pack's `panel_shop_main` `group_upgrade`, drawn layer by layer from the
 prefab (normal, double-check after the first tap, disable, max; `ui/regHud.js` `regUpgradeModel`). A non-official theme
 shows the ac_n_initial one when that pack is installed, else the same layout in CSS colours; no slot replaces it.
+
+## 自制界面 (our own interface)
+
+设置 → 外观「自制界面跟随主题」 (`themeOwnUi`, default on, directly under 主题动画) makes the match UI this
+remake drew itself follow the active pack. That is the settings dialog and the other dialogs, the player list on the
+left, the effect column on the right, and the corner buttons. It applies to the three official packs and to a
+third-party pack. Off: no derived tokens and no `own_*` pictures. A pack's explicit `tokens` still apply everywhere,
+as they do today, and they win over the derived values (those names are left out of the derived rule).
+
+The derived palette is written once, as `html[data-sp-match] { … }` in `<style id="sp-own-ui">`. `GameScreen` sets
+`data-sp-match` on `<html>` for the whole time it is mounted (briefing, draft, the match, the result) and removes it
+on unmount. Dialogs opened from the match mount outside `.gm`, so the rule is on `<html>` and still reaches them.
+The lobby is not inside a match and keeps today's colours. With no pack, the built-in look, or the setting off, the
+style element is cleared.
+
+`skinLightColor` is L and `skinDarkColor` is D. One of them stands for both. Neither means no derived tokens.
+Mix is sRGB, `a·(1−t) + b·t` per channel, rounded. The alpha of an 8-digit hex is ignored.
+
+| Token | Value |
+|---|---|
+| `--mint-500` | L |
+| `--mint-400` | mix(L, `#fff`, .15) |
+| `--mint-600` | mix(L, D, .25) |
+| `--mint-glow` | mix(L, `#fff`, .30) |
+| `--mint-700` | mix(mix(L, D, .5), `#000`, .30) |
+| `--mint-800` | mix(D, `#000`, .60) |
+| `--mint-900` | mix(D, `#000`, .80) |
+| `--mint-a10` / `--mint-a20` / `--mint-a35` | `rgba(L, .10)` / `.20` / `.35` |
+| `--text-on-mint` | relative luminance(L) > .40 ? `#0c0f0e` : `#f2f2f2` |
+| `--bg-0` `--bg-ink` | mix(default, D, .06) |
+| `--bg-1` `--bg-glass` `--modal-bottom` | mix(default, D, .07). `--bg-glass` keeps its alpha and mixes the rgb only |
+| `--bg-2` `--modal-top` | mix(default, D, .08) |
+| `--bg-3` | mix(default, D, .09) |
+| `--bg-4` | mix(default, D, .10) |
+| `--line` / `--line-2` / `--line-3` | mix(default, D, .16 / .18 / .20) |
+
+Text, gold, amber, red, ice, tiers, levels and difficulty are not derived. The defaults live in
+`OWN_UI_TOKEN_DEFAULTS` (`shared/uiTheme.js`) and match `public/css/theme.css`. Three of them are new tokens, with
+today's literals so the built-in look does not change: `--bg-ink: #080b0a` (the `rgba(8, 11, 10, a)` plates),
+`--modal-top: #1c2320`, `--modal-bottom: #111513` (the dialog gradient).
+
+The six slots above are drawn only under `html[data-sp-match]` and only while the setting is on. `own_dialog` with a
+`slice` is a frame on `::before` (border-image **with** fill, at `--sp-slice-rem-own_dialog`). The box keeps its
+tinted fill, `.modal__stripe` is hidden, and `padding-top` is the frame's top width (`--sp-slice-top-own_dialog`) so
+the title sits under the art's title bar. Without a slice the picture stretches over that fill. `own_panel` stretches,
+or uses the same frame when `slice` is set. `own_team_row` stretches over the name plate (a slice is accepted and
+still stretches). `own_avatar_frame` is a frame on `::after` (`inset: -.04rem`, no pointer events), 9-slice **without**
+fill when `slice` is set, otherwise stretched. The is-self and is-watched rings stay. `own_side_button` replaces the
+effect column's border and plate; the icon stays centred and uses `--sp-own-side-icon` (default 86%). `own_menu_button`
+replaces the corner plates and borders; the icons keep their colour.
+
+A pack's own `images` entry wins. An official pack that omits a slot gets a sprite from `OWN_UI_SPRITES`
+(`public/js/ui/ownUi.js`), resolved the same way as the regulation shop chrome (the installed group or an imported
+official pack; a missing file is no picture for that slot; no fallback onto another theme). [ASSUMED] These elements
+have no official counterpart. The choices below are ours and get tuned from screenshots.
+
+| Slot | ac_s_closur | ac_n_iron | ac_n_initial |
+|---|---|---|---|
+| `own_dialog` | `window_main_frame`, slice [38, 62, 16, 124] | `frame_outline`, slice [8, 8, 8, 8] | `bg_all`, slice [85, 95, 86, 95] |
+| `own_panel` | `rest_window_back`, slice [12, 8, 4, 8] | `frame2_normal`, slice [6, 6, 6, 6] | `frame`, slice [10, 10, 10, 10] |
+| `own_team_row` | `player_bg` | `player_bg` | `player_bg` |
+| `own_avatar_frame` | `avatar_desc`, slice [16, 16, 16, 16] | `frame1_normal`, slice [8, 8, 8, 8] | `frame_glow`, slice [12, 12, 12, 12] |
+| `own_side_button` | `frame_highlv_tv` (icon 58%) | `frame2_normal`, slice [6, 6, 6, 6] | `frame_glow`, slice [12, 12, 12, 12] |
+| `own_menu_button` | `tip_bg` | `frame2_normal`, slice [6, 6, 6, 6] | `frame_glow`, slice [12, 12, 12, 12] |
+
+A third-party pack has no row in that table. Its `colors` still recolour the match UI, and it sets the six slots
+itself when it wants the art. The same elements are used in a 盟约 match and a 规程 match.
 
 ## Official packs
 

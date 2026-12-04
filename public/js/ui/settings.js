@@ -646,6 +646,11 @@ export function SettingsModal({ open, onClose }) {
       <${Toggle} label=${t('主题动画')} micro="THEME MOTION" value=${s.themeMotion} onChange=${(v) => updateSettings({ themeMotion: v })} />
       <p class="set-hint" data-testid="theme-motion-hint">${t('规程里乌萨斯齐心团、可露希尔主题界面的循环动画（倒计时与按钮的闪光等）。关闭后只显示静态画面，适合配置较低的设备；系统开启“减少动态效果”时也不播放。')}</p>
     ` },
+    // 自制界面跟随主题 (§37.455): the match UI we made ourselves takes the pack's colours and own_* frames
+    { id: 'themeOwnUi', category: 'appearance', render: () => html`
+      <${Toggle} label=${t('自制界面跟随主题')} micro="THEME OWN UI" value=${s.themeOwnUi} onChange=${(v) => updateSettings({ themeOwnUi: v })} />
+      <p class="set-hint" data-testid="theme-own-ui-hint">${t('对局里我们自己做的界面（设置等弹窗、左侧玩家列表、右侧效果栏、左下角按钮）使用主题的配色和边框')}</p>
+    ` },
     // 经典界面 (§37.398, the owner 2026-11-30): the earlier remake screens the official-look restorations replaced. The
     // 干员调配 overlay's remembered view is dropped on a switch, so it opens on the setting's default view again
     { id: 'classicUi', category: 'appearance', render: () => html`

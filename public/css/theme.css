@@ -21,6 +21,10 @@
   --bg-3: #252c29;
   --bg-4: #2d3632;
   --bg-glass: rgba(16, 20, 18, .82);
+  /* Glass plates written rgba(8, 11, 10, a), and the dialog gradient. Same colours as before they were tokens. */
+  --bg-ink: #080b0a;
+  --modal-top: #1c2320;
+  --modal-bottom: #111513;
   --line: #2f3a35;
   --line-2: #3e4b45;
   --line-3: #58675f;
