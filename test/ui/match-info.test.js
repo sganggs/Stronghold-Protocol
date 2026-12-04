@@ -133,7 +133,7 @@ test('MatchBondRow: greyed by state (✕ when the mode never activates it, the o
   assert.deepEqual(ops.map((v) => v.props['data-chess']), bannedArcane);
   for (const op of ops) {
     const c = DATA.chess[op.props['data-chess']];
-    assert.ok([...walk(op)].some((v) => v.type === UnitThumb && v.props.id === c.chessId));
+    assert.ok([...walk(op)].some((v) => v.type === UnitThumb && v.props.id === c.chessId && v.props.dim === true), 'a grey avatar, as in the banned grid (§37.457)');
     assert.match(textOf(op), new RegExp('^' + c.name));
     assert.ok([...walk(op)].some((v) => hasClass(v, 'is-this') && textOf(v) === '奥术'));
   }

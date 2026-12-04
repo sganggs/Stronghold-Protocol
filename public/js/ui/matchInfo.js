@@ -89,7 +89,8 @@ export function DiyBannedLine({ model, class: cls = 'brief-banned__diy' }) {
 
 /**
  * The box beside a bond's tooltip: its banned members (the badge's count), each with avatar, name and bonds (the hovered
- * one highlighted); null when none are banned.
+ * one highlighted); null when none are banned. The avatars are grey, as in the 本局禁用干员 grid and the bond card
+ * (the owner, 2026-12-04: 「鼠标悬停的弹窗里还是彩色」).
  * @param {any} bond @param {MatchInfoModel} model @param {Set<string>} banned
  */
 function BondBannedAside(bond, model, banned) {
@@ -102,7 +103,7 @@ function BondBannedAside(bond, model, banned) {
       const c = data.lookup('chess', id);
       const bonds = (Array.isArray(c?.bonds) ? c.bonds : []).filter((b) => nameOf.has(b));
       return html`<div key=${id} class="brief-bantip__op" data-chess=${id}>
-        <${UnitThumb} kind="chess" ownerId=${null} id=${id} size="xs" showTier=${false} />
+        <${UnitThumb} kind="chess" ownerId=${null} id=${id} size="xs" showTier=${false} dim=${true} />
         <div class="brief-bantip__txt"><b>${c?.name || id}</b>
           <span>${bonds.map((b, i) => html`${i ? ' · ' : ''}<span class=${cx(b === bond.bondId && 'is-this')}>${nameOf.get(b)}</span>`)}</span></div>
       </div>`;
