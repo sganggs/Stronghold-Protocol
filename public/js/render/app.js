@@ -486,6 +486,7 @@ export async function createFieldView(host, options = {}) {
       if (destroyed) return;
       ofx.contextLost();
       terrainOfx.contextLost();
+      trapOfx.contextLost();
       impostors.contextLost();
       for (const v of views.values()) if (v.imp) v.imp.dirty = true;
       for (const v of penViews.values()) if (v.imp) v.imp.dirty = true;

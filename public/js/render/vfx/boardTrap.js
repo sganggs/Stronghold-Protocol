@@ -15,8 +15,8 @@
 // to its loop when it ends. Nothing in the controller leads from one phase's loop to the other's; the client switches
 // it: [ASSUMED] the trap plays begin once when it first stands on a board, a battle enters battle_begin, a preparation
 // re-enters rest_loop (the owner's screenshots of 2026-12-04 show the TV in rest_loop at the round's preparation).
-// [ASSUMED] rest_long every REST_LONG_EVERY seconds of rest_loop; cheer when the player's side wins a battle (the
-// renderer calls cheer()). Blend times (m_TransitionDuration) are cut, not cross-faded.
+// [ASSUMED] rest_long every REST_LONG_EVERY seconds of rest_loop; rest_cheer when a round ends without life lost (the
+// renderer calls cheer() on the theme cue AUTOCHESS_REST_NO_HP_LOSS). Blend times (m_TransitionDuration) are cut, not cross-faded.
 //
 // Where it stands (the owner's screenshots, two 规程 maps, iPad): on the dark platform left of the field of the player's
 // own board, beside the second road row — TRAP_ROW, two tiles left of the field's end in that row. Its
@@ -219,7 +219,12 @@ export class BoardTrapFx {
 
   click() { this.machine?.trigger(this.mode === 'battle' ? 'battle_click' : 'rest_click'); }
 
-  cheer() { this.machine?.trigger(this.mode === 'battle' ? 'battle_cheer' : 'rest_cheer'); }
+  /**
+   * The cheer of a round won without losing life. Its cue (AUTOCHESS_REST_NO_HP_LOSS) fires as the preparation begins —
+   * before this player's next update() has seen the phase change — so it is always rest_cheer (R1 review: reading the
+   * stale phase set battle_cheer, which then fired 1.5 s into the next battle).
+   */
+  cheer() { this.machine?.trigger('rest_cheer'); }
 
   /** @param {any} board the 3D board (null on the 2D fallback) @param {'prep'|'battle'|string} mode @param {number} dt */
   update(board, mode, dt) {
@@ -258,7 +263,9 @@ export class BoardTrapFx {
       const battle = mode === 'battle';
       this.machine.set('Bool_rest', !battle);
       if (this.mode != null && this.mode !== mode) {
-        // the phases' loops have no transition between them: the client switches (see the header)
+        // the phases' loops have no transition between them: the client switches (see the header). The other phase's
+        // triggers are dropped, so a leftover never fires a phase late; this phase's stay (a cheer set this frame).
+        for (const name of battle ? ['rest_long', 'rest_cheer', 'rest_click'] : ['battle_cheer', 'battle_click']) this.machine.values.set(name, false);
         if (battle && this.machine.state !== 'begin') this.machine.play('battle_begin');
         if (!battle && this.machine.state !== 'begin') this.machine.play('rest_loop');
       }
@@ -285,6 +292,7 @@ export class BoardTrapFx {
     this.handle = null;
     this.at = null;
     this.machine = null;
+    this.restT = 0;
     this.hid = false;
     this.applied = null;
   }

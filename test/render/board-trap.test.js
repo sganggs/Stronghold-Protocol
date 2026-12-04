@@ -278,3 +278,36 @@ describe('the trap parts\' shaders', () => {
     assert.equal(m([pass('Back'), pass('Front')]).state.cull, 'Back');
   });
 });
+
+describe('round 101 review fixes', () => {
+  test('the no-loss cheer set as the preparation begins (still "battle" in the player) plays rest_cheer, not a late battle_cheer', async () => {
+    const calls = { play: [] };
+    const clips = [{ length: 4.5 }, { length: 1.47, loop: true }, { length: 1.47 }, { length: 1.47, loop: true }, { length: 2.93 }, { length: 2.93 }];
+    const effect = { def: { clips }, playClip: (node, ci) => calls.play.push(ci), hideNode() {} };
+    const lib = { addSource() {}, removeSource() {} };
+    const ofx = { lib, active: true, tier: 'full', spawn: () => ({ effect, kill() {} }), update() {}, clear() {} };
+    const rows = Array.from({ length: 19 }, () => '#'.repeat(21));
+    rows[TRAP_ROW] = '###brbbbrf##fffffff##';
+    const board = { stageKey: 's', areaKey: 'a', stage: { arena: {}, scenePiece: { group: 'sub_01' } }, board: { grid: grid(rows) } };
+    const doc = { ...DOC, variants: { ...DOC.variants, left: { ...DOC.variants.left, clips: { ...DOC.variants.left.clips, rest_cheer: 4, battle_cheer: 5 } } } };
+    const trap = new BoardTrapFx(ofx, { groups: () => ({ [GROUP]: ENTRIES }), themeId: () => 'ac_s_closur', fetch: async () => ({ ok: true, json: async () => doc }) });
+    trap.update(board, 'battle', 0.016);
+    await new Promise((r) => setTimeout(r, 0)); await new Promise((r) => setTimeout(r, 0));
+    for (let i = 0; i < 400; i++) trap.update(board, 'battle', 1 / 60);   // begin → battle_begin → battle_loop
+    trap.cheer();                                                         // the cue, before the renderer's prep frame
+    trap.update(board, 'prep', 1 / 60);
+    trap.update(board, 'prep', 1 / 60);
+    assert.equal(calls.play.at(-1), 4, 'rest_cheer during this preparation');
+    for (let i = 0; i < 400; i++) trap.update(board, 'prep', 1 / 60);
+    trap.update(board, 'battle', 1 / 60);
+    for (let i = 0; i < 200; i++) trap.update(board, 'battle', 1 / 60);
+    assert.ok(!calls.play.slice(-30).includes(5), 'no battle_cheer in the next battle');
+  });
+
+  test('a new board restarts the rest_long timer', () => {
+    const t = new BoardTrapFx({ lib: { removeSource() {} }, clear() {} }, { groups: () => null, themeId: () => '' });
+    t.restT = 11;
+    t._kill();
+    assert.equal(t.restT, 0);
+  });
+});
