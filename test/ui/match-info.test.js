@@ -160,7 +160,7 @@ test('BannedOperators: the count and dimmed avatars in tier order; none ⇒ 本�
   assert.equal([...walk(none)].filter((v) => v.type === UnitThumb).length, 0);
 });
 
-test('MatchInfoDialog retains the briefing bonds, enemy information, 关闭 and the status line', () => {
+test('MatchInfoDialog retains the briefing bonds, enemy information, the top-right close and the status line', () => {
   const m = model();
   const parts = MatchInfo({ model: m }).filter((v) => v && typeof v === 'object');
   assert.deepEqual(parts.map((v) => v.type), [MatchBondRow, MatchBondRow, MatchLegend, BannedOperators]);
@@ -177,10 +177,12 @@ test('MatchInfoDialog retains the briefing bonds, enemy information, 关闭 and 
   const inner = [...walk(dlg.props.children)].find((v) => v.type === MatchInfo);
   assert.equal(inner?.props.model, m, 'the very blocks of the briefing');
   assert.match(textOf(dlg.props.children), /本局没有特训敌人/);
-  const close = [...walk(dlg.props.actions)].find((v) => v.type === Button);
-  assert.equal(close.props.onClick, onClose);
-  assert.match(textOf(close), /关闭/);
+  // one close, the Modal's top-right ✕ (§37.457: 可露希尔's frame draws a ✕ there; a 关闭 at the bottom right confused)
+  assert.equal(dlg.props.closeX, true);
+  assert.equal(dlg.props.closeTestId, 'match-info-close');
+  assert.equal([...walk(dlg.props.actions)].find((v) => v.type === Button), undefined, 'no 关闭 in the footer');
   assert.match(textOf(dlg.props.actions), /轮到你决策/);
+  assert.equal(MatchInfoDialog({ open: true, onClose, model: m }).props.actions, null, 'no status: no footer');
   const shut = MatchInfoDialog({ open: false, onClose, model: m, enemies });
   assert.equal(shut.props.open, false);
   assert.equal([...walk(shut.props.children)].find((v) => v.type === MatchInfo), undefined, 'nothing built while closed');

@@ -1117,6 +1117,109 @@ export function ownUiTokens(colors) {
   return out;
 }
 
+/** The accent the shared bond board sprites (`ui/bondBoardIcon/*`, one picture for every theme) are drawn in: theme.css --mint-500. */
+const BOND_SPRITE_ACCENT = Object.freeze([0x4e, 0xd8, 0xaf]);
+
+/** CSS `hue-rotate(deg)` as a row-major 3×3 matrix (Filter Effects 1, feColorMatrix type="hueRotate"). */
+function hueRotateMatrix(deg) {
+  const a = (deg * Math.PI) / 180;
+  const c = Math.cos(a);
+  const s = Math.sin(a);
+  return [
+    0.213 + c * 0.787 - s * 0.213, 0.715 - c * 0.715 - s * 0.715, 0.072 - c * 0.072 + s * 0.928,
+    0.213 - c * 0.213 + s * 0.143, 0.715 + c * 0.285 + s * 0.140, 0.072 - c * 0.072 - s * 0.283,
+    0.213 - c * 0.213 - s * 0.787, 0.715 - c * 0.715 + s * 0.715, 0.072 + c * 0.928 + s * 0.072,
+  ];
+}
+
+/** CSS `saturate(v)` as a row-major 3×3 matrix (feColorMatrix type="saturate"). */
+function saturateMatrix(v) {
+  return [
+    0.213 + 0.787 * v, 0.715 - 0.715 * v, 0.072 - 0.072 * v,
+    0.213 - 0.213 * v, 0.715 + 0.285 * v, 0.072 - 0.072 * v,
+    0.213 - 0.213 * v, 0.715 - 0.715 * v, 0.072 + 0.928 * v,
+  ];
+}
+
+/** One filter step on an sRGB triple 0–1, clamped like the browser clamps between filter functions. */
+function applyMatrix(m, v) {
+  const out = [0, 0, 0];
+  for (let r = 0; r < 3; r += 1) {
+    const x = m[r * 3] * v[0] + m[r * 3 + 1] * v[1] + m[r * 3 + 2] * v[2];
+    out[r] = x < 0 ? 0 : x > 1 ? 1 : x;
+  }
+  return out;
+}
+
+/**
+ * `hue-rotate(deg) saturate(sat) brightness(bright)` on an sRGB triple 0–1, as a browser computes the chain.
+ * @param {number[]} rgb
+ * @param {number} deg
+ * @param {number} sat
+ * @param {number} bright
+ */
+export function cssTintRgb(rgb, deg, sat, bright) {
+  return applyMatrix(saturateMatrix(sat), applyMatrix(hueRotateMatrix(deg), rgb)).map((x) => Math.min(1, x * bright));
+}
+
+/**
+ * A CSS filter that carries the shared bond board sprites' mint accent onto the pack's light colour (`skinLightColor`, else
+ * `skinDarkColor`), §37.457: the hue-rotate / saturate / brightness chain whose result on the accent comes closest to that
+ * colour (a grid search, then two finer passes). Saturation stays within 0–2.5 (hue-rotate alone greys a far hue, the
+ * saturation brings it back), brightness within 0.8–1.2 so the ring keeps its shading and stays visible on the board. A near-black colour gives a
+ * dim grey. `'none'` without a usable colour, or when the accent already is that colour.
+ * [ASSUMED] The official client's bond icons with a theme were not measured; the owner (2026-12-04) asked for the theme
+ * to reach them: 「主题没有应用到盟约图标上」.
+ * @param {Record<string, string> | null | undefined} colors
+ * @returns {string}
+ */
+export function ownUiTint(colors) {
+  const src = colors && typeof colors === 'object' ? colors : {};
+  const target = (colourParts(src.skinLightColor) || colourParts(src.skinDarkColor))?.rgb;
+  if (!target) return 'none';
+  const base = BOND_SPRITE_ACCENT.map((n) => n / 255);
+  if (Math.max(...target) < 40) return 'saturate(0) brightness(0.7)';
+  const want = target.map((n) => n / 255);
+  const SAT = [0, 2.5];
+  const BRIGHT = [0.8, 1.2];
+  const cost = (deg, sat, bright) => {
+    const o = cssTintRgb(base, deg, sat, bright);
+    return (o[0] - want[0]) ** 2 + (o[1] - want[1]) ** 2 + (o[2] - want[2]) ** 2;
+  };
+  let best = { deg: 0, sat: 1, bright: 1, e: cost(0, 1, 1) };
+  const search = (degs, sats, brights) => {
+    for (const deg of degs) {
+      for (const sat of sats) {
+        if (sat < SAT[0] || sat > SAT[1]) continue;
+        for (const bright of brights) {
+          if (bright < BRIGHT[0] || bright > BRIGHT[1]) continue;
+          const e = cost(deg, sat, bright);
+          if (e < best.e - 1e-12) best = { deg, sat, bright, e };
+        }
+      }
+    }
+  };
+  const range = (from, to, step) => {
+    const out = [];
+    for (let i = 0; from + i * step <= to + 1e-9; i += 1) out.push(Math.round((from + i * step) * 1000) / 1000);
+    return out;
+  };
+  search(range(-180, 176, 4), range(SAT[0], SAT[1], 0.1), range(BRIGHT[0], BRIGHT[1], 0.05));
+  for (const [dStep, sStep, bStep] of [[1, 0.025, 0.0125], [0.25, 0.005, 0.0025]]) {
+    const c = best;
+    search(range(c.deg - dStep * 4, c.deg + dStep * 4, dStep), range(c.sat - sStep * 4, c.sat + sStep * 4, sStep),
+      range(c.bright - bStep * 4, c.bright + bStep * 4, bStep));
+  }
+  let deg = Math.round(best.deg);
+  if (deg > 180) deg -= 360;
+  if (deg <= -180) deg += 360;
+  const sat = Math.round(best.sat * 100) / 100;
+  const bright = Math.round(best.bright * 100) / 100;
+  if (sat === 0) deg = 0; // a grey has no hue to turn
+  if (deg === 0 && sat === 1 && bright === 1) return 'none';
+  return `hue-rotate(${deg}deg) saturate(${sat}) brightness(${bright})`;
+}
+
 /**
  * CSS custom properties for one resolved pack. `null` and the built-in pack paint nothing.
  * Image values are `url("blob:…")` only. A slot with no url is omitted, so the built-in rule stays.

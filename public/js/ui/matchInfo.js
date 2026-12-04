@@ -356,14 +356,15 @@ export function MatchInfo({ model, onBond }) {
 }
 
 /**
- * The read-only match-info dialog (the strategy draft's 本局信息): MatchInfo in a Modal that 关闭, a tap outside or Esc
- * closes. `enemies` is the shared briefing enemy block; `status` (e.g. the draft's turn and countdown) sits left of 关闭.
+ * The read-only match-info dialog (the strategy draft's 本局信息): MatchInfo in a Modal that its top-right ✕, a tap outside
+ * or Esc closes — one close, where 可露希尔's dialog frame draws its ✕ (the owner, 2026-12-04: the frame's ✕ and a 关闭 at the
+ * bottom right confused; §37.457). `enemies` is the shared briefing enemy block; `status` (e.g. the draft's turn and
+ * countdown) is the footer.
  * @param {{ open: boolean, onClose: Function, model: MatchInfoModel|null, enemies?: any, status?: any, onBond?: (id:string)=>void }} props
  */
 export function MatchInfoDialog({ open, onClose, model, enemies = null, status = null, onBond }) {
-  return html`<${Modal} open=${open && !!model} onClose=${onClose} title=${t('本局信息')} micro="MATCH INFO" class="minfo-dlg"
-    actions=${html`${status ? html`<div class="minfo-dlg__status" data-testid="match-info-status">${status}</div>` : null}
-      <${Button} variant="secondary" icon="close" data-autofocus data-testid="match-info-close" onClick=${onClose}>${t('关闭')}<//>`}>
+  return html`<${Modal} open=${open && !!model} onClose=${onClose} closeX closeTestId="match-info-close" title=${t('本局信息')} micro="MATCH INFO" class="minfo-dlg"
+    actions=${status ? html`<div class="minfo-dlg__status" data-testid="match-info-status">${status}</div>` : null}>
     ${open && model ? html`<div class=${cx('minfo-dlg__content', enemies && 'has-enemies')}>
       ${enemies ? html`<section class="minfo-dlg__enemies">${enemies}</section>` : null}
       <section class="minfo-dlg__bonds"><${MatchInfo} model=${model} onBond=${onBond} /></section>

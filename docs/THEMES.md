@@ -240,6 +240,27 @@ have no official counterpart. The choices below are ours and get tuned from scre
 A third-party pack has no row in that table. Its `colors` still recolour the match UI, and it sets the six slots
 itself when it wants the art. The same elements are used in a 盟约 match and a 规程 match.
 
+**The dialog's close (§37.457).** `Modal` renders a close button `.modal__x` in the box's top-right corner whenever it
+has `onClose`. It is hidden unless the dialog passes `closeX` (then it shows as an outlined ✕, takes the first focus
+and the dialog has no 关闭 in its footer: the strategy draft's 本局信息) or the theme's dialog frame draws a ✕ of its own.
+可露希尔's `window_main_frame` draws ＿ □ ✕ in its title bar: its `OWN_UI_SPRITES` row carries `close: { right: 16, top: 13 }`
+(the ✕'s centre in sprite units from the top-right corner). `applyOfficialOwnSprites` writes `--sp-own-x-r` /
+`--sp-own-x-t` and `data-sp-own-dialog-x` on `<html>`, and every closable dialog of the match puts a see-through
+`.modal__x` on that ✕ (centre at those units × .0144rem, the frame's corner scale), so the drawn ✕ closes; a `closeX`
+dialog shows no second ✕. A third-party pack's `own_dialog` cannot name a ✕ position yet.
+
+**The bond sprites' tint (§37.457).** The bond board sprites (`ui/bondBoardIcon/*`, the ring and the lit centre) are one
+mint picture for every theme. The derived rule also carries `--sp-own-tint` (`ownUiTint` in `shared/uiTheme.js`): the
+`hue-rotate() saturate() brightness()` chain whose result on the sprites' accent `#4ed8af` is closest to L (D when L is
+missing), by the browser's filter matrices (a grid search with two finer passes; saturate 0–2.5, brightness 0.8–1.2 so
+the shading stays; a near-black colour gives `saturate(0) brightness(0.7)`; no filter when the accent already is L).
+`bond.css` applies it to `.bond.is-sprite .bond__disc::before` and `.bond__core::before` under `html[data-sp-match]`;
+the lit centre's backing colour is `--sp-own-tint-base` (the untinted default `#59f4ca`), so the filter turns it like
+the sprite. Disabled and empty rings stay grey. The official packs give: ac_s_closur `hue-rotate(51deg) saturate(2.5)
+brightness(0.98)` (cyan), ac_n_iron `hue-rotate(1deg) saturate(0.19) brightness(1.13)`, ac_n_initial
+`hue-rotate(1deg) saturate(2.2) brightness(1.16)`. [ASSUMED] How the official client draws bond icons under a theme was
+not measured.
+
 ## Official packs
 
 设置 → 界面主题 lists a card for each installed group `themes/ac_n_initial`, `themes/ac_n_iron`,

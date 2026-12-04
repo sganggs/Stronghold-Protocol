@@ -645,6 +645,16 @@ html[data-sp-match][data-sp-slice~="own_dialog"] .modal__box::before {
   border-image-slice: var(--sp-slice-own_dialog) fill;
   border-image-width: var(--sp-slice-rem-own_dialog);
 }
+/* A dialog frame that draws its own ✕ (可露希尔's window_main_frame; ownUi.js `close`, sprite units from the top-right corner):
+   every closable dialog of the match puts its close there, see-through, so the drawn ✕ closes (§37.457) — and a closeX
+   dialog shows no second ✕ of ours. The frame's corner is drawn at .0144rem per unit (--sp-slice-rem-own_dialog). */
+html[data-sp-match][data-sp-own-dialog-x][data-sp-slice~="own_dialog"] .modal__box > .modal__x {
+  display: block; position: absolute; z-index: 3; padding: 0; border: 0; background: none; color: transparent; cursor: pointer;
+  width: max(.4rem, 32px); height: max(.4rem, 32px);
+  top: calc(var(--sp-own-x-t, 13) * .0144rem); right: calc(var(--sp-own-x-r, 16) * .0144rem);
+  transform: translate(50%, -50%); /* its centre on the drawn ✕'s */
+}
+html[data-sp-match][data-sp-own-dialog-x][data-sp-slice~="own_dialog"] .modal__box > .modal__x .icon { visibility: hidden; }
 html[data-sp-match][data-sp-slot~="own_dialog"]:not([data-sp-slice~="own_dialog"]) .modal__box {
   background-image: var(--sp-img-own_dialog),
     repeating-linear-gradient(0deg, rgba(255, 255, 255, .016) 0 1px, transparent 1px 3px),

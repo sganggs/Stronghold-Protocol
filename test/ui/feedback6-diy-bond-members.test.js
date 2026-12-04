@@ -163,14 +163,26 @@ describe('feedback6 R21C: the 自选 picks in the bond popup\'s member list', ()
     }
   });
 
-  test('a pick whose bonds are all off this match (m.private.diyBanned: never in the shop) is hidden only in the bond popup', () => {
+  test('a pick whose bonds are all off this match (m.private.diyBanned: never in the shop) stays in the bond popup, greyed and marked', () => {
     const priv = privOf({ diyBanned: [T5A] });
     const rows = rowsOf('victoriaShip', priv);
     const r = rows.find((x) => x.id === T5A);
     assert.deepEqual([r.diy, r.banned, r.owned], [true, true, false]);
     assert.equal(rows.find((x) => x.id === T5B).banned, false, '煌 keeps its stock');
-    const btn = memberButtons(popup({ bondId: 'victoriaShip', priv })).find((v) => v.props['data-diy'] === SIEGE);
-  assert.equal(btn, undefined, 'the popup omits the banned pick while the membership data still marks it banned');
+    // the owner, 2026-12-04: a banned member is listed as the 盟约 periods drew it (greyed, a red ✕, 本局禁用), not left out
+    const buttons = memberButtons(popup({ bondId: 'victoriaShip', priv }));
+    const btn = buttons.find((v) => v.props['data-diy'] === SIEGE);
+    assert.ok(btn && hasClass(btn, 'is-banned'), 'the popup lists the banned pick, marked banned');
+    assert.match(String(btn.props.title), /本局禁用/);
+    assert.ok([...walk(btn)].some((v) => hasClass(v, 'square-op-thumb') && hasClass(v, 'is-dim')), 'its portrait is greyed');
+    assert.ok([...walk(btn)].some((v) => hasClass(v, 'bpop__ban')), 'the red ✕ on its portrait');
+    const huang = buttons.find((v) => v.props['data-diy'] === HUANG);
+    assert.ok(huang && !hasClass(huang, 'is-banned'), '煌 is not marked');
+    // before the match nobody owns anyone: the briefing and the draft pass dimUnowned false, so only the banned pick is grey
+    const pre = memberButtons(popup({ bondId: 'victoriaShip', priv, dimUnowned: false }));
+    const greyed = (v) => [...walk(v)].some((n) => hasClass(n, 'square-op-thumb') && hasClass(n, 'is-dim'));
+    assert.deepEqual(pre.filter(greyed).map((v) => v.props['data-diy']), [SIEGE], 'pre-match: only the banned pick is grey');
+    assert.ok(buttons.filter(greyed).length > 1, 'in the match an unowned member stays grey too');
   });
 
   test('a watched teammate: their 自选 pieces on the field are rows (their picks are not sent), ours never are; the row opens THEIR operator\'s card', () => {

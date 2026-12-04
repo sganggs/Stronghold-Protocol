@@ -43,10 +43,14 @@ for (const [engine, executablePath] of [
       await page.waitForFunction(() => Number(getComputedStyle(document.querySelector('.match-bond-modal')).opacity) > .99);
       assert.equal(await page.$eval(`${card} .bpop__name`, e => e.textContent), expected.name);
       assert.equal(await page.$eval(card, e => e.getAttribute('aria-modal')), 'true');
-      // the card lists the bond's other members and hides the banned one (PR #923, §37.258: the member list filters out
-      // 本局禁用 operators; the ban itself is unchanged)
-      const members = await page.$$eval(`${card} .bpop__member`, es => es.map(e => e.textContent));
-      assert.ok(members.length > 0 && !members.some(t => t.includes(expected.bannedName)), `members ${JSON.stringify(members)}`);
+      // the card lists every member, the banned one greyed and marked 本局禁用 (§37.457, the owner 2026-12-04: as the 盟约
+      // periods drew it; from 2026-11-10 (PR #923, §37.258) the list had left 本局禁用 operators out)
+      const members = await page.$$eval(`${card} .bpop__member`, es => es.map(e => ({
+        text: e.textContent, banned: e.classList.contains('is-banned'), dim: !!e.querySelector('.square-op-thumb.is-dim'), x: !!e.querySelector('.bpop__ban'),
+      })));
+      const ban = members.filter(m => m.text.includes(expected.bannedName));
+      assert.ok(members.length > 1 && ban.length === 1 && ban[0].banned && ban[0].dim && ban[0].x, `members ${JSON.stringify(members)}`);
+      assert.equal(members.filter(m => m.banned).length, 1, 'only the banned operator is marked');
     };
     const checkSize = async label => {
       const rect = await page.$eval(card, e => {

@@ -9,7 +9,7 @@
 // missing file or a placeholder is no picture for that slot. There is no fallback onto another theme.
 
 import { acceptThemeValue } from '../../../shared/plugins/theme.js';
-import { officialAssetUrl, officialThemeById, ownUiTokens } from '../../../shared/uiTheme.js';
+import { officialAssetUrl, officialThemeById, ownUiTint, ownUiTokens } from '../../../shared/uiTheme.js';
 
 export const OWN_UI_SLOTS = Object.freeze([
   'own_dialog', 'own_panel', 'own_team_row', 'own_avatar_frame', 'own_side_button', 'own_menu_button',
@@ -20,11 +20,14 @@ export const OWN_UI_SLOTS = Object.freeze([
  * `icon` is `--sp-own-side-icon` (the effect glyph). Absent means the CSS default, 86%.
  * `around` (own_avatar_frame): the official geometry around the portrait in its own units — `unit` the portrait's size, `out`
  * how far the frame reaches past it [top, right, bottom, left]; the slice widths are in the same units (one sprite pixel each).
- * @type {Readonly<Record<string, Readonly<Record<string, { sprite: string, slice?: readonly number[], icon?: string, around?: { unit: number, out: readonly number[] } }>>>>}
+ * `close` (own_dialog): the centre of a ✕ the sprite draws, in sprite units from its top-right corner — every closable dialog
+ * of the match puts its close button there (Modal `.modal__x`, ui-theme.css), so the drawn ✕ closes.
+ * @type {Readonly<Record<string, Readonly<Record<string, { sprite: string, slice?: readonly number[], icon?: string, around?: { unit: number, out: readonly number[] }, close?: { right: number, top: number } }>>>>}
  */
 export const OWN_UI_SPRITES = Object.freeze({
   ac_s_closur: Object.freeze({
-    own_dialog: Object.freeze({ sprite: 'sprites/window_main_frame.webp', slice: Object.freeze([38, 62, 16, 124]) }),
+    // its top-right corner draws a ✕ (pixels 457–469 × 7–19 of 479 × 180): the dialog's close button sits on it (§37.457)
+    own_dialog: Object.freeze({ sprite: 'sprites/window_main_frame.webp', slice: Object.freeze([38, 62, 16, 124]), close: Object.freeze({ right: 16, top: 13 }) }),
     own_panel: Object.freeze({ sprite: 'sprites/rest_window_back.webp', slice: Object.freeze([12, 8, 4, 8]) }),
     own_team_row: Object.freeze({ sprite: 'sprites/player_bg.webp' }),
     // the official player frame of 可露希尔's 首领伤害 ranking (panel_boss_damage boss_damage_rank_2/3 cross_frame: sliced
@@ -85,7 +88,7 @@ function groupUrl(groups, group, name) {
 export function resolveOwnUiSprites(groups, themeId, namedSlots) {
   const theme = officialThemeById(themeId);
   const table = theme ? OWN_UI_SPRITES[theme.id] : null;
-  /** @type {Record<string, { url: string, slice: number[] | null, icon: string | null, around: { unit: number, out: number[] } | null }>} */
+  /** @type {Record<string, { url: string, slice: number[] | null, icon: string | null, around: { unit: number, out: number[] } | null, close: { right: number, top: number } | null }>} */
   const out = {};
   if (!theme || !table) return out;
   const named = namedSlots || new Set();
@@ -100,10 +103,16 @@ export function resolveOwnUiSprites(groups, themeId, namedSlots) {
       slice: row.slice ? [...row.slice] : null,
       icon: row.icon || null,
       around: row.around ? { unit: row.around.unit, out: [...row.around.out] } : null,
+      close: row.close ? { right: row.close.right, top: row.close.top } : null,
     };
   }
   return out;
 }
+
+/** The default --mint-400 (theme.css): the lit bond centre's backing colour under the tint filter (bond.css). */
+const BASE_LIGHT = '#59f4ca';
+
+export { ownUiTint };
 
 /**
  * The derived-palette rule. Tokens the pack sets explicitly are left out (they already apply on `<html>`).
@@ -120,6 +129,9 @@ export function ownUiCssText(colors, explicitTokens) {
     }
   }
   const body = [];
+  const tint = ownUiTint(colors);
+  // the filter also shifts the lit centre's backing colour, so that colour is the untinted default under it (bond.css)
+  if (tint !== 'none') body.push(`--sp-own-tint: ${tint}`, `--sp-own-tint-base: ${BASE_LIGHT}`);
   for (const name of Object.keys(derived)) {
     if (skip.has(name)) continue;
     body.push(`${name}: ${derived[name]}`);

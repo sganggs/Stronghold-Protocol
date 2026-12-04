@@ -397,6 +397,19 @@
   opacity: .55;
 }
 .modal__head { display: flex; flex-direction: column; gap: .04rem; padding: .22rem .3rem .04rem; }
+/* The close in the box's top-right corner (Modal closeX): the dialog closes there, with no 关闭 in its footer (the strategy
+   draft's 本局信息, §37.457: 可露希尔's frame draws a ✕ there, a second close at the bottom right confused). Hidden otherwise;
+   ui-theme.css puts it on a theme frame's own ✕. */
+.modal__x { display: none; }
+.modal__box.has-x > .modal__x {
+  position: absolute; top: .08rem; right: .08rem; z-index: 3;
+  display: grid; place-items: center; padding: 0;
+  width: max(.4rem, 32px); height: max(.4rem, 32px);
+  background: none; border: 1px solid var(--line-2); color: var(--text-lo); cursor: pointer;
+}
+.modal__box.has-x > .modal__x:hover { color: var(--text-hi); border-color: var(--mint-500); }
+.modal__box.has-x > .modal__x .icon { width: max(.2rem, 14px); height: max(.2rem, 14px); }
+.modal__box.has-x > .modal__head { padding-right: max(.56rem, calc(44px * var(--sp-ui, 1))); } /* the title clears the ✕ */
 .modal__title { font-size: calc(.26 * var(--t)); font-weight: 700; letter-spacing: .04em; }
 .modal__body { padding: .14rem .3rem .26rem; color: var(--text-md); overflow: auto; }
 .modal__text { font-size: calc(.18 * var(--t)); line-height: 1.7; }

@@ -245,6 +245,12 @@
 .bpop__mname { font-size: calc(.12 * var(--t)); color: var(--text-lo); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bpop__member.is-on .bpop__mname { color: var(--mint-400); }
 .bpop__member.is-owned .bpop__mname { color: var(--text-hi); }
+/* a banned member (本局禁用): greyed (its thumb `dim`), a red ✕ on the portrait's corner and a struck name — the 盟约 periods'
+   look, back after the 2026-11-10 card rework had dropped banned members from the list (the owner, 2026-12-04) */
+.bpop__member.is-banned .bpop__mname { color: var(--text-dim); text-decoration: line-through; }
+.bpop__ban { position: absolute; top: .02rem; right: .08rem; z-index: 2; width: .2rem; height: .2rem; display: grid; place-items: center; background: var(--red); color: #fff; border-radius: 50%; }
+.bpop__ban .icon { width: .14rem; height: .14rem; }
+.bpop__member.is-banned .bpop__iso { top: .25rem; }
 /* a member through 变形同构体 (the item pairing, not the operator's own bond): a gold 同构 tag on the portrait */
 .bpop__iso { position: absolute; top: .02rem; right: .08rem; padding: 0 .04rem; font-size: calc(.11 * var(--t)); line-height: 1.45; font-weight: 700; color: #141414; background: var(--gold-2); }
 /* a count that holds 调和's +1 (the server's bond entry `harmony`, DESIGN §21.26): 在场 n（含调和 +1） and the 调和 row that
@@ -382,6 +388,19 @@ button.bpop__harmony:hover { border-style: solid; color: #fff; }
 .match-bond-dialog .bpop__close { position: absolute; right: .08rem; top: .08rem; z-index: 1; display: grid; place-items: center; background: none; border: 1px solid var(--line-2); color: var(--text-lo); }
 .match-bond-dialog .bpop__close .icon { width: .18rem; height: .18rem; }
 
+/* Inside a match with an interface theme, the shared bond board sprites (one mint picture for every theme) turn towards the
+   theme's light colour: --sp-own-tint from ownUiCssText (§37.457, the owner, 2026-12-04: 「主题没有应用到盟约图标上」). The
+   lit centre's backing colour is the default mint under the filter (--sp-own-tint-base), so the filter shifts it like the
+   sprite (the themed --mint-400 would be shifted twice). A disabled ring keeps its grey (its whole core is greyed by the
+   .is-disabled rule near the top), an empty one too. */
+html[data-sp-match] .bond.is-sprite .bond__disc::before,
+html[data-sp-match] .bond.is-sprite .bond__core::before { filter: var(--sp-own-tint, none); }
+html[data-sp-match] .bond.is-sprite.is-active:not(.is-disabled) .bond__core::before { background-color: var(--sp-own-tint-base, var(--mint-400)); }
+html[data-sp-match] .bond.is-disabled .bond__disc::before { filter: grayscale(1) brightness(.55); }
+html[data-sp-match] .bond.is-disabled .bond__core::before { filter: none; }
+
 /* With no members, retain every segment but light none of them. */
 .bond.is-empty-progress .bond__disc::before,
-.bond.is-empty-progress .bond__core::before { filter: grayscale(1) brightness(.6); }
+.bond.is-empty-progress .bond__core::before,
+html[data-sp-match] .bond.is-sprite.is-empty-progress .bond__disc::before,
+html[data-sp-match] .bond.is-sprite.is-empty-progress .bond__core::before { filter: grayscale(1) brightness(.6); }

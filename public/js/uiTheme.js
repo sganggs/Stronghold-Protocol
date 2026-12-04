@@ -1108,7 +1108,7 @@ function clearOwnExtras(root, keepSlots) {
   const prev = ownExtras.get(root) || blankOwn();
   const keep = keepSlots || new Set();
   for (const name of prev.props) {
-    if (name === '--sp-own-side-icon' || name.startsWith('--sp-own-ava-')) {
+    if (name === '--sp-own-side-icon' || name.startsWith('--sp-own-ava-') || name.startsWith('--sp-own-x-')) {
       root.style.removeProperty(name);
       continue;
     }
@@ -1129,6 +1129,7 @@ function clearOwnExtras(root, keepSlots) {
     else delete root.dataset.spSlice;
   }
   delete root.dataset.spOwnAround;
+  delete root.dataset.spOwnDialogX;
   ownExtras.set(root, blankOwn());
 }
 
@@ -1191,6 +1192,14 @@ export function applyOfficialOwnSprites(root, pack, groups, { enabled = true } =
         rememberOwn(root, `--sp-own-ava-${k}`);
       }
       root.dataset.spOwnAround = slot;
+    }
+    if (info.close && info.slice && slot === 'own_dialog') {
+      // the frame draws a ✕: the dialog's close button sits on it (ui-theme.css .modal__x), in sprite units from the corner
+      root.style.setProperty('--sp-own-x-r', String(info.close.right));
+      root.style.setProperty('--sp-own-x-t', String(info.close.top));
+      rememberOwn(root, '--sp-own-x-r');
+      rememberOwn(root, '--sp-own-x-t');
+      root.dataset.spOwnDialogX = '1';
     }
   }
   if (slots.size) root.dataset.spSlot = [...slots].join(' ');
