@@ -54,8 +54,11 @@ test('the example pack imports whole: every key it writes is used, nothing refus
   assert.deepEqual(r.unused.images, []);
   assert.deepEqual(r.unused.banners, []);
   assert.deepEqual(r.unused.keys, []);
-  assert.deepEqual(Object.keys(r.images).sort(), ['chess_frame_normal', 'countdown', 'hud_player_info', 'prep_ready', 'shop_main']);
+  assert.deepEqual(Object.keys(r.images).sort(), ['chess_frame_normal', 'countdown', 'hud_player_info', 'own_avatar_frame', 'own_dialog', 'prep_ready', 'shop_main']);
   assert.deepEqual(r.images.prep_ready.slice, [16, 16, 16, 16]);
+  // our own interface (§37.455, §37.457): a dialog frame whose drawn ✕ the close button sits on, and an avatar frame
+  assert.deepEqual(r.images.own_dialog, { path: 'ui/dialog.png', slice: [34, 34, 10, 96], close: [18, 16] });
+  assert.deepEqual(r.images.own_avatar_frame.slice, [16, 16, 16, 16]);
   assert.deepEqual(Object.keys(r.banners).sort(), ['battleEnd', 'coop']);
   assert.deepEqual(r.character.spine, { skel: 'character/neon.json', atlas: 'character/neon.atlas', textures: ['character/neon.png'] });
   const total = files.reduce((n, f) => n + f.size, 0);

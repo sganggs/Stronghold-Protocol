@@ -3,8 +3,8 @@
   "id": "neon-dusk-demo",
   "name": "霓虹黄昏（示例）",
   "author": "卫戍协议：盟约",
-  "version": "1.0.0",
-  "description": "主题制作指南的示例包：颜色、几张界面贴图、九宫格、动态横幅和一个 Spine 小角色。全部是原创图形。",
+  "version": "1.1.0",
+  "description": "主题制作指南的示例包：颜色、几张界面贴图、九宫格、本作自制界面的弹窗和头像框、动态横幅和一个 Spine 小角色。全部是原创图形。",
   "thumbnail": "thumb.png",
   "colors": {
     "skinLightColor": "#FF8A3D",
@@ -35,7 +35,29 @@
         14
       ]
     },
-    "countdown": "ui/countdown.png"
+    "countdown": "ui/countdown.png",
+    "own_dialog": {
+      "src": "ui/dialog.png",
+      "slice": [
+        34,
+        34,
+        10,
+        96
+      ],
+      "close": [
+        18,
+        16
+      ]
+    },
+    "own_avatar_frame": {
+      "src": "ui/avatar.png",
+      "slice": [
+        16,
+        16,
+        16,
+        16
+      ]
+    }
   },
   "banners": {
     "coop": "banners/coop.webp",
