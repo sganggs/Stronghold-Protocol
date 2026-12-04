@@ -329,7 +329,7 @@ test('every own slot is painted only inside a match, and the elements are shared
     for (const ent of readdirSync(dir, { withFileTypes: true })) {
       const p = join(dir, ent.name);
       if (ent.isDirectory()) walk(p);
-      else if (ent.name.endsWith('.js') && readFileSync(p, 'utf8').includes('dataset.spMatch')) jsHits.push(relative(ROOT, p));
+      else if (ent.name.endsWith('.js') && readFileSync(p, 'utf8').includes('dataset.spMatch')) jsHits.push(relative(ROOT, p).replaceAll('\\', '/')); // Windows CI: separators
     }
   };
   walk(join(ROOT, 'public/js'));
