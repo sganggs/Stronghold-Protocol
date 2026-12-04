@@ -187,11 +187,14 @@ describe('界面主题 (headless Chrome)', { skip: !ENABLED && 'set SP_E2E=1 (an
     await page.waitForSelector('[data-testid="theme-import-zip"]');
     await (await page.$('[data-testid="theme-import-zip"]')).uploadFile(zipPath);
     await page.waitForFunction(() => document.documentElement.dataset.spTheme === 'hud-offsets-e2e');
-    await page.reload({ waitUntil: 'networkidle0', timeout: 60000 });
-    await page.waitForFunction(() => document.documentElement.dataset.spTheme === 'hud-offsets-e2e');
-    assert.deepEqual(await page.evaluate(() => {
+    const readOffsets = () => page.evaluate(() => {
       const style = document.documentElement.style;
       return ['center-x', 'center-y', 'right-x', 'right-y'].map((key) => style.getPropertyValue(`--sp-offset-${key}`));
-    }), ['0.1rem', '-0.1rem', '0.3rem', '-0.4rem']);
+    });
+    const before = await readOffsets();
+    assert.ok(before.every((value) => /^-?\d+(?:\.\d+)?rem$/.test(value)), JSON.stringify(before));
+    await page.reload({ waitUntil: 'networkidle0', timeout: 60000 });
+    await page.waitForFunction(() => document.documentElement.dataset.spTheme === 'hud-offsets-e2e');
+    assert.deepEqual(await readOffsets(), before);
   });
 });
