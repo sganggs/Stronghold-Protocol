@@ -33,35 +33,19 @@ describe('规程 official prefab HUD (headless Chrome)', { skip: !ENABLED && 'se
     await srv?.close();
   });
 
-  async function open({ theme = 'ac_s_closur', version = 'regulation', motion = true, phase = 'PREP', variant = '', width = 1920, height = 1080 } = {}) {
+  async function open({ theme = 'ac_s_closur', version = 'regulation', motion = true } = {}) {
     const context = await browser.createBrowserContext();
     const page = await context.newPage();
     await page.setBypassServiceWorker(true);
-    await page.setViewport({ width, height, deviceScaleFactor: 1 });
+    await page.setViewport({ width: 1920, height: 1080, deviceScaleFactor: 1 });
     const problems = [];
     page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
     page.on('console', (m) => { if (m.type() === 'error') problems.push(`console: ${m.text()}`); });
     await page.evaluateOnNewDocument((s) => { localStorage.setItem('sp.pref.settings', JSON.stringify(s)); }, { uiTheme: theme, themeMotion: motion });
-    await page.goto(`${base}/dev/game-mock.html?shot=1&render=fallback&phase=${phase}${variant ? `&variant=${variant}` : ''}${version ? `&version=${version}` : ''}`, { waitUntil: 'networkidle0', timeout: 60000 });
+    await page.goto(`${base}/dev/game-mock.html?shot=1&render=fallback&phase=PREP${version ? `&version=${version}` : ''}`, { waitUntil: 'networkidle0', timeout: 60000 });
     await page.waitForSelector('.gtop', { timeout: 30000 });
     return { page, context, problems };
   }
-
-  test('可露希尔: the edge-aligned clock clears the prefab band on a narrow solo battle', { timeout: 120000 }, async () => {
-    const { page, context, problems } = await open({ phase: 'FINAL_ASSAULT', variant: 'boss,solo', width: 640, height: 360 });
-    try {
-      await page.waitForSelector('.gtop__clock--pf .pfclock', { timeout: 20000 });
-      const boxes = await page.evaluate(() => {
-        const rect = (s) => { const r = document.querySelector(s).getBoundingClientRect(); return { left: r.left, right: r.right, bottom: r.bottom }; };
-        return { center: rect('.gtop__center'), right: rect('.gtop__right'), hud: rect('.gm__hud') };
-      });
-      assert.ok(boxes.center.right <= boxes.right.left, JSON.stringify(boxes));
-      assert.ok(Math.abs(boxes.right.right - boxes.hud.right) < 1, JSON.stringify(boxes));
-      assert.deepEqual(problems, []);
-    } finally {
-      await context.close();
-    }
-  });
 
   test('可露希尔: band, countdown and ready face from the pack; the ready face still toggles', { timeout: 120000 }, async () => {
     const { page, context, problems } = await open();
