@@ -1,10 +1,9 @@
 """Top bar offsets for the official 卫戍协议 themes.
 
 [ASSUMED] These values are eyeballed from the official mode's screenshots, not measured from a
-theme layout (`layout.json`). They are therefore not official theme offsets: keep them here,
-outside the extractor's hardcoded data, until the official layout can supply the numbers. The
-values move a top bar group by rem: `center` is the countdown band and `right` the ready / clock
-cluster. A theme missing from the table keeps the stock top bar.
+theme layout (`layout.json`). They are therefore not official theme offsets: keep them outside
+the extractor's hardcoded data. Thevalues move a top bar group by rem: `center` is the top band
+and `right` the ready button and the clock.
 """
 
 THEME_OFFSETS = {
