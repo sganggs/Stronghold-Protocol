@@ -80,8 +80,7 @@ export function SpectatorPill({ spectators, myId, isHost, onRemove }) {
       onClick=${() => setOpen(true)} data-testid="spectators" title=${t('观战席')} aria-label=${t('观战席')}>
       <span class="specpill__num num">${list.length}</span>
     <//>
-    ${open ? html`<${Modal} open=${true} title=${t('观战席')} micro="SPECTATORS" width="6.4rem" onClose=${() => setOpen(false)}
-        actions=${html`<${Button} variant="secondary" onClick=${() => setOpen(false)}>${t('关闭')}<//>`}>
+    ${open ? html`<${Modal} open=${true} closeX title=${t('观战席')} micro="SPECTATORS" width="6.4rem" onClose=${() => setOpen(false)}>
       <ul class="spec__roster" data-testid="spectator-roster">
         ${list.map((s) => html`<li key=${s.playerId} class=${cx('spec__row', s.playerId === myId && 'is-me', s.connected === false && 'is-offline')}>
           <${Icon} name=${s.connected === false ? 'wifiOff' : 'eye'} class="spec__ico" />

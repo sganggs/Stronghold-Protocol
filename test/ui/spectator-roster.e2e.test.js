@@ -103,7 +103,8 @@ describe('the 观战席 capsule of the match top bar', { skip: !ENABLED && 'set 
     await page.waitForSelector('[data-testid="spectator-roster"]', { timeout: 5000 });
     assert.deepEqual((await roster(page)).map((r) => r.remove), [false, false], 'only the host removes');
     assert.match(await page.evaluate(() => document.querySelector('.modal')?.textContent ?? ''), /创建者可以把观战者移出/);
-    await page.evaluate(() => [...document.querySelectorAll('.modal button')].find((b) => /关闭/.test(b.textContent))?.click());
+    // the roster closes at its top-right ✕ (§37.457: a dialog whose only action is 关闭 closes there)
+    await page.evaluate(() => document.querySelector('.modal .modal__x[aria-label="关闭"]')?.click());
     await sleep(250);
     assert.equal(await roster(page), null);
     assert.deepEqual(await requests(page), []);

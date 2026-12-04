@@ -15,7 +15,7 @@ export function AiTakeoverPanel() {
   const bots = (pub?.players || []).filter(p => p.isBot && p.alive && !p.left);
   const name = id => (pub?.players || []).find(p => p.playerId === id)?.name || id;
   return html`<button type="button" class="btn ai-participation-entry" onClick=${() => setOpen(true)}>${t('AI 协作')}${votes.length ? ` (${votes.length})` : ''}</button>
-    <${Modal} open=${open} onClose=${() => setOpen(false)} title=${t('AI 协作')} width="min(800px,92vw)" actions=${html`<${Button} onClick=${() => setOpen(false)}>${t('关闭')}<//>`}>
+    <${Modal} open=${open} onClose=${() => setOpen(false)} closeX title=${t('AI 协作')} width="min(800px,92vw)">
       <p>${t('观战者申请接替AI，同房间在线且未托管的真人过半同意后在休整期加入；无合格队友时由在线房主决定。')}</p>
       <p>${t('申请在退出、断线、投票资格或阶段变化时取消。接替后的席位数据含 AI 此前表现，不计入你的个人统计或奖励。')}</p>
       ${spectator ? html`<div class="ai-requests">${bots.map(p => html`<${Button} disabled=${busy || pub.phase !== 'PREP' || requests.some(v => v.botId === p.playerId || v.applicantId === myId)} onClick=${() => run('room.aiRequest', { botId: p.playerId })}>${t('申请接替')} P${p.seat + 1} · ${p.name}<//>`)}</div>` : null}
