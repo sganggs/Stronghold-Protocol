@@ -254,3 +254,32 @@ test('b.progress ops is optional and strict', () => {
     'ops',
   ]) assert.notEqual(validateC2S({ ...base, ops: bad }), null, JSON.stringify(bad).slice(0, 80));
 });
+
+test('DIY portraits follow each owner, for both combat modes', () => {
+  const slot = 'chess_char_5_diy1_a';
+  const chars = act3.backups.diy.prototypes[5].slice(0, 2);
+  for (const clientCombat of [true, false]) {
+    const h = regulation({ clientCombat });
+    const m = openBoss(h, false);
+    try {
+      const f = m.fields[0];
+      const [a, b] = f.players;
+      const picks = chars.map(charId => ({ charId }));
+      for (const [i, pid] of [a, b].entries()) {
+        const ps = m.players.get(pid);
+        assert.equal(ps.setDiy({ [slot]: picks[i] }, { kitted: chars }), true);
+        assert.equal(ps.diyPickOf(slot)?.charId, chars[i]);
+      }
+      const rows = [row(a, 1, 400, slot, 5), row(b, 2, 300, slot.replace(/_a$/, '_b'), 5)];
+      if (clientCombat) {
+        h.sched.advance(4000);
+        report(m, f, rows);
+      } else {
+        f.battle.leaderHits = () => rows;
+      }
+      const check = list => assert.deepEqual(list.map(r => [r.pid, r.chess, r.diy?.charId]), rows.map((r, i) => [r.pid, r.chess, chars[i]]));
+      const pub = m.publicView();
+      check(pub.leaderTop);
+    } finally { m.dispose(); }
+  }
+});
