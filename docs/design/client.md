@@ -1617,3 +1617,9 @@ The button and shortcut permit Ready with pending overflow after a confirmation 
 will be destroyed on battle entry; summons return next prep. Funds and unused-command reminders share the same
 dialog. Muting the command reminder never suppresses the overflow warning. Source: official multiplayer Ultimate
 screenshots supplied 2026-11-27.
+
+### Test room sidebar
+
+Only the host of a marked test match mounts the sidebar. The original command editor and its audit view remain available. The sidebar sends validated `g.test` commands. Pending absolute bond edits are coalesced per bond. The host receives the enemy plan, queued round, practice mode and damage samples in `m.private.testPanel`.
+
+[ASSUMED] Practice is a web testing aid. A practice round runs on the server so live enemy additions and the persistent target share one simulation. The host gets a separate field. Other players retain normal fields. The next round restores the match's combat setting. No practice results are eligible for ordinary records.

@@ -1,3 +1,4 @@
+import { setEnemies, canTest, resetDamage, endPractice } from './practice.js';
 // server/match/match/testCommands.js — Match methods: g.test, the host's test-mode commands
 // (DESIGN §34.8 phase 2). Installed on Match.prototype by server/match/Match.js.
 //
@@ -10,8 +11,7 @@
 // [ASSUMED] Choices no official source settles:
 //   * Co-op test rooms are allowed. Only the current host commands, and a command changes that
 //     host's seat only. A normal room never gains the flag.
-//   * funds / lp / bond layers / team LP are absolute counts. A lower bond count is refused
-//     (addLayers cannot decrease). An equal count is a success that changes nothing.
+//   * funds / lp / bond layers / team LP are absolute counts. Lowering layers sets the new count and recomputes the seat's bonds. An equal count is a success that changes nothing.
 //   * hp is the shared boss pool's current HP, written directly so it does not credit boss
 //     damage. It is refused while the pool does not exist. It is also accepted during
 //     FINAL_ASSAULT / HIDDEN_CORE, which is when the pool exists in a real match. teamLp is
@@ -140,6 +140,39 @@ export class MatchTestCommands {
 
   _applyTest(ps, cmd, args) {
     switch (cmd) {
+      case 'nextRound': {
+        if (!ps.alive || this.ended || this.disposed || !ps.bandId) return fail(ERR.WRONG_PHASE);
+        const r = args.round;
+        if (r > Math.max(this.gd.lastRound, this.hiddenBossId ? this.gd.hiddenRound : 0) ||
+            (r && r === this.gd.hiddenRound && r !== this.gd.bossRound && !this.hiddenBossId)) return fail(ERR.BAD_TARGET);
+        this.nextTestRound = r;
+        this.markPrivate(ps);
+        return OK;
+      }
+      case 'enemyPlan':
+        if(!canTest(this,ps) || this.ended || this.disposed)return fail(ERR.WRONG_PHASE);
+        if(!setEnemies(this,ps,args))return fail(ERR.BAD_TARGET);
+        this.markPrivate(ps);
+        return OK;
+      case 'practice':
+      case 'infFunds':
+      case 'endPractice':
+      case 'resetDamage': {
+        if (!canTest(this,ps) || this.ended || this.disposed) return fail(ERR.WRONG_PHASE);
+        if (cmd === 'practice') {
+          ps.practiceMode = args.mode;
+        } else if (cmd === 'infFunds') {
+          ps._testInfFunds = args.on;
+        } else if (cmd === 'endPractice') {
+          if (!endPractice(this,ps)) return fail(ERR.WRONG_PHASE);
+        } else {
+          const f = this.fields.find(x=>x.practiceOwner===ps.playerId && x.live);
+          if (!f) return fail(ERR.WRONG_PHASE);
+          resetDamage(f);
+        }
+        this.markPrivate(ps);
+        return OK;
+      }
       case 'funds': return this._testFunds(ps, args.amount);
       case 'chess': return this._testChess(ps, args.id);
       case 'item': return this._testItem(ps, args.id);
@@ -353,10 +386,16 @@ export class MatchTestCommands {
     if (blocked) return blocked;
     if (!this.gd.bond(id) || this.gd.modeInactiveBonds.has(id)) return fail(ERR.BAD_TARGET, 'bond');
     const cur = ps.layers[id] || 0;
-    if (layers < cur) return fail(ERR.BAD_TARGET, 'layers');
     // [ASSUMED] count is an absolute extra member count, applied by the ordinary bond calculator.
     // A count-only change still recomputes, so the player's own bond strip updates.
     if (count !== undefined) ps.bondCountBonus[id] = count;
+    // A downward edit changes the count directly. Never fire gain hooks for removed stacks.
+    if (layers < cur) {
+      ps.layers[id] = layers;
+      ps.recompute();
+      this.markPrivate(ps);
+      return OK;
+    }
     if (layers === cur) {
       if (count !== undefined) ps.recompute();
       return OK;

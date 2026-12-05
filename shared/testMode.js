@@ -24,7 +24,7 @@ export const TEST_PUBLIC_LOG = 12;
 
 export const TEST_COMMANDS = Object.freeze([
   'funds', 'chess', 'item', 'token', 'lp', 'hp', 'teamLp', 'round', 'phase',
-  'shop', 'timers', 'bond', 'strategy', 'level', 'bounty', 'choice',
+  'shop', 'timers', 'bond', 'strategy', 'level', 'bounty', 'choice', 'nextRound', 'enemyPlan', 'practice', 'endPractice', 'resetDamage', 'infFunds',
 ]);
 
 /** Phase jumps the match can make by calling a phase method it already has. */
@@ -203,6 +203,31 @@ export function parseTestArgs(cmd, args) {
       }
       return { args: out };
     }
+    case 'nextRound': {
+      const r = exact(args, ['round']);
+      if (r.error) return r;
+      return isInt(r.args.round, 0, TEST_ROUND_MAX) ? {args:{round:r.args.round}} : {error:'BAD_TARGET'};
+    }
+    case 'enemyPlan': {
+      const r=exact(args,['action','key','count']);
+      if(r.error)return r;
+      const {action,key,count}=r.args;
+      if(action==='clear')return key==='' && count===0?r:{error:'BAD_TARGET'};
+      return isId(key) && (action==='set' || action==='spawn') && isInt(count,action==='spawn'?1:0,100)
+        ? r : {error:'BAD_TARGET'};
+    }
+    case 'practice': {
+      const r = exact(args, ['mode']);
+      if (r.error) return r;
+      return ['off','only','mixed'].includes(r.args.mode) ? {args:{mode:r.args.mode}} : {error:'BAD_TARGET'};
+    }
+    case 'infFunds': {
+      const r = exact(args, ['on']);
+      if (r.error) return r;
+      return typeof r.args.on === 'boolean' ? {args:{on:r.args.on}} : {error:'BAD_TARGET'};
+    }
+    case 'endPractice':
+    case 'resetDamage':
     case 'level': {
       const r = exact(args, []);
       if (r.error) return r;
