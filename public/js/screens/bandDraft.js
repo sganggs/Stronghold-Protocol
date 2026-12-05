@@ -55,7 +55,7 @@ import { operatorCharIds } from '../../../shared/protocol.js';
 import { skinsStore, SKINS_KEY } from '../ui/skins.js';
 import { settingsStore } from '../ui/settingsStore.js';
 import { chessPortraitUrl, medalIconUrl } from '../ui/assetUrls.js';
-import { aggregateStats, peekStatsRecords, strategyBadgeIds, trophyMedalOf } from '../ui/stats.js';
+import { aggregateStats, achievementRecords, peekStatsRecords, strategyBadgeIds, strategyIdentity, trophyMedalOf } from '../ui/stats.js';
 import { modeOffBonds, bandOffBonds, bandOffLine } from '../ui/gameLogic.js';
 import { t, tParts, tName, N_ } from '../../../shared/i18n.js';
 
@@ -206,7 +206,7 @@ const NO_RECORDS = Object.freeze({ won: Object.freeze({}), badges: new Set(), tr
 
 /**
  * What the wall shows from this browser's records (ui/stats.js): `won` bandId → runs won with it (the detail pane's
- * 已通过模拟 N 次), `badges` the strategies with the official corner badge — strategyBadgeIds, the stats page's rule: the
+ * 已通过模拟 N 次, inherited by portrait across versions), `badges` the strategies with the official corner badge — strategyBadgeIds, the stats page's rule: the
  * band's own victorCount (3 for all 40 in activity_table / data/bands.json) of clears, quit, test and 入门协议 runs left
  * out — and `trophies` for the name card's medal.
  * @param {any[]} records peekStatsRecords()
@@ -216,8 +216,13 @@ const NO_RECORDS = Object.freeze({ won: Object.freeze({}), badges: new Set(), tr
 export function draftRecords(records, bands) {
   try {
     const agg = aggregateStats(records);
-    const won = Object.fromEntries(Object.entries(agg.bands || {}).map(([id, b]) => [id, b.wins | 0]).filter(([, n]) => n > 0));
-    return { won, badges: new Set(strategyBadgeIds(records, bands)), trophies: agg.trophies || 0 };
+    const byIdentity = new Map();
+    for (const [id, b] of Object.entries(agg.bands || {})) {
+      const key = strategyIdentity(id);
+      byIdentity.set(key, (byIdentity.get(key) || 0) + (b.wins | 0));
+    }
+    const won = Object.fromEntries(Object.values(bands || {}).map(b => [b.bandId, byIdentity.get(strategyIdentity(b.bandId)) || 0]).filter(([, n]) => n > 0));
+    return { won, badges: new Set(strategyBadgeIds(achievementRecords(records), bands)), trophies: agg.trophies || 0 };
   } catch { return NO_RECORDS; }
 }
 

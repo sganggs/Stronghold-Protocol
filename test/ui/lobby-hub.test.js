@@ -280,7 +280,8 @@ test('成就统计 window (screens/stats.js AchievementDialog): the project Moda
   // no gameplay-plugin match in the peak or the strategy marks (checklist §二.6), like the tallies (aggregateStats)
   assert.match(dlg, /achievementRecords\(records\)/);
   assert.match(dlg, /highestBondRecord\(official\)/);
-  assert.match(dlg, /<\$\{StrategyRecords\}[^>]*records=\$\{official\}/);
+  assert.match(dlg, /strategyBadgeIds\(achievementRecords\(all\), badgeBands\)/);
+  assert.match(dlg, /<\$\{StrategyRecords\}[^>]*badges=\$\{badges\}/);
   // an alphabetic title gets ': ', as on the hub and the title screen
   assert.match(dlg, /scriptOf\(t\('卫戍协议'\)\) === 'alphabetic' \? ': ' : '：'/);
 });

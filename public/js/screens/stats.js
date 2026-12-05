@@ -15,7 +15,7 @@
 // The host renders nothing until opened and the game data files the replay needs load only then (the lobby alone never
 // downloads them): the statistics tabs read config / bands / bonds / assets only.
 // Official versions (DESIGN §35.23, M1): a version filter above the tabs — the version the page shows by default, every
-// version that has records, and 全部版本 — narrows every tab (ui/stats.js recordsOfVersion); a row of another version
+// version that has records, and 全部版本 — narrows every tab (ui/stats.js recordsOfVersion), except the lifetime strategy corner marks; a row of another version
 // carries its tag (ui/pluginTag.js VersionTag). Re-viewing a settlement needs that version's data on the page: outside a
 // room the row offers 切换到「X」查看 (the page shows that version while the replay is open — the store's `replayVersion`,
 // versions.js shownVersion — and the settlement opens once its data is checked; closing the replay or 统计数据 clears it,
@@ -400,9 +400,8 @@ function BondRecords({ agg, gd }) {
       </ul>` : null}`;
 }
 
-/** 策略记录: the three most used strategies and the ones with the special mark (`records`: ui/stats.js achievementRecords). */
-function StrategyRecords({ agg, gd, records }) {
-  const badges = strategyBadgeIds(records, data.get('bands'));
+/** 策略记录: the three most used strategies and the ones with the special mark (lifetime, ui/stats.js strategyBadgeIds). */
+function StrategyRecords({ agg, gd, badges }) {
   const rows = Object.entries(agg.bands).sort((a, b) => (b[1].games - a[1].games) || (b[1].wins - a[1].wins));
   return html`<${RecordHeading} title=${t('策略记录')} manifest=${gd.m} class="st-record-heading--strategy" />
     ${rows.length ? html`<h4 class="st-sub st-strategies__heading">${t('最常使用的策略')}</h4>
@@ -439,14 +438,14 @@ function StrategyRecords({ agg, gd, records }) {
 }
 
 /** 盟约&策略: top-three active settlement alliances and strategies, followed by the existing strategy table. */
-function Bands({ agg, gd, records }) {
+function Bands({ agg, gd, badges }) {
   useData('chess');
   const fonts = uiUrl(gd.m, 'statistics/fontStyles');
   const rows = Object.entries(agg.bands).sort((a, b) => (b[1].games - a[1].games) || (b[1].wins - a[1].wins));
   return html`<${Section} title=${t('盟约&策略')} micro="ALLIANCES / STRATEGIES">
     ${fonts ? html`<link rel="stylesheet" href=${fonts} />` : null}
     <${BondRecords} agg=${agg} gd=${gd} />
-    <${StrategyRecords} agg=${agg} gd=${gd} records=${records} />
+    <${StrategyRecords} agg=${agg} gd=${gd} badges=${badges} />
     ${rows.length ? html`<div class="st-tablewrap"><table class="st-table">
       <thead><tr><th>${t('策略')}</th><th class="num">${t('使用局数')}</th><th class="num">${t('通过局数')}</th><th class="num">${t('通过率')}</th></tr></thead>
       <tbody>
@@ -647,8 +646,10 @@ function StatsScreen({ tab }) {
   const versionPick = picked || shown;
   const recs = useMemo(() => recordsOfVersion(stats.records, versionPick), [stats, versionPick]);
   const agg = useMemo(() => aggregateStats(recs, { modded: withModded }), [recs, withModded]);
-  // 卫戍成就's peak and the strategy marks follow the same 「含插件对局」 switch as the tallies (the history lists them all)
+  // 卫戍成就 follows the version filter; lifetime strategy marks still follow the 「含插件对局」 switch.
   const achRecords = useMemo(() => achievementRecords(recs, withModded), [recs, withModded]);
+  const badgeBands = data.get('bands');
+  const badges = useMemo(() => strategyBadgeIds(achievementRecords(stats.records, withModded), badgeBands), [stats, withModded, badgeBands]);
   // the row's version is shown while the replay is open (`replayVersion`, a transient override — the lobby preference
   // stays), set before the replay mounts so its data hooks load that version's files (the replay waits for its data).
   // Set in a room too, where it changes nothing (the room's version comes first) but keeps the version when the room goes
@@ -738,8 +739,8 @@ function StatsScreen({ tab }) {
       ${!ready ? html`<div class="st-loading"><${Spinner} size="md" /></div>`
         : stats.newer ? html`<p class="st-empty">${t('检测到更新版本的统计数据，请先升级客户端再查看，以免覆盖数据。')}</p>`
           : empty ? html`<p class="st-empty">${t('还没有记录 —— 完成一局对局后，这里会开始积累。')}</p>`
-            : !recs.length ? html`<p class="st-empty" data-testid="stats-version-empty">${t('这个版本还没有记录。')}</p>`
-            : tab === 'bands' ? html`<${Bands} agg=${agg} gd=${gd} records=${achRecords} />`
+            : !recs.length && !(tab === 'bands' && badges.length) ? html`<p class="st-empty" data-testid="stats-version-empty">${t('这个版本还没有记录。')}</p>`
+            : tab === 'bands' ? html`<${Bands} agg=${agg} gd=${gd} badges=${badges} />`
               : tab === 'totals' ? html`<${CombatSums} agg=${agg} />`
                 : tab === 'history' ? html`<${History} records=${recs} gd=${gd} onOpen=${openRecord} />`
                   : html`<${Overview} agg=${agg} gd=${gd} nickname=${nickname} records=${achRecords} />`}
@@ -767,9 +768,12 @@ export function AchievementDialog({ onClose }) {
   // the season of the version shown (DESIGN §35.23), like the lobby's card
   const season = useStore((s) => seasonOf(shownVersion(s)));
   const reg = season === REGULATION_SEASON;
-  const records = useMemo(() => recordsOfSeason(peekStatsRecords(), season), [season]);
+  const all = useMemo(() => peekStatsRecords(), []);
+  const records = useMemo(() => recordsOfSeason(all, season), [all, season]);
   const agg = useMemo(() => aggregateStats(records), [records]);
   const official = useMemo(() => achievementRecords(records), [records]);
+  const badgeBands = data.get('bands');
+  const badges = useMemo(() => strategyBadgeIds(achievementRecords(all), badgeBands), [all, badgeBands]);
   // a title in an alphabetic script (English …): ": " between its halves, as on the hub and the title screen
   const colon = scriptOf(t('卫戍协议')) === 'alphabetic' ? ': ' : '：';
   const nickname = useStore((s) => s.me.name);
@@ -800,7 +804,7 @@ export function AchievementDialog({ onClose }) {
         <${BondAchievement} peak=${highestBondRecord(official)} gd=${gd} />
         <${MatchRecords} maxima=${agg.maxima} manifest=${gd.m} />
         <${BondRecords} agg=${agg} gd=${gd} />
-        <${StrategyRecords} agg=${agg} gd=${gd} records=${official} />`}
+        <${StrategyRecords} agg=${agg} gd=${gd} badges=${badges} />`}
     </div>
     <footer class="achv__foot">
       <span><${Icon} name="info" />${t('本机记录：只保存在这个浏览器里')}</span>
