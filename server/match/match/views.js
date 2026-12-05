@@ -215,7 +215,7 @@ export class MatchViews {
    * 使 补位 / 自选 槽位显示它实际出战的干员）、精英位，和它身上装备的种类标记 `eq`（按装备顺序，0 = 普通装备，
    * 1 = 二合一的进阶装备；官方在头像上方画白条 / 黄条，owner 2026-11-30）——只有这两种标记，不发装备 id。
    * 召唤物不是干员，排除；手牌、暂存、召唤物与坐标同样排除。这份名单发给两处：自己的座位在 m.private 的 boardOps 里，其余座位经 peek 通道
-   * （MatchPeek._peekOps → m.peek）发给除本人外的每个座位（观战席除外）。完整的棋盘仍只在 m.private
+   * （MatchPeek._peekOps → m.peek）发给参赛者除本人外的座位、观战席的全部座位。完整的棋盘仍只在 m.private
    * 与侦察 / 战场视图里。
    */
   _boardOps(ps) {

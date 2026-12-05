@@ -178,6 +178,11 @@ test('co-op spectator over websockets: watches the real match like an eliminated
   await ok(s, { t: 'g.watch', fieldId: `n:${a.id}` });
   const scout = await s.waitFor('m.field', (f) => f.prep === true);
   assert.equal(scout.fieldId, `n:${a.id}`);
+  await ok(s, { t: 'g.peek', open: true });
+  const roster = await s.waitFor('m.peek', x => !x.seat);
+  assert.deepEqual(Object.keys(roster.ops).sort(), info.players.map(p => p.playerId).sort());
+  assert.equal(s.log.some(x => x.t === 'm.private'), false);
+  await ok(s, { t: 'g.peek', open: false });
   await ok(a, { t: 'g.ready', ready: true });
   const start = await s.waitFor('b.start', (x) => x.kind === 'normal', 10000);
   assert.equal(start.watch, true);

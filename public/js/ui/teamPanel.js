@@ -124,7 +124,7 @@ export function rowLpTip(lp, cap = 10) {
 //
 // 数据按观众裁剪（PR #922 批注）：m.public 不携带 boardOps（它是一条广播，会绕过 g.watch）；自己的干员来自
 // m.private.boardOps，队友的来自 g.peek → m.peek（server/match/match/peek.js，状态通道：只读名册流、常开、
-// 除自己外所有座位），或来自屏上的侦察 / 战场视图（game.js flyOpsFor，屏上优先）。场上没有干员的座位
+// 参赛者除本人外、观战席全部座位），或来自屏上的侦察 / 战场视图（game.js flyOpsFor，屏上优先）。场上没有干员的座位
 // （已淘汰、已离场）仍显示盟约（本就是公开的），干员列为空。
 // 侧边栏展开的干员只需要上场的干员和干员是否精英化的情况，优化逻辑为独立消息通道，不越界传输g.watch的详细战场信息
 
@@ -473,8 +473,7 @@ function BondsFlyout({ players, myId, open, onBond = null, flyOps = null, seatBo
  *   onBond: opens the bond detail popup for that seat (game.js openBond, `from: 'fly'`: its ‹ › walk that row, bondPopupNav)
  *   onOp: opens a flyout operator's card, called `(u, player)` (game.js setDetail, the bench operator's panel)
  *   layersDisabled: 联防 / boss — layers no longer stack, so the flyout discs freeze their pips like the top strip
- *   onFlyToggle: 浮窗展开 / 收起（game.js actions.peek → g.peek），服务端据此订阅 / 解除；观战席不传（服务端拒绝其 g.peek，
- *     它的干员列只显示屏上的战场）
+ *   onFlyToggle: 浮窗展开 / 收起（game.js actions.peek → g.peek），服务端据此订阅 / 解除；观战席同样使用。
  *   online: 连接是否在线 —— false → true 的边沿会收起浮窗（服务端此时已丢弃订阅）
  */
 export function TeamPanel({ pub, myId, watching, bubbles, onWatch, compact = false, observe = null, self: selfLive = null, cap = 10, uniteLocal = null, spMarks = null, flyOps = null, seatBonds = null, onBond = null, onOp = null, layersDisabled = false, onFlyToggle = null, online = null, badges = null }) {

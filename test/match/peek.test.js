@@ -146,18 +146,53 @@ test('g.peek: the protocol takes a boolean `open` only', () => {
   }
 });
 
-test('g.peek: a disconnect drops the subscription, and a spectator seat is refused like any intent', () => {
-  const h = makeMatch({ mode: 'coop', humans: 2, spectators: ['spec'], seed: 9305, fake: true }).start();
-  h.toPrep(1);
-  h.m.handle('p_0', { t: 'g.peek', open: true });
-  assert.equal(h.m._peekSubs.has('p_0'), true);
-  h.m.onDisconnect('p_0');
-  assert.equal(h.m._peekSubs.has('p_0'), false);
+test('g.peek: both roles lose the subscription on disconnect; spectators see all four boards read-only', () => {
+  const h = makeMatch({ mode: 'coop', humans: 4, spectators: ['spec'], seed: 9305, fake: true }).start();
+  const m = h.m;
+  try {
+    h.toPrep(1);
+    for (const ps of m.order) { clearSeat(ps); place(m, ps); }
+    assert.equal(m.handle('p_0', { t: 'g.peek', open: true }).ok, true);
+    m.onDisconnect('p_0');
+    assert.equal(m._peekSubs.has('p_0'), false);
 
-  const r = h.m.handle('spec', { t: 'g.peek', open: true });
-  assert.equal(r.error, ERR.SPECTATOR);
-  assert.equal(h.m._peekSubs.has('spec'), false);
-  h.m.dispose();
+    assert.equal(m.handle('spec', { t: 'g.watch', fieldId: 'n:p_0' }).ok, true);
+    assert.equal(m.handle('spec', { t: 'g.peek', open: true }).ok, true);
+    const snap = h.lastTo('spec', 'm.peek');
+    assert.deepEqual(Object.keys(snap.ops).sort(), ['p_0', 'p_1', 'p_2', 'p_3']);
+    for (const list of Object.values(snap.ops)) {
+      assert.equal(list.length, 1);
+      assert.ok(list.every(u => Object.keys(u).every(k => ['id', 'golden', 'eq'].includes(k))));
+    }
+    assert.equal(m.watchers.get('spec'), 'n:p_0', 'roster subscription does not switch fields');
+    assert.equal(h.allTo('spec', 'm.private').length, 0);
+    assert.equal(m.handle('spec', { t: 'g.buy', slot: 0 }).error, ERR.SPECTATOR);
+
+    const b = h.ps('p_2');
+    b.board.clear();
+    m.flush();
+    assert.deepEqual(h.lastTo('spec', 'm.peek').ops, []);
+    assert.equal(h.lastTo('spec', 'm.peek').seat, 'p_2', 'an unobserved board update reaches the spectator');
+    const n = h.allTo('spec', 'm.peek').length;
+    assert.equal(m.handle('spec', { t: 'g.peek', open: false }).ok, true);
+    place(m, b); m.flush();
+    assert.equal(h.allTo('spec', 'm.peek').length, n, 'closed flyout receives no updates');
+
+    m.handle('spec', { t: 'g.peek', open: true });
+    m.onDisconnect('spec');
+    assert.equal(m._peekSubs.has('spec'), false);
+    assert.ok(m.spectators.has('spec'), 'disconnect retains the seat');
+    m.addSpectator('spec');
+    assert.equal(m.handle('spec', { t: 'g.peek', open: true }).ok, true);
+    assert.deepEqual(Object.keys(h.lastTo('spec', 'm.peek').ops).sort(), ['p_0', 'p_1', 'p_2', 'p_3']);
+    m.phase = PHASE.COMBAT; m._flushPeek();
+    assert.equal(m._peekSubs.has('spec'), false);
+    m.handle('spec', { t: 'g.peek', open: true });
+    m.removeSpectator('spec');
+    assert.equal(m._peekSubs.has('spec'), false);
+    assert.equal(m._peekOpenAt.has('spec'), false);
+    assert.equal(m.handle('spec', { t: 'g.peek', open: true }).error, ERR.NOT_IN_ROOM);
+  } finally { m.dispose(); }
 });
 
 test('the status channel is always on: every other seat, in a battle window and across boss groups alike', () => {

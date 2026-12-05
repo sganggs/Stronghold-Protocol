@@ -2148,7 +2148,7 @@ function MatchScreen() {
         spMarks=${sp ? spMarks(sp, { solo }) : null}
         self=${Number.isFinite(priv?.lp) ? { lp: priv.lp, pending: liveLpNow.pending, unite: liveLpNow.unite, left: liveLpNow.left } : null}
         flyOps=${flyOps} seatBonds=${flyBonds} onBond=${(id, ownerId) => openBond(id, ownerId, 'fly')} layersDisabled=${layersDisabled}
-        onFlyToggle=${spectator ? null : actions.peek} online=${conn.status === 'online'}
+        onFlyToggle=${actions.peek} online=${conn.status === 'online'}
         onOp=${(u, p) => {
           const id = flyOpChessId(u);
           if (id) setDetail({ kind: 'chess', id, foreign: p?.playerId !== myId, owner: p?.playerId ?? null, tap: ++cardTap.current });
