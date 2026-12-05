@@ -10,10 +10,11 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (p) => readFileSync(path.join(ROOT, p), 'utf8');
 
-const { buildRecord } = await import('../../public/js/ui/stats.js');
+const { buildRecord, aggregateStats, strategyIdentity, strategyBadgeIds, achievementRecords, recordsOfVersion } = await import('../../public/js/ui/stats.js');
 const { draftRecords } = await import('../../public/js/screens/bandDraft.js');
 
 const BANDS = JSON.parse(read('data/bands.json'));
+const { VERSIONS, DEFAULT_VERSION } = await import('../../shared/versions.js');
 
 function record(seed, { bandId = 'band_amiya', victory = true, difficulty = 'HARD', modeId = 'mode_multi_hard' } = {}) {
   return buildRecord({ seed, victory, roundsPassed: 14, difficulty, modeId, hiddenReached: false, hiddenCleared: false,
@@ -73,4 +74,40 @@ test('the order rows\' name cards wear the doctor\'s outfit (B6, docs/SKINS.md):
   assert.match(src, /const art = seatArtSrc\(arts, badArt\);/);
   assert.match(src, /<img key=\$\{art\} class="dorder__art" src=\$\{art\}[^>]*onError=\$\{\(\) => setBadArt\(/);
   assert.match(read('docs/SKINS.md'), /strategy draft's name cards/);
+});
+
+test('the six version catalogs identify the same portrait consistently, with distinct portraits kept separate', () => {
+  const byIcon = new Map(), byIdentity = new Map();
+  for (const version of VERSIONS) {
+    for (const band of Object.values(JSON.parse(read('data/' + version.dir + 'bands.json')))) {
+      const identity = strategyIdentity(band.bandId);
+      if (byIcon.has(band.iconId)) assert.equal(identity, byIcon.get(band.iconId), band.name);
+      if (byIdentity.has(identity)) assert.equal(band.iconId, byIdentity.get(identity), band.name);
+      byIcon.set(band.iconId, identity);
+      byIdentity.set(identity, band.iconId);
+    }
+  }
+});
+
+test('renamed strategy progress crosses versions, preserving raw version statistics and eligibility', () => {
+  const newer = 'act3autochess@V3_1_1';
+  const current = JSON.parse(read('data/versions/act3autochess-v3_1_1/bands.json'));
+  const old = record(21, { bandId: 'band_bldsk' });
+  const early = { ...record(22, { bandId: 'band_bldsk' }), version: 'act1autochess' };
+  const recent = { ...record(23, { bandId: 'band_takecare' }), version: newer };
+  const plugin = { ...record(24, { bandId: 'band_takecare' }), version: newer, content: { cs: 'a'.repeat(64) } };
+  const training = { ...record(25, { bandId: 'band_takecare', difficulty: 'TRAINING', modeId: 'mode_training_1' }), version: newer };
+  const markedTest = { ...record(26, { bandId: 'band_takecare' }), version: newer, test: true };
+  const records = [old, early, plugin, markedTest];
+  assert.deepEqual([...draftRecords(records, current).badges], []);
+  assert.deepEqual([...draftRecords([...records, training], current).badges], []);
+  const all = [...records, recent];
+  assert.equal(draftRecords(all, BANDS).won.band_bldsk, 3);
+  assert.equal(draftRecords(all, current).won.band_takecare, 3);
+  assert.deepEqual([...draftRecords(all, BANDS).badges], ['band_bldsk']);
+  assert.deepEqual([...draftRecords(all, current).badges], ['band_takecare']);
+  assert.deepEqual(strategyBadgeIds(achievementRecords(records, true), current), ['band_takecare'], 'the statistics plugin toggle retains its eligibility rule');
+  assert.equal(aggregateStats(recordsOfVersion(all, DEFAULT_VERSION)).bands.band_bldsk.wins, 1);
+  assert.equal(aggregateStats(recordsOfVersion(all, newer)).bands.band_takecare.wins, 1);
+  assert.deepEqual(Object.keys(aggregateStats(all).bands).sort(), ['band_bldsk', 'band_takecare']);
 });
