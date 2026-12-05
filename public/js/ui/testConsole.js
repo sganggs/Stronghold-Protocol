@@ -87,7 +87,25 @@ function ownedTokenIds(owned) {
 /**
  * Collapsible host dock. Returns null unless this match is a test match and the viewer commands it.
  */
+// Keep the full command editor available for the existing commands and audit log.
 export function TestConsole() {
+  const allowed = useStore(s => s.match.public?.test === true && !!s.me.playerId && s.room?.hostId === s.me.playerId);
+  const [classic, setClassic] = useState(false);
+  const [Panel, setPanel] = useState(null);
+  useEffect(() => {
+    if (!allowed || Panel) return;
+    let active = true;
+    import('./testSidebar/panel.js').then(module => {
+      if (active) setPanel(() => module.Panel);
+    }, () => { if (active) setClassic(true); });
+    return () => { active = false; };
+  }, [allowed, Panel]);
+  if (!allowed) return null;
+  if (classic) return html`<${CommandEditor} sidebar=${() => setClassic(false)}/>`;
+  return Panel ? html`<${Panel} classic=${() => setClassic(true)}/>` : null;
+}
+
+function CommandEditor({sidebar}) {
   const pub = useStore((s) => s.match.public);
   useData('chess', 'items', 'tokens', 'bonds', 'bands', 'enemies');
   const mine = useStore((s) => s.match.private);
@@ -280,6 +298,7 @@ export function TestConsole() {
       <header class="testconsole__head" onPointerDown=${onHeadDown} onPointerMove=${onHeadMove} onPointerUp=${onHeadUp} onPointerCancel=${onHeadUp}>
         <${TestMark} />
         <b>${t('测试指令')}</b>
+        <button type="button" onClick=${sidebar}>${t('测试面板')}</button>
         <span class="t-dim">${t('已执行 {n} 次', { n: pub.testActions | 0 })}</span>
       </header>
       <div class="testconsole__row">

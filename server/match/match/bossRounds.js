@@ -1,3 +1,4 @@
+import { extraEnemies, practiceGroups, practiceField, PracticeRunner, jumpPending } from './practice.js';
 // server/match/match/bossRounds.js — Match methods: the Final Assault / Hidden Core (the rules:
 // server/match/finalAssault.js) — the boss fields and the shared pool; client-side boss fields (plausibility budgets on
 // the field clock, cumulative credits, handovers, the boss clock, the end: pool 0 → victory, team LP 0 → defeat);
@@ -69,7 +70,8 @@ export class MatchBoss {
     // too; 规程 only from §37.124). A new pool (the hidden round) starts empty.
     pool.ops = new Map();
     // the round's plan (_planBossWaves: the Hidden Core's own draw, GitHub #845); a departure since keeps intact pairs
-    const groups = pairPlayers(alive, createRng(deriveSeed(this.seed, bossPairSalt(this.gd, this.round))), this.bossPairs);
+    let groups = pairPlayers(alive, createRng(deriveSeed(this.seed, bossPairSalt(this.gd, this.round))), this.bossPairs);
+    if (this.practiceRound) groups = practiceGroups(groups, this.practiceRound.seats);
     this.bossPairs = groups.map(g => g.map(p => p.playerId));
     const reuse = this.bossWaves && this.bossWaves.length === groups.length && this.bossWaves.every((w, i) => w.players.join() === groups[i].map((p) => p.playerId).join());
     this.fields = groups.map((g, i) => {
@@ -102,7 +104,7 @@ export class MatchBoss {
         rect: { ...GEO.BOSS_RECT },
         timeLimit: Infinity,
         players: inputs,
-        spawns: this._sanitizeSpawns(spawns),
+        spawns: g.reduce((list, ps, j) => extraEnemies(this, ps, list, wave.routes, j === 1), this._sanitizeSpawns(spawns)),
         routes: wave.routes,
         sharedBoss: this.bossPool,
         // the round's enemy effects for the leaders' mid-fight summons (server/sim/content/bosses.js summonMods)
@@ -112,6 +114,7 @@ export class MatchBoss {
         waveId: wave.templateId,
         bossId,
       };
+      if (this.practiceRound?.seats.has(g[0].playerId)) return practiceField(this, g[0], bopts);
       if (this.clientCombat) return { fieldId, kind: hidden ? 'hidden' : 'boss', players: g.map((p) => p.playerId), opts: bopts, battle: null, live: true };
       const battle = this.newBattle(bopts);
       try {
@@ -136,7 +139,9 @@ export class MatchBoss {
     if (this.clientCombat) { this._startFinalClient(hidden); return; }
     this._defaultWatch();
     this.markPublic();
-    this.runner = new FieldRunner(this, this.fields, {
+    const Runner = this.practiceRound ? PracticeRunner : FieldRunner;
+    if (this.practiceRound && this.fields.every(f => f.practiceOwner)) this.deadline = this.overtimeAt = 0;
+    this.runner = new Runner(this, this.fields, {
       onTick: (runner) => this._bossTick(runner),
       onDone: (runner) => this._finalDone(runner, hidden),
     });
@@ -546,6 +551,7 @@ export class MatchBoss {
   }
 
   _bossTick(runner) {
+    if (this.practiceRound && !this.fields.some(f => !f.practiceOwner && f.live)) return;
     this._applyOvertime(runner.time);
     if (this.bossPool && this.bossPool.ops && this._finalEnding !== 'forced') {
       for (const f of this.fields) this._syncLeaderOps(f);
@@ -566,6 +572,7 @@ export class MatchBoss {
     this._stopClientCombat();
     // the end condition the server registered first decides (client-side combat: _endFinal — pool 0 → victory, team LP 0
     // → defeat); a boss field's final result may never turn a defeat into a victory (user playtest #6 item 5)
+    if (this.practiceRound && this.fields.every(f => f.practiceOwner)) this.bossPool.hp = 0;
     const victory = this._finalEnding ? this._finalEnding === 'cleared' : this.bossPool.hp <= 0;
     for (const f of this.fields) {
       const res = resultOf(f);
@@ -608,6 +615,7 @@ export class MatchBoss {
     if (!hidden) {
       const eligible = victory && !!this.hiddenBossId && hiddenEligible(this.gd, { layerSum: this.hiddenLayerSum, teamLp: this.teamLp });
       this.later(this.scaled(DELAYS.SETTLE), () => {
+        if (this.test && jumpPending(this)) return;
         if (eligible) {
           this.hiddenReached = true;
           this.bossPool = null;
@@ -618,7 +626,9 @@ export class MatchBoss {
         }
       });
     } else {
-      this.later(this.scaled(DELAYS.SETTLE), () => this.finish({ victory: true, hiddenCleared: victory, reason: 'victory' }));
+      this.later(this.scaled(DELAYS.SETTLE), () => {
+        if (!this.test || !jumpPending(this)) this.finish({ victory: true, hiddenCleared: victory, reason: 'victory' });
+      });
     }
   }
 }

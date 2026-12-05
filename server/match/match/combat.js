@@ -1,3 +1,4 @@
+import { extraEnemies, practiceField, PracticeRunner } from './practice.js';
 // server/match/match/combat.js — Match methods: the battles of a normal round — Battle construction (newBattle, the
 // spawn list sanitised, a player's normal field after the onBattleStart handlers), the COMBAT phase in both modes
 // (server-run streaming, client-side combat), the per-field results and the sim-error log, then 联防 or SETTLE.
@@ -69,7 +70,7 @@ export class MatchCombat {
       rect: { ...GEO.NORMAL_RECT },
       timeLimit: wave.timeLimit,
       players: [ev.input && typeof ev.input === 'object' ? ev.input : input],
-      spawns: this._sanitizeSpawns(Array.isArray(ev.spawns) ? ev.spawns : spawns, ps.playerId),
+      spawns: extraEnemies(this, ps, this._sanitizeSpawns(Array.isArray(ev.spawns) ? ev.spawns : spawns, ps.playerId), wave.routes),
       routes: wave.routes,
       sharedBoss: null,
       flags: { layerGainsEnabled: true, ...this.gd.dp },
@@ -84,7 +85,9 @@ export class MatchCombat {
     this.phase = PHASE.COMBAT;
     const alive = this.alivePlayers();
     this.lastResults = new Map();
-    this.fields = alive.map((ps) => ({ fieldId: `n:${ps.playerId}`, kind: 'normal', players: [ps.playerId], battle: this._normalBattle(ps), live: true }));
+    this.fields = alive.map((ps) => this.practiceRound?.seats.has(ps.playerId)
+      ? practiceField(this, ps, this._normalOpts(ps))
+      : ({ fieldId: `n:${ps.playerId}`, kind: 'normal', players: [ps.playerId], battle: this._normalBattle(ps), live: true }));
     const limit = this.wave ? this.wave.timeLimit : 60;
     this.deadline = this.sched.instant ? 0 : this.sched.now() + Math.round((limit / this.gameSpeed) * 1000);
     this._defaultWatch();
@@ -92,7 +95,9 @@ export class MatchCombat {
     // Live pending LP is min(cap, counted leaks), the same number _pendingLpView publishes. A client-combat
     // field (f.cc) has no server battle to read; the client's b.progress is the authority there.
     const pending = new Map();
-    this.runner = new FieldRunner(this, this.fields, {
+    const Runner = this.practiceRound ? PracticeRunner : FieldRunner;
+    if (this.practiceRound) this.deadline = 0;
+    this.runner = new Runner(this, this.fields, {
       onTick: (runner) => {
         let changed = false;
         for (const f of runner.fields) {
@@ -167,7 +172,8 @@ export class MatchCombat {
       const res = resultOf(f);
       this._collectSimErrors(f, res);
       for (const pid of f.players) {
-        const pp = res.perPlayer && res.perPlayer[pid];
+        let pp = res.perPlayer && res.perPlayer[pid];
+        if (f.practiceOwner === pid && pp) pp = { ...pp, leaked: [], perfect: true };
         this.lastResults.set(pid, pp || { killed: 0, total: 0, leaked: [], perfect: true, layerGains: {}, coins: 0, damageDealt: 0, unitsEnd: [], unitStats: [] });
         // the views show the layers the battle reached until settle() makes them persistent (DESIGN §20.15)
         const ps = this.players.get(pid);
@@ -193,7 +199,9 @@ export class MatchCombat {
    */
   _afterCombat() {
     if (this.phase !== PHASE.COMBAT) return;
-    const plan = planUnite(this, this.lastResults);
+    const eligible = this.practiceRound ? new Map(this.lastResults) : this.lastResults;
+    if (this.practiceRound) for (const id of this.practiceRound.seats) eligible.delete(id);
+    const plan = planUnite(this, eligible);
     if (plan) this.startUnite(plan);
     else this.settle(null, null);
   }

@@ -4,6 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseTestModeEnv, testModeGate, interfacesArePrivate, TEST_MODE_PUBLIC_HINT, TEST_MODE_FORCE_HINT } from '../server/testMode.js';
+import { applyHpDecrease } from '../server/sim/attack/health.js';
 import { parseTestArgs } from '../shared/testMode.js';
 import { validateC2S } from '../shared/protocol.js';
 import { Lobby } from '../server/lobby.js';
@@ -360,10 +361,9 @@ test('bond activation, layers and strategy changes use the real calculator and u
   assert.equal(h.p.privateView().bonds.find((b) => b.bondId === id).active, true);
   ok(h.cmd('bond', { id, count, layers: 3 }));
   assert.equal(h.p.layers[id], 3);
-  const down = h.cmd('bond', { id, count: 0, layers: 2 });
-  assert.equal(down.error, 'BAD_TARGET');
-  assert.equal(down.detail, 'layers');
-  assert.equal(h.p.bondCountBonus[id], count);
+  ok(h.cmd('bond', { id, count: 0, layers: 2 }));
+  assert.equal(h.p.layers[id], 2);
+  assert.equal(h.p.bondCountBonus[id], 0);
   const strategy = h.m.gd.bandIds().find(id => id !== h.p.bandId && h.m.gd.bandAllowed(id));
   ok(h.cmd('strategy', { id: strategy, resetLp: true }));
   assert.equal(h.p.bandId, strategy); assert.equal(h.p.lp, h.m.gd.startLp(strategy));
@@ -663,6 +663,8 @@ test('public/wildcard/numeric listener variants require force and an actual IP',
 
 test('strict catalogue rejects every malformed command before mutation, including prototype/path-shaped IDs', () => {
   const valid = {
+    nextRound: { round: 2 }, enemyPlan: { action: 'set', key: 'enemy_1007_slime', count: 2 },
+    practice: { mode: 'only' }, infFunds: { on: true }, endPractice: {}, resetDamage: {},
     funds: { amount: 3 }, chess: { id: 'x' }, item: { id: 'x' }, token: { id: 'x', ownerUid: 1 },
     lp: { value: 1 }, hp: { value: 1 }, teamLp: { value: 1 }, round: { round: 1 }, phase: { name: 'prep' },
     shop: { slots: [{ kind: 'chess', id: 'x' }] }, timers: { on: false }, bond: { id: 'x', layers: 0, count: 3 },
@@ -1037,4 +1039,83 @@ for (const botRehearsal of [0, 1]) test(`sliced bot prep and a server-run battle
   assert.deepEqual(copy.testLog, m.testLog);
   assert.equal(copy.phase, m.phase);
   assert.equal(copy.errorCount, 0);
+});
+
+test('practice controls validate the catalogue, counts, switches and private state', (t) => {
+  const h = fixture(t);
+  const key = Object.keys(h.m.data.enemies)[0];
+  error(h.cmd('enemyPlan', {action:'set',key:'not_an_enemy',count:1}), 'BAD_TARGET');
+  error(h.cmd('enemyPlan', {action:'spawn',key,count:1}), 'BAD_TARGET');
+  ok(h.cmd('enemyPlan', {action:'set',key,count:2}));
+  assert.equal(h.p.privateView().testPanel.enemyPlan[key],2);
+  ok(h.cmd('enemyPlan', {action:'clear',key:'',count:0}));
+  assert.deepEqual(h.p.privateView().testPanel.enemyPlan,{});
+  ok(h.cmd('infFunds',{on:true}));
+  h.p.funds = 3;
+  h.m.flush();
+  assert.equal(h.p.funds,99999);
+  ok(h.cmd('infFunds',{on:false}));
+  h.p.funds = 3;
+  h.m.flush();
+  assert.equal(h.p.funds,3);
+  error(h.cmd('resetDamage'), 'WRONG_PHASE');
+  error(h.cmd('endPractice'), 'WRONG_PHASE');
+});
+
+test('a practice field streams on the server, accepts live enemies and exits into the queued round', (t) => {
+  const h = fixture(t,{clientCombat:true});
+  const key = 'enemy_1007_slime';
+  ok(h.cmd('practice',{mode:'only'}));
+  ok(h.cmd('nextRound',{round:3}));
+  ok(h.cmd('phase',{name:'combat'}));
+  assert.equal(h.m.clientCombat,false);
+  const f=h.m.fields[0];
+  assert.equal(f.practiceOwner,h.p.playerId);
+  assert.equal(f.battle.aliveEnemies().length,1);
+  const target = f.battle.aliveEnemies()[0];
+  const hp = target.hp;
+  const credit = {side:'ally',ownerId:h.p.playerId,stats:{dmg:0}};
+  applyHpDecrease(f.battle,{target,credit,dmg:{type:'true'}},hp+123);
+  assert.equal(target.hp,hp);
+  assert.equal(h.p.privateView().testPanel.live.total,hp+123);
+  ok(h.cmd('enemyPlan',{action:'spawn',key,count:1}));
+  h.sched.advance(1100);
+  assert.ok(h.p.privateView().testPanel.live.elapsed>0);
+  assert.ok(f.battle.aliveEnemies().length>=2);
+  ok(h.cmd('resetDamage'));
+  assert.equal(h.p.privateView().testPanel.live.elapsed,0);
+  assert.equal(h.p.privateView().testPanel.live.total,0);
+  ok(h.cmd('endPractice'));
+  h.sched.runUntil(()=>h.m.round===3);
+  assert.equal(h.m.nextTestRound,0);
+  assert.equal(h.m.clientCombat,true);
+  assert.equal(h.m.practiceRound,undefined);
+});
+
+test('boss practice can end manually and honor a queued return to a normal round', (t) => {
+  const h = fixture(t);
+  ok(h.cmd('round',{round:h.m.gd.bossRound}));
+  h.sched.runUntil(()=>h.m.phase!=='ROUND_START');
+  ok(h.cmd('practice',{mode:'only'}));
+  ok(h.cmd('nextRound',{round:2}));
+  ok(h.cmd('phase',{name:'combat'}));
+  assert.equal(h.m.phase,'FINAL_ASSAULT');
+  assert.ok(h.p.privateView().testPanel.live);
+  ok(h.cmd('endPractice'));
+  h.sched.runUntil(()=>h.m.round===2);
+  assert.equal(h.m.round,2);
+  assert.equal(h.m.practiceRound,undefined);
+});
+
+test('only the host sees practice controls and can schedule extra enemies', (t) => {
+  const h = fixture(t,{mode:'coop',humans:2});
+  const key='enemy_1007_slime';
+  assert.equal(h.ps('p_1').privateView().testPanel,undefined);
+  error(h.cmd('practice',{mode:'only'},'p_1'),'NOT_HOST');
+  error(h.cmd('enemyPlan',{action:'set',key,count:1},'p_1'),'NOT_HOST');
+  ok(h.cmd('enemyPlan',{action:'set',key,count:100}));
+  const other=Object.keys(h.m.data.enemies).find(k=>k!==key);
+  error(h.cmd('enemyPlan',{action:'set',key:other,count:1}),'BAD_TARGET');
+  const extra=h.m._normalOpts(h.p).spawns.filter(s=>s.testAdded);
+  assert.deepEqual(extra.map(s=>[s.enemyKey,s.count]),[[key,100]]);
 });
