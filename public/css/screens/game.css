@@ -623,7 +623,7 @@
 }
 .team__fly-rows { display: flex; flex-direction: column; gap: .14rem; height: 100%; overflow: hidden; }
 .team__fly-row {
-  display: grid; grid-template-columns: minmax(0, .63fr) minmax(0, 1fr) var(--fly-square, .86rem);
+  display: grid; grid-template-columns: minmax(0, var(--fly-bonds, 1fr)) minmax(0, 1fr) var(--fly-square, .86rem);
   column-gap: .1rem; align-items: center; height: var(--fly-row-h, .8rem); flex: none;
 }
 /* A row's height mirrors the roster (a 「前往查看」 row is taller), but the cells keep the square size and the row's
@@ -637,7 +637,7 @@
 .team__fly-cell::-webkit-scrollbar { width: 0; height: 0; }
 .team__fly-cell.is-dragging { cursor: grabbing; user-select: none; }
 .team__fly-cell.is-empty { padding: 0; }
-.team__fly-track { display: flex; align-items: center; gap: .1rem; width: max-content; }
+.team__fly-track { display: flex; flex: none; align-items: center; gap: .1rem; width: max-content; }
 .team__fly-bonds .team__fly-track { gap: .12rem; }
 .team__fly-bonds .bond { --disc: var(--fly-ico); }
 .team__fly-bonds .bond__name { font-size: .13rem; font-weight: 500; text-shadow: 0 1px 3px #000; }
