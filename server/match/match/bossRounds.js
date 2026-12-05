@@ -265,6 +265,10 @@ export class MatchBoss {
     return leaderTopRows(pool, (pid) => {
       const ps = this.players.get(pid);
       return ps && Number.isInteger(ps.seat) ? ps.seat : 1e9;
+    }).map(row => {
+      // A DIY slot is owner-specific. Resolve its portrait pick from the match roster.
+      const pick = this.players.get(row.pid)?.diyPickOf(row.chess);
+      return pick ? { ...row, diy: { charId: pick.charId, skillIndex: pick.skillIndex, uniEquipId: pick.uniEquipId } } : row;
     });
   }
 
