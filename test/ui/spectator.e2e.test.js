@@ -2,7 +2,7 @@
 // lobby's 观战 takes a spectator seat; the room lists it under 观战席 (the host's ✕ frees one — that spectator is told
 // room.closed {kicked}); the spectator's room view has 观战中 instead of the ready button; in the match it has no shop,
 // no ready toggle, no emote wheel and reads 观战中 (never "你已被淘汰"), is shown the first player's board in 休整期 by
-// itself and the first field in battle, never holds an m.private, sends nothing but g.watch (plus its own room.spectate /
+// itself and the first field in battle, never holds an m.private, sends g.watch and read-only g.peek (plus its own room.spectate /
 // room.loadout), gets its seat back after a reload, and 离开观战 returns it to the lobby.
 // Server side: test/lobby.test.js, test/match/spectator.test.js, test/match/lobby-integration.test.js.
 //
@@ -17,7 +17,7 @@ import { Client, ROOT, sleep, hasChrome, startRealServer, problemsOf } from '../
 import { TestClient } from '../helpers/wsClient.js';
 
 const ENABLED = process.env.SP_E2E === '1' && hasChrome() && existsSync(path.join(ROOT, 'public/assets'));
-const ALLOWED = new Set(['room.spectate', 'room.loadout', 'g.watch', 'g.leave', 'room.leave']);
+const ALLOWED = new Set(['room.spectate', 'room.loadout', 'g.watch', 'g.peek', 'g.leave', 'room.leave']);
 
 /** The spectator's own view of the store: still a spectator, never a private view. */
 const specState = (c) => c.page.evaluate(() => {

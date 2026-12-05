@@ -4,13 +4,13 @@
 // m.public 是一条广播、永不携带名册（PR #922 批注），而 g.watch 一次只跟随一张战场。因此浮窗改为直接请求名册：
 //
 //   C→S  g.peek { open: true|false }   玩家展开 / 收起浮窗
-//   S→C  m.peek { seq, ops: { [pid]: [{ id, golden? }] } }   展开时的快照：除自己外的所有座位
+//   S→C  m.peek { seq, ops: { [pid]: [{ id, golden? }] } }   展开时的快照：参赛者除本人外、观战席所有座位
 //        m.peek { seq, seat: pid, ops: [...] }                浮窗打开期间某一座位的名单发生变化
 //
 // 这是状态通道，与战场通道（g.watch → m.field / b.start / b.snap）分离：只传名册，不传战况，也不写
 // MatchWatch.watchers。原版浮窗在任何时刻都能看到所有队友的干员，所以 `_peekVisible` 常开——除自己外的每个座位，
 // 准备期、自己的战斗进行中、boss 轮跨组皆然（名册在这些窗口内是静态的，且准备期侦察本就看得到）。已淘汰的座位给
-// `[]`（其 `_boardOps`）。观战席永远到不了本模块（MatchPlatform._handleSeatIntent 只放行 g.watch）。这里的内容不进
+// `[]`（其 `_boardOps`）。观战席同样可以订阅，且没有自己的私有棋盘，因此收到全部座位。这里的内容不进
 // m.public，也不落盘。载荷与 m.private 的 boardOps 完全同形（MatchViews._boardOps）：只含场上棋子，精简为
 // `{ id, golden?, eq? }`（eq 只是身上装备的种类标记 0 普通 / 1 二合一进阶，官方头像上方的白条 / 黄条），不含手牌 /
 // 暂存 / 装备 id / 召唤物 / 坐标。
@@ -30,8 +30,8 @@ const PEEK_OPEN_DEBOUNCE_MS = 1000;
 export class MatchPeek {
   /**
    * g.peek { open }（同盟盟约速查浮窗）。`open: true`：订阅当前回合 / 阶段，并单播一份可见座位的名册快照；
-   * `open: false`：解除订阅。观战席到不了这里。回合或阶段变化会在下一帧 flush 时结束订阅（_flushPeek）。
-   * @param {PlayerState} ps @param {boolean} open
+   * `open: false`：解除订阅。回合或阶段变化会在下一帧 flush 时结束订阅（_flushPeek）。
+   * @param {{ playerId: string }} ps @param {boolean} open
    */
   peek(ps, open) {
     const now = this.sched.now();
@@ -57,7 +57,7 @@ export class MatchPeek {
     return OK;
   }
 
-  /** 除自己外的每个座位的精简名单，并写入订阅的 known 集合。 */
+  /** 每个可见座位的精简名单，并写入订阅的 known 集合。 */
   _peekSnapshot(viewer, sub) {
     const ops = {};
     for (const ps of this.order) {
@@ -72,10 +72,10 @@ export class MatchPeek {
   /**
    * 状态通道的策略：该观众能否看到这个座位的名册？原版浮窗在任何时刻都显示所有队友的干员，所以答案是
    * “除自己外的每个座位”——准备期、自己的战斗进行中、boss 轮跨组都一样（名册在这些窗口内是静态的，
-   * 且准备期侦察本就看得到）。自己的座位永不入表，它走 m.private 的 boardOps。
+   * 且准备期侦察本就看得到）。参赛者本人的座位走 m.private 的 boardOps；观战席没有私有视图。
    */
   _peekVisible(viewer, ps) {
-    return !!ps && ps.playerId !== viewer.playerId;
+    return !!ps && (viewer.spectator || ps.playerId !== viewer.playerId);
   }
 
   /** 该座位的浮窗名单：取 `_boardOps`（只含场上棋子，字段记录的 char id + 精英位 + 装备种类标记 `eq`），
@@ -122,7 +122,7 @@ export class MatchPeek {
       return lists.get(ps.playerId);
     };
     for (const [pid, sub] of subs) {
-      const viewer = this.players.get(pid);
+      const viewer = this.players.get(pid) || this.spectators.get(pid);
       if (!viewer || viewer.left || !viewer.connected) continue;
       const seen = sub.known;
       const live = new Set();
