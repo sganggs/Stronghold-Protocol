@@ -248,7 +248,7 @@
 /* a banned member (本局禁用): greyed (its thumb `dim`), a red ✕ on the portrait's corner and a struck name — the 盟约 periods'
    look, back after the 2026-11-10 card rework had dropped banned members from the list (the owner, 2026-12-04) */
 .bpop__member.is-banned .bpop__mname { color: var(--text-dim); text-decoration: line-through; }
-.bpop__ban { position: absolute; top: .02rem; right: .08rem; z-index: 2; width: .2rem; height: .2rem; display: grid; place-items: center; background: var(--red); color: #fff; border-radius: 50%; }
+.bpop__ban { position: absolute; top: .02rem; right: .08rem; z-index: 2; width: .2rem; height: .2rem; display: grid; place-items: center; background: var(--red); color: #fff; border-radius: 0; }
 .bpop__ban .icon { width: .14rem; height: .14rem; }
 .bpop__member.is-banned .bpop__iso { top: .25rem; }
 /* a member through 变形同构体 (the item pairing, not the operator's own bond): a gold 同构 tag on the portrait */
