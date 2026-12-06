@@ -1,4 +1,5 @@
 """Read a Windows client's active hot update over its packaged bundles, without modifying either tree."""
+import hashlib
 import json
 import os
 import shutil
@@ -19,6 +20,39 @@ def resource_index(path):
             raise ValueError(f'unsafe bundle path: {name}')
         records[name] = rec
     return doc, records
+
+
+def same_file(found, rec):
+    """Whether `found` holds the active bundle's bytes.
+
+    The index `hash` can change without the file changing (the CN 11-27 hot update did that for 7 bundles), so it
+    cannot decide alone whether a base copy is stale. `md5` is the file's own hash, the value the client verifies a
+    download against, so it settles a hash mismatch. A record without `md5` keeps the hash-only rule, and the size
+    check rejects a different file without reading it.
+    """
+    want = rec.get('md5')
+    if not want:
+        return False
+    try:
+        if rec.get('abSize') and found.stat().st_size != rec['abSize']:
+            return False
+        return hashlib.md5(found.read_bytes()).hexdigest() == want
+    except OSError:
+        return False
+
+
+def bundle_source(root, records, logical, name, rec):
+    """The file `root` holds for `name` when it is the active bundle's content, else None: the index row's `hash`
+    matches, or the file's bytes carry the active record's `md5`."""
+    got = bundle_paths.lookup_record(records, logical, name)
+    if got is None:
+        return None
+    found = bundle_paths.resolve(root, name)
+    if found is None:
+        return None
+    if rec.get('hash') and got.get('hash') == rec['hash']:
+        return found
+    return found if same_file(found, rec) else None
 
 
 @contextmanager
@@ -52,19 +86,11 @@ def client_bundles(base, log=print):
     installed_logical = bundle_paths.logical_record_map(installed)
     selected, updated, missing = {}, 0, 0
     for name, rec in active.items():
-        src = None
-        got = bundle_paths.lookup_record(installed, installed_logical, name)
-        if got is not None and got.get('hash') == rec['hash']:
-            found = bundle_paths.resolve(hot, name)
-            if found is not None:
-                src = found
-                updated += 1
-        if src is None:
-            got = bundle_paths.lookup_record(original, original_logical, name)
-            if got is not None and got.get('hash') == rec['hash']:
-                found = bundle_paths.resolve(base, name)
-                if found is not None:
-                    src = found
+        src = bundle_source(hot, installed, installed_logical, name, rec)
+        if src is not None:
+            updated += 1
+        else:
+            src = bundle_source(base, original, original_logical, name, rec)
         if src is not None:
             selected[name] = src
         else:

@@ -538,10 +538,12 @@ version; base/E2 avatars and half-body portraits are mandatory where the data se
 
 Windows/CrossOver hot updates live at `Arknights_Data/PersistentData/Bundles/`, with the same relative names as
 `StreamingAssets/AB/Windows/`. `extract.py` overlays the active `hot_update_list.json` and downloaded
-`persistent_res_list.json` on the packaged index in a temporary linked tree. Matching resource hashes select
-downloaded replacements or unchanged packaged dependencies; file mtimes do not select a release. Removed bundles,
-stale cached copies and unavailable changed bundles are excluded. The original install is never written. The
-November client is base `26-10-20-11-10-38-04170990` plus hot update `26-11-06-12-42-25-70182449`.
+`persistent_res_list.json` on the packaged index in a temporary linked tree. Matching resource `hash` values select
+downloaded replacements or unchanged packaged dependencies; when a `hash` changed, the file's `md5` — the value the
+client verifies a download against — decides, so a rebuilt or repacked bundle whose bytes are identical is still
+read. File mtimes do not select a release. Removed bundles, stale cached copies and unavailable changed bundles are
+excluded. The original install is never written. The November client is base `26-10-20-11-10-38-04170990` plus hot
+update `26-11-06-12-42-25-70182449`.
 
 规程·序列Ⅰ adds 37 operator identities, two summon identities and 93 local enemy model records to the installed
 union. The union has 269 operators, 62 summons (including char/enemy-backed summons), 349 enemy identities,
