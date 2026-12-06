@@ -358,11 +358,11 @@ const baseOf = (ctx, id) => (typeof ctx.gd?.baseIdOf === 'function' ? ctx.gd.bas
 H.SERVER_MOST_BOND = {
   run(ctx) {
     if (!rowCondition(ctx, selfView(ctx))) return;
-    // Official sale captures with 3 绝技 / 2 助力 grant 罗比菈塔: counting-only bonds have no member candidates.
-    const sold = ctx.source.garrison?.eventType === 'SERVER_CHESS_SOLD';
+    // Counting-only bonds (e.g. 绝技, BOARD_ALL_CHESS) have no member candidates, so exclude them for every
+    // SERVER_MOST_BOND trigger (伊桑 sale, 余 / 机械师 prep-start).
     let best = [], bc = 0;
     for (const id of bondOrder(ctx)) {
-      if (sold && ctx.gd.bond(id)?.countMode === 'BOARD_ALL_CHESS') continue;
+      if (ctx.gd?.bond?.(id)?.countMode === 'BOARD_ALL_CHESS') continue;
       const c = ctx.bondCount(id);
       if (c > bc) { bc = c; best = [id]; } else if (c === bc && c > 0) best.push(id);
     }
