@@ -178,8 +178,8 @@
       "combat": "client",
       "boost": null,
       "setup": {"stageId":"act1autochess_m02","bossId":"boss_5","hiddenBossId":"boss_10","factions":["ELEMENT","DOT","REFLECTION"]},
-      "end": {"victory":true,"roundsPassed":14,"hiddenReached":false,"hiddenCleared":false,"reason":"victory","teamLp":12,"bossPoolLeft":0,"virtualMs":106900},
-      "rng": {"setup":25,"shop":369,"waves":0,"draft":10,"bots":11447,"meta":27},
+      "end": {"victory":true,"roundsPassed":14,"hiddenReached":false,"hiddenCleared":false,"reason":"victory","teamLp":22,"bossPoolLeft":0,"virtualMs":106900},
+      "rng": {"setup":25,"shop":442,"waves":0,"draft":10,"bots":11411,"meta":44},
       "errors": {"engine":0,"logged":0,"sim":0,"dispatcher":0},
       "rounds": [
         {"round":1,"ai_0":[1,27,4,1,0,1,2,"91702009",0,"",5,5,0,3]},
@@ -222,11 +222,11 @@
         },
         {
           "round": 12,
-          "ai_0": [1,22,20,5,0,5,8,"132b6b70",140,"arcaneShip 0/2, indomShip 0/23, kjeragShip 1/27, miraShip 1/18, preciShip 1/32, soloShip 1/0, steadShip 1/38, suntShip 2/0, victoriaShip 0/8, visiShip 0/18, yanShip 1/25",40,45,5,121]
+          "ai_0": [1,22,20,5,0,5,8,"132b6b70",148,"arcaneShip 0/2, indomShip 0/23, kjeragShip 1/27, miraShip 1/18, preciShip 1/32, soloShip 1/0, steadShip 1/38, suntShip 2/0, victoriaShip 0/8, visiShip 0/18, yanShip 1/33",40,45,5,121]
         },
         {
           "round": 13,
-          "ai_0": [1,12,18,3,0,5,8,"1c172c89",164,"arcaneShip 0/2, indomShip 0/23, kjeragShip 1/37, miraShip 1/26, preciShip 1/50, steadShip 0/38, suntShip 2/0, swiftShip 1/8, victoriaShip 0/8, visiShip 1/18, yanShip 1/25",16,35,19,137]
+          "ai_0": [1,22,18,6,0,5,8,"9d8b6c6a",147,"arcaneShip 0/2, indomShip 0/23, kjeragShip 1/38, miraShip 1/18, preciShip 1/50, steadShip 0/38, suntShip 2/0, swiftShip 1/8, victoriaShip 0/8, visiShip 0/18, yanShip 1/33",35,35,0,137]
         }
       ],
       "players": {
@@ -235,14 +235,14 @@
           "victory": true,
           "roundsPassed": 14,
           "eliminatedRound": null,
-          "lp": 12,
+          "lp": 22,
           "bandId": "band_cannot",
           "title": {"id":"comment_1","name":"卫戍之星","picId":"comment_icon_1","text":"对敌方领袖造成伤害最高（仅胜利时）"},
           "trophies": 0,
           "reward": 400,
-          "stats": {"activatedLayers":212,"bossDamage":390000,"dmgDealt":2397349,"gold":150,"itemsEquipped":5,"kills":255,"leaks":24,"lpLost":15,"merges":8,"perfectRounds":11,"refreshes":37},
-          "lineup": ["4_15_b@12,4","3_14_b@11,4","4_14_b@11,5","1_03_b@10,4","3_11_b@10,5[3_01_e_a]","5_14_a@9,3","6_03_b@9,4","6_07_b@9,9"],
-          "bonds": ["arcaneShip 0/2","indomShip 0/23","kjeragShip 1/37","miraShip 1/46","preciShip 1/58","steadShip 0/38","suntShip 2/0","swiftShip 1/16","victoriaShip 0/8","visiShip 1/18","yanShip 1/37"]
+          "stats": {"activatedLayers":214,"bossDamage":390000,"dmgDealt":2616083,"gold":155,"itemsEquipped":4,"kills":272,"leaks":5,"lpLost":5,"merges":9,"perfectRounds":12,"refreshes":47},
+          "lineup": ["3_14_b@11,5","6_03_b@11,6","4_15_b@10,3","4_14_b@10,4","3_11_b@10,5","5_14_a@10,6","2_17_b@9,6","6_07_b@9,9"],
+          "bonds": ["arcaneShip 0/2","indomShip 0/23","kjeragShip 1/38","miraShip 1/38","preciShip 1/58","soloShip 1/0","steadShip 1/46","suntShip 2/0","swiftShip 1/16","victoriaShip 0/8","visiShip 1/18","yanShip 0/45"]
         }
       }
     },
@@ -900,7 +900,7 @@
       "boost": {"lp":400,"layers":300},
       "setup": {"stageId":"act1autochess_m02","bossId":"boss_5","hiddenBossId":"boss_10","factions":["TIMES","ELEMENT","DOT"]},
       "end": {"victory":true,"roundsPassed":15,"hiddenReached":true,"hiddenCleared":true,"reason":"victory","teamLp":400,"bossPoolLeft":0,"virtualMs":113700},
-      "rng": {"setup":25,"shop":773,"waves":0,"draft":42,"bots":12314,"meta":1},
+      "rng": {"setup":25,"shop":773,"waves":0,"draft":42,"bots":12314,"meta":2},
       "errors": {"engine":0,"logged":0,"sim":0,"dispatcher":0},
       "rounds": [
         {
