@@ -572,7 +572,7 @@ export class MatchBoss {
     this._stopClientCombat();
     // the end condition the server registered first decides (client-side combat: _endFinal — pool 0 → victory, team LP 0
     // → defeat); a boss field's final result may never turn a defeat into a victory (user playtest #6 item 5)
-    if (this.practiceRound && this.fields.every(f => f.practiceOwner)) this.bossPool.hp = 0;
+    const practiceOnly = this.practiceRound && this.fields.every(f => f.practiceOwner);
     const victory = this._finalEnding ? this._finalEnding === 'cleared' : this.bossPool.hp <= 0;
     for (const f of this.fields) {
       const res = resultOf(f);
@@ -582,6 +582,7 @@ export class MatchBoss {
         const pp = res.perPlayer && res.perPlayer[pid];
         const ps = this.players.get(pid);
         if (pp) this.lastResults.set(pid, pp);
+        if (this.practiceRound?.seats.has(pid)) continue;
         if (ps) applyTempLayers(this.gd, ps, pp);
         if (pp && ps) {
           ps.stats.dmgDealt += Number(pp.damageDealt) || 0;
@@ -607,11 +608,19 @@ export class MatchBoss {
         }
       }
     }
-    this._syncTeamLp();
+    if (!practiceOnly) this._syncTeamLp();
     this.deadline = 0;
     this.overtimeAt = 0;
     this.markPublic();
     this.runner = null;
+    if (practiceOnly) {
+      // Neither terminal round has an unconditional successor. Open another prep for this stage
+      // unless the host queued a jump. Only a real victory can unlock the Hidden Core.
+      this.later(this.scaled(DELAYS.SETTLE), () => {
+        if (!jumpPending(this)) this.startRound(this.round);
+      });
+      return;
+    }
     if (!hidden) {
       const eligible = victory && !!this.hiddenBossId && hiddenEligible(this.gd, { layerSum: this.hiddenLayerSum, teamLp: this.teamLp });
       this.later(this.scaled(DELAYS.SETTLE), () => {

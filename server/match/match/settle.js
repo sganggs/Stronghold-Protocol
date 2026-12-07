@@ -37,6 +37,10 @@ export class MatchSettle {
     } : null;
     const alive = this.alivePlayers();
     for (const ps of alive) {
+      if (this.practiceRound?.seats.has(ps.playerId)) {
+        if (this.uniteResultView) this.uniteResultView.losses[ps.playerId] = 0;
+        continue;
+      }
       const r = this.lastResults.get(ps.playerId) || { leaked: [], perfect: true, coins: 0, layerGains: {}, killed: 0, damageDealt: 0 };
       const counted = (r.leaked || []).filter((l) => l && l.counted !== false).length;
       const loss = uniteRan && plan.leakers.includes(ps) ? Math.min(cap, survivors.get(ps.playerId) || 0) : Math.min(cap, counted);

@@ -53,6 +53,7 @@ export function applyHpDecrease(battle, ctx, amount, mark) {
   }
   let dealt;
   const hs = source; // the source hooks see (无来源: none; `credit` keeps it)
+  // Only server/match/match/practice.js sets this flag, on the test room's training dummy.
   if (target.mem?.practiceTarget) {
     dealt = hpAmount;
   } else if (target.bossPool) {

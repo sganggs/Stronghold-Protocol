@@ -1092,6 +1092,102 @@ test('a practice field streams on the server, accepts live enemies and exits int
   assert.equal(h.m.practiceRound,undefined);
 });
 
+test('mixed practice keeps counted leaks in the report without charging LP, paying rewards or starting 联防', (t) => {
+  const h = fixture(t, { mode: 'coop', humans: 2, clientCombat: true });
+  const mate = h.ps('p_1');
+  const id = h.m.gd.bondIds.find((key) => !h.m.gd.bond(key).noStack);
+  h.p.stats.perfectStreak = 3;
+  ok(h.cmd('practice', { mode: 'mixed' }));
+  ok(h.cmd('phase', { name: 'combat' }));
+  const field = h.m.fields.find((f) => f.practiceOwner === h.p.playerId);
+  const other = h.m.fields.find((f) => f !== field);
+  h.m.runner._forceField(other, 'forced'); // a perfect teammate would normally defend the leak
+  const b = field.battle;
+  h.sched.runUntil(() => b.aliveEnemies().some((e) => e.counted));
+  b.leak(b.aliveEnemies().find((e) => e.counted));
+  const pp = b._pp(h.p.playerId);
+  pp.coins = 7;
+  pp.layerGains[id] = 4;
+  h.p.bounties.push({ card: { payout: 'perfect', coin: 5 }, roundsLeft: 2 });
+  const settlementState = () => ({
+    lp: h.p.lp, streak: h.p.stats.perfectStreak, perfect: h.p.stats.perfectRounds,
+    pending: h.p.pendingFunds, layers: h.p.layers[id], bounty: h.p.bounties[0].roundsLeft,
+  });
+  const saved = settlementState();
+  ok(h.cmd('endPractice'));
+  const result = h.m.lastResults.get(h.p.playerId);
+  assert.ok(result.leaked.some((l) => l.counted));
+  assert.equal(result.perfect, false);
+  assert.equal(result.coins, 7);
+  assert.equal(result.layerGains[id], 4);
+  assert.deepEqual(h.m._pendingLpView(h.p), {});
+  assert.equal(h.p.pendingLayerGains, null);
+  h.sched.runUntil(() => h.m.phase !== 'COMBAT');
+  assert.equal(h.m.phase, 'SETTLE');
+  assert.equal(h.m.uniteResultView, null);
+  assert.deepEqual(settlementState(), saved);
+  assert.equal(mate.stats.perfectStreak, 1);
+  h.sched.runUntil(() => !h.m.practiceRound);
+  assert.equal(h.m.clientCombat, true);
+});
+
+test('a clean practice field earns neither a perfect streak nor a perfect bounty', (t) => {
+  const h = fixture(t);
+  ok(h.cmd('practice', { mode: 'only' }));
+  ok(h.cmd('phase', { name: 'combat' }));
+  h.p.bounties.push({ card: { payout: 'perfect', coin: 5 }, roundsLeft: 1 });
+  const funds = h.p.pendingFunds;
+  const streak = h.p.stats.perfectStreak;
+  ok(h.cmd('endPractice'));
+  h.sched.runUntil(() => h.m.phase === 'SETTLE');
+  assert.equal(h.p.pendingFunds, funds);
+  assert.equal(h.p.stats.perfectStreak, streak);
+  assert.equal(h.p.bounties.length, 1);
+});
+
+for (const roundKey of ['bossRound', 'hiddenRound']) {
+  test(`ending solo ${roundKey} practice without a jump preserves both pools and returns to prep`, (t) => {
+    const h = fixture(t, { clientCombat: true });
+    const round = h.m.gd[roundKey];
+    ok(h.cmd('round', { round }));
+    h.sched.runUntil(() => h.m.phase === 'PREP');
+    ok(h.cmd('practice', { mode: 'only' }));
+    ok(h.cmd('phase', { name: 'combat' }));
+    ok(h.cmd('hp', { value: 42 }));
+    ok(h.cmd('teamLp', { value: 7 }));
+    const lp = h.p.lp;
+    ok(h.cmd('endPractice'));
+    h.sched.runUntil(() => h.m.ended || h.m.phase === 'PREP');
+    assert.equal(h.m.ended, false);
+    assert.equal(h.m.round, round);
+    assert.equal(h.m.bossPool.hp, 42);
+    assert.equal(h.m.teamLp, 7);
+    assert.equal(h.p.lp, lp);
+    assert.equal(h.m.clientCombat, true);
+    assert.equal(h.m.practiceRound, undefined);
+  });
+}
+
+test('a real teammate field still decides a boss round alongside practice', (t) => {
+  const h = fixture(t, { mode: 'coop', humans: 2 });
+  ok(h.cmd('round', { round: h.m.gd.bossRound }));
+  h.sched.runUntil(() => h.m.phase === 'PREP');
+  ok(h.cmd('practice', { mode: 'only' }));
+  ok(h.cmd('phase', { name: 'combat' }));
+  const real = h.m.fields.find((f) => !f.practiceOwner);
+  const practice = h.m.fields.find((f) => f.practiceOwner);
+  const id = h.m.gd.bondIds.find((key) => !h.m.gd.bond(key).noStack);
+  const layers = h.p.layers[id] || 0;
+  practice.battle._pp(h.p.playerId).layerGains[id] = 4;
+  ok(h.cmd('endPractice'));
+  assert.ok(real.live);
+  assert.ok(h.m.bossPool.hp > 0);
+  h.m.runner.forceAll('forced');
+  h.sched.runUntil(() => h.m.ended);
+  assert.equal(h.m.outcome.victory, false);
+  assert.equal(h.p.layers[id] || 0, layers);
+});
+
 test('boss practice can end manually and honor a queued return to a normal round', (t) => {
   const h = fixture(t);
   ok(h.cmd('round',{round:h.m.gd.bossRound}));

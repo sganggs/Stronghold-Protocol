@@ -111,7 +111,7 @@ export function practiceField(m, ps, opts) {
     timeLimit: Infinity,
     spawns: mixed ? opts.spawns : opts.spawns.filter((x) => x.testAdded),
   });
-  if (battle.finished) return { fieldId: opts.fieldId, kind: opts.kind, players: [ps.playerId], battle, live: false };
+  if (battle.finished) return { fieldId: opts.fieldId, kind: opts.kind, players: [ps.playerId], battle, live: false, practiceOwner: ps.playerId };
   // Only this instance opts out of victory and timeout. Explicit errors and manual stops still use forceEnd.
   battle._checkEnd = () => {};
   const key = m.gd.enemy('enemy_1007_slime')

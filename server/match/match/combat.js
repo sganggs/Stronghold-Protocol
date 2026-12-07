@@ -172,8 +172,12 @@ export class MatchCombat {
       const res = resultOf(f);
       this._collectSimErrors(f, res);
       for (const pid of f.players) {
-        let pp = res.perPlayer && res.perPlayer[pid];
-        if (f.practiceOwner === pid && pp) pp = { ...pp, leaked: [], perfect: true };
+        const pp = res.perPlayer && res.perPlayer[pid];
+        // Keep the actual practice report, including mixed-wave leaks. Nothing from it carries into prep.
+        if (this.practiceRound?.seats.has(pid)) {
+          if (pp) this.lastResults.set(pid, pp);
+          continue;
+        }
         this.lastResults.set(pid, pp || { killed: 0, total: 0, leaked: [], perfect: true, layerGains: {}, coins: 0, damageDealt: 0, unitsEnd: [], unitStats: [] });
         // the views show the layers the battle reached until settle() makes them persistent (DESIGN §20.15)
         const ps = this.players.get(pid);
