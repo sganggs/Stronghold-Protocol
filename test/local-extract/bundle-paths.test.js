@@ -293,6 +293,47 @@ with tempfile.TemporaryDirectory() as tmp:
     assert.deepEqual(out, { 'charpack/char_x.ab': 'hashed-body', 'ui/plain.ab': 'hot-plain' });
   });
 
+  test('a rebuilt bundle whose bytes match is not unavailable', () => {
+    const out = py(`
+import hashlib, tempfile
+from pathlib import Path
+from bundles import client_bundles
+with tempfile.TemporaryDirectory() as tmp:
+    data = Path(tmp) / 'Arknights_Data'
+    base = data / 'StreamingAssets/AB/Windows'
+    hot = data / 'PersistentData/Bundles'
+    def put(root, name, value):
+        p = root / name
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(value)
+    def rec(name, hash_, body, withMd5=True):
+        r = {'name': name, 'hash': hash_}
+        if withMd5:
+            r['md5'] = hashlib.md5(body).hexdigest()
+            r['abSize'] = len(body)
+        return r
+    def index(root, name, version, records):
+        put(root, name, json.dumps({'versionId': version, 'manifestName': 'current.idx', 'manifestVersion': 'V1',
+                                   'abInfos': records}).encode())
+    same = b'same-body'
+    old = b'old-body'
+    index(base, 'hot_update_list.json', '26-11-22', [
+        rec('charpack/same.ab', 'OLD', same), rec('charpack/stale.ab', 'OLD', old),
+        rec('charpack/no-md5.ab', 'OLD', old, withMd5=False)])
+    index(hot, 'hot_update_list.json', '26-11-27', [
+        rec('charpack/same.ab', 'NEW', same), rec('charpack/stale.ab', 'NEW', b'new-body'),
+        rec('charpack/no-md5.ab', 'NEW', b'whatever', withMd5=False)])
+    index(hot, 'persistent_res_list.json', '26-11-27', [])
+    put(base, 'charpack/same.ab', same)
+    put(base, 'charpack/stale.ab', old)
+    put(base, 'charpack/no-md5.ab', old)
+    with client_bundles(base, lambda line: None) as active:
+        got = sorted(p.relative_to(active).as_posix() for p in active.rglob('*') if p.is_file() and p.suffix == '.ab')
+    print(json.dumps(got))
+`);
+    assert.deepEqual(out, ['charpack/same.ab']);
+  });
+
   test('CAB index cache misses when a bundle is renamed or the name fingerprint is absent', () => {
     const out = py(`
 import json, tempfile
