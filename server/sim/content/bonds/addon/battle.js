@@ -603,10 +603,15 @@ export function install(battle) {
         const sp = num(bb.sp);
         if (sp > 0) for (const o of st.ops) if (onField(o) && o.skill) o.skill.gainSp(sp, 'bond');
       }
-      if (u.alive || u.removed || u.mem[ID.indom] === battle.time) return;
+      if (u.alive || u.removed) return;
       if (banked || (st && battle.rng() < prob(bb, L(battle, st, ID.indom)))) {
-        u.mem[ID.indom] = battle.time;
-        if (battle.redeploy(u, { free: true })) fxOn(battle, 'revive', u, 'bond:indomShip', 'redeploy');
+        // Official `act1autochess_bond_eff_indom[lowland]` (ON_FINISH): CreateCardBuff(UNTIL_NEXT_SPAWN,
+        // respawn_time=0, cost_scale=0). No synchronous redeploy inside `death` and no per-tick lockout —
+        // `_checkRedeploys` deploys the operator at the tick's redeploy phase (or once its tile clears).
+        u.mem.indomFreeDeploy = true;
+        u.mem.indomPending = true;
+        u.respawnAt = Math.min(u.respawnAt, battle.time);
+        c.revivedBy = 'bond:indomShip';
       }
     }, { priority: 10 });
     battle.on('dollSwap', ({ unit: u }) => {
@@ -615,7 +620,15 @@ export function install(battle) {
       if (battle.rng() < prob(st.bb[ID.indom], L(battle, st, ID.indom))) u.mem.indomFreeDeploy = true;
     });
     // the zeroed deployment is the next one, whatever brings it (this redeploy, the 阿戈尔 revive, the 突袭 jump …)
-    battle.on('deploy', ({ unit: u }) => { if (u && u.mem && u.mem.indomFreeDeploy) u.mem.indomFreeDeploy = false; });
+    battle.on('deploy', ({ unit: u }) => {
+      if (!u || !u.mem) return;
+      if (u.mem.indomPending) {
+        u.mem.indomPending = false;
+        u.mem[ID.indom] = battle.time;
+        fxOn(battle, 'revive', u, 'bond:indomShip', 'redeploy');
+      }
+      if (u.mem.indomFreeDeploy) u.mem.indomFreeDeploy = false;
+    });
   }
 
   // 坚守 (tier 2) redirect + thorns, 奥术 vulnerability

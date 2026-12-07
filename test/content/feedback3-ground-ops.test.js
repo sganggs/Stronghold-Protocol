@@ -34,8 +34,9 @@ test('不屈 (real chess): 歌蕾蒂娅 knocked out on a 高台 is back at once 
     const u = h.unit(id), other = h.unit(CUORA);
     const sp0 = other.skill.sp;
     h.b.kill(u, null);
-    const back = u.alive && u.deployed;
     const sp = other.skill.sp - sp0;
+    h.step();
+    const back = u.alive && u.deployed;
     checkInvariants(h.b);
     return { u, back, sp };
   };

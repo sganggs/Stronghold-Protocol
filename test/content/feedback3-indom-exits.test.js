@@ -4,8 +4,8 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeBattle, chessRec, checkInvariants } from '../helpers/battleHarness.js';
-import { FORCED_EXIT } from '../../server/sim/constants.js';
+import { makeBattle, chessRec, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
+import { FORCED_EXIT, COLS } from '../../server/sim/constants.js';
 
 const close = (a, b, eps = 1e-6, msg = '') => assert.ok(Math.abs(a - b) <= eps, `${msg} expected ${b}, got ${a}`);
 const bondOn = (count, layers = 0, tier = null, thresholds = [3, 6, 9]) => ({
@@ -31,19 +31,20 @@ test('不屈: a 撤退 rolls like a knock-out — at p = 1 it is back at once, f
   const dp0 = h.b.getPlayer('p1').dp;
   const sp0 = b.skill.sp;
   h.b.retreat(a, { reason: 'retreat' });
-  assert.ok(a.alive && a.deployed, 'back at once');
+  h.step();
+  assert.ok(a.alive && a.deployed, 'back at redeploy phase');
   assert.equal(h.hooksOf('deploy').filter((c) => c.unit === a && !c.initial).length, 1);
   assert.deepEqual([a.tileR, a.tileC], [a.homeR, a.homeC], 'on its tile');
-  close(h.b.getPlayer('p1').dp, dp0, 1e-9, 'free');
-  close(b.skill.sp, sp0, 1e-9, 'no +5 SP for a retreat');
-  h.step(); // (不屈 fires once per unit and instant)
+  close(h.b.getPlayer('p1').dp, dp0 + h.b.flags.dpPerSec * h.b.dt, 1e-9, 'free');
+  close(b.skill.sp, sp0 + h.b.dt, 1e-6, 'no +5 SP for a retreat');
   h.b.retreat(a, { reason: 'merchant' });
-  assert.ok(a.alive, '行商\'s automatic withdrawal is a 撤退 too');
   h.step();
+  assert.ok(a.alive, '行商\'s automatic withdrawal is a 撤退 too');
   const sp1 = b.skill.sp;
   h.b.dealDamage(null, a, { amount: 1e9, type: 'true' });
+  h.step();
   assert.ok(a.alive, 'a knock-out: back too');
-  close(b.skill.sp, sp1 + 5, 1e-9, 'a knock-out gives the tier-2 +5 SP');
+  close(b.skill.sp, sp1 + 5 + h.b.dt, 1e-6, 'a knock-out gives the tier-2 +5 SP');
   checkInvariants(h.b);
 });
 
@@ -86,8 +87,9 @@ test('不屈: a 傀儡师 switch to the 替身 rolls — she stays on the field,
   h.run(2);
   const dp0 = h.b.getPlayer('p1').dp;
   h.b.dealDamage(null, u, { amount: 1e9, type: 'true' }); // a lethal hit on the 替身 knocks her out
-  assert.ok(u.alive && u.deployed && !u.trait.doll, 'back at once as her 本体');
-  close(h.b.getPlayer('p1').dp, dp0, 1e-9, 'free');
+  h.step();
+  assert.ok(u.alive && u.deployed && !u.trait.doll, 'back at redeploy phase as her 本体');
+  close(h.b.getPlayer('p1').dp, dp0 + h.b.flags.dpPerSec * h.b.dt, 1e-9, 'free');
   assert.equal(u.mem.indomFreeDeploy, false, 'spent by that deployment');
   checkInvariants(h.b);
 });
@@ -108,7 +110,58 @@ test('不屈: the switch back to the 本体 rolls too; a zeroed deployment bring
     const x = m.unit('t_a');
     x.mem.indomFreeDeploy = true;
     m.b.dealDamage(null, x, { amount: 1e9, type: 'true' });
-    assert.ok(x.alive && !x.mem.indomFreeDeploy, `seed ${seed}: back at once`);
+    m.step();
+    assert.ok(x.alive && !x.mem.indomFreeDeploy, `seed ${seed}: back at redeploy phase`);
   }
+  checkInvariants(h.b);
+});
+
+test('不屈 at 219 layers (100%): 源石溶剂 drain kill + same-tick enemy lethal attack always revives via tick redeploy phase', () => {
+  const GRAVEL = 'chess_char_2_12_a';
+  const BOSS = enemyRec({ key: 'e_boss', hp: 1e9, atk: 50000, speed: 0, interval: 1.0, range: 2.0 });
+  const h = makeBattle({
+    seed: 1, autoFinish: false, timeLimit: 30, flags: { dpInit: 0, dpPerSec: 0 },
+    defs: { enemies: { e_boss: BOSS } },
+    bonds: INDOM(219, 3),
+    units: [{ chessId: GRAVEL, row: 10, col: 4, items: ['chess_item_1_05_e_b', 'chess_item_1_05_e_b'] }],
+    enemies: [{ key: 'e_boss', time: 0, pos: [10, 4.5] }],
+    hooks: ['death', 'deploy'],
+  });
+  h.step();
+  const u = h.unit(GRAVEL);
+  // Bring Gravel to 30 HP right before the 1.0 s 源石溶剂 drain tick so `buffs` kills her in the same tick the boss swings.
+  h.run(0.9);
+  u.hp = 30;
+  h.run(5);
+  assert.ok(u.alive && u.deployed, 'Gravel stays alive across repeated solvent + boss lethal ticks');
+  const deaths = h.hooksOf('death').filter((c) => c.unit === u && c.reason === 'killed').length;
+  const redeploys = h.hooksOf('deploy').filter((c) => c.unit === u && !c.initial).length;
+  assert.ok(deaths >= 3, `killed multiple times (${deaths})`);
+  assert.equal(redeploys, deaths, 'every knock-out revived at 100% 不屈');
+  assert.equal(h.b.getPlayer('p1').dp, 0, 'all redeploys were free');
+  checkInvariants(h.b);
+});
+
+test('不屈 (official UNTIL_NEXT_SPAWN): a temporarily occupied tile keeps the zeroed respawn/cost until free', () => {
+  const h = makeBattle({
+    defs: { chess: { t_a: groundOp('t_a'), t_b: groundOp('t_b') } },
+    units: [{ chessId: 't_a', row: 10, col: 4 }, { chessId: 't_b', row: 10, col: 6 }],
+    bonds: INDOM(219, 2), flags: { dpInit: 0, dpPerSec: 0 }, autoFinish: false, timeLimit: 60,
+  });
+  h.step();
+  const a = h.unit('t_a'), b = h.unit('t_b');
+  h.b.dealDamage(null, a, { amount: 1e9, type: 'true' });
+  assert.equal(a.mem.indomFreeDeploy, true);
+  // Temporarily occupy a's tile with b before the tick's redeploy phase runs
+  h.b._occ[10 * COLS + 4] = b;
+  h.step();
+  assert.equal(a.alive, false, 'waits while tile is occupied');
+  assert.equal(a.mem.indomFreeDeploy, true, 'zeroed CardBuff persists UNTIL_NEXT_SPAWN');
+  // Free the tile: automatic redeploy brings a back immediately and free
+  h.b._occ[10 * COLS + 4] = null;
+  h.step();
+  assert.ok(a.alive && a.deployed, 'redeploys once tile clears');
+  assert.equal(a.mem.indomFreeDeploy, false, 'consumed on deploy');
+  assert.equal(h.b.getPlayer('p1').dp, 0, 'free');
   checkInvariants(h.b);
 });

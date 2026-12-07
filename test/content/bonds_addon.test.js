@@ -678,22 +678,25 @@ test('不屈: knocked-out 地面干员 (melee position) redeploys (p=1 at high L
   assert.equal(g.ground, true);
   const sp0 = o.skill.sp;
   h.b.dealDamage(null, g, { amount: 1e9, type: 'true' });
-  assert.ok(g.alive && g.deployed, 'redeployed immediately');
-  assert.deepEqual([g.tileR, g.tileC], [10, 4]);
   close(o.skill.sp - sp0, bb.sp, 'tier 2 SP');
+  h.step();
+  assert.ok(g.alive && g.deployed, 'redeployed at tick redeploy phase');
+  assert.deepEqual([g.tileR, g.tileC], [10, 4]);
   checkInvariants(h.b);
 
   const off = makeBattle({ defs, units, bonds: { indomShip: bond(0, 300) } });
   off.step(2);
   off.b.dealDamage(null, off.unit('i_g'), { amount: 1e9, type: 'true' });
+  off.step();
   assert.equal(off.unit('i_g').alive, false, 'inactive');
 
   const t1 = makeBattle({ defs, units, bonds: { indomShip: bond(1, 300) } });
   t1.step(2);
   const o1 = t1.unit('i_o'), s1 = o1.skill.sp;
   t1.b.dealDamage(null, t1.unit('i_g'), { amount: 1e9, type: 'true' });
-  assert.ok(t1.unit('i_g').alive);
   close(o1.skill.sp, s1, 'tier 1: no SP');
+  t1.step();
+  assert.ok(t1.unit('i_g').alive);
   checkInvariants(t1.b);
 
   // 地面干员 = the melee position, whatever the tile: up on a 高台 it still counts; a ranged operator on a melee tile never
@@ -702,6 +705,7 @@ test('不屈: knocked-out 地面干员 (melee position) redeploys (p=1 at high L
   const hg = hi.unit('i_g');
   assert.equal(hg.ground, false, 'elevated tile');
   hi.b.dealDamage(null, hg, { amount: 1e9, type: 'true' });
+  hi.step();
   assert.ok(hg.alive && hg.deployed, 'a melee operator on a 高台 is a 地面干员');
   const rd = { chess: { i_r: ranged('i_r', ['indomShip']), i_o: chessRec({ id: 'i_o', bonds: [], skill: sk }) } };
   const lo = makeBattle({ defs: rd, units: [{ chessId: 'i_r', row: 10, col: 4 }, { chessId: 'i_o', row: 12, col: 6 }], bonds: { indomShip: bond(2, 300, 3) } });
