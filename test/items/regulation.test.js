@@ -179,7 +179,7 @@ test('聚合急救箱: first drop below the line heals that ally once; 虹彩 bl
   assert.ok(patient.hp < 500, `rainbow patient ${patient.hp}`);
 });
 
-test('灵巧涡轮手套: ASPD per second, damage clears the stacks and they build again', () => {
+test('灵巧涡轮手套: ASPD per second, damage finishes the buff until the next deployment', () => {
   for (const id of quals(A('2_10'))) {
     const p = bb(id, 'act3autochess_equip_acarm132_global_buff');
     const h = fight({ items: [id], foes: [] });
@@ -191,7 +191,11 @@ test('灵巧涡轮手套: ASPD per second, damage clears the stacks and they bui
     h.b.dealDamage(u, u, { amount: 50, type: 'true' });
     assert.equal(u.s.aspd, 100, 'cleared');
     h.run(1.05);
-    assert.equal(u.s.aspd, 100 + p.attack_speed, 'rebuild');
+    assert.equal(u.s.aspd, 100, 'does not rebuild in the same deployment');
+    u.deploySeq++;
+    h.b.emit('deploy', { unit: u, initial: false });
+    h.run(1.05);
+    assert.equal(u.s.aspd, 100 + p.attack_speed, 'rebuilds after redeploy');
   }
 });
 
