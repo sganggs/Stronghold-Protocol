@@ -108,7 +108,9 @@ export default Object.freeze({
       NORMAL: { core: 5, addon: 5 }, HARD: { core: 5, addon: 5 }, ABYSS: { core: 5, addon: 5 },
       TRAINING: { core: 0, addon: 0 },
     }),
-    rules: Object.freeze({ equipHand: true, bondDraw: 'regulation' }),
+    // [ASSUMED] #1015: solo 20 ATK measurements support this proxy at R4/6/7/8. HP and the
+    // complete solo sequence remain unverified. Omit the key to restore the solo stack curve.
+    rules: Object.freeze({ equipHand: true, bondDraw: 'regulation', solo20EnemyScaleSource: 'mode_multi_abyss' }),
     // Boss and hidden fields keep permanent IN_BATTLE layer gains (maintainer 2026-11-19). 联防 stays off.
     // Omitted on the covenant profiles, so their built config.finalAssault.layerGainsEnabled stays false.
     finalAssault: Object.freeze({ layerGainsEnabled: true }),

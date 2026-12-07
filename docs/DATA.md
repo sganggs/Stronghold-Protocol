@@ -1226,3 +1226,6 @@ its resolved landing `route`. Both layout composition and device generation read
 EnemyCannon00 talent's `rangeId` and `range_table`. Routes come from the owning sub-scene's `extraRoutes` and
 move with the battle coordinates. [ASSUMED] Bare prefab-key runes apply once; parallel alias selectors are
 considered duplicates. Missing base stats remain null when processing attribute runes.
+
+
+[ASSUMED] V3_1_1 solo regulation level 20 reads only its round enemy effects from the generated co-op abyss row (issue #1015). R4/6/7/8 attack measurements support this approximation. HP and the server event sequence remain unverified. Removing `solo20EnemyScaleSource` from the version rules restores the stored solo rows. The leader pool and every other solo mode field keep their own values.

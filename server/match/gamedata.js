@@ -466,7 +466,10 @@ export class GameData {
    * the common exclusion list.
    */
   baseEnemyScale(r) {
-    const e = this.mode.enemyScale && this.mode.enemyScale[String(r)];
+    // [ASSUMED] Optional current-season solo 20 proxy (#1015). All other mode data stays local.
+    const source = this.modeId === 'mode_single_20' && this.config.version?.rules?.solo20EnemyScaleSource;
+    const proxy = source && getMode(source, this.raw);
+    const e = proxy?.enemyScale?.[r] ?? this.mode.enemyScale?.[r];
     if (!e || typeof e !== 'object') return { hpMul: 1, atkMul: 1, speedMul: 1 };
     const supply = numOr(e.supplyHp, 1);
     const aspdAdd = numOr(e.aspdAdd, 0);

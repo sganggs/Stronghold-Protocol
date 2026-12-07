@@ -515,3 +515,6 @@ and effect key; ordinary and elite copies, rebuy and later rounds share it, whil
 traits using the copied-from operator and investor repeats advancing once each. No official state-layout claim is made.
 Other garrison counters are unchanged. No persistence or replay infrastructure is introduced by this fix. Runtime text is handled separately by #926, which reads
 shared counters when present and otherwise keeps the legacy display path; this payout fix builds independently.
+
+
+[ASSUMED] V3_1_1 solo regulation level 20 reads only its round enemy effects from the generated co-op abyss row (issue #1015). R4/6/7/8 attack measurements support this approximation. HP and the server event sequence remain unverified. Removing `solo20EnemyScaleSource` from the version rules restores the stored solo rows. The leader pool and every other solo mode field keep their own values.
