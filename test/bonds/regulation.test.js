@@ -1231,7 +1231,7 @@ describe('规程·序列Ⅰ bonds', { concurrency: 1 }, () => {
     assert.equal(h.b.errorCount, 0, JSON.stringify(h.b.errors));
   });
 
-  test('乌萨斯: standing stats, damage cut and bleed, temp layers, block arts at 6', (t) => {
+  test('乌萨斯: standing stats and temp layers at 3; damage cut/bleed, block arts, and +4 temp at 6', (t) => {
     const bb = params(v3().bonds.ursusShip, 'act3autochess_bond_eff_ursus');
     assert.equal(bb.atk_base, 0.35);
     assert.equal(bb.damage_one_minus_base, 0.15);
@@ -1247,12 +1247,9 @@ describe('规程·序列Ⅰ bonds', { concurrency: 1 }, () => {
     const foe = tank(h, [9, 8]);
     const hp = u.hp;
     h.b.dealDamage({ source: foe, target: u, amount: 100, type: 'phys' });
-    close(hp - u.hp, 85, '15% cut');
+    close(hp - u.hp, 100, 'no damage cut below 6');
     h.step();
-    close(hp - u.hp, 86.5, 'bleed 1.5 on the next step');
-    const hpT = u.hp;
-    h.b.dealDamage({ source: foe, target: u, amount: 50, type: 'true' });
-    close(hpT - u.hp, 50, 'true damage is not cut');
+    close(hp - u.hp, 100, 'no bleed below 6');
     const victim = tank(h, [9, 16]);
     h.b.dealDamage({ source: u, target: victim, amount: 1e9, type: 'true' });
     assert.equal(victim.alive, false);
@@ -1265,6 +1262,14 @@ describe('规程·序列Ⅰ bonds', { concurrency: 1 }, () => {
     h6.step();
     const m = h6.unit('reg_ur6');
     const e = tank(h6, [9, 8]);
+    const hp6 = m.hp;
+    h6.b.dealDamage({ source: e, target: m, amount: 100, type: 'phys' });
+    close(hp6 - m.hp, 85, '15% cut at 6');
+    h6.step();
+    close(hp6 - m.hp, 86.5, 'bleed 1.5 on the next step at 6');
+    const hpT = m.hp;
+    h6.b.dealDamage({ source: e, target: m, amount: 50, type: 'true' });
+    close(hpT - m.hp, 50, 'true damage is not cut');
     h6.b.on('tick', () => { m.blocking = [e]; });
     const before = e.hp;
     h6.run(1.1);

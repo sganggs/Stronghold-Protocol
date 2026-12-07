@@ -779,6 +779,7 @@ function installUrsus(battle, pid, effectId, members) {
     const extra = ursusTempExtra(battle, pid);
     addTemp(battle, pid, 'ursusShip', n + (extra > 0 ? extra : 0));
   });
+  if (!six) return;
   battle.on('hit', (c) => {
     const u = c.target, dmg = c.dmg;
     if (!set.has(u) || !dmg || dmg.type === 'true' || tagged(dmg, 'bond:ursus')) return;
@@ -800,7 +801,6 @@ function installUrsus(battle, pid, effectId, members) {
     }, { owner: u, immediate: true });
     u.mem.ursusBleed = timer;
   });
-  if (!six) return;
   battle.every(1, () => {
     const L = S.bondLayers(battle, pid, 'ursusShip');
     const scale = num(bb.atk_scale_base) + num(bb.atk_scale_per_stack) * L;
