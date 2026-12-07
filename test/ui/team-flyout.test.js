@@ -198,10 +198,10 @@ test('bondPopupNav: a flyout disc walks its own seat\'s row; the strip walks the
   assert.deepEqual(bondPopupNav({ id: 'b_x', ownerId: 'p_0', from: 'fly' }, { ...o, players: deadSeats, seatBonds: { p_0: seats[0].bonds } }).ids, []);
 });
 
-test('wiring: a flyout disc opens its popup as `from: \'fly\'`, a spectator seat sends no g.peek, the arrows keep the flyout', () => {
+test('wiring: a flyout disc opens its popup as `from: \'fly\'`, spectators also subscribe via g.peek, the arrows keep the flyout', () => {
   const game = readFileSync(new URL('../../public/js/screens/game.js', import.meta.url), 'utf8');
   assert.match(game, /onBond=\$\{\(id, ownerId\) => openBond\(id, ownerId, 'fly'\)\}/);
-  assert.match(game, /onFlyToggle=\$\{spectator \? null : actions\.peek\}/, 'the server refuses a spectator\'s g.peek anyway');
+  assert.match(game, /onFlyToggle=\$\{actions\.peek\}/, 'every viewer can subscribe');
   assert.match(game, /bondPopupNav\(bondOpen, /);
   // the flyout rows and their arrows read the popup's entries (playerBonds with the popup's live / temporary layers)
   assert.match(game, /playerBonds\(\{ pub, priv, myId, ownerId: p\.playerId, live: liveLayers, temporary: tempLayersSnapshot \}\)/);

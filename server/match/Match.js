@@ -109,7 +109,7 @@
 //                           m.result once ended. A spectator gets
 //                           every broadcast through the platform, never an m.private / m.toast / m.unitStats, is never
 //                           a field's player or authority, and is shown fields like an eliminated player in every phase.
-//                           handle(id, msg) answers only its 'g.watch' (anything else → SPECTATOR; the platform routes
+//                           handle(id, msg) answers its 'g.watch' and 'g.peek' (anything else → SPECTATOR; the platform routes
 //                           nothing else of it).
 // removeSpectator(id)       The spectator left (room.leave / g.leave, removed by the host, reconnect window expired).
 // setHost(playerId)         The room's host changed (server/lobby.js migrateHost; optional for the platform): the

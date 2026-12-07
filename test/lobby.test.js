@@ -1406,7 +1406,7 @@ describe('lobby timers and match interface', () => {
     await expectOk(guest, { t: 'room.addBot' });
   });
 
-  test('spectator seats: lobby grace like a player; never the host; the match hooks (opts.spectators, addSpectator / removeSpectator, only g.watch)', async () => {
+  test('spectator seats: lobby grace like a player; never the host; the match hooks (opts.spectators, addSpectator / removeSpectator, g.watch and g.peek)', async () => {
     const host = await pool.player('Host');
     const st = await createRoom(host);
     const spec = await pool.player('Spec');
@@ -1427,11 +1427,12 @@ describe('lobby timers and match interface', () => {
     const m = RecordingMatch.instances[0];
     assert.deepEqual(m.opts.spectators, [spec.id]);
     assert.deepEqual(m.opts.seats.map((s) => s.playerId), [host.id]);
-    // only g.watch of a spectator reaches the match
+    // the read-only g.watch and g.peek reach the match
     await expectError(spec, { t: 'g.levelUp' }, ERR.SPECTATOR);
     await spec.request({ t: 'g.watch', fieldId: `n:${host.id}` });
-    assert.deepEqual(m.calls.filter((c) => c[0] === 'handle' && c[1] === spec.id).map((c) => c[2]), ['g.watch']);
-    // joining mid-match, a drop (the match is not told), a resume (resync) → addSpectator; leaving → removeSpectator
+    await spec.request({ t: 'g.peek', open: true });
+    assert.deepEqual(m.calls.filter((c) => c[0] === 'handle' && c[1] === spec.id).map((c) => c[2]), ['g.watch', 'g.peek']);
+    // joining mid-match, a drop (ends the peek subscription), a resume (resync) → addSpectator; leaving → removeSpectator
     const late = await pool.player('Late');
     await expectOk(late, { t: 'room.spectate', code: st.code });
     await late.terminate();
@@ -1443,7 +1444,7 @@ describe('lobby timers and match interface', () => {
     await expectOk(back, { t: 'g.leave' });
     await host.waitFor('room.state', (s) => s.spectators.length === 1);
     const hooks = m.calls.filter((c) => c[1] === late.id).map((c) => c[0]);
-    assert.deepEqual(hooks, ['addSpectator', 'addSpectator', 'removeSpectator'], 'never onDisconnect / onReconnect / onLeave');
+    assert.deepEqual(hooks, ['addSpectator', 'onDisconnect', 'addSpectator', 'removeSpectator'], 'disconnect clears peek; reconnect resyncs as a spectator');
     // the host leaves mid-match: a spectator never becomes the host and never keeps the room
     await expectOk(host, { t: 'room.leave' });
     assert.equal((await spec.waitFor('room.closed')).reason, 'empty');

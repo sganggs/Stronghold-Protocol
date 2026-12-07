@@ -641,7 +641,7 @@ export const C2S = {
   // spectator seat follows from then on (Match.watchPref; community report of 2026-10-06, item 56)
   'g.watch': { fieldId: (v) => isStr(v, 32), playerId: isId, $optional: ['playerId'] },
   // 同盟盟约速查浮窗（public/js/ui/teamPanel.js）：展开 / 收起。`true` 订阅当前回合与阶段，并用 m.peek 回
-  // 除自己外所有座位的名册——状态通道，独立于 g.watch 的战场流（不含战况，始终可用）
+  // 参赛者除本人外、观战席全部座位的名册——状态通道，独立于 g.watch 的战场流（不含战况，始终可用）
   'g.peek': { open: isBool },
   'g.autoplay': { on: isBool },
   // solo pause (official PauseUp / ResumeUp, DESIGN §14): freezes the running battle (field clock, deadlines, the
@@ -706,7 +706,7 @@ export const S2C = [
   'm.layer',
   // m.unitStats { seq, round, units: [unitStatsEntry] } — the answer to g.unitStats (the requester only)
   'm.unitStats',
-  // m.peek { seq, ops: { [playerId]: [{ id, golden?, eq? }] } } —— g.peek 的应答（只发给请求者）：除自己外所有座位的
+  // m.peek { seq, ops: { [playerId]: [{ id, golden?, eq? }] } } —— g.peek 的应答（只发给请求者）：参赛者除本人外、观战席全部座位的
   // 干员名单，形状同 m.private boardOps（eq：身上装备按顺序的种类标记，0 普通 / 1 二合一进阶，不含装备 id）。
   // m.peek { seq, seat, ops } 替换单个座位。
   'm.peek',

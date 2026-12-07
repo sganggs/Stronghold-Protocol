@@ -325,7 +325,7 @@ a spectator — no PlayerState, a stand-in with `alive: false` — that every wa
 (`_viewers()`: the first field of each battle, the 联防 spec, the first boss field, `g.watch` anything; `addSpectator`
 also resends the state on a join mid-match and each resume); it never gets `m.private` / `m.toast` / `m.unitStats`, is
 never a field's player or authority, its `b.start` spec omits the players' `contentInfo.funds` (`_spectatorSpec`: read by
-no battle effect), it gets the settlement's `m.result`, and `handle()` answers only its `g.watch` (else `SPECTATOR`).
+no battle effect), it gets the settlement's `m.result`, and `handle()` answers its `g.watch` and read-only `g.peek` (else `SPECTATOR`).
 The rest of this section is the legacy server-run mode
 (`SP_COMBAT=server`):
 `g.watch { fieldId }`: any live field during COMBAT / 联防; while no battle field is up (PREP, drafts, SETTLE)
@@ -1224,15 +1224,15 @@ visible in prep).
 
 `g.peek { open }` / `m.peek` — the flyout's operator table. `open: true` subscribes the asking seat for the current
 round and phase and answers `m.peek { seq, ops: { [pid]: [{ id, golden? }] } }` with the lean lists of every other
-seat (the own seat never: that one is `m.private boardOps`); a repeat `open: true` in the same round and phase within
+seat (a player’s own seat uses `m.private boardOps`; spectators receive all seats); a repeat `open: true` in the same round and phase within
 a second is a re-render and keeps the earlier answer, but a round / phase change always answers again with a full
 snapshot (the new subscription's `known` is empty; without it the flush after the intent would send one per-seat frame
 per seat instead). A later layout change (add / remove / elite only, never a move) pushes `m.peek { seq, seat, ops }`
 to every open subscriber that may see that seat. `open: false`, a disconnect, a leave, and a round / phase change drop
 the subscription (the client collapses the flyout on the same boundaries, and after a reconnect closes it again);
 `ops: []` clears a seat. Nothing here goes into `m.public`, nothing
-is written to disk, and a spectator seat is refused like every other intent but `g.watch` (the client does not send
-it from a spectator seat, nor a mount-time `open: false`). A bond opened from a flyout row (`from: 'fly'`) steps ‹ ›
+is written to disk. Spectators may subscribe to the read-only roster channel as well as `g.watch`; the client sends no
+mount-time `open: false`. A bond opened from a flyout row (`from: 'fly'`) steps ‹ ›
 through that row's bonds only (ui/teamPanel.js `bondPopupNav`), never through the top strip's.
 
 Bond layers in the views (DESIGN §20.15): from the end of COMBAT (`_finishCombat`, every normal result in) until SETTLE,
