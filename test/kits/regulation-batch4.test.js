@@ -195,6 +195,20 @@ test('折光: apoptosis damage, burst elemental, conditional attack, elite modul
   near(em.dmg.mul, 1.1);
 });
 
+test('Kaitou elite module amplifies a basic attack during an anger burst', (t) => {
+  use(t);
+  const elite = fight('char_499_kaitou', { elite: true, skill: 0, capture: true, enemies: false });
+  began(elite);
+  const eu = elite.unit(1);
+  const ee = elite.spawn(DOG, { pos: [10, 5], mods: { hpMul: 20 } });
+  elite.battle.dealElementDamage({ source: eu, target: ee, element: 'anger', amount: ee.gaugeMax });
+  assert.ok(ee.findBuff('angerBurst'));
+  assert.equal(eu.skill.activate('manual'), true);
+  assert.ok(elite.runUntil(() => elite.hooksOf('hit').some((c) => c.source === eu && c.dmg?.isAttack && c.dmg.type === 'arts' && c.dmg.mul > 1), 4));
+  const em = elite.hooksOf('hit').find((c) => c.source === eu && c.dmg?.isAttack && c.dmg.type === 'arts');
+  near(em.dmg.mul, 1.1);
+});
+
 test('蓝毒: poison, extra targets, elite ground attack speed', (t) => {
   use(t);
   const s1 = fight('char_129_bluep', {

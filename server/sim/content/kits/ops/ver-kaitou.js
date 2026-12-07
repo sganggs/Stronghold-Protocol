@@ -8,7 +8,7 @@ import { descOf, extraTargets, kitSkills, posDur } from '../shared/version.js';
 
 const S1 = 'skchr_kaitou_1';
 const S2 = 'skchr_kaitou_2';
-const BURST = ['burnBurst', 'neuralBurst', 'necrosisBurst', 'apoptosisBurst', 'erosionBurst'];
+const BURST = ['burnBurst', 'neuralBurst', 'necrosisBurst', 'apoptosisBurst', 'erosionBurst', 'angerBurst'];
 const inApoptosis = (e) => !!e?.findBuff?.('apoptosisBurst');
 const anyBurst = (e) => BURST.some((k) => e.findBuff(k));
 
