@@ -603,6 +603,13 @@ export function createBattleRunner(deps) {
         deliver(e);
       }
     }
+    if (listeners.get('replay:finish')?.size) {
+      let outcome = e.result || null;
+      if (!outcome && e.host && e.battle) {
+        try { outcome = e.host.compactResult({ bossLike: bossLike(e), battleId: e.battleId }); } catch { /* ignore */ }
+      }
+      emit('replay:finish', { battleId: e.battleId, fieldId: e.fieldId, result: outcome, battle: e.battle });
+    }
     if (e === cur) publishState();
     else flushLeaks();
   }
@@ -898,7 +905,12 @@ export function createBattleRunner(deps) {
       // run there. An in-page Battle gets the meter only when 作战统计 is on (default off; a test may pin it).
       if (metricsEnabled() && !e.host.remote) e.combatMetrics = trackCombat(battle);
       e.t0 = clock() - (e.elapsed / e.speed) * 1000;
-      if (lastPool) await e.host.syncPool(lastPool.hp, lastPool.acked ? lastPool.acked[e.fieldId] : undefined);
+      emit('replay:start', { battleId: e.battleId, fieldId: e.fieldId, kind: e.kind, speed: e.speed, spec: e.spec });
+      if (lastPool) {
+        const acked = lastPool.acked ? lastPool.acked[e.fieldId] : undefined;
+        await e.host.syncPool(lastPool.hp, acked);
+        emit('replay:pool', { battleId: e.battleId, tick: e.battle?.tickCount || 0, hp: lastPool.hp, acked });
+      }
       if (e.endReason) await endBattle(e);
       // silent catch-up to the field's clock before it is shown (a reconnect / observing a running field) — for the view
       // asked for; a superseded authority catches up in the background (advance)
@@ -935,7 +947,11 @@ export function createBattleRunner(deps) {
     lastPool = msg;
     // a pending battle not built yet takes lastPool when it is built
     for (const e of [...entries.values(), ...pending.values()]) {
-      if (e.battle && !e.failed) e.host.syncPool(msg.hp, msg.acked ? msg.acked[e.fieldId] : undefined);
+      if (e.battle && !e.failed) {
+        const acked = msg.acked ? msg.acked[e.fieldId] : undefined;
+        e.host.syncPool(msg.hp, acked);
+        emit('replay:pool', { battleId: e.battleId, tick: e.battle.tickCount || 0, hp: msg.hp, acked });
+      }
     }
     emit('pool', msg);
   }
@@ -956,6 +972,7 @@ export function createBattleRunner(deps) {
 
   /** End an entry's battle with its b.end reason; an authority reports it at once. */
   function endBattle(e) {
+    emit('replay:end', { battleId: e.battleId, tick: e.battle?.tickCount || 0, reason: e.endReason });
     if (e.host.remote) return e.host.forceEnd(e.endReason).then(() => {
       if (e.failed || (!entries.has(e.battleId) && !pending.has(e.battleId))) return;
       e.meter = e.host.meter;

@@ -60,6 +60,8 @@ import { settingsStore } from './ui/settings.js';
 import { GuideHost } from './ui/guide.js';
 import { installDeviceSupport, useFullscreen, useScreenWakeLock } from './ui/device.js';
 import { isCombatPhase } from './ui/gameLogic/phases.js';
+import { battleRunner } from './battle/runner.js';
+import { createReplayRecorder, replayStorage } from './battle/replayStore.js';
 import { registerImportedAssetWorker } from './assetCache.js';
 import { LoadoutHost } from './screens/loadout.js';
 import { ThemeScreenHost } from './screens/themeScreen.js';
@@ -285,6 +287,20 @@ function wireNet() {
     const s = store.get();
     if (selectRoute(s) === 'game' && msg.playerId === s.me?.playerId) audio.layerGain(msg.bondId, msg.add);
   });
+  // Client-side battle replay recorder (captures b.start specs, exact-tick b.pool/b.end, and outcomes).
+  const replayRecorder = battleRunner ? createReplayRecorder(battleRunner, {
+    getState: () => {
+      const s = store.get();
+      return {
+        pub: s.match.public,
+        room: s.room,
+        myId: s.me.playerId,
+        content: s.room?.content ?? null,
+        version: s.room ? roomVersion(s.room) : matchFrameVersion({ public: s.match.public }),
+      };
+    },
+  }) : null;
+
   net.on('m.field', (msg) => store.patch('match', { field: payload(msg) }));
   // 「同盟盟约速查」（g.peek）：不带 seat 为整表快照；带 seat 为单席替换（`ops: []` 即清空）
   net.on('m.peek', (msg) => {
@@ -306,7 +322,20 @@ function wireNet() {
     // it arrives after the room is gone, also to a freshly loaded page; only a non-default one is written)
     const s = store.get();
     const version = s.room ? roomVersion(s.room) : matchFrameVersion({ result: res, public: s.match.public });
-    if (s.room?.test !== true && s.match.public?.test !== true) recordResult(res, { myId: s.me.playerId, roomMode: s.room?.mode ?? null, vs: s.room?.content?.vs ?? null, content: s.room?.content ?? null, version: isDefaultVersion(version) ? null : version, now: Date.now() });
+    if (s.room?.test !== true && s.match.public?.test !== true) {
+      recordResult(res, { myId: s.me.playerId, roomMode: s.room?.mode ?? null, vs: s.room?.content?.vs ?? null, content: s.room?.content ?? null, version: isDefaultVersion(version) ? null : version, now: Date.now() });
+      if (replayRecorder && settingsStore.get().autoSaveReplay !== false) {
+        try {
+          const pkg = replayRecorder.finalize(res, {
+            pub: s.match.public,
+            selfId: s.me.playerId,
+            content: s.room?.content ?? null,
+            version: isDefaultVersion(version) ? null : version,
+          });
+          if (pkg) replayStorage.save(pkg).catch(() => {});
+        } catch { /* silent fallback */ }
+      }
+    }
   });
   net.on('m.toast', (msg) => {
     const kind = ['info', 'success', 'warn', 'error'].includes(msg.kind) ? msg.kind : 'info';
