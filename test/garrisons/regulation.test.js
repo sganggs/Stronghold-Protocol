@@ -188,6 +188,32 @@ test('伊桑 sale: reported R13 formation grants a 莱塔尼亚 operator when 4 
   }
 });
 
+test('机械师 prep-start: grants a real-bond operator even when 绝技 elites outnumber every real bond', t => {
+  for (const form of ['a', 'b']) {
+    const { m, ps, prepStart } = saleSetup(t, 71);
+    ps.shop.level = 6;
+    // 4 elites on board (绝技 = 4) while 助力 has 2 members and no other bond reaches 4;
+    // 2 机械师 share row 10 with 2 other operators so the normal >=3 same-row condition holds.
+    for (const [id, r, c] of [
+      ['chess_char_3_19_b', 11, 5], // 罗比菈塔 (elite): 助力 / 坚守
+      ['chess_char_1_11_b', 11, 6], // 夏栎 (elite): 助力
+      ['chess_char_1_09_b', 10, 4], // 卡达 (elite): 奥术
+      ['chess_char_1_04_b', 10, 7], // elite on same row
+      [`chess_char_6_15_${form}`, 10, 5], // 机械师 #1
+      [`chess_char_6_15_${form}`, 10, 6], // 机械师 #2
+    ]) give(m, ps, id, 'board', [r, c]);
+    assert.ok(ps.bonds.suntShip.count >= 4);
+    const maxReal = Math.max(...Object.entries(ps.bonds)
+      .filter(([id]) => ps.gd.bond(id)?.countMode !== 'BOARD_ALL_CHESS')
+      .map(([, b]) => b.count));
+    assert.ok(ps.bonds.suntShip.count > maxReal, '绝技 outnumbers every real bond');
+    const old = new Set(ps.allChess().map(p => p.uid));
+    prepStart();
+    const gained = ps.allChess().filter(p => !old.has(p.uid));
+    assert.equal(gained.length, 2, `both 机械师 (${form}) should grant an operator`);
+  }
+});
+
 test('伊桑 sale: both forms respect shop level and exclude their own base id even after copies return', t => {
   for (const form of ['a', 'b']) for (const level of [1, 3, 5]) {
     const { m, ps } = saleSetup(t);
