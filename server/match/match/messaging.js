@@ -1,3 +1,4 @@
+import { canTest } from './practice.js';
 // server/match/match/messaging.js — Match methods: messaging — unicast, broadcast, toasts, the ticker lines
 // (config.broadcasts by type; the remake's CUSTOM lines), the dirty marks and flush: m.private per player only when it
 // changed (plus the prep scouts of that player's board), m.public throttled (DELAYS.PUBLIC_THROTTLE) and deduplicated.
@@ -66,6 +67,13 @@ export class MatchMessaging {
 
   /** Send pending m.private (per player, only when changed) and m.public (throttled ≤ 10/s). */
   flush(forcePublic = false) {
+    if (this.test && !this.disposed) {
+      const ps = this.players.get(this.hostId);
+      if (ps?._testInfFunds && canTest(this,ps) && ps.funds !== 99999) {
+        ps.funds = 99999;
+        this.markPrivate(ps);
+      }
+    }
     if (this.disposed) return;
     if (this._privDirty.size) {
       const list = [...this._privDirty];

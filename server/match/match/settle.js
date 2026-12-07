@@ -1,3 +1,4 @@
+import { jumpPending } from './practice.js';
 // server/match/match/settle.js — Match methods: SETTLE (the LP loss — a leaker's 联防 survivors —, stats, bounty coins,
 // the IN_BATTLE layer gains clamped by layerGainRoom, CHAR_DAMAGE tickers, eliminations, the 联防 outcome the SETTLE
 // view carries) and RESULT (finish: m.result to every human still here, onEnd).
@@ -36,6 +37,10 @@ export class MatchSettle {
     } : null;
     const alive = this.alivePlayers();
     for (const ps of alive) {
+      if (this.practiceRound?.seats.has(ps.playerId)) {
+        if (this.uniteResultView) this.uniteResultView.losses[ps.playerId] = 0;
+        continue;
+      }
       const r = this.lastResults.get(ps.playerId) || { leaked: [], perfect: true, coins: 0, layerGains: {}, killed: 0, damageDealt: 0 };
       const counted = (r.leaked || []).filter((l) => l && l.counted !== false).length;
       const loss = uniteRan && plan.leakers.includes(ps) ? Math.min(cap, survivors.get(ps.playerId) || 0) : Math.min(cap, counted);
@@ -125,6 +130,7 @@ export class MatchSettle {
   afterSettle() {
     if (!this.alivePlayers().length) { this.finish({ victory: false, reason: 'eliminated' }); return; }
     resetRoundCounters(this); // AI bot merge-counter resets each round (server/match/botEmotes.js)
+    if (this.test && jumpPending(this)) return;
     this.startRound(this.round + 1);
   }
 

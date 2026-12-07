@@ -1,3 +1,4 @@
+import { restoreCombat } from './practice.js';
 // server/match/match/phases.js — Match methods: the round flow up to the prep — INFO_CHECK, the strategy draft
 // (BAND_DRAFT: one countdown of BAND_TURN_SECONDS per turn, 队友已选, the highlighted strategy on a timeout, skips),
 // CUSTOM_CHECK (选择自编, only when the data has diyBringLimits), BATTLE_CHECK and ROUND_START (the round's enemies —
@@ -478,6 +479,7 @@ export class MatchPhases {
   }
 
   startRound(r, afterStart = null) {
+    if (this.practiceRound) restoreCombat(this);
     // Every round, including boss rounds. [ASSUMED] Expire nonblocking windows at the next round.
     for (const w of this.offerWin) this._closeOffer(w);
     this.offersDispose(); // A test-console round jump must discard the older continuation too.

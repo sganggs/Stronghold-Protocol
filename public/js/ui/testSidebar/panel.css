@@ -1,0 +1,643 @@
+.tsb {
+  --ta: #eeb65b;
+  --line: #ffffff21;
+  --soft: #adaeaa;
+  box-sizing: border-box;
+  position: absolute;
+  z-index: 65;
+  right: var(--sa-r, 0px);
+  top: clamp(52px, 11%, 110px);
+  bottom: clamp(65px, 12%, 148px);
+  width: 48px;
+  max-width: 100%;
+  display: flex;
+  align-items: stretch;
+  overflow: hidden;
+  color: #eeefeb;
+  background: rgba(22, 24, 25, 0.94);
+  backdrop-filter: blur(14px);
+  border: 1px solid var(--line);
+  border-radius: 12px 0 0 12px;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.4;
+  text-align: left;
+  transition: width 0.2s ease;
+  pointer-events: auto;
+  isolation: isolate;
+  color-scheme: dark;
+}
+.tsb *,
+.tsb *::after,
+.tsb *::before {
+  box-sizing: border-box;
+}
+.tsb.tsb-open {
+  width: min(380px, 100%);
+}
+.tsb button,
+.tsb select,
+.tsb input {
+  font: inherit;
+  letter-spacing: normal;
+  text-shadow: none;
+  color: inherit;
+  text-transform: none;
+  margin: 0;
+}
+.tsb button,
+.tsb select {
+  min-width: 0;
+  min-height: 30px;
+  padding: 3px 8px;
+  cursor: pointer;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #ffffff09;
+  box-shadow: none;
+}
+.tsb button:disabled,
+.tsb input:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+.tsb button:focus-visible,
+.tsb input:focus-visible,
+.tsb select:focus-visible {
+  outline: 2px solid var(--ta);
+  outline-offset: -2px;
+}
+.tsb h2,
+.tsb h3,
+.tsb p {
+  margin: 0;
+  letter-spacing: normal;
+  text-shadow: none;
+  color: inherit;
+}
+.tsb h2 {
+  font-size: 19px;
+  font-weight: 650;
+}
+.tsb h3 {
+  font-size: 14px;
+  font-weight: 600;
+}
+.tsb small,
+.tsb .tsb-hint,
+.tsb .tsb-empty {
+  color: var(--soft);
+  font-size: 12px;
+}
+.tsb .tsb-rail {
+  width: 47px;
+  flex: none;
+  padding: 8px 3px;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 5px;
+  border-right: 1px solid var(--line);
+  background: #151719;
+}
+.tsb .tsb-rail button {
+  width: 38px;
+  height: 37px;
+  display: grid;
+  place-items: center;
+  border-color: transparent;
+  background: none;
+  color: #acaeaa;
+  padding: 0;
+}
+.tsb .tsb-rail button[aria-pressed='true'],
+.tsb .tsb-segment [aria-pressed='true'],
+.tsb .tsb-timeline [aria-pressed='true'] {
+  color: var(--ta);
+  background: #eeb65b16;
+  border-color: #eeb65b72;
+}
+.tsb .tsb-rail .tsb-badge {
+  color: var(--ta);
+  font-size: 12px;
+  font-weight: 700;
+  border-bottom-color: var(--line);
+  border-radius: 0;
+  margin-bottom: 3px;
+}
+.tsb-rail svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.tsb-body {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 8px;
+  overflow: hidden;
+}
+.tsb-body header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.tsb-body header button {
+  border: none;
+  background: none;
+  font-size: 21px;
+  color: var(--soft);
+}
+.tsb-scroll,
+.tsb-gridview {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #656762 transparent;
+}
+.tsb-scroll {
+  padding-right: 2px;
+}
+.tsb-pending,
+.tsb-segment,
+.tsb-filters,
+.tsb-actions,
+.tsb-step,
+.tsb-life-steps {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.tsb-pending {
+  flex-wrap: wrap;
+}
+.tsb-pending button {
+  border-radius: 12px;
+  font-size: 12px;
+  color: var(--ta);
+  min-height: 24px;
+}
+.tsb-life,
+.tsb-rounds {
+  padding: 8px 0 16px;
+}
+.tsb-life + .tsb-life,
+.tsb-rounds,
+.tsb-readout {
+  border-top: 1px solid var(--line);
+}
+.tsb input:not([type='range']),
+.tsb select {
+  background: #282b2c;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  min-width: 0;
+}
+.tsb input.tsb-number {
+  appearance: textfield;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.tsb-number::-webkit-inner-spin-button,
+.tsb-number::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+}
+.tsb .tsb-amount {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 8px 0;
+}
+.tsb .tsb-amount input {
+  color: var(--ta);
+  background: none;
+  border: 0;
+  font-size: 34px;
+  font-weight: 650;
+  width: 6ch;
+  max-width: 100%;
+  text-align: left;
+}
+.tsb .tsb-life input[type='range'] {
+  width: 100%;
+  accent-color: var(--ta);
+  margin: 8px 0 12px;
+}
+.tsb-life-steps button,
+.tsb-segment button,
+.tsb-actions button {
+  flex: 1;
+}
+.tsb .tsb-switch {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 0;
+  background: none;
+  border: 0;
+}
+.tsb-track {
+  display: block;
+  width: 32px;
+  height: 18px;
+  border-radius: 12px;
+  background: #585a59;
+  padding: 3px;
+}
+.tsb-track i {
+  display: block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #eeefeb;
+  transition: transform 0.15s;
+}
+.tsb-switch[aria-checked='true'] .tsb-track {
+  background: var(--ta);
+}
+.tsb-switch[aria-checked='true'] i {
+  transform: translateX(14px);
+  background: #232321;
+}
+.tsb-timeline {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 5px;
+  margin: 10px 0;
+}
+.tsb-timeline button {
+  position: relative;
+  font-variant-numeric: tabular-nums;
+}
+.tsb-timeline [aria-current='step'] {
+  border-bottom: 2px solid var(--ta);
+}
+.tsb-timeline i {
+  position: absolute;
+  right: 2px;
+  top: 0;
+  color: var(--ta);
+  font-size: 9px;
+  font-style: normal;
+}
+.tsb-catalogue {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.tsb-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #ffffff09;
+  min-height: 34px;
+}
+.tsb .tsb-search input {
+  flex: 1;
+  background: none;
+  border: 0;
+  outline: none;
+}
+.tsb-search kbd {
+  font-size: 11px;
+  color: var(--soft);
+}
+.tsb-filters select {
+  flex: 1;
+  font-size: 12px;
+}
+.tsb-segment {
+  margin: 3px 0 7px;
+}
+.tsb-grid {
+  position: absolute;
+  inset-inline: 0;
+  display: grid;
+  gap: 6px;
+  justify-content: space-between;
+}
+.tsb button.tsb-card {
+  position: relative;
+  height: auto;
+  aspect-ratio: 1;
+  background: #303335;
+  border: 1px solid #ffffff23;
+  border-radius: 7px;
+  padding: 0;
+  overflow: hidden;
+  transition: transform 0.13s;
+}
+.tsb-card::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  left: 4px;
+  top: 3px;
+  width: 19px;
+  height: 3px;
+  background: var(--tier-color);
+}
+.tsb .tsb-card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.tsb .tsb-card .tsb-item {
+  object-fit: contain;
+  padding: 4px 4px 13px;
+}
+.tsb .tsb-card span {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  padding: 9px 3px 2px;
+  background: linear-gradient(transparent, #151617e8 60%);
+  font-size: 11px;
+  text-align: left;
+}
+.tsb-card i {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--ta);
+  background: #261e12aa;
+  font-size: 25px;
+  font-style: normal;
+}
+@media (hover: hover) {
+  .tsb button:not(:disabled):hover {
+    border-color: #eeb65b88;
+  }
+  .tsb .tsb-card:not(:disabled):hover {
+    transform: scale(1.035);
+    z-index: 2;
+  }
+}
+.tsb-bond {
+  display: grid;
+  grid-template-columns: 37px 1fr auto;
+  gap: 6px;
+  align-items: center;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+}
+.tsb-bond > span {
+  min-width: 0;
+}
+.tsb-bond .bond {
+  width: 35px;
+  min-width: 0;
+}
+.tsb-bond .bond__disc {
+  width: 33px;
+  height: 33px;
+}
+.tsb-step {
+  gap: 3px;
+}
+.tsb-step input {
+  width: 40px;
+  height: 28px;
+}
+.tsb-step button {
+  width: 26px;
+  padding: 0;
+  min-height: 28px;
+}
+.tsb-readout {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 12px 0;
+  padding: 14px 0;
+}
+.tsb-readout b {
+  display: block;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ta);
+}
+.tsb-damage > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+}
+.tsb-damage img {
+  width: 30px;
+  height: 30px;
+  object-fit: cover;
+  border-radius: 4px;
+}
+.tsb-damage span {
+  flex: 1;
+}
+.tsb-damage i {
+  display: block;
+  height: 3px;
+  background: var(--ta);
+  margin-top: 3px;
+}
+.tsb-damage b {
+  font-size: 12px;
+}
+.tsb-actions {
+  margin-top: 12px;
+}
+.tsb .tsb-primary {
+  color: var(--ta);
+  border-color: #eeb65b77;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tsb,
+  .tsb * {
+    transition: none !important;
+  }
+}
+
+.tsb-field {
+  position: relative;
+  display: inline-grid;
+}
+.tsb-field input,
+.tsb-field output {
+  grid-area: 1/1;
+}
+.tsb .tsb-field input:not(:focus) {
+  color: transparent;
+}
+.tsb-field output {
+  align-self: center;
+  justify-self: center;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+.tsb-field:focus-within output {
+  visibility: hidden;
+}
+.tsb-amount .tsb-field {
+  max-width: 75%;
+}
+.tsb-amount .tsb-field output {
+  justify-self: start;
+  color: var(--ta);
+  font-size: 34px;
+  font-weight: 650;
+}
+.tsb-field:has(input:disabled) output {
+  opacity: 0.42;
+}
+
+/* 手机（2026-11-29）：和电脑一样是右侧抽屉，不再改成底部抽屉。横屏手机很矮，右边缘还有策略技能按钮（.gm__effects，
+   top 2.4rem，直径 44px）和商店的 冻结/刷新（离底约 3.6rem），放不下整条图标栏，所以：收起时只剩一个「测试」小标签，
+   放在技能按钮下面、商店上面；展开后和电脑一样带整条图标栏，从 17% 伸到底，给内容留高度；间距收紧，
+   搜索和「1 张/直接给精锐」并成一行。平板（高度 > 540px）和电脑完全一样。 */
+.tsb .tsb-rail {
+  touch-action: pan-y;
+}
+@media (hover: none) {
+  .tsb-search kbd {
+    display: none;
+  }
+}
+@media (max-height: 540px) {
+  .tsb {
+    top: calc(2.4rem + 66px);
+    bottom: auto;
+  }
+  .tsb.tsb-open {
+    top: 17%;
+    bottom: max(8px, var(--sa-b, 0px));
+    width: min(380px, 48%);
+  }
+  .tsb:not(.tsb-open) .tsb-rail > button:not(.tsb-badge) {
+    display: none;
+  }
+  .tsb:not(.tsb-open) .tsb-rail .tsb-badge {
+    height: 56px;
+    padding: 0 11px;
+    border-color: transparent;
+    line-height: 1.25;
+    font-size: 12px;
+    word-break: break-all;
+  }
+  .tsb .tsb-rail {
+    padding: 4px 3px;
+    gap: 2px;
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+  .tsb .tsb-rail::-webkit-scrollbar {
+    display: none;
+  }
+  .tsb .tsb-rail button {
+    height: 28px;
+    min-height: 28px;
+  }
+  .tsb .tsb-rail .tsb-badge {
+    margin-bottom: 0;
+    font-size: 11px;
+  }
+  .tsb-rail svg {
+    width: 18px;
+    height: 18px;
+  }
+  .tsb-body {
+    padding: 6px 8px;
+    gap: 6px;
+  }
+  .tsb-body header {
+    min-height: 24px;
+  }
+  .tsb h2 {
+    font-size: 15px;
+  }
+  .tsb .tsb-body header button {
+    min-height: 24px;
+    padding: 0 6px;
+    font-size: 19px;
+  }
+  .tsb button,
+  .tsb select {
+    min-height: 28px;
+  }
+  .tsb-search {
+    min-height: 30px;
+  }
+  .tsb-catalogue {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto minmax(0, 1fr);
+    gap: 6px;
+  }
+  .tsb-catalogue > .tsb-search {
+    grid-area: 1/1;
+  }
+  .tsb-catalogue:not(:has(> .tsb-segment)) > .tsb-search {
+    grid-column: 1/3;
+  }
+  .tsb-catalogue > .tsb-segment {
+    grid-area: 1/2;
+    margin: 0;
+  }
+  .tsb-catalogue > .tsb-segment button {
+    flex: none;
+    white-space: nowrap;
+  }
+  .tsb-catalogue > .tsb-filters,
+  .tsb-catalogue > .tsb-gridview {
+    grid-column: 1/3;
+  }
+  .tsb-life,
+  .tsb-rounds {
+    padding: 4px 0 8px;
+  }
+  .tsb .tsb-amount {
+    margin: 2px 0;
+  }
+  .tsb .tsb-amount input,
+  .tsb .tsb-amount .tsb-field output {
+    font-size: 26px;
+  }
+  .tsb .tsb-life input[type='range'] {
+    margin: 4px 0 8px;
+  }
+  .tsb .tsb-switch {
+    padding: 8px 0;
+  }
+  .tsb-timeline {
+    margin: 6px 0;
+    gap: 4px;
+  }
+  .tsb-readout {
+    margin: 6px 0;
+    padding: 8px 0;
+  }
+  .tsb-bond {
+    padding: 4px 0;
+  }
+  .tsb-actions {
+    margin-top: 8px;
+  }
+}
