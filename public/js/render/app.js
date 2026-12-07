@@ -1055,6 +1055,7 @@ export async function createFieldView(host, options = {}) {
     prepPieces = list.filter((e) => e.key && views.has(e.key));
     if (dragState && !views.has(dragState.key)) { drag.reset(); endDragVisual(false); }
     holdScene(false); // the prep pieces reference their models now (a battle's hold ends here)
+    schedulePrepFxWarm();
     return true;
   }
 
@@ -1102,6 +1103,35 @@ export async function createFieldView(host, options = {}) {
   function cancelReplay() {
     if (replayTimer) clearTimeout(replayTimer);
     replayTimer = 0;
+  }
+
+  let prepWarmTimer = 0;
+  function cancelPrepFxWarm() {
+    if (prepWarmTimer) clearTimeout(prepWarmTimer);
+    prepWarmTimer = 0;
+  }
+  /**
+   * [ASSUMED] Defer preloading and frame-sliced shader warmup of the prep lineup + previewed wave by 520 ms so the
+   * phase banner / MatchPopup entrance sweep finishes uninterrupted, while compiling shaders ahead of `enterBattle`.
+   */
+  function schedulePrepFxWarm() {
+    cancelPrepFxWarm();
+    if (destroyed || mode !== 'prep' || !ofx.active) return;
+    prepWarmTimer = setTimeout(() => {
+      prepWarmTimer = 0;
+      if (destroyed || mode !== 'prep' || !ofx.active) return;
+      wiring.ready().then((ok) => {
+        if (!ok || destroyed || mode !== 'prep' || !ofx.active) return;
+        const sampleViews = [...views.values(), ...penViews.values()];
+        if (leader?.view) sampleViews.push(leader.view);
+        const keys = wiring.keysFor(sampleViews).filter((k) => !ofx.lib.defs?.has(k));
+        if (!keys.length) return;
+        return ofx.lib.preload(keys, { half: ofx.lite }).then(() => {
+          if (!destroyed && ofx.active) ofx.warm(keys);
+        });
+      }).catch(() => {});
+    }, 520);
+    prepWarmTimer?.unref?.();
   }
 
   /**
@@ -1156,6 +1186,7 @@ export async function createFieldView(host, options = {}) {
     mode = 'prep';
     held.clear();
     cancelReplay();
+    cancelPrepFxWarm();
     clearViews();
     infos.clear();
     gone.clear();
@@ -1636,6 +1667,7 @@ export async function createFieldView(host, options = {}) {
     drag.reset();
     endDragVisual(false);
     cancelReplay();  // the round start's replay is a prep-board thing: none of it reaches a battle (or a scouted board)
+    cancelPrepFxWarm();
     clearViews();
     if (prepPieces.length) promoBase = prepPieces;
     prepPieces = [];
@@ -2433,6 +2465,7 @@ export async function createFieldView(host, options = {}) {
       app.ticker.remove(postRender);
       clearTimeout(recover.timer);
       cancelReplay();
+      cancelPrepFxWarm();
       drag.reset();
       for (const k of [...views.keys()]) dropView(k);
       clearPen();

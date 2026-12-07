@@ -9,11 +9,12 @@ import assert from 'node:assert/strict';
 import { compileEffect, Effect, DIR_YAW } from '../../public/js/render/vfx/effect.js';
 import { compileMaterial, familyOf, fallbackLog, BLEND } from '../../public/js/render/vfx/materials.js';
 import { FxLibrary, builtinMesh, normalizeMesh } from '../../public/js/render/vfx/library.js';
-import { FrameData, cameraBasis } from '../../public/js/render/vfx/geom.js';
+import { FrameData, cameraBasis, buildParticles, buildParticleTrails } from '../../public/js/render/vfx/geom.js';
+import { FxGL } from '../../public/js/render/vfx/gl.js';
 import { resolveOfficialFx } from '../../public/js/render/vfx/tier.js';
 import { FxWiring } from '../../public/js/render/vfx/wiring.js';
 import { listHasEffects } from '../../public/js/render/vfx/available.js';
-import { OfficialFx, LOOP_TTL } from '../../public/js/render/vfx/system.js';
+import { OfficialFx, LOOP_TTL, sameOverrides } from '../../public/js/render/vfx/system.js';
 import { quatRotate } from '../../public/js/render/vfx/math.js';
 
 const MAT = {
@@ -475,4 +476,151 @@ describe('wiring', () => {
 test('a −30° Graphic tilt and the +30° effect tilt cancel (the pre-tilted content of §33.2)', () => {
   const v = quatRotate([0.258819, 0, 0, 0.965926], quatRotate([-0.258819, 0, 0, 0.965926], [0, 1, 0]));
   assert.ok(Math.abs(v[1] - 1) < 1e-5);
+});
+
+test('sameOverrides matches identical clip override maps and OfficialFx._warmStep paces one GPU op per frame', () => {
+  assert.equal(sameOverrides(null, undefined), true);
+  assert.equal(sameOverrides({ _Amount: 0.5, _TintColor: [1, 0.5, 0.25, 1] }, { _TintColor: [1, 0.5, 0.25, 1], _Amount: 0.5 }), true);
+  assert.equal(sameOverrides({ _Amount: 0.5 }, { _Amount: 0.6 }), false);
+  assert.equal(sameOverrides({ _TintColor: [1, 0.5, 0.25, 1] }, { _TintColor: [1, 0.5, 0.2, 1] }), false);
+  assert.equal(sameOverrides({ _Amount: 0.5 }, null), false);
+
+  const ops = [];
+  const ofx = new OfficialFx({ P: { Container: class {} }, renderer: {}, cam: () => null });
+  ofx.glr = {
+    program: (k, m) => { ops.push(['prog', k, m.key]); return {}; },
+    texture: (k) => { ops.push(['tex', k]); return k === 'ready' ? {} : null; },
+  };
+  ofx.warmQueue.push(
+    { id: 't|pending', tex: 'pending', tries: 0 },
+    { id: 'quad|m1', kind: 'quad', mat: { key: 'm1' } },
+    { id: 'quad|m2', kind: 'quad', mat: { key: 'm2' } },
+  );
+  ofx._warmStep();
+  assert.deepEqual(ops, [['tex', 'pending'], ['prog', 'quad', 'm1']], 'polls pending once, compiles one program, then yields');
+  assert.equal(ofx.warmQueue.length, 2);
+  assert.equal(ofx.warmQueue.find((w) => w.tex === 'pending')?.tries, 1, 'pending texture incremented once per frame');
+
+  ops.length = 0;
+  ofx._warmStep();
+  assert.deepEqual(ops, [['prog', 'quad', 'm2']]);
+  assert.equal(ofx.warmQueue.length, 1);
+
+  // A frame with only still-loading textures polls each at most once instead of spinning 120 tries in one frame
+  ops.length = 0;
+  ofx._warmStep();
+  assert.deepEqual(ops, [['tex', 'pending']]);
+  assert.equal(ofx.warmQueue[0].tries, 2);
+});
+
+test('FxGL.draw deduplicates VAO, sampler uniform1i and texture binds while invalidating on mid-pass texture upload', () => {
+  let nextId = 1;
+  const counts = { vao: 0, vbo: 0, uniform1i: 0, activeTex: 0, bindTex: 0, draws: 0 };
+  const uniformsByProg = [
+    { name: 'u_vp', type: 0x8B5C },
+    { name: 'u_MainTex', type: 0x8B5E },
+    { name: 'u_Amount', type: 0x1406 },
+  ];
+  const gl = {
+    SAMPLER_2D: 0x8B5E, FLOAT: 0x1406, FLOAT_VEC4: 0x8B52, TEXTURE0: 0x84C0, TEXTURE_2D: 0x0DE1,
+    ARRAY_BUFFER: 0x8892, ELEMENT_ARRAY_BUFFER: 0x8893, STATIC_DRAW: 1, STREAM_DRAW: 2,
+    COMPILE_STATUS: 1, LINK_STATUS: 2, ACTIVE_UNIFORMS: 3, TRIANGLES: 4, UNSIGNED_SHORT: 5, UNSIGNED_INT: 6,
+    RGBA: 7, UNSIGNED_BYTE: 8, NEAREST: 9, LINEAR: 10, REPEAT: 11, CLAMP_TO_EDGE: 12, MIRRORED_REPEAT: 13,
+    LINEAR_MIPMAP_LINEAR: 14, LINEAR_MIPMAP_NEAREST: 15, BLEND: 16, CW: 17, CCW: 18, DEPTH_TEST: 19, CULL_FACE: 20,
+    FUNC_ADD: 21, ONE: 22, ZERO: 23, SRC_ALPHA: 24, ONE_MINUS_SRC_ALPHA: 25, LEQUAL: 26,
+    getContextAttributes: () => ({ depth: false }),
+    createBuffer: () => ({ b: nextId++ }),
+    bindBuffer: (target) => { if (target === 0x8892) counts.vbo++; },
+    bufferData() {},
+    createVertexArray: () => ({ v: nextId++ }),
+    bindVertexArray: (v) => { if (v) counts.vao++; },
+    enableVertexAttribArray() {},
+    vertexAttribPointer() {},
+    vertexAttribDivisor() {},
+    createTexture: () => ({ t: nextId++ }),
+    bindTexture: (_t, tex) => { if (tex) counts.bindTex++; },
+    texImage2D() {},
+    texParameteri() {},
+    pixelStorei() {},
+    generateMipmap() {},
+    activeTexture: () => { counts.activeTex++; },
+    createShader: () => ({}),
+    shaderSource() {},
+    compileShader() {},
+    getShaderParameter: () => true,
+    deleteShader() {},
+    createProgram: () => ({ p: nextId++ }),
+    attachShader() {},
+    linkProgram() {},
+    getProgramParameter: (_p, p) => (p === 3 ? uniformsByProg.length : true),
+    getActiveUniform: (_p, i) => uniformsByProg[i],
+    getUniformLocation: (_p, n) => ({ loc: n }),
+    useProgram() {},
+    uniformMatrix4fv() {}, uniform4fv() {}, uniform3fv() {},
+    uniform1i: () => { counts.uniform1i++; },
+    uniform1f() {}, uniform4f() {},
+    enable() {}, disable() {}, frontFace() {}, blendFuncSeparate() {}, blendEquationSeparate() {},
+    depthMask() {}, depthFunc() {}, cullFace() {}, colorMask() {},
+    drawElementsInstanced: () => { counts.draws++; },
+    drawElements: () => { counts.draws++; },
+  };
+  const texFiles = new Map([['t1', { image: { width: 4, height: 4 }, info: {} }]]);
+  const fxgl = new FxGL(gl, { texture: (k) => texFiles.get(k) || null });
+  const mat1 = compileMaterial({ ...MAT, textures: { _MainTex: { tex: 't1', st: [1, 1, 0, 0] } } }, false);
+  const mat2 = compileMaterial({ ...MAT, name: 'm2', textures: { _MainTex: { tex: 't2', st: [1, 1, 0, 0] } } }, false);
+  // Reset init counters
+  Object.keys(counts).forEach((k) => { counts[k] = 0; });
+
+  const frame = { vp: new Float32Array(16), cam: [0, 0, -10], time: 0.5, half: false, pass: 1 };
+  fxgl.draw([
+    { kind: 'quad', mat: mat1, first: 0, count: 4, ov: null },
+    { kind: 'quad', mat: mat1, first: 4, count: 4, ov: { _Amount: 0.5 } },
+  ], frame);
+  assert.equal(counts.draws, 2);
+  assert.equal(counts.vao, 1, 'consecutive quad batches bind quadVao once');
+  assert.equal(counts.uniform1i, 1, 'sampler unit uniform set once per program');
+  // t1 uploaded once on first draw (+1 bindTex) and bound to unit 0 once (+1 activeTex, +1 bindTex); second draw skips rebind
+  assert.equal(counts.activeTex, 1, 'second draw with same texture skips activeTexture');
+  assert.equal(counts.bindTex, 2);
+
+  // Mid-pass upload of a new texture t2 invalidates bound2D and binds t2
+  texFiles.set('t2', { image: { width: 4, height: 4 }, info: {} });
+  Object.keys(counts).forEach((k) => { counts[k] = 0; });
+  fxgl.draw([
+    { kind: 'quad', mat: mat1, first: 0, count: 2, ov: null },
+    { kind: 'quad', mat: mat2, first: 2, count: 2, ov: null },
+  ], { ...frame, pass: 2 });
+  assert.equal(counts.draws, 2);
+  assert.equal(counts.uniform1i, 0, 'cached program never re-sends sampler unit uniform1i');
+  assert.equal(counts.activeTex, 2, 't1 bound, then t2 uploaded and bound to unit 0');
+});
+
+test('geom scratch buffers grow cleanly across distance-sorted particles and ribbon / orphan trails', () => {
+  const cam = cameraBasis(30, [0, -10, -12], 720, (40 * Math.PI) / 180);
+  const curve1 = { at: () => 1 };
+  const color1 = { at: (_u, _r, out) => { out[0] = 1; out[1] = 1; out[2] = 1; out[3] = 1; return out; } };
+  for (const n of [4, 320]) {
+    const fd = new FrameData();
+    const ps = {
+      count: n,
+      def: { space: 1, uv: null, color: null, colorBySpeed: null, size: null, sizeBySpeed: null,
+        trail: { mode: 1, world: true, sizeWidth: false, width: curve1, inheritColor: false, colorTrail: color1, textureMode: 0 } },
+      m: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+      age: Float32Array.from({ length: n }, (_, i) => (n - i) * 0.01),
+      life: new Float32Array(n).fill(5),
+      seed: Uint32Array.from({ length: n }, (_, i) => i + 1),
+      cr: new Float32Array(n).fill(1), cg: new Float32Array(n).fill(1), cb: new Float32Array(n).fill(1), ca: new Float32Array(n).fill(1),
+      sx: new Float32Array(n).fill(1), sy: new Float32Array(n).fill(1), sz: new Float32Array(n).fill(1),
+      rz: new Float32Array(n), tvx: new Float32Array(n), tvy: new Float32Array(n), tvz: new Float32Array(n),
+      orphans: [],
+      sizeScale: () => 1,
+      worldPos: (i, out) => { out[0] = i * 0.1; out[1] = i * 0.2; out[2] = 0; return out; },
+    };
+    const q = buildParticles(ps, { mode: 'billboard', align: 'view', sortMode: 1, maxSize: 0, minSize: 0 }, cam, fd, 1);
+    assert.equal(q?.count, n);
+    // Distance sort draws farthest particle first
+    assert.ok(fd.quad[0] > fd.quad[(n - 1) * 27], `n=${n}: farthest particle written first`);
+    const rib = buildParticleTrails(ps, cam, fd, null);
+    assert.equal(rib?.count, (n - 1) * 6);
+  }
 });

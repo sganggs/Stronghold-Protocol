@@ -30,6 +30,7 @@ export class FxGL {
     this.textures = new Map();     // `${key}|${half}` → { tex, bytes }
     this.meshes = new Map();       // mesh key → { vao, vbo, ibo, sub: [{ first, count }], type }
     this.defaults = {};
+    this.bound2D = [];             // active pass texture-unit cache (cleared per draw() and on texture upload)
     this.stats = { draws: 0, programs: 0, textures: 0, texBytes: 0, quads: 0, meshes: 0, tris: 0 };
     this.hasDepth = !!(gl.getContextAttributes && gl.getContextAttributes()?.depth);
     this._init();
@@ -121,7 +122,7 @@ export class FxGL {
         if (info.type === gl.SAMPLER_2D) u.unit = unit++;
         uniforms.push(u);
       }
-      rec = { prog, uniforms, vp: gl.getUniformLocation(prog, 'u_vp'), time: gl.getUniformLocation(prog, 'u_Time'), camPos: gl.getUniformLocation(prog, 'u_WorldSpaceCameraPos'), pass: -1, plans: new WeakMap() };
+      rec = { prog, uniforms, vp: gl.getUniformLocation(prog, 'u_vp'), time: gl.getUniformLocation(prog, 'u_Time'), camPos: gl.getUniformLocation(prog, 'u_WorldSpaceCameraPos'), pass: -1, samplersSet: false, plans: new WeakMap() };
       this.stats.programs++;
     } catch (err) {
       console.warn('[fx] program failed', mat.family, err?.message || err);
@@ -179,6 +180,7 @@ export class FxGL {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, point ? gl.NEAREST : gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, point ? gl.NEAREST : mips ? (info.filter === 'trilinear' ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR_MIPMAP_NEAREST) : gl.LINEAR);
     gl.bindTexture(gl.TEXTURE_2D, null);
+    this.bound2D.length = 0; // upload rebound the active unit
     const bytes = (img.width || 1) * (img.height || 1) * 4 * (mips ? 1.34 : 1);
     this.textures.set(id, { tex, bytes });
     // the decoded image is on the GPU now: the library lets it go (it is decoded again only after a context loss)
@@ -291,7 +293,9 @@ export class FxGL {
     // a mask up the Pixi tree may have scissor / stencil on: kept as they are (the effects layers are never masked)
     gl.enable(gl.BLEND);
     gl.frontFace(gl.CW);
-    let lastProg = null, lastState = null;
+    let lastProg = null, lastState = null, lastVao = null;
+    const bound = this.bound2D;
+    bound.length = 0;
     const time = frame.time;
     const tv = [time / 20, time, time * 2, time * 3];
     let lastMat = null, lastOv = null;
@@ -309,11 +313,20 @@ export class FxGL {
       }
       if (!ready) continue;
       let mesh = null;
-      if (kind === 'mesh') { mesh = this.mesh(it.meshKey); if (!mesh || !mesh.sub[it.submesh]) continue; }
+      if (kind === 'mesh') {
+        const cached = this.meshes.has(it.meshKey);
+        mesh = this.mesh(it.meshKey);
+        if (!cached) lastVao = null; // lazy VAO build unbinds VERTEX_ARRAY_BINDING
+        if (!mesh || !mesh.sub[it.submesh]) continue;
+      }
       if (rec !== lastProg) {
         gl.useProgram(rec.prog);
         lastProg = rec;
         lastMat = null;
+        if (!rec.samplersSet) {
+          for (const u of rec.uniforms) if (u.unit >= 0) gl.uniform1i(u.loc, u.unit);
+          rec.samplersSet = true;
+        }
         if (rec.pass !== frame.pass) {
           gl.uniformMatrix4fv(rec.vp, false, frame.vp);
           rec.pass = frame.pass;
@@ -322,11 +335,17 @@ export class FxGL {
         }
       }
       // material uniforms (overrides from clips / UV tweeners first): all of them for another material; for the same
-      // material with other overrides only the uniforms either set names (the textures are bound again regardless:
-      // another frame's upload may have rebound a unit)
+      // material with other overrides only the uniforms either set names; sampler units only rebind when the GL texture
+      // changes within this draw() pass (any mid-pass texture upload clears `bound`)
+      for (const e of plan.tex) {
+        if (bound[e.unit] !== e.glTex) {
+          gl.activeTexture(gl.TEXTURE0 + e.unit);
+          gl.bindTexture(gl.TEXTURE_2D, e.glTex);
+          bound[e.unit] = e.glTex;
+        }
+      }
       const ov = it.ov;
       if (mat !== lastMat) {
-        for (const e of plan.tex) { gl.activeTexture(gl.TEXTURE0 + e.unit); gl.bindTexture(gl.TEXTURE_2D, e.glTex); gl.uniform1i(e.loc, e.unit); }
         for (const e of plan.f) {
           const o = ov ? ov[e.name] : undefined;
           gl.uniform1f(e.loc, typeof o === 'number' ? o : e.value);
@@ -337,28 +356,28 @@ export class FxGL {
           gl.uniform4f(e.loc, v[0], v[1], v[2], v[3]);
         }
         lastMat = mat; lastOv = ov;
-      } else {
-        for (const e of plan.tex) { gl.activeTexture(gl.TEXTURE0 + e.unit); gl.bindTexture(gl.TEXTURE_2D, e.glTex); }
-        if (ov !== lastOv) {
-          for (const e of plan.f) {
-            if (!(ov && e.name in ov) && !(lastOv && e.name in lastOv)) continue;
-            const o = ov ? ov[e.name] : undefined;
-            gl.uniform1f(e.loc, typeof o === 'number' ? o : e.value);
-          }
-          for (const e of plan.v) {
-            if (!(ov && e.name in ov) && !(lastOv && e.name in lastOv)) continue;
-            const o = ov ? ov[e.name] : undefined;
-            const v = Array.isArray(o) ? o : e.value;
-            gl.uniform4f(e.loc, v[0], v[1], v[2], v[3]);
-          }
-          lastOv = ov;
+      } else if (ov !== lastOv) {
+        for (const e of plan.f) {
+          if (!(ov && e.name in ov) && !(lastOv && e.name in lastOv)) continue;
+          const o = ov ? ov[e.name] : undefined;
+          gl.uniform1f(e.loc, typeof o === 'number' ? o : e.value);
         }
+        for (const e of plan.v) {
+          if (!(ov && e.name in ov) && !(lastOv && e.name in lastOv)) continue;
+          const o = ov ? ov[e.name] : undefined;
+          const v = Array.isArray(o) ? o : e.value;
+          gl.uniform4f(e.loc, v[0], v[1], v[2], v[3]);
+        }
+        lastOv = ov;
       }
       const st = mat.state;
       if (st !== lastState) { this._state(st, mat.family); lastState = st; }
       if (kind === 'quad') {
-        gl.bindVertexArray(this.quadVao);
-        gl.bindBuffer(gl.ARRAY_BUFFER, this.quadBuf);
+        if (lastVao !== this.quadVao) {
+          gl.bindVertexArray(this.quadVao);
+          gl.bindBuffer(gl.ARRAY_BUFFER, this.quadBuf);
+          lastVao = this.quadVao;
+        }
         const B = QUAD_STRIDE * 4, base = it.first * B;
         gl.vertexAttribPointer(LOC.center, 3, gl.FLOAT, false, B, base);
         gl.vertexAttribPointer(LOC.ax, 3, gl.FLOAT, false, B, base + 12);
@@ -371,8 +390,11 @@ export class FxGL {
         gl.drawElementsInstanced(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0, it.count);
         this.stats.tris += it.count * 2;
       } else if (kind === 'mesh') {
-        gl.bindVertexArray(mesh.vao);
-        gl.bindBuffer(gl.ARRAY_BUFFER, this.meshBuf);
+        if (lastVao !== mesh.vao) {
+          gl.bindVertexArray(mesh.vao);
+          gl.bindBuffer(gl.ARRAY_BUFFER, this.meshBuf);
+          lastVao = mesh.vao;
+        }
         const B = MESH_STRIDE * 4, base = it.first * B;
         gl.vertexAttribPointer(LOC.center, 3, gl.FLOAT, false, B, base);
         gl.vertexAttribPointer(LOC.m0, 3, gl.FLOAT, false, B, base + 12);
@@ -387,12 +409,16 @@ export class FxGL {
         gl.drawElementsInstanced(gl.TRIANGLES, s.count, mesh.type, s.first * mesh.size, it.count);
         this.stats.tris += (s.count / 3) * it.count;
       } else {
-        gl.bindVertexArray(this.stripVao);
+        if (lastVao !== this.stripVao) {
+          gl.bindVertexArray(this.stripVao);
+          lastVao = this.stripVao;
+        }
         gl.drawElements(gl.TRIANGLES, it.count, gl.UNSIGNED_INT, it.first * 4);
         this.stats.tris += it.count / 3;
       }
       this.stats.draws++;
     }
+    bound.length = 0;
     gl.bindVertexArray(null);
     gl.depthMask(true);
     gl.colorMask(true, true, true, true);
@@ -431,6 +457,7 @@ export class FxGL {
     const gl = this.gl;
     for (const t of this.textures.values()) gl.deleteTexture(t.tex);
     this.textures.clear();
+    this.bound2D.length = 0;
     this.lib.forgetGpu?.();
     this.stats.textures = 0; this.stats.texBytes = 0;
   }
