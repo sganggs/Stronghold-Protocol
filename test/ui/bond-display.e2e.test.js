@@ -79,11 +79,14 @@ test('active bonds draw a full ring at every tier (规程 1_1 with the numeral, 
     await page.waitForFunction(() => [...document.querySelectorAll('#disc-regression img')].every((img) => img.complete));
     const discs = await page.$$eval('#disc-regression .bond', (nodes) => nodes.map((el) => {
       const ring = getComputedStyle(el.querySelector('.bond__disc'), '::before');
+      const probe = el.querySelector('.bond__disc > img');
       return {
         ring: ring.backgroundImage, size: parseFloat(ring.width) / el.querySelector('.bond__disc').getBoundingClientRect().width,
         plate: getComputedStyle(el.querySelector('.bond__core'), '::before').backgroundImage,
         glyph: getComputedStyle(el.querySelector('.bond__glyph')).color, tier: el.dataset.tier ?? null,
         empty: el.classList.contains('is-empty-progress'),
+        image: [probe.naturalWidth, probe.naturalHeight], frameWidth: parseFloat(ring.width),
+        arcSize: ring.backgroundSize.split(',')[0], origin: ring.backgroundPosition.split(',')[0],
       };
     }));
     // every active tier: the same full ring (1_1) and lit centre, the 77-unit sprite's size; the tier stays on the element
@@ -99,6 +102,16 @@ test('active bonds draw a full ring at every tier (规程 1_1 with the numeral, 
     assert.match(discs[6].ring, /bondBoardIcon\/3_2\.png/);
     assert.match(discs[7].ring, /bondBoardIcon\/2_1\.png/);
     assert.equal(discs[7].empty, true);
+    for (const disc of discs.slice(5, 8)) {
+      if (disc.image.some((n) => n > 55)) continue; // A complete, padded board sprite.
+      const size = disc.arcSize.split(' ').map(parseFloat);
+      assert.equal(size.length, 2, 'a cropped arc keeps both native dimensions');
+      size.forEach((pct, i) => assert.ok(Math.abs(pct - 100 * disc.image[i] / 65) < .01));
+      const origin = disc.origin.split(' ').map(parseFloat);
+      assert.equal(origin.length, 2);
+      origin.forEach((px) => assert.ok(Math.abs(px - disc.frameWidth * 5 / 65) < .1));
+      assert.match(disc.plate, /bondBoardIcon\/1_0\.png/, 'only the neutral plate sits under the glyph');
+    }
     assert.match(discs[8].ring, /bondBoardIcon\/1_0\.png/);
     for (const disc of discs.slice(5, 9)) {
       assert.doesNotMatch(disc.plate, /1_1\.png/);
