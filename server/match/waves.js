@@ -161,12 +161,12 @@ function entryList(gd) {
  */
 export function pickRoundEntry(gd, rng, type, round) {
   const half = round <= firstHalfMax(gd);
-  const ok = (e) => e.type === type && !!e.firstHalf === half && e.key !== ACLOON && !!gd.enemy(e.key) && !gd.inactiveEnemies.has(e.key);
-  let cands = entryList(gd).filter(ok);
+  const ok = (e) => e.type === type && !!e.firstHalf === half && Number(e.weight ?? 1) > 0
+    && e.key !== ACLOON && !!gd.enemy(e.key) && !gd.inactiveEnemies.has(e.key);
+  const cands = entryList(gd).filter(ok);
   if (!cands.length && type !== 'SPECIAL') return pickRoundEntry(gd, rng, 'SPECIAL', round);
   if (!cands.length) return null;
-  const idx = weightedPick(rng, cands.map((e, i) => [i, e.weight ?? 1]));
-  const e = cands[Number(idx) || 0];
+  const e = weightedPick(rng, cands.map((entry) => [entry, entry.weight ?? 1]));
   const pickKey = (list) => {
     const keys = (Array.isArray(list) ? list : []).map((x) => (typeof x === 'string' ? x : x && x.key)).filter((k) => typeof k === 'string' && gd.enemy(k) && k !== ACLOON);
     return keys.length ? keys[Math.floor(rng() * keys.length)] : null;
@@ -312,18 +312,16 @@ function templateSpawns(gd, tpl, round, pick) {
     let count = n;
     let step = interval;
     const p = !isBoss && !isPart ? ph[key0] : null;
-    if (p && pick) {
-      const newKey = p.cls === 'special' ? pick.key : p.cls === 'elite' ? pick.elite : pick.normal;
-      if (typeof newKey === 'string' && gd.enemy(newKey)) {
-        if (isFlyKey(gd, newKey) !== !!p.fly) {
-          // the other movement class: not spawned, not sent, not previewed (isValid = false)
-          actions.push({ index: i, key: null, tplKey: key0, slot: p.slot ?? s.slot ?? null, time, count: 0, tplCount: n, window, routeIndex, valid: false, server: false });
-          continue;
-        }
-        count = replacedCount(gd, key0, n, newKey);
-        step = Math.max(window / count, MIN_ACTION_INTERVAL_RATIO * window);
-        key = newKey;
+    if (p) {
+      const newKey = p.cls === 'special' ? pick?.key : p.cls === 'elite' ? pick?.elite : pick?.normal;
+      if (typeof newKey !== 'string' || !gd.enemy(newKey) || isFlyKey(gd, newKey) !== !!p.fly) {
+        // Keep the template window as a bounty host, with no units of its own.
+        actions.push({ index: i, key: null, tplKey: key0, slot: p.slot ?? s.slot ?? null, time, count: 0, tplCount: n, window, routeIndex, valid: false, server: false });
+        continue;
       }
+      count = replacedCount(gd, key0, n, newKey);
+      step = Math.max(window / count, MIN_ACTION_INTERVAL_RATIO * window);
+      key = newKey;
     }
     if (!gd.enemy(key)) continue;
     const slot = s.slot || classOf(gd, key);

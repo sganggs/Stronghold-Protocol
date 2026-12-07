@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { GameData } from '../../server/match/gamedata.js';
 import {
   setupMatchWaves, buildNormalWave, buildBossWave, bountySpawns, withBounties, buildUniteWave, previewOf, roundPick, gateOf,
-  isFlyKey,
+  isFlyKey, pickRoundEntry,
 } from '../../server/match/waves.js';
 import { createRng } from '../../server/sim/rng.js';
 import { DATA } from './harness.js';
@@ -13,6 +13,51 @@ import { DATA } from './harness.js';
 const TS = DATA.factions.templateSlots;
 const PLACEHOLDERS = new Set([TS.N, TS.E, TS.S, TS.NF, TS.EF, TS.SF]);
 const fly = (k) => DATA.enemies[k].isFlyEnemy;
+
+test('round draw falls back across exhausted pools without drawing zero-weight groups', () => {
+  const gd = new GameData(DATA, 'mode_multi_hard');
+  const rows = Object.values(DATA.factions.entries).filter((e) => !gd.inactiveEnemies.has(e.key));
+  const first = rows.filter((e) => e.firstHalf).slice(0, 4);
+  const last = rows.find((e) => !e.firstHalf);
+  const entries = [...first, last].map((row, i) => ({
+    ...row, type: i === 3 || i === 4 ? 'SPECIAL' : 'DOT', weight: i < 3 ? 0 : undefined,
+  }));
+  const data = new GameData({ ...DATA, factions: { ...DATA.factions,
+    entries: Object.fromEntries(entries.map((e) => [e.key, e])),
+  } }, 'mode_multi_hard');
+  for (const [round, expected] of [[7, first[3]], [8, last]]) {
+    const rng = createRng(325);
+    const reference = createRng(325);
+    const pick = pickRoundEntry(data, rng, 'DOT', round);
+    assert.equal(pick?.key, expected.key);
+    assert.deepEqual(pick, pickRoundEntry(data, reference, 'SPECIAL', round));
+    assert.equal(rng.state(), reference.state());
+  }
+  data.inactiveEnemies.add(first[3].key);
+  assert.equal(pickRoundEntry(data, () => assert.fail('empty pools consume no RNG'), 'DOT', 7), null);
+  for (const row of entries.slice(0, 3)) {
+    row.weight = 10;
+    for (const draw of [0, 0.5, 1 - Number.EPSILON]) assert.equal(pickRoundEntry(data, () => draw, 'DOT', 7).key, row.key);
+    row.weight = 0;
+  }
+});
+
+test('unresolved replacements are invalid actions in the wave, preview and bounty host', () => {
+  const gd = new GameData(DATA, 'mode_multi_hard');
+  const card = DATA.choices.cards.bounty.find((c) => gd.enemy(c.enemyKey) && !isFlyKey(gd, c.enemyKey));
+  for (const pick of [null, { key: 'enemy_1270_nhstlk', normal: null }, { key: 'enemy_1270_nhstlk', normal: 'missing' }]) {
+    const w = buildNormalWave(gd, createRng(1), { picks: [null, pick] }, 1);
+    const invalid = w.actions.filter((a) => PLACEHOLDERS.has(a.tplKey));
+    assert.ok(invalid.length > 0);
+    assert.ok(invalid.every((a) => !a.valid && !a.server && a.key === null && a.count === 0));
+    const literal = w.spawns.map((s) => s.enemyKey);
+    assert.deepEqual(literal, ['enemy_1007_slime']);
+    assert.equal(previewOf(w.spawns).length, 1);
+    const withBounty = withBounties(gd, 1, w, [{ id: 'b1', card }], 'p1');
+    assert.deepEqual(withBounty.filter((s) => s.tag !== 'bounty'), w.spawns);
+    assert.ok(withBounty.some((s) => s.tag === 'bounty' && s.time === invalid[0].time));
+  }
+});
 
 test('match setup: stage allowed by the mode, 3 distinct random factions, weighted boss, hidden boss only with a hidden round', () => {
   for (const modeId of ['mode_single_funny', 'mode_multi_funny', 'mode_multi_normal', 'mode_single_hard', 'mode_multi_abyss']) {
