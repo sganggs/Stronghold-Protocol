@@ -63,6 +63,12 @@ for (const [engine, executablePath] of [
       assert.ok(rect.left >= 0 && rect.top >= 0 && rect.right <= rect.width + 1 && rect.bottom <= rect.height + 1, JSON.stringify(rect));
       assert.ok(rect.overflow <= 1 && rect.closeVisible, JSON.stringify(rect));
       await page.screenshot({ path: path.join(out, `${engine}-${label}.png`) });
+      const badge = await page.$eval(`${card} .bpop__ban`, e => {
+        const rect = e.getBoundingClientRect();
+        return { width: rect.width, height: rect.height, radius: getComputedStyle(e).borderRadius };
+      });
+      assert.equal(badge.radius, '0px', 'the banned member corner badge is square');
+      assert.ok(Math.abs(badge.width - badge.height) < .5 && badge.width > 0, JSON.stringify(badge));
     };
     await page.click('[data-testid="check-player"]');
     await showCard(chip);
