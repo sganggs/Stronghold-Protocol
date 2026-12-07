@@ -621,7 +621,7 @@
     repeating-linear-gradient(0deg, rgba(255, 255, 255, .025) 0 1px, transparent 1px 3px),
     linear-gradient(90deg, transparent, rgba(7, 10, 9, .93) 16%, rgba(7, 10, 9, .93) 84%, transparent);
   overflow: hidden;
-  transform-origin: center;
+  transform-origin: center; will-change: transform, opacity;
   animation: pb-open var(--t-med) var(--ease-out) backwards;
 }
 .pbanner__band::before, .pbanner__band::after {
@@ -650,10 +650,10 @@
   position: absolute;
   top: -20%;
   bottom: -20%;
-  left: -30%;
+  left: 0;
   width: 20%;
   background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .22), transparent);
-  transform: skewX(-20deg);
+  transform: translate3d(-150%, 0, 0) skewX(-20deg); will-change: transform, opacity;
   animation: pb-sweep 700ms 250ms var(--ease-out) forwards;
   opacity: 0;
 }
@@ -675,7 +675,7 @@
 @keyframes pb-close { to { transform: scaleY(0); opacity: 0; } }
 @keyframes pb-line { from { transform: scaleX(0); } }
 @keyframes pb-wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
-@keyframes pb-sweep { 0% { left: -30%; opacity: 1; } 100% { left: 120%; opacity: 0; } }
+@keyframes pb-sweep { 0% { transform: translate3d(-150%, 0, 0) skewX(-20deg); opacity: 1; } 100% { transform: translate3d(600%, 0, 0) skewX(-20deg); opacity: 0; } }
 
 /* ---- result box (ResultDialog: the round's 作战结束 dialog; GitHub #235, PR #112) ---------------------------------- */
 /* A centred framed plate in the tone's colour — four corner ticks, chevrons either side of the title, one light sweep.
@@ -709,7 +709,7 @@
   border: 1px solid var(--rd);
   box-shadow: 0 0 .5rem var(--rd-glow), inset 0 0 .7rem rgba(0, 0, 0, .8), 0 .1rem .5rem rgba(0, 0, 0, .6);
   overflow: hidden;
-  animation: rd-open 320ms var(--ease-out) backwards;
+  animation: rd-open 320ms var(--ease-out) backwards; will-change: transform, opacity;
 }
 .rdialog__box::before, .rdialog__box::after {
   /* hairlines inside the frame, so the plate reads as a plate and not a card */
@@ -750,10 +750,10 @@
   position: absolute;
   top: -30%;
   bottom: -30%;
-  left: -25%;
+  left: 0;
   width: 18%;
   background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .26), transparent);
-  transform: skewX(-20deg);
+  transform: translate3d(-139%, 0, 0) skewX(-20deg); will-change: transform, opacity;
   opacity: 0;
   animation: rd-sweep 780ms 300ms var(--ease-out) forwards;
 }
@@ -778,7 +778,7 @@
 @keyframes rd-open { from { transform: scale(.9, .78); opacity: 0; } }
 @keyframes rd-close { to { transform: scale(.96, .86); opacity: 0; } }
 @keyframes rd-wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
-@keyframes rd-sweep { 0% { left: -25%; opacity: 1; } 100% { left: 115%; opacity: 0; } }
+@keyframes rd-sweep { 0% { transform: translate3d(-139%, 0, 0) skewX(-20deg); opacity: 1; } 100% { transform: translate3d(639%, 0, 0) skewX(-20deg); opacity: 0; } }
 @media (max-width: 720px) {
   .rdialog__box { min-width: 0; width: 92vw; padding: .26rem .3rem .22rem; }
   .rdialog__title { font-size: calc(.42 * var(--t)); }

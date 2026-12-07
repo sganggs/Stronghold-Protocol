@@ -206,13 +206,14 @@ function sortOrder(ps, mode, cam) {
   _idx.length = n;
   for (let i = 0; i < n; i++) _idx[i] = i;
   if (mode === 1) {
-    const d = new Float32Array(n);
+    const d = _sortDist.length >= n ? _sortDist : (_sortDist = new Float32Array(Math.max(256, n * 2)));
     for (let i = 0; i < n; i++) { ps.worldPos(i, _w); const dx = _w[0] - cam.pos[0], dy = _w[1] - cam.pos[1], dz = _w[2] - cam.pos[2]; d[i] = dx * dx + dy * dy + dz * dz; }
     _idx.sort((a, b) => d[b] - d[a]); // far first
   } else if (mode === 2) _idx.sort((a, b) => ps.age[a] - ps.age[b]);   // oldest in front: youngest drawn first
   else if (mode === 3) _idx.sort((a, b) => ps.age[b] - ps.age[a]);     // youngest in front: oldest drawn first
   return n;
 }
+let _sortDist = new Float32Array(256);
 
 /**
  * Write the particles of system `ps` (renderer `r` = the compiled renderer info of the effect) as quads or mesh
@@ -469,8 +470,11 @@ export function buildParticleTrails(ps, cam, fd, tint) {
     // ribbon: one strip through the particles by age (oldest last = tail)
     const n = ps.count;
     if (n >= 2) {
-      const order = Array.from({ length: n }, (_, i) => i).sort((a, b) => ps.age[a] - ps.age[b]);
-      const rp = new Float32Array(n * 3);
+      const order = _trailOrder;
+      order.length = n;
+      for (let k = 0; k < n; k++) order[k] = k;
+      order.sort((a, b) => ps.age[a] - ps.age[b]);
+      const rp = ribbonScratch(n);
       for (let k = 0; k < n; k++) { ps.worldPos(order[k], _w); rp[k * 3] = _w[0]; rp[k * 3 + 1] = _w[1]; rp[k * 3 + 2] = _w[2]; }
       buildRibbon(rp, n, (k, u) => {
         const i = order[k]; const t = ps.age[i] / ps.life[i];
@@ -515,7 +519,7 @@ export function buildParticleTrails(ps, cam, fd, tint) {
     for (const ob of ps.orphans) {
       const n = ob.n;
       if (n < 2) continue;
-      const tp = new Float32Array(n * 3);
+      const tp = ribbonScratch(n);
       for (let k = 0; k < n; k++) {
         const o = (n - 1 - k) * 4; // newest first
         if (tr.world || def.space === 1) { tp[k * 3] = ob.pts[o]; tp[k * 3 + 1] = ob.pts[o + 1]; tp[k * 3 + 2] = ob.pts[o + 2]; }
@@ -533,6 +537,12 @@ export function buildParticleTrails(ps, cam, fd, tint) {
   return count > 0 ? { first: i0, count } : null;
 }
 let _trailPts = new Float32Array(75);
+const _trailOrder = [];
+let _ribbonXYZ = new Float32Array(256 * 3);
+function ribbonScratch(n) {
+  const need = n * 3;
+  return _ribbonXYZ.length >= need ? _ribbonXYZ : (_ribbonXYZ = new Float32Array(Math.max(512 * 3, need * 2)));
+}
 
 /**
  * The bone influences per vertex of a skinned mesh file (§33.9 writes four; an extraction made before the fix of
