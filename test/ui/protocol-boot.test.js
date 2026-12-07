@@ -144,7 +144,12 @@ test('规程 loading covers the viewport on any aspect; the art is shown at 16:9
   assert.ok(w && h, art);
   assert.ok(Math.abs(Number(w[1]) / 100 - 16 / 9) < 1e-4 && Math.abs(Number(h[1]) / 100 - 9 / 16) < 1e-4, `${w[1]} ${h[1]}`);
   assert.match(art, /object-fit: fill/);
-  assert.match(art, /left: 50%; top: 50%;[^;]*;[^;]*;[^;]*;[^;]*;[^;]*; transform: translate\(-50%, -50%\)/);
+  assert.match(art, /left: 50%; top: 50%;/);
+  assert.match(art, /transform: translate\(-50%, -50%\)/);
+  // a browser without container units (Safari < 16) keeps the same box from the viewport units declared first
+  const vw = art.indexOf('width: max(100vw, 177.778vh)'), cqw = art.indexOf('width: max(100cqw');
+  assert.ok(vw >= 0 && vw < cqw, art);
+  assert.ok(art.indexOf('height: max(100vh, 56.25vw)') >= 0 && art.indexOf('height: max(100vh, 56.25vw)') < art.indexOf('height: max(100cqh'), art);
   assert.match(art, /max-width: none; max-height: none/);
   assert.doesNotMatch(art, /object-fit: (contain|cover)/);
   assert.match(css, /\.rload__text \{[^}]*left: 50%; top: 50%; transform: translate\(-50%, -50%\)/);
