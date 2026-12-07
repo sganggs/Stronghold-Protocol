@@ -570,7 +570,7 @@ function installEgir(battle, pid, bb, members, opts = {}) {
       knockedOut.add(u);
       batch.push(u);
     }
-    for (const u of batch.splice(0).filter((x) => !x.alive && !x.removed).sort(egirReviveScan)) {
+    for (const u of batch.splice(0).filter((x) => !x.alive && !x.removed && !x.mem?.indomPending).sort(egirReviveScan)) {
       if (revives >= max) break;
       revive(u);
     }
