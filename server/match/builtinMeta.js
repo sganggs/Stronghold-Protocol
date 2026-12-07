@@ -243,9 +243,20 @@ const ITEM_HANDLERS = {
   use_equip_add_goods_rule_with_refresh_shop: {
     onEquip(ctx, ev) {
       const bonds = ctx.pieceBonds(ev.target.uid);
-      // [ASSUMED] Special refresh replaces every slot, including frozen equipment slots; it is not a manual refresh.
+      const level = ctx.shopLevel();
+      // 第一期 寻呼模块 「立即特殊刷新一次商店，仅出现与该干员有相同盟约的干员」: the operator slots draw same-bond operators,
+      // the equipment slot an ordinary equipment roll (DESIGN §37.479) — every 第一期 special refresh in the footage
+      // keeps equipment there (梓兰 猎头顾问, BV1sWUJBEEv2 27:30 / 35:40 / 39:50, BV1YjSFBLEJQ 20:20), as 规程's
+      // 人事部记录 does (§37.213, official recording); an exhausted equipment pool leaves the slot empty, not an operator.
+      // [ASSUMED] frozen slots are replaced too; it is not a manual refresh.
+      const chessCount = ctx.gd.shopSlots(level).chess;
       for (let i = 0; i < ctx.shopSlots().length; i++) {
-        const id = rollSameBond(ctx, bonds, ctx.shopLevel());
+        if (i >= chessCount) {
+          const item = ctx.rollItem({ maxTier: level });
+          ctx.setShopSlot(i, item ? { kind: 'item', id: item } : null);
+          continue;
+        }
+        const id = rollSameBond(ctx, bonds, level);
         ctx.setShopSlot(i, id ? { kind: 'chess', id } : null);
       }
     },
