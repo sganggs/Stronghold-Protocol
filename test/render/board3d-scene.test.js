@@ -21,7 +21,9 @@ import { resolveUvTable } from '../../public/js/render/board3d/atlas.js';
 import { presetCamera } from '../../public/js/render/projection.js';
 import { sceneMaterial, sceneWaterMaterial, sceneBlend, sceneEnvTexture, focusUniforms, SCENE_LIGHT, waterMaterial, applyWaterMaterial, WATER_DEFAULTS, SCENE_WATER_DEFAULTS, WATER_TUNING, boardMaterial, glassMaterial, trapMaterial } from '../../public/js/render/board3d/materials.js';
 import {
-  parseSceneChunks, sceneGroupRects, loadScenePack, sceneListed, resetBoardPack, sceneGroup, sceneMaterialKey, mergeSceneChunks,
+  parseSceneChunks, sceneGroupRects, loadScenePack, trimSceneCache, holdSceneStage, releaseSceneStage,
+  sceneCacheLimit, SCENE_CACHE_MAX_LOW_MEM, SCENE_CACHE_MAX_DESKTOP,
+  sceneListed, resetBoardPack, sceneGroup, sceneMaterialKey, mergeSceneChunks,
   SCENE_TEX_GROUP, SCENE_VERSION, SCENE_VERTEX_BYTES, isSceneWater, sceneWaterInfo,
 } from '../../public/js/render/board3d/load.js';
 
@@ -1023,6 +1025,60 @@ describe('BoardScene with an official scene (stub renderer)', () => {
     assert.equal(await sceneListed(store, 'act3autochess_m01'), false);
     assert.equal(await loadScenePack(store, 'act3autochess_m01'), null);
     resetBoardPack();
+  });
+
+  test('loadScenePack bounds cached stage packs by LRU and releaseSceneStage preserves packs held by other live views', async () => {
+    const coarseMm = (q) => ({ matches: q === '(pointer: coarse)' });
+    assert.equal(sceneCacheLimit({ navigator: { maxTouchPoints: 5 }, matchMedia: coarseMm, screen: { width: 844, height: 390 } }), SCENE_CACHE_MAX_LOW_MEM);
+    assert.equal(sceneCacheLimit({ navigator: { maxTouchPoints: 5 }, matchMedia: coarseMm, screen: { width: 1024, height: 768 } }), SCENE_CACHE_MAX_DESKTOP);
+    assert.equal(sceneCacheLimit({ deviceMemory: 16 }), SCENE_CACHE_MAX_DESKTOP);
+    resetBoardPack();
+    const { doc, bin } = fakeScene([{ material: 'M', x0: 4, y0: 9 }]);
+    const origFetch = globalThis.fetch;
+    const fetched = [];
+    globalThis.fetch = async (u) => {
+      fetched.push(u);
+      if (String(u).endsWith('.json')) return { ok: true, json: async () => doc };
+      return { ok: true, arrayBuffer: async () => bin };
+    };
+    const store = {
+      local: async () => ({ groups: {} }),
+      localUrl: (g, n) => (n === 'scene' ? `/${g}/scene.json` : n === 'bin' ? `/${g}/scene.bin` : `/${g}/${n}.png`),
+      image: async () => ({ width: 4, height: 4 }),
+    };
+    try {
+      const p1 = await loadScenePack(store, 's1', { max: 2 });
+      const p2 = await loadScenePack(store, 's2', { max: 2 });
+      assert.ok(p1 && p2);
+      // touch s1 so s2 becomes oldest, then load s3 with max: 2 → s2 is evicted
+      assert.equal(await loadScenePack(store, 's1', { max: 2 }), p1);
+      const p3 = await loadScenePack(store, 's3', { max: 2 });
+      assert.ok(p3);
+      assert.equal(await loadScenePack(store, 's1', { max: 2 }), p1, 'recently used stage stayed cached');
+      const before = fetched.length;
+      await loadScenePack(store, 's2', { max: 2 });
+      assert.ok(fetched.length > before, 'evicted stage reloads when requested again');
+
+      // Multi-view hold: closing a preview view keeps the stage shown by another live match view
+      const matchOwner = {}, previewOwner = {};
+      holdSceneStage(matchOwner, 's2');
+      holdSceneStage(previewOwner, 's1');
+      const heldPack = await loadScenePack(store, 's2', { max: 2 });
+      releaseSceneStage(previewOwner, 2);
+      const afterPreviewClose = fetched.length;
+      assert.equal(await loadScenePack(store, 's2', { max: 2 }), heldPack, 'live match view stage is preserved when preview view closes');
+      assert.equal(fetched.length, afterPreviewClose);
+
+      // Closing the last remaining view clears the cache; direct trimSceneCache() clears too
+      releaseSceneStage(matchOwner, 2);
+      const afterLastClose = fetched.length;
+      await loadScenePack(store, 's2', { max: 2 });
+      assert.ok(fetched.length > afterLastClose, 'releasing the last view clears cached scene packs');
+      trimSceneCache();
+    } finally {
+      globalThis.fetch = origFetch;
+      resetBoardPack();
+    }
   });
 
   test('规程 field groups follow the built areas; the hand and the pen stay on', () => {

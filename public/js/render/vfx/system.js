@@ -484,6 +484,7 @@ export class OfficialFx {
     this.clear();
     try { this.glr?.destroy(); } catch { /* the context may be gone */ }
     this.glr = null;
+    try { this.lib?.dropImages?.(); } catch { /* ignore */ }
     this.ground.destroy();
     this.over.destroy();
   }

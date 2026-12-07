@@ -62,4 +62,5 @@ test('the official effects draw nothing on a lost context and drop their objects
   assert.match(body, /gl\.isContextLost\(\)\) return;/, 'renderPass returns on a lost context');
   assert.ok(body.indexOf('isContextLost') < body.indexOf('new FxGL('), 'before a renderer could be built on it');
   assert.match(sys, /contextLost\(\) \{\s*this\.glr = null;\s*this\.lib\.dropImages\(\);/, 'contextLost drops the GL renderer and the uploaded images');
+  assert.match(sys, /destroy\(\) \{[\s\S]*?this\.lib\?\.dropImages\?\.\(\);/, 'destroy releases decoded FxLibrary images on teardown');
 });

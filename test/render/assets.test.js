@@ -10,6 +10,7 @@ import {
   avatarUrl, portraitUrl, enemyIconUrl, tokenAvatarUrl, bondIconUrl, bandIconUrl, itemIconUrl, skillIconUrl, uiUrl,
   profIconUrl, subProfIconUrl, spineEntry, hasBackSpine, unitPictureUrl, bgmEntry, sfxUrl, unitSfxUrl, baseCharId,
   validSpine, RefLru, createAssets, unloadSpineData, spinePages, spineDataWeight, SPINE_WEIGHT_MIN, SPINE_IDLE_BYTES,
+  SPINE_IDLE_BYTES_LOW_MEM, SPINE_MAX_DESKTOP, SPINE_MAX_LOW_MEM, IMAGE_CACHE_MAX_LOW_MEM, isLowMemDevice,
   SPINE_IDLE_GRACE_MS, SPINE_EVICT_DELAY_MS, SPINE_QUIET_DELAY_MS,
 } from '../../public/js/assets.js';
 
@@ -530,6 +531,47 @@ describe('createAssets store', () => {
     a.spine.release(e);
     await assert.rejects(a.spine.acquire(null), /no spine/);
     assert.equal(a.spine.stats().refs, 0);
+  });
+
+  test('low-memory devices get tighter Spine caps and bounded image LRU evicts heavy scene/illust images first', async () => {
+    const coarseMm = (q) => ({ matches: q === '(pointer: coarse)' });
+    assert.equal(isLowMemDevice(null), false);
+    assert.equal(isLowMemDevice({ deviceMemory: 8, maxTouchPoints: 0 }), false);
+    assert.equal(isLowMemDevice({ navigator: { deviceMemory: 8, maxTouchPoints: 5 }, matchMedia: coarseMm, screen: { width: 844, height: 390 } }), false, '8 GB Android phone keeps full budget');
+    assert.equal(isLowMemDevice({ navigator: { maxTouchPoints: 5 }, matchMedia: coarseMm, screen: { width: 1024, height: 768 } }), false, 'iPad / large tablet (> 540 CSS px short side) keeps full budget');
+    assert.equal(isLowMemDevice({ navigator: { maxTouchPoints: 5 }, matchMedia: coarseMm, screen: { width: 844, height: 390 } }), true, 'iPhone without deviceMemory (short side <= 540) uses low-mem budget');
+    assert.equal(isLowMemDevice({ deviceMemory: 4, maxTouchPoints: 0 }), true);
+
+    const desk = createAssets({ manifest: M, navigator: { deviceMemory: 16 } });
+    const phone = createAssets({ manifest: M, navigator: { deviceMemory: 4 } });
+    assert.equal(desk.spine.cache.max, SPINE_MAX_DESKTOP);
+    assert.equal(desk.spine.cache.maxIdleWeight, SPINE_IDLE_BYTES);
+    assert.equal(phone.spine.cache.max, SPINE_MAX_LOW_MEM);
+    assert.equal(phone.spine.cache.maxIdleWeight, SPINE_IDLE_BYTES_LOW_MEM);
+    assert.ok(IMAGE_CACHE_MAX_LOW_MEM < 180);
+
+    let loads = 0;
+    let releasePending = null;
+    const store = createAssets({
+      manifest: M,
+      imageMax: 3,
+      loadImage: (u) => {
+        loads++;
+        if (u === '/pending/icon.png') return new Promise((r) => { releasePending = () => r({ src: u }); });
+        return Promise.resolve({ src: u });
+      },
+    });
+    await store.image('/icons/a.png');
+    await store.image('/assets/local/scene/act1/lm0.png');
+    await store.image('/icons/b.png');
+    assert.equal(store.imageNow('/icons/a.png')?.src, '/icons/a.png', 'touching /icons/a.png refreshes its LRU slot');
+    const inflight = store.image('/pending/icon.png');
+    await store.image('/icons/c.png');
+    assert.equal(store.imageNow('/assets/local/scene/act1/lm0.png'), null, 'settled heavy lightmap leaves before small icons');
+    assert.equal(store.imageNow('/icons/a.png')?.src, '/icons/a.png', 'recently touched small icon stays');
+    releasePending();
+    assert.equal((await inflight).src, '/pending/icon.png', 'in-flight load was never dropped');
+    assert.ok(loads >= 5);
   });
 });
 

@@ -162,7 +162,7 @@ import { TILE_H, TIER_COLORS, COLORS } from './style.js';
 import { loadBoardArt } from './boardArt.js';
 import { ImpostorAtlas } from './impostor.js';
 import { stepClipBounds } from './spine.js';
-import { loadThree, loadBoardPack, loadScenePack, webgl2Available, boardArtListed } from './board3d/load.js';
+import { loadThree, loadBoardPack, loadScenePack, holdSceneStage, releaseSceneStage, webgl2Available, boardArtListed } from './board3d/load.js';
 import { BoardScene } from './board3d/scene.js';
 import { setRenderSource, clearRenderSource } from '../diag.js';
 import { layoutPen, penSignature, parsePenRect } from './pen.js';
@@ -236,6 +236,9 @@ export async function createFieldView(host, options = {}) {
   // Construction is synchronous until the complete view can own cancellation. If setup throws,
   // dispose only the resources acquired by this attempt, never another view's host contents.
   const setupCleanup = [];
+  const sceneOwner = {};
+  holdSceneStage(sceneOwner, null);
+  setupCleanup.push(() => releaseSceneStage(sceneOwner));
   let destroyed = false;
   let view = null;
   let onAbort;
@@ -836,6 +839,7 @@ export async function createFieldView(host, options = {}) {
 
   function drawStage(st) {
     stageRec = st;
+    holdSceneStage(sceneOwner, st?.id || null);
     tiles.setStage(st);
     tiles.setBattleRect(mode === 'battle' && battleMeta && !battleMeta.prep ? battleMeta.rect : null);
     if (board3d) { board3d.setStage(st); board3d.setBattleRect(mode === 'battle' && battleMeta && !battleMeta.prep ? battleMeta.rect : null); useOfficialScene(st); }
@@ -2479,6 +2483,7 @@ export async function createFieldView(host, options = {}) {
       listeners.clear();
       try { board3d?.destroy(); } catch { /* ignore */ }
       board3d = null;
+      releaseSceneStage(sceneOwner);
       try { board3dCanvas?.remove(); } catch { /* ignore */ }
       markOpaque(false);
       releaseGl(app.renderer);

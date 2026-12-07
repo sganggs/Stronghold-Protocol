@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { bgmKeyFor, resolveBgm, playbackBgmKey, SfxLimiter, AudioManager, normalAttackSfx, installAudio, audio, combatTrackFor, COMBAT_TRACK_SWITCH_ROUND, VoiceGate, resultSpeaker, resultVoiceSlot, VOICE_PRIORITY, VOICE_COOLDOWN_MS, voiceLine, VOICE_TREES, LOCAL_BGM } from '../../public/js/audio.js';
+import { bgmKeyFor, resolveBgm, playbackBgmKey, SfxLimiter, AudioManager, LOW_MEM_BUFFER_CACHE, LOW_MEM_BUFFER_BYTES, normalAttackSfx, installAudio, audio, combatTrackFor, COMBAT_TRACK_SWITCH_ROUND, VoiceGate, resultSpeaker, resultVoiceSlot, VOICE_PRIORITY, VOICE_COOLDOWN_MS, voiceLine, VOICE_TREES, LOCAL_BGM } from '../../public/js/audio.js';
 import { musicSeason } from '../../public/js/versions.js';
 import { selectRoute } from '../../public/js/store.js';
 import { mediaUrl } from '../../public/js/media.js';
@@ -1565,5 +1565,17 @@ describe('漏怪 sound', () => {
       assert.equal(fw.made.started - before, 1, 'a later leak rings again');
       assert.ok(a.limiter.active <= a.limiter.maxVoices);
     } finally { restore(); }
+  });
+
+  test('low-memory devices tighten decoded PCM buffer cache limits', () => {
+    const coarseMm = (q) => ({ matches: q === '(pointer: coarse)' });
+    const desk = new AudioManager({ win: { navigator: { deviceMemory: 16 } } });
+    const ipad = new AudioManager({ win: { navigator: { maxTouchPoints: 5 }, matchMedia: coarseMm, screen: { width: 1024, height: 768 } } });
+    const phone = new AudioManager({ win: { navigator: { maxTouchPoints: 5 }, matchMedia: coarseMm, screen: { width: 844, height: 390 } } });
+    assert.equal(desk.maxBuffers, 180);
+    assert.equal(desk.maxBufferBytes, 64 * 1024 * 1024);
+    assert.equal(ipad.maxBuffers, 180);
+    assert.equal(phone.maxBuffers, LOW_MEM_BUFFER_CACHE);
+    assert.equal(phone.maxBufferBytes, LOW_MEM_BUFFER_BYTES);
   });
 });
