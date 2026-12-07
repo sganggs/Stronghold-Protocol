@@ -297,13 +297,18 @@ export class OfficialFx {
     }
   }
 
-  /** Keep a finished instance for the next play of its prefab (up to its `_preloadCnt`, POOL_MAX). */
+  /**
+   * Keep a finished instance for the next play of its prefab (up to its `_preloadCnt`, POOL_MAX). It keeps nothing of
+   * the play it finished: `owner` is a unit view (its display tree, Spine actor and textures) and `data` the caller's
+   * payload. reset() clears them only when the prefab plays again, which a rare one never does — pooled instances kept
+   * the dead unit views of every past round alive (round 103 heap snapshot: 27 of 40 UnitViews at R7).
+   */
   _recycle(fx) {
     if (fx.lite !== this.lite) return;
     let list = this.pool.get(fx.def);
     if (!list) { list = []; this.pool.set(fx.def, list); }
     const cap = Math.min(POOL_MAX, Math.max(2, Number((fx.def.pe || fx.def.proj || {})._preloadCnt) || 2));
-    if (list.length < cap) { fx.handle = null; fx.track = null; fx.onFinish = null; list.push(fx); }
+    if (list.length < cap) { fx.handle = null; fx.track = null; fx.onFinish = null; fx.owner = null; fx.data = null; list.push(fx); }
   }
 
   /** A pooled instance of a prefab, reset for another play (null when none is free). */

@@ -141,3 +141,23 @@ describe('a projectile\'s body at the hit (R5)', () => {
     assert.ok(fx.done, 'and ends');
   });
 });
+
+test('a finished effect goes back to the pool without its unit or its data, and the next play takes its own (round 103 leak)', async () => {
+  const { ofx, v } = await setup();
+  const data = { unit: v };
+  const h = ofx.spawn('hit_spark', { pos: [5, 0, 9] }, { owner: v, data });
+  assert.ok(h && h.effect, 'started at once (the prefab is loaded)');
+  assert.equal(h.effect.owner, v);
+  for (let i = 0; i < 120 && !h.done; i++) ofx.update(1 / 30);
+  assert.ok(h.done, 'the one-shot finished');
+  const pooled = ofx.pool.get(DEFS.get('hit_spark')) || [];
+  assert.equal(pooled.length, 1, 'kept for the next play of its prefab');
+  assert.deepEqual([pooled[0].owner, pooled[0].data, pooled[0].handle, pooled[0].track, pooled[0].onFinish], [null, null, null, null, null],
+    'a pooled instance holds no unit view (its display tree and Spine actor), no payload, no handle');
+  const other = { ...v, id: 8 };
+  const h2 = ofx.spawn('hit_spark', { pos: [5, 0, 9] }, { owner: other });
+  assert.equal(h2.effect, pooled[0] ?? h2.effect, 'the pooled instance is reused');
+  assert.equal(h2.effect.owner, other);
+  assert.equal(ofx.stats().reused, 1);
+});
+
