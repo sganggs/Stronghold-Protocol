@@ -11,6 +11,7 @@ import {
   formatSummary, isSkippedCiStep, parseArgs, parseMatrix, parseWorkflow, selectSteps, stepEnv, runStep,
 } from '../tools/ci.mjs';
 import { SHARD_COUNT } from '../tools/ci-shards.mjs';
+import { DEFAULT_VERSION, VERSIONS } from '../shared/versions.js';
 
 const workflowText = fs.readFileSync(path.join(ROOT, '.github/workflows/ci.yml'), 'utf8').replace(/\r\n?/g, '\n');
 const workflow = parseWorkflow(workflowText);
@@ -100,6 +101,28 @@ test('the full Golden check runs independently once on Ubuntu / Node 22 and cann
   assert.deepEqual(STEPS.map((s) => s.id), ['setup', 'test', 'smoke', 'guards', 'lint', 'imports', 'typecheck']);
 });
 
+test('the historical versions\' Golden check: one compare-only job per official version but the default', () => {
+  const job = workflow.jobs['golden-versions'];
+  assert.ok(job, 'ci.yml must have the golden-versions job');
+  assert.deepEqual(job.env, {});
+  assert.deepEqual(job.steps, [
+    { uses: workflow.jobs.test.steps[0].uses },
+    { uses: workflow.jobs.test.steps[1].uses, other: ['with'] },
+    { name: 'Install (npm ci → postinstall copies public/vendor)', run: 'npm ci --no-audit --no-fund' },
+    { name: 'Historical version Golden check', run: 'node tools/golden.mjs --version ${{ matrix.version }}' },
+  ]);
+  // every version of the registry but the default (the golden job's), once each: one left out would drift unseen again
+  assert.deepEqual(parseMatrix(workflowText)['golden-versions'].version, VERSIONS.filter((v) => v.id !== DEFAULT_VERSION).map((v) => v.id));
+  const jobText = workflowText.match(/^  golden-versions:\n((?:\n| {4}[^\n]*\n)*)/m)?.[1];
+  assert.ok(jobText, 'golden-versions job settings were read');
+  assert.match(jobText, /^    runs-on: ubuntu-latest$/m);
+  assert.match(jobText, /^    timeout-minutes: 15$/m);
+  assert.match(jobText, /^      fail-fast: false$/m);
+  assert.match(jobText, /^          node-version: 22$/m);
+  assert.doesNotMatch(jobText, /^\s*(needs|if|continue-on-error|defaults|env):/m);
+  assert.ok(isSkippedCiStep({ job: 'golden-versions', ...job.steps[3] }), 'tools/ci.mjs leaves it to a separate run');
+});
+
 test('the separate Golden skip is scoped to its job, step name and unfiltered comparison command', () => {
   const step = { job: 'golden', name: 'Full Golden regression check', run: 'npm run golden' };
   assert.equal(isSkippedCiStep(step), true);
@@ -135,7 +158,7 @@ test('npm test runs every test file and nothing else under test/: no helper, no 
 
 test('the test matrix runs every shard exactly once, on both systems, for node 22', () => {
   const matrix = parseMatrix(workflowText);
-  assert.deepEqual(Object.keys(matrix), ['test'], 'only the test job is a matrix');
+  assert.deepEqual(Object.keys(matrix), ['test', 'golden-versions'], 'the matrices: the test job and the historical versions\' Golden');
   const m = matrix.test;
   // The shard numbers, not the count: a matrix that listed [0, 1, 3] would run three quarters of the suite and stay
   // green — the table's own guard (test/ci-shards.test.js) only proves the partition inside ci-shards.json.

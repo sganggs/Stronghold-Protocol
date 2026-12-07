@@ -5,7 +5,10 @@
 // Usage:
 //   node tools/matchrun.mjs [--mode solo|coop] [--difficulty FUNNY|NORMAL|HARD|ABYSS|ALL] [--players 1..4] [--seed 1]
 //                           [--seeds N] [--lp N] [--humans N] [--content full|generic|none] [--check] [--errors]
-//                           [--odds] [--json] [--quiet] [--rehearsal N] [--bot ID]
+//                           [--odds] [--json] [--quiet] [--rehearsal N] [--bot ID] [--version ID]
+//   --version   official version id (default: act2autochess; tools/versions/runtime.mjs loads its data); each
+//               difficulty plays that version's official mode of it (规程's solo: its first 规程等级, shared/versions.js
+//               officialModeId) and a difficulty the version has no mode for is skipped with a note
 //   --players   co-op seats (default 2; solo is always 1)
 //   --humans N  the first N seats are human seats on "AI 托管" (exercises the human views / m.private paths)
 //   --seeds N   run N consecutive seeds and print an aggregate (rounds survived, LP by round, outcomes)
@@ -33,6 +36,8 @@
 //   node tools/matchrun.mjs --mode coop --difficulty HARD --players 4 --seeds 20
 //   node tools/matchrun.mjs --mode coop --difficulty ALL --players 4 --humans 2 --seeds 10 --check --errors
 
+import { toolVersion } from './versions/runtime.mjs';
+import { DEFAULT_VERSION, officialModeId } from '../shared/versions.js';
 import { runMatch, strategyMetrics, aggregateStrategies } from './ai/run-match.mjs';
 import { Match } from '../server/match/Match.js';
 import { VirtualScheduler } from '../server/match/scheduler.js';
@@ -116,8 +121,11 @@ async function runOne(seed, difficulty) {
   }
   let summary = null;
   let frames = 0;
+  // the version's official mode of this difficulty (规程's solo: the first 规程等级 of it), as botbench / golden pick it
+  const modeId = officialModeId(data.config, mode, difficulty);
   const m = new Match({
-    roomCode: 'RUN', mode, difficulty, seats, seed, data, log, scheduler: sched,
+    roomCode: 'RUN', mode, difficulty: modeId ? data.config.modes[modeId].difficulty : difficulty, ...(modeId ? { modeId } : {}),
+    seats, seed, data, log, scheduler: sched,
     battleContent: opt.content || 'full',
     botRehearsal: rehearsal,
     botStrategy: opt.bot || 'legacy', botStrategySeats: {},
@@ -174,7 +182,9 @@ async function runOne(seed, difficulty) {
 
 // ---- run ------------------------------------------------------------------------------------------------------
 const results = [];
+if (toolVersion !== DEFAULT_VERSION && !opt.json) console.log(`version ${toolVersion}`);
 for (const difficulty of difficulties) {
+  if (!officialModeId(data.config, mode, difficulty)) { if (!opt.json) console.log(`${mode} ${difficulty}: no such mode in ${toolVersion}, skipped`); continue; }
   for (let i = 0; i < seeds; i++) {
     const r = await runOne(seed0 + i, difficulty);
     results.push(r);
@@ -205,6 +215,7 @@ if (opt.json) {
 } else if (quiet) {
   for (const difficulty of difficulties) {
     const rs = results.filter((r) => r.difficulty === difficulty);
+    if (!rs.length) continue; // a difficulty this version has no mode for (skipped above)
     const passed = rs.map((r) => r.summary?.roundsPassed ?? 0);
     const wins = rs.filter((r) => r.summary?.victory).length;
     const avg = passed.reduce((a, b) => a + b, 0) / passed.length;

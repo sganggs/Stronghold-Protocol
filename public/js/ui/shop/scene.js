@@ -186,7 +186,7 @@ export function clipPhase(clock, start, len) {
 }
 
 export class ShopScene {
-  constructor({ theme, canvas, size = [DESIGN_W, DESIGN_H], tintTargets = null, pathIdMap = null, particlesEnabled = false, statusEnabled = true, particleComponents = null, options = {} }) {
+  constructor({ theme, canvas, size = [DESIGN_W, DESIGN_H], tintTargets = null, pathIdMap = null, particlesEnabled = false, statusEnabled = true, particleComponents = null, options = {}, onError = null }) {
     const self = this;
     const opts = options || {};
     this.options = opts;
@@ -195,6 +195,8 @@ export class ShopScene {
     this.size = size;
     this.measure = createMeasure();
     this.errors = [];
+    /** Told every error noted here as well (the host passes the 问题反馈 log, diag.js recordError). */
+    this.onError = typeof onError === 'function' ? onError : null;
 
     this.pathIdMap = pathIdMap;
 
@@ -263,7 +265,7 @@ export class ShopScene {
       particleTime: () => (this.particleAt != null ? this.particleAt : this.particleElapsed),
       pad: { left: 0, right: 0, top: 0, bottom: 0 },
       resolveUrl: (file) => (/^\//.test(String(file)) ? file : theme.url(file)),
-      onError: (message) => this.errors.push(String(message)),
+      onError: (message) => this.noteError(message),
     });
     this.unitCss = 1;
     this.dpr = 1;
@@ -297,6 +299,16 @@ export class ShopScene {
     if (this.renderer && this.renderer.stage && typeof this.renderer.stage.setExternalQuad === 'function') {
       this.renderer.stage.setExternalQuad((rec) => (this.externalQuad ? this.externalQuad(rec) : null));
     }
+  }
+
+  /**
+   * One error of this shop (a texture that failed to load or exceeds the GPU's texture size, a renderer throw, the
+   * context loss): kept for metrics() and passed to `onError`, so a player's copied 问题反馈 report names it.
+   */
+  noteError(message) {
+    const text = String(message);
+    this.errors.push(text);
+    if (this.onError) { try { this.onError(text); } catch { /* the report is best effort */ } }
   }
 
   bakeParticles() {

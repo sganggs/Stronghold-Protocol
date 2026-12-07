@@ -107,16 +107,19 @@ export class PlayerEconomy {
     const layout = this.shop.layout || { chess: old.length, item: 0 };
     const oldChess = old.slice(0, layout.chess);
     const oldItems = old.slice(layout.chess);
-    const keep = (s, kind) => (keepFrozen && s && s.kind === kind && !s.sold && s.frozen ? { ...s } : null);
-    // frozen slots keep their position; sold / empty / unfrozen positions are rerolled
+    // A frozen card keeps its position whatever its kind: 第一期's 寻呼模块 (use_equip_add_goods_rule_with_refresh_shop,
+    // builtinMeta.js) refills the equipment slot with an operator too [ASSUMED], and such a card, frozen, used to be
+    // replaced by an item here (DESIGN §37.477). The layout counts positions; a card owns its kind (shopBar.js
+    // splitShopSlots). Sold / empty / unfrozen positions are rerolled as their position's kind.
+    const keep = (s) => (keepFrozen && s && !s.sold && s.frozen ? { ...s } : null);
     const slots = [];
     const fresh = new Set();
     for (let i = 0; i < nChess; i++) {
-      const kept = keep(oldChess[i], 'chess');
+      const kept = keep(oldChess[i]);
       if (kept) slots.push(kept);
       else { slots.push(this._rollChessSlot()); fresh.add(i); }
     }
-    for (let i = 0; i < nItem; i++) slots.push(keep(oldItems[i], 'item') ?? this._rollItemSlot());
+    for (let i = 0; i < nItem; i++) slots.push(keep(oldItems[i]) ?? this._rollItemSlot());
     this.shop.slots = slots;
     this.shop.layout = { chess: nChess, item: nItem };
     const special = skipBondRefresh ? false : this._applyBondRefresh(fresh, nChess);

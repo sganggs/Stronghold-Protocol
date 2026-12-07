@@ -64,6 +64,7 @@ export const SKIPPED_CI_STEPS = [
   { uses: 'actions/setup-node', why: 'GitHub runner: the Node.js of this machine is used' },
   { name: 'Install (npm ci → postinstall copies public/vendor)', why: 'run `npm ci` yourself; it is not a check' },
   { job: 'golden', name: 'Full Golden regression check', run: 'npm run golden', why: 'run `npm run golden` separately for the full corpus' },
+  { job: 'golden-versions', name: 'Historical version Golden check', run: 'node tools/golden.mjs --version ${{ matrix.version }}', why: 'run `node tools/golden.mjs --version <id>` separately for each historical version' },
 ];
 
 /**

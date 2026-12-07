@@ -387,7 +387,9 @@ export function attachAudit(m, { invariants = true, limit = 200 } = {}) {
       if (m.phase !== PHASE.SP_DRAFT || !m.sp) return;
       const s = m.sp;
       if (s.idx >= s.order.length) return;
-      if (m.soloUntimed) { if (m.deadline) fail('untimed 机变 is timed'); } else expectDeadline(s.idx === 0 ? gd.timer('spFirst') : gd.timer('spTurn'), `SP_DRAFT turn ${s.idx}`);
+      // a first-season solo on its clocks (config.version.rules.soloTimed, docs/design/match.md): every 机变 turn 150 s
+      const secs = m.isSolo && gd.config.version?.rules?.soloTimed ? 150 : s.idx === 0 ? gd.timer('spFirst') : gd.timer('spTurn');
+      if (m.soloUntimed) { if (m.deadline) fail('untimed 机变 is timed'); } else expectDeadline(secs, `SP_DRAFT turn ${s.idx}`);
     });
     return res;
   });

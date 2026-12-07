@@ -140,3 +140,27 @@ jobs:
 
       - name: Full Golden regression check
         run: npm run golden
+
+  # The five historical versions' corpora (test/golden/<slug>/), one job each beside the default's: `npm run golden`
+  # compares only the default version, so a change that moved another version's scenarios went green (DESIGN §37.477).
+  golden-versions:
+    name: golden (${{ matrix.version }}, ubuntu, node 22)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [act2autochess@V2_1, act1autochess, act1autochess@V1_1, act3autochess@V3_1, act3autochess@V3_1_1]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install (npm ci → postinstall copies public/vendor)
+        run: npm ci --no-audit --no-fund
+
+      - name: Historical version Golden check
+        run: node tools/golden.mjs --version ${{ matrix.version }}

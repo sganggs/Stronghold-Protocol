@@ -11,7 +11,9 @@
 //
 //   recordError(source, err, detail?)  source: 'error' (uncaught) | 'rejection' (unhandled promise) | 'sim' (a content
 //                                      error the battle isolated) | 'runner' (the local battle runner) | 'request'
-//                                      (a failed request or error push the player was shown)
+//                                      (a failed request or error push the player was shown) | 'shop' (the canvas
+//                                      shop: a picture that did not load or exceeds the GPU's texture size, its spine
+//                                      character, a renderer throw or context loss — ui/shop/host.js, DESIGN §37.478)
 //   errorLog() / errorCount() / clearErrorLog()
 //   setBattleSource(fn)                the battle runner registers how to read the battle on screen
 //   installTrafficMeter() / recordResourceEntry(entry) / trafficSummary() / clearTraffic()   the page's download totals

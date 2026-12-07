@@ -201,6 +201,10 @@ export class ShopSpineView {
       this.tick(performance.now(), true);
     } catch (err) {
       this.debug.error = String((err && err.message) || err);
+      // the 问题反馈 log too (ShopScene.onError → diag.js), not the scene's metrics errors
+      if (this.scene && typeof this.scene.onError === 'function') {
+        try { this.scene.onError(`spine: ${this.debug.error}`); } catch { /* best effort */ }
+      }
     }
     return this;
   }
