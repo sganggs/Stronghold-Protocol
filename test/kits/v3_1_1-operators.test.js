@@ -97,7 +97,7 @@ function arts(amount, res) { return mitigate(amount, 'arts', { def: 0, res }, {}
 // ---------------------------------------------------------------------------------------------------------------
 // 镜匠
 
-test('caledo S2 cuts phys and arts, fills necrosis on the attacker, and leaves true and elemental alone', () => {
+test('caledo S2 cuts phys and arts, fills anger on the attacker, and leaves true and elemental alone', () => {
   const chess = rec('caledo');
   assert.equal(chess.skill.skillId, 'skchr_caledo_2');
   assert.equal(chess.skill.trigger.rule, 'TAKE_DAMAGE');
@@ -119,27 +119,27 @@ test('caledo S2 cuts phys and arts, fills necrosis on the attacker, and leaves t
   h.battle.dealDamage({ source: e, target: u, amount: 1000, type: 'phys' });
   const post = phys(1000, u.s.def);
   approx(lost(hp, u), post * (1 - resist), 1e-3, 'phys cut');
-  approx(e.elem.necrosis, post * ep * elementIntake(e), 1e-3, 'necrosis from the pre-cut amount');
+  approx(e.elem.anger, post * ep * elementIntake(e), 1e-3, 'anger from the pre-cut amount');
 
-  const necrosis = e.elem.necrosis;
+  const anger = e.elem.anger;
   const hp2 = u.hp;
   h.battle.dealDamage({ source: e, target: u, amount: 1000, type: 'arts' });
   const postA = arts(1000, u.s.res);
   approx(lost(hp2, u), postA * (1 - resist), 1e-3, 'arts cut');
-  approx(e.elem.necrosis - necrosis, postA * ep * elementIntake(e), 1e-3, 'arts necrosis');
+  approx(e.elem.anger - anger, postA * ep * elementIntake(e), 1e-3, 'arts anger');
 
-  const held = e.elem.necrosis;
+  const held = e.elem.anger;
   const hp3 = u.hp;
   h.battle.dealDamage({ source: e, target: u, amount: 200, type: 'true' });
   approx(lost(hp3, u), 200, 1e-6, 'true is not cut');
-  assert.equal(e.elem.necrosis, held, 'true does not convert');
+  assert.equal(e.elem.anger, held, 'true does not convert');
 
   const hp4 = u.hp;
   h.battle.dealDamage({ source: e, target: u, amount: 400, type: 'elemental' });
   const elemental = h.battle.dealDamage({ source: e, target: u, amount: 0, type: 'elemental' });
   assert.equal(elemental, 0);
   assert.ok(lost(hp4, u) > 0, 'elemental still hurts');
-  assert.equal(e.elem.necrosis, held, 'elemental does not convert');
+  assert.equal(e.elem.anger, held, 'elemental does not convert');
   u.skill.stop();
   // The skill's max-HP bonus leaves on the next stat refresh. Settle that before reading the hit.
   h.step();
@@ -176,12 +176,12 @@ test('caledo S2 autos on HP damage and then hits every blocked ground enemy', ()
   approx(lost(ha, a), atk, 1e-3, 'first blocked');
   approx(lost(hb, b), atk, 1e-3, 'second blocked');
   assert.equal(fly.hp, hf, 'a ground-only attack leaves the flyer');
-  approx(a.elem.necrosis, atk * ep * elementIntake(a), 1e-3, 'rider on the first');
-  approx(b.elem.necrosis, atk * ep * elementIntake(b), 1e-3, 'rider on the second');
-  assert.equal(fly.elem.necrosis, 0);
+  approx(a.elem.anger, atk * ep * elementIntake(a), 1e-3, 'rider on the first');
+  approx(b.elem.anger, atk * ep * elementIntake(b), 1e-3, 'rider on the second');
+  assert.equal(fly.elem.anger, 0);
 });
 
-test('caledo without the skill hits one enemy and deals no necrosis', () => {
+test('caledo without the skill hits one enemy and deals no anger', () => {
   const h = battle([op(1, ID.caledo, 5)]);
   const a = foe(h.battle, 9, 5);
   const b = foe(h.battle, 9, 5);
@@ -190,8 +190,8 @@ test('caledo without the skill hits one enemy and deals no necrosis', () => {
   const hits = [a, b].filter((e) => e.hp < 20000);
   assert.equal(hits.length, 1, 'one target');
   approx(lost(20000, hits[0]), h.unit(1).s.atk, 1e-3, 'unskilled attack');
-  assert.equal(a.elem.necrosis, 0);
-  assert.equal(b.elem.necrosis, 0);
+  assert.equal(a.elem.anger, 0);
+  assert.equal(b.elem.anger, 0);
 });
 
 test('caledo S1 is the next attack on every blocked enemy and does not open when she is hit', () => {
@@ -220,8 +220,8 @@ test('caledo S1 is the next attack on every blocked enemy and does not open when
   h.step();
   approx(lost(20000, a), atk * 2.2, 1e-3, 'S1 scale');
   approx(lost(20000, b), atk * 2.2, 1e-3, 'S1 second target');
-  approx(a.elem.necrosis, atk * 0.5 * elementIntake(a), 1e-3, 'S1 necrosis');
-  approx(b.elem.necrosis, atk * 0.5 * elementIntake(b), 1e-3, 'S1 necrosis on the second');
+  approx(a.elem.anger, atk * 0.5 * elementIntake(a), 1e-3, 'S1 anger');
+  approx(b.elem.anger, atk * 0.5 * elementIntake(b), 1e-3, 'S1 anger on the second');
 });
 
 test('caledo elite element scale applies only while she is blocking; the burst talent follows the element', () => {
@@ -235,13 +235,13 @@ test('caledo elite element scale applies only while she is blocking; the burst t
   h.step();
   const u = h.unit(1);
   assert.equal(u.findBuff('caledo:craft'), null);
-  h.battle.dealElementDamage({ source: u, target: e, element: 'necrosis', amount: 100 });
-  approx(e.elem.necrosis, 100 * elementIntake(e), 1e-3, 'unblocked');
-  e.elem.necrosis = 0;
+  h.battle.dealElementDamage({ source: u, target: e, element: 'anger', amount: 100 });
+  approx(e.elem.anger, 100 * elementIntake(e), 1e-3, 'unblocked');
+  e.elem.anger = 0;
   e.blockedBy = u;
   u.blocking.push(e);
-  h.battle.dealElementDamage({ source: u, target: e, element: 'necrosis', amount: 100 });
-  approx(e.elem.necrosis, 100 * 1.15 * elementIntake(e), 1e-3, 'blocked scale');
+  h.battle.dealElementDamage({ source: u, target: e, element: 'anger', amount: 100 });
+  approx(e.elem.anger, 100 * 1.15 * elementIntake(e), 1e-3, 'blocked scale');
 
   const plain = battle([op(1, ID.caledo, 5)]);
   const pe = foe(plain.battle, 9, 8);
@@ -249,11 +249,11 @@ test('caledo elite element scale applies only while she is blocking; the burst t
   const pu = plain.unit(1);
   pe.blockedBy = pu;
   pu.blocking.push(pe);
-  plain.battle.dealElementDamage({ source: pu, target: pe, element: 'necrosis', amount: 100 });
-  approx(pe.elem.necrosis, 100 * elementIntake(pe), 1e-3, 'normal has no module scale');
+  plain.battle.dealElementDamage({ source: pu, target: pe, element: 'anger', amount: 100 });
+  approx(pe.elem.anger, 100 * elementIntake(pe), 1e-3, 'normal has no module scale');
 
   pu.hp = pu.s.maxHp - 500;
-  plain.battle.dealElementDamage({ source: null, target: pu, element: 'necrosis', amount: pu.gaugeMax });
+  plain.battle.dealElementDamage({ source: null, target: pu, element: 'anger', amount: pu.gaugeMax });
   approx(pu.findBuff('caledo:craft').mods.hpRegenRatio, 0.05, 1e-9, '狂躁 burst');
   const burned = battle([op(1, ID.caledo, 5)]);
   burned.step();

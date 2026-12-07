@@ -2,13 +2,12 @@
 // 多面镜 cuts the physical and arts HP she takes by damage_resistance. The cut is this buff's injury only:
 // a physTakenMul / artsTakenMul on the skill would apply twice (estimate and injury both read it).
 // [ASSUMED] "转化为一半的狂躁损伤" fills the attacker's gauge by ep_damage_ratio × the pre-cut, post-mitigation
-// amount. On this blackboard that ratio is half of damage_resistance. The engine has no 狂躁 gauge
-// (bonds/regulation.js: Torappu ElementType 5 ANGER stands in as necrosis). True and elemental hits are not
+// amount. On this blackboard that ratio is half of damage_resistance. True and elemental hits are not
 // converted. The fill is deferred so it is not part of the same hit.
-// Each main attack while the skill is up adds attack@ep_damage_ratio × current ATK necrosis on that target.
-// S1 无公差切割 is the next attack: every blocked enemy, atk_scale physical, plus ep_damage_ratio × ATK necrosis.
+// Each main attack while the skill is up adds attack@ep_damage_ratio × current ATK anger on that target.
+// S1 无公差切割 is the next attack: every blocked enemy, atk_scale physical, plus ep_damage_ratio × ATK anger.
 // Module: while she blocks, outgoing element fills × trait.bb.ep_damage_scale (菲莱 / 珊比).
-// 工匠的素养: during an element burst, hp_ratio_1 of max HP per second; a 狂躁 (necrosis) burst uses hp_ratio_2.
+// 工匠的素养: during an element burst, hp_ratio_1 of max HP per second; a 狂躁 (anger) burst uses hp_ratio_2.
 // Talent max_hp 0 is not a stat. S2 stays TAKE_DAMAGE from the record (PLAYING.md: 重装 manuals auto on damage).
 
 import { num, talentBb, traitBb, up } from '../shared/tier1.js';
@@ -29,16 +28,16 @@ function mirrorCut(unit, resist, ep) {
     ev.defer(() => {
       if (!src.alive) return;
       ev.battle.dealElementDamage({
-        source: unit, target: src, element: 'necrosis', amount: before * ep, tags: ['skill'],
+        source: unit, target: src, element: 'anger', amount: before * ep, tags: ['skill'],
       });
     });
   };
 }
 
-function necrosisOnMain(battle, unit, target, kind, ratio) {
+function angerOnMain(battle, unit, target, kind, ratio) {
   if (kind !== 'main' || !target?.alive || !(ratio > 0)) return;
   battle.dealElementDamage({
-    source: unit, target, element: 'necrosis', amount: unit.s.atk * ratio, tags: ['skill'],
+    source: unit, target, element: 'anger', amount: unit.s.atk * ratio, tags: ['skill'],
   });
 }
 
@@ -70,7 +69,7 @@ function caledo(_bb, chess, def) {
         mods: { atkPct: num(sbb.atk), hpPct: num(sbb.max_hp) },
         attack: {
           hitAllBlocked: true,
-          onEachHit({ battle, unit, target, kind }) { necrosisOnMain(battle, unit, target, kind, atkEp); },
+          onEachHit({ battle, unit, target, kind }) { angerOnMain(battle, unit, target, kind, atkEp); },
         },
         onStart({ battle, unit }) {
           battle.addBuff(unit, { key: MIRROR, tags: ['skill'], injury: mirrorCut(unit, resist, ep) });
@@ -85,7 +84,7 @@ function caledo(_bb, chess, def) {
         attack: {
           atkScale: num(sbb.atk_scale, 1),
           hitAllBlocked: true,
-          onEachHit({ battle, unit, target, kind }) { necrosisOnMain(battle, unit, target, kind, ep); },
+          onEachHit({ battle, unit, target, kind }) { angerOnMain(battle, unit, target, kind, ep); },
         },
       };
     }
@@ -107,7 +106,7 @@ function caledo(_bb, chess, def) {
           if (unit.findBuff(CRAFT)) battle.removeBuff(unit, CRAFT);
           return;
         }
-        const ratio = el === 'necrosis' ? ratio2 : ratio1;
+        const ratio = el === 'anger' ? ratio2 : ratio1;
         if (!(ratio > 0)) {
           if (unit.findBuff(CRAFT)) battle.removeBuff(unit, CRAFT);
           return;
