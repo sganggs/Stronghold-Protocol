@@ -19,7 +19,7 @@ const records = [
 }, { myId: 'self', now: i + 1, version }));
 
 for (const [engine, executablePath] of [
-  ['chrome', process.env.CHROME_PATH || '/run/current-system/sw/bin/google-chrome-stable'],
+  ['chrome', process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'],
   ['firefox', process.env.FIREFOX_PATH || '/run/current-system/sw/bin/firefox'],
 ]) test(`${engine}: the current season inherits the strategy mark and pass count from historical records`, {
   skip: process.env.SP_E2E !== '1' || !existsSync(executablePath), timeout: 180000,

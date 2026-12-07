@@ -30,7 +30,7 @@ class RosterMatch extends Match {
 }
 
 for (const [engine, executablePath] of [
-  ['chrome', process.env.CHROME_PATH || '/run/current-system/sw/bin/google-chrome-stable'],
+  ['chrome', process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'],
   ['firefox', process.env.FIREFOX_PATH || '/run/current-system/sw/bin/firefox'],
 ]) test(`${engine}: a spectator sees all four operator rows and live changes, regardless of the watched field`, {
   skip: process.env.SP_E2E !== '1' || !existsSync(executablePath), timeout: 180000,
@@ -123,6 +123,8 @@ for (const [engine, executablePath] of [
     await page.screenshot({ path: `${OUT}/${engine}-switched.png` });
     await page.mouse.click(830, 370);
     await page.waitForSelector('.team__fly-window', { hidden: true });
+    // the close reaches the server as a message: wait for it rather than racing it
+    for (let i = 0; i < 50 && match._peekSubs.has(ownSpectator); i++) await new Promise(r => setTimeout(r, 20));
     assert.equal(match._peekSubs.has(ownSpectator), false);
     assert.deepEqual(problems, []);
   } catch (error) {
