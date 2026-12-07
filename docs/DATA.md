@@ -131,6 +131,10 @@ Top level: `{ season, seasonName, modes, economy, lpCapPerRound, bossOvertimeAft
 | `isSpPrepare`, `isBoss`, `isHidden` | | 机变 before prep / leader round / 隐秘核心 |
 | `bossOvertimeAfter` | `150` | boss rounds: team LP −1 per **real** second after this many real seconds (= 300 game s on the 2× field clock; `m.public.overtimeAt`) |
 
+When building a measured round schedule, each HP buff's `enemy_exclude` determines
+whether it contributes to `supplyHp`. In 规程下半, `aceffect_enemy_11` raises HP for
+the hit-count parts too. The HP component of `aceffect_enemy_38` excludes them.
+
 ### 1.2 `economy`
 
 | Field | Example | Meaning |

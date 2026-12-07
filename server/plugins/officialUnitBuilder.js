@@ -5,6 +5,13 @@ import { extendedGrid } from '../../shared/loadoutRecord.js';
 import { FULL_RANK } from '../../shared/potential.js';
 import { PLACE_ON_RANGED } from '../../shared/highGround.js';
 
+/** Round away float noise; keep integers and huge values untouched. */
+export function cleanNum(v) {
+  if (typeof v !== 'number' || !Number.isFinite(v)) return v;
+  if (Number.isInteger(v) || Math.abs(v) >= 1e6) return v;
+  return Math.round(v * 1e6) / 1e6;
+}
+
 export function createOfficialUnitBuilders(warn = () => {}) {
 // ===== text & blackboard helpers ================================================================
 
@@ -25,13 +32,6 @@ function stripRich(s) {
 }
 /** Raw rich text with newlines normalized (markup kept). */
 function richRaw(s) { return typeof s === 'string' ? unescapeNewlines(s) : s ?? null; }
-
-/** Round away float noise; keep integers and huge values untouched. */
-function cleanNum(v) {
-  if (typeof v !== 'number' || !Number.isFinite(v)) return v;
-  if (Number.isInteger(v) || Math.abs(v) >= 1e6) return v;
-  return Math.round(v * 1e6) / 1e6;
-}
 
 /**
  * Flatten an official blackboard list [{key,value,valueStr}] into { bb, bbStr }.
