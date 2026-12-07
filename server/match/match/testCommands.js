@@ -1,4 +1,3 @@
-import { setEnemies, canTest, resetDamage, endPractice } from './practice.js';
 // server/match/match/testCommands.js — Match methods: g.test, the host's test-mode commands
 // (DESIGN §34.8 phase 2). Installed on Match.prototype by server/match/Match.js.
 //
@@ -42,6 +41,7 @@ import { setEnemies, canTest, resetDamage, endPractice } from './practice.js';
 //   * bond count sets the ordinary extra-member bonus (0..99), allowing activation without
 //     pieces. computeBonds still decides the tier; a mode-disabled bond is refused.
 
+import { setEnemies, canTest, resetDamage, endPractice } from './practice.js';
 import { ERR, PHASE, layerGainRoom } from '../../../shared/constants.js';
 import { parseTestArgs, isTestCommand, TEST_LOG_CAP, TEST_RATE_COUNT, TEST_RATE_WINDOW_MS } from '../../../shared/testMode.js';
 import { OK, fail } from './common.js';

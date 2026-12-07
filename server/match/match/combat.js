@@ -1,9 +1,9 @@
-import { extraEnemies, practiceField, PracticeRunner } from './practice.js';
 // server/match/match/combat.js — Match methods: the battles of a normal round — Battle construction (newBattle, the
 // spawn list sanitised, a player's normal field after the onBattleStart handlers), the COMBAT phase in both modes
 // (server-run streaming, client-side combat), the per-field results and the sim-error log, then 联防 or SETTLE.
 // Installed on Match.prototype by server/match/Match.js (a method container: never instantiated; `this` is the match).
 
+import { extraEnemies, practiceField, PracticeRunner } from './practice.js';
 import { PHASE, GEO } from '../../../shared/constants.js';
 import { deriveSeed } from '../../sim/rng.js';
 import { withBounties } from '../waves.js';

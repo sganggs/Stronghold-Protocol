@@ -1,4 +1,3 @@
-import { canTest } from './practice.js';
 // server/match/match/messaging.js — Match methods: messaging — unicast, broadcast, toasts, the ticker lines
 // (config.broadcasts by type; the remake's CUSTOM lines), the dirty marks and flush: m.private per player only when it
 // changed (plus the prep scouts of that player's board), m.public throttled (DELAYS.PUBLIC_THROTTLE) and deduplicated.
@@ -7,6 +6,7 @@ import { canTest } from './practice.js';
 // `args` so the client can fill the localized config.broadcasts template.
 // Installed on Match.prototype by server/match/Match.js (a method container: never instantiated; `this` is the match).
 
+import { canTest } from './practice.js';
 import { DELAYS } from './common.js';
 import { wireMessage } from '../../../shared/i18n.js';
 

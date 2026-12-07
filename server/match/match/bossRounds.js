@@ -1,4 +1,3 @@
-import { extraEnemies, practiceGroups, practiceField, PracticeRunner, jumpPending } from './practice.js';
 // server/match/match/bossRounds.js — Match methods: the Final Assault / Hidden Core (the rules:
 // server/match/finalAssault.js) — the boss fields and the shared pool; client-side boss fields (plausibility budgets on
 // the field clock, cumulative credits, handovers, the boss clock, the end: pool 0 → victory, team LP 0 → defeat);
@@ -6,6 +5,7 @@ import { extraEnemies, practiceGroups, practiceField, PracticeRunner, jumpPendin
 // RESULT.
 // Installed on Match.prototype by server/match/Match.js (a method container: never instantiated; `this` is the match).
 
+import { extraEnemies, practiceGroups, practiceField, PracticeRunner, jumpPending } from './practice.js';
 import { PHASE, GEO } from '../../../shared/constants.js';
 import { createRng, deriveSeed } from '../../sim/rng.js';
 import { creditedKillsOf } from '../../sim/spec.js';
