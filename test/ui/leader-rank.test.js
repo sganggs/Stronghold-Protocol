@@ -158,3 +158,25 @@ test('a tall right column (可露希尔\'s TV + the overtime warning) moves the 
   assert.equal(v.props.style, 'top:248px;right:73px');
   assert.equal(LeaderRank({ rows: ROWS, players: PLAYERS, maxHp: 100, hidden: false, onToggle() {} }).props.style, null);
 });
+
+
+test('the owner’s DIY pick supplies the actual portrait and elite form', async () => {
+  const { getVersionData } = await import('../../server/data.js');
+  const { data } = await import('../../public/js/data.js');
+  const gd = getVersionData('act3autochess@V3_1_1');
+  const slot = 'chess_char_5_diy1_a';
+  const chars = gd.backups.diy.prototypes[5].slice(0, 2);
+  const rows = chars.map((charId, i) => {
+    const chess = i ? slot.replace(/_a$/, '_b') : slot;
+    const { skillIndex, uniEquipId } = gd.backups.diy.locked[5][charId];
+    return { ...ROWS[i], chess, tier: 5, diy: { charId, skillIndex, uniEquipId } };
+  });
+  data.setContent({ id: 'd'.repeat(64), values: { chess: gd.chess, backups: gd.backups } });
+  try {
+    const shown = LeaderRank({ rows, players: PLAYERS, maxHp: 100, hidden: false, onToggle() {} });
+    const thumbs = [...walk(shown)].filter(v => v.type?.name === 'UnitThumb');
+    assert.deepEqual(thumbs.map(v => v.props.rec?.charId), chars);
+    assert.deepEqual(thumbs.map(v => v.props.rec?.isGolden), [false, true]);
+    assert.deepEqual(thumbs.map(v => v.props.tier), [5, 5]);
+  } finally { data.setContent(null); }
+});

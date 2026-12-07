@@ -9,6 +9,8 @@ import { html, Icon } from './components.js';
 import { UnitThumb } from './gameComponents.js';
 import { t } from '../../../shared/i18n.js';
 import { loadPref, savePref } from '../store.js';
+import { data } from '../data.js';
+import { diyRecordFor } from './gameLogic/diy.js';
 
 const PREF = 'leaderRankHidden';
 
@@ -123,11 +125,14 @@ export function LeaderRank({ rows, players, maxHp, hidden, onToggle, spot = null
       style=${spot ? `top:${spot.top}px;right:${spot.right}px` : null}>
     <button type="button" class="ldmg__toggle" onClick=${onToggle}>${hidden ? t('显示') : t('隐藏')}</button>
     ${hidden ? null : html`<ol class="ldmg__list">
-      ${list.map((row) => html`<li key=${`${row.pid}:${row.uid}`} class="ldmg__row">
-        <${UnitThumb} kind="chess" id=${row.chess} tier=${row.tier} size="xs" ownerId=${row.pid} />
+      ${list.map(row => {
+        const rec = row.diy ? diyRecordFor(data.lookup('chess', row.chess), row.diy,
+          { chess: data.get('chess'), backups: data.get('backups') }) : null;
+        return html`<li key=${`${row.pid}:${row.uid}`} class="ldmg__row">
+        <${UnitThumb} kind="chess" id=${row.chess} rec=${rec} tier=${row.tier} size="xs" ownerId=${row.pid} />
         <span class="ldmg__name">${names.get(row.pid) || row.pid}</span>
         <span class="ldmg__share" title=${t('对领袖伤害占比')}><${Icon} name="sword" />${`${leaderSharePct(row.dmg, maxHp)}%`}</span>
-      </li>`)}
+      </li>`; })}
     </ol>`}
   </aside>`;
 }
