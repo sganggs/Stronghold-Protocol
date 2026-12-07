@@ -5,6 +5,7 @@ import {
   num, defOf, talentBb, traitBb, altSkills, instantKindOf, alive, gridKeys, fx, copyGrid, enemiesOn, whileTrue,
   isLeader,
 } from '../shared/tier3.js';
+import { damageAttackType } from '../../../attack.js';
 
 /** 忍冬 S3's 迷彩 (until her next cast): its own buff key, never merged with another unit status. */
 const CAMOU_KEY = 'vulpis:camou';
@@ -91,16 +92,23 @@ export default {
           // re-entrancy guard: content that turns a hit into HP loss credited to her (频次 enemies: every instance
           // = 1 HP) would otherwise feed the bonus back into itself until the hook-depth limit
           let busy = false;
+          // vulpis_t_1 (ON_OUTPUT_MODIFIER): FilterDamageModifer on attack type ADDITION, then IfNot — an ADDITION hit of hers
+          // (a bond's or an item's rider, this bonus itself) does not raise the bonus (GitHub #1063 sweep)
           battle.on('damaged', (ctx) => {
             const e = ctx.target;
             if (busy || ctx.source !== unit || e.side !== 'enemy' || ctx.type === 'element' || ctx.dmg?.tags?.includes('vulpisHunt')) return;
+            if (damageAttackType(ctx.dmg) === 'ADDITION') return;
             let t = marks.get(e.id);
             // PRTS talent remarks: the first damage instance also receives the arts addition.
             if (t == null) { t = battle.time; marks.set(e.id, t); }
             if (battle.time - t <= num(t0.interval, 10) + 1e-9 && e.alive) {
               busy = true;
-              // PRTS 备注 "伤害类型为法术附加伤害": tag addition (no 叙拉古 6 roll)
-              try { battle.dealDamage(unit, e, { amount: unit.s.atk * num(t0.atk_scale), type: 'arts', canDodge: false, tags: ['talent', 'vulpisHunt', 'addition'] }); } finally { busy = false; }
+              // PRTS 备注 "伤害类型为法术附加伤害"; vulpis_t_1's AdvancedApplyDamage: MAGICAL, _attackType ADDITION, _applyWay NONE.
+              // Tag addition (no 叙拉古 6 roll). As an inferred NORMAL hit, 伊比利亚骨刺刀 / 天马之耀 answered it and it answered them.
+              try {
+                battle.dealDamage(unit, e, { amount: unit.s.atk * num(t0.atk_scale), type: 'arts', canDodge: false,
+                  attackType: 'ADDITION', applyWay: 'NONE', tags: ['talent', 'vulpisHunt', 'addition'] });
+              } finally { busy = false; }
             }
           }, { owner: unit });
           battle.on('kill', (ctx) => { if (ctx.killer === unit && unit.skill?.active) unit.mem.vulpisKill = true; }, { owner: unit });

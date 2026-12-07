@@ -523,35 +523,37 @@ function riderBattle(carrier, { allies = [], bonds = {} } = {}) {
 
 const kazimierzSix = { kazimierzShip: { count: 6, active: true, tier: 2, layers: 10 } };
 
-test('伊比利亚骨刺刀 allows a 卡西米尔 rider on its own arts hit', () => {
+test('伊比利亚骨刺刀\'s hit is ADDITION (acarm133 template): the 卡西米尔 rider follows the base hit, not the knife', () => {
   // chess_char_6_05_a is 耀骑士临光 on this version. Her deploy burst is before the slice.
+  // §37.427 kept the knife NORMAL for want of a source; the client's act3autochess_equip_acarm133_global_buff deals
+  // MAGICAL _attackType ADDITION / _applyWay ALL, and kazimierz_power[ex_damage] filters ADDITION (#1063 sweep, §37.468).
   const h = riderBattle({ chessId: 'chess_char_6_05_a', items: [A('3_14')] }, { bonds: kazimierzSix });
   const start = h.hooksOf('damaged').length;
   h.b.dealDamage({ source: h.unit(1), target: h.enemies()[0], amount: 500, type: 'phys' });
   const hits = h.hooksOf('damaged').slice(start);
   const knife = hits.filter((c) => c.dmg.tags.includes('item:bone'));
-  assert.equal(hits.filter((c) => c.dmg.tags.includes('bond:kazimierz')).length, 2, 'one for the base hit and one for the knife');
+  assert.equal(hits.filter((c) => c.dmg.tags.includes('bond:kazimierz')).length, 1, 'the base hit only');
   assert.equal(knife.length, 1);
-  assert.equal(knife[0].dmg.attackType, 'NORMAL');
-  assert.equal(hits.length, 4);
+  assert.equal(knife[0].dmg.attackType, 'ADDITION');
+  assert.equal(knife[0].dmg.applyWay, 'ALL');
+  assert.equal(hits.length, 3);
   assert.deepEqual(h.b.errors, []);
 });
 
-test('伊比利亚骨刺刀 triggers one 予愿安洁莉娜 T1 addition from the knife hit', () => {
+test('伊比利亚骨刺刀 and 予愿安洁莉娜 T1 are both ADDITION: neither follows the other, both follow her other hits', () => {
   const h = riderBattle({ diy: { slot: 6, charId: 'char_1015_aglna2', skillIndex: 2 }, items: [A('3_14')] });
   const source = h.unit(1), target = h.enemies()[0];
   assert.equal(source.defId, 'chess_char_6_diy1_a');
   assert.equal(source.skill.id, 'skchr_aglna2_3');
   const start = h.hooksOf('damaged').length;
-  // The knife follows a DoT tick. T1 skips the tick, so its only eligible hit is the knife.
+  // The knife follows a DoT tick. T1 skips the tick, and the knife's hit is ADDITION (acarm133), so T1 skips that too.
   h.b.dealDamage({ source, target, amount: 500, type: 'arts', attackType: 'BUFF', tags: ['dot'] });
   const hits = h.hooksOf('damaged').slice(start);
   const talent = hits.filter((c) => c.dmg.tags.includes('aglna2:extra'));
   const knife = hits.filter((c) => c.dmg.tags.includes('item:bone'));
   assert.deepEqual({ talent: talent.length, knife: knife.length, hits: hits.length, errors: h.b.errors.map((e) => e.label) },
-    { talent: 1, knife: 1, hits: 3, errors: [] });
-  assert.equal(talent[0].dmg.attackType, 'ADDITION');
-  assert.equal(knife[0].dmg.attackType, 'NORMAL');
+    { talent: 0, knife: 1, hits: 2, errors: [] });
+  assert.equal(knife[0].dmg.attackType, 'ADDITION');
 
   const beforeAddition = h.hooksOf('damaged').length;
   h.b.dealDamage({ source, target, amount: 100, type: 'arts', attackType: 'ADDITION' });
@@ -560,9 +562,11 @@ test('伊比利亚骨刺刀 triggers one 予愿安洁莉娜 T1 addition from the
   const beforeNormal = h.hooksOf('damaged').length;
   h.b.dealDamage({ source, target, amount: 500, type: 'phys' });
   const normalHits = h.hooksOf('damaged').slice(beforeNormal);
-  assert.equal(normalHits.filter((c) => c.dmg.tags.includes('aglna2:extra')).length, 2, 'T1 follows the base hit and the knife once each');
-  assert.equal(normalHits.filter((c) => c.dmg.tags.includes('item:bone')).length, 1);
-  assert.equal(normalHits.length, 4, 'base, knife and two T1 additions');
+  const extra = normalHits.filter((c) => c.dmg.tags.includes('aglna2:extra'));
+  assert.equal(extra.length, 1, 'T1 follows the base hit only');
+  assert.equal(extra[0].dmg.attackType, 'ADDITION');
+  assert.equal(normalHits.filter((c) => c.dmg.tags.includes('item:bone')).length, 1, 'the knife follows the base hit only');
+  assert.equal(normalHits.length, 3, 'base, knife and one T1 addition');
   assert.equal(h.b.errorCount, 0);
   assert.deepEqual(h.b.errors, []);
 });

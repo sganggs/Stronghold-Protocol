@@ -660,6 +660,8 @@ const BY_BUFF = {
     // Disposing the scope only unsubscribes future damage triggers. Earned layers belong to the round pool.
   },
   // 伊比利亚骨刺刀: each non-proc damage also deals 1 + double_damage arts hits of atk_scale × ATK. Not bond-gated.
+  // The template's AdvancedApplyDamage nodes are MAGICAL, _attackType ADDITION, _applyWay ALL: the riders that skip
+  // ADDITION (奥术, 卡西米尔, 忍冬's 追凶, the knife itself) do not answer these hits (GitHub #1063 sweep).
   act3autochess_equip_acarm133_global_buff(battle, u, p, S) {
     const sc = num(p.atk_scale);
     const hits = 1 + Math.max(0, Math.floor(num(p.double_damage)));
@@ -668,7 +670,7 @@ const BY_BUFF = {
       // not on an addition either (a module's arts rider such as 棘刺's LOR-X): the two would feed each other
       if (isProc(c.dmg) || damageAttackType(c.dmg) === 'ADDITION') return;
       for (let i = 0; i < hits && t.alive; i++) {
-        battle.dealDamage(u, t, { amount: u.s.atk * sc, type: 'arts', tags: procTags('bone') });
+        battle.dealDamage(u, t, { amount: u.s.atk * sc, type: 'arts', attackType: 'ADDITION', applyWay: 'ALL', tags: procTags('bone') });
       }
     });
   },
