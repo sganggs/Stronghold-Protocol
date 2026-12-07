@@ -21,6 +21,7 @@ test('missing and malformed counters never display NaN or an unrelated badge', (
 test('规程 counters use separate labels for purchased operators, discounts and promotion uses', () => {
   const progress = (progressType, current, total) => strategyProgressModel({ progressType, progress: { current, total } });
   assert.deepEqual(progress('purchase', 0, 3).lines, [['购买干员', '0 / 3']]);
+  assert.deepEqual(progress('shop-discount', 2, 3).lines, [['获得干员', '2 / 3']]);
   assert.equal(progress('shop-discount', 3, 3).badge, '本级已生效');
   assert.equal(progress('equipment-merge', 1, 1).badge, '本回合已用尽');
   assert.equal(strategyProgressModel({ progressType: 'special-refresh', remaining: 1 }).badge, '剩余 1 次');

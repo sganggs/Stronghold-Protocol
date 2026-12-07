@@ -28,8 +28,11 @@ export function bandProgressView(ps) {
   }
   if ((p = params('gain_bond_cnt_shop_up_discount'))) {
     const total = positive(p.count);
-    return total && ps.shop.level < ps.gd.maxShopLevel
-      ? capped('shop-discount', count(`command:discount:${ps.shop.level}`), total) : null;
+    if (!total || ps.shop.level >= ps.gd.maxShopLevel) return null;
+    const doneLevel = count('command:discount:doneLevel');
+    const current = doneLevel === ps.shop.level ? total
+      : (doneLevel > 0 && doneLevel < ps.shop.level ? 0 : count('command:discount'));
+    return capped('shop-discount', current, total);
   }
   if ((p = params('buy_bond_char_cnt_gain_equip'))) {
     const total = positive(p.count);

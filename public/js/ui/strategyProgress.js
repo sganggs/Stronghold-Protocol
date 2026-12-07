@@ -5,7 +5,7 @@ import { t, N_ } from '../../../shared/i18n.js';
 const LABELS = {
   refresh: N_('主动刷新'), spend: N_('累计消费'),
   income: N_('下回合追加资金'), exchange: N_('本回合交换'), discount: N_('本回合优惠'),
-  'shop-discount': N_('当前等级获得的干员'), purchase: N_('购买干员'), 'refresh-income': N_('本回合主动刷新'),
+  'shop-discount': N_('获得干员'), purchase: N_('购买干员'), 'refresh-income': N_('本回合主动刷新'),
   promotion: N_('本回合晋升精锐'), 'equipment-merge': N_('本回合装备合并'),
 };
 const CONSUMED = new Set(['exchange', 'discount', 'refresh-income', 'promotion', 'equipment-merge']);

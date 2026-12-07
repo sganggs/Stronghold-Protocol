@@ -90,12 +90,15 @@ test('regulation gains, purchases and spending follow the actual shop level and 
   const id = bond => Object.values(regulation.chess).find(c => !c.isGolden && c.bonds.includes(bond)).chessId;
   const gain = bond => h.m.dispatch(ps, 'onGain', { kind: 'chess', piece: { id: id(bond) } });
   const purchase = bond => h.m.dispatch(ps, 'onBuy', { kind: 'chess', slot: { id: id(bond) } });
-  ps.shop.upgradePrice = 8;
+  ps.shop.level = 3; ps.shop.upgradePrice = 11;
   gain('victoriaShip'); gain('sargonShip'); gain('sargonShip');
   assert.deepEqual(counter(), { progressType: 'shop-discount', progress: { current: 2, total: 3 } });
+  assert.ok(ps.levelUp().ok);
+  assert.deepEqual(counter(), { progressType: 'shop-discount', progress: { current: 2, total: 3 } });
+  const priceBefore = ps.shop.upgradePrice;
   gain('sargonShip'); gain('sargonShip');
   assert.deepEqual(effect().progress, { current: 3, total: 3 });
-  assert.equal(ps.shop.upgradePrice, 5);
+  assert.equal(ps.shop.upgradePrice, Math.max(0, priceBefore - 3));
   assert.ok(ps.levelUp().ok);
   assert.equal(effect().progress.current, 0);
   assert.ok(ps.levelUp().ok);
