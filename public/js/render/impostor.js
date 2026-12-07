@@ -6,14 +6,14 @@
 // load/store on tiled GPUs. Instead of one RenderTexture per unit (one framebuffer switch each), every due
 // impostor of a frame is drawn into slots of a few shared atlas pages in ONE render call per page, before the
 // main pass starts:
-//   page  = RenderTexture (2048² physical px) + a batch container [erasers…, slot boxes…]
-//   slot  = shelf-packed rect (16 px grid) owned by one unit; erased (ERASE blend quad over exactly the slot) then
+//   page  = RenderTexture (2048² physical px) + a batch container of slot boxes
+//   slot  = shelf-packed rect (16 px grid) owned by one unit; cleared with a framebuffer scissor (`_clearSlots`) then
 //           redrawn when due. The skeleton is drawn inside the slot's own box — a container masked by the slot
 //           rectangle, which PIXI turns into a scissor rect (an axis-aligned rectangle mask: no stencil, no render-pass
 //           break) — so nothing a unit draws can land outside its slot: a pose wider than the unit's box (render/units.js
 //           _impBox) is cut at the slot's edge instead of painting into the neighbouring slots or the free space
-//           around them, where no eraser ever cleared it again (GitHub #542: 野鬃's flag, 浊心斯卡蒂's S3 flight).
-//           Every redraw therefore starts from an empty slot: its eraser clears all the slot can hold.
+//           around them, where later redraws cannot clear it (GitHub #542: 野鬃's flag, 浊心斯卡蒂's S3 flight).
+//           Every redraw therefore starts from an empty slot.
 // Pages are created on demand (≤ MAX_PAGES); when every page is full `alloc` returns null and the unit renders
 // directly (still correct, just not batched). A shelf whose last slot is freed is emptied for reuse, and empty shelves
 // at the top of a page are given back (a page whose slots are all freed — every battle / prep rebuild — starts over):
@@ -36,20 +36,29 @@ const MAX_PAGES = { main: 3, clip: 2 };
 const PAGE_PX = { main: 2048, clip: 1024 };
 const GRID = 16;
 
+/** Quantize a renderer / impostor resolution to 0.25 steps so 16 px shelf slots land on exact integer physical texels. */
+export function quantizeAtlasRes(resolution, maxResolution = 2) {
+  const cap = Number.isFinite(maxResolution) && maxResolution >= 1 ? Math.min(3, maxResolution) : 2;
+  return Math.max(1, Math.round(Math.min(cap, Number(resolution) || 1) * 4) / 4);
+}
+
 export class ImpostorAtlas {
-  /** @param {any} renderer PIXI renderer */
-  constructor(renderer) {
+  /**
+   * @param {any} renderer PIXI renderer
+   * @param {{ maxResolution?: number }} [opts]
+   */
+  constructor(renderer, { maxResolution = 2 } = {}) {
     this.P = globalThis.PIXI;
     this.R = renderer;
-    this.res = Math.max(1, Math.min(2, renderer.resolution || 1));
+    this.res = quantizeAtlasRes(renderer?.resolution, maxResolution);
     this.pages = [];
     this.parked = new this.P.Container(); // skeletons of impostor units (never rendered directly)
     this.parked.visible = false;
     this.stats = { pages: 0, slots: 0, drawn: 0, full: 0 };
   }
 
-  /** CSS px per side of a page of `kind`. */
-  sizeOf(kind) { return Math.floor(PAGE_PX[kind] / this.res); }
+  /** CSS px per side of a page of `kind` (a multiple of GRID so `size * this.res` is an exact integer). */
+  sizeOf(kind) { return Math.floor(PAGE_PX[kind] / (this.res * GRID)) * GRID; }
 
   _page(kind) {
     if (this.pages.filter((p) => p.kind === kind).length >= MAX_PAGES[kind]) return null;
@@ -58,10 +67,9 @@ export class ImpostorAtlas {
     const rt = P.RenderTexture.create({ width: size, height: size, resolution: this.res });
     try { rt.framebuffer.enableStencil(); } catch { /* masks fall back to scissor */ }
     const batch = new P.Container();
-    const erasers = new P.Container();
     const boxes = new P.Container();
-    batch.addChild(erasers, boxes);
-    const page = { kind, size, rt, batch, erasers, boxes, shelves: [], nextY: 0, queued: 0, cleared: false, index: this.pages.length };
+    batch.addChild(boxes);
+    const page = { kind, size, rt, batch, boxes, shelves: [], nextY: 0, queued: 0, queuedSlots: new Set(), cleared: false, index: this.pages.length };
     this.pages.push(page);
     this.stats.pages = this.pages.length;
     return page;
@@ -101,12 +109,6 @@ export class ImpostorAtlas {
   _slot(page, sh, x, w) {
     const P = this.P;
     const y = sh.y, h = sh.h;
-    const eraser = new P.Sprite(P.Texture.WHITE);
-    eraser.blendMode = P.BLEND_MODES.ERASE;
-    eraser.position.set(x, y);
-    eraser.width = w; eraser.height = h;
-    eraser.visible = false;
-    page.erasers.addChild(eraser);
     // the slot's own pass: its skeleton is drawn in `box`, clipped to the slot rectangle (a scissor rect)
     const mask = new P.Graphics();
     mask.beginFill(0xffffff, 1);
@@ -119,7 +121,7 @@ export class ImpostorAtlas {
     page.boxes.addChild(box);
     const tex = new P.Texture(page.rt.baseTexture, new P.Rectangle(x, y, w, h));
     sh.live = (sh.live || 0) + 1;
-    return { page, shelf: sh, clip: page.kind === 'clip', x, y, w, h, eraser, box, mask, tex, freed: false };
+    return { page, shelf: sh, clip: page.kind === 'clip', x, y, w, h, box, mask, tex, freed: false };
   }
 
   /** Back to the parking lot: every skeleton queued in a slot's box (never destroyed here — the actors own them). */
@@ -132,7 +134,7 @@ export class ImpostorAtlas {
     if (!slot || slot.freed) return;
     slot.freed = true;
     this.stats.slots = Math.max(0, this.stats.slots - 1);
-    try { slot.eraser.destroy(); } catch { /* ignore */ }
+    if (slot.page.queuedSlots.delete(slot)) slot.page.queued = slot.page.queuedSlots.size;
     try {
       this._unqueue(slot);   // a skeleton queued this frame (its unit left impostor mode) is not destroyed with the box
       slot.box.mask = null;
@@ -162,27 +164,50 @@ export class ImpostorAtlas {
   draw(slot, obj, m) {
     if (!slot || slot.freed || !obj) return;
     const page = slot.page;
-    slot.eraser.visible = true;
     obj.position.set(slot.x + m.tx, slot.y + m.ty);
     obj.scale.set(m.a, m.d);
     obj.visible = true;
     if (obj.parent !== slot.box) slot.box.addChild(obj);
     slot.box.visible = true;
-    page.queued++;
+    page.queuedSlots.add(slot);
+    page.queued = page.queuedSlots.size;
+  }
+
+  /** Clear queued slot rectangles directly via GL scissor instead of per-slot ERASE blend sprites. */
+  _clearSlots(page) {
+    const gl = this.R?.gl;
+    if (!gl || typeof this.R.renderTexture?.bind !== 'function') return;
+    this.R.batch?.flush?.();
+    this.R.renderTexture.bind(page.rt);
+    const hadScissor = gl.isEnabled(gl.SCISSOR_TEST);
+    const prevScissor = hadScissor ? gl.getParameter(gl.SCISSOR_BOX) : null;
+    gl.enable(gl.SCISSOR_TEST);
+    gl.clearColor(0, 0, 0, 0);
+    try {
+      for (const { x, y, w, h } of page.queuedSlots) {
+        const x0 = Math.round(x * this.res), y0 = Math.round(y * this.res);
+        gl.scissor(x0, y0, Math.round((x + w) * this.res) - x0, Math.round((y + h) * this.res) - y0);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+      }
+    } finally {
+      if (hadScissor && prevScissor) gl.scissor(prevScissor[0], prevScissor[1], prevScissor[2], prevScissor[3]);
+      else gl.disable(gl.SCISSOR_TEST);
+    }
   }
 
   /** Render every queued slot: one render call per page with queued work. */
   flush() {
     let drawn = 0;
     for (const page of this.pages) {
-      if (!page.queued) continue;
+      if (!page.queuedSlots.size) continue;
       try {
+        if (page.cleared) this._clearSlots(page);
         this.R.render(page.batch, { renderTexture: page.rt, clear: !page.cleared, skipUpdateTransform: false });
         page.cleared = true;
+        drawn += page.queuedSlots.size;
       } catch { /* lost context etc. */ }
-      drawn += page.queued;
+      page.queuedSlots.clear();
       page.queued = 0;
-      for (const e of page.erasers.children) e.visible = false;
       // back to the parking lot until due again
       for (const box of page.boxes.children) {
         if (!box.visible) continue;
@@ -198,7 +223,7 @@ export class ImpostorAtlas {
    * hold no pixels, so each page is cleared on its next render; the units redraw their slots (app.js marks them dirty).
    */
   contextLost() {
-    for (const page of this.pages) { page.cleared = false; page.queued = 0; }
+    for (const page of this.pages) { page.cleared = false; page.queuedSlots.clear(); page.queued = 0; }
   }
 
   destroy() {

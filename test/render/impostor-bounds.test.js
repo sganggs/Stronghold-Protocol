@@ -22,12 +22,12 @@ import { presetCamera } from '../../public/js/render/projection.js';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const rt = createRequire(path.join(ROOT, 'package.json'))('@pixi-spine/runtime-3.8');
 
-let fake, spine, units, ImpostorAtlas;
+let fake, spine, units, ImpostorAtlas, quantizeAtlasRes;
 before(async () => {
   fake = installFakePixi();
   spine = await import('../../public/js/render/spine.js');
   units = await import('../../public/js/render/units.js');
-  ({ ImpostorAtlas } = await import('../../public/js/render/impostor.js'));
+  ({ ImpostorAtlas, quantizeAtlasRes } = await import('../../public/js/render/impostor.js'));
 });
 after(() => fake.restore());
 
@@ -280,14 +280,24 @@ describe('impostor box (render/units.js impostorBox, playedClips)', () => {
 });
 
 describe('impostor atlas (render/impostor.js): every slot is cleared and clipped to itself', () => {
-  /** An atlas on the fake PIXI with a renderer that records what each page render contained. */
-  function atlas() {
+  /** An atlas on the fake PIXI with a renderer that records what each page render and scissored clear contained. */
+  function atlas(resolution = 1) {
     const renders = [];
-    const R = { resolution: 1, render: (obj, o) => renders.push({ clear: o.clear, boxes: obj.children[1].children.filter((b) => b.visible).length }) };
-    return { imp: new ImpostorAtlas(R), renders };
+    const scissors = [];
+    const gl = {
+      SCISSOR_TEST: 0x0c11, COLOR_BUFFER_BIT: 0x4000, SCISSOR_BOX: 0x0c10,
+      isEnabled: () => false, getParameter: () => [0, 0, 0, 0], enable() {}, disable() {}, clearColor() {},
+      scissor: (x, y, w, h) => scissors.push([x, y, w, h]),
+      clear() {},
+    };
+    const R = {
+      resolution, gl, renderTexture: { bind() {} },
+      render: (obj, o) => renders.push({ clear: o.clear, boxes: obj.children[0].children.filter((b) => b.visible).length }),
+    };
+    return { imp: new ImpostorAtlas(R), renders, scissors };
   }
 
-  test('a slot owns an eraser and a box masked by exactly its rectangle (PIXI draws a rectangle mask as a scissor rect)', () => {
+  test('a slot owns a box masked by exactly its rectangle (PIXI draws a rectangle mask as a scissor rect)', () => {
     const { imp } = atlas();
     const drawn = [];
     const drawRect = fake.P.Graphics.prototype.drawRect;
@@ -298,32 +308,61 @@ describe('impostor atlas (render/impostor.js): every slot is cleared and clipped
         assert.deepEqual(s.mask.rect, [s.x, s.y, s.w, s.h], 'mask = the slot');
         assert.equal(s.box.mask, s.mask);
         assert.equal(s.mask.parent, s.box, 'the mask lives in the box (its transform follows the page)');
-        assert.deepEqual([s.eraser.x, s.eraser.y, s.eraser.width, s.eraser.height], [s.x, s.y, s.w, s.h], 'the eraser clears all of it');
+        assert.equal(s.eraser, undefined, 'no per-slot ERASE sprite: slots clear via scissored gl.clear');
         assert.equal(s.box.visible, false, 'nothing drawn until queued');
       }
       assert.equal(drawn.length, 2);
     } finally { fake.P.Graphics.prototype.drawRect = drawRect; }
   });
 
-  test('a queued skeleton is drawn inside its slot box, then parked; freeing a slot never destroys a skeleton queued in it', () => {
-    const { imp, renders } = atlas();
+  test('a queued skeleton is drawn inside its slot box, cleared via scissor on redraw, then parked; freeing a slot never destroys a skeleton queued in it', () => {
+    const { imp, renders, scissors } = atlas();
     const s = imp.alloc(100, 110), t = imp.alloc(100, 110);
     const body = new fake.P.Container(), other = new fake.P.Container();
     imp.park(body); imp.park(other);
     imp.draw(s, body, { a: 0.3, d: 0.3, tx: 40, ty: 90 });
     assert.equal(body.parent, s.box);
-    assert.ok(s.box.visible && s.eraser.visible && !t.box.visible);
+    assert.ok(s.box.visible && !t.box.visible);
     assert.deepEqual([body.x, body.y], [s.x + 40, s.y + 90]);
     imp.flush();
     assert.deepEqual(renders, [{ clear: true, boxes: 1 }], 'one render of the page: the queued slot only');
+    assert.deepEqual(scissors, [], 'first render clears the whole page at once');
     assert.equal(body.parent, imp.parked);
-    assert.ok(!s.box.visible && !s.eraser.visible && !body.visible);
+    assert.ok(!s.box.visible && !body.visible);
+    // redraw s on an already-cleared page: _clearSlots scissors exact physical slot bounds
+    imp.draw(s, body, { a: 0.3, d: 0.3, tx: 40, ty: 90 });
+    imp.flush();
+    assert.deepEqual(renders.at(-1), { clear: false, boxes: 1 }, 'later passes do not clear the whole page');
+    assert.deepEqual(scissors, [[s.x, s.y, s.w, s.h]], 'queued slot cleared via gl.scissor');
     imp.draw(t, other, { a: 1, d: 1, tx: 0, ty: 0 });
     imp.free(t);                                        // its unit left impostor mode before the flush
     assert.ok(!other.destroyed && other.parent === imp.parked, 'the skeleton went back to the lot');
     assert.ok(t.box.destroyed, 'the box and its mask are gone');
+    assert.equal(t.page.queued, 0, 'freed slot removed from queued set');
     imp.flush();
-    assert.deepEqual(renders.at(-1), { clear: false, boxes: 0 }, 'later passes do not clear the page');
+    assert.equal(renders.length, 2, 'no empty render pass after freeing the only queued slot');
+  });
+
+  test('fractional DPRs quantize to 0.25 steps (capped at QUALITY_RES = 2 by default) so page and slot dimensions land on exact integer physical texels', () => {
+    for (const raw of [1, 1.1, 1.25, 1.333, 1.5, 1.65, 1.75, 2, 2.3, 2.5, 3]) {
+      const q = quantizeAtlasRes(raw);
+      assert.ok(q >= 1 && q <= 2, `${raw} → ${q} within default cap 2`);
+      assert.equal((q * 4) % 1, 0, `${raw} → ${q}`);
+      const { imp, scissors } = atlas(q);
+      assert.equal(imp.res, q, 'quantized renderer.resolution matches impostor atlas resolution 1:1');
+      for (const kind of ['main', 'clip']) {
+        const phys = imp.sizeOf(kind) * imp.res;
+        assert.equal(phys % 1, 0, `${kind} at ${raw} (${imp.res}): physical size ${phys} is an integer`);
+      }
+      const slot = imp.alloc(95, 130);
+      const body = new fake.P.Container();
+      imp.park(body);
+      imp.draw(slot, body, { a: 1, d: 1, tx: 0, ty: 0 }); imp.flush();
+      imp.draw(slot, body, { a: 1, d: 1, tx: 0, ty: 0 }); imp.flush();
+      assert.deepEqual(scissors[0], [slot.x * imp.res, slot.y * imp.res, slot.w * imp.res, slot.h * imp.res]);
+      assert.ok(scissors[0].every((v) => Number.isInteger(v)), `scissor rect at ${imp.res} is exact integers`);
+      imp.destroy();
+    }
   });
 });
 
