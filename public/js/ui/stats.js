@@ -850,6 +850,18 @@ function usedBondIdsOf(player) {
   return [...new Set(ids.filter((id) => typeof id === 'string' && id.length).map((id) => id.slice(0, 64)))].slice(0, MAX_BONDS);
 }
 
+// [ASSUMED] Progress carries across versions for the same strategy portrait (iconId in the six band catalogs).
+// The third season renamed these IDs; settlement and version-specific aggregate keys remain unchanged.
+const STRATEGY_ALIASES = Object.freeze({
+  band_takecare: 'band_bldsk', band_yan: 'band_duyaoy', band_fund: 'band_justin',
+  band_kjerag: 'band_sciurus', band_shield: 'band_mberry', band_mess: 'band_quintus',
+  band_weakness: 'band_chen', band_copy: 'band_dusk', band_gain: 'band_lisa',
+  band_substitute: 'band_vodfox', band_upgrade: 'band_mlyss', band_bond: 'band_chiave',
+  band_sargon: 'band_narant', band_mech: 'band_zumama',
+});
+
+export const strategyIdentity = (id) => Object.hasOwn(STRATEGY_ALIASES, id) ? STRATEGY_ALIASES[id] : id;
+
 /** Strategy corner badges use official band victorCount thresholds; training awards no progress. */
 export function strategyBadgeIds(records, bands) {
   const clears = new Map();
@@ -857,10 +869,11 @@ export function strategyBadgeIds(records, bands) {
     if (!rec || rec.end === 'quit' || rec.test === true || rec.difficulty === 'TRAINING' || rec.modeId === 'mode_training_1') continue;
     const self = selfRowOf(rec);
     if (!self?.bandId || Number.isInteger(self.aiTakeoverRound) || !selfWon(rec, self)) continue;
-    clears.set(self.bandId, (clears.get(self.bandId) || 0) + 1);
+    const id = strategyIdentity(self.bandId);
+    clears.set(id, (clears.get(id) || 0) + 1);
   }
   return Object.values(bands || {}).filter((band) => Number.isInteger(band.victorCount) && band.victorCount > 0
-    && (clears.get(band.bandId) || 0) >= band.victorCount)
+    && (clears.get(strategyIdentity(band.bandId)) || 0) >= band.victorCount)
     .sort((a, b) => (a.sortId || 0) - (b.sortId || 0) || a.bandId.localeCompare(b.bandId))
     .map((band) => band.bandId);
 }
