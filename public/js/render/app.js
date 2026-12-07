@@ -160,7 +160,7 @@ import { createDragController, pieceTile, dragStandTile } from './drag.js';
 import { backdropTextures, shadowTexture, refreshTierChips, refreshDownLabels, silhouetteTexture } from './textures.js';
 import { TILE_H, TIER_COLORS, COLORS } from './style.js';
 import { loadBoardArt } from './boardArt.js';
-import { ImpostorAtlas } from './impostor.js';
+import { ImpostorAtlas, quantizeAtlasRes } from './impostor.js';
 import { stepClipBounds } from './spine.js';
 import { loadThree, loadBoardPack, loadScenePack, holdSceneStage, releaseSceneStage, webgl2Available, boardArtListed } from './board3d/load.js';
 import { BoardScene } from './board3d/scene.js';
@@ -230,7 +230,10 @@ export async function createFieldView(host, options = {}) {
   signal?.throwIfAborted();
 
   const size = () => ({ width: Math.max(1, host.clientWidth || 1), height: Math.max(1, host.clientHeight || 1) });
-  const dpr = () => Math.min(globalThis.devicePixelRatio || 1, QUALITY_RES[settings.quality] || 2);
+  const dpr = () => {
+    const cap = QUALITY_RES[settings.quality] || 2;
+    return quantizeAtlasRes(Math.min(globalThis.devicePixelRatio || 1, cap), cap);
+  };
   const boardDpr = () => Math.min(globalThis.devicePixelRatio || 1, BOARD_RES[settings.quality] || 2);
   const s0 = size();
   // Construction is synchronous until the complete view can own cancellation. If setup throws,
@@ -476,9 +479,18 @@ export async function createFieldView(host, options = {}) {
   Promise.all([ofx.init(), terrainOfx.init()]).then(([ok]) => { if (!destroyed) { syncOfficialFx(); if (ok) wiring.ready(); } }, () => {});
   // battle devices (crates / turrets as sim units): the official crate mesh in the 3D scene, else a Pixi box
   ctx.createBox = (spec) => switchableBox({ board: () => board3d, pixi: () => tiles.createBox(), spec });
-  const impostors = new ImpostorAtlas(app.renderer);
+  let impostors = new ImpostorAtlas(app.renderer);
   setupCleanup.push(() => impostors.destroy());
   ctx.impostors = impostors;
+  function syncImpostorResolution(res) {
+    if (quantizeAtlasRes(res) === impostors.res) return;
+    for (const v of views.values()) v._leaveImpostor?.();
+    for (const v of penViews.values()) v._leaveImpostor?.();
+    leader?.view._leaveImpostor?.();
+    impostors.destroy();
+    impostors = new ImpostorAtlas(app.renderer);
+    ctx.impostors = impostors;
+  }
   // The Pixi canvas's WebGL context was lost and restored (a phone's screen going off, a GPU process restart — the
   // owner's report of 2026-11-29: garbled sprites over the field after waking the phone). Pixi rebuilds its own objects
   // (contextChange); the official effects draw into this context with objects of their own (render/vfx/gl.js) that
@@ -2254,7 +2266,10 @@ export async function createFieldView(host, options = {}) {
     if (destroyed) return;
     const sz = size();
     const res = dpr();
-    if (app.renderer.resolution !== res) app.renderer.resolution = res;
+    if (app.renderer.resolution !== res) {
+      app.renderer.resolution = res;
+      syncImpostorResolution(res);
+    }
     app.renderer.resize(sz.width, sz.height);
     board3d?.resize(sz.width, sz.height, boardDpr());
     layoutBackdrop();
