@@ -193,14 +193,15 @@ export class BoardScene {
     this.focusTarget = null;
     const aniso = Math.min(8, R.capabilities?.getMaxAnisotropy?.() || 1);
     const img = pack?.images || {};
+    const mkTex = (im, o) => this._watchTex(makeTexture(T, im, o), im);
     this.tex = {
-      D: makeTexture(T, img.D, { aniso }), N: makeTexture(T, img.N, { srgb: false, aniso }), R: makeTexture(T, img.R, { srgb: false, aniso }),
-      E: makeTexture(T, img.E, { aniso }), common: makeTexture(T, img.common, { aniso }), commonE: makeTexture(T, img.commonE, { aniso }),
-      BG: makeTexture(T, img.BG, { aniso }), wind: makeTexture(T, img.wind, { aniso }), gate: makeTexture(T, img.gate, { srgb: false }),
-      waterN: makeTexture(T, img.waterN, { srgb: false, repeat: true }), caustics: makeTexture(T, img.caustics, { srgb: false, repeat: true }),
-      noise: makeTexture(T, img.noise, { srgb: false, repeat: true }),
-      platform: makeTexture(T, img.platform, { aniso }),
-      crate: makeTexture(T, img.crate, { aniso }),
+      D: mkTex(img.D, { aniso }), N: mkTex(img.N, { srgb: false, aniso }), R: mkTex(img.R, { srgb: false, aniso }),
+      E: mkTex(img.E, { aniso }), common: mkTex(img.common, { aniso }), commonE: mkTex(img.commonE, { aniso }),
+      BG: mkTex(img.BG, { aniso }), wind: mkTex(img.wind, { aniso }), gate: mkTex(img.gate, { srgb: false }),
+      waterN: mkTex(img.waterN, { srgb: false, repeat: true }), caustics: mkTex(img.caustics, { srgb: false, repeat: true }),
+      noise: mkTex(img.noise, { srgb: false, repeat: true }),
+      platform: mkTex(img.platform, { aniso }),
+      crate: mkTex(img.crate, { aniso }),
     };
     if (this.tex.BG) { this.tex.BG.wrapS = T.MirroredRepeatWrapping; this.tex.BG.wrapT = T.MirroredRepeatWrapping; }
     this.mat = {
@@ -259,6 +260,10 @@ export class BoardScene {
     this.camRef = null;
     this.frames = 0;
     this.lastMs = 0;
+    this.lastDrawMs = 0;
+    this._dirty = true;
+    this._lastGatePulseAt = -Infinity;
+    this._lastDrawAt = -Infinity;
     this._crateGeom = undefined;
     this._boxGeom = null;
     this._platformGeom = undefined;
@@ -382,7 +387,7 @@ export class BoardScene {
     this._clear();
     this.sceneWater = [];
     this.official = null;
-    if (!stage) { applyWaterMaterial(this.mat.water, null); return; }
+    if (!stage) { applyWaterMaterial(this.mat.water, null); this._dirty = true; return; }
     // a 规程 view's stage (render/arenaView.js) holds one piece in a void grid: all of it is built, whatever the area
     const board = buildBoard(stage, { uv: this.pack?.uv || null, area: stage.scenePiece ? null : this.area, platformMesh: !!this.platformGeometry() });
     this.board = board;
@@ -412,6 +417,7 @@ export class BoardScene {
     if (!this.official) this._buildBackground(board);
     this._fitShadow(board);
     this.renderer.shadowMap.needsUpdate = true;
+    this._dirty = true;
   }
 
   /** Use (or drop, with null) the official scene of stage `id`; rebuilds when that stage is the current one. */
@@ -425,6 +431,24 @@ export class BoardScene {
     return true;
   }
 
+  /** Mark the scene dirty when a texture image finishes decoding late or uploads to WebGL. */
+  _watchTex(tex, img) {
+    if (!tex) return null;
+    const prev = tex.onUpdate;
+    tex.onUpdate = (t) => {
+      if (typeof prev === 'function') prev(t);
+      if (!this.destroyed) this._dirty = true;
+    };
+    if (img && img.complete === false && typeof img.addEventListener === 'function') {
+      img.addEventListener('load', () => {
+        if (this.destroyed) return;
+        tex.needsUpdate = true;
+        this._dirty = true;
+      }, { once: true });
+    }
+    return tex;
+  }
+
   /** Textures and materials of a scene pack (created once per pack, kept across rebuilds). */
   _sceneResources(pack) {
     let res = this.sceneRes.get(pack.key);
@@ -432,10 +456,12 @@ export class BoardScene {
     const T = this.THREE;
     const aniso = Math.min(8, this.renderer.capabilities?.getMaxAnisotropy?.() || 1);
     const tex = {}, data = {}, lm = [];
-    for (const [name, img] of Object.entries(pack.images?.tex || {})) tex[name] = makeTexture(T, img, { aniso, repeat: true });
-    for (const [name, img] of Object.entries(pack.images?.data || {})) data[name] = makeTexture(T, img, { srgb: false, aniso, repeat: true });
-    for (const img of pack.images?.lm || []) lm.push(img ? makeTexture(T, img, { srgb: false }) : null);
-    res = { tex, data, lm, env: sceneEnvTexture(T, pack.images?.env, pack.doc?.env), mats: new Map() };
+    for (const [name, img] of Object.entries(pack.images?.tex || {})) tex[name] = this._watchTex(makeTexture(T, img, { aniso, repeat: true }), img);
+    for (const [name, img] of Object.entries(pack.images?.data || {})) data[name] = this._watchTex(makeTexture(T, img, { srgb: false, aniso, repeat: true }), img);
+    for (const img of pack.images?.lm || []) lm.push(img ? this._watchTex(makeTexture(T, img, { srgb: false }), img) : null);
+    const env = sceneEnvTexture(T, pack.images?.env, pack.doc?.env);
+    if (env) this._watchTex(env, pack.images?.env);
+    res = { tex, data, lm, env, mats: new Map() };
     this.sceneRes.set(pack.key, res);
     return res;
   }
@@ -555,6 +581,7 @@ export class BoardScene {
     const list = (this.staticCrates || []).filter((d) => !inside(d)).map((d) => placeMesh(this.crateGeometry(), { x: d.c, y: d.r, z: d.z0 }));
     if (list.length) this.meshes.crates = this._mesh(mergeInto(list), this.clientCrateGeometry() ? this.mat.crate : this.mat.board);
     this.renderer.shadowMap.needsUpdate = true;
+    this._dirty = true;
   }
 
   /** The visible prep cannon under the pointer, in stage coordinates. A unit pick still wins (app.js). */
@@ -673,7 +700,10 @@ export class BoardScene {
   /** Replace a fallback only after its extracted terrain effect has started. */
   setNativeTerrain(glyphs) {
     for (const [glyph, key] of [['w', 'duelGrass'], ['i', 'infection'], ['m', 'mire']]) {
-      if (this.meshes?.[key]) this.meshes[key].visible = !glyphs.has(glyph);
+      const m = this.meshes?.[key];
+      if (!m) continue;
+      const vis = !glyphs.has(glyph);
+      if (m.visible !== vis) { m.visible = vis; this._dirty = true; }
     }
   }
 
@@ -754,20 +784,32 @@ export class BoardScene {
     this.dynamic.add(mesh);
     let dead = false;
     const h = { mesh: null, pickMesh: mesh, native: true, cannonModel: model, board: this, get destroyed() { return dead; },
-      update(cam, b) {
+      update: (cam, b) => {
         if (!b || dead) return;
-        mesh.visible = (b.alpha ?? 1) > .01;
-        mesh.position.set(b.x, b.y, b.z ?? 0);
-        mesh.rotation.z = ({ DOWN:0, RIGHT:Math.PI/2, UP:Math.PI, LEFT:-Math.PI/2 })[b.dir] ?? 0; // prefab vertices are relative to the tile's surface
-        mesh.scale.set(1, 1, Math.max(.001, (b.height ?? model.height) / model.height));
-        mat.uniforms.uOpacity.value = b.alpha ?? 1;
+        const vis = (b.alpha ?? 1) > .01;
+        const z = b.z ?? 0;
+        const rz = ({ DOWN: 0, RIGHT: Math.PI / 2, UP: Math.PI, LEFT: -Math.PI / 2 })[b.dir] ?? 0; // prefab vertices are relative to the tile's surface
+        const sz = Math.max(.001, (b.height ?? model.height) / model.height);
+        const op = b.alpha ?? 1;
+        if (mesh.visible !== vis || Math.abs(mesh.position.x - b.x) > 1e-4 || Math.abs(mesh.position.y - b.y) > 1e-4
+          || Math.abs(mesh.position.z - z) > 1e-4 || Math.abs(mesh.rotation.z - rz) > 1e-4
+          || Math.abs(mesh.scale.z - sz) > 1e-4 || Math.abs(mat.uniforms.uOpacity.value - op) > 1e-3) {
+          this._dirty = true;
+        }
+        mesh.visible = vis;
+        mesh.position.set(b.x, b.y, z);
+        mesh.rotation.z = rz;
+        mesh.scale.set(1, 1, sz);
+        mat.uniforms.uOpacity.value = op;
       },
       destroy: () => {
         if (dead) return;
         dead = true; this.dynamic.remove(mesh); geom.dispose(); mat.dispose(); this.devices.delete(h);
+        if (!this.destroyed) this._dirty = true;
       },
     };
     this.devices.add(h);
+    this._dirty = true;
     return h;
   }
 
@@ -803,11 +845,19 @@ export class BoardScene {
       get destroyed() { return dead; },
       update(cam, b) {
         if (!b || dead) return;
-        mesh.visible = (b.alpha ?? 1) > 0.01;
-        mesh.position.set(b.x, b.y, b.z);
+        const vis = (b.alpha ?? 1) > 0.01;
         const s = (b.size || baseSize) / baseSize;
-        mesh.scale.set(s, s, Math.max(0.001, (b.height ?? baseH) / baseH));
-        mat.opacity = Math.max(0, Math.min(1, b.alpha ?? 1));
+        const sz = Math.max(0.001, (b.height ?? baseH) / baseH);
+        const op = Math.max(0, Math.min(1, b.alpha ?? 1));
+        if (mesh.visible !== vis || Math.abs(mesh.position.x - b.x) > 1e-4 || Math.abs(mesh.position.y - b.y) > 1e-4
+          || Math.abs(mesh.position.z - b.z) > 1e-4 || Math.abs(mesh.scale.x - s) > 1e-4
+          || Math.abs(mesh.scale.z - sz) > 1e-4 || Math.abs(mat.opacity - op) > 1e-3) {
+          self._dirty = true;
+        }
+        mesh.visible = vis;
+        mesh.position.set(b.x, b.y, b.z);
+        mesh.scale.set(s, s, sz);
+        mat.opacity = op;
         if (clientCrate) mat.uniforms.uOpacity.value = mat.opacity;
         mat.depthWrite = mat.opacity > 0.98;
       },
@@ -815,16 +865,18 @@ export class BoardScene {
         if (dead) return;
         dead = true;
         self.dynamic.remove(mesh); geom.dispose(); mat.dispose(); self.devices.delete(h);
-        if (!self.destroyed) self.renderer.shadowMap.needsUpdate = true;
+        if (!self.destroyed) { self.renderer.shadowMap.needsUpdate = true; self._dirty = true; }
       },
     };
     this.devices.add(h);
     this.renderer.shadowMap.needsUpdate = true;
+    this._dirty = true;
     return h;
   }
 
   /** Red leak flash on the objective box at (r, c). */
   flashObjective(r, c) {
+    this._dirty = true;
     this.flashes.push({ r, c, t: 0 });
     if (this.flashes.length > 8) this.flashes.shift();
   }
@@ -833,7 +885,12 @@ export class BoardScene {
 
   /** The lit field rect ({ r0, r1, c0, c1 } tiles; null = everything lit). Animated in render(). */
   setFocus(rect) {
-    this.focusTarget = rect ? [rect.c0 - 0.5, rect.r0 - 0.5, rect.c1 + 0.5, rect.r1 + 0.5] : [-50, -50, 70, 70];
+    const next = rect ? [rect.c0 - 0.5, rect.r0 - 0.5, rect.c1 + 0.5, rect.r1 + 0.5] : [-50, -50, 70, 70];
+    const cur = this.focusTarget;
+    if (!cur || cur[0] !== next[0] || cur[1] !== next[1] || cur[2] !== next[2] || cur[3] !== next[3]) {
+      this.focusTarget = next;
+      this._dirty = true;
+    }
   }
 
   /** Settings quality change: 'low' drops the key light's shadow (antialias is fixed at context creation). */
@@ -844,6 +901,7 @@ export class BoardScene {
     R.shadowMap.enabled = on;
     this.key.castShadow = on;
     R.shadowMap.needsUpdate = true;
+    this._dirty = true;
     return true;
   }
 
@@ -854,38 +912,95 @@ export class BoardScene {
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(W, H, false);
     this.camVersion = -1;
+    this._dirty = true;
   }
 
-  /** Draw a frame with projection camera `cam` at time `t` (seconds). */
-  render(cam, t = 0) {
+  _hasAnimatedSurface() {
+    if (this.official && this.sceneWater?.length) return true;
+    const M = this.meshes;
+    if (!M) return false;
+    for (const k of ['water', 'mire', 'infection', 'smog', 'duelGrass']) {
+      if (M[k]?.visible) return true;
+    }
+    return false;
+  }
+
+  _hasGates() {
+    const M = this.meshes;
+    return !!(M && (M.gateStart?.visible || M.gateEndAdd?.visible || M.gateEndAb?.visible));
+  }
+
+  /**
+   * Draw a frame with projection camera `cam` at time `t` (seconds). Skips redundant three.js render passes when the
+   * camera, focus rect, devices, flashes and animated surfaces are all unchanged.
+   */
+  render(cam, t = 0, opts = null) {
     if (this.destroyed || this.lost || !cam) return false;
-    const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
     const dt = Math.max(0, Math.min(0.1, t - this.time));
     this.time = t;
+    let needDraw = !!this._dirty || !!this.renderer.shadowMap?.needsUpdate;
     if (cam !== this.camRef || cam.version !== this.camVersion) {
       this.camRef = cam; this.camVersion = cam.version;
       syncThreeCamera(cam, this.camera, this.size.w, this.size.h, { near: Math.max(0.3, cam.dist * 0.08), far: cam.dist + 70 });
+      needDraw = true;
     }
-    // focus falloff (eased)
+    // focus falloff (eased until converged)
     const F = this.focus.uFocus.value;
     if (this.focusTarget) {
-      const k = Math.min(1, dt * 5);
       const tg = this.focusTarget;
-      if (Math.abs(F.x - tg[0]) + Math.abs(F.y - tg[1]) + Math.abs(F.z - tg[2]) + Math.abs(F.w - tg[3]) > 40) F.set(tg[0], tg[1], tg[2], tg[3]);
-      else F.set(F.x + (tg[0] - F.x) * k, F.y + (tg[1] - F.y) * k, F.z + (tg[2] - F.z) * k, F.w + (tg[3] - F.w) * k);
+      const err = Math.abs(F.x - tg[0]) + Math.abs(F.y - tg[1]) + Math.abs(F.z - tg[2]) + Math.abs(F.w - tg[3]);
+      if (err > 1e-3) {
+        const k = Math.min(1, dt * 5);
+        if (err > 40 || k >= 1) F.set(tg[0], tg[1], tg[2], tg[3]);
+        else F.set(F.x + (tg[0] - F.x) * k, F.y + (tg[1] - F.y) * k, F.z + (tg[2] - F.z) * k, F.w + (tg[3] - F.w) * k);
+        needDraw = true;
+      } else if (err > 0) {
+        F.set(tg[0], tg[1], tg[2], tg[3]);
+      }
     }
-    // gate pulses (the official clip's _TintColor.a curves), objective leak flashes
+    let flash = 0;
+    if (this.flashes.length) {
+      needDraw = true;
+      for (let i = this.flashes.length - 1; i >= 0; i--) {
+        const f = this.flashes[i];
+        f.t += dt;
+        if (f.t > 1.2) this.flashes.splice(i, 1);
+        else flash = Math.max(flash, 1 - f.t / 1.2);
+      }
+    }
+    if (this._hasAnimatedSurface()) needDraw = true;
+    // [ASSUMED] Gate alpha breathes smoothly over 2 s (0.134 ↔ 0.229): on static dry boards, refreshing gate alpha at
+    // ~6–12 Hz (0.08 s in battle, 0.16 s in prep) avoids full PBR 3D passes on every 60–165 Hz frame while keeping the
+    // pulse visually continuous; gateless dry maps keep a 0.6 s fallback heartbeat alongside `_watchTex` load hooks.
+    const gateStep = Number.isFinite(opts?.gateInterval) && opts.gateInterval >= 0 ? opts.gateInterval : 0.12;
+    const idleStep = Number.isFinite(opts?.idleInterval) && opts.idleInterval >= 0 ? opts.idleInterval : 0.6;
+    const hasGates = this._hasGates();
+    if (!needDraw && hasGates && Math.abs(t - this._lastGatePulseAt) >= gateStep) {
+      needDraw = true;
+    } else if (!needDraw && !hasGates && Math.abs(t - this._lastDrawAt) >= idleStep) {
+      needDraw = true;
+    }
+    if (!needDraw) {
+      this.lastMs = 0;
+      return false;
+    }
+    this._dirty = false;
+    this._lastDrawAt = t;
+    const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
+    if (hasGates) this._lastGatePulseAt = t;
     if (this.mat.gateStartAdd) this.mat.gateStartAdd.uniforms.uAlpha.value = gatePulse(t, GATE_TINT.start.alpha);
     if (this.mat.gateEndAdd) this.mat.gateEndAdd.uniforms.uAlpha.value = gatePulse(t, GATE_TINT.end.alpha);
     if (this.mat.gateEndAb) this.mat.gateEndAb.uniforms.uAlpha.value = gatePulse(t, GATE_TINT.endAb.alpha);
-    let flash = 0;
-    for (let i = this.flashes.length - 1; i >= 0; i--) { const f = this.flashes[i]; f.t += dt; if (f.t > 1.2) this.flashes.splice(i, 1); else flash = Math.max(flash, 1 - f.t / 1.2); }
     for (const m of [this.mat.gateEndAdd, this.mat.gateEndAb]) if (m) m.uniforms.uFlash.value.setRGB(flash, flash * 0.12, flash * 0.1);
     for (const k of ['water', 'mire', 'infection', 'smog', 'duelGrass']) this.mat[k].uniforms.uTime.value = t;
     if (this.official) for (const m of this.sceneWater || []) m.uniforms.uTime.value = t;
     this.renderer.render(this.scene, this.camera);
     this.frames++;
-    if (t0) this.lastMs = this.lastMs * 0.9 + ((typeof performance !== 'undefined' ? performance.now() : t0) - t0) * 0.1;
+    if (t0) {
+      const drawMs = (typeof performance !== 'undefined' ? performance.now() : t0) - t0;
+      this.lastDrawMs = this.lastDrawMs * 0.9 + drawMs * 0.1;
+      this.lastMs = this.lastDrawMs;
+    }
     return true;
   }
 

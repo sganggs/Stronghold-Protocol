@@ -175,7 +175,7 @@ import { advanceEffectClock } from './app/playback.js';
 import { createWindUpLookahead } from './app/windup.js';
 import { markAreaAttacks } from './facing.js';
 import { pieceDirOf, pickUnitOf } from './app/pick.js';
-import { CAMERA_MS, BOARD3D_STABLE_MS, BOARD3D_RETRY_MS, PEN_CAMERA_MS, RANGE_GROUPS, LEADER_HIT_STYLE, DRAG_HOLD_TILES, CHAIN_KINDS, DROP_PENDING_MS, DEPLOY_REPLAY_MS } from './app/tune.js';
+import { CAMERA_MS, BOARD3D_STABLE_MS, BOARD3D_RETRY_MS, PEN_CAMERA_MS, RANGE_GROUPS, LEADER_HIT_STYLE, DRAG_HOLD_TILES, CHAIN_KINDS, DROP_PENDING_MS, DEPLOY_REPLAY_MS, stepLoadState, impostorCrowdBase, targetTickerFps } from './app/tune.js';
 import { boardPreference, switchableBox, bandFor, fieldRows, boardArea, viewKind, restView, flightView } from './app/view.js';
 import { renderInfo, FORCED_EXIT, showsDeathFx } from './app/info.js';
 import { resolveAssets, makeData, withTimeout, QUALITY_RES, BOARD_RES, releaseGl } from './app/host.js';
@@ -229,10 +229,13 @@ export async function createFieldView(host, options = {}) {
   try { if (document.fonts?.load) await withTimeout(Promise.all([document.fonts.load('700 40px Bender'), document.fonts.load('700 40px Oxanium')]), 1500, signal); } catch { /* optional fonts */ }
   signal?.throwIfAborted();
 
-  const size = () => ({ width: Math.max(1, host.clientWidth || 1), height: Math.max(1, host.clientHeight || 1) });
+  const readHostSize = () => ({ width: Math.max(1, host.clientWidth || 1), height: Math.max(1, host.clientHeight || 1) });
+  const coarsePointer = !!(globalThis.matchMedia && globalThis.matchMedia('(pointer: coarse)').matches);
   const dpr = () => Math.min(globalThis.devicePixelRatio || 1, QUALITY_RES[settings.quality] || 2);
   const boardDpr = () => Math.min(globalThis.devicePixelRatio || 1, BOARD_RES[settings.quality] || 2);
-  const s0 = size();
+  const s0 = readHostSize();
+  let vp = { width: s0.width, height: s0.height };   // cached viewport (CSS px): updated on resize(), never polled per frame
+  const size = () => vp;
   // Construction is synchronous until the complete view can own cancellation. If setup throws,
   // dispose only the resources acquired by this attempt, never another view's host contents.
   const setupCleanup = [];
@@ -253,6 +256,16 @@ export async function createFieldView(host, options = {}) {
     resolution: dpr(), autoDensity: true, powerPreference: 'high-performance',
   });
   const canvas = app.view;
+  let cachedCanvasRect = null, cachedRectAt = -Infinity;
+  const invalidateCanvasRect = () => { cachedCanvasRect = null; cachedRectAt = -Infinity; };
+  const getCanvasRect = (force = false) => {
+    const now = performance.now();
+    if (force || !cachedCanvasRect || now - cachedRectAt > 250) {
+      cachedCanvasRect = canvas.getBoundingClientRect();
+      cachedRectAt = now;
+    }
+    return cachedCanvasRect;
+  };
   setupCleanup.push(() => {
     releaseGl(app.renderer);
     try { app.destroy(true, { children: true, texture: false, baseTexture: false }); }
@@ -353,6 +366,17 @@ export async function createFieldView(host, options = {}) {
   let canPlaceFn = null;
   let editable = false;
   let dragState = null;       // { uid, key, view, from, home: {x,y,z} }
+  let loadLevel = 0;
+  let lastInputAt = performance.now();
+  const syncTickerFps = (now = performance.now()) => {
+    if (!app?.ticker) return;
+    const fpsCap = targetTickerFps({
+      mode, dragging: !!dragState, idleSec: (now - lastInputAt) / 1000, coarsePointer, loadLevel,
+    });
+    if (app.ticker.maxFPS !== fpsCap) app.ticker.maxFPS = fpsCap;
+  };
+  const noteInput = () => { lastInputAt = performance.now(); syncTickerFps(lastInputAt); };
+  syncTickerFps();
   const pending = new Map();  // key → { t, home } dropped pieces awaiting the server
   const held = new Map();     // uid → world { x, y, z }: prep pieces pinned to a tile by the direction step (holdPiece)
   let hoverUnit = null;
@@ -802,7 +826,8 @@ export async function createFieldView(host, options = {}) {
   }
 
   function updateBackdrop(t) {
-    const { height } = size();
+    if (!backdrop.visible) return;
+    const { height } = vp;
     // horizon ≈ projection of the far rows; mountains sit behind the board
     const horizon = Math.max(0, cam.project(cam.tx, cam.ty + 16, 0).y);
     bgMountains.position.set(0, Math.min(height * 0.35, horizon) - 150);
@@ -1154,6 +1179,7 @@ export async function createFieldView(host, options = {}) {
 
   function enterPrepMode() {
     mode = 'prep';
+    noteInput();
     held.clear();
     cancelReplay();
     clearViews();
@@ -1466,13 +1492,13 @@ export async function createFieldView(host, options = {}) {
     clearHl('dragFrom'); clearHl('dragTarget'); clearHl('legal');
   }
 
-  function canvasPoint(e) {
-    const r = canvas.getBoundingClientRect();
+  function canvasPoint(e, freshRect = false) {
+    const r = getCanvasRect(freshRect);
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   }
 
-  function evPayload(e) {
-    const p = canvasPoint(e);
+  function evPayload(e, freshRect = false) {
+    const p = canvasPoint(e, freshRect);
     return { pointerId: e.pointerId, pointerType: e.pointerType, button: e.button, x: p.x, y: p.y, clientX: e.clientX, clientY: e.clientY };
   }
 
@@ -1526,9 +1552,18 @@ export async function createFieldView(host, options = {}) {
     const t = groundTile(ev.x, ev.y);
     if (t && t.row === at.row && t.col === at.col) boardTrap.click();
   }
+  let queuedPrepMove = null;
+  const flushPrepMove = () => {
+    if (!queuedPrepMove) return;
+    const ev = queuedPrepMove;
+    queuedPrepMove = null;
+    if (!destroyed && mode !== 'battle') drag.pointerMove(ev);
+  };
   const onPointerDown = (e) => {
     if (destroyed) return;
-    const ev = evPayload(e);
+    noteInput();
+    queuedPrepMove = null;
+    const ev = evPayload(e, true);
     trapDown = ev.button === 0 || ev.button == null ? { x: ev.x, y: ev.y, t: performance.now() } : null;
     if (mode === 'battle') {
       const v = battleUnitAt(ev.x, ev.y);
@@ -1561,6 +1596,7 @@ export async function createFieldView(host, options = {}) {
   };
   const onPointerMove = (e) => {
     if (destroyed) return;
+    noteInput();
     const ev = evPayload(e);
     if (mode === 'battle') {
       if (e.pointerType === 'touch') return;
@@ -1572,15 +1608,18 @@ export async function createFieldView(host, options = {}) {
       }
       return;
     }
-    drag.pointerMove(ev);
+    // Coalesce high-rate (120–240 Hz) touch/mouse move samples into one drag update at the top of the next frame.
+    queuedPrepMove = ev;
   };
   const onPointerUp = (e) => {
+    noteInput();
+    flushPrepMove();
     if (!destroyed) tapTrap(evPayload(e));
     if (!destroyed && mode !== 'battle') drag.pointerUp(evPayload(e));
     try { canvas.releasePointerCapture(e.pointerId); } catch { /* ignore */ }
   };
-  const onPointerCancel = (e) => { if (!destroyed) drag.pointerCancel(evPayload(e)); };
-  const onPointerLeave = (e) => { if (!destroyed && !drag.dragging) drag.pointerLeave(evPayload(e)); if (hoverUnit) { hoverUnit = null; emit('pieceHover', { uid: null, unitId: null }); } };
+  const onPointerCancel = (e) => { queuedPrepMove = null; if (!destroyed) drag.pointerCancel(evPayload(e)); };
+  const onPointerLeave = (e) => { if (!destroyed && !drag.dragging) { queuedPrepMove = null; drag.pointerLeave(evPayload(e)); } if (hoverUnit) { hoverUnit = null; emit('pieceHover', { uid: null, unitId: null }); } };
   const onContext = (e) => e.preventDefault();
   // A finger is handled through the pointer events above only. The compatibility mouse events + click of a tap come
   // after touchend, hit-tested at the finger again — where the tap may just have opened DOM UI: a tap on a unit's tile
@@ -1602,6 +1641,7 @@ export async function createFieldView(host, options = {}) {
     canvas.removeEventListener('contextmenu', onContext);
     canvas.removeEventListener('touchend', onTouchEnd);
     canvas.removeEventListener('click', onTapTarget);
+    globalThis.window?.removeEventListener?.('scroll', invalidateCanvasRect, true);
   };
   setupCleanup.push(removeInput);
   canvas.addEventListener('pointerdown', onPointerDown);
@@ -1612,6 +1652,7 @@ export async function createFieldView(host, options = {}) {
   canvas.addEventListener('contextmenu', onContext);
   canvas.addEventListener('touchend', onTouchEnd, { passive: false });
   canvas.addEventListener('click', onTapTarget);
+  globalThis.window?.addEventListener?.('scroll', invalidateCanvasRect, { capture: true, passive: true });
 
   // ---- battle ---------------------------------------------------------------------------------------------
 
@@ -1650,6 +1691,7 @@ export async function createFieldView(host, options = {}) {
     clearHl();
     renderT0Battle = null;
     mode = 'battle';
+    syncTickerFps();
     const rect = meta.rect ? normRect(meta.rect) : (meta.kind === 'boss' || meta.kind === 'hidden' ? { ...GEO.BOSS_RECT } : meta.kind === 'unite' ? { ...GEO.UNITE_RECT } : { ...GEO.NORMAL_RECT });
     // prep: true = a read-only scouting board (a teammate's lineup during prep): prep-style pieces, no bars
     battleMeta = { fieldId: meta.fieldId ?? null, kind: meta.kind || 'normal', rect, stageId: meta.stageId ?? null, prep: meta.prep === true };
@@ -2075,18 +2117,23 @@ export async function createFieldView(host, options = {}) {
   // (frame + slot) % interval === 0, so a frame refreshes ⌊n/k⌋ or ⌈n/k⌉ of n units. Random per-unit phases left the
   // busiest frame 20–66% above that (16–48 units, intervals 2–6) and set the frame-time peaks of a crowded battle.
   let impSlot = 0;
-  let vp = { width: s0.width, height: s0.height };   // viewport (CSS px) of this frame: unit culling
   let culledCount = 0;
+  let penAccumDt = 0;
   // Adaptive load level 0–3: a device that cannot hold the frame rate with the current work switches crowds to
   // impostors earlier and animates small / far units at a lower rate (units.js); it steps back after a calm spell.
-  let loadLevel = 0, slowFor = 0, fastFor = 0;
+  const loadState = { loadLevel: 0, slowFor: 0, fastFor: 0 };
   function adaptLoad(dtRaw) {
-    if (!(dtRaw > 0) || dtRaw > 0.25 || globalThis.document?.hidden) return;
-    const busy = views.size + penViews.size > 8;
-    if (frameMs > 19.5 && busy) { slowFor += dtRaw; fastFor = 0; }
-    else if (frameMs < 17.6) { fastFor += dtRaw; slowFor = 0; }
-    if (slowFor > 1 && loadLevel < 3) { loadLevel++; slowFor = 0; fastFor = 0; impInterval = pickImpostorInterval(); }
-    else if (loadLevel > 0 && (fastFor > 6 * loadLevel || !busy && fastFor > 2)) { loadLevel--; fastFor = 0; impInterval = pickImpostorInterval(); }
+    const boardMs = board3d ? board3d.lastMs : 0;
+    const boardDrawMs = board3d ? (board3d.lastDrawMs ?? boardMs) : 0;
+    const workMs = cpuMs + renderMs + boardMs;
+    if (stepLoadState(loadState, {
+      dtRaw, frameMs, workMs, renderMs, boardMs, boardDrawMs,
+      busy: views.size + penViews.size > 8, hidden: !!globalThis.document?.hidden,
+    })) {
+      loadLevel = loadState.loadLevel;
+      impInterval = pickImpostorInterval();
+      syncTickerFps();
+    }
   }
   // Crowded fields render skeletons through staggered RenderTexture impostors (units.js): the interval grows with
   // the number of Spine units so the per-frame vertex work stays roughly constant (hysteresis: re-evaluated
@@ -2103,8 +2150,7 @@ export async function createFieldView(host, options = {}) {
   function pickImpostorInterval() {
     let n = 0;
     for (const v of views.values()) if (v.actor && v.spineReady) n++;
-    const q = settings.quality;
-    const base = (q === 'low' ? 12 : q === 'medium' ? 26 : 44) / (1 + loadLevel);
+    const base = impostorCrowdBase(settings.quality, loadLevel, coarsePointer);
     if (n <= base) return 0;
     // a struggling device (load level ≥ 2) may refresh a big crowd more rarely (10 Hz at worst)
     return Math.min(loadLevel >= 2 ? 6 : 4, Math.max(2, Math.ceil(n / (base * 0.75))));
@@ -2121,6 +2167,7 @@ export async function createFieldView(host, options = {}) {
     terrainOfx.frameStats();
     if (frameNo % 30 === 1) {
       impInterval = pickImpostorInterval(); clipAllowed = pickClipping();
+      syncTickerFps(now);
       culledCount = 0;
       for (const v of views.values()) if (v.culled) culledCount++;
       for (const v of penViews.values()) if (v.culled) culledCount++;
@@ -2134,18 +2181,19 @@ export async function createFieldView(host, options = {}) {
     if (dtRaw < 0.25) frameMs = frameMs * 0.9 + dtRaw * 1000 * 0.1;
     fps = 1000 / Math.max(1, frameMs);
     adaptLoad(dtRaw);
-    vp.width = Math.max(1, host.clientWidth || 1); vp.height = Math.max(1, host.clientHeight || 1);
     clock += dt;
     if ((globalThis.devicePixelRatio || 1) !== lastDpr) { lastDpr = globalThis.devicePixelRatio || 1; resize(); }
     try {
+      const prevCamVer = cam.version;
       const flying = !!camTo;
       stepCamera(now);
+      flushPrepMove();
       // a drag under a still pointer follows a camera flight — the shop-collapsed zoom of a deploy (GitHub #602) starts
       // as the piece is picked up: the target tile and the dragged piece are judged again at the pointer
       if (flying && mode === 'prep' && drag.dragging) drag.refresh();
       if (board3d) {
         if (board3d.lost) onBoard3dLost();
-        else board3d.render(cam, clock);
+        else board3d.render(cam, clock, { gateInterval: mode === 'battle' ? 0.08 : 0.16 });
       }
       tiles.project(cam);
       updateBackdrop(clock);
@@ -2194,7 +2242,15 @@ export async function createFieldView(host, options = {}) {
         v.update(dt, cam, clock);
         if (v.remove) { dropView(key); if (mode === 'battle') gone.add(key); }
       }
-      if (!penHidden) for (const v of penViews.values()) v.update(dt, cam, clock);
+      if (!penHidden && penViews.size) {
+        penAccumDt += dt;
+        const stepPen = cam.version !== prevCamVer || flying || viewKind(camKind, camOpts) === 'pen' || (frameNo & 1) === 0;
+        if (stepPen) {
+          const pdt = penAccumDt;
+          penAccumDt = 0;
+          for (const v of penViews.values()) v.update(pdt, cam, clock);
+        }
+      } else penAccumDt = 0;
       if (leader && !leaderHidden) leader.view.update(dt, cam, clock);
       tiles.update(dt);
       fx.update(dt);
@@ -2214,9 +2270,13 @@ export async function createFieldView(host, options = {}) {
 
   // ---- resize ---------------------------------------------------------------------------------------------------
 
+  let resizeRaf = 0;
   function resize() {
     if (destroyed) return;
-    const sz = size();
+    if (resizeRaf) { cancelAnimationFrame(resizeRaf); resizeRaf = 0; }
+    const sz = readHostSize();
+    vp = { width: sz.width, height: sz.height };
+    invalidateCanvasRect();
     const res = dpr();
     if (app.renderer.resolution !== res) app.renderer.resolution = res;
     app.renderer.resize(sz.width, sz.height);
@@ -2228,8 +2288,11 @@ export async function createFieldView(host, options = {}) {
   }
   let ro = null;
   if (typeof ResizeObserver === 'function') {
-    ro = new ResizeObserver(() => resize());
-    setupCleanup.push(() => ro.disconnect());
+    ro = new ResizeObserver(() => {
+      if (destroyed || resizeRaf) return;
+      resizeRaf = requestAnimationFrame(() => { resizeRaf = 0; resize(); });
+    });
+    setupCleanup.push(() => { if (resizeRaf) { cancelAnimationFrame(resizeRaf); resizeRaf = 0; } ro.disconnect(); });
     ro.observe(host);
   }
   // a DPR change without a size change (window dragged to another monitor, zoom) must re-rasterise too; polled
@@ -2335,7 +2398,7 @@ export async function createFieldView(host, options = {}) {
       // a view built this frame is placed by its first update: before that its screen record is still (0, 0)
       if (!v || v.destroyed || !v.placed) return null;
       const b = v.bounds();
-      const r = canvas.getBoundingClientRect();
+      const r = getCanvasRect();
       const left = r.left + b.x, top = r.top + b.y;
       return { left, top, right: left + b.width, bottom: top + b.height, width: b.width, height: b.height, x: left, y: top };
     },
@@ -2356,7 +2419,7 @@ export async function createFieldView(host, options = {}) {
       // place there (the same rule as the highlights, render/prepfield.js tilesToDisp)
       if (mode === 'prep' && prepXf !== IDENTITY && !tilesToDisp(prepXf, [[row, col]]).length) return null;
       const z = heightAt(d.row, d.col);
-      const r = canvas.getBoundingClientRect();
+      const r = getCanvasRect();
       const c = cam.project(d.col, d.row, z);
       if (!c || !Number.isFinite(c.x) || !Number.isFinite(c.y)) return null;
       const corner = (dx, dy) => { const p = cam.project(d.col + dx, d.row + dy, z); return [r.left + p.x, r.top + p.y]; };
@@ -2422,6 +2485,7 @@ export async function createFieldView(host, options = {}) {
       if (destroyed) return;
       destroyed = true;
       if (renderSource) { clearRenderSource(renderSource); renderSource = null; }
+      if (resizeRaf) { cancelAnimationFrame(resizeRaf); resizeRaf = 0; }
       try { ro?.disconnect(); } catch { /* ignore */ }
       try { offAssets?.(); } catch { /* ignore */ }
       globalThis.document?.removeEventListener?.('visibilitychange', onVisible);

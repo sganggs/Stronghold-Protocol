@@ -147,7 +147,7 @@ export function showRange(view, grid, row, col, dir, style = FACING_STYLE) {
   return tiles;
 }
 
-/** Follow a tile's screen position (the camera may still be moving, the window may resize). */
+/** Follow a tile's screen position (~30 Hz while the camera glides or the window resizes; immediate on mount). */
 export function useTileScreen(view, row, col) {
   const [g, setG] = useState(() => tileScreen(view, row, col));
   const last = useRef('');
@@ -156,11 +156,17 @@ export function useTileScreen(view, row, col) {
     let alive = true;
     // no tile (nothing selected): nothing to follow
     if (!view || !Number.isInteger(row) || !Number.isInteger(col)) { last.current = ''; setG(null); return undefined; }
-    const tick = () => {
+    let lastAt = -Infinity;
+    const tick = (now = 0) => {
       if (!alive) return;
-      const t = tileScreen(view, row, col);
-      const key = t ? `${t.x.toFixed(1)},${t.y.toFixed(1)},${t.s.toFixed(2)}` : '';
-      if (key !== last.current) { last.current = key; setG(t); }
+      const stamp = Number.isFinite(now) && now > 0 ? now : (typeof performance !== 'undefined' ? performance.now() : 0);
+      // [ASSUMED] 32 ms (~30 Hz) keeps the wheel glued during camera settles without 120–165 Hz layout reads.
+      if (lastAt === -Infinity || stamp - lastAt >= 32) {
+        lastAt = stamp;
+        const t = tileScreen(view, row, col);
+        const key = t ? `${t.x.toFixed(1)},${t.y.toFixed(1)},${t.s.toFixed(2)}` : '';
+        if (key !== last.current) { last.current = key; setG(t); }
+      }
       raf = requestAnimationFrame(tick);
     };
     tick();

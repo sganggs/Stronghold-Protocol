@@ -47,4 +47,45 @@ export const DRAG_HOLD_TILES = 0.45;
  */
 export const DEPLOY_REPLAY_MS = 50;
 
+/**
+ * [ASSUMED] Step adaptive load level 0–3 from frame interval and per-pass render costs.
+ * Mobile Low Power Mode locks `requestAnimationFrame` to 30 Hz (~33.3 ms) even on light scenes: `lowPower30Hz` only
+ * exempts ~31–35.5 ms intervals when this frame's JS + Pixi + 3D work are all genuinely cheap (`workMs < 6`,
+ * `renderMs < 3.5`, `boardMs < 3`) and the board's last actual 3D draw was not expensive on a busy field
+ * (`!(busy && boardDrawMs >= 4)`), so GPU-fill-bound phones still upgrade `loadLevel` normally and never falsely downgrade.
+ */
+export function stepLoadState(st, {
+  dtRaw, frameMs, workMs, renderMs = 0, boardMs = 0, boardDrawMs = boardMs, busy, hidden = false,
+}) {
+  if (!(dtRaw > 0) || dtRaw > 0.25 || hidden) return false;
+  const cheapFrame = workMs < 6 && renderMs < 3.5 && boardMs < 3;
+  const heavyBusyBoard = busy && boardDrawMs >= 4;
+  const lowPower30Hz = frameMs >= 31 && frameMs <= 35.5 && cheapFrame && !heavyBusyBoard;
+  if (!lowPower30Hz && frameMs > 19.5 && busy) { st.slowFor += dtRaw; st.fastFor = 0; }
+  else if (frameMs < 17.6) { st.fastFor += dtRaw; st.slowFor = 0; }
+  if (st.slowFor > 1 && st.loadLevel < 3) { st.loadLevel++; st.slowFor = 0; st.fastFor = 0; return true; }
+  if (st.loadLevel > 0 && (st.fastFor > 6 * st.loadLevel || (!busy && st.fastFor > 2))) { st.loadLevel--; st.fastFor = 0; return true; }
+  return false;
+}
+
+/** [ASSUMED] Crowd threshold above which Spine skeletons batch into ImpostorAtlas (tighter on coarse-pointer mobile GPUs). */
+export function impostorCrowdBase(quality, loadLevel = 0, coarsePointer = false) {
+  const top = coarsePointer
+    ? (quality === 'low' ? 10 : quality === 'medium' ? 18 : 28)
+    : (quality === 'low' ? 12 : quality === 'medium' ? 26 : 44);
+  return top / (1 + loadLevel);
+}
+
+/**
+ * [ASSUMED] Desktop / fine-pointer displays run uncapped (`0` = native VSync in Pixi Ticker, preserving 120/144/165 Hz
+ * pacing in battle and prep) unless `loadLevel >= 2` steps down to 66 FPS. Coarse-pointer touch devices cap active
+ * prep/drag at 126 FPS and step down to 66 FPS in battle, under elevated load (`loadLevel > 0`), or after 8 s idle prep.
+ */
+export function targetTickerFps({ mode, dragging = false, idleSec = 0, coarsePointer = false, loadLevel = 0 }) {
+  if (!coarsePointer) return loadLevel >= 2 ? 66 : 0;
+  if (mode === 'battle' || loadLevel > 0) return 66;
+  if (!dragging && idleSec > 8) return 66;
+  return 126;
+}
+
 export { CAMERA_MS, BOARD3D_RETRY_MS, BOARD3D_STABLE_MS, RANGE_GROUPS, CHAIN_KINDS, DROP_PENDING_MS };
