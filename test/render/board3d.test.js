@@ -20,6 +20,7 @@ import { loadBoardPack, loadThree, resetBoardPack, PACK_IMAGES } from '../../pub
 import { parseStage } from '../../public/js/render/tiles.js';
 import { TILE_H } from '../../public/js/render/style.js';
 import { presetCamera, syncThreeCamera } from '../../public/js/render/projection.js';
+import { stepLoadState, impostorCrowdBase, targetTickerFps } from '../../public/js/render/app/tune.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const stages = JSON.parse(readFileSync(path.join(ROOT, 'data/stages.json'), 'utf8'));
@@ -482,4 +483,114 @@ test('missing cannon model retains the cannon atlas top instead of a generic cra
     h.destroy();
     board.destroy();
   }
+});
+
+test('BoardScene.render skips clean dry-board frames and redraws on camera, device, flash, gate-pulse or water changes', () => {
+  const R = stubRenderer();
+  R.render = (scene, camera) => { R.shadowMap.needsUpdate = false; R.calls.push(['render', scene, camera]); };
+  const draws = () => R.calls.filter((c) => c[0] === 'render').length;
+  const board = new BoardScene(THREE, fakePack(), { renderer: R });
+  board.setStage(stages.act1autochess_m01);
+  board.resize(1280, 720, 2);
+  const cam = presetCamera('normal', { width: 1280, height: 720 });
+  const opt = { gateInterval: 0.16 };
+
+  assert.equal(board.render(cam, 1.0, opt), true, 'initial dirty frame renders');
+  assert.equal(draws(), 1);
+  board.lastMs = 4.2;
+  board.lastDrawMs = 4.2;
+  assert.equal(board.render(cam, 1.016, opt), false, 'clean static frame skipped');
+  assert.equal(board.lastMs, 0, 'skipped frame charges 0 ms to current-frame workMs');
+  assert.equal(board.lastDrawMs, 4.2, 'lastDrawMs remembers cost of last real 3D pass');
+  assert.equal(board.render(cam, 1.08, opt), false, 'within gateInterval still skipped');
+  assert.equal(draws(), 1);
+
+  // Late texture upload on a static board marks it dirty immediately
+  board.tex.D.onUpdate(board.tex.D);
+  assert.equal(board.render(cam, 1.09, opt), true, 'late texture upload triggers immediate redraw');
+  assert.equal(draws(), 2);
+
+  assert.equal(board.render(cam, 1.26, opt), true, 'gate pulse refresh after gateInterval');
+  assert.equal(draws(), 3);
+
+  cam.tx += 0.5;
+  cam.update();
+  assert.equal(board.render(cam, 1.276, opt), true, 'camera move forces redraw');
+  assert.equal(draws(), 4);
+  assert.equal(board.render(cam, 1.292, opt), false);
+
+  const h = board.createDevice();
+  assert.equal(board.render(cam, 1.308, opt), true, 'device spawn redraws');
+  assert.equal(draws(), 5);
+  h.update(null, { x: 5, y: 10, z: 0, size: 0.45, height: 0.3, alpha: 0.8 });
+  assert.equal(board.render(cam, 1.324, opt), true, 'device pose change redraws');
+  assert.equal(draws(), 6);
+  h.update(null, { x: 5, y: 10, z: 0, size: 0.45, height: 0.3, alpha: 0.8 });
+  assert.equal(board.render(cam, 1.34, opt), false, 'unchanged device pose stays clean');
+  h.destroy();
+  assert.equal(board.render(cam, 1.356, opt), true, 'device removal redraws');
+  assert.equal(draws(), 7);
+
+  board.flashObjective(9, 2);
+  let flashT = 1.37;
+  while (board.flashes.length) {
+    assert.equal(board.render(cam, flashT, opt), true);
+    flashT += 0.08;
+  }
+  assert.equal(board.mat.gateEndAb.uniforms.uFlash.value.r, 0, 'expiration frame clears flash uniform');
+  const afterFlash = draws();
+  assert.equal(board.render(cam, flashT + 0.016, opt), false, 'back to idle after flash expires');
+  assert.equal(draws(), afterFlash);
+
+  // Gateless dry map still redraws on its low-frequency fallback heartbeat
+  for (const k of ['gateStart', 'gateEndAdd', 'gateEndAb']) if (board.meshes[k]) board.meshes[k].visible = false;
+  assert.equal(board.render(cam, flashT + 0.2, { gateInterval: 0.16, idleInterval: 0.6 }), false);
+  assert.equal(board.render(cam, flashT + 0.7, { gateInterval: 0.16, idleInterval: 0.6 }), true, 'gateless idle heartbeat');
+
+  // Water stages animate continuously every frame
+  board.setStage(stages.act2autochess_m04);
+  assert.equal(board.render(cam, 3.0, opt), true);
+  assert.equal(board.render(cam, 3.016, opt), true, 'animated water surface draws every frame');
+  assert.equal(board.mat.water.uniforms.uTime.value, 3.016);
+  board.destroy();
+});
+
+test('stepLoadState distinguishes cheap 30 Hz Low Power Mode from GPU-fill overload, and desktop FPS stays uncapped', () => {
+  const lowPower = { loadLevel: 1, slowFor: 0, fastFor: 0 };
+  for (let i = 0; i < 90; i++) {
+    stepLoadState(lowPower, { dtRaw: 0.0333, frameMs: 33.3, workMs: 3.2, renderMs: 1.4, boardMs: 0, boardDrawMs: 1.8, busy: true });
+  }
+  assert.equal(lowPower.loadLevel, 1, 'cheap 30 Hz cadence neither upgrades nor falsely downgrades LOD');
+  assert.equal(lowPower.slowFor, 0);
+
+  // GPU-fill-bound phone: JS workMs is small (4.0 ms), but busy field + expensive last 3D board draw (5.5 ms) must still upgrade
+  const gpuBound = { loadLevel: 0, slowFor: 0, fastFor: 0 };
+  for (let i = 0; i < 36; i++) {
+    stepLoadState(gpuBound, { dtRaw: 0.0333, frameMs: 33.3, workMs: 4.0, renderMs: 2.0, boardMs: 0, boardDrawMs: 5.5, busy: true });
+  }
+  assert.equal(gpuBound.loadLevel, 1, 'GPU-fill-bound phone with fast JS return still upgrades loadLevel');
+
+  const busy = { loadLevel: 0, slowFor: 0, fastFor: 0 };
+  for (let i = 0; i < 45; i++) stepLoadState(busy, { dtRaw: 0.025, frameMs: 25, workMs: 16, renderMs: 8, boardMs: 5, busy: true });
+  assert.equal(busy.loadLevel, 1);
+  for (let i = 0; i < 45; i++) stepLoadState(busy, { dtRaw: 0.025, frameMs: 25, workMs: 16, renderMs: 8, boardMs: 5, busy: true });
+  assert.equal(busy.loadLevel, 2);
+  for (let i = 0; i < 800; i++) stepLoadState(busy, { dtRaw: 0.0166, frameMs: 16.6, workMs: 4.5, renderMs: 2, boardMs: 0, busy: true });
+  assert.equal(busy.loadLevel, 1, 'sustained light 60+ Hz frames step loadLevel back down');
+
+  assert.deepEqual(['high', 'medium', 'low'].map((q) => impostorCrowdBase(q, 0, false)), [44, 26, 12]);
+  assert.deepEqual(['high', 'medium', 'low'].map((q) => impostorCrowdBase(q, 0, true)), [28, 18, 10]);
+  assert.equal(impostorCrowdBase('high', 1, true), 14);
+
+  // Desktop (coarsePointer = false): uncapped (0) in both battle and idle prep, only capped under heavy load (>= 2)
+  assert.equal(targetTickerFps({ mode: 'battle', coarsePointer: false, loadLevel: 0 }), 0);
+  assert.equal(targetTickerFps({ mode: 'prep', idleSec: 30, coarsePointer: false, loadLevel: 0 }), 0);
+  assert.equal(targetTickerFps({ mode: 'battle', coarsePointer: false, loadLevel: 2 }), 66);
+
+  // Touch (coarsePointer = true): 126 in active prep/drag, 66 in battle, idle prep > 8 s, or loadLevel > 0
+  assert.equal(targetTickerFps({ mode: 'prep', dragging: false, idleSec: 1, coarsePointer: true }), 126);
+  assert.equal(targetTickerFps({ mode: 'prep', dragging: true, idleSec: 30, coarsePointer: true }), 126);
+  assert.equal(targetTickerFps({ mode: 'prep', dragging: false, idleSec: 10, coarsePointer: true }), 66);
+  assert.equal(targetTickerFps({ mode: 'prep', dragging: false, idleSec: 1, coarsePointer: true, loadLevel: 1 }), 66);
+  assert.equal(targetTickerFps({ mode: 'battle', dragging: false, idleSec: 0, coarsePointer: true }), 66);
 });
