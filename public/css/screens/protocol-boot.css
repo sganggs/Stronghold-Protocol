@@ -235,15 +235,15 @@
   100% { opacity: 1; transform: translate(-50%, -50%) perspective(calc(1400 * var(--px))) rotateX(52deg) rotateZ(-32deg) translate(0, 0) scale(1);
     filter: brightness(1) drop-shadow(0 0 calc(10 * var(--px)) rgba(63, 214, 180, .45)); }
 }
-.rload { inset: 0; display: grid; place-items: center; background: #050505; container-type: size; animation: pboot-in 300ms ease-out both; }
+.rload { inset: 0; display: grid; place-items: center; background: #050505; animation: pboot-in 300ms ease-out both; }
 .pboot--reg.is-loading .rload { position: fixed; inset: 0; z-index: 2; }
 .rload > * { position: absolute; }
 /* #1050: the official loading illustrations are 16:9 art stored squashed to 1024² (every arts/loadingillusts texture of the
    client is 1024×1024, e.g. loading_SatelliteCity), so the picture is stretched back to 16:9 and covers the screen —
    cropped at the sides of a taller screen, at the top and bottom of a wider one [ASSUMED: cover, as the official
-   backgrounds do]. cq units: the fixed .rload is the viewport — the vw / vh pair first is the same box for a browser
-   without container units (Safari before 16; svh elsewhere in this sheet already needs 15.4). */
-.rload__art { left: 50%; top: 50%; width: max(100vw, 177.778vh); height: max(100vh, 56.25vw); width: max(100cqw, 177.778cqh); height: max(100cqh, 56.25cqw); max-width: none; max-height: none; object-fit: fill; transform: translate(-50%, -50%); opacity: .95; }
+   backgrounds do]. Viewport units, as the loading layer is fixed to the viewport (no container units: Safari 15 /
+   Firefox ESR, test/client-static.test.js); a phone's 100vh is the tall viewport, so the art only overshoots. */
+.rload__art { left: 50%; top: 50%; width: max(100vw, 177.778vh); height: max(100vh, 56.25vw); max-width: none; max-height: none; object-fit: fill; transform: translate(-50%, -50%); opacity: .95; }
 .rload__text { display: flex; flex-direction: column; align-items: center; left: 50%; top: 50%; transform: translate(-50%, -50%); color: #f1f1f1; text-shadow: 0 0 calc(10 * var(--px)) rgba(0, 0, 0, .9); }
 .rload__op { font-size: calc(30 * var(--px)); letter-spacing: .12em; }
 .rload__code { font-size: calc(108 * var(--px)); font-weight: 300; letter-spacing: .05em; line-height: 1.05; }
