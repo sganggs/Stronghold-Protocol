@@ -38,11 +38,11 @@ describe('协议启动！ screen (headless Chrome)', { skip: !ENABLED && 'set SP
    * `noart` fails /assets/ui/ (the CI view) — also as /assets/~<hash>/ui/, the form the served manifest uses once the
    * server's asset index is ready (shared/assetPaths.js) —, `reduce` asks for reduced motion.
    */
-  async function open({ variant = '', noart = false, reduce = false, phase = 'PREP' } = {}) {
+  async function open({ variant = '', noart = false, reduce = false, phase = 'PREP', version = '', size = [1920, 1080] } = {}) {
     const context = await browser.createBrowserContext();
     const page = await context.newPage();
     await page.setBypassServiceWorker(true);
-    await page.setViewport({ width: 1920, height: 1080 });
+    await page.setViewport({ width: size[0], height: size[1] });
     const problems = [];
     page.on('console', (m) => { if (m.type() === 'error' && !(noart && /Failed to load resource/.test(m.text()))) problems.push(`console: ${m.text()}`); });
     page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
@@ -53,9 +53,9 @@ describe('协议启动！ screen (headless Chrome)', { skip: !ENABLED && 'set SP
       await page.setRequestInterception(true);
       page.on('request', (r) => (/\/assets\/(?:~[0-9a-f]{16}\/)?ui\//.test(r.url()) ? r.abort() : r.continue()));
     }
-    await page.goto(`${base}/dev/game-mock.html?shot=1&render=fallback&phase=${phase}${variant ? `&variant=${variant}` : ''}`, { waitUntil: 'networkidle0', timeout: 60000 });
+    await page.goto(`${base}/dev/game-mock.html?shot=1&render=fallback&phase=${phase}${variant ? `&variant=${variant}` : ''}${version ? `&version=${version}` : ''}`, { waitUntil: 'networkidle0', timeout: 60000 });
     await page.waitForSelector(phase === 'BAND_DRAFT' ? '.screen.draft' : '.gm__hud', { timeout: 30000 });
-    if (!noart) await page.waitForFunction(() => performance.getEntriesByType('resource').filter((e) => /battleReady\/|settle\/common_logo/.test(e.name)).length >= 6, { timeout: 15000 });
+    if (!noart && !version) await page.waitForFunction(() => performance.getEntriesByType('resource').filter((e) => /battleReady\/|settle\/common_logo/.test(e.name)).length >= 6, { timeout: 15000 });
     await sleep(300);
     return { page, problems, context };
   }
@@ -212,6 +212,27 @@ describe('协议启动！ screen (headless Chrome)', { skip: !ENABLED && 'set SP
     assert.equal(await page.$('[data-testid="turn-banner"]'), null);
     assert.deepEqual(problems, []);
     await context.close();
+  });
+
+  test('规程 loading: the official art (16:9 squashed to 1024²) is shown at 16:9 and covers a wide phone and a 4:3 tablet (#1028, #1050)', async () => {
+    for (const [w, h] of [[1612, 720], [1024, 768]]) {
+      const { page, problems, context } = await open({ version: 'regulation', size: [w, h] });
+      await battleCheck(page);
+      await page.waitForSelector('[data-testid="protocol-boot"]', { timeout: 5000 });
+      await sleep(400);
+      await page.evaluate(() => globalThis.__MOCK__.setPhase('ROUND_START'));
+      await page.waitForSelector('[data-testid="reg-loading"] img.rload__art', { timeout: 10000 });
+      await page.waitForFunction(() => document.querySelector('img.rload__art')?.complete, { timeout: 5000 });
+      const r = await page.$eval('img.rload__art', (e) => {
+        const b = e.getBoundingClientRect();
+        return { l: b.left, t: b.top, w: b.width, h: b.height, nw: e.naturalWidth, nh: e.naturalHeight };
+      });
+      assert.ok(r.nw > 0 && r.nw === r.nh, `the texture is square: ${r.nw}×${r.nh}`);
+      assert.ok(Math.abs(r.w / r.h - 16 / 9) < 0.01, `${w}×${h}: shown ${r.w}×${r.h}`);
+      assert.ok(r.l <= 0.5 && r.t <= 0.5 && r.l + r.w >= w - 0.5 && r.t + r.h >= h - 0.5, `covers ${w}×${h}: ${JSON.stringify(r)}`);
+      assert.deepEqual(problems, []);
+      await context.close();
+    }
   });
 
   test('reduced motion: the screen at once, nothing moving', async () => {
