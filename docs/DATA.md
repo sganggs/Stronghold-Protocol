@@ -482,6 +482,10 @@ The official generator (implemented by `server/match/waves.js`):
    `time + i·max(n·interval/n', 0.05·n·interval)`. Literal keys and the T / TF token keys are kept.
 3. **Leader / hidden rounds** use the pick of their own slot (14 / 15; solo 标准 9): only E **or** EF escorts spawn.
 
+In the normal-round prep preview and on a one-seat leader field, inserting a bounty
+splits and re-times its host action's own units over the same window. The prep
+list shows each resulting run at its actual start time.
+
 ## 11. `waves.json` — `{ [templateId]: Wave }` (38 templates)
 
 Non-boss rounds use `act1autochess_01…07`, `h01…h06`; leaders `h07_0X` (+`_s` solo; boss_5 is `act2autochess_h07_05`);

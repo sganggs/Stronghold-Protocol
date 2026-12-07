@@ -569,6 +569,20 @@ export function withBounties(gd, round, wave, bounties, playerId, { side = null 
   return out.concat(specs);
 }
 
+/** A one-seat leader field uses the same action insertion as an individual normal field.
+ * Paired fields retain their per-seat additions and route each bounty to its owner's half. */
+export function bossFieldSpawns(gd, round, wave, players) {
+  if (players.length === 1) {
+    const [ps] = players;
+    return withBounties(gd, round, wave, ps.bounties, ps.playerId, { side: 'L' });
+  }
+  const spawns = wave.spawns.map((s) => ({ ...s, mods: s.mods ? { ...s.mods } : undefined }));
+  players.forEach((ps, i) => {
+    spawns.push(...bountySpawns(gd, round, wave, ps.bounties, ps.playerId, { side: i === 0 ? 'L' : 'R' }));
+  });
+  return spawns;
+}
+
 /**
  * nextEnemies preview (m.private.nextEnemies): one entry per spawn action (research 08 §4.2 input), in spawn order:
  * `{ enemyKey, count, gate: 'upper'|'lower', t, fly, elite, boss, source: 'wave'|'bounty', tag, start? }` — `tag` 'boss' /

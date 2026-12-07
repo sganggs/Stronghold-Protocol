@@ -22,6 +22,43 @@ import { FakeBattle } from './fakeBattle.js';
 import { GameData } from '../../server/match/gamedata.js';
 import { generateDraft, bountyDraftKind } from '../../server/match/choices.js';
 import { createRng } from '../../server/sim/rng.js';
+import { getVersionData } from '../../server/data.js';
+import { previewOf, withBounties } from '../../server/match/waves.js';
+
+for (const round of [1, 14, 15]) {
+  test(`single field R${round}: bounty timing agrees in the prep preview and battle input`, (t) => {
+    const data = getVersionData('act3autochess@V3_1_1');
+    const h = makeMatch({ data, seed: 1, mode: 'solo', modeId: 'mode_single_20', clientCombat: true, clients: false }).start();
+    const m = h.m;
+    t.after(() => m.dispose());
+    assert.ok(h.drive(() => m.phase === 'PREP', { band: m.gd.bandIds()[0], maxSteps: 200 }));
+    const ps = h.ps('p_0');
+    let wave = m.wave;
+    if (round > 1) {
+      m.round = round;
+      m.bossId = 'boss_1';
+      m.hiddenBossId = 'boss_8';
+      m._planBossWaves();
+      wave = m.bossGroupOf(ps).wave;
+    }
+    const host = wave.actions.find((a) => a.valid && a.server && ['N', 'NF'].includes(a.slot));
+    assert.ok(host);
+    const card = data.choices.cards.bounty.find((c) => m.gd.enemy(c.enemyKey)?.isFlyEnemy === (host.slot === 'NF'));
+    ps.bounties = [{ id: 'b1', card, rounds: 2 }];
+    const expected = withBounties(m.gd, round, wave, ps.bounties, ps.playerId, { side: round > 1 ? 'L' : null });
+    const view = m.nextEnemiesFor(ps);
+    let actual;
+    if (round > 1) {
+      m.startFinalAssault(round === 15);
+      actual = m.fields[0].spec.spawns;
+    } else {
+      actual = m._normalOpts(ps).spawns;
+    }
+    const timing = (spawns) => spawns.map((s) => [s.enemyKey, s.time, s.count, s.interval, s.routeIndex]);
+    assert.deepEqual(timing(actual), timing(expected));
+    assert.deepEqual(view, previewOf(expected));
+  });
+}
 
 const OFFICIAL = JSON.parse(readFileSync(new URL('../fixtures/official-bounty-drafts.json', import.meta.url), 'utf8'));
 const CARDS = DATA.choices.cards.bounty;
