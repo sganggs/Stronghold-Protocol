@@ -29,7 +29,7 @@ export function frontAlly(battle, unit) {
 }
 
 /** Largest element gauge (灼燃 / 神经 / 凋亡 / 坏死 / 侵蚀). */
-export const elemLoad = (a) => Math.max(a?.elem?.burn ?? 0, a?.elem?.neural ?? 0, a?.elem?.necrosis ?? 0, a?.elem?.apoptosis ?? 0, a?.elem?.erosion ?? 0);
+export const elemLoad = (a) => Math.max(a?.elem?.burn ?? 0, a?.elem?.neural ?? 0, a?.elem?.necrosis ?? 0, a?.elem?.apoptosis ?? 0, a?.elem?.erosion ?? 0, a?.elem?.anger ?? 0);
 
 /** Magazine written in a skill text ("装有9发子弹") when the flattened blackboard has no ammo key. 0 when the text has none. */
 export function ammoInText(desc) {

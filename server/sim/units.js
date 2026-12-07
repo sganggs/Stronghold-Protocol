@@ -91,7 +91,7 @@ export class Unit {
     this.deploySeq = 0;         // deployment counter; also the identity of one deployment (content: `seq === u.deploySeq`)
     this.aggroSeq = 0;          // 仇恨 order: usually deploySeq; initial summons and prepared map characters are exceptions
     this.spawnSeq = 0;
-    this.elem = { burn: 0, neural: 0, necrosis: 0, apoptosis: 0, erosion: 0 };
+    this.elem = { burn: 0, neural: 0, necrosis: 0, apoptosis: 0, anger: 0, erosion: 0 };
     this.burstPending = null;   // { [element]: true } while that element's burst resolves (attack/element.js burstLocked)
     this.tags = new Set(init.tags || []);
     this.mem = {};              // free scratch space for content (per unit)

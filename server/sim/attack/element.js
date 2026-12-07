@@ -171,6 +171,24 @@ function resolveBurst(battle, source, target, el, credit) {
     return;
   }
   const enemy = target.isEnemyEntity;
+  if (el === 'anger') {
+    // PRTS Caleido: the enemy ramp advances once per real tick, irrespective of lock recovery.
+    // On an operator the ramp follows attack events, once per attack, including multi-target attacks.
+    let damage = enemy ? cfg.enemyBase : cfg.allyBase;
+    const hook = enemy ? null : battle.on('attack', ({ attacker }) => {
+      if (attacker === target) damage = Math.min(cfg.allyCap, damage + cfg.allyStep);
+    }, { owner: target });
+    const finish = () => { if (hook) battle.off(hook); reset(); };
+    lock(cfg.duration, {
+      mods: { aspd: enemy ? cfg.enemyAspd : cfg.allyAspd }, interval: 1,
+      onTick: () => {
+        if (enemy) damage += cfg.enemyStep;
+        hit(damage, enemy ? 'elemental' : 'true', { noSp: true, attackType: 'BUFF', tags: [...tags, 'dot'] });
+      },
+      onExpire: finish, onRemove: finish,
+    });
+    return;
+  }
   const c = enemy ? cfg.enemy : cfg.ally;
   if (el === 'burn') {
     lock(c.duration, { mods: { resFlat: -c.resDown } });

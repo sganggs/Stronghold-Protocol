@@ -74,7 +74,9 @@ function runElement() {
 }
 
 test('sourced gauge fill, burst, source-less burst damage and cross-element cooldown keep the v0.3.1 outcome', () => {
-  assert.deepEqual(recorded(runElement()), BASELINE.element);
+  // The archived v0.3.1 oracle predates anger. Filling burn and neural leaves the new gauge empty.
+  const expected = { ...BASELINE.element, elem: { ...BASELINE.element.elem, anger: 0 } };
+  assert.deepEqual(recorded(runElement()), expected);
 });
 
 function runHeal(regen) {

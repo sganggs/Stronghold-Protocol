@@ -129,6 +129,7 @@ export const STATUS = Object.freeze({
   // element burst states (engine-managed; listed for immunity/visibility)
   burnBurst: { flags: { burstLock: true } },
   neuralBurst: { flags: { burstLock: true } },
+  angerBurst: { flags: { burstLock: true } },
   necrosisBurst: { flags: { burstLock: true } },
   apoptosisBurst: { flags: { burstLock: true } },
   erosionBurst: { flags: { burstLock: true } },
