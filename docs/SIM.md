@@ -1416,6 +1416,7 @@ Element conventions of the kits (user playtest #5 #3; official term dictionary: 
   and the host of 假想敌：淤困, "受到的元素损伤提高至130%") it runs at priority 20, before the 损伤屏障 (菲莱 S1, 纯烬 S2 at −50:
   "损伤屏障于伤害计算前、第一天赋后处理"); the enemy-side amplifier 塑心 精神逆构 (×1.2 凋亡 in her range) has no ordering
   constraint (priority 0 — enemies carry no 损伤屏障).
+- Harold compares the largest filled gauge, including anger, for his healing priority and half-gauge resistance.
 - **Element attached to a damage** (a `damaged` hook: 迭代元素, 灼燃维式重锤, 炎佑, 妮芙 S2, 余 S3 火墙): the hook runs before
   `battle.kill`, so a killing blow still sees the target `alive` at 0 HP — these riders check HP left (attack.js `hasHp`,
   boss: pool HP; kits/shared/tier6.js `elementDmg`) and applyElement itself refuses such a target, so nothing bursts on the corpse.

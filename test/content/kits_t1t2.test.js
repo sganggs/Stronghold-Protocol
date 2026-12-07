@@ -793,19 +793,19 @@ test('2_05 哈洛德: 重症优先 heals the heaviest element load first with ×
   done(h);
 });
 
-test('2_05 哈洛德 (user playtest #5 #3): 侵蚀 counts as element damage for 重症优先 and 我即军营', () => {
+for (const element of ['erosion', 'anger']) test('Harold counts ' + element + ' for target priority and resistance', () => {
   const id = 'chess_char_2_05_a', t = tal(id);
   const h = run({ units: [{ chessId: id, row: 10, col: 4, carryState: READY }, { chessId: 'chess_char_1_02_a', row: 10, col: 5 }, { chessId: 'chess_char_1_10_a', row: 11, col: 5 }] });
   const u = h.unit(id), low = h.unit('chess_char_1_02_a'), eroded = h.unit('chess_char_1_10_a');
   h.step();
   low.hp = low.s.maxHp * 0.3;
-  eroded.elem.erosion = 900;
+  eroded.elem[element] = 900;
   h.step();
   const first = h.hooksOf('attack').find((c) => c.attacker === u);
   assert.equal(first.targets[0], eroded, 'the eroded ally is the heaviest element load');
-  const e0 = eroded.elem.erosion;
-  h.b.dealDamage(null, eroded, { type: 'element', element: 'erosion', amount: 100 });
-  approx(eroded.elem.erosion - e0, 100 * (1 - t.ep_damage_resistance), '我即军营 on an eroded ally over half');
+  const e0 = eroded.elem[element];
+  h.b.dealDamage(null, eroded, { type: 'element', element, amount: 100 });
+  approx(eroded.elem[element] - e0, 100 * (1 - t.ep_damage_resistance), '我即军营 on an eroded ally over half');
   done(h);
 });
 
