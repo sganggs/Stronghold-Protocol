@@ -354,6 +354,14 @@ button.bpop__harmony:hover { border-style: solid; color: #fff; }
   background: var(--bond-frame) center / calc(var(--bond-frame-size) * 1.08) calc(var(--bond-frame-size) * 1.08) no-repeat;
   clip-path: circle(46% at 50% 50%);
 }
+/* Place the 55-unit arc canvas at the centre of the 65-unit board. A trimmed arc keeps
+   that canvas's top-left origin even when it contains only a quarter of the circle. */
+.bond.has-cropped-arc .bond__disc::before {
+  --bond-arc-inset: calc(var(--bond-frame-size) * 5 / 65);
+  background: var(--bond-frame) var(--bond-arc-inset) var(--bond-arc-inset) / var(--bond-arc-size) no-repeat,
+    var(--bond-track) center / contain no-repeat;
+}
+.bond.has-cropped-arc .bond__core::before { background-image: var(--bond-track); }
 .bond.is-sprite.is-active:not(.is-disabled) .bond__core::before { background-color: var(--mint-400); }
 .bond.is-sprite .bond__core > .bond__icon, .bond.is-sprite .bond__core > .bond__glyph { position: relative; }
 

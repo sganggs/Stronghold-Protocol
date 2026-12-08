@@ -242,6 +242,14 @@ export function bondFrame({ active = false, disabled = false, members = 0, minCo
   return { key: `bondBoardIcon/${key}`, lit, progress, filled, full: lit || (progress && filled === n) };
 }
 
+// The CN asset pack's six partial overlays share the top-left origin of a 55x55 ring.
+// Match their native dimensions so that packs containing complete board sprites still draw as supplied.
+const CROPPED_BOND_ARCS = {
+  'bondBoardIcon/2_1': [27, 55],
+  'bondBoardIcon/3_1': [27, 40], 'bondBoardIcon/3_2': [51, 55],
+  'bondBoardIcon/4_1': [27, 27], 'bondBoardIcon/4_2': [27, 55], 'bondBoardIcon/4_3': [55, 55],
+};
+
 /**
  * Bond disc: round glyph disc in the official ring (full once active, member progress before it: bondFrame), stack
  * count and name.
@@ -267,18 +275,27 @@ export function BondDisc({
   const imgOk = !!icon && badSrc !== icon;
   const { key, lit, progress, filled, full } = bondFrame({ active, disabled, members, minCount, phased, split });
   const [badFrame, setBadFrame] = useState(null);
+  const [croppedFrame, setCroppedFrame] = useState(null);
   const frameUrl = uiUrl(data.get('assets'), key);
   const frame = badFrame === frameUrl ? null : frameUrl;
-  // one sprite draws the ring and, enlarged (bond.css .bond__core::before), the centre plate: 1_1's centre is lit
-  const frameStyle = `--bond-frame: ${frame ? `url("${frame}")` : 'none'}; --bond-frame-size: calc(var(--disc) * ${full ? .815 / .52 : .688 / .52})`;
+  const arc = progress && !full ? CROPPED_BOND_ARCS[key] : null;
+  const cropped = arc && frame && croppedFrame === frame;
+  let frameStyle = `--bond-frame: ${frame ? `url("${frame}")` : 'none'}; --bond-frame-size: calc(var(--disc) * ${full ? .815 / .52 : .688 / .52})`;
+  if (cropped) {
+    const track = uiUrl(data.get('assets'), 'bondBoardIcon/1_0');
+    frameStyle += `; --bond-arc-size: ${100 * arc[0] / 65}% ${100 * arc[1] / 65}%; --bond-track: ${track ? `url("${track}")` : 'none'}`;
+  }
   const stack = layers ?? count;
   const glyph = (name || '?').trim().charAt(0) || '?';
   const Tag = onClick ? 'button' : 'div';
   return html`<${Tag} type=${onClick ? 'button' : undefined}
-      class=${cx('bond', 'is-sprite', !frame && 'is-frame-missing', full && 'is-full', progress && !filled && 'is-empty-progress', `bond--${size}`, active && 'is-active', disabled && 'is-disabled', layersDisabled && 'is-frozen', onClick && 'is-clickable', cls)}
+      class=${cx('bond', 'is-sprite', !frame && 'is-frame-missing', cropped && 'has-cropped-arc', full && 'is-full', progress && !filled && 'is-empty-progress', `bond--${size}`, active && 'is-active', disabled && 'is-disabled', layersDisabled && 'is-frozen', onClick && 'is-clickable', cls)}
       style=${frameStyle} onClick=${onClick} title=${title || name} data-tier=${lit && tier > 0 ? tier : undefined}>
     <span class="bond__disc">
-      ${frame ? html`<img src=${frame} alt="" hidden onError=${() => setBadFrame(frame)} />` : null}
+      ${frame ? html`<img key=${frame} src=${frame} alt="" hidden onError=${() => setBadFrame(frame)}
+        onLoad=${arc ? ({ currentTarget: img }) => {
+          setCroppedFrame(img.naturalWidth === arc[0] && img.naturalHeight === arc[1] ? frame : null);
+        } : undefined} />` : null}
       <span class="bond__core">
         ${imgOk
           ? html`<img class="bond__icon" src=${icon} alt="" draggable=${false} onError=${() => setBadSrc(icon)} />`
