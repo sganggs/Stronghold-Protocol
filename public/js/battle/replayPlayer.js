@@ -111,6 +111,10 @@ export function createReplayPlayer({
     if (ev.length) out.push({ gt: currentTime(), ev });
   }
 
+  function drainHostEvents(h = host) {
+    try { h?.battle?.drainEvents?.(); } catch { /* ignore */ }
+  }
+
   function emitPacket(pkt, { catchup = false } = {}) {
     if (!pkt || !entry) return;
     const fieldId = entry.fieldId || entry.spec?.fieldId || entry.battleId;
@@ -123,6 +127,7 @@ export function createReplayPlayer({
     const ev = catchup ? (pkt.ev || []).filter(keepsState) : (pkt.ev || []);
     if (ev.length) emit('ev', { fieldId, gt: currentTime(), ev });
     if (pkt.snap) emit('snap', { ...pkt.snap, fieldId });
+    drainHostEvents();
   }
 
   function checkFinished() {
@@ -154,6 +159,7 @@ export function createReplayPlayer({
         const pkt = await host.forceEnd(inp.reason);
         if (disposed || seq !== loadSeq) return;
         if (pkt) emitPacket(pkt, { catchup: false });
+        else drainHostEvents();
         if (host.battle?.finished) {
           checkFinished();
           return;
@@ -278,6 +284,7 @@ export function createReplayPlayer({
     // For legacy/imported replays without recorded duration, probe exact total duration in WorkerSimHost once.
     if (probeDuration && knownDuration == null) {
       await h.start(battleEntry.spec);
+      drainHostEvents(h);
       if (disposed || seq !== loadSeq) return null;
       let pIdx = 0;
       const maxProbeTicks = 30 * 300;
@@ -285,7 +292,7 @@ export function createReplayPlayer({
         while (pIdx < inputs.length && inputs[pIdx].tick <= (h.battle?.tickCount || 0)) {
           const inp = inputs[pIdx++];
           if (inp.t === 'pool') await h.syncPool(inp.hp, inp.acked);
-          else if (inp.t === 'end') { await h.forceEnd(inp.reason); break; }
+          else if (inp.t === 'end') { await h.forceEnd(inp.reason); drainHostEvents(h); break; }
         }
         if (h.battle?.finished || disposed || seq !== loadSeq) break;
         const cur = h.battle?.tickCount || 0;
@@ -295,12 +302,14 @@ export function createReplayPlayer({
         }
         if (stepN <= 0) break;
         await h.step(stepN);
+        drainHostEvents(h);
       }
       if (disposed || seq !== loadSeq) return null;
       knownDuration = Math.max(1, Number(h.battle?.time) || 0);
     }
 
     await h.start(battleEntry.spec);
+    drainHostEvents(h);
     if (disposed || seq !== loadSeq) return null;
 
     emitFieldMeta();
@@ -345,6 +354,7 @@ export function createReplayPlayer({
         outcomeReport = null;
         inputIdx = 0;
         await host.start(entry.spec);
+        drainHostEvents();
         if (disposed || seq !== loadSeq) return;
         await applyDueInputs(0, seq);
       }
@@ -361,6 +371,7 @@ export function createReplayPlayer({
         const pkt = await host.step(n, { slice: EV_SLICE });
         if (disposed || seq !== loadSeq) return;
         collectStateEvents(pkt, heldEvents);
+        drainHostEvents();
         await applyDueInputs(currentTick(), seq);
       }
 

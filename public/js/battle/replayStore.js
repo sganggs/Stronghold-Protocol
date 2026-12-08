@@ -15,6 +15,9 @@ export const MAX_TOTAL_REPLAY_BYTES = 64 * 1024 * 1024;
 export const MAX_SAVED_REPLAYS = 50;
 export const MAX_BATTLES_PER_MATCH = 128;
 export const MAX_INPUTS_PER_BATTLE = 4096;
+export const MAX_UNITS_PER_PLAYER = 64;
+export const MAX_SPAWNS_PER_BATTLE = 512;
+export const MAX_ROUTES_PER_BATTLE = 256;
 
 const DB_NAME = 'stronghold_replays_v1';
 const STORE_NAME = 'replays';
@@ -88,7 +91,8 @@ export function extractBattleOutcome(compactRes, battle = null) {
 
 /** Compare an expected original outcome against the replayed outcome. */
 export function compareReplayOutcome(expected, actual) {
-  if (!isObj(expected) || !isObj(actual)) return { ok: true, diffs: [] };
+  if (!isObj(expected)) return { ok: false, missingExpected: true, diffs: [] };
+  if (!isObj(actual)) return { ok: false, missingActual: true, diffs: [] };
   const diffs = [];
   if (expected.leaked != null && actual.leaked != null && expected.leaked !== actual.leaked) {
     diffs.push({ field: 'leaked', expected: expected.leaked, actual: actual.leaked });
@@ -146,7 +150,7 @@ export function sanitizeSpec(raw) {
     if (!isObj(p)) return null;
     if (typeof p.playerId !== 'string' || !p.playerId.trim()) return null;
     if (p.units !== undefined) {
-      if (!Array.isArray(p.units)) return null;
+      if (!Array.isArray(p.units) || p.units.length > MAX_UNITS_PER_PLAYER) return null;
       for (const u of p.units) {
         if (!isObj(u)) return null;
         const uidStr = u.chessId || u.tokenId || u.id;
@@ -159,7 +163,7 @@ export function sanitizeSpec(raw) {
     if (p.bonds !== undefined && !isObj(p.bonds)) return null;
   }
   if (raw.spawns !== undefined) {
-    if (!Array.isArray(raw.spawns)) return null;
+    if (!Array.isArray(raw.spawns) || raw.spawns.length > MAX_SPAWNS_PER_BATTLE) return null;
     for (const sp of raw.spawns) {
       if (!isObj(sp)) return null;
       if (typeof sp.enemyKey !== 'string' || !sp.enemyKey.trim()) return null;
@@ -167,7 +171,7 @@ export function sanitizeSpec(raw) {
     }
   }
   if (raw.routes !== undefined) {
-    if (!Array.isArray(raw.routes)) return null;
+    if (!Array.isArray(raw.routes) || raw.routes.length > MAX_ROUTES_PER_BATTLE) return null;
     for (const rt of raw.routes) {
       if (!isObj(rt)) return null;
     }
@@ -177,11 +181,9 @@ export function sanitizeSpec(raw) {
     if (raw.boss.poolMax !== undefined && !(Number.isFinite(Number(raw.boss.poolMax)) && Number(raw.boss.poolMax) > 0)) return null;
   }
   const cloned = deepClone(raw);
-  // Never carry executable plugin scripts or network credentials inside a replay spec.
-  delete cloned.scripts;
-  delete cloned.token;
-  delete cloned.roomCode;
-  delete cloned.serverUrl;
+  for (const p of cloned.players) {
+    if (isObj(p.contentInfo)) delete p.contentInfo.funds;
+  }
   return cloned;
 }
 
@@ -205,19 +207,28 @@ export function sanitizeReplayPackage(raw) {
   if (int(raw.v, 0) > REPLAY_VERSION) throw makeError('replay-unsupported-version', 'newer replay format');
   if (int(raw.v, 0) !== REPLAY_VERSION) throw makeError('replay-invalid', 'missing replay version');
   if (!Array.isArray(raw.battles) || !raw.battles.length) throw makeError('replay-invalid', 'no battles');
+  if (raw.battles.length > MAX_BATTLES_PER_MATCH) throw makeError('replay-invalid', 'too many battles');
 
   const players = Array.isArray(raw.players)
     ? raw.players.slice(0, 16).map((p, i) => sanitizePlayer(p, i)).filter(Boolean)
     : [];
   const battles = [];
-  for (const b of raw.battles.slice(0, MAX_BATTLES_PER_MATCH)) {
+  for (const b of raw.battles) {
     if (!isObj(b)) throw makeError('replay-invalid', 'invalid battle entry');
     const spec = sanitizeSpec(b.spec);
     if (!spec) throw makeError('replay-invalid', 'invalid battle spec');
-    const inputs = Array.isArray(b.inputs)
-      ? b.inputs.slice(0, MAX_INPUTS_PER_BATTLE).map(sanitizeInput).filter(Boolean)
-        .sort((a, x) => a.tick - x.tick)
-      : [];
+    let inputs = [];
+    if (b.inputs !== undefined) {
+      if (!Array.isArray(b.inputs)) throw makeError('replay-invalid', 'invalid battle inputs');
+      if (b.inputs.length > MAX_INPUTS_PER_BATTLE) throw makeError('replay-invalid', 'too many battle inputs');
+      inputs = [];
+      for (const rawInp of b.inputs) {
+        const inp = sanitizeInput(rawInp);
+        if (!inp) throw makeError('replay-invalid', 'invalid battle input entry');
+        inputs.push(inp);
+      }
+      inputs.sort((a, x) => a.tick - x.tick);
+    }
     const bPlayers = Array.isArray(b.players)
       ? b.players.slice(0, 8).map((p, i) => sanitizePlayer(p, i)).filter(Boolean)
       : (spec.players || []).map((p, i) => sanitizePlayer(p, i)).filter(Boolean);

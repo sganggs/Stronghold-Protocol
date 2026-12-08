@@ -14,8 +14,14 @@ import {
   SHARE_PREFIX_GZIP,
   SHARE_PREFIX_RAW,
   MAX_REPLAY_BYTES,
+  MAX_BATTLES_PER_MATCH,
+  MAX_INPUTS_PER_BATTLE,
+  MAX_UNITS_PER_PLAYER,
+  MAX_SPAWNS_PER_BATTLE,
+  MAX_ROUTES_PER_BATTLE,
   createReplayRecorder,
   createReplayStorage,
+  sanitizeSpec,
   sanitizeReplayPackage,
   anonymizeReplay,
   serializeReplayFile,
@@ -187,13 +193,13 @@ function fakeIdb() {
 describe('replayStore format round-trip, privacy, and validation', () => {
   it('round-trips JSON and share codes (both gzip SPREP1 and raw SPREP0 fallback) and anonymizes teammates by default', async () => {
     const src = sampleReplay({ token: 'secret-tok', roomCode: 'ABCD', serverUrl: 'wss://example.com' });
-    src.battles[0].spec.scripts = ['alert(1)'];
+    src.battles[0].spec.players[0].contentInfo = { round: 2, funds: 98765 };
 
     const json = serializeReplayFile(src);
     assert.ok(!json.includes('secret-tok'));
     assert.ok(!json.includes('ABCD'));
     assert.ok(!json.includes('wss://example.com'));
-    assert.ok(!json.includes('alert(1)'));
+    assert.ok(!json.includes('98765'));
 
     const parsedJson = await parseReplayInput(json);
     assert.equal(parsedJson.id, src.id);
@@ -532,5 +538,206 @@ describe('Node end-to-end recording and replay parity (including 2-player boss b
     const report = await player.runToEnd();
     assert.ok(report && report.verification.ok, `Worker replay outcome matched: ${JSON.stringify(report)}`);
     player.dispose();
+  });
+
+  it('drains WorkerSimHost events across probe, seek, and forceEnd, emits final frame, and flags missing expected', async (t) => {
+    const h = makeMatch({ mode: 'coop', difficulty: 'NORMAL', humans: 1, bots: 1, seed: 7305, captureFrames: false, clientCombat: true, clients: false });
+    h.autoHumans();
+    h.m.start();
+    h.run(() => h.m.phase === PHASE.BOSS || h.m.phase === PHASE.RESULT, { maxSteps: 12e6 });
+    const startMsg = h.lastTo('p_0', 'b.start');
+    h.m.dispose();
+    assert.ok(startMsg && startMsg.spec);
+
+    const cs = 'c'.repeat(64);
+    const createdHosts = [];
+    const player = createReplayPlayer({
+      createHost: () => {
+        const host = new WorkerSimHost({
+          loadTimeoutMs: WORKER_LOAD_MS,
+          workerFactory: () => {
+            const w = new Worker(new URL('../helpers/simWorkerNode.mjs', import.meta.url));
+            const port = { postMessage: (msg) => w.postMessage(msg), terminate: () => w.terminate() };
+            w.on('message', (data) => port.onmessage?.({ data }));
+            w.on('error', (err) => port.onerror?.(err));
+            return port;
+          },
+        });
+        createdHosts.push(host);
+        return host;
+      },
+      resolveContent: async () => ({ cs, data: DATA }),
+    });
+    t.after(() => {
+      player.dispose();
+      for (const host of createdHosts) host.stop();
+    });
+
+    const snaps = [];
+    player.on('snap', (s) => snaps.push(s));
+    const entryNoExpected = {
+      battleId: startMsg.battleId,
+      fieldId: startMsg.fieldId,
+      round: startMsg.spec.round || 1,
+      kind: 'boss',
+      speed: 2,
+      players: [],
+      spec: { ...startMsg.spec, cs },
+      inputs: [{ tick: 20, t: 'end', reason: 'forced' }],
+      expected: null,
+    };
+
+    // probeDuration runs because expected is null; WorkerSimHost.events must stay drained (0).
+    await player.loadBattle(entryNoExpected, { autoPlay: false, probeDuration: true });
+    assert.equal(createdHosts.length, 1);
+    assert.equal(createdHosts[0].events.length, 0, 'WorkerSimHost events drained after probe & start');
+
+    const snapsBefore = snaps.length;
+    const report = await player.runToEnd();
+    assert.equal(createdHosts[0].events.length, 0, 'WorkerSimHost events drained after seek & forceEnd');
+    assert.ok(snaps.length > snapsBefore, 'final forceEnd frame emitted snapshot to view');
+    assert.equal(report.verification.ok, false, 'missing expected must not be reported as ok');
+    assert.equal(report.verification.missingExpected, true);
+    assert.deepEqual(compareReplayOutcome(null, { leaked: 0, killed: 1, bossDamage: 0 }), {
+      ok: false,
+      missingExpected: true,
+      diffs: [],
+    });
+  });
+
+  it('still records replay:end with Worker tick if runner.clear() runs while forceEnd RPC is in flight', async (t) => {
+    const h = makeMatch({ mode: 'coop', difficulty: 'NORMAL', humans: 1, bots: 1, seed: 7305, captureFrames: false, clientCombat: true, clients: false });
+    h.autoHumans();
+    h.m.start();
+    h.run(() => h.m.phase === PHASE.BOSS || h.m.phase === PHASE.RESULT, { maxSteps: 12e6 });
+    const startMsg = h.lastTo('p_0', 'b.start');
+    const pubSnap = h.m.publicView();
+    h.m.dispose();
+    assert.ok(startMsg && startMsg.spec);
+
+    const cs = 'd'.repeat(64);
+    const set = { cs, data: DATA };
+    const net = fakeNet();
+    const store = createStore(initialState);
+    store.patch('me', { playerId: 'p_0' });
+    store.patch('match', { public: { ...pubSnap, phase: 'COMBAT', paused: false } });
+    let nowMs = 1000;
+    const createdHosts = [];
+    const runner = createBattleRunner({
+      net,
+      store,
+      doc: { hidden: false, addEventListener() {} },
+      now: () => nowMs,
+      raf: () => 1,
+      caf: () => {},
+      setInterval: () => 0,
+      clearInterval: () => {},
+      logger: { error() {}, warn() {}, info() {}, debug() {} },
+      contentFor: async () => set,
+      simContent: () => set,
+      vanillaCs: () => 'e'.repeat(64),
+      createHost: () => {
+        const host = new WorkerSimHost({
+          loadTimeoutMs: WORKER_LOAD_MS,
+          workerFactory: () => {
+            const w = new Worker(new URL('../helpers/simWorkerNode.mjs', import.meta.url));
+            const port = { postMessage: (msg) => w.postMessage(msg), terminate: () => w.terminate() };
+            w.on('message', (data) => port.onmessage?.({ data }));
+            w.on('error', (err) => port.onerror?.(err));
+            return port;
+          },
+        });
+        createdHosts.push(host);
+        return host;
+      },
+    });
+    t.after(() => {
+      runner.dispose();
+      for (const host of createdHosts) host.stop();
+    });
+
+    const recordedEnds = [];
+    runner.on('replay:end', (ev) => recordedEnds.push(ev));
+    await runner.onStart({ ...startMsg, speed: 4, elapsed: 0, spec: { ...startMsg.spec, cs } });
+
+    // Queue step(15) + b.end, then immediately clear() (simulating phase flip to prep/result before RPC settles).
+    nowMs += 125;
+    runner._frame();
+    net.emit('b.end', { battleId: startMsg.battleId, reason: 'timeout' });
+    runner.clear({ keepMetrics: true });
+
+    for (let i = 0; i < 200 && !recordedEnds.length; i++) {
+      await new Promise((r) => setTimeout(r, 15));
+    }
+    assert.equal(recordedEnds.length, 1, 'replay:end must still fire even after runner.clear()');
+    assert.equal(recordedEnds[0].tick, 15);
+    assert.equal(recordedEnds[0].reason, 'timeout');
+  });
+
+  it('strips only contentInfo.funds and rejects truncated battles, bad inputs, or oversized spec arrays', async () => {
+    const valid = sampleReplay();
+    const specWithInfo = {
+      ...valid.battles[0].spec,
+      players: [{
+        ...valid.battles[0].spec.players[0],
+        contentInfo: { round: 5, funds: 42, shopLevel: 4 },
+      }],
+    };
+    const cleaned = sanitizeSpec(specWithInfo);
+    assert.ok(cleaned);
+    assert.equal(Object.hasOwn(cleaned.players[0].contentInfo, 'funds'), false);
+    assert.equal(cleaned.players[0].contentInfo.round, 5);
+    assert.equal(cleaned.players[0].contentInfo.shopLevel, 4);
+
+    // Reject too many battles (no silent truncation).
+    const tooManyBattles = {
+      ...valid,
+      battles: Array.from({ length: MAX_BATTLES_PER_MATCH + 1 }, (_, i) => ({ ...valid.battles[0], battleId: `b_${i}` })),
+    };
+    assert.throws(() => sanitizeReplayPackage(tooManyBattles), (err) => err?.code === 'replay-invalid');
+
+    // Reject too many inputs or invalid input entries (no silent drop).
+    const tooManyInputs = {
+      ...valid,
+      battles: [{
+        ...valid.battles[0],
+        inputs: Array.from({ length: MAX_INPUTS_PER_BATTLE + 1 }, (_, i) => ({ tick: i, t: 'pool', hp: 100 })),
+      }],
+    };
+    assert.throws(() => sanitizeReplayPackage(tooManyInputs), (err) => err?.code === 'replay-invalid');
+
+    const badInputEntry = {
+      ...valid,
+      battles: [{ ...valid.battles[0], inputs: [{ tick: 1, t: 'unknown' }] }],
+    };
+    assert.throws(() => sanitizeReplayPackage(badInputEntry), (err) => err?.code === 'replay-invalid');
+
+    // Reject oversized units / spawns / routes arrays.
+    const tooManyUnits = {
+      ...valid.battles[0].spec,
+      players: [{
+        playerId: 'p1',
+        units: Array.from({ length: MAX_UNITS_PER_PLAYER + 1 }, (_, i) => ({ chessId: `c_${i}`, row: 0, col: 0 })),
+      }],
+    };
+    assert.equal(sanitizeSpec(tooManyUnits), null);
+
+    const tooManySpawns = {
+      ...valid.battles[0].spec,
+      spawns: Array.from({ length: MAX_SPAWNS_PER_BATTLE + 1 }, (_, i) => ({ enemyKey: `e_${i}`, time: 0 })),
+    };
+    assert.equal(sanitizeSpec(tooManySpawns), null);
+
+    const tooManyRoutes = {
+      ...valid.battles[0].spec,
+      routes: Array.from({ length: MAX_ROUTES_PER_BATTLE + 1 }, () => ({ motion: 'WALK' })),
+    };
+    assert.equal(sanitizeSpec(tooManyRoutes), null);
+
+    // Uncompressed SPREP0 share code for Safari 15 round-trips cleanly.
+    const rawCode = await encodeReplayShareCode(valid, { compress: false });
+    assert.ok(rawCode.startsWith(SHARE_PREFIX_RAW));
+    const parsedRaw = await parseReplayInput(rawCode);
+    assert.equal(parsedRaw.battles.length, valid.battles.length);
   });
 });

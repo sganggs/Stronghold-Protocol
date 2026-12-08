@@ -61,13 +61,19 @@ function downloadJson(filename, text) {
 }
 
 /** Resolve simulation data for WorkerSimHost from verified content sets or loaded page data. */
-async function resolveBrowserReplayContent(cs) {
-  if (cs) {
+async function resolveBrowserReplayContent(cs, { vanillaCs = null } = {}) {
+  if (cs && (!vanillaCs || cs !== vanillaCs)) {
     const found = await contentFor(cs);
     if (found && found.data) return found;
+    const active = simContent();
+    if (active && active.data && active.cs === cs) return active;
+    const err = new Error(t('此回放需要内容集「{cs}」，本地未加载该内容集', { cs }));
+    err.code = 'replay-missing-cs';
+    err.cs = cs;
+    throw err;
   }
   const active = simContent();
-  if (active && active.data) {
+  if (active && active.data && (!cs || active.cs === cs)) {
     return { ...active, cs: active.cs || 'version' };
   }
   await Promise.all(SIM_DATA_FILES.map((n) => data.load(n)));
@@ -75,7 +81,7 @@ async function resolveBrowserReplayContent(cs) {
   for (const n of SIM_DATA_FILES) {
     rawData[n] = data.getRaw(n) || data.get(n) || null;
   }
-  return { cs: 'vanilla', data: rawData };
+  return { cs: cs || 'vanilla', data: rawData };
 }
 
 /**
@@ -95,6 +101,7 @@ export function BattleReplayView({ replay, onBack, onDelete = null }) {
   const [pState, setPState] = useState({ playing: false, speed: 1, seeking: false, tick: 0, time: 0, finished: false, duration: null, outcome: null });
   const [viewReady, setViewReady] = useState(false);
   const [loadError, setLoadError] = useState(null);
+  const [missingCs, setMissingCs] = useState(null);
   const [camLayer, setCamLayer] = useState('ALL');
   const [detailTarget, setDetailTarget] = useState(null);
   const [exportOpen, setExportOpen] = useState(false);
@@ -201,7 +208,9 @@ export function BattleReplayView({ replay, onBack, onDelete = null }) {
   // Create WorkerSimHost-backed replay player.
   useEffect(() => {
     if (!viewReady) return undefined;
-    const player = createReplayPlayer({ resolveContent: resolveBrowserReplayContent });
+    const player = createReplayPlayer({
+      resolveContent: (cs) => resolveBrowserReplayContent(cs, { vanillaCs: store.get().welcome?.content?.vanilla || null }),
+    });
     playerRef.current = player;
 
     const offs = [
@@ -249,13 +258,18 @@ export function BattleReplayView({ replay, onBack, onDelete = null }) {
     const player = playerRef.current;
     if (!viewReady || !player || !activeEntry) return;
     setLoadError(null);
+    setMissingCs(null);
     setDetailTarget(null);
     dragTimeRef.current = null;
     setDragTime(null);
     player.loadBattle(activeEntry, { autoPlay: true }).catch((err) => {
-      setLoadError(err?.message || t('无法载入该回合回放'));
+      if (err?.code === 'replay-missing-cs') {
+        setMissingCs(err.cs || activeEntry?.spec?.cs || replay?.cs || null);
+      } else {
+        setLoadError(err?.message || t('无法载入该回合回放'));
+      }
     });
-  }, [viewReady, activeEntry]);
+  }, [viewReady, activeEntry, replay?.cs]);
 
   // Keyboard shortcuts: Space (play/pause), ArrowLeft (-3s), ArrowRight (+3s), Escape (close modal/detail/exit).
   useEffect(() => {
@@ -313,12 +327,12 @@ export function BattleReplayView({ replay, onBack, onDelete = null }) {
     }
   };
 
-  const doCopyCode = async () => {
+  const doCopyCode = async ({ compress = true } = {}) => {
     setBusyExport(true);
     try {
-      const code = await encodeReplayShareCode(replay, { keepTeammateNames: keepNames });
+      const code = await encodeReplayShareCode(replay, { keepTeammateNames: keepNames, compress });
       await copyText(code);
-      toast(t('已复制回放分享码'), 'success');
+      toast(compress ? t('已复制回放分享码') : t('已复制兼容分享码（未压缩）'), 'success');
       setExportOpen(false);
     } catch (err) {
       toastError(err);
@@ -372,7 +386,7 @@ export function BattleReplayView({ replay, onBack, onDelete = null }) {
   );
   const diffLabel = DIFFICULTY_NAMES[replay?.difficulty] ? t(DIFFICULTY_NAMES[replay.difficulty]) : (replay?.difficulty || '');
   const outcomeMismatch = pState.outcome?.verification && !pState.outcome.verification.ok;
-  const shortCs = (cs) => (typeof cs === 'string' && cs.length > 16 ? `${cs.slice(0, 12)}…` : cs);
+  const blockedCs = missingCs || compat.missingContentSet || null;
 
   return html`<div class="rp" ref=${boxRef} role="dialog" aria-modal="true" aria-label=${t('战斗回放')} data-testid="battle-replay">
     <div class="rp__stage" ref=${hostRef} onContextMenu=${(e) => e.preventDefault()}></div>
@@ -426,14 +440,15 @@ export function BattleReplayView({ replay, onBack, onDelete = null }) {
         <span>${t('此回放由 {version} 录制，结果可能与原局不同', { version: compat.recordedAppVersion })}</span>
         <button type="button" class="rp-banner__close" aria-label=${t('关闭')} onClick=${() => dismissBanner('ver')}>×</button>
       </div>` : null}
-      ${compat.missingContentSet && !dismissedBanners.cs ? html`<div class="rp-banner is-err" role="alert" data-testid="replay-missing-cs" title=${compat.missingContentSet}>
+      ${blockedCs ? html`<div class="rp-banner is-err" role="alert" data-testid="replay-missing-cs" title=${blockedCs}>
         <${Icon} name="warn" />
-        <span>${t('此回放需要内容集「{cs}」，本地未加载该内容集', { cs: shortCs(compat.missingContentSet) })}</span>
-        <button type="button" class="rp-banner__close" aria-label=${t('关闭')} onClick=${() => dismissBanner('cs')}>×</button>
+        <span>${t('此回放需要内容集「{cs}」，本地未加载该内容集，已停止模拟', { cs: blockedCs })}</span>
       </div>` : null}
       ${outcomeMismatch && !dismissedBanners.out ? html`<div class="rp-banner is-warn" role="status" data-testid="replay-outcome-mismatch">
         <${Icon} name="warn" />
-        <span>${t('回放结果与原局不一致：{diffs}', { diffs: formatOutcomeDiffs(pState.outcome.verification.diffs) })}</span>
+        <span>${pState.outcome.verification.missingExpected
+          ? t('此回放缺少原局结算数据，无法校验是否与原局一致')
+          : t('回放结果与原局不一致：{diffs}', { diffs: formatOutcomeDiffs(pState.outcome.verification.diffs) })}</span>
         <button type="button" class="rp-banner__close" aria-label=${t('关闭')} onClick=${() => dismissBanner('out')}>×</button>
       </div>` : null}
       ${loadError ? html`<div class="rp-banner is-err" role="alert">
@@ -507,7 +522,8 @@ export function BattleReplayView({ replay, onBack, onDelete = null }) {
         </label>
         <div class="rp-export__acts">
           <${Button} variant="primary" size="sm" onClick=${doDownloadJson} disabled=${busyExport}>${t('下载 JSON 文件')}<//>
-          <${Button} variant="secondary" size="sm" onClick=${doCopyCode} disabled=${busyExport}>${t('复制分享码')}<//>
+          <${Button} variant="secondary" size="sm" onClick=${() => doCopyCode({ compress: true })} disabled=${busyExport}>${t('复制分享码')}<//>
+          <${Button} variant="ghost" size="sm" onClick=${() => doCopyCode({ compress: false })} disabled=${busyExport}>${t('复制兼容码 (SPREP0)')}<//>
         </div>
       </div>
     <//>

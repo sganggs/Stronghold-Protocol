@@ -62,8 +62,13 @@ export class InPageSimHost {
     return { tick: this.battle?.tickCount || 0 };
   }
   forceEnd(reason) {
-    this.battle?.forceEnd(reason);
-    return { tick: this.battle?.tickCount || 0 };
+    const b = this.battle;
+    b?.forceEnd(reason);
+    return {
+      tick: b?.tickCount || 0,
+      get snap() { return b?.snapshot?.() || null; },
+      get ev() { return b?.drainEvents?.() || []; },
+    };
   }
   stop() { this.battle = null; }
 }
@@ -163,7 +168,7 @@ export class WorkerSimHost {
   syncPool(hp, acked) { return this.rpc('syncPool', [hp, acked]).catch(() => null); }
   async forceEnd(reason) {
     const pkt = this.accept(await this.rpc('forceEnd', [reason]));
-    return { tick: pkt?.state?.tickCount ?? (this.battle?.tickCount || 0) };
+    return { ...pkt, tick: pkt?.state?.tickCount ?? (this.battle?.tickCount || 0) };
   }
   stop(err = failure('PLUGIN_WORKER_STOPPED', 'simulation worker stopped')) {
     if (this.stopped) return;

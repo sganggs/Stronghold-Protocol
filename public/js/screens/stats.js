@@ -777,7 +777,8 @@ function StatsScreen({ tab }) {
       const saved = await replayStorage.save(pkg);
       setImportReplayOpen(false);
       setImportCode('');
-      toast(t('已导入战斗回放'), 'success');
+      if (saved) toast(t('已导入战斗回放'), 'success');
+      else toast(t('无法保存到本机存储（空间不足或不可用），仅本次临时播放'), 'warn');
       openBattleReplayPkg(pkg, saved);
     } catch (err) {
       const code = err?.code;

@@ -40,7 +40,7 @@
   display: flex;
   align-items: center;
   gap: .16rem;
-  padding: .1rem .18rem;
+  padding: max(.1rem, env(safe-area-inset-top)) max(.18rem, env(safe-area-inset-right)) .1rem max(.18rem, env(safe-area-inset-left));
   background: linear-gradient(180deg, rgba(8, 13, 15, .94) 0%, rgba(8, 13, 15, .72) 100%);
   border-bottom: 1px solid rgba(110, 231, 183, .22);
 }
@@ -192,7 +192,7 @@
   display: flex;
   align-items: center;
   gap: .16rem;
-  padding: .12rem .2rem;
+  padding: .12rem max(.2rem, env(safe-area-inset-right)) max(.12rem, env(safe-area-inset-bottom)) max(.2rem, env(safe-area-inset-left));
   background: linear-gradient(0deg, rgba(8, 13, 15, .96) 0%, rgba(8, 13, 15, .78) 100%);
   border-top: 1px solid rgba(110, 231, 183, .22);
 }
@@ -387,7 +387,7 @@
 /* Mobile landscape (e.g. 844x390) */
 @media (max-height: 460px), (max-width: 900px) {
   .rp-top {
-    padding: 4px 10px;
+    padding: max(4px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 4px max(10px, env(safe-area-inset-left));
     gap: 8px;
   }
   .rp-top__info .mlabel {
@@ -422,7 +422,7 @@
     font-size: 11px;
   }
   .rp-controls {
-    padding: 5px 10px;
+    padding: 5px max(10px, env(safe-area-inset-right)) max(5px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
     gap: 8px;
   }
   .rp-timeline {
