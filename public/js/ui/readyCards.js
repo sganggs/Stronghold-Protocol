@@ -6,7 +6,7 @@
 import { html } from './components.js';
 import { PlayerAvatar } from './gameComponents.js';
 import { chessPortraitUrl } from './assetUrls.js';
-import { cardOperators, cardContext, seatOperator } from './seatArt.js';
+import { entryCardAppearance, useEntryCardOptions } from './entryCardArt.js';
 import { useEffect, useState } from '../../vendor/hooks.module.js';
 import { data } from '../data.js';
 import { t } from '../../../shared/i18n.js';
@@ -34,6 +34,7 @@ export function readyCardsDue(key, elapsedMs) {
  * @param {{ players: any[], seats?: any[] | null, myId?: any, matchKey: string, elapsedMs: number }} props
  */
 export function ReadyCards({ players, seats = null, myId = null, matchKey, elapsedMs }) {
+  const { portraits, own } = useEntryCardOptions(players, seats, myId);
   const [on, setOn] = useState(() => readyCardsDue(matchKey, elapsedMs));
   useEffect(() => {
     if (!on) return undefined;
@@ -42,15 +43,13 @@ export function ReadyCards({ players, seats = null, myId = null, matchKey, elaps
     return () => clearTimeout(id);
   }, [on]);
   if (!on) return null;
-  const m = data.get('assets');
-  const ctx = cardContext(cardOperators(data.list ? data.list('chess') : [], data.get('backups')));
   const list = (Array.isArray(players) ? players : []).slice(0, 4);
   return html`<div class="rcards" role="status" aria-label=${t('准备就绪！')} data-testid="ready-cards">
     <div class="rcards__row">
       ${list.map((p, i) => {
         const seat = (Array.isArray(seats) ? seats.find((s) => s && s.playerId === p.playerId) : null) || { playerId: p.playerId };
-        const op = seatOperator({ ...seat, isBot: false }, ctx, { myId });
-        const src = op?.chess ? chessPortraitUrl(m, op.chess) : null;
+        const appearance = entryCardAppearance(seat, portraits, own);
+        const src = appearance ? chessPortraitUrl(data.get('assets'), appearance.chess, { skin: appearance.skinId }) : null;
         return html`<div key=${p.playerId} class="rcards__card" style=${`--i:${i}`}>
           ${src ? html`<img class="rcards__art" src=${src} alt="" draggable="false" />` : html`<i class="rcards__art is-empty"></i>`}
           <span class="rcards__bar"><span class="rcards__face"><${PlayerAvatar} player=${p} self=${p.playerId === myId} /></span><b>${p.name || ''}</b></span>

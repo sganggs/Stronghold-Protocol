@@ -3,7 +3,9 @@
 // a holographic grid, and OPERATION / the mode code / its name over the mode's loading art.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bootCast, loadingArtKey, LOADING_ART, HoloMap, RegulationBoot, regBootFamily } from '../../public/js/ui/regulationBoot.js';
+import { readFileSync } from 'node:fs';
+import { cardContext, cardOperators, rosterOperators, seatOperator } from '../../public/js/ui/seatArt.js';
+import { bootCast, doctorModelLayout, loadingArtKey, LOADING_ART, HoloMap, RegulationBoot, regBootFamily } from '../../public/js/ui/regulationBoot.js';
 
 const walk = function* (v) {
   if (!v || typeof v !== 'object') return;
@@ -73,4 +75,43 @@ test('readyCardsDue: once per match key; a clocked briefing only in its first se
   assert.equal(readyCardsDue('k1', 400), true);
   assert.equal(readyCardsDue('k1', 9000), false, 'a reconnect late in a clocked briefing');
   assert.equal(readyCardsDue('k1', NaN), true, 'co-op: no deadline');
+});
+
+const readData = name => JSON.parse(readFileSync(new URL(`../../data/${name}.json`, import.meta.url), 'utf8'));
+test('third-period intro resolves every viewer’s card, cross-period operators and the configured outfit', () => {
+  const prefix = 'versions/act3autochess-v3_1_1/';
+  const chess = readData(prefix + 'chess'), backups = readData(prefix + 'backups'), roster = readData('card-roster');
+  const seats = ['char_306_leizi', 'char_332_archet', 'char_469_indigo', ''].map((card, i) => ({playerId: `p_${i}`, name: `P${i}`, card}));
+  seats[1].skins = {char_332_archet: 'char_332_archet@sale#14'};
+  const cast = bootCast({players: seats, seats, pub: {}, chess, backups, roster});
+  assert.deepEqual(cast.doctors.slice(0, 3).map(d => [d.charId, d.skinId]), [
+    ['char_306_leizi', null], ['char_332_archet', 'char_332_archet@sale#14'], ['char_469_indigo', null],
+  ]);
+  const list = cardOperators(Object.values(chess), backups);
+  const ctx = cardContext(list, {extra: rosterOperators(roster)});
+  assert.equal(cast.doctors[3].charId, seatOperator(seats[3], ctx).chess.charId);
+  for (const viewer of seats) {
+    const own = {myId: viewer.playerId, myCard: viewer.card, localSkins: viewer.skins || {}, otherSkins: true};
+    assert.deepEqual(bootCast({players: seats, seats, pub: {}, portraits: ctx, own}).doctors, cast.doctors);
+  }
+  const own = {myId: seats[2].playerId, myCard: 'char_003_kalts', otherSkins: false};
+  const local = bootCast({players: seats, seats, pub: {}, portraits: ctx, own});
+  assert.equal(local.doctors[2].charId, 'char_003_kalts', 'the local card selection is passed through');
+  assert.equal(local.doctors[1].skinId, null, 'honor otherSkins');
+  const pending = bootCast({players: seats, seats, pub: {}, portraits: cardContext(list, {pending: true})});
+  assert.equal(pending.doctors[0].charId, null, 'do not briefly substitute another operator while the roster loads');
+});
+
+test('doctor line uses a single scale and places wide weapons without overlapping idle bounds', () => {
+  // Measured Idle Spine bounds from the four models in the reported screenshot.
+  const bounds = [{x:-172,width:282,height:460},{x:-197,width:438,height:420},{x:-125,width:226,height:418},{x:-206,width:488,height:437}];
+  for (const [width,height] of [[1920,440],[1536,352],[844,193]]) {
+    const layout = doctorModelLayout(bounds,width,height);
+    assert.equal(layout.length,4);
+    assert.ok(layout.every(p => p.scale===layout[0].scale && p.y===height*.96));
+    const edges = layout.map((p,i) => [p.x+bounds[i].x*p.scale, p.x+(bounds[i].x+bounds[i].width)*p.scale]);
+    assert.ok(edges[0][0]>=width*.025-1e-6 && edges.at(-1)[1]<=width*.415+1e-6);
+    for(let i=1;i<edges.length;i++)assert.ok(edges[i][0]>edges[i-1][1]);
+  }
+  assert.deepEqual(doctorModelLayout([],1920,440),[]);
 });
