@@ -737,7 +737,7 @@ def build_theme(meta, colors, images, banners, voice, voice_langs=None, offsets=
     }
     if voice_langs:
         doc['voiceLangs'] = voice_langs
-    if offsets is not None:
+    if offsets:
         doc['offsets'] = offsets
     return doc
 
@@ -2166,14 +2166,7 @@ def _export_one(theme_id, loaded, books, outer_env, index, out_root, manifest, l
         'description': skin.get('skinDesc') or '',
         'version': version,
     }
-    theme = build_theme(
-        skin_meta,
-        colors_of(color_row),
-        images,
-        banners,
-        voice,
-        voice_langs,
-    )
+    theme = build_theme(skin_meta, colors_of(color_row), images, banners, voice, voice_langs)
     if character:
         theme['character'] = character
     problems = theme_errors(theme)
