@@ -172,8 +172,11 @@ function resolveBurst(battle, source, target, el, credit) {
   }
   const enemy = target.isEnemyEntity;
   if (el === 'anger') {
-    // PRTS Caleido: the enemy ramp advances once per real tick, irrespective of lock recovery.
-    // On an operator the ramp follows attack events, once per attack, including multi-target attacks.
+    // The enemy ramp steps before each 1 s tick (the first tick deals enemyBase + enemyStep); a lock shortened by
+    // recovery (炎's six-member rate, any burstLock reader) simply ends sooner, with fewer ticks.
+    // On an operator the ramp follows attack events, once per attack, including multi-target attacks. The template
+    // (ep_break_anger_char) counts ATTACK_OR_SKILL abilities without the ignore-palsy-interrupt flag; the sim has no
+    // such flag, so every attack event counts — skill attacks and heals included [ASSUMED] (DESIGN §37.485).
     let damage = enemy ? cfg.enemyBase : cfg.allyBase;
     const hook = enemy ? null : battle.on('attack', ({ attacker }) => {
       if (attacker === target) damage = Math.min(cfg.allyCap, damage + cfg.allyStep);
@@ -183,7 +186,11 @@ function resolveBurst(battle, source, target, el, credit) {
       mods: { aspd: enemy ? cfg.enemyAspd : cfg.allyAspd }, interval: 1,
       onTick: () => {
         if (enemy) damage += cfg.enemyStep;
-        hit(damage, enemy ? 'elemental' : 'true', { noSp: true, attackType: 'BUFF', tags: [...tags, 'dot'] });
+        // ep_break_anger_enemy is a BleedingDamagePerSec (ELEMENT, _ignoreForSp, BUFF); ep_break_anger_char is a plain
+        // NoSourceDamage PURE, _attackType NORMAL, _ignoreForSp false — it grants 受击 SP, can open a TAKE_DAMAGE skill
+        // and is no dot (DESIGN §37.485)
+        if (enemy) hit(damage, 'elemental', { noSp: true, attackType: 'BUFF', tags: [...tags, 'dot'] });
+        else hit(damage, 'true', { attackType: 'NORMAL' });
       },
       onExpire: finish, onRemove: finish,
     });
