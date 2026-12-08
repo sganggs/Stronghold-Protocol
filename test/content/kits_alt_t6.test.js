@@ -1568,13 +1568,13 @@ test('module 锏 新合同: ATK +8 %, ignores 70 DEF, ground enemies entering he
   assert.ok(!d.unit(id).findBuff('blkkgt:contract'), 'default module: none');
 });
 
-test('module 纯烬艾雅法拉 想要留下的生命: ASPD +8 while an ally of her range carries 元素损伤', () => {
+for (const element of ['burn', 'anger']) test('Eyjafjalla recognizes ' + element + ' for her ASPD module', () => {
   const id = ELITE('chess_char_6_20'), M = 'uniequip_003_agoat2';
   const h = run({ defs: { chess: { a: plain('a') } }, units: [{ chessId: id, row: 10, col: 3, moduleId: M, carryState: IDLE }, { chessId: 'a', row: 10, col: 5 }] });
   const u = h.unit(id), a = h.unit('a');
   h.run(0.5);
   assert.ok(!u.findBuff('agoat2:linger'));
-  a.elem.burn = 300;
+  a.elem[element] = 300;
   h.run(0.3);
   approx(u.findBuff('agoat2:linger').mods.aspd, tbOf(id, MOD(M)).attack_speed, 'ASPD +8');
   done(h);

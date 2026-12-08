@@ -423,6 +423,7 @@ Sources: [伤判效果](https://prts.wiki/w/伤判效果), [伤害分类](https:
 | Consumer | Rule and reference |
 |---|---|
 | Defense/counters | Each held effect owns its injury filter, priority and lifetime. Enemy-source filters inspect actual source, not credit or counter/reflect tags. Ordinary reflection observers may run after cancellation; success-only effects may not. Template examples: `inverse_damage`, `bubble_s_2`, `judge_t_2`, `hsgma2_s_1`. |
+| Eyjafjalla the Hvít Aska | Her module grants its attack speed while a unit in range has any gauge filled, including anger. |
 | Profession healing | Musha uses source output; reaper output admits up to block count in a 0.05 s window and delivers heals at 0.12 s intervals. Incantationmedic uses successful HP damage amount, not actual HP removed; HP loss and gauge intake do not qualify. Templates: `helage_trait`, `excu2_trait[heal_fake]/[heal]`, `vendla_tr/reed2_tr/titi_tr`. |
 | [纯烬艾雅法拉](https://prts.wiki/w/纯烬艾雅法拉) S2 | Reapplication from one source resets its shared elemental pool and duration; different sources keep independent pools. Absorption has priority −2000. |
 | [浊心斯卡蒂](https://prts.wiki/w/浊心斯卡蒂) S1 | Priority −2000; reserve a share after the patient's barriers, then apply HP loss to Skadi. Ordinary HP loss cannot be transferred again. |
