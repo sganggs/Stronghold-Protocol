@@ -474,10 +474,12 @@ The official generator (implemented by `server/match/waves.js`):
    A solo match (`mode.type` SINGLE, or a `mode_single_` id) uses a positive `specialEnemyNumSingle` and, per type, a
    positive `countSingle` when the row has them (规程: 2 types, 4 slots each). This file has neither, so solo stays 3×3.
    All 15 round picks are drawn at match start (weighted entry of that type and half whose SPECIAL key the mode
-   allows; random attached N / E). `showEnemyId` is not a draw.
+   allows and whose weight is positive; random attached N / E). An empty pool tries SPECIAL in the same half.
+   If that also has no eligible entry, the simulator leaves the pick empty. `showEnemyId` is not a draw.
 2. **Round:** every template SPAWN action whose key is a `placeholders` key becomes the pick's normal / elite /
    special key, or is **skipped** when that key's movement class differs from the placeholder's (ground rounds drop
-   NF/EF/SF, FLY rounds drop N/E/S). Its count `n' = clamp(roundHalfEven(f32(f32(f32(n·P(tpl))/f(tpl)) /
+   NF/EF/SF, FLY rounds drop N/E/S). A missing pick or member also leaves the action empty in the simulator;
+   a bounty can still use its template time and route. Its count `n' = clamp(roundHalfEven(f32(f32(f32(n·P(tpl))/f(tpl)) /
    f32(P(new)/f(new)))), 1, 5)` (P = `enemies[k].attrPower`, f = `beFactor`), unit *i* at
    `time + i·max(n·interval/n', 0.05·n·interval)`. Literal keys and the T / TF token keys are kept.
 3. **Leader / hidden rounds** use the pick of their own slot (14 / 15; solo 标准 9): only E **or** EF escorts spawn.
