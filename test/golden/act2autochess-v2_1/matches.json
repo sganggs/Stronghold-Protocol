@@ -611,7 +611,7 @@
           "title": {"id":"comment_4","name":"精英云集","picId":"comment_icon_4","text":"晋升精锐次数最多"},
           "trophies": 3,
           "reward": 340,
-          "stats": {"activatedLayers":171,"bossDamage":1715196,"dmgDealt":5434549,"gold":157,"itemsEquipped":1,"kills":248,"leaks":58,"lpLost":24,"merges":6,"perfectRounds":7,"refreshes":53},
+          "stats": {"activatedLayers":171,"bossDamage":1715196,"dmgDealt":5435389,"gold":157,"itemsEquipped":1,"kills":248,"leaks":58,"lpLost":24,"merges":6,"perfectRounds":7,"refreshes":53},
           "lineup": ["3_17_a@11,5","4_20_a@11,6","6_19_a@11,8","6_03_a@10,5","1_18_b@10,7","4_19_b@10,8","2_18_b@9,4[6_09_e_a]","3_12_b@9,8"],
           "bonds": ["arcaneShip 0/2","indomShip 0/10","kazimierzShip 2/116","kjeragShip 0/8","miraShip 0/2","preciShip 0/2","raidShip 1/40","soloShip 1/3","steadShip 1/12","suntShip 1/0","swiftShip 0/20","visiShip 0/2"]
         }

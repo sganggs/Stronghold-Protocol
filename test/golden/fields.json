@@ -414,9 +414,9 @@
         "enemy_9023_acdums": [6,6,0,5223,89]
       },
       "hooks": [1,43,6000,402,402,757,1615,915,20,24,66,65,21,16820,1214,2,19,0,1,152,0,2,0],
-      "events": {"atk":421,"cast":19,"deploy":18,"die":24,"dmg":733,"engage":8,"fx":208,"heal":43,"rate":32,"skill":131,"spawn":36,"status":189},
+      "events": {"atk":421,"cast":19,"deploy":18,"die":24,"dmg":733,"engage":8,"fx":208,"heal":43,"rate":34,"skill":131,"spawn":36,"status":189},
       "fx": {"anchor":2,"aoe":3,"beam":5,"burst":2,"candle":3,"ember":3,"explode":122,"healAoe":19,"overload":4,"phase":12,"revive":1,"splash":21,"substitute":1,"summon":6,"swap":1,"telegraph":1,"teleport":2},
-      "snaps": "d644e2a1 d020a2d0 9de65da8 2af505b1 fcee5427 eeae7ff5 a5206d7d 9e16fac7 1bb3353f 937cbf11 5d153382 30f8fafb ea2bc4a7 ec765a84 ac0c583f e12ef7ce ee0ecff3 65d4460c ff614580 3bbb5e71"
+      "snaps": "d644e2a1 d020a2d0 9de65da8 2af505b1 fcee5427 eeae7ff5 a5206d7d a8e8e468 058d9214 dc5b0c54 278dc698 8abbf271 0c878097 d21fb65a 1042d6ab dd9d94ec 36909329 32c671ce e38577f9 850d38be"
     },
     "boss-boss_4-pair": {
       "about": "盐风主教昆图斯 pair pool 8400000: chess_char_5_19_b chess_char_4_01_b chess_char_5_14_b chess_char_5_17_b chess_char_5_15_b chess_char_5_20_b chess_char_5_21_b chess_char_5_22_b chess_char_5_23_b chess_char_4_02_b | chess_char_4_11_b chess_char_4_04_b chess_char_4_07_b chess_char_4_16_b chess_char_4_09_b chess_char_4_06_b chess_char_4_10_b chess_char_4_12_b chess_char_4_13_b chess_char_4_14_b token_10041_cathy_catsld token_10041_cathy_catsld",
@@ -1191,14 +1191,14 @@
       "bossHpLeft": 2155377,
       "rngDraws": 95,
       "errors": {"count":0,"kinds":[]},
-      "players": {"p1":{"killed":3,"total":3,"perfect":true,"leaks":0,"leaksUncounted":0,"coins":0,"dmg":2518390,"bossDmg":644623,"heal":85522,"deaths":6,"layerGains":{}}},
+      "players": {"p1":{"killed":3,"total":3,"perfect":true,"leaks":0,"leaksUncounted":0,"coins":0,"dmg":2518390,"bossDmg":644623,"heal":85517,"deaths":6,"layerGains":{}}},
       "units": [
         ["p1",1,"op","chess_char_5_08_b",2,"uniequip_002_horn",3052.5,1,1,1,377204,9557,0,127,4],
         ["p1",2,"op","chess_char_5_11_b",1,"uniequip_002_demkni",5285.28,1,3,0,914,1755,31451,19,31],
         ["p1",3,"op","chess_char_5_05_b",2,"uniequip_002_ulpia",8490.08,1,39,1,410237,43655,20128,37,4],
         ["p1",4,"op","chess_char_5_06_b",2,"uniequip_002_etlchi",4121.7,1,7,1,1311094,12731,12820,204,5],
         ["p1",5,"op","chess_char_5_13_b",1,"uniequip_002_ghost2",3874.99,1,9,0,81840,10720,2127,97,3],
-        ["p1",6,"op","chess_char_5_07_b",2,"uniequip_002_surtr",3359.18,1,41,0,18476,31758,9807,32,3],
+        ["p1",6,"op","chess_char_5_07_b",2,"uniequip_002_surtr",3359.18,1,41,0,18476,31758,9802,32,3],
         ["p1",7,"op","chess_char_5_02_b",2,"uniequip_002_titi",1582.9,1,5,0,8981,0,3747,36,1],
         ["p1",8,"op","chess_char_5_03_b",2,"uniequip_002_blaze2",404.8,1,6,0,133349,1214,0,163,5],
         ["p1",9,"op","chess_char_5_10_b",2,"uniequip_002_lisa",1628,1,40,0,2362,15210,5442,14,6],
@@ -1216,10 +1216,10 @@
         "enemy_9019_actrpb": [1,0,0,19699,403618],
         "enemy_9020_actrpc": [1,0,0,17945,604259]
       },
-      "hooks": [1,43,6000,909,909,3291,7858,5724,15,20,100,97,105,24577,2871,2,15,0,1,138,0,7,0],
+      "hooks": [1,43,6000,909,909,3291,7858,5725,15,20,100,97,105,24577,2871,2,15,0,1,138,0,7,0],
       "events": {"atk":1455,"cast":17,"deploy":28,"die":20,"dmg":7043,"engage":10,"fx":1636,"heal":446,"rate":132,"skill":197,"spawn":28,"status":279},
       "fx": {"achuntHit":794,"anchor":4,"aoe":3,"beam":21,"burst":7,"candle":8,"charge":7,"dash":12,"ember":2,"explode":1,"healAoe":31,"link":597,"overload":4,"phase":13,"reborn":1,"revive":2,"shieldBreak":11,"splash":105,"substitute":3,"swap":3,"teleport":7},
-      "snaps": "71141e76 ae36788d f3898275 72db52e9 08a86e9b d95f4b69 240aee86 6f326928 2c6cd06b 6aa3adf7 d5fea5f8 0a59f5f6 0360ab01 e74fa377 9c6a5dda 8fbbe500 f182e5ff c58e5efd 2fa2bf9a 6b548f15"
+      "snaps": "71141e76 ae36788d f3898275 6b32290d 37d5adba 94df6a48 340268cf a500d129 b49621a2 ee92db46 498ba7dd 76f92db7 e9d468d0 235e1f26 7d8f2527 9fa12635 1d72aaa6 03024024 b1de0a65 f9374131"
     },
     "hidden-boss_10-pair": {
       "about": "假想敌：管 pair pool 15200000: chess_char_5_19_b chess_char_4_01_b chess_char_5_14_b chess_char_5_17_b chess_char_5_15_b chess_char_5_20_b chess_char_5_21_b chess_char_5_22_b chess_char_5_23_b chess_char_4_02_b | chess_char_4_11_b chess_char_4_04_b chess_char_4_07_b chess_char_4_16_b chess_char_4_09_b chess_char_4_06_b chess_char_4_10_b chess_char_4_12_b chess_char_4_13_b chess_char_4_14_b token_10041_cathy_catsld token_10041_cathy_catsld",
