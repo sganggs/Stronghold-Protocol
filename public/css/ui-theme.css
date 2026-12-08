@@ -60,6 +60,9 @@ html[data-sp-color~="countdownHint"] .gm .countdown.is-warn .countdown__label { 
 html[data-sp-color~="ob"] .gm .spec__ico { color: var(--sp-c-ob); }
 html[data-sp-color~="garrison1"] .gm .dgarrison__type { color: var(--sp-c-garrison-1); border-color: var(--sp-c-garrison-1); }
 
+html[data-sp-offset] .gtop__center { left: var(--sp-offset-center-x, 0rem); top: var(--sp-offset-center-y, 0rem); }
+html[data-sp-offset] .gtop__right { position: relative; left: var(--sp-offset-right-x, 0rem); top: var(--sp-offset-right-y, 0rem); }
+
 /* ---- stretched images, layered over the fill the element already has ---- */
 html[data-sp-slot~="hud_player_info"]:not([data-sp-slice~="hud_player_info"]) .gtop__band:not(.gtop__band--pf) {
   background-image: var(--sp-img-hud_player_info);

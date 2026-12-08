@@ -34,6 +34,7 @@ is stripped). Other files that the manifest does not name are ignored and listed
   "description": "一句话",
   "thumbnail": "thumb.png",
   "preview": "preview.png",
+  "offsets": { "center": { "x": 0.1, "y": -0.2 }, "right": { "x": 0.3 } },
   "colors": { "skinLightColor": "#00FFC4" },
   "tokens": { "--mint-400": "#9fd0c4" },
   "images": { "shop_main": "ui/shop.png", "prep_ready": { "src": "ui/ready.png", "slice": [12, 24, 12, 24] } },
@@ -537,6 +538,16 @@ theme.json `voiceLangs` (`tools/local-extract/autochess_themes.py` `VOICE_DUBS`)
 has no `voiceLangs` — the installed groups of 0.4.x and the 可露希尔 packs of 0.4.0 / 0.4.1, which already carry
 `voice/jp/` — speaks the `voice/<dub>/<file>` files it has beside each `voice/<file>` line (`derivedVoiceLangs`; the
 imported pack's stored files, or the group's listed entries — a URL is never guessed), so those packs need no rebuild.
+
+## Offsets
+
+`offsets` is optional. It moves the in-match top bar; a pack without it keeps the stock top bar. Values are numbers in
+rem (not CSS strings): `center` moves the current round / current HP / enemy-count group (`.gtop__center`) and `right`
+moves the ready / clock group (`.gtop__right`). Each group takes `x` and `y`; positive `x` is right and positive `y`
+is down. An axis is a finite number with `|value| ≤ 2`. An unknown group or axis, a non-number (including a boolean,
+`NaN` or an infinity), or a value past ±2 is dropped, and the rest of the pack is kept.
+
+The three official themes (`ac_n_initial`, `ac_n_iron`, `ac_s_closur`) currently carry no `offsets` property.
 
 ## Match cue ownership
 

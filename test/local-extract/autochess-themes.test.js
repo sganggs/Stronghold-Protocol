@@ -27,6 +27,40 @@ const COLORS = {
 };
 
 describe('autochess theme pack rules (no UnityPy)', { skip: !PY && 'no python3' }, () => {
+  test('official theme packs carry no offsets', () => {
+    const out = py(`meta = {'id': 'ac_n_iron', 'name': 'Ursus'}
+doc = t.build_theme(meta, ${JSON.stringify(COLORS)}, {}, {}, {})
+print(json.dumps({'has': 'offsets' in doc, 'offsets': doc.get('offsets'), 'errors': t.theme_errors(doc)}))`);
+    assert.equal(out.has, false, 'an official pack writes no offsets key');
+    assert.equal(out.offsets, null);
+    assert.deepEqual(out.errors, []);
+  });
+
+  test('the offsets field validates and is carried when explicitly supplied', () => {
+    const out = py(`meta = {'id': 'ac_n_iron', 'name': 'Ursus'}
+base = t.build_theme(meta, ${JSON.stringify(COLORS)}, {}, {}, {})
+offsets = {'center': {'x': 1.25}, 'right': {'x': -0.4, 'y': -1.5}}
+doc = t.build_theme(meta, ${JSON.stringify(COLORS)}, {}, {}, {}, offsets=offsets)
+def errors(value):
+    probe = dict(base)
+    probe['offsets'] = value
+    return t.theme_errors(probe)
+print(json.dumps({
+  'carried': doc.get('offsets'),
+  'valid': errors(offsets),
+  'bounds': [errors({'right': {'x': 2}}), errors({'right': {'y': -2}}), errors({'center': {'x': 0}})],
+  'range': [errors({'right': {'x': 2.01}}), errors({'right': {'y': -2.01}})],
+  'types': [errors({'right': {'x': True}}), errors({'right': {'y': float('nan')}}), errors({'right': {'x': float('inf')}}), errors({'right': {'x': '1'}})],
+  'shape': [errors({'other': {}}), errors({'right': {'z': 0}}), errors({'right': []})],
+}))`);
+    assert.deepEqual(out.carried, { center: { x: 1.25 }, right: { x: -0.4, y: -1.5 } });
+    assert.deepEqual(out.valid, []);
+    assert.deepEqual(out.bounds, [[], [], []], '±2rem and zero are in range');
+    assert.deepEqual(out.range, [['offsets'], ['offsets']], 'past ±2rem is refused');
+    for (const errors of out.types) assert.deepEqual(errors, ['offsets'], 'a bool, NaN, Inf or a string is refused');
+    for (const errors of out.shape) assert.deepEqual(errors, ['offsets'], 'an unknown group, axis or a non-object point is refused');
+  });
+
   test('Unity border (left, bottom, right, top) becomes a 9-slice [top, right, bottom, left]', () => {
     const out = py(`print(json.dumps({
       'countdown': t.border_slice((132, 0, 40, 0)),

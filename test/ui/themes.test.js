@@ -290,6 +290,38 @@ test('the built-in look adds no CSS; a pack writes blob URLs and a default frame
   assert.deepEqual(props, {});
 });
 
+test('offsets persist and clear on theme switches', async () => {
+  const offsets = { center: { x: .1, y: -.15 }, right: { x: -.2, y: .25 } };
+  const open = memoryOpen();
+  const lib = library({ openDb: open });
+  const json = JSON.stringify(manifest({ offsets }));
+  assert.equal((await lib.importEntries([entry('theme.json', json)], json.length)).ok, true);
+  const reloaded = library({ openDb: open });
+  await reloaded.boot();
+  assert.deepEqual(reloaded.get('iron-fan').offsets, offsets);
+
+  const props = {};
+  const root = { style: { setProperty(k, v) { props[k] = v; }, removeProperty(k) { delete props[k]; } }, dataset: {} };
+  applyThemeTo(root, reloaded.get('iron-fan'));
+  assert.equal(root.dataset.spOffset, 'true');
+  for (const key of ['--sp-offset-center-x', '--sp-offset-center-y', '--sp-offset-right-x', '--sp-offset-right-y']) {
+    assert.ok(props[key], key);
+  }
+
+  applyThemeTo(root, { id: 'partial-fan', offsets: { right: { x: 0 } } });
+  assert.equal(root.dataset.spOffset, 'true');
+  assert.ok(props['--sp-offset-right-x']);
+  assert.equal(props['--sp-offset-right-y'], undefined);
+  assert.equal(props['--sp-offset-center-x'], undefined);
+  assert.equal(props['--sp-offset-center-y'], undefined);
+
+  applyThemeTo(root, { id: 'ac_n_initial' });
+  assert.equal(root.dataset.spOffset, undefined);
+  for (const key of ['--sp-offset-center-x', '--sp-offset-center-y', '--sp-offset-right-x', '--sp-offset-right-y']) {
+    assert.equal(props[key], undefined, key);
+  }
+});
+
 test('theme paint rules are gated, and the sheets load after the device sheet', () => {
   const css = read('public/css/ui-theme.css');
   const clean = css.replace(/\/\*[\s\S]*?\*\//g, '');
