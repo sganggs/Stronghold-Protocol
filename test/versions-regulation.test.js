@@ -10,9 +10,49 @@ import { fileURLToPath } from 'node:url';
 import { normalizeMirror, sourceOfProfile, SOURCES } from '../tools/versions/sources.mjs';
 import { cannonDistance, composeRegulationStage, placeRegulationTemplate, regulationArena, TEMPLATE_OFFSETS } from '../tools/versions/layouts.mjs';
 import { loadProfile, pinnedShaOf } from '../tools/versions/profiles.mjs';
+import { measuredEnemyScale } from '../tools/versions/enemy-scale.mjs';
+import v31 from '../tools/versions/act3autochess-v3_1.mjs';
+import v311 from '../tools/versions/act3autochess-v3_1_1.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const readJson = (...p) => JSON.parse(readFileSync(join(ROOT, ...p), 'utf8'));
+
+function effectTable(effects) {
+  const effectBuffInfoDataDict = {};
+  for (const id of Object.keys(effects).filter((key) => key.startsWith('aceffect_enemy_'))) {
+    effectBuffInfoDataDict[id] = effects[id].buffs.map((b) => ({ key: b.key, blackboard: [
+      ...Object.entries(b.bb).map(([key, value]) => ({ key, value })),
+      ...Object.entries(b.bbStr).map(([key, valueStr]) => ({ key, valueStr })),
+    ] }));
+  }
+  return { effectBuffInfoDataDict };
+}
+
+test('round HP follows each buff exclusion list when folding an observed effect sequence', () => {
+  const effects = readJson('data/versions/act3autochess-v3_1_1/effects.json');
+  const schedule = ['2', '11', '38'].map((n) => 'aceffect_enemy_' + n);
+  const rows = measuredEnemyScale(effectTable(effects), schedule);
+  assert.deepEqual(rows.map((r) => r.hp), [1.08, 1.296, 1.62]);
+  assert.deepEqual(rows.map((r) => r.supplyHp), [1.08, 1.08, 1.35]);
+  for (const r of rows) {
+    const excluded = effects[r.excludeEffect].buffs[0].bbStr.enemy_exclude.split('|');
+    assert.ok(excluded.includes('enemy_9038_achest'));
+    assert.ok(!excluded.includes('enemy_9016_acstmr'));
+  }
+  assert.equal(rows[2].atk, 1.1);
+});
+
+test('replaying the shipped co-op effect sequences reproduces each version’s generated rows', () => {
+  for (const profile of [v31, v311]) {
+    const dir = 'data/versions/' + profile.id.replace('@', '-').toLowerCase();
+    const act = effectTable(readJson(dir, 'effects.json'));
+    const { modes } = readJson(dir, 'config.json');
+    for (const [mode, schedule] of Object.entries(profile.config.enemyRoundEffects)) {
+      const rows = measuredEnemyScale(act, schedule);
+      rows.forEach((row, i) => assert.deepEqual(row, modes[mode].enemyScale[i + 1], profile.id + ' ' + mode + ' R' + (i + 1)));
+    }
+  }
+});
 
 test('official per-form equipment slot counts survive the regulation build', {
   skip: !existsSync(join(ROOT, '.cache/gamedata@6f63c14e27b847ef74b53b00fe51fc322b3cd7ff/excel/activity_table.json')) && 'pinned official activity table is not installed',
