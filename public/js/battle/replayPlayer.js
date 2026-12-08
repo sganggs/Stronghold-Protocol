@@ -278,7 +278,14 @@ export function createReplayPlayer({
       : null;
     publishState();
 
-    const h = await ensureHostFor(battleEntry?.spec?.cs || null);
+    let h;
+    try {
+      h = await ensureHostFor(battleEntry?.spec?.cs || null);
+    } catch (err) {
+      seeking = false;
+      publishState();
+      throw err;
+    }
     if (!h || disposed || seq !== loadSeq) return null;
 
     // For legacy/imported replays without recorded duration, probe exact total duration in WorkerSimHost once.

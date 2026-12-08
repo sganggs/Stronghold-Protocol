@@ -51,7 +51,7 @@ import {
 import { t, N_ } from '../../../shared/i18n.js';
 import { scriptOf } from '../../../shared/i18nPacks.js';
 import { VersionTag } from '../ui/pluginTag.js';
-import { contentSet, lobbyPreview, retryContentSet } from '../content.js';
+import { contentSet, lobbyPreview, retryContentSet, simContent } from '../content.js';
 import { DEFAULT_VERSION, REGULATION_SEASON, inPeriodOrder, roomPluginCs, shownVersion, seasonOf, versionContentStatus, versionLabel, welcomeVersion } from '../versions.js';
 import { REGULATION_ART } from '../ui/regulationBackdrop.js';
 import { VERSIONS } from '../../../shared/versions.js';
@@ -681,6 +681,7 @@ function StatsScreen({ tab }) {
   const [importReplayOpen, setImportReplayOpen] = useState(false);
   const [importCode, setImportCode] = useState('');
   const [importBusy, setImportBusy] = useState(false);
+  const [missingCsModal, setMissingCsModal] = useState(null);
   const boxRef = useRef(null);
   const fileRef = useRef(null);
   const replayFileRef = useRef(null);
@@ -733,14 +734,30 @@ function StatsScreen({ tab }) {
   const closeReplay = () => { setReplay(null); clearReplayVersion(); };
   const closeBattleReplay = () => { setBattleReplay(null); clearReplayVersion(); };
   const openBattleReplayPkg = (pkg, saved = true) => {
+    const st = store.get();
     const v = pkg?.version || DEFAULT_VERSION;
-    if (v !== shownVersion(store.get()) && (store.get().room || !versionOffered(store.get(), v))) {
-      toast(store.get().room
+    if (v !== shownVersion(st) && (st.room || !versionOffered(st, v))) {
+      toast(st.room
         ? t('同盟中的数据由房间的版本决定，离开同盟后才能回看「{version}」的结算', { version: versionLabel(v) })
         : t('这台服务器没有提供「{version}」，不能回看该局结算', { version: versionLabel(v) }), 'warn');
       return;
     }
-    if (store.get().replayVersion !== v) store.set({ replayVersion: v });
+    const wantCs = pkg?.cs || pkg?.battles?.[0]?.spec?.cs || null;
+    if (wantCs) {
+      const vanillaCs = st.content?.vanilla || null;
+      const activeCs = simContent()?.cs || null;
+      const versionCsSet = new Set(
+        Array.isArray(st.versions) ? st.versions.map((x) => x?.cs).filter(Boolean) : [],
+      );
+      const hasCs = (vanillaCs && wantCs === vanillaCs)
+        || (activeCs && wantCs === activeCs)
+        || versionCsSet.has(wantCs);
+      if (!hasCs) {
+        setMissingCsModal({ cs: wantCs });
+        return;
+      }
+    }
+    if (st.replayVersion !== v) store.set({ replayVersion: v });
     setBattleReplay({ pkg, saved });
   };
   const openBattleReplayById = async (id) => {
@@ -895,6 +912,15 @@ function StatsScreen({ tab }) {
         <div class="st-imp-replay__acts">
           <${Button} variant="secondary" size="sm" disabled=${importBusy} onClick=${() => replayFileRef.current?.click()}>${t('选择 JSON 文件')}<//>
           <${Button} variant="primary" size="sm" disabled=${importBusy || !importCode.trim()} onClick=${() => handleReplayImportText(importCode)}>${t('导入并观看')}<//>
+        </div>
+      </div>
+    <//>
+    <${Modal} open=${!!missingCsModal} onClose=${() => setMissingCsModal(null)} title=${t('无法播放战斗回放')} micro="MISSING CONTENT SET">
+      <div class="rp-export">
+        <p class="rp-export__note">${t('此回放需要以下内容集，本地未加载该内容集，无法模拟：')}</p>
+        <code class="st-missing-cs" data-testid="stats-missing-cs">${missingCsModal?.cs || ''}</code>
+        <div class="rp-export__acts">
+          <${Button} variant="primary" size="sm" data-testid="stats-missing-cs-ok" onClick=${() => setMissingCsModal(null)}>${t('确认')}<//>
         </div>
       </div>
     <//>

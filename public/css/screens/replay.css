@@ -384,6 +384,19 @@
   flex-wrap: wrap;
 }
 
+.st-missing-cs {
+  display: block;
+  padding: .1rem .12rem;
+  border: 1px solid rgba(255, 122, 107, .45);
+  border-radius: .05rem;
+  background: rgba(255, 122, 107, .08);
+  color: #fecaca;
+  font-family: var(--font-num, monospace);
+  font-size: calc(.13 * var(--t));
+  word-break: break-all;
+  user-select: text;
+}
+
 /* Mobile landscape (e.g. 844x390) */
 @media (max-height: 460px), (max-width: 900px) {
   .rp-top {
