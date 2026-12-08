@@ -104,7 +104,7 @@ import { rotateOffset, normDir, mirrorDir, oppositeDir } from '../sim/dir.js';
 import { itemKey } from './gamedata.js';
 import { commandSkill, commandView, keepsFunds } from './bandCommands.js';
 import { computeBonds, pieceBonds } from './bondsMeta.js';
-import { isFlyKey, bountySpawns } from './waves.js';
+import { isFlyKey, bossFieldSpawns } from './waves.js';
 import { previewPlayer } from './preview.js';
 import { bossPoolHp, SharedBossPool, bossLayerGainsEnabled } from './finalAssault.js';
 import { GEO, REHEARSAL_MAX_CANDIDATES } from '../../shared/constants.js';
@@ -1947,11 +1947,8 @@ function bossCandidateOpts(m, ps, byUid, plan) {
   const hidden = m.round === m.gd.hiddenRound && m.round !== m.gd.bossRound;
   const kind = hidden ? 'hidden' : 'boss';
   const bossId = hidden ? m.hiddenBossId : m.bossId;
-  let spawns = (Array.isArray(wave.spawns) ? wave.spawns : []).map((s) => ({ ...s, mods: s.mods ? { ...s.mods } : undefined }));
+  let spawns = bossFieldSpawns(m.gd, m.round, wave, players);
   const waveSpawns = (Array.isArray(wave.spawns) ? wave.spawns : []).map((s) => ({ ...s, mods: s.mods ? { ...s.mods } : undefined }));
-  players.forEach((p, j) => {
-    for (const b of bountySpawns(m.gd, m.round, wave, p.bounties, p.playerId, { solo: !!m.isSolo, side: j === 0 ? 'L' : 'R' })) spawns.push(b);
-  });
   let routes = wave.routes;
   const alive = typeof m.alivePlayers === 'function' ? m.alivePlayers() : players;
   const teamLp = alive.reduce((s, p) => s + Math.max(0, p.lp), 0);

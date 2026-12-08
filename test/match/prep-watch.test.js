@@ -82,7 +82,14 @@ for (const clientCombat of [false, true]) {
       assert.deepEqual(after.units, before.units, 'no board, hand or temp piece changed');
       assert.deepEqual(after.effects.map((e) => e.name), [...before.effects.map((e) => e.name), '悬赏·持续III']);
       assert.deepEqual(after.nextEnemies.filter((e) => e.tag === 'bounty').map((e) => [e.enemyKey, e.count]), [['enemy_1272_nhtank', 1]]);
-      assert.deepEqual(after.nextEnemies.filter((e) => e.tag !== 'bounty'), before.nextEnemies);
+      // The pen follows spawn times. The bounty divides the first action but keeps its five regular enemies.
+      const [host, other] = before.nextEnemies;
+      assert.equal(before.nextEnemies.length, 2);
+      assert.deepEqual([host.enemyKey, host.count, host.t], ['enemy_1267_nhpbr', 5, 6]);
+      assert.deepEqual(after.nextEnemies.filter((e) => e.tag !== 'bounty'), [
+        { ...host, count: 2 }, other, { ...host, count: host.count - 2, t: 36 },
+      ]);
+      assert.deepEqual(after.nextEnemies.map((e) => e.t), [6, 18, 26, 36]);
       assert.deepEqual(after, m.prepFieldMeta(h.ps('p_0')), 'the watcher receives the current public view');
       assert.equal(Object.hasOwn(after, 'funds'), false);
       assert.equal(Object.hasOwn(after, 'shop'), false);

@@ -12,7 +12,7 @@ import { boardOrder, pieceDir } from '../board.js';
 import { bondList, offBondCounts } from '../bondsMeta.js';
 import { commandBondOverrides } from '../bandCommands.js';
 import { cardView } from '../choices.js';
-import { bountySpawns, previewOf } from '../waves.js';
+import { bountySpawns, withBounties, previewOf } from '../waves.js';
 import { timelineAt } from '../fields.js';
 import { bossFieldPlacement } from '../finalAssault.js';
 import { battleProgress } from '../../sim/spec.js';
@@ -335,11 +335,11 @@ export class MatchViews {
     if (this.bossWaves) {
       const g = this.bossGroupOf(ps);
       if (!g) return [];
+      if (g.players.length === 1) return previewOf(withBounties(this.gd, this.round, g.wave, ps.bounties, ps.playerId, { side: g.side }));
       return previewOf([...g.wave.spawns, ...bountySpawns(this.gd, this.round, g.wave, ps.bounties, ps.playerId, { solo: this.isSolo, side: g.side })]);
     }
     if (!this.wave) return [];
-    const bounty = bountySpawns(this.gd, this.round, this.wave, ps.bounties, ps.playerId, { solo: this.isSolo });
-    return previewOf([...this.wave.spawns, ...bounty]);
+    return previewOf(withBounties(this.gd, this.round, this.wave, ps.bounties, ps.playerId));
   }
 
   /** A 自选 piece's pick (like the sim's UnitInfo.diy): a scout's card composes the operator from it (shared/diy.js). */
