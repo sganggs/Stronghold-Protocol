@@ -3,9 +3,11 @@
 
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { Worker } from 'node:worker_threads';
 
 import { createBattleRunner } from '../../public/js/battle/runner.js';
-import { InPageSimHost } from '../../public/js/battle/simHost.js';
+import { InPageSimHost, WorkerSimHost } from '../../public/js/battle/simHost.js';
+import { WORKER_LOAD_MS } from '../helpers/simHostFixture.js';
 import {
   REPLAY_KIND,
   REPLAY_VERSION,
@@ -329,6 +331,206 @@ describe('Node end-to-end recording and replay parity (including 2-player boss b
     await player.seekToTick(15);
     const reportAfterSeek = await player.runToEnd();
     assert.ok(reportAfterSeek && reportAfterSeek.verification.ok, `post-seek outcome matched: ${JSON.stringify(reportAfterSeek)}`);
+    player.dispose();
+  });
+
+  it('rejects corrupted BattleSpec internal structures on import instead of dropping players', async () => {
+    const valid = sampleReplay();
+    const badSpecs = [
+      // Null / primitive player entries
+      { ...valid.battles[0].spec, players: [null] },
+      { ...valid.battles[0].spec, players: ['p1'] },
+      // Missing playerId
+      { ...valid.battles[0].spec, players: [{ name: 'NoId', units: [] }] },
+      // Non-array units or corrupted unit entry
+      { ...valid.battles[0].spec, players: [{ playerId: 'p1', units: 'bad' }] },
+      { ...valid.battles[0].spec, players: [{ playerId: 'p1', units: [{ row: 1, col: 2 }] }] },
+      { ...valid.battles[0].spec, players: [{ playerId: 'p1', units: [{ chessId: 'c1', row: 'NaN', col: 1 }] }] },
+      // Non-object bonds
+      { ...valid.battles[0].spec, players: [{ playerId: 'p1', units: [], bonds: [] }] },
+      // Corrupted spawns / routes / boss
+      { ...valid.battles[0].spec, spawns: [{ time: 1 }] },
+      { ...valid.battles[0].spec, routes: ['bad-route'] },
+      { ...valid.battles[0].spec, boss: { poolMax: 0 } },
+    ];
+    for (const badSpec of badSpecs) {
+      const payload = { ...valid, battles: [{ ...valid.battles[0], spec: badSpec }] };
+      await assert.rejects(
+        () => parseReplayInput(JSON.stringify(payload)),
+        (err) => err && err.code === 'replay-invalid',
+        `should reject bad spec: ${JSON.stringify(badSpec)}`,
+      );
+    }
+    // A package containing one valid battle and one corrupted battle must also be rejected as a whole.
+    const mixed = {
+      ...valid,
+      battles: [
+        valid.battles[0],
+        { ...valid.battles[0], battleId: 'b_bad', spec: { ...valid.battles[0].spec, players: [null] } },
+      ],
+    };
+    await assert.rejects(
+      () => parseReplayInput(JSON.stringify(mixed)),
+      (err) => err && err.code === 'replay-invalid',
+    );
+  });
+
+  it('isolates consecutive matches in the same room while keeping reconnect and duplicate m.result safe', () => {
+    const listeners = new Map();
+    const fakeRunner = {
+      on(ev, fn) {
+        if (!listeners.has(ev)) listeners.set(ev, new Set());
+        listeners.get(ev).add(fn);
+        return () => listeners.get(ev)?.delete(fn);
+      },
+      emit(ev, data) {
+        for (const fn of listeners.get(ev) || []) fn(data);
+      },
+    };
+    let curState = {
+      room: { code: 'ROOM42' },
+      pub: { seed: 1001, round: 1, players: [{ playerId: 'p_0', seat: 0, name: 'A' }] },
+      myId: 'p_0',
+    };
+    const recorder = createReplayRecorder(fakeRunner, { getState: () => curState });
+    const baseSpec = sampleReplay().battles[0].spec;
+
+    // Match 1: round 1 + mid-match reconnect (same room & seed, re-sent b.start) + round 2.
+    fakeRunner.emit('replay:start', { battleId: 'm1_r1', fieldId: 'f1', kind: 'normal', speed: 2, spec: { ...baseSpec, round: 1 } });
+    // Reconnect re-sends m1_r1, then continues to m1_r2: must NOT wipe m1_r1.
+    fakeRunner.emit('replay:start', { battleId: 'm1_r1', fieldId: 'f1', kind: 'normal', speed: 2, spec: { ...baseSpec, round: 1 } });
+    curState = { ...curState, pub: { ...curState.pub, round: 2 } };
+    fakeRunner.emit('replay:start', { battleId: 'm1_r2', fieldId: 'f1', kind: 'normal', speed: 2, spec: { ...baseSpec, round: 2 } });
+
+    const res1 = { seed: 1001, durationMs: 50000, modeId: 'mode_multi_normal', players: curState.pub.players, mode: 'coop', difficulty: 'NORMAL', roundsPassed: 2, victory: true };
+    const pkg1 = recorder.finalize(res1, { pub: curState.pub, selfId: 'p_0' });
+    assert.equal(pkg1.battles.length, 2);
+    assert.deepEqual(pkg1.battles.map((b) => b.battleId), ['m1_r1', 'm1_r2']);
+
+    // Duplicate / re-sent m.result for Match 1 returns the exact same package idempotently.
+    const pkg1Dup = recorder.finalize(res1, { pub: curState.pub, selfId: 'p_0' });
+    assert.equal(pkg1Dup, pkg1);
+
+    // Match 2 in the SAME room (ROOM42) with new seed: must NOT contain Match 1's battles.
+    curState = {
+      room: { code: 'ROOM42' },
+      pub: { seed: 2002, round: 1, players: [{ playerId: 'p_0', seat: 0, name: 'A' }] },
+      myId: 'p_0',
+    };
+    fakeRunner.emit('replay:start', { battleId: 'm2_r1', fieldId: 'f1', kind: 'normal', speed: 2, spec: { ...baseSpec, round: 1 } });
+    const res2 = { seed: 2002, durationMs: 40000, modeId: 'mode_multi_normal', players: curState.pub.players, mode: 'coop', difficulty: 'NORMAL', roundsPassed: 1, victory: false };
+    const pkg2 = recorder.finalize(res2, { pub: curState.pub, selfId: 'p_0' });
+    assert.equal(pkg2.battles.length, 1);
+    assert.deepEqual(pkg2.battles.map((b) => b.battleId), ['m2_r1']);
+    recorder.dispose();
+  });
+
+  it('records actual Worker effective tick when b.pool and b.end arrive while step(15) is in flight', async (t) => {
+    // Build a real 2-player boss battle spec from a live Match.
+    const h = makeMatch({ mode: 'coop', difficulty: 'NORMAL', humans: 1, bots: 1, seed: 7305, captureFrames: false, clientCombat: true, clients: false });
+    h.autoHumans();
+    h.m.start();
+    h.run(() => h.m.phase === PHASE.BOSS || h.m.phase === PHASE.RESULT, { maxSteps: 12e6 });
+    const startMsg = h.lastTo('p_0', 'b.start');
+    const pubSnap = h.m.publicView();
+    h.m.dispose();
+    assert.ok(startMsg && startMsg.spec && startMsg.spec.kind === 'boss', 'captured real 2-player boss BattleSpec');
+
+    // Wire BattleRunner with a REAL Node WorkerSimHost (simWorkerNode.mjs).
+    const cs = 'a'.repeat(64);
+    const set = { cs, data: DATA };
+    const net = fakeNet();
+    const store = createStore(initialState);
+    store.patch('me', { playerId: 'p_0' });
+    store.patch('match', { public: { ...pubSnap, phase: 'COMBAT', paused: false } });
+    let nowMs = 1000;
+    const createdHosts = [];
+    const runner = createBattleRunner({
+      net,
+      store,
+      doc: { hidden: false, addEventListener() {} },
+      now: () => nowMs,
+      raf: () => 1,
+      caf: () => {},
+      setInterval: () => 0,
+      clearInterval: () => {},
+      logger: { error() {}, warn() {}, info() {}, debug() {} },
+      contentFor: async () => set,
+      simContent: () => set,
+      vanillaCs: () => 'b'.repeat(64),
+      createHost: () => {
+        const host = new WorkerSimHost({
+          loadTimeoutMs: WORKER_LOAD_MS,
+          workerFactory: () => {
+            const w = new Worker(new URL('../helpers/simWorkerNode.mjs', import.meta.url));
+            const port = { postMessage: (msg) => w.postMessage(msg), terminate: () => w.terminate() };
+            w.on('message', (data) => port.onmessage?.({ data }));
+            w.on('error', (err) => port.onerror?.(err));
+            return port;
+          },
+        });
+        createdHosts.push(host);
+        return host;
+      },
+    });
+    t.after(() => {
+      runner.dispose();
+      for (const host of createdHosts) host.stop();
+    });
+
+    const recorder = createReplayRecorder(runner, {
+      getState: () => ({ pub: pubSnap, room: { code: 'W1' }, myId: 'p_0' }),
+    });
+    t.after(() => recorder.dispose());
+
+    // Start boss battle in the real Worker at tick 0 with speed 4 (ticksPerFrameCap(4) = 16).
+    const bossSpec = { ...startMsg.spec, cs };
+    await runner.onStart({ ...startMsg, speed: 4, elapsed: 0, spec: bossSpec });
+    assert.equal(recorder.battleCount, 1, 'Worker boss battle started');
+
+    // Trigger a 15-tick step (125ms at 4x speed = 15 ticks) WITHOUT awaiting its Worker response,
+    // and immediately emit b.pool and b.end while step(15) is still in flight!
+    // Worker processes FIFO: step(15) -> syncPool -> forceEnd, so effective tick MUST be 15, NOT 0.
+    nowMs += 125;
+    runner._frame();
+    const poolHp = Math.max(1000, Math.round((bossSpec.boss?.poolHp || 100000) * 0.4));
+    net.emit('b.pool', { hp: poolHp, acked: { [startMsg.fieldId]: 123 } });
+    net.emit('b.end', { battleId: startMsg.battleId, reason: 'forced' });
+
+    // Wait for Worker FIFO queue (step(15) -> syncPool -> forceEnd) to settle.
+    for (let i = 0; i < 200; i++) {
+      await new Promise((r) => setTimeout(r, 15));
+      if (runner.state().finished) break;
+    }
+
+    const fakeRes = {
+      seed: 7305,
+      durationMs: 500,
+      modeId: 'mode_multi_normal',
+      players: pubSnap.players,
+      mode: 'coop',
+      difficulty: 'NORMAL',
+      roundsPassed: pubSnap.round,
+      victory: false,
+    };
+    const pkg = recorder.finalize(fakeRes, { pub: pubSnap, selfId: 'p_0', version: 'act3autochess@V3_1_1' });
+    assert.ok(pkg && pkg.battles.length === 1);
+    const recorded = pkg.battles[0];
+    const poolEv = recorded.inputs.find((i) => i.t === 'pool');
+    const endEv = recorded.inputs.find((i) => i.t === 'end');
+    assert.ok(poolEv, 'recorded b.pool');
+    assert.ok(endEv, 'recorded b.end');
+    assert.equal(poolEv.tick, 15, 'b.pool recorded actual Worker effective tick 15, not cached 0');
+    assert.equal(endEv.tick, 15, 'b.end recorded actual Worker effective tick 15, not cached 0');
+
+    // Verify replaying the recorded package reproduces the exact outcome.
+    const player = createReplayPlayer({
+      createHost: () => new InPageSimHost({ loadSim: async () => ({ spec: specMod, ds: DS }) }),
+      resolveContent: async () => ({ cs: 'vanilla', data: DATA }),
+    });
+    await player.loadBattle(recorded, { autoPlay: false });
+    const report = await player.runToEnd();
+    assert.ok(report && report.verification.ok, `Worker replay outcome matched: ${JSON.stringify(report)}`);
     player.dispose();
   });
 });

@@ -160,9 +160,12 @@ function maybeFinishRestore() {
  * the post-resume restore timer, ticker lines and emote bubbles of the old match (the battle runner and the 暂离 flag
  * follow the store themselves).
  */
+let activeReplayRecorder = null;
+
 function backToLobby() {
   identity.rememberMatch(null);
   clearTimeout(restoreTimer);
+  activeReplayRecorder?.reset();
   const s = store.get();
   if (s.room || s.match.public) closeAllDialogs();
   store.set({ room: null, match: emptyMatch(), ticker: [], emotes: [] });
@@ -300,6 +303,7 @@ function wireNet() {
       };
     },
   }) : null;
+  activeReplayRecorder = replayRecorder;
 
   net.on('m.field', (msg) => store.patch('match', { field: payload(msg) }));
   // 「同盟盟约速查」（g.peek）：不带 seat 为整表快照；带 seat 为单席替换（`ops: []` 即清空）
@@ -334,7 +338,11 @@ function wireNet() {
           });
           if (pkg) replayStorage.save(pkg).catch(() => {});
         } catch { /* silent fallback */ }
+      } else {
+        replayRecorder?.reset();
       }
+    } else {
+      replayRecorder?.reset();
     }
   });
   net.on('m.toast', (msg) => {

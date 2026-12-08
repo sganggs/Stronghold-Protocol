@@ -140,7 +140,42 @@ function sanitizeExpected(raw) {
 export function sanitizeSpec(raw) {
   if (!isObj(raw)) return null;
   if (typeof raw.stageId !== 'string' || !raw.stageId) return null;
+  if (raw.seed !== undefined && !(typeof raw.seed === 'number' && Number.isFinite(raw.seed)) && !(typeof raw.seed === 'string' && raw.seed.length)) return null;
   if (!Array.isArray(raw.players) || !raw.players.length || raw.players.length > 8) return null;
+  for (const p of raw.players) {
+    if (!isObj(p)) return null;
+    if (typeof p.playerId !== 'string' || !p.playerId.trim()) return null;
+    if (p.units !== undefined) {
+      if (!Array.isArray(p.units)) return null;
+      for (const u of p.units) {
+        if (!isObj(u)) return null;
+        const uidStr = u.chessId || u.tokenId || u.id;
+        if (typeof uidStr !== 'string' || !uidStr.trim()) return null;
+        if (u.row !== undefined && !Number.isFinite(Number(u.row))) return null;
+        if (u.col !== undefined && !Number.isFinite(Number(u.col))) return null;
+        if (u.items !== undefined && !Array.isArray(u.items)) return null;
+      }
+    }
+    if (p.bonds !== undefined && !isObj(p.bonds)) return null;
+  }
+  if (raw.spawns !== undefined) {
+    if (!Array.isArray(raw.spawns)) return null;
+    for (const sp of raw.spawns) {
+      if (!isObj(sp)) return null;
+      if (typeof sp.enemyKey !== 'string' || !sp.enemyKey.trim()) return null;
+      if (sp.time !== undefined && !Number.isFinite(Number(sp.time))) return null;
+    }
+  }
+  if (raw.routes !== undefined) {
+    if (!Array.isArray(raw.routes)) return null;
+    for (const rt of raw.routes) {
+      if (!isObj(rt)) return null;
+    }
+  }
+  if (raw.boss !== undefined && raw.boss !== null) {
+    if (!isObj(raw.boss)) return null;
+    if (raw.boss.poolMax !== undefined && !(Number.isFinite(Number(raw.boss.poolMax)) && Number(raw.boss.poolMax) > 0)) return null;
+  }
   const cloned = deepClone(raw);
   // Never carry executable plugin scripts or network credentials inside a replay spec.
   delete cloned.scripts;
@@ -176,9 +211,9 @@ export function sanitizeReplayPackage(raw) {
     : [];
   const battles = [];
   for (const b of raw.battles.slice(0, MAX_BATTLES_PER_MATCH)) {
-    if (!isObj(b)) continue;
+    if (!isObj(b)) throw makeError('replay-invalid', 'invalid battle entry');
     const spec = sanitizeSpec(b.spec);
-    if (!spec) continue;
+    if (!spec) throw makeError('replay-invalid', 'invalid battle spec');
     const inputs = Array.isArray(b.inputs)
       ? b.inputs.slice(0, MAX_INPUTS_PER_BATTLE).map(sanitizeInput).filter(Boolean)
         .sort((a, x) => a.tick - x.tick)
@@ -281,18 +316,43 @@ export function createReplayRecorder(runner, {
   now = () => Date.now(),
 } = {}) {
   let matchKey = null;
+  let finalized = false;
+  let lastFinalizedId = null;
+  let lastFinalizedPkg = null;
   const battles = new Map();
   const offs = [];
 
   function reset(key = null) {
     matchKey = key;
+    finalized = false;
+    lastFinalizedId = null;
+    lastFinalizedPkg = null;
     battles.clear();
+  }
+
+  function computeMatchKey(st) {
+    if (st?.matchKey) return String(st.matchKey);
+    const roomPart = st?.room?.code || null;
+    const instancePart = st?.pub?.matchId ?? st?.pub?.seed ?? null;
+    if (roomPart && instancePart != null) return `${roomPart}:${instancePart}`;
+    if (instancePart != null) return `match:${instancePart}`;
+    return roomPart;
   }
 
   function ensureMatchKey() {
     const st = getState();
-    const key = st?.matchKey || st?.pub?.matchId || st?.room?.code || null;
-    if (key && matchKey && key !== matchKey) battles.clear();
+    const key = computeMatchKey(st);
+    if (finalized) {
+      battles.clear();
+      finalized = false;
+      matchKey = key;
+      return st;
+    }
+    if (key && matchKey && key !== matchKey) {
+      battles.clear();
+      lastFinalizedId = null;
+      lastFinalizedPkg = null;
+    }
     if (key) matchKey = key;
     return st;
   }
@@ -302,6 +362,8 @@ export function createReplayRecorder(runner, {
     const st = ensureMatchKey();
     if (battles.has(ev.battleId)) return;
     if (battles.size >= MAX_BATTLES_PER_MATCH) return;
+    const cleanSpec = sanitizeSpec(ev.spec);
+    if (!cleanSpec) return;
     const pubPlayers = Array.isArray(st?.pub?.players) ? st.pub.players : [];
     const byId = new Map(pubPlayers.map((p) => [p.playerId, p]));
     const bPlayers = (Array.isArray(ev.spec.players) ? ev.spec.players : []).map((sp, i) => {
@@ -321,7 +383,7 @@ export function createReplayRecorder(runner, {
       kind: str(ev.kind ?? ev.spec.kind, 24) || 'normal',
       speed: Number.isFinite(Number(ev.speed)) && Number(ev.speed) > 0 ? Number(ev.speed) : 2,
       players: bPlayers,
-      spec: sanitizeSpec(ev.spec),
+      spec: cleanSpec,
       inputs: [],
       expected: null,
     });
@@ -360,18 +422,22 @@ export function createReplayRecorder(runner, {
 
   /** Freeze captured battles into a sanitized replay package (typically on `m.result`). */
   function finalize(res, ctx = {}) {
-    const list = [...battles.values()].filter((b) => !!b.spec);
-    if (!list.length) return null;
     const st = getState();
     const pub = ctx.pub || st?.pub || null;
     const selfId = ctx.selfId || st?.myId || res?.selfId || null;
+    const id = res ? recordId(res, selfId) : `rep_${now()}_${battles.size}`;
+    // Duplicate / re-sent m.result for the same finished match: return the frozen package idempotently.
+    if (finalized && lastFinalizedId && id === lastFinalizedId) {
+      return lastFinalizedPkg;
+    }
+    const list = [...battles.values()].filter((b) => !!b.spec);
+    if (!list.length) return null;
     const content = contentOf(ctx.content || st?.content || res?.content || null);
     const version = versionOf(ctx.version || st?.version || res?.version || null) || DEFAULT_VERSION;
     const playersRaw = Array.isArray(res?.players) && res.players.length
       ? res.players
       : (Array.isArray(pub?.players) ? pub.players : list[0].players);
     const players = playersRaw.map((p, i) => sanitizePlayer(p, i)).filter(Boolean);
-    const id = res ? recordId(res, selfId) : `rep_${now()}_${list.length}`;
     const pkg = sanitizeReplayPackage({
       kind: REPLAY_KIND,
       v: REPLAY_VERSION,
@@ -389,6 +455,10 @@ export function createReplayRecorder(runner, {
       players,
       battles: list,
     });
+    finalized = true;
+    lastFinalizedId = pkg.id;
+    lastFinalizedPkg = pkg;
+    battles.clear();
     return pkg;
   }
 

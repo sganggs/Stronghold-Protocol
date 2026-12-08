@@ -57,8 +57,14 @@ export class InPageSimHost {
       ...(u.def?.diyFor && u.def.loadout?.diy ? { diy: { ...u.def.loadout.diy } } : {}),
     }));
   }
-  syncPool(hp, acked) { this.battle?.sharedBoss?.sync?.(hp, acked); }
-  forceEnd(reason) { this.battle?.forceEnd(reason); }
+  syncPool(hp, acked) {
+    this.battle?.sharedBoss?.sync?.(hp, acked);
+    return { tick: this.battle?.tickCount || 0 };
+  }
+  forceEnd(reason) {
+    this.battle?.forceEnd(reason);
+    return { tick: this.battle?.tickCount || 0 };
+  }
   stop() { this.battle = null; }
 }
 
@@ -154,8 +160,11 @@ export class WorkerSimHost {
     return this.statsCache.get(id) || null;
   }
   ownerOps(pid) { return this.packet?.ops?.[pid] || []; }
-  syncPool(hp, acked) { return this.rpc('syncPool', [hp, acked]).catch(() => {}); }
-  async forceEnd(reason) { this.accept(await this.rpc('forceEnd', [reason])); }
+  syncPool(hp, acked) { return this.rpc('syncPool', [hp, acked]).catch(() => null); }
+  async forceEnd(reason) {
+    const pkt = this.accept(await this.rpc('forceEnd', [reason]));
+    return { tick: pkt?.state?.tickCount ?? (this.battle?.tickCount || 0) };
+  }
   stop(err = failure('PLUGIN_WORKER_STOPPED', 'simulation worker stopped')) {
     if (this.stopped) return;
     this.stopped = true;
