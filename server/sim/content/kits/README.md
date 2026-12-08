@@ -343,6 +343,7 @@ Each item is a mistake this project already made once. Tick every one for every 
   dealt, e.g. 咒愈师). Examples: `enemies_bosses.test.js` "its attack splash (法术普通伤害) can be dodged; its death blast
   (法术溅射伤害) cannot"; DESIGN §23.29 (叙拉古 rolls on every 普通伤害 hit); `test/sim/professions.test.js` "incantation
   medics heal an ally for 50 % of damage dealt"; the re-entrancy rule of docs/SIM.md §5.
+  For Kaitou, the module accepts any active burst (including anger); her additional elemental hit requires apoptosis.
 - [ ] **8. Summons / tokens** — placement rules (the owner's range, deployable tiles), redeploy, what they inherit from
   the owner's skill / module (`data/tokens.json` variants, `battle.tokenDef`). Examples:
   `test/match/feedback1-placement.test.js` "#9 data: 狼群 and 流形 are owner-range summons" (DESIGN §20.1, §21.3);
