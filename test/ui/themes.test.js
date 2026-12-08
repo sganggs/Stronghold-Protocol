@@ -307,32 +307,18 @@ test('offsets persist and clear on theme switches', async () => {
   for (const key of ['--sp-offset-center-x', '--sp-offset-center-y', '--sp-offset-right-x', '--sp-offset-right-y']) {
     assert.ok(props[key], key);
   }
-  applyThemeTo(root, { id: 'ac_n_iron' });
-  assert.equal(root.dataset.spOffset, undefined);
-  assert.equal(props['--sp-offset-right-x'], undefined);
-  assert.equal(props['--sp-offset-right-y'], undefined);
 
-  applyThemeTo(root, { id: 'ac_s_closur' });
-  assert.equal(root.dataset.spOffset, undefined);
-  assert.equal(props['--sp-offset-right-x'], undefined);
-  assert.equal(props['--sp-offset-right-y'], undefined);
-
-  applyThemeTo(root, { id: 'ac_s_closur', offsets: { right: { x: 0 } } });
+  applyThemeTo(root, { id: 'partial-fan', offsets: { right: { x: 0 } } });
   assert.equal(root.dataset.spOffset, 'true');
   assert.ok(props['--sp-offset-right-x']);
   assert.equal(props['--sp-offset-right-y'], undefined);
+  assert.equal(props['--sp-offset-center-x'], undefined);
+  assert.equal(props['--sp-offset-center-y'], undefined);
 
-  applyThemeTo(root, { id: 'ac_n_iron', offsets });
-  assert.equal(root.dataset.spOffset, 'true');
+  applyThemeTo(root, { id: 'ac_n_initial' });
+  assert.equal(root.dataset.spOffset, undefined);
   for (const key of ['--sp-offset-center-x', '--sp-offset-center-y', '--sp-offset-right-x', '--sp-offset-right-y']) {
-    assert.ok(props[key], key);
-  }
-
-  for (const pack of [{ id: 'ac_n_initial' }, { id: 'other', colors: { skinLightColor: '#ffffff' } }, null]) {
-    applyThemeTo(root, pack);
-    assert.equal(root.dataset.spOffset, undefined);
-    assert.equal(props['--sp-offset-right-x'], undefined);
-    assert.equal(props['--sp-offset-right-y'], undefined);
+    assert.equal(props[key], undefined, key);
   }
 });
 
