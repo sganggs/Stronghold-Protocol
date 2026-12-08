@@ -541,9 +541,13 @@ imported pack's stored files, or the group's listed entries — a URL is never g
 
 ## Offsets
 
-`offsets` is optional. It moves the in-match top bar; a pack without it keeps the stock top bar's offsets. Values are numbers in rem (not CSS strings): `center` moves the current turn / current hp / number opf enemies centre group (`.gtop__center`) and `right` moves the ready /
-countdown group (`.gtop__right`). Each group takes `x` and `y`; positive `x` is right and positive `y` is down. An axis
-is a finite number with `2 ≤ value ≤ 2`. Unknown group or axis, non-numbers (including booleans, `NaN`s or infinity), or a value past ±2 is dropped and the rest of the pack is kept.
+`offsets` is optional. It moves the in-match top bar; a pack without it keeps the stock top bar. Values are numbers in
+rem (not CSS strings): `center` moves the current round / current HP / enemy-count group (`.gtop__center`) and `right`
+moves the ready / clock group (`.gtop__right`). Each group takes `x` and `y`; positive `x` is right and positive `y`
+is down. An axis is a finite number with `|value| ≤ 2`. An unknown group or axis, a non-number (including a boolean,
+`NaN` or an infinity), or a value past ±2 is dropped, and the rest of the pack is kept.
+
+The three official themes (`ac_n_initial`, `ac_n_iron`, `ac_s_closur`) currently carry no `offsets` property.
 
 ## Match cue ownership
 
