@@ -116,7 +116,7 @@ export function BattleReplayView({ replay, onBack, onDelete = null }) {
 
   const battles = Array.isArray(replay?.battles) ? replay.battles : [];
   const activeEntry = battles[battleIdx] || battles[0] || null;
-  const vanillaCs = useStore((s) => s.welcome?.content?.vanilla || null);
+  const vanillaCs = useStore((s) => s.content?.vanilla || null);
   const activeSim = simContent();
   const compat = useMemo(() => checkReplayCompatibility(replay, {
     currentAppVersion: APP_VERSION,
@@ -209,7 +209,7 @@ export function BattleReplayView({ replay, onBack, onDelete = null }) {
   useEffect(() => {
     if (!viewReady) return undefined;
     const player = createReplayPlayer({
-      resolveContent: (cs) => resolveBrowserReplayContent(cs, { vanillaCs: store.get().welcome?.content?.vanilla || null }),
+      resolveContent: (cs) => resolveBrowserReplayContent(cs, { vanillaCs: store.get().content?.vanilla || null }),
     });
     playerRef.current = player;
 
@@ -384,6 +384,9 @@ export function BattleReplayView({ replay, onBack, onDelete = null }) {
     1,
     Math.ceil(pState.duration || activeEntry?.expected?.duration || Math.max(30, pState.time + 5)),
   );
+  const shownTime = dragTime != null
+    ? dragTime
+    : (pState.finished ? maxDuration : Math.min(maxDuration, Math.floor(pState.time)));
   const diffLabel = DIFFICULTY_NAMES[replay?.difficulty] ? t(DIFFICULTY_NAMES[replay.difficulty]) : (replay?.difficulty || '');
   const outcomeMismatch = pState.outcome?.verification && !pState.outcome.verification.ok;
   const blockedCs = missingCs || compat.missingContentSet || null;
@@ -480,14 +483,14 @@ export function BattleReplayView({ replay, onBack, onDelete = null }) {
       </div>
 
       <div class="rp-timeline">
-        <span class="rp-timeline__t num">${fmtTime(dragTime != null ? dragTime : pState.time)}</span>
+        <span class="rp-timeline__t num">${fmtTime(shownTime)}</span>
         <input
           type="range"
           class="rp-timeline__range"
           min=${0}
           max=${maxDuration}
           step=${1}
-          value=${dragTime != null ? dragTime : Math.min(maxDuration, Math.floor(pState.time))}
+          value=${shownTime}
           disabled=${pState.seeking}
           aria-label=${t('回放进度')}
           onInput=${(e) => {
