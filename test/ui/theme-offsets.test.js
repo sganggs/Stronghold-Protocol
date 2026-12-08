@@ -1,6 +1,5 @@
-// Theme top-bar offsets: per-axis validation of an imported pack and the rem mapping onto the CSS
-// variables. The official values are [ASSUMED] extractor data (tools/local-extract/offsets.py), so they
-// are deliberately not asserted here; these tests use arbitrary inputs only.
+// Theme top-bar offsets: per-axis validation of an imported/custom pack and the rem mapping onto the
+// CSS variables. Official theme packs carry no offsets; these tests use arbitrary inputs only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { applyThemeTo, assessTheme, themeDeclarations } from '../../shared/uiTheme.js';

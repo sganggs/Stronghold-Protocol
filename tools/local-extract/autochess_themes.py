@@ -42,8 +42,6 @@ using textureRectOffset (bottom-left), so a button file matches the rect the pre
 shadow, a deco strip, or the end-card character: the named shop sprites are that ~200px card.
 [ASSUMED] The funds-card portrait is the unfolded shop image named char / avater_img / avatar_img,
 else the first UI Spine in the theme bundle (not the board trap).
-[ASSUMED] The top-bar offsets in offsets.py are eyeballed from the official screenshots, not extracted from the
-theme layout; a theme missing from that table keeps the stock top bar.
 """
 import json
 import math
@@ -57,7 +55,6 @@ import bundle_paths
 import skin_trap
 import ui_components as uic
 import unity_deps
-from offsets import THEME_OFFSETS
 
 THEME_IDS = ('ac_n_initial', 'ac_n_iron', 'ac_s_closur')
 DEFAULT_THEME = 'ac_n_initial'
@@ -2176,7 +2173,6 @@ def _export_one(theme_id, loaded, books, outer_env, index, out_root, manifest, l
         banners,
         voice,
         voice_langs,
-        THEME_OFFSETS.get(theme_id),
     )
     if character:
         theme['character'] = character

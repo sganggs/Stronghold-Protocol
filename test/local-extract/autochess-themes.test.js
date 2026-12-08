@@ -27,42 +27,34 @@ const COLORS = {
 };
 
 describe('autochess theme pack rules (no UnityPy)', { skip: !PY && 'no python3' }, () => {
-  test('the [ASSUMED] top-bar offsets are valid theme data', () => {
-    const out = py(`import offsets as o
-meta = {'name': 'Ursus'}
-themes = {}
-for theme_id, offsets in o.THEME_OFFSETS.items():
-    doc = t.build_theme(dict(meta, id=theme_id), ${JSON.stringify(COLORS)}, {}, {}, {}, offsets=offsets)
-    themes[theme_id] = {'offsets': doc.get('offsets'), 'errors': t.theme_errors(doc)}
-base = t.build_theme(dict(meta, id='ac_n_iron'), ${JSON.stringify(COLORS)}, {}, {}, {}, offsets={'right': {'x': 2}})
-def errors(offsets):
-    doc = dict(base)
-    doc['offsets'] = offsets
-    return t.theme_errors(doc)
+  test('official theme packs carry no offsets', () => {
+    const out = py(`meta = {'id': 'ac_n_iron', 'name': 'Ursus'}
+doc = t.build_theme(meta, ${JSON.stringify(COLORS)}, {}, {}, {})
+print(json.dumps({'has': 'offsets' in doc, 'offsets': doc.get('offsets'), 'errors': t.theme_errors(doc)}))`);
+    assert.equal(out.has, false, 'an official pack writes no offsets key');
+    assert.equal(out.offsets, null);
+    assert.deepEqual(out.errors, []);
+  });
+
+  test('the offsets field validates and is carried when explicitly supplied', () => {
+    const out = py(`meta = {'id': 'ac_n_iron', 'name': 'Ursus'}
+base = t.build_theme(meta, ${JSON.stringify(COLORS)}, {}, {}, {})
+offsets = {'center': {'x': 1.25}, 'right': {'x': -0.4, 'y': -1.5}}
+doc = t.build_theme(meta, ${JSON.stringify(COLORS)}, {}, {}, {}, offsets=offsets)
+def errors(value):
+    probe = dict(base)
+    probe['offsets'] = value
+    return t.theme_errors(probe)
 print(json.dumps({
-  'themes': themes,
-  'plain': 'offsets' in t.build_theme(dict(meta, id='ac_n_iron'), ${JSON.stringify(COLORS)}, {}, {}, {}, offsets=None),
+  'carried': doc.get('offsets'),
+  'valid': errors(offsets),
   'bounds': [errors({'right': {'x': 2}}), errors({'right': {'y': -2}}), errors({'center': {'x': 0}})],
   'range': [errors({'right': {'x': 2.01}}), errors({'right': {'y': -2.01}})],
   'types': [errors({'right': {'x': True}}), errors({'right': {'y': float('nan')}}), errors({'right': {'x': float('inf')}}), errors({'right': {'x': '1'}})],
   'shape': [errors({'other': {}}), errors({'right': {'z': 0}}), errors({'right': []})],
-  'wired': t.THEME_OFFSETS is o.THEME_OFFSETS,
 }))`);
-    assert.equal(out.wired, true);
-    assert.equal(out.plain, false, 'a theme without offsets writes no offsets key');
-    for (const id of ['ac_n_iron', 'ac_s_closur']) assert.ok(out.themes[id], `${id}: present`);
-    for (const [name, theme] of Object.entries(out.themes)) {
-      assert.deepEqual(theme.errors, [], `${name}: valid`);
-      const offsets = theme.offsets;
-      assert.ok(offsets && typeof offsets === 'object', `${name}: offsets present`);
-      const points = Object.entries(offsets);
-      assert.ok(points.length > 0, `${name}: at least one group`);
-      for (const [group, point] of points) {
-        assert.ok(group === 'center' || group === 'right', `${name}: ${group}`);
-        assert.ok(point && typeof point === 'object' && Object.keys(point).length > 0, `${name}.${group}: at least one axis`);
-        for (const axis of Object.keys(point)) assert.ok(axis === 'x' || axis === 'y', `${name}.${group}.${axis}`);
-      }
-    }
+    assert.deepEqual(out.carried, { center: { x: 1.25 }, right: { x: -0.4, y: -1.5 } });
+    assert.deepEqual(out.valid, []);
     assert.deepEqual(out.bounds, [[], [], []], '±2rem and zero are in range');
     assert.deepEqual(out.range, [['offsets'], ['offsets']], 'past ±2rem is refused');
     for (const errors of out.types) assert.deepEqual(errors, ['offsets'], 'a bool, NaN, Inf or a string is refused');
