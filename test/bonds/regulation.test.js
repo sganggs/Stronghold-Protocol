@@ -2909,6 +2909,26 @@ describe('规程·序列Ⅰ bonds', { concurrency: 1 }, () => {
     assert.equal(living(hk, 'reg_ind_b').length, 0);
   });
 
+  // PR #1069 defers the 不屈 revive to the redeploy phase with the timer at 0; 突袭 used to recognise a revive only by a
+  // timer still in the future, so the post-revive jump was never armed (DESIGN §37.491).
+  test('突袭 + 不屈: the deferred 不屈 stand-up still counts as a revive for 突袭\'s jump', (t) => {
+    const h = fight(t, {
+      bonds: { raidShip: bond(1, 0, 1), indomShip: bond(1, 205, 1) },
+      spawns: [{ key: 'reg_tank', pos: [9, 8], time: 0 }],
+      pieces: [piece('reg_ri', ['raidShip', 'indomShip'], { row: 12, col: 3 })],
+    });
+    h.step();
+    const u = h.unit('reg_ri');
+    const seen = [];
+    h.b.on('deploy', (c) => { if (c.unit === u && !c.initial) seen.push({ seq: u.deploySeq, raid: u.mem.raidReviveSeq }); });
+    h.b.dealDamage({ source: null, target: u, amount: 1e9, type: 'true' });
+    h.step();
+    h.step();
+    assert.equal(u.alive, true, '不屈 stood the member up');
+    assert.equal(seen.length, 1);
+    assert.equal(seen[0].raid, seen[0].seq, 'the stand-up armed the post-revive jump');
+  });
+
   test('协防 reduces phys and arts, not true; 独行 and 绝技 buff the season numbers', (t) => {
     const empty = bondBb('emptyShip');
     const solo = bondBb('soloShip');

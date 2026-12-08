@@ -702,7 +702,8 @@ function installKazimierz2(battle, pid, effectId, members) {
     const u = c.unit;
     if (!u || c.reason !== 'killed' || c.revivedBy || !ops.has(u) || u.alive || u.removed) return;
     if (!S.isGroundOp(u)) return;
-    // 不屈 (priority 10) and 阿戈尔's free redeploy (11) run first. A unit still down is replaced from the bench.
+    // 不屈 (priority 10) and 阿戈尔's free redeploy (11) run first. A death 不屈 claimed (revivedBy, even while the unit
+    // waits for its tile with a free deploy, §37.491) is not replaced; a unit still down otherwise is replaced from the bench.
     handSwitch(battle, u, 'kazimierzShip', { meleeOnly: true });
   }, { priority: 0 });
 }

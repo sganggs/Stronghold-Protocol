@@ -538,7 +538,10 @@ export function install(battle) {
         const u = c.unit;
         // Only a revive: the previous exit was a knock-out and the operator is back before its respawn timer.
         // A retreat (宴 / 史尔特尔 / 伊内丝 / 耀骑士临光), a move, a timer redeploy and the initial deploy stay on the old poll.
-        if (!u || c.initial || c.move || u.removeReason !== 'killed' || !(u.respawnAt > battle.time + 1e-9)) return;
+        // 不屈 revives through the redeploy phase with its timer already at 0 (PR #1069): its free-deploy flag, still set
+        // when this hook runs (registered before 不屈's, which spends it), marks that stand-up as a revive (DESIGN §37.491).
+        const early = u && (u.respawnAt > battle.time + 1e-9 || u.mem?.indomFreeDeploy === true);
+        if (!u || c.initial || c.move || u.removeReason !== 'killed' || !early) return;
         if (raid.some((st) => st.members[ID.raid].has(u))) u.mem.raidReviveSeq = u.deploySeq;
       });
       battle.every(RAID_POLL, () => { for (const st of raid) raidPoll(battle, st); });
