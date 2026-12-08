@@ -1424,6 +1424,7 @@ Element conventions of the kits (user playtest #5 #3; official term dictionary: 
   absorbed after that still carried it [ASSUMED].
 - **盟约·辅助干员 迭代元素** (kits/ops/chess_char_1_15-pithst.js `pithst`): every damage she deals (HP damage > 0; "造成伤害时") attaches `ep_damage_ratio
   × ATK` of 神经, then 灼燃, then 凋亡 (`PITHST_ELEMENTS`); the element applied first bursts, so alone she bursts 神经.
+- Caleido's first and second skills apply ANGER. Her higher talent regeneration tier uses the active ANGER burst, while another element burst grants the ordinary tier.
 
 ### 7.3 SkillSpec schema
 
