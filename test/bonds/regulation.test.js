@@ -2904,6 +2904,7 @@ describe('规程·序列Ⅰ bonds', { concurrency: 1 }, () => {
     hk.step();
     const op = hk.unit('reg_ind');
     hk.b.dealDamage({ source: null, target: op, amount: 1e9, type: 'true' });
+    hk.step();
     assert.equal(op.alive, true);
     assert.equal(living(hk, 'reg_ind_b').length, 0);
   });

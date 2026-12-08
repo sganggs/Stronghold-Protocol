@@ -290,8 +290,8 @@
       "players": {"p1":{"killed":22,"total":22,"perfect":true,"leaks":0,"leaksUncounted":0,"coins":0,"dmg":181200,"bossDmg":0,"heal":23556,"deaths":1,"layerGains":{}}},
       "units": [
         ["p1",1,"op","chess_char_4_17_b",2,"uniequip_002_huang",2300.63,1,7,3,16523,805,0,2,1],
-        ["p1",2,"op","chess_char_1_02_b",1,"uniequip_002_blackd",675.78,1,36,1,5758,3608,0,186,3],
-        ["p1",3,"op","chess_char_2_11_b",1,"uniequip_002_kazema",3166.02,1,9,4,41882,10062,0,100,3],
+        ["p1",2,"op","chess_char_1_02_b",1,"uniequip_002_blackd",675.78,1,36,1,5760,3608,0,186,3],
+        ["p1",3,"op","chess_char_2_11_b",1,"uniequip_002_kazema",3166.02,1,9,4,41880,10062,0,100,3],
         ["p1",4,"op","chess_char_1_05_b",1,"uniequip_002_vigna",1940.4,1,10,4,59915,6401,0,100,3],
         ["p1",5,"op","chess_char_4_16_b",2,"uniequip_002_texas2",1780.9,1,11,7,23851,9956,0,183,2],
         ["p1",6,"op","chess_char_4_13_b",1,"uniequip_002_gnosis",2187.9,1,6,0,3318,0,0,8,3],
@@ -305,10 +305,10 @@
         ["p1","~3","token","token_10022_kazema_shadow",null,null,2214,0,37,0,2955,0,0,3,null]
       ],
       "enemies": {"enemy_1166_dusbr_2":[14,14,0,207,46200],"enemy_1170_dushld_2":[4,4,0,12535,27000],"enemy_9011_acrefr":[4,4,0,14557,108000]},
-      "hooks": [1,37,4839,790,790,826,830,54,24,26,52,52,0,18807,1555,23,22,0,1,25,0,0,0],
+      "hooks": [1,37,4839,790,790,826,830,54,24,26,52,52,0,18806,1555,23,22,0,1,25,0,0,0],
       "events": {"atk":790,"deploy":12,"die":26,"dmg":830,"engage":10,"fx":62,"heal":53,"rate":88,"skill":104,"spawn":36,"status":94},
       "fx": {"aoe":13,"crit":8,"explosion":10,"frostNova":3,"revive":1,"substitute":1,"summon":3,"swap":1,"swordRain":20,"swordStorm":2},
-      "snaps": "874f6a5d 3b820b2a 4abd19aa e223f4d4 097026c6 2fc86fee 52e845ce 0edc4876 496eb09b 18aea6e2 a00062f7 fb1f2e5b 38850eb1 c169c6f4 71e0f5cb 8ba89c74 8d032dac"
+      "snaps": "874f6a5d 3b820b2a 4abd19aa e223f4d4 097026c6 2fc86fee 52e845ce 0edc4876 496eb09b 18aea6e2 a00062f7 61fe6207 5dc27df3 8f9da0dc 05702e1d 63242498 4bf334d0"
     },
     "bond-investShip-low": {
       "about": "投资人 low: tier 1 layers 1; chess_char_5_08_a chess_char_3_04_a chess_char_4_08_a chess_char_4_11_a chess_char_4_12_a chess_char_4_13_a chess_char_4_14_a chess_char_4_15_a token_10032_jesca2_jckshd",

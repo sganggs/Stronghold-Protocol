@@ -136,10 +136,11 @@ test('乌尔比安 S3 with 不屈 at 100 %: the moves roll nothing (a 【移动�
   assert.equal(h.hooksOf('death').filter((c) => c.unit === u).length, 0);
   assert.equal(u.mem.indomShip, undefined, '不屈 never rolled');
   assert.equal(h.eventsOf('fx').filter((e) => e[1] === 'revive').length, 0);
-  // the same bond does fire on a real knock-out: back at once, free
+  // the same bond does fire on a real knock-out: back at the tick's redeploy phase, free
   b.dealDamage(null, u, { amount: 1e9, type: 'true' });
   assert.ok(h.hooksOf('death').some((c) => c.unit === u && c.reason === 'killed'));
-  assert.ok(u.alive && u.mem.indomShip === b.time, '不屈 redeployed it');
+  h.step();
+  assert.ok(u.alive && u.mem.indomShip != null, '不屈 redeployed it');
   clean(h);
 });
 
