@@ -324,13 +324,39 @@ describe('match top bar (headless Chrome)', { skip: !ENABLED && 'set SP_E2E=1 (a
     await context.close();
   });
 
+  test('solo pause stays at bottom right and toggles by button and hotkey', async () => {
+    const { page, problems, context } = await open({ phase: 'FINAL_ASSAULT', variant: 'boss,solo', noart: true, width: 1280, height: 720 });
+    await page.waitForSelector('[data-testid="pause"]');
+    const boxes = await page.evaluate(() => {
+      const rect = (selector) => document.querySelector(selector).getBoundingClientRect();
+      const hud = rect('.gm__hud');
+      const pause = rect('[data-testid="pause"]');
+      return {
+        hud: { top: hud.top, right: hud.right, bottom: hud.bottom, height: hud.height },
+        pause: { top: pause.top, right: pause.right, bottom: pause.bottom },
+      };
+    });
+    assert.ok(boxes.pause.top > boxes.hud.top + 0.8 * boxes.hud.height, 'pause is at the bottom of the HUD');
+    assert.ok(boxes.pause.right <= boxes.hud.right && boxes.pause.bottom <= boxes.hud.bottom, 'pause stays in the safe area');
+    await page.click('[data-testid="pause"]');
+    await page.waitForSelector('.pauseov');
+    await page.keyboard.press('Space');
+    await page.waitForFunction(() => !document.querySelector('.pauseov'));
+    assert.deepEqual(problems, []);
+    await context.close();
+  });
+
   for (const [width, height] of [[640, 360], [667, 375]]) {
-    test(`a boss round on a ${width}×${height} phone: the corners clear the centre (solo clock + pause, 观战席 pill)`, async () => {
+    test(`a boss round on a ${width}×${height} phone: corners, bottom-right pause and 观战席 pill`, async () => {
       const { page, problems, context } = await open({ phase: 'FINAL_ASSAULT', variant: 'boss,solo,spectators', width, height, phone: true });
+      await page.waitForSelector('[data-testid="pause"]');
       const m = await page.evaluate(() => {
         const shown = (s) => [...document.querySelectorAll(s)].filter((e) => e.getBoundingClientRect().width > 0).map((e) => e.getBoundingClientRect());
         const c = document.querySelector('.gtop__center').getBoundingClientRect();
-        return { left: Math.max(...shown('.gtop__left *').map((b) => b.right)), right: Math.min(...shown('.gtop__right *').map((b) => b.left)), c: [c.left, c.right] };
+        const pause = document.querySelector('[data-testid="pause"]').getBoundingClientRect();
+        const hud = document.querySelector('.gm__hud').getBoundingClientRect();
+        return { left: Math.max(...shown('.gtop__left *').map((b) => b.right)), right: Math.min(...shown('.gtop__right *').map((b) => b.left)), c: [c.left, c.right],
+          pause: { left: pause.left, right: pause.right, top: pause.top, bottom: pause.bottom }, hud: { right: hud.right, bottom: hud.bottom } };
       });
       assert.ok(m.left <= m.c[0] && m.right >= m.c[1], JSON.stringify(m));
       await page.evaluate(async () => {
@@ -343,6 +369,7 @@ describe('match top bar (headless Chrome)', { skip: !ENABLED && 'set SP_E2E=1 (a
         return { centerRight: c.right, rightLeft: r.left };
       });
       assert.ok(edge.rightLeft >= edge.centerRight, JSON.stringify(edge));
+      assert.ok(m.pause.top > 0.8 * height && m.pause.right <= m.hud.right && m.pause.bottom <= m.hud.bottom, JSON.stringify(m));
       assert.deepEqual(problems, []);
       await context.close();
     });
