@@ -2397,7 +2397,7 @@
       ],
       "enemies": {"enemy_1010_demon":[7,7,0,0,60480],"enemy_1320_wdrrl_2":[2,2,0,0,57600],"enemy_1422_lrsldr_2":[14,14,0,0,88704]},
       "hooks": [1,34,1951,41,41,214,219,1987,23,23,3,3,21,4400,7,0,23,0,1,23,0,6,0],
-      "events": {"atk":42,"deploy":8,"die":23,"dmg":219,"engage":3,"fx":39,"rate":1321,"skill":6,"spawn":34,"status":17},
+      "events": {"atk":42,"deploy":8,"die":23,"dmg":219,"engage":3,"fx":39,"rate":1322,"skill":6,"spawn":34,"status":17},
       "fx": {"burst":6,"veenBounce":22,"veenVolley":11},
       "snaps": "2e28d64f bf2665ae 9e53cdf7 013f143d f4b801ba b1713802 606a2d79"
     }

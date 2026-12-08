@@ -48,7 +48,7 @@ function close(a, b, msg, eps = 0.05) {
 }
 function gauges(u) {
   const e = u.elem || {};
-  return (e.burn || 0) + (e.neural || 0) + (e.necrosis || 0) + (e.apoptosis || 0) + (e.erosion || 0);
+  return (e.burn || 0) + (e.neural || 0) + (e.necrosis || 0) + (e.apoptosis || 0) + (e.erosion || 0) + (e.anger || 0);
 }
 function bond(count, layers = 0) {
   return { count, active: true, tier: count >= 6 ? 2 : 1, layers };

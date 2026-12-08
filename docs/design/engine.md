@@ -527,6 +527,8 @@ receipts; effective layers stay 0. This applies to normal, boss, hidden and unit
 Covenant versions retain hidden permanent and temporary balances, highest-layer targeting, totals and helper
 ranking as recorded by PRTS. The existing covenant 余 strategy still skips `noStack` targets.
 
+The Yan bond maps the fifth client RandomSetter interval to ANGER, with the same RNG draw and eligible hit filters as the other four elements.
+
 ### Temporary bond layers
 
 Battle owns a temporary-layer ledger keyed by player and bond, separate from the permanent count in

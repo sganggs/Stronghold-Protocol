@@ -2306,7 +2306,7 @@
       "hooks": [1,36,2141,37,37,269,288,358,23,24,8,5,21,5056,3,0,23,0,1,36,0,0,0],
       "events": {"atk":40,"deploy":10,"die":24,"dmg":288,"engage":6,"fx":60,"rate":36,"skill":13,"spawn":35,"status":19},
       "fx": {"displace":6,"dying":16,"firewall":1,"frostNova":4,"veenBounce":22,"veenVolley":11},
-      "snaps": "eeee9af9 2e6ca365 6c5b999c c87f9416 ffc30dd5 6d6b2eae b2e23640 67ab72bb"
+      "snaps": "eeee9af9 2e6ca365 7a15b49c d8820f16 1b209261 9d17b7bc 9233bdd6 30f72009"
     }
   }
 }

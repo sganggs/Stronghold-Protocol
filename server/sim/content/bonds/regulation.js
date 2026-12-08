@@ -58,8 +58,7 @@ const SIRACUSA_STATUS = Object.freeze(['stun', 'fear', 'attract', 'cold', 'palsy
 // computes min + (max − min) · NextDouble() and floors it (FP.AsInt), so 1..5 are equally likely; 6 comes up only when
 // the float cast of NextDouble() rounds to 1 (about 3e-8), and 6 is E_NUM, not an element.
 // Torappu.ElementType: 1 SANITY 神经, 2 WATER 侵蚀, 3 FIRE 灼燃, 4 DARK 凋亡, 5 ANGER 狂躁 (6 is E_NUM, the count).
-// The engine has no 狂躁 gauge; necrosis stands in for it.
-const YAN_ELEMENTS = Object.freeze(['neural', 'erosion', 'burn', 'apoptosis', 'necrosis']);
+const YAN_ELEMENTS = Object.freeze(['neural', 'erosion', 'burn', 'apoptosis', 'anger']);
 
 let legacy = {};
 /** core.js passes its 盟约 installers once they exist. */
