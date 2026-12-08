@@ -306,7 +306,7 @@
       "hooks": [1,103,3300,432,431,1412,1609,117,86,86,44,43,0,16538,57,58,44,0,1,86,2,0,0],
       "events": {"atk":526,"bounty":7,"cast":6,"deploy":56,"die":86,"dmg":1583,"engage":48,"fx":27,"heal":63,"layer":2,"rate":67,"skill":87,"spawn":99,"status":220},
       "fx": {"buff":2,"liberate":3,"phase":3,"shieldBreak":1,"strike":5,"summon":6,"telegraph":2,"volley":5},
-      "snaps": "69d82994 a93aec50 aff66c73 9afd9161 862d705d bae268b5 c34503cb 4395cade 8b9f2080 08b51484 6b487102"
+      "snaps": "69d82994 a93aec50 aff66c73 9afd9161 862d705d bae268b5 c34503cb 4395cade fa8bf86e a7e20e1c 2d4e7a37"
     },
     "roster-005": {
       "about": "pass 0 band 2: chess_char_2_12_a chess_char_2_11_a chess_char_2_16_a chess_char_2_18_a chess_char_2_09_a chess_char_2_10_a chess_char_2_13_a chess_char_2_14_a chess_char_2_15_a chess_char_2_17_a chess_char_2_19_a chess_char_2_20_a token_10037_mitm_trshrb",
@@ -1821,7 +1821,7 @@
       "hooks": [1,71,3300,288,288,385,390,495,30,47,18,18,0,9098,36,35,52,17,1,26,2,0,0],
       "events": {"atk":330,"bounty":2,"cast":7,"deploy":17,"die":30,"dmg":390,"engage":11,"fx":50,"heal":106,"layer":2,"leak":17,"rate":65,"skill":36,"spawn":66,"status":84},
       "fx": {"bombard":10,"bombardShell":10,"camouflage":1,"explode":6,"garrison":2,"liberate":7,"phase":5,"revive":1,"summon":8},
-      "snaps": "cbc709e5 2f6c0f5b d87712f1 455d8b88 fb59ddb0 c0d30ff6 0558a27b 0e2896eb 49fef44a d2cf28b2 4ace6983"
+      "snaps": "cbc709e5 2f6c0f5b d87712f1 455d8b88 fb59ddb0 c0d30ff6 d8fb5b54 1ae1cebd 6d9b28d4 79a0bb54 0951cd69"
     },
     "roster-027": {
       "about": "pass 1 band 2: chess_char_1_06_b chess_char_1_10_b chess_char_1_14_b chess_char_1_13_b chess_char_1_16_b chess_char_1_05_b chess_char_1_12_b chess_char_1_07_b chess_char_1_08_b chess_char_1_09_b chess_char_1_11_b chess_char_1_15_b",

@@ -1029,7 +1029,7 @@
       "combat": "client",
       "boost": null,
       "setup": {"stageId":"act2autochess_m01","bossId":"boss_1","hiddenBossId":"boss_8","factions":["DOT","INVISIBLE","REFLECTION"]},
-      "end": {"victory":true,"roundsPassed":14,"hiddenReached":true,"hiddenCleared":false,"reason":"victory","teamLp":0,"bossPoolLeft":4918396,"virtualMs":149550},
+      "end": {"victory":true,"roundsPassed":14,"hiddenReached":true,"hiddenCleared":false,"reason":"victory","teamLp":0,"bossPoolLeft":2768076,"virtualMs":149550},
       "rng": {"setup":25,"shop":1780,"waves":0,"draft":54,"bots":39949,"meta":34},
       "errors": {"engine":0,"logged":0,"sim":0,"dispatcher":0},
       "rounds": [
@@ -1133,11 +1133,11 @@
           "eliminatedRound": null,
           "lp": 0,
           "bandId": "band_mlyss",
-          "title": {"id":"comment_3","name":"坚若磐石","picId":"comment_icon_3","text":"目标生命值损失最少"},
+          "title": {"id":"comment_1","name":"卫戍之星","picId":"comment_icon_1","text":"对敌方领袖造成伤害最高（仅胜利时）"},
           "trophies": 6,
           "reward": 425,
-          "stats": {"activatedLayers":518,"bossDamage":10635701,"dmgDealt":18577246,"gold":170,"itemsEquipped":2,"kills":246,"leaks":22,"lpLost":6,"merges":8,"perfectRounds":8,"refreshes":44},
-          "lineup": ["4_20_b@11,8","4_14_b@10,4","2_12_b@10,7","6_17_b@10,8","1_20_b@9,3","4_19_a@9,4","3_12_b@9,5","1_19_b@9,9"],
+          "stats": {"activatedLayers":518,"bossDamage":13857899,"dmgDealt":22845923,"gold":170,"itemsEquipped":2,"kills":258,"leaks":22,"lpLost":6,"merges":8,"perfectRounds":8,"refreshes":44},
+          "lineup": ["4_14_b@12,8","4_20_b@11,8","2_12_b@10,7","6_17_b@10,8","1_20_b@9,3","4_19_a@9,4","3_12_b@9,5","1_19_b@9,9"],
           "bonds": ["deputShip 0/8","indomShip 1/56","kazimierzShip 2/196","preciShip 1/100","raidShip 1/48","siracusaShip 0/36","soloShip 0/6","suntShip 2/4","swiftShip 1/114"]
         },
         "ai_1": {
@@ -1150,7 +1150,7 @@
           "title": {"id":"comment_2","name":"不朽盟约","picId":"comment_icon_2","text":"激活的盟约层数总和最高"},
           "trophies": 6,
           "reward": 425,
-          "stats": {"activatedLayers":571,"bossDamage":3795680,"dmgDealt":14767804,"gold":165,"itemsEquipped":4,"kills":299,"leaks":18,"lpLost":8,"merges":4,"perfectRounds":7,"refreshes":58},
+          "stats": {"activatedLayers":571,"bossDamage":2796096,"dmgDealt":13641255,"gold":165,"itemsEquipped":4,"kills":299,"leaks":18,"lpLost":8,"merges":4,"perfectRounds":7,"refreshes":58},
           "lineup": ["5_02_a@12,4","6_05_a@12,8","3_13_a@11,4","6_14_a@11,7","6_05_a@11,8[3_03_e_a]","4_24_a@10,4","4_23_b@10,8[3_05_e_b]","1_12_b@9,9"],
           "bonds": ["arcaneShip 0/8","deputShip 1/77","indomShip 0/39","kazimierzShip 0/25","preciShip 1/154","sargonShip 2/324","suntShip 1/16","swiftShip 0/4","visiShip 0/4","yanShip 0/1"]
         },
@@ -1161,10 +1161,10 @@
           "eliminatedRound": null,
           "lp": 0,
           "bandId": "band_amedic",
-          "title": {"id":"comment_1","name":"卫戍之星","picId":"comment_icon_1","text":"对敌方领袖造成伤害最高（仅胜利时）"},
+          "title": {"id":"comment_6","name":"挥金如土","picId":"comment_icon_6","text":"消耗资金最多"},
           "trophies": 6,
           "reward": 425,
-          "stats": {"activatedLayers":328,"bossDamage":12415072,"dmgDealt":22682664,"gold":170,"itemsEquipped":2,"kills":315,"leaks":11,"lpLost":8,"merges":5,"perfectRounds":10,"refreshes":45},
+          "stats": {"activatedLayers":328,"bossDamage":11978580,"dmgDealt":22212952,"gold":170,"itemsEquipped":2,"kills":315,"leaks":11,"lpLost":8,"merges":5,"perfectRounds":10,"refreshes":45},
           "lineup": ["1_02_b@12,5","5_14_a@12,7[1_01_e_a]","3_11_b@12,8","4_13_a@11,7","6_02_a@11,8","6_19_a@10,7","5_07_a@10,8","3_05_b@9,8"],
           "bonds": ["arcaneShip 1/0","deputShip 0/26","kazimierzShip 0/8","kjeragShip 2/149","preciShip 0/66","raidShip 1/34","sargonShip 0/2","siracusaShip 0/6","skillfulShip 0/28","soloShip 0/21","steadShip 1/80","suntShip 1/22","swiftShip 1/43","yanShip 0/1"]
         },
@@ -1178,7 +1178,7 @@
           "title": {"id":"comment_5","name":"万事俱备","picId":"comment_icon_5","text":"装备配发数量最多"},
           "trophies": 6,
           "reward": 425,
-          "stats": {"activatedLayers":351,"bossDamage":11435151,"dmgDealt":19160181,"gold":161,"itemsEquipped":13,"kills":185,"leaks":66,"lpLost":15,"merges":6,"perfectRounds":6,"refreshes":52},
+          "stats": {"activatedLayers":351,"bossDamage":11799350,"dmgDealt":19533996,"gold":161,"itemsEquipped":13,"kills":185,"leaks":66,"lpLost":15,"merges":6,"perfectRounds":6,"refreshes":52},
           "lineup": ["6_16_a@12,4","6_18_a@12,8","6_18_a@11,4","3_19_b@11,8","4_10_b@10,4","3_18_b@10,8","1_08_b@9,9"],
           "bonds": ["arcaneShip 1/42","deputShip 0/14","kjeragShip 0/8","miraShip 1/23","siracusaShip 1/268","skillfulShip 0/5","soloShip 1/18","steadShip 0/8","suntShip 1/0","swiftShip 0/64","yanShip 0/6"]
         }

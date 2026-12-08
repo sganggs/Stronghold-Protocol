@@ -466,7 +466,7 @@
       "hooks": [1,86,5100,850,850,820,820,1220,31,75,36,34,0,13850,107,33,56,40,1,31,6,0,0],
       "events": {"atk":849,"bounty":2,"deploy":28,"die":35,"dmg":820,"engage":8,"fx":42,"heal":28,"layer":6,"leak":40,"rate":93,"skill":70,"spawn":69,"status":301},
       "fx": {"blink":4,"garrison":6,"liberate":14,"phase":12,"revive":3,"summon":3},
-      "snaps": "ff75fb68 5b1a3a40 2f5a709f 46d55809 4be68389 ff6c4458 565dee5c c4abfc70 5051385c dc073211 c3834a40 d2a5e5d9 d727b91a f2723777 1122f797 c915df56 6c69183d"
+      "snaps": "ff75fb68 5b1a3a40 2f5a709f 46d55809 4be68389 a151374e 298bbabd e1daaa4f 8dc68a33 b5209854 7acc8fb7 41d0070c 4a7ff943 dcc44152 3b76de2e 7f426ac7 b8a99fc8"
     },
     "standin-09": {
       "about": "elite band 5 as stand-ins: chess_char_4_05_b→char_610_acfend chess_char_4_09_b→char_617_sharp2 chess_char_4_10_b→char_608_acpion chess_char_4_04_b→char_607_cspec chess_char_4_07_b→char_601_cguard chess_char_4_08_b→char_609_acguad chess_char_4_02_b→char_611_acnipe chess_char_4_03_b→char_606_csuppo chess_char_4_11_b→char_605_cmedic chess_char_4_13_b→char_614_acsupo chess_char_4_14_b→char_612_accast chess_char_4_15_b→char_613_acmedc",
