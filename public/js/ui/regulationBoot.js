@@ -59,9 +59,12 @@ export function loadingArtKey(mode) {
 export function bootCast({ players, seats = null, pub, chess = null, backups = null, factions = null, bosses = null, roster = null, portraits = null, own = {} }) {
   const ctx = portraits || cardContext(cardOperators(Array.isArray(chess) ? chess : chess ? Object.values(chess) : [], backups), { extra: rosterOperators(roster) });
   const seatOf = (pid) => (Array.isArray(seats) ? seats.find((s) => s && s.playerId === pid) : null);
+  // whose published outfits the cards wear: the room's seats when there are any, else the hook's list, else the match players
+  // (an empty seats array is no list; it used to win over both — §37.493)
+  const skinPlayers = Array.isArray(seats) && seats.length ? seats : (Array.isArray(own.players) && own.players.length ? own.players : players);
   const doctors = (Array.isArray(players) ? players : []).slice(0, 6).map((p) => {
     const seat = seatOf(p.playerId) || { playerId: p.playerId, isBot: !!p.isBot };
-    const op = entryCardAppearance(seat, ctx, { players: seats || players, ...own });
+    const op = entryCardAppearance(seat, ctx, { ...own, players: skinPlayers });
     return { playerId: p.playerId, name: p.name || '', charId: op?.chess?.charId || null, skinId: op?.skinId || null };
   });
   const types = factions?.types || {};

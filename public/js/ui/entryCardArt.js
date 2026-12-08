@@ -27,5 +27,6 @@ export function useEntryCardOptions(players, seats, myId) {
   const myCard = useStore(s => s[CARD_KEY], Object.is, cardStore);
   const localSkins = useStore(s => s[SKINS_KEY], Object.is, skinsStore);
   const otherSkins = useStore(s => s.otherSkins !== false, Object.is, settingsStore);
-  return { portraits, own: { myId, myCard, localSkins, players: seats || players, otherSkins } };
+  // an empty seats list (a match screen before the room state arrives) must not hide the match players' outfits (§37.493)
+  return { portraits, own: { myId, myCard, localSkins, players: Array.isArray(seats) && seats.length ? seats : players, otherSkins } };
 }

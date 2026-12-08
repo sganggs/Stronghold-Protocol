@@ -80,6 +80,26 @@ test('trimmed progress arcs keep their position within the 65-unit disc as membe
   }
 });
 
+// A probe picture already in the cache: older WebKit fires `load` before the listener is attached, so the size is read
+// from the node when it mounts (DESIGN §37.492); a node still loading leaves it to `load`.
+test('a cached progress-arc picture is measured from the mounted node, without a load event', () => {
+  const component = { setState() {}, __h: [] };
+  const render = (props) => {
+    options.__r({ __c: component });
+    return BondDisc(props);
+  };
+  const probe = (disc) => [...walk(disc)].find((v) => v.type === 'img' && v.props.hidden);
+  const props = { members: 1, minCount: 3 };
+  probe(render(props)).ref({ complete: false, naturalWidth: 0, naturalHeight: 0 });
+  assert.ok(!hasClass(render(props), 'has-cropped-arc'), 'a node still loading waits for load');
+  probe(render(props)).ref({ complete: true, naturalWidth: 27, naturalHeight: 40 });
+  const disc = render(props);
+  assert.ok(hasClass(disc, 'has-cropped-arc'), 'the complete node set the crop');
+  assert.ok(disc.props.style.includes(`--bond-arc-size: ${100 * 27 / 65}% ${100 * 40 / 65}%`));
+  probe(render(props)).ref(null);
+  assert.ok(hasClass(render(props), 'has-cropped-arc'), 'unmounting the probe (ref null) changes nothing');
+});
+
 test('an active bond draws a full lit ring at every tier (规程 1_1, 盟约 and the popup disc N_N by the first threshold); member progress keeps the segmented rings', () => {
   // 规程 (phased): every active tier, whatever the thresholds: one sprite, the 77-unit unbroken ring
   for (const [members, minCount] of [[2, 2], [3, 2], [3, 3], [6, 3], [9, 3], [5, 2], [1, 1], [0, 0], [12, 4]]) {

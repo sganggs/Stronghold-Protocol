@@ -100,6 +100,15 @@ test('third-period intro resolves every viewer’s card, cross-period operators 
   assert.equal(local.doctors[1].skinId, null, 'honor otherSkins');
   const pending = bootCast({players: seats, seats, pub: {}, portraits: cardContext(list, {pending: true})});
   assert.equal(pending.doctors[0].charId, null, 'do not briefly substitute another operator while the roster loads');
+  // an empty seats list (the room state not there yet) is no list: the match players' published outfits still apply (§37.493)
+  const bare = seats.map(({skins, ...p}) => p);
+  const picked = bootCast({players: bare, seats: [], pub: {}, portraits: ctx, own: {otherSkins: true}}).doctors[1].charId;
+  assert.ok(picked, 'a pool operator stands in for the unknown card');
+  const dressed = bare.map((p, i) => (i === 1 ? {...p, skins: {[picked]: `${picked}@test#1`}} : p));
+  const noSeats = bootCast({players: dressed, seats: [], pub: {}, portraits: ctx, own: {otherSkins: true}});
+  assert.equal(noSeats.doctors[1].skinId, `${picked}@test#1`, "the match players' outfits apply when seats is []");
+  const viaHook = bootCast({players: bare, seats: [], pub: {}, portraits: ctx, own: {otherSkins: true, players: dressed}});
+  assert.equal(viaHook.doctors[1].skinId, `${picked}@test#1`, "the hook's list wins over bare match players");
 });
 
 test('doctor line uses a single scale and places wide weapons without overlapping idle bounds', () => {

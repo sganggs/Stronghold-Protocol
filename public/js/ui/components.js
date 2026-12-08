@@ -280,6 +280,10 @@ export function BondDisc({
   const frame = badFrame === frameUrl ? null : frameUrl;
   const arc = progress && !full ? CROPPED_BOND_ARCS[key] : null;
   const cropped = arc && frame && croppedFrame === frame;
+  // The probe's size, from `load` or — for a picture already in the cache — from the ref: older WebKit can fire `load`
+  // before the listener is attached (src is set first), so `complete` is checked when the node mounts (DESIGN §37.492).
+  // Setting the same frame again is a no-op, so the ref called on each render does not loop.
+  const measureArc = (img) => setCroppedFrame(img.naturalWidth === arc[0] && img.naturalHeight === arc[1] ? frame : null);
   let frameStyle = `--bond-frame: ${frame ? `url("${frame}")` : 'none'}; --bond-frame-size: calc(var(--disc) * ${full ? .815 / .52 : .688 / .52})`;
   if (cropped) {
     const track = uiUrl(data.get('assets'), 'bondBoardIcon/1_0');
@@ -293,9 +297,8 @@ export function BondDisc({
       style=${frameStyle} onClick=${onClick} title=${title || name} data-tier=${lit && tier > 0 ? tier : undefined}>
     <span class="bond__disc">
       ${frame ? html`<img key=${frame} src=${frame} alt="" hidden onError=${() => setBadFrame(frame)}
-        onLoad=${arc ? ({ currentTarget: img }) => {
-          setCroppedFrame(img.naturalWidth === arc[0] && img.naturalHeight === arc[1] ? frame : null);
-        } : undefined} />` : null}
+        ref=${arc ? (img) => { if (img && img.complete && img.naturalWidth) measureArc(img); } : undefined}
+        onLoad=${arc ? ({ currentTarget: img }) => measureArc(img) : undefined} />` : null}
       <span class="bond__core">
         ${imgOk
           ? html`<img class="bond__icon" src=${icon} alt="" draggable=${false} onError=${() => setBadSrc(icon)} />`
