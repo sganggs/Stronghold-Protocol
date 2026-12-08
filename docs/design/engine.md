@@ -564,3 +564,5 @@ cannon without operator kill credit, or fires a final shot and waits for that fi
 Only final-projectile cancellation kills the passenger. [ASSUMED] An ordinary cancelled shot leaves the passenger
 inside Eat for the next shot. Excluding sleeping enemies from boarding and clearing displacement unbalance on
 release are also [ASSUMED]. See the [source notes](../research/cannon-projectile-20261120.md).
+
+The ANGER element uses the shared 1000 / leader 2000 thresholds and all-gauge burst lock. Its target-side effects follow the enemy and operator records on the PRTS Caleido page. The legacy necrosis gauge remains available for existing content.

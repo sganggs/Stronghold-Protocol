@@ -2050,3 +2050,5 @@ activation, but is excluded from highest-layer selection. [Official recordings](
 
 Covenant versions retain hidden permanent and temporary balances, highest-layer targeting, totals and helper
 ranking as recorded by PRTS. The existing covenant 余 strategy still skips `noStack` targets.
+
+ANGER uses a separate gauge. Against an enemy it grants 20 ASPD for 15 seconds and deals one source-less elemental hit per second (290 through 2110). Against an operator it grants 50 ASPD and deals 100 true damage per second, gaining 50 per attack up to 600. Burst recovery shortens the lock and the time available for ticks.
