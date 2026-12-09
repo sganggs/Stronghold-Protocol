@@ -665,6 +665,18 @@ test(`${nm('enemy_1160_hvyslr')}: silenced, its stun attack (SILENCE-flagged) ne
   assert.equal(statuses(h, h.unit('t_wall').id, 'stun').length, 0);
 });
 
+test(`${nm('enemy_1160_hvyslr')}: temporary silence does not halt attack-SP charging; next unsilenced strike once charged stuns`, () => {
+  const h = arena({ units: [{ chessId: 't_wall', row: 9, col: 5 }], hooks: ['statusApplied'] });
+  h.step();
+  const e = put(h, 'enemy_1160_hvyslr', [9, 5]);
+  // Silence across attacks 1-3 (bat 3.5 s): attack SP still fills to 3, so attack 4 after silence ends stuns immediately.
+  h.b.applyStatus(e, 'silence', { duration: 10 });
+  h.runUntil(() => e.stats.attacks >= 3, 30);
+  assert.equal(statuses(h, h.unit('t_wall').id, 'stun').length, 0);
+  h.runUntil(() => e.stats.attacks >= 4, 20);
+  assert.equal(statuses(h, h.unit('t_wall').id, 'stun').length, 1);
+});
+
 for (const key of ['enemy_1161_tidmag', 'enemy_1161_tidmag_2', 'enemy_1162_magmot']) {
   test(`${nm(key)}: attack hits the target and the 4 neighbouring tiles, adding erosion to each`, () => {
     const h = arena({ units: [{ chessId: 't_wall', row: 9, col: 5 }, { chessId: 't_wall2', row: 10, col: 5 }, { chessId: 't_wall3', row: 11, col: 5 }] });
