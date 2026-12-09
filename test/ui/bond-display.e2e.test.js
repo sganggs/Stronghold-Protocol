@@ -313,3 +313,75 @@ test('active bonds draw a full ring at every tier (规程 1_1 with the numeral, 
     await srv.close();
   }
 });
+
+const SOLO_FIREFOX = process.env.SP_E2E_BROWSER === 'firefox';
+const SOLO_EXECUTABLE = SOLO_FIREFOX ? (process.env.FIREFOX_PATH || '/usr/bin/firefox') : CHROME;
+const SOLO_OUT = process.env.SP_E2E_OUT || OUT;
+test('独行 disc goes grey when a second distinct member breaks activation', {
+  skip: !(process.env.SP_E2E === '1' && existsSync(SOLO_EXECUTABLE) && existsSync(RING)),
+}, async () => {
+  const { startServer } = await import('../../server/index.js');
+  const puppeteer = (await import('puppeteer-core')).default;
+  const srv = await startServer({ port: 0, host: '127.0.0.1', quiet: true });
+  let browser;
+  try {
+    browser = await puppeteer.launch({ browser: SOLO_FIREFOX ? 'firefox' : 'chrome', executablePath: SOLO_EXECUTABLE, headless: true,
+      args: SOLO_FIREFOX ? ['-remote-allow-system-access'] : ['--no-sandbox', '--mute-audio', '--no-proxy-server'],
+      env: SOLO_FIREFOX ? { ...process.env, MOZ_REMOTE_ALLOW_SYSTEM_ACCESS: '1' } : process.env,
+      extraPrefsFirefox: { 'media.volume_scale': '0.0', 'network.proxy.type': 0, 'dom.ipc.processCount': 2, 'fission.autostart': false } });
+    const page = await browser.newPage();
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    mkdirSync(SOLO_OUT, { recursive: true });
+    await page.setViewport({ width: 1536, height: 960, deviceScaleFactor: 2 });
+    const slot = '.bslot[data-bond="soloShip"] .bond';
+    const fly = '.team__fly-row:first-child .team__fly-bonds .bond[title^="独行 "]';
+    const popup = '.bpop__head .bond';
+    const setMembers = count => page.evaluate(count => {
+      const { store } = globalThis.__MOCK__;
+      const { match } = store.get();
+      const active = count === 1;
+      const bonds = [{ bondId: 'soloShip', count, tier: active ? 1 : 0, active, layers: 0 }];
+      store.set({ match: { ...match, private: { ...match.private, bonds },
+        public: { ...match.public, players: match.public.players.map(p => ({ ...p, bonds })) } } });
+    }, count);
+    const check = async (selector, active) => {
+      await page.waitForSelector(selector, { visible: true });
+      const result = await page.$eval(selector, el => ({
+        ring: getComputedStyle(el.querySelector('.bond__disc'), '::before').backgroundImage,
+        plate: getComputedStyle(el.querySelector('.bond__core'), '::before').backgroundImage,
+        active: el.classList.contains('is-active'), full: el.classList.contains('is-full'),
+        layers: !!el.querySelector('.bond__count'), disabled: el.classList.contains('is-disabled'),
+      }));
+      const sprite = active ? '1_1.png' : '1_0.png';
+      assert.ok(result.ring.includes(sprite) && result.plate.includes(sprite), JSON.stringify(result));
+      assert.deepEqual([result.active, result.full, result.layers, result.disabled], [active, active, false, false]);
+    };
+    for (const [name, version] of [['covenant', ''], ['regulation', '&version=regulation']]) {
+      await page.goto(`${srv.url}/dev/game-mock.html?shot=1&render=fallback&phase=PREP${version}`, { waitUntil: 'domcontentloaded' });
+      await page.waitForSelector('.team__row:not(.is-self) .team__btn');
+      await page.click('.team__row:not(.is-self) .team__btn');
+      await page.waitForSelector('.team__fly-window', { visible: true });
+      for (const count of [1, 2, 1]) {
+        await setMembers(count);
+        const active = count === 1;
+        await page.waitForFunction((sel, n) => document.querySelector(sel)?.title.includes(`${n}/1`), {}, slot, count);
+        await check(slot, active);
+        await check(fly, active);
+        if (count === 2) await page.screenshot({ path: `${SOLO_OUT}/solo-${name}-inactive.png` });
+      }
+      await setMembers(2);
+      await page.waitForFunction(sel => document.querySelector(sel)?.title.includes('2/1'), {}, slot);
+      await page.click(slot);
+      await check(popup, false);
+      assert.equal(await page.$eval('.bpop__tally', el => el.textContent), '2/1');
+      assert.ok(await page.$('.bpop__inactive'));
+      await page.waitForFunction(() => getComputedStyle(document.querySelector('.bpop')).opacity === '1');
+      await page.screenshot({ path: `${SOLO_OUT}/solo-${name}-popup.png` });
+    }
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser?.close();
+    await srv.close();
+  }
+});

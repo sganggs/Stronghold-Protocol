@@ -300,7 +300,7 @@ export function FlyBonds({ bonds, ownerId, onBond = null, layersDisabled = false
     const cap = bondCountCap(th);
     const title = `${name} ${count}/${cap ?? '-'}${b.harmony > 0 ? t('（含调和 +{harmony}）', { harmony: b.harmony }) : ''}`;
     return html`<${BondDisc} key=${b.bondId} name=${name} icon=${bondIconUrl(m, b.bondId)}
-      layers=${rec?.noStack ? undefined : total} tier=${tier} members=${count} minCount=${th[0] ?? 0}
+      layers=${rec?.noStack ? undefined : total} tier=${tier} members=${count} minCount=${th[0] ?? 0} maxCount=${rec?.maxCount}
       active=${!!b.active} phased=${phased} size="sm" layersDisabled=${layersDisabled} title=${title}
       class=${tempLayers > 0 ? 'has-temp-layers' : null} onClick=${onBond ? () => onBond(b.bondId, ownerId) : undefined} />`;
   });
