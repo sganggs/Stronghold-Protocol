@@ -986,7 +986,12 @@ export function createBattleRunner(deps) {
       if (e.failed) return;
       const tick = (res && Number.isFinite(res.tick)) ? res.tick : (e.battle?.tickCount || 0);
       emit('replay:end', { battleId: e.battleId, tick, reason: e.endReason });
-      if (!entries.has(e.battleId) && !pending.has(e.battleId)) return;
+      if (!entries.has(e.battleId) && !pending.has(e.battleId)) {
+        if (listeners.get('replay:finish')?.size && !e.done) {
+          emit('replay:finish', { battleId: e.battleId, fieldId: e.fieldId, result: res?.result || null, battle: e.battle });
+        }
+        return;
+      }
       e.meter = e.host.meter;
       if (e === cur) emitFrame(e, false);
       finished(e); flushLeaks(); schedule();

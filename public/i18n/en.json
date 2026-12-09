@@ -3001,5 +3001,13 @@
   "清空回放": "Clear Replays",
   "清空全部战斗回放": "Clear All Battle Replays",
   "将从本机 IndexedDB 删除全部 {n} 份战斗回放（不影响统计数据），无法恢复。": "This will delete all {n} battle replays from local IndexedDB (match statistics are kept) and cannot be undone.",
-  "已清空本机战斗回放": "All local battle replays cleared"
+  "已清空本机战斗回放": "All local battle replays cleared",
+  "当前页面已加载插件内容集，请先离开插件同盟后再观看官方原版回放。": "A modded content set is currently active. Please leave the modded room before watching an official vanilla replay.",
+  "已复制兼容分享码（未压缩）": "Copied compatible share code (uncompressed)",
+  "此回放需要内容集「{cs}」，本地未加载该内容集，已停止模拟": "This replay requires content set \"{cs}\", which is not loaded locally. Simulation stopped.",
+  "此回放缺少原局结算数据，无法校验是否与原局一致": "This replay has no recorded outcome data and cannot be verified against the original match",
+  "复制兼容码 (SPREP0)": "Copy Compatible Code (SPREP0)",
+  "无法保存到本机存储（空间不足或不可用），仅本次临时播放": "Could not save to local storage (quota full or unavailable); playing temporarily for this session only",
+  "无法播放战斗回放": "Unable to Play Battle Replay",
+  "此回放需要以下内容集，本地未加载该内容集，无法模拟：": "This replay requires the following content set, which is not loaded locally and cannot be simulated:"
 }

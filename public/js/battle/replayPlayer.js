@@ -149,7 +149,7 @@ export function createReplayPlayer({
     publishState();
   }
 
-  async function applyDueInputs(upToTick, seq) {
+  async function applyDueInputs(upToTick, seq, { emitFrame = true } = {}) {
     while (inputIdx < inputs.length && inputs[inputIdx].tick <= upToTick) {
       if (disposed || seq !== loadSeq || !host || host.stopped) return;
       const inp = inputs[inputIdx++];
@@ -158,10 +158,10 @@ export function createReplayPlayer({
       } else if (inp.t === 'end') {
         const pkt = await host.forceEnd(inp.reason);
         if (disposed || seq !== loadSeq) return;
-        if (pkt) emitPacket(pkt, { catchup: false });
+        if (pkt && emitFrame) emitPacket(pkt, { catchup: false });
         else drainHostEvents();
         if (host.battle?.finished) {
-          checkFinished();
+          if (emitFrame) checkFinished();
           return;
         }
       }
@@ -363,11 +363,11 @@ export function createReplayPlayer({
         await host.start(entry.spec);
         drainHostEvents();
         if (disposed || seq !== loadSeq) return;
-        await applyDueInputs(0, seq);
+        await applyDueInputs(0, seq, { emitFrame: false });
       }
 
       while (!isFinished() && currentTick() < clamped && !disposed && seq === loadSeq) {
-        await applyDueInputs(currentTick(), seq);
+        await applyDueInputs(currentTick(), seq, { emitFrame: false });
         if (disposed || seq !== loadSeq || isFinished()) break;
         let nextTarget = clamped;
         if (inputIdx < inputs.length && inputs[inputIdx].tick > currentTick() && inputs[inputIdx].tick < nextTarget) {
@@ -379,7 +379,7 @@ export function createReplayPlayer({
         if (disposed || seq !== loadSeq) return;
         collectStateEvents(pkt, heldEvents);
         drainHostEvents();
-        await applyDueInputs(currentTick(), seq);
+        await applyDueInputs(currentTick(), seq, { emitFrame: false });
       }
 
       if (disposed || seq !== loadSeq) return;

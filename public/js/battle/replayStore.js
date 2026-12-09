@@ -14,7 +14,7 @@ export const MAX_REPLAY_BYTES = 16 * 1024 * 1024;
 export const MAX_TOTAL_REPLAY_BYTES = 64 * 1024 * 1024;
 export const MAX_SAVED_REPLAYS = 50;
 export const MAX_BATTLES_PER_MATCH = 128;
-export const MAX_INPUTS_PER_BATTLE = 4096;
+export const MAX_INPUTS_PER_BATTLE = 20000;
 export const MAX_UNITS_PER_PLAYER = 64;
 export const MAX_SPAWNS_PER_BATTLE = 512;
 export const MAX_ROUTES_PER_BATTLE = 256;
@@ -209,8 +209,11 @@ export function sanitizeReplayPackage(raw) {
   if (!Array.isArray(raw.battles) || !raw.battles.length) throw makeError('replay-invalid', 'no battles');
   if (raw.battles.length > MAX_BATTLES_PER_MATCH) throw makeError('replay-invalid', 'too many battles');
 
+  if (raw.players !== undefined && (!Array.isArray(raw.players) || raw.players.length > 16)) {
+    throw makeError('replay-invalid', 'too many players');
+  }
   const players = Array.isArray(raw.players)
-    ? raw.players.slice(0, 16).map((p, i) => sanitizePlayer(p, i)).filter(Boolean)
+    ? raw.players.map((p, i) => sanitizePlayer(p, i)).filter(Boolean)
     : [];
   const battles = [];
   for (const b of raw.battles) {
@@ -229,8 +232,11 @@ export function sanitizeReplayPackage(raw) {
       }
       inputs.sort((a, x) => a.tick - x.tick);
     }
+    if (b.players !== undefined && (!Array.isArray(b.players) || b.players.length > 8)) {
+      throw makeError('replay-invalid', 'too many battle players');
+    }
     const bPlayers = Array.isArray(b.players)
-      ? b.players.slice(0, 8).map((p, i) => sanitizePlayer(p, i)).filter(Boolean)
+      ? b.players.map((p, i) => sanitizePlayer(p, i)).filter(Boolean)
       : (spec.players || []).map((p, i) => sanitizePlayer(p, i)).filter(Boolean);
     battles.push({
       battleId: str(b.battleId, 80) || `b_${battles.length + 1}`,
@@ -341,18 +347,25 @@ export function createReplayRecorder(runner, {
     battles.clear();
   }
 
-  function computeMatchKey(st) {
+  function battlePrefixOf(battleId) {
+    if (typeof battleId !== 'string' || !battleId) return null;
+    const dot = battleId.indexOf('.');
+    return dot > 0 ? battleId.slice(0, dot) : null;
+  }
+
+  function computeMatchKey(st, battleId = null) {
     if (st?.matchKey) return String(st.matchKey);
     const roomPart = st?.room?.code || null;
-    const instancePart = st?.pub?.matchId ?? st?.pub?.seed ?? null;
+    const prefix = battlePrefixOf(battleId);
+    const instancePart = prefix ?? st?.pub?.matchId ?? st?.pub?.seed ?? null;
     if (roomPart && instancePart != null) return `${roomPart}:${instancePart}`;
     if (instancePart != null) return `match:${instancePart}`;
     return roomPart;
   }
 
-  function ensureMatchKey() {
+  function ensureMatchKey(battleId = null) {
     const st = getState();
-    const key = computeMatchKey(st);
+    const key = computeMatchKey(st, battleId);
     if (finalized) {
       battles.clear();
       finalized = false;
@@ -370,7 +383,7 @@ export function createReplayRecorder(runner, {
 
   function onStart(ev) {
     if (!ev || !ev.battleId || !isObj(ev.spec)) return;
-    const st = ensureMatchKey();
+    const st = ensureMatchKey(ev.battleId);
     if (battles.has(ev.battleId)) return;
     if (battles.size >= MAX_BATTLES_PER_MATCH) return;
     const cleanSpec = sanitizeSpec(ev.spec);

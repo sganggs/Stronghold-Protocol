@@ -73,8 +73,13 @@ async function resolveBrowserReplayContent(cs, { vanillaCs = null } = {}) {
     throw err;
   }
   const active = simContent();
-  if (active && active.data && (!cs || active.cs === cs)) {
+  if (active && active.data && cs && active.cs === cs) {
     return { ...active, cs: active.cs || 'version' };
+  }
+  if (data.contentId() !== null) {
+    const err = new Error(t('当前页面已加载插件内容集，请先离开插件同盟后再观看官方原版回放。'));
+    err.code = 'replay-modded-conflict';
+    throw err;
   }
   await Promise.all(SIM_DATA_FILES.map((n) => data.load(n)));
   const rawData = {};
@@ -380,10 +385,8 @@ export function BattleReplayView({ replay, onBack, onDelete = null }) {
     return p?.name || bondOwnerPlayer.name || null;
   }, [bondOwnerPlayer, activeEntry, replay?.selfId]);
 
-  const maxDuration = Math.max(
-    1,
-    Math.ceil(pState.duration || activeEntry?.expected?.duration || Math.max(30, pState.time + 5)),
-  );
+  const baseDuration = pState.duration || activeEntry?.expected?.duration || Math.max(30, pState.time + 5);
+  const maxDuration = Math.max(1, Math.ceil(Math.max(baseDuration, pState.time)));
   const shownTime = dragTime != null
     ? dragTime
     : (pState.finished ? maxDuration : Math.min(maxDuration, Math.floor(pState.time)));
@@ -449,7 +452,7 @@ export function BattleReplayView({ replay, onBack, onDelete = null }) {
       </div>` : null}
       ${outcomeMismatch && !dismissedBanners.out ? html`<div class="rp-banner is-warn" role="status" data-testid="replay-outcome-mismatch">
         <${Icon} name="warn" />
-        <span>${pState.outcome.verification.missingExpected
+        <span>${(pState.outcome.verification.missingExpected || pState.outcome.verification.missingActual)
           ? t('此回放缺少原局结算数据，无法校验是否与原局一致')
           : t('回放结果与原局不一致：{diffs}', { diffs: formatOutcomeDiffs(pState.outcome.verification.diffs) })}</span>
         <button type="button" class="rp-banner__close" aria-label=${t('关闭')} onClick=${() => dismissBanner('out')}>×</button>

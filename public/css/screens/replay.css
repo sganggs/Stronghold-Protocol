@@ -117,9 +117,9 @@
 /* Live bond strip under top bar */
 .rp-bonds {
   position: absolute;
-  top: .64rem;
-  left: .18rem;
-  right: .18rem;
+  top: calc(.64rem + env(safe-area-inset-top));
+  left: max(.18rem, env(safe-area-inset-left));
+  right: max(.18rem, env(safe-area-inset-right));
   z-index: 18;
   display: flex;
   justify-content: flex-start;
@@ -133,9 +133,9 @@
 /* Status & compatibility banners */
 .rp-banners {
   position: absolute;
-  top: 1.48rem;
-  left: .18rem;
-  right: .18rem;
+  top: calc(1.48rem + env(safe-area-inset-top));
+  left: max(.18rem, env(safe-area-inset-left));
+  right: max(.18rem, env(safe-area-inset-right));
   z-index: 19;
   display: flex;
   flex-direction: column;
@@ -423,12 +423,12 @@
     font-size: 11px;
   }
   .rp-bonds {
-    top: 38px;
-    left: 8px;
-    right: 8px;
+    top: calc(38px + env(safe-area-inset-top));
+    left: max(8px, env(safe-area-inset-left));
+    right: max(8px, env(safe-area-inset-right));
   }
   .rp-banners {
-    top: 96px;
+    top: calc(96px + env(safe-area-inset-top));
   }
   .rp-banner {
     padding: 4px 10px;

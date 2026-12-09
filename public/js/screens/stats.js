@@ -743,17 +743,23 @@ function StatsScreen({ tab }) {
       return;
     }
     const wantCs = pkg?.cs || pkg?.battles?.[0]?.spec?.cs || null;
+    const vanillaCs = st.content?.vanilla || null;
+    const activeCs = simContent()?.cs || null;
+    const versionCsSet = new Set(
+      Array.isArray(st.versions) ? st.versions.map((x) => x?.cs).filter(Boolean) : [],
+    );
+    const activeIsPlugin = !!(activeCs && activeCs !== vanillaCs && !versionCsSet.has(activeCs));
+    const isOfficialReplay = !wantCs || (vanillaCs && wantCs === vanillaCs) || versionCsSet.has(wantCs);
+    if (activeIsPlugin && wantCs !== activeCs) {
+      setMissingCsModal({ cs: isOfficialReplay ? null : wantCs, moddedActive: isOfficialReplay });
+      return;
+    }
     if (wantCs) {
-      const vanillaCs = st.content?.vanilla || null;
-      const activeCs = simContent()?.cs || null;
-      const versionCsSet = new Set(
-        Array.isArray(st.versions) ? st.versions.map((x) => x?.cs).filter(Boolean) : [],
-      );
       const hasCs = (vanillaCs && wantCs === vanillaCs)
         || (activeCs && wantCs === activeCs)
         || versionCsSet.has(wantCs);
       if (!hasCs) {
-        setMissingCsModal({ cs: wantCs });
+        setMissingCsModal({ cs: wantCs, moddedActive: false });
         return;
       }
     }
@@ -917,8 +923,10 @@ function StatsScreen({ tab }) {
     <//>
     <${Modal} open=${!!missingCsModal} onClose=${() => setMissingCsModal(null)} title=${t('无法播放战斗回放')} micro="MISSING CONTENT SET">
       <div class="rp-export">
-        <p class="rp-export__note">${t('此回放需要以下内容集，本地未加载该内容集，无法模拟：')}</p>
-        <code class="st-missing-cs" data-testid="stats-missing-cs">${missingCsModal?.cs || ''}</code>
+        <p class="rp-export__note">${missingCsModal?.moddedActive
+          ? t('当前页面已加载插件内容集，请先离开插件同盟后再观看官方原版回放。')
+          : t('此回放需要以下内容集，本地未加载该内容集，无法模拟：')}</p>
+        ${missingCsModal?.cs ? html`<code class="st-missing-cs" data-testid="stats-missing-cs">${missingCsModal.cs}</code>` : null}
         <div class="rp-export__acts">
           <${Button} variant="primary" size="sm" data-testid="stats-missing-cs-ok" onClick=${() => setMissingCsModal(null)}>${t('确认')}<//>
         </div>

@@ -595,7 +595,7 @@ describe('Node end-to-end recording and replay parity (including 2-player boss b
     const snapsBefore = snaps.length;
     const report = await player.runToEnd();
     assert.equal(createdHosts[0].events.length, 0, 'WorkerSimHost events drained after seek & forceEnd');
-    assert.ok(snaps.length > snapsBefore, 'final forceEnd frame emitted snapshot to view');
+    assert.equal(snaps.length - snapsBefore, 1, 'seek-to-end emits exactly one final snapshot without duplicate');
     assert.equal(report.verification.ok, false, 'missing expected must not be reported as ok');
     assert.equal(report.verification.missingExpected, true);
     assert.deepEqual(compareReplayOutcome(null, { leaked: 0, killed: 1, bossDamage: 0 }), {
@@ -657,7 +657,13 @@ describe('Node end-to-end recording and replay parity (including 2-player boss b
     });
 
     const recordedEnds = [];
+    const recordedFinishes = [];
     runner.on('replay:end', (ev) => recordedEnds.push(ev));
+    runner.on('replay:finish', (ev) => recordedFinishes.push(ev));
+    const recorder = createReplayRecorder(runner, {
+      getState: () => ({ pub: pubSnap, room: { code: 'W2' }, myId: 'p_0' }),
+    });
+    t.after(() => recorder.dispose());
     await runner.onStart({ ...startMsg, speed: 4, elapsed: 0, spec: { ...startMsg.spec, cs } });
 
     // Queue step(15) + b.end, then immediately clear() (simulating phase flip to prep/result before RPC settles).
@@ -666,12 +672,43 @@ describe('Node end-to-end recording and replay parity (including 2-player boss b
     net.emit('b.end', { battleId: startMsg.battleId, reason: 'timeout' });
     runner.clear({ keepMetrics: true });
 
-    for (let i = 0; i < 200 && !recordedEnds.length; i++) {
+    for (let i = 0; i < 200 && (!recordedEnds.length || !recordedFinishes.length); i++) {
       await new Promise((r) => setTimeout(r, 15));
     }
     assert.equal(recordedEnds.length, 1, 'replay:end must still fire even after runner.clear()');
     assert.equal(recordedEnds[0].tick, 15);
     assert.equal(recordedEnds[0].reason, 'timeout');
+    assert.equal(recordedFinishes.length, 1, 'replay:finish must still fire when clear() races forceEnd');
+    assert.ok(recordedFinishes[0].result, 'replay:finish carries compact result from forceEnd packet');
+    const pkg = recorder.finalize({
+      seed: 7305, durationMs: 500, modeId: 'mode_multi_normal', players: pubSnap.players,
+      mode: 'coop', difficulty: 'NORMAL', roundsPassed: pubSnap.round, victory: false,
+    }, { pub: pubSnap, selfId: 'p_0' });
+    assert.ok(pkg.battles[0].expected, 'recorder preserved expected outcome despite clear() race');
+  });
+
+  it('isolates consecutive matches in the same room via battleId prefix even when pub lacks matchId and seed', () => {
+    const listeners = new Map();
+    const fakeRunner = {
+      on(ev, fn) {
+        if (!listeners.has(ev)) listeners.set(ev, new Set());
+        listeners.get(ev).add(fn);
+        return () => listeners.get(ev)?.delete(fn);
+      },
+      emit(ev, data) { for (const fn of listeners.get(ev) || []) fn(data); },
+    };
+    const pubWithoutSeed = { round: 1, players: [{ playerId: 'p_0', seat: 0, name: 'A' }] };
+    const recorder = createReplayRecorder(fakeRunner, {
+      getState: () => ({ room: { code: 'ROOM99' }, pub: pubWithoutSeed, myId: 'p_0' }),
+    });
+    const baseSpec = sampleReplay().battles[0].spec;
+    // Match 1 (prefix 1111-1), two rounds, NO m.result yet before Match 2 starts in same room (prefix 2222-2).
+    fakeRunner.emit('replay:start', { battleId: '1111-1.1.1', fieldId: 'f1', kind: 'normal', speed: 2, spec: { ...baseSpec, round: 1 } });
+    fakeRunner.emit('replay:start', { battleId: '1111-1.2.2', fieldId: 'f1', kind: 'normal', speed: 2, spec: { ...baseSpec, round: 2 } });
+    assert.equal(recorder.battleCount, 2);
+    fakeRunner.emit('replay:start', { battleId: '2222-2.1.1', fieldId: 'f1', kind: 'normal', speed: 2, spec: { ...baseSpec, round: 1 } });
+    assert.equal(recorder.battleCount, 1, 'new battleId prefix cleared previous unfinished match');
+    recorder.dispose();
   });
 
   it('strips only contentInfo.funds and rejects truncated battles, bad inputs, or oversized spec arrays', async () => {
