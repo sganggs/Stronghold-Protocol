@@ -505,6 +505,8 @@ function derivedKeys(gd, key) {
     let text = '';
     try { text = JSON.stringify(rec); } catch { text = ''; }
     for (const k of text.match(ENEMY_KEY_RE) || []) if (k !== key && gd.enemy(k)) out.add(k);
+    // A split can summon its own record; do not confuse that explicit skill with the record's own id.
+    if (rec.skills?.some(sk => sk.bbStr?.enemy_key === key)) out.add(key);
   }
   const list = [...out];
   m.set(key, list);
@@ -514,10 +516,10 @@ function derivedKeys(gd, key) {
 /**
  * How many `child` enemies one `parent` can leave behind, when its data says so: a talent naming the child
  * (`<X>.enemy_key`) with a count (`<X>.cnt`, e.g. 磨砻 DeadSpawn 2, 烹泉 4, 沉沙's unconsumed blades ≤ 4) or without one
- * (DeathRattle: the 术师 of a 术师快艇 = 1) — the sim's kitDeathSpawn / kitBlades / DeathRattle kits. null when the data
- * gives no such bound (periodic summoners such as 枯朽萃聚使徒's BornBugs, keys a record merely mentions).
+ * (DeathRattle: the 术师 of a 术师快艇 = 1) — the sim's kitDeathSpawn / kitBlades / DeathRattle kits. Explicit
+ * self-splits and SummonToken cooldowns also give bounds. null when the data gives no such bound (e.g. BornBugs).
  */
-function offspringPerParent(gd, parent, child) {
+function offspringPerParent(gd, parent, child, timeLimit) {
   const rec = gd && typeof gd.enemy === 'function' ? gd.enemy(parent) : null;
   const t = rec && rec.talents && typeof rec.talents === 'object' ? rec.talents : null;
   if (!t || !t.bbStr || typeof t.bbStr !== 'object') return null;
@@ -529,6 +531,16 @@ function offspringPerParent(gd, parent, child) {
     if (Number.isFinite(cnt) && cnt > 0) n = (n || 0) + Math.max(1, Math.ceil(cnt));
     else if (prefix === 'DeathRattle') n = (n || 0) + 1;
     else return null; // a countless summon talent (a boss's endless 余音): no bound from data
+  }
+  // The same-key 集养者 splits once. Giant rock spiders also summon the deathrattle
+  // child periodically while alive, so the death count alone is not their bound.
+  for (const sk of rec.skills || []) {
+    if (sk.bbStr?.enemy_key !== child) continue;
+    if (parent === child && sk.prefabKey === '0') n = (n || 0) + 1;
+    else if (sk.prefabKey === 'SummonToken' && sk.cooldown > 0) {
+      const casts = Math.ceil(timeLimit / sk.cooldown);
+      n = (n || 0) + casts * Math.max(1, Number(sk.bb?.cnt) || 1);
+    }
   }
   return n;
 }
@@ -677,7 +689,7 @@ export function specBounds(spec, gd = null) {
     if (!s || typeof s.enemyKey !== 'string' || typeof s.sourcePlayerId !== 'string') continue;
     const n = Math.max(1, Math.min(10_000, Math.floor(Number(s.count) || 1)));
     for (const d of derivedKeys(gd, s.enemyKey)) {
-      const per = offspringPerParent(gd, s.enemyKey, d);
+      const per = offspringPerParent(gd, s.enemyKey, d, spec.timeLimit > 0 ? spec.timeLimit : HARD_CAP_SECONDS);
       const ks = `${d}|${s.sourcePlayerId}`;
       derivedSourceCounts.set(ks, Math.min(maxTotal, (derivedSourceCounts.get(ks) || 0) + (per == null ? maxTotal : n * per)));
     }

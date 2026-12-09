@@ -362,7 +362,8 @@ function modsWithoutBounty(mods) {
   return copy;
 }
 
-/** Spawn `n` enemies at the parent's position that continue its route. Returns the spawned units. */
+/** Spawn `n` enemies at the parent's position that continue its route. Returns the spawned units.
+ * Runtime children are already outside the scheduled wave counter; countInTotal overrides kill/leak accounting. */
 export function spawnChildren(b, parent, key, n, opts = {}) {
   const out = [];
   const route = opts.route ?? remainingRoute(parent);
