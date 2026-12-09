@@ -13,6 +13,11 @@
 //                                         GitHub #58): every attack plays the clip once — at its own speed, faster
 //                                         only when the attacks come quicker than the clip —, then base (Move while
 //                                         the sim walks it: it stands for that clip, server/sim/ai.js attackStand)
+//   setVariety(rules, seed)               the operator's official swing choices (render/attackVariety.js, DESIGN §37.495):
+//                                         the clip a swing plays may be one of a pool (random / in turn) or the blow
+//                                         while it blocks (blockedNow); chosen once per swing — when its wind-up starts,
+//                                         else when the attack arrives — and carried over a Front ⇄ Back swap
+//                                         (adoptVariety); no rules = the role's one clip, as before
 //   setSkill(on)                          skill begin once, then the loop for the whole skill when the clip is a
 //                                         begin/loop/end set with no idle of its own (DESIGN §34.4: 白面鸮 S2 holds
 //                                         Skill_Loop through every heal). An attack during that skill plays the skill's
@@ -574,6 +579,18 @@ export class SpineActor {
      */
     this.clipPerAttack = false;
     this.wound = false;           // wound up for the coming attack (windUp → attack)
+    // Official swing choices (render/attackVariety.js, DESIGN §37.495; setVariety): the operator's rules, the swing in
+    // flight ({ from: the role clip, loop: the clip it plays }), the next swing planned by a wind-up that is still too
+    // early (kept, so waiting frames neither re-draw a random pick nor advance a pool), each in-turn pool's next index,
+    // each pool's last pick (noRepeat), and whether this operator blocks an enemy now (render/units.js: UF.BLOCKED).
+    this.variety = null;
+    this._swing = null;
+    this._planned = null;
+    this._turns = Object.create(null);
+    this._lastPick = Object.create(null);
+    this._seed = 0x9e3779b9;
+    this.blockedNow = null;
+    this.resumeSwing = null;      // a Front ⇄ Back swap's swing in flight (adoptVariety), for the attack it resumes
     this._applied = false;        // an update has posed the skeleton since its clip last changed (poseHeld)
     this._posed = false;          // the skeleton was ever posed (a model frozen before that shows its clip's first frame)
     this._appliedTint = undefined; // the tint that update put on the slots (pixi-spine applies `tint` in update)
@@ -602,6 +619,106 @@ export class SpineActor {
   setSkillIndex(index) {
     this.skillIndex = Number.isInteger(index) ? index : null;
     this._applyRoles();
+  }
+
+  /**
+   * The operator's official swing rules (render/attackVariety.js ATTACK_VARIETY[charId], DESIGN §37.495) and a seed for
+   * its random picks (render/units.js: the unit id, so a unit's sequence does not depend on frame timing); null = one
+   * clip per state, as before.
+   * @param {Record<string, Record<string, { free?: any, blocked?: any }>>|null} rules
+   * @param {number|string} [seed]
+   */
+  setVariety(rules, seed = 0) {
+    this.variety = rules && typeof rules === 'object' ? rules : null;
+    let h = 0x811c9dc5;
+    for (const ch of String(seed)) h = Math.imul(h ^ ch.charCodeAt(0), 0x01000193);
+    this._seed = h >>> 0 || 0x9e3779b9;
+    this._swing = null;
+    this._planned = null;
+    this._turns = Object.create(null);
+    this._lastPick = Object.create(null);
+  }
+
+  /** mulberry32 over the actor's own state: render-only, never the sim's random stream. */
+  _rand() {
+    let t = (this._seed = (this._seed + 0x6d2b79f5) >>> 0);
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+
+  /** The official mode a swing belongs to: the skill slot whose flag is on (S1–S3), else Default. */
+  _varietyMode() {
+    const i = this.skillOn ? this.roles.skill?.index : null;
+    return Number.isInteger(i) && i >= 0 ? `S${i + 1}` : 'Default';
+  }
+
+  /**
+   * The clip the next swing of `base` (`_attackClip`'s clip) plays under the official rules, without committing it:
+   * { key, loop, turn } or null (no rule, or nothing playable — the role's clip then). Planned once and kept until
+   * `_commitSwing` takes it or the situation (mode, role clip, blocking) changes.
+   */
+  _swingPlan(base) {
+    const mode = this._varietyMode();
+    const rule = base && this.variety ? this.variety[mode]?.[base.loop] : null;
+    if (!rule) return null;
+    const blocked = rule.blocked != null && !!this.blockedNow?.();
+    const sel = blocked ? rule.blocked : rule.free;
+    if (sel == null) return null;
+    const key = `${mode}|${base.loop}|${blocked ? 'b' : 'f'}`;
+    const p = this._planned;
+    if (p && p.key === key) return p;
+    let loop = null;
+    const turn = typeof sel === 'object' && sel.pick === 'turn';
+    const resumed = this.resumeSwing;
+    this.resumeSwing = null;
+    if (resumed && this.has(resumed) && (sel === resumed || (typeof sel === 'object' && sel.clips?.includes(resumed)))) {
+      // the swing a swap resumes keeps its clip; its pool already moved on when the previous model chose it
+      return (this._planned = { key, loop: resumed, turn: false });
+    }
+    if (typeof sel === 'string') loop = sel;
+    else if (sel && Array.isArray(sel.clips)) {
+      const pool = sel.clips.filter((n) => this.has(n));
+      if (turn) loop = pool.length ? pool[(this._turns[key] || 0) % pool.length] : null;
+      else {
+        const last = this._lastPick[key];
+        const cands = sel.noRepeat && pool.length > 1 && last ? pool.filter((n) => n !== last) : pool;
+        loop = cands.length ? cands[Math.min(cands.length - 1, Math.floor(this._rand() * cands.length))] : null;
+      }
+    }
+    if (!this.has(loop)) return null;
+    return (this._planned = { key, loop, turn });
+  }
+
+  /** This swing starts: it plays `pick` (a `_swingPlan` result) or the role's clip; returns the clip object to play. */
+  _commitSwing(base, pick) {
+    this._planned = null;
+    if (!pick) { this._swing = null; return base; }
+    if (pick.turn) this._turns[pick.key] = (this._turns[pick.key] || 0) + 1;
+    this._lastPick[pick.key] = pick.loop;
+    this._swing = { from: base.loop, loop: pick.loop };
+    return pick.loop === base.loop ? base : { ...base, loop: pick.loop };
+  }
+
+  /**
+   * A Front ⇄ Back swap (render/units.js): this new model continues the previous one's choices — pool positions, last
+   * picks and random stream — and a swing it resumes (units.js _resumeAttack) keeps the clip it was playing when this
+   * skeleton has it.
+   * @param {SpineActor|null|undefined} prev
+   */
+  adoptVariety(prev) {
+    if (!prev || !this.variety || prev.variety !== this.variety) return;
+    this._turns = Object.assign(Object.create(null), prev._turns);
+    this._lastPick = Object.assign(Object.create(null), prev._lastPick);
+    this._seed = prev._seed;
+    this.resumeSwing = prev.mode === 'attack' && prev._swing ? prev._swing.loop : null;
+  }
+
+  /** The clip a swing of `base` already in flight plays (its committed pick), else the role's own. */
+  _swingClip(base) {
+    const s = this._swing;
+    if (!base || !s || s.from !== base.loop || s.loop === base.loop) return base;
+    return { ...base, loop: s.loop };
   }
 
   /**
@@ -662,7 +779,7 @@ export class SpineActor {
     if (this.dead) return;
     if (this.mode === 'attack') {
       const track = this.spine.state.tracks[0];
-      const clip = this._attackClip();
+      const clip = this._swingClip(this._attackClip());
       if (!track || !clip) return;
       const dur = this.dur(clip.loop);
       const oldHit = this._hitTime(this.current, this.dur(this.current));
@@ -793,10 +910,13 @@ export class SpineActor {
    */
   windUp(interval, lead, once = false) {
     if (this.dead || this.mode === 'stun' || this.mode === 'die' || this.mode === 'change' || !(lead >= 0)) return false;
-    const clip = this._attackClip();
-    if (!clip) return false;
+    const base = this._attackClip();
+    if (!base) return false;
     // One queued attack owns one wind-up. A later attack may begin while the previous recovery is still playing.
-    if (this.mode === 'attack' && this.current === clip.loop && (once || this.wound)) return false;
+    if (this.mode === 'attack' && this.current === this._swingClip(base).loop && (once || this.wound)) return false;
+    // the official choice for this swing (§37.495), planned now and committed only when the wind-up starts below
+    const pick = this._swingPlan(base);
+    const clip = pick && pick.loop !== base.loop ? { ...base, loop: pick.loop } : base;
     const loopDur = this.dur(clip.loop);
     // a one-off cast plays at the clip's own speed (one loop per clip length), whatever the attack rhythm
     const iv = once ? loopDur : clampN(Number.isFinite(interval) && interval > 0 ? interval : this.interval, 0.08, 8);
@@ -805,6 +925,7 @@ export class SpineActor {
     const plan = windUpPlan(loopDur, hit, this.clipPerAttack && !once ? Math.min(iv, loopDur) : iv, lead);
     if (!(hit > 0) || lead * plan.ts > hit + 1e-6) return false;
     if (!once) this.interval = iv;
+    this._commitSwing(base, pick);
     this.mode = 'attack';
     this.attackUntil = this.clock + lead + Math.max(0, loopDur - hit) / plan.ts;
     this._play(clip.loop, false, { timeScale: plan.tsWind, start: plan.start, mix: 0.06 });
@@ -827,15 +948,18 @@ export class SpineActor {
   attack(interval, once = false) {
     if (this.dead || this.mode === 'stun' || this.mode === 'die' || this.mode === 'change') return;   // a form change plays out
     if (!once) this.interval = clampN(Number.isFinite(interval) && interval > 0 ? interval : this.interval, 0.08, 8);
-    const clip = this._attackClip();
-    if (!clip) return;
+    const base = this._attackClip();
+    if (!base) return;
+    // (a clip-per-attack actor still playing the previous attack's clip was not wound up for this one)
+    const wound = this._swingClip(base);
+    const wasAttacking = this.mode === 'attack' && this.current === wound.loop && this.wound;
+    // a wound-up swing strikes with the clip its wind-up chose; one seen without a wind-up chooses now (§37.495)
+    const clip = wasAttacking ? wound : this._commitSwing(base, this._swingPlan(base));
     const loopDur = this.dur(clip.loop);
     const per = this.clipPerAttack && !once;
     // clip per attack: its own speed (ts 1), faster only when the attacks come quicker than the clip
     const ts = once ? 1 : per ? clampN(loopDur / Math.min(this.interval, loopDur), 1, 4) : clampN(loopDur / this.interval, 0.35, 4);
     const hit = this._hitTime(clip.loop, loopDur);
-    // (a clip-per-attack actor still playing the previous attack's clip was not wound up for this one)
-    const wasAttacking = this.mode === 'attack' && this.current === clip.loop && this.wound;
     this.mode = 'attack';
     this.attackUntil = this.clock + Math.max(0, loopDur - hit) / ts;
     this.windUntil = null;
@@ -1000,6 +1124,9 @@ export class SpineActor {
     on = !!on;
     if (on === this.skillOn || this.dead) return;
     this.skillOn = on;
+    // [ASSUMED] (§37.495) an in-turn pool starts from its first clip whenever a skill turns on or off
+    this._turns = Object.create(null);
+    this._planned = null;
     const sk = this.roles.skill;
     if (this.mode === 'stun' || this.mode === 'die') {
       // [ASSUMED] DESIGN §34.4.1: Begin waits out a stun. A skill that is already on keeps its loop via _idleName.

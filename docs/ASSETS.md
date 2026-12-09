@@ -802,6 +802,10 @@ A skill clip may also come from directional-only animations when a model has no 
 
 The resolver's full precedence list is in the header of `tools/assets/anim-roles.mjs`.
 
+A role names one clip per state. The operators whose official prefab chooses among several swing clips (a random or
+in-turn pool, or another blow while they block) get that choice from `public/js/render/attackVariety.js`, keyed by
+character id, mode and the role clip it replaces; the manifest is unchanged (DESIGN §37.495).
+
 The manifest roles describe a unit's first form. Units whose skeleton holds another form's clip set get it from
 `public/js/render/units.js FORMS` (keyed by Spine id, switched by the `form` of the sim's 'phase' / 'ember' / 'revive'
 / 'telegraph' / 'stone' / 'liberate' / 'substitute' / 'swap' / 'dollEnd' fx — `shared/protocol.js fxForm`; no client stage drops these fx: the runner keeps them through
