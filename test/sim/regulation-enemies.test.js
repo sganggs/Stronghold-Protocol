@@ -1242,3 +1242,27 @@ test('诡核 / 异光体集养者: below half HP after a hit, one split of its o
   assert.equal(s.enemies().length, 2, 'the next hit after the silence splits it');
   assert.equal(s.b.errors.length, 0);
 });
+
+test('萨卡兹子裔责罚者 / 惩戒者: 4th attack deals 100% ATK physical damage to surrounding allies without double-hitting primary, and stuns allies in area', () => {
+  const wall2 = chessRec({ id: 't_wall2', profession: 'TANK', stats: { atk: 0, maxHp: 1e7, def: 0, res: 0, blockCnt: 3 }, rangeGrid: [[0, 0]], skill: null });
+  for (const key of ['enemy_1362_dfat', 'enemy_1362_dfat_2']) {
+    const h = fight({
+      defs: { enemies: V11.enemies, chess: { ...CHESS, t_wall2: wall2 } },
+      units: [{ chessId: 't_wall', row: 9, col: 8, uid: 1 }, { chessId: 't_wall2', row: 10, col: 8, uid: 2 }],
+      timeLimit: 60,
+    });
+    h.step(1);
+    const w1 = h.allies().find((u) => u.uid === 1);
+    const w2 = h.allies().find((u) => u.uid === 2);
+    const e = put(h, key, [9, 8]);
+    const atk = e.s.atk;
+    h.runUntil(() => e.stats.attacks >= 3, 25);
+    assert.equal(w2.s.maxHp - w2.hp, 0, `${key}: no splash before 4th attack`);
+    assert.ok(near(w1.s.maxHp - w1.hp, atk * 3), `${key}: primary took 3 normal hits`);
+    h.runUntil(() => e.stats.attacks >= 4, 15);
+    assert.ok(near(w1.s.maxHp - w1.hp, atk * 4), `${key}: primary not double-hit on 4th attack`);
+    assert.ok(near(w2.s.maxHp - w2.hp, atk), `${key}: surrounding ally takes 100% ATK physical damage`);
+    assert.ok(w1.s.flags.stun && w2.s.flags.stun, `${key}: both allies stunned`);
+    assert.equal(h.b.errors.length, 0, key);
+  }
+});

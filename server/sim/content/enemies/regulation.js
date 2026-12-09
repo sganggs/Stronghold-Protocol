@@ -574,7 +574,11 @@ function kitDklord(ab) {
   }];
 }
 
-/** 责罚者: spCost 3 reads as the 4th attack (nthOf). Splash stun. Attack.enemy_key replaces it on death (PRTS: no delay). */
+/**
+ * 萨卡兹子裔责罚者 / 惩戒者: spCost 3 reads as the 4th attack (nthOf). 【责罚】 deals 100 % ATK physical damage to
+ * surrounding allies (the normal attack already hits the primary target) and stuns allies around it for `stun` s
+ * [ASSUMED: keeps BOOM_RADIUS 1.25]. Attack.enemy_key replaces it on death (PRTS: no delay).
+ */
 function kitDfat(ab) {
   const sk = ab.sk.StunAttack;
   const n = nthOf(sk);
@@ -583,11 +587,19 @@ function kitDfat(ab) {
   return [
     {
       sil: true,
+      spawn(b, e, a) { a.n = 0; },
+      before(c, b, e, a) { if (sk && ((a.n ?? 0) + 1) % n === 0) castSlot(b, e, sk); },
       attack(c, b, e, a) {
         a.n = (a.n ?? 0) + 1;
         if (a.n % n) return;
-        if (!(dur > 0)) return;
-        for (const u of areaAllies(b, e, e.x, e.y, BOOM_RADIUS)) b.applyStatus(u, 'stun', { duration: dur, source: e });
+        const primary = new Set(c.targets || []);
+        const atk = e.s.atk;
+        for (const u of areaAllies(b, e, e.x, e.y, BOOM_RADIUS)) {
+          if (primary.has(u) && c.targetDeployments && c.targetDeployments.get(u) !== u.deploySeq) continue;
+          const seq = u.deploySeq;
+          if (!primary.has(u)) hurt(b, e, u, atk, 'phys', { isSkill: true });
+          if (u.alive && u.deploySeq === seq && dur > 0) b.applyStatus(u, 'stun', { duration: dur, source: e });
+        }
       },
     },
     { death(c, b, e) { if (c.reason === 'killed') replaceLater(b, e, key, 0); } },
