@@ -1119,13 +1119,18 @@ export class SpineActor {
     return dur * 0.5;
   }
 
-  /** Skill active flag changed. */
-  setSkill(on) {
+  /**
+   * Skill active flag changed. `restored`: not a change — a new model takes over a skill that was already on
+   * (render/units.js after a Front ⇄ Back swap), so the in-turn pools it adopted keep their place (§37.495).
+   * @param {boolean} on
+   * @param {{ restored?: boolean }} [opts]
+   */
+  setSkill(on, { restored = false } = {}) {
     on = !!on;
     if (on === this.skillOn || this.dead) return;
     this.skillOn = on;
     // [ASSUMED] (§37.495) an in-turn pool starts from its first clip whenever a skill turns on or off
-    this._turns = Object.create(null);
+    if (!restored) this._turns = Object.create(null);
     this._planned = null;
     const sk = this.roles.skill;
     if (this.mode === 'stun' || this.mode === 'die') {

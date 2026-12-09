@@ -1049,7 +1049,8 @@ export class UnitView {
         // single snapshot while the Front model is only being loaded now (剑雨's clip is 2.17 s), and a model built after
         // the flag dropped used to stand in its idle on the Front model: the turn happened, the skill animation did not
         if (this.flags & UF.SKILL || (this._faceHold > 0 && this._skillFacesFront())) {
-          this.actor.setSkill(true);
+          // a swap's new model restores the skill the old one already had on: its in-turn pools go on (§37.495)
+          this.actor.setSkill(true, { restored: swap });
           // a late Front model starts the clip from its beginning: keep it on screen for the clip's own length (and its
           // End) instead of the window the flag left
           const d = this._skillFaceDur(false) + this._skillFaceDur(true);

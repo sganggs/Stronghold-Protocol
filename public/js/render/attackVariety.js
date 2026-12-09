@@ -7,7 +7,9 @@
 // - `_selectMethod` 1 over `_abilities`, or `_abilityConfigs` with `_selectAbilitySequentially` 1 = each child in turn;
 // - `_sourceAnimKey` + `_replaceGroup` (docs/design/vfx-format.md "replace the attack"): `_loopType` 0 in turn, 1 random;
 // - a mode `_combat` ability other than `_attack` = the blow while this operator blocks an enemy (`_attack` otherwise);
-//   堡垒 号角 / 灰毫 say the same through `_abilityConfigs` children named BlockedMeleeAttack / RangedAttack / MeleeAttack.
+//   堡垒 号角 / 灰毫 say the same through `_abilityConfigs` children named BlockedMeleeAttack / RangedAttack / MeleeAttack
+//   (号角 S2: BlockedRangedAttack / RangedAttack / SelfRangedAttack; [ASSUMED] SelfRangedAttack, which plays the blocked
+//   clip too, is folded into it: the snapshot has one blocked bit).
 //
 // Shape: charId → mode ('Default', 'S1', 'S2', 'S3': the skill slot whose flag is on) → the clip our roles play for a swing
 // in that mode (anims.attack / anims.skills[slot] loop, as SpineActor._attackClip resolves it) → `{ free, blocked }`:
@@ -17,9 +19,10 @@
 // render/spine.js picks once per swing (when its wind-up starts, or when an attack arrives without one); a clip the
 // skeleton lacks (a Back model without Attack_B) leaves the pool, and an empty pick keeps the role's clip.
 //
-// Not in this table, though the audit found them (handoff/round104 report): a first-swing begin clip (`_beginAnim` with
+// Not in this table, though the round-104 audit found them: a first-swing begin clip (`_beginAnim` with
 // `_onlyPlayBeginAnimWhenFirstAttack`, 20 operators), `_downAnimKey` for ordinary attacks (53), a mode whose one clip
-// differs from our role (棘刺 S3, 仇白 S2, 贝洛内 S3 …), the second action beside a blow (a talent hit, a heal, a token
+// differs from our role (棘刺 S3; 仇白 S2: Attack unblocked where we play Skill_2, Combat_A / B while blocking), a pool
+// with no key we play (贝洛内 S3: Attack_A / B like Default, but we play Skill_3_Back), the second action beside a blow (a talent hit, a heal, a token
 // shot: 圣约送葬人, 慕斯, 黍, 琳琅诗怀雅, 新约能天使, 涤火杰西卡, 焰尾), modes we never enter (贝洛内 S3_Resapwn, 号角 S3(D),
 // 风丸 Stand, 薇薇安娜 S3_1 / S3_2) and 遥 S3, whose pair replaces only two of her S3 children.
 // [ASSUMED] A skin uses its operator's rule wherever its skeleton has the named clips (no skin's own table was read).
@@ -71,7 +74,7 @@ export const ATTACK_VARIETY = Object.freeze({
   // our role is the blocked clip: the unblocked one is another
   char_271_spikes: freeze({ Default: { Combat: { free: 'Attack_01', blocked: 'Combat' } } }),                // 芳汀
   char_293_thorns: freeze({ Default: { Attack_1: { free: 'Attack_2', blocked: 'Attack_1' } } }),             // 棘刺 (skin Attack → Attack_2, Combat → Attack_1)
-  // 堡垒: ranged while blocking nobody, melee while blocking
+  // 堡垒: ranged while blocking nobody; while blocking, melee (Default, S3) or the blocked ranged clip (号角 S2)
   char_4039_horn: freeze({                                                                                   // 号角
     Default: { Attack_A: { free: 'Attack_B', blocked: 'Attack_A' } },
     S2: { Skill_2_A_Loop: { free: 'Skill_2_B_Loop', blocked: 'Skill_2_A_Loop' } },

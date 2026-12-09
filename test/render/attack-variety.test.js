@@ -92,7 +92,7 @@ test('a wind-up that is still too early keeps its planned clip: waiting frames n
   assert.equal(swing(a, 1), 'Skill3_Attack_B');
 });
 
-test('伺夜 S3: Skill3_Attack_A, _B, _C in turn, again from A when the skill turns on anew; S1 / S2 / Default untouched', () => {
+test('伺夜 S3: Skill3_Attack_A, _B, _C in turn, again from A when the skill turns on anew; Default untouched', () => {
   const a = actor('char_427_vigil');
   assert.equal(swing(a, 1), 'Attack', 'Default: one clip');
   a.setSkillIndex(2);
@@ -169,4 +169,23 @@ test('the impostor box (GitHub #542) measures the alternative clips too: 号角 
     const names = UnitView.prototype._clipNames.call(view);
     assert.equal(names.get(clip), false, `${charId}: ${clip} sized as a looping attack clip`);
   }
+});
+
+test('a Front ⇄ Back swap during 伺夜 S3 keeps the turn: the new model restores the skill without restarting the pool', () => {
+  const a = actor('char_427_vigil');
+  a.setSkillIndex(2);
+  a.setSkill(true);
+  run(a, 0.1);
+  assert.deepEqual([swing(a, 1), swing(a, 1)], ['Skill3_Attack_A', 'Skill3_Attack_B']);
+  const b = actor('char_427_vigil', { side: 'back' });
+  b.setSkillIndex(2);
+  b.adoptVariety(a);
+  b.setSkill(true, { restored: true });   // render/units.js _acquireSpine: the flag was already on
+  run(b, 0.1);
+  assert.equal(swing(b, 1), 'Skill3_Attack_C', 'the third of the turn, not A again');
+  b.setSkill(false);
+  run(b, 0.2);
+  b.setSkill(true);                       // a real new activation still starts over
+  run(b, 0.1);
+  assert.equal(swing(b, 1), 'Skill3_Attack_A');
 });
