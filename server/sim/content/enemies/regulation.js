@@ -1333,6 +1333,37 @@ function kitDsdivi(ab) {
  * only a blocker whose blockCnt can cover that weight holds it (battle/blocking.js _blockerFor).
  * The other line names 乌萨斯平民 and 斗士塔露拉. Those units are not in this mode's enemy table.
  */
+/**
+ * 炫目刀技厨师 (enemy_10229_agactr_2): PRTS 「使自身周围一定范围内地面敌人的攻击速度和法术抗性提升」 —
+ * AuraAttributeUp within `range_radius` (2.5) on all ground enemies including self, ignoring targetability, stackable,
+ * not silenceable (format NORMAL): defFlat +`def`, resFlat +`magic_resistance`, aspd +`attack_speed`.
+ */
+function kitAgactr(ab) {
+  const r = tv(ab, 'AuraAttributeUp.range_radius', 2.5);
+  const aspd = tv(ab, 'AuraAttributeUp.attack_speed', 0);
+  const resFlat = tv(ab, 'AuraAttributeUp.magic_resistance', 0);
+  const defFlat = tv(ab, 'AuraAttributeUp.def', 0);
+  const mods = {};
+  if (aspd) mods.aspd = aspd;
+  if (resFlat) mods.resFlat = resFlat;
+  if (defFlat) mods.defFlat = defFlat;
+  if (!(r > 0) || !Object.keys(mods).length) return [];
+  const iv = 0.25;
+  const apply = (b, e) => {
+    const key = `reg:agactr:${e.id}`;
+    for (const o of b.enemiesInRadius(e.x, e.y, r)) if (!o.isFlying) auraBuff(b, o, key, iv, mods, null, true);
+  };
+  return [{
+    iv,
+    spawn(b, e) { apply(b, e); },
+    tick(b, e) { apply(b, e); },
+    death(c, b, e) {
+      const key = `reg:agactr:${e.id}`;
+      for (const o of b.enemies) if (o && o.alive) b.removeBuff(o, key);
+    },
+  }];
+}
+
 const UCOMMD_BLOCK = 2;
 function kitUcommd() {
   return [blockWeight(UCOMMD_BLOCK)];
@@ -1403,4 +1434,5 @@ export const REGULATION_KITS = Object.freeze({
   enemy_9031_acrefd: kitAcrefd,
   enemy_9038_achest: kitAchest,
   enemy_1111_ucommd_2: kitUcommd,
+  enemy_10229_agactr_2: kitAgactr,
 });

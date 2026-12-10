@@ -1242,3 +1242,33 @@ test('诡核 / 异光体集养者: below half HP after a hit, one split of its o
   assert.equal(s.enemies().length, 2, 'the next hit after the silence splits it');
   assert.equal(s.b.errors.length, 0);
 });
+
+test('炫目刀技厨师: ground enemies within 2.5 (including self) gain +50 ASPD and +25 RES, stackable, not silenceable, flyers and out-of-range skipped', () => {
+  const h = fight({ defs: { enemies: V11.enemies, chess: CHESS } });
+  const chef = put(h, 'enemy_10229_agactr_2', [9, 8]);
+  const nearGround = put(h, 'enemy_1000_gopro_2', [9, 10]); // dist 2.0 <= 2.5
+  const farGround = put(h, 'enemy_1000_gopro_2', [9, 5]);   // dist 3.0 > 2.5
+  const flyer = put(h, 'enemy_1005_yokai_2', [9, 8], 'FLY');
+  h.run(0.3);
+  assert.ok(near(chef.s.aspd, V11.enemies.enemy_10229_agactr_2.stats.aspd + 50));
+  assert.ok(near(chef.s.res, V11.enemies.enemy_10229_agactr_2.stats.res + 25));
+  assert.ok(near(nearGround.s.aspd, V11.enemies.enemy_1000_gopro_2.stats.aspd + 50));
+  assert.ok(near(nearGround.s.res, V11.enemies.enemy_1000_gopro_2.stats.res + 25));
+  assert.ok(near(farGround.s.aspd, V11.enemies.enemy_1000_gopro_2.stats.aspd));
+  assert.ok(near(flyer.s.aspd, V11.enemies.enemy_1005_yokai_2.stats.aspd));
+  // format NORMAL: silence does not suppress the aura
+  h.b.applyStatus(chef, 'silence', { duration: 2 });
+  h.run(0.5);
+  assert.ok(near(nearGround.s.aspd, V11.enemies.enemy_1000_gopro_2.stats.aspd + 50));
+  // stackable across two chefs
+  const chef2 = put(h, 'enemy_10229_agactr_2', [9, 8.5]);
+  h.run(0.3);
+  assert.ok(near(nearGround.s.aspd, V11.enemies.enemy_1000_gopro_2.stats.aspd + 100));
+  assert.ok(near(nearGround.s.res, V11.enemies.enemy_1000_gopro_2.stats.res + 50));
+  // killing both clears buffs immediately
+  h.b.kill(chef, null);
+  h.b.kill(chef2, null);
+  assert.ok(near(nearGround.s.aspd, V11.enemies.enemy_1000_gopro_2.stats.aspd));
+  assert.ok(near(nearGround.s.res, V11.enemies.enemy_1000_gopro_2.stats.res));
+  assert.equal(h.b.errors.length, 0);
+});
