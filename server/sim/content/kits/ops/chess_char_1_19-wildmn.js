@@ -48,7 +48,9 @@ export default {
       talents: [{ install(battle, unit) {
         const cut = Math.abs(num(t.value, -1)), cap = num(t.max_stack_cnt, 1), every = num(t.flag) === 1;
         let deploys = 0;
-        battle.on('deploy', ({ unit: u, initial }) => {
+        battle.on('deploy', ({ unit: u, initial, move }) => {
+          // a 【移动】 (moveRedeploy) is no deployment: it neither gives the cut (部署后) nor spends it (nobody pays DP)
+          if (move) return;
           if (u === unit) {
             deploys++;
             if (!every && deploys > 1) return;

@@ -176,7 +176,7 @@
       ],
       "enemies": {"enemy_1005_yokai_2":[6,6,0,3249,62190],"enemy_1430_lrrook":[2,2,0,0,802449],"enemy_9017_achunt":[2,0,0,37333,857960]},
       "hooks": [1,49,6000,1505,1520,2739,2771,4211,13,25,120,114,29,36023,957,0,10,0,1,13,0,12,3],
-      "events": {"atk":1532,"deploy":39,"die":25,"dmg":2759,"engage":17,"fx":698,"heal":45,"rate":301,"skill":234,"spawn":32,"status":475},
+      "events": {"atk":1532,"deploy":39,"die":25,"dmg":2759,"engage":17,"fx":698,"heal":45,"rate":301,"skill":234,"spawn":32,"status":468},
       "fx": {
         "aoe": 30,
         "appear": 1,
@@ -211,7 +211,7 @@
         "weightless": 5,
         "zone": 240
       },
-      "snaps": "48098e21 cb6ba4ee f6cf0ccd 2604b84b 9fbb5894 36a3dd6b 36209c4e 308b1f27 025a1242 6d52201c 40f8ced8 0cc7bebb 46ffc688 78db7ccd 31ff1c28 b213a269 c794c62e 92fc7a5e eaba8cdf 20b8f10a"
+      "snaps": "48098e21 cb6ba4ee f6cf0ccd 2604b84b 9fbb5894 e902a641 b39831e8 3ad5dbf3 f1480199 ae37c22d abfbb5b6 6c62bfae 1f4ad038 5a115d69 ee9a6186 16f485dd 4d32e983 7468ad1f 796b0f14 03db52d3"
     },
     "boss-boss_2-solo": {
       "about": "假想敌：铳 solo pool 3000000: chess_char_4_17_b chess_char_4_18_b chess_char_4_23_b chess_char_4_19_b chess_char_4_22_b chess_char_4_20_b chess_char_4_21_b chess_char_4_24_b chess_char_4_25_b chess_char_4_26_b",

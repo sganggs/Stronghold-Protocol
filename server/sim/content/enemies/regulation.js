@@ -244,7 +244,8 @@ function kitMtrbty(ab) {
 
 /**
  * 马特奥的近卫 直击 (`CrossBomb`; PRTS 马特奥的近卫 「此技能仅自身未被阻挡，且所在行列（基于射线，碰撞判定）存在…我方单位时可触发」,
- * 「向目标方向发射2枚爆破弹，每枚爆破弹击中首个目标时爆炸，对1.1半径内的我方单位造成攻击力70%的物理伤害」): only while unblocked, the
+ * 「向目标方向发射2枚爆破弹，每枚爆破弹击中首个目标时爆炸，对1.1半径内的我方单位造成攻击力70%的物理伤害」 — the main game's 70 %; this
+ * mode's blackboard atk_scale is 0.5 (第三期上半) / 0.4 (第三期下半), which the code reads): only while unblocked, the
  * nearest ally it can target in its row or column sets the direction; each of the `times` bombs flies at the first such
  * ally that way and bursts there for `atk_scale` × ATK physical on every ally within `projectile_range` (the burst radius,
  * as 无畏掷弹兵's Bomb — round 107 kit audit: it used to read 1.1 as the shot's reach and hit the locked ally only, blocked

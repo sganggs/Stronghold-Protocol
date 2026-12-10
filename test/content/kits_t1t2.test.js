@@ -628,6 +628,15 @@ test('1_19 野鬃: 夹枪冲锋 wider range, ATK +atk, pushes targets away; elit
   h2.b.redeploy(est);
   assert.equal(est.base.cost, catalog, 'the paid deployment consumes the discount');
   done(h2);
+  // a 【移动】 (moveRedeploy) pays nothing: the discount the guard kept through its free opening placement survives it (round 107 review)
+  const h3 = run({ units: [{ chessId: idb, row: 9, col: 4 }, { chessId: 'chess_char_1_12_a', row: 9, col: 6 }], flags: { dpInit: 99 } });
+  h3.step();
+  const est3 = h3.unit('chess_char_1_12_a');
+  assert.equal(est3.base.cost, catalog + t.value);
+  assert.ok(h3.b.moveRedeploy(est3, 9, 7), 'moved');
+  h3.step();
+  assert.equal(est3.base.cost, catalog + t.value, 'a move neither spends nor restores the discount');
+  done(h3);
 });
 
 test('1_20 雷蛇: 反击电弧 arts on up to 3 enemies, self-stun `stun` s afterwards; 战术防御 SP on hits; elite 雷抗', () => {
