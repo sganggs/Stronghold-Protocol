@@ -40,6 +40,8 @@ import { identity } from '../net.js';
 import { TITLE_HEX_SECTORS, titleSectorClip } from '../ui/titleHexagon.js';
 import { store, createStore, useStore, selectRoute } from '../store.js';
 import { ResultView } from './result.js';
+import { BattleReplayView } from './replay.js';
+import { replayIndexStore, replayStorage, parseReplayInput, MAX_REPLAY_BYTES } from '../battle/replayStore.js';
 import { toast, toastError } from '../ui/toasts.js';
 import {
   loadStats, peekStatsRecords, saveStats, emptyStats, importStats, exportStats, aggregateStats, countsTowardStats, selfRowOf, roundsOf, isModdedRecord,
@@ -49,7 +51,7 @@ import {
 import { t, N_ } from '../../../shared/i18n.js';
 import { scriptOf } from '../../../shared/i18nPacks.js';
 import { VersionTag } from '../ui/pluginTag.js';
-import { contentSet, lobbyPreview, retryContentSet } from '../content.js';
+import { contentSet, lobbyPreview, retryContentSet, simContent } from '../content.js';
 import { DEFAULT_VERSION, REGULATION_SEASON, inPeriodOrder, roomPluginCs, shownVersion, seasonOf, versionContentStatus, versionLabel, welcomeVersion } from '../versions.js';
 import { REGULATION_ART } from '../ui/regulationBackdrop.js';
 import { VERSIONS } from '../../../shared/versions.js';
@@ -506,7 +508,7 @@ function VersionFilter({ records, value, shown }) {
 const versionOffered = (s, version) => version === DEFAULT_VERSION || !!welcomeVersion(s, version);
 
 /** One 对局记录 row: what it was, who won, whether it counted and whether the settlement can be re-viewed. */
-function HistoryRow({ rec, gd, onOpen }) {
+function HistoryRow({ rec, gd, onOpen, hasReplay = false, onReplay = null, onDeleteReplay = null }) {
   const self = selfRowOf(rec);
   const quit = rec.end === 'quit';
   const counted = countsTowardStats(rec);
@@ -538,22 +540,58 @@ function HistoryRow({ rec, gd, onOpen }) {
       ${isModdedRecord(rec) ? html`<em class="st-chip is-modded" title=${(rec.content.plugins || []).join(', ')}>${t('非官方')}</em>` : null}
       <${VersionTag} version=${rec.version ?? null} compact=${true} class="st-chip" /></td>
     <td class="num">${known ? fmtNum(rounds) : '—'}</td>
-    <td class="st-go" aria-hidden="true">${view ? html`<${Icon} name="chevronRight" />` : null}</td>
+    <td class="st-go">
+      <span class="st-go__inner">
+        ${hasReplay && onReplay && !(other && (inRoom || !offered)) ? html`<button type="button" class="st-replay-btn" data-testid="stats-open-replay"
+          onClick=${(e) => { e.stopPropagation(); onReplay(rec); }} title=${t('观看该局战斗回放')}><${Icon} name="play" />${t('回放')}</button>` : null}
+        ${hasReplay && onDeleteReplay ? html`<button type="button" class="st-replay-btn st-replay-btn--ghost" data-testid="stats-delete-replay"
+          onClick=${(e) => { e.stopPropagation(); onDeleteReplay(rec.id); }} title=${t('删除该局战斗回放')} aria-label=${t('删除该局战斗回放')}><${Icon} name="close" /></button>` : null}
+        ${view ? html`<${Icon} name="chevronRight" />` : null}
+      </span>
+    </td>
   </tr>`;
 }
 
 /** 对局记录: every stored match, newest first, HISTORY_PAGE rows at a time. */
-function History({ records, gd, onOpen }) {
+function History({ records, gd, onOpen, replayIds = [], replayMetas = [], onReplay = null, onReplayById = null, onDeleteReplay = null, onClearReplays = null }) {
   const [shown, setShown] = useState(HISTORY_PAGE);
   const rows = records.slice(0, shown);
+  const replaySet = useMemo(() => new Set(replayIds), [replayIds]);
+  const recordIdSet = useMemo(() => new Set(records.map((r) => r.id)), [records]);
+  const standaloneReplays = useMemo(
+    () => replayMetas.filter((m) => m && !recordIdSet.has(m.id)),
+    [replayMetas, recordIdSet],
+  );
   return html`<${Section} title=${t('对局记录')} micro=${`HISTORY · ${records.length}`}>
     ${rows.length ? html`<div class="st-tablewrap"><table class="st-table st-table--history">
       <thead><tr><th>${t('时间')}</th><th>${t('难度')}</th><th>${t('模式')}</th><th>${t('策略')}</th><th>${t('结果')}</th><th class="num">${t('回合')}</th><th aria-hidden="true"></th></tr></thead>
-      <tbody>${rows.map((r) => html`<${HistoryRow} key=${r.id} rec=${r} gd=${gd} onOpen=${onOpen} />`)}</tbody>
+      <tbody>${rows.map((r) => html`<${HistoryRow} key=${r.id} rec=${r} gd=${gd} onOpen=${onOpen} hasReplay=${replaySet.has(r.id)} onReplay=${onReplay} onDeleteReplay=${onDeleteReplay} />`)}</tbody>
     </table></div>
     ${records.length > shown ? html`<div class="st-more"><${Button} size="sm" variant="secondary" onClick=${() => setShown(shown + HISTORY_PAGE)}>${t('显示更多（还有 {n} 局）', { n: records.length - shown })}<//></div>` : null}
     <p class="st-hint">${t('点击一行，回看该局结算；中途退出的对局只留记录。')} ${t('最多保留最近 {max} 局，最新的 {full} 局及盟约最高叠加战绩能回看结算。', { max: MAX_RECORDS, full: FULL_KEEP })}</p>`
       : html`<p class="st-empty">${t('还没有记录 —— 完成一局对局后，这里会开始积累。')}</p>`}
+    ${(standaloneReplays.length > 0 || replayIds.length > 0) ? html`<div class="st-imported-box">
+      <div class="st-imported-head">
+        <h3>${standaloneReplays.length ? t('已导入的战斗回放（{n}）', { n: standaloneReplays.length }) : t('本机已保存 {n} 份战斗回放', { n: replayIds.length })}</h3>
+        ${replayIds.length > 0 && onClearReplays ? html`<${Button} variant="secondary" size="sm" data-testid="stats-clear-replays" onClick=${onClearReplays}>${t('清空回放')}<//>` : null}
+      </div>
+      ${standaloneReplays.length ? html`<div class="st-tablewrap"><table class="st-table st-table--history">
+        <thead><tr><th>${t('时间')}</th><th>${t('难度')}</th><th>${t('模式')}</th><th>${t('结果')}</th><th class="num">${t('回合')}</th><th aria-hidden="true"></th></tr></thead>
+        <tbody>${standaloneReplays.map((m) => html`<tr key=${m.id} class=${m.victory ? 'is-win' : 'is-lose'}>
+          <td class="st-t">${dateTime(m.recordedAt)}</td>
+          <td>${difficultyName(m.difficulty)}</td>
+          <td>${m.mode === 'solo' ? t('单人') : t('同盟')}</td>
+          <td class="st-res"><span class=${m.victory ? 't-win' : 't-lose'}>${m.victory ? t('胜') : t('负')}</span>
+            <${VersionTag} version=${m.version ?? null} compact=${true} class="st-chip" /></td>
+          <td class="num">${fmtNum(m.roundsPassed)}</td>
+          <td class="st-go"><span class="st-go__inner">
+            <button type="button" class="st-replay-btn" onClick=${() => onReplayById?.(m.id)}><${Icon} name="play" />${t('回放')}</button>
+            <button type="button" class="st-replay-btn st-replay-btn--ghost" title=${t('删除该局战斗回放')} aria-label=${t('删除该局战斗回放')}
+              onClick=${() => onDeleteReplay?.(m.id)}><${Icon} name="close" /></button>
+          </span></td>
+        </tr>`)}</tbody>
+      </table></div>` : null}
+    </div>` : null}
   <//>`;
 }
 
@@ -607,6 +645,27 @@ function Replay({ rec, onBack }) {
     content=${rec.content ? { cs: rec.content.cs, vanilla: false, plugins: rec.content.plugins } : null} version=${rec.version ?? null} />`;
 }
 
+/**
+ * Battle replay gate reusing the same `replayVersion` and `ReplayWait` version-switch flow as settlement Replay.
+ */
+function BattleReplayGate({ pkg, onBack, onDelete }) {
+  const gd = useGameData();
+  const version = pkg?.version || DEFAULT_VERSION;
+  const inRoom = useStore((s) => !!s.room);
+  const activeCs = useStore(roomPluginCs);
+  const previewCs = useStore((p) => ((!p.version || p.version === version) && p.content?.vanilla === false ? p.content.cs : null), Object.is, lobbyPreview);
+  const roomCs = inRoom ? activeCs : previewCs;
+  const versionState = useStore((c) => (version === DEFAULT_VERSION ? (c.kind === 'version' ? 'loading' : 'ready') : versionContentStatus(c, version, roomCs)), Object.is, contentSet);
+  const versionReady = versionState === 'ready';
+  const failed = version !== DEFAULT_VERSION && versionState === 'failed';
+  const shown = useStore(shownVersion);
+  const offered = useStore((s) => versionOffered(s, version));
+  if (!gd.ready || !versionReady || shown !== version) {
+    return html`<${ReplayWait} version=${version} otherInRoom=${inRoom && shown !== version} offered=${offered} failed=${failed} inRoom=${inRoom} onBack=${onBack} />`;
+  }
+  return html`<${BattleReplayView} replay=${pkg} onBack=${onBack} onDelete=${onDelete} />`;
+}
+
 /** 统计数据's replay closed (or the overlay): the page shows its own version again (versions.js shownVersion). */
 function clearReplayVersion() {
   if (store.get().replayVersion != null) store.set({ replayVersion: null });
@@ -618,10 +677,21 @@ function StatsScreen({ tab }) {
   const gd = useMemo(() => makeLookups(ready), [ready, data.locale(), data.contentId()]);
   const [stats, setStats] = useState(() => loadStats());
   const [replay, setReplay] = useState(null);
+  const [battleReplay, setBattleReplay] = useState(null);
+  const [importReplayOpen, setImportReplayOpen] = useState(false);
+  const [importCode, setImportCode] = useState('');
+  const [importBusy, setImportBusy] = useState(false);
+  const [missingCsModal, setMissingCsModal] = useState(null);
   const boxRef = useRef(null);
   const fileRef = useRef(null);
+  const replayFileRef = useRef(null);
   const replayRef = useRef(null);
   replayRef.current = replay;
+  const battleReplayRef = useRef(null);
+  battleReplayRef.current = battleReplay;
+  const replayIds = useStore((s) => s.ids, Object.is, replayIndexStore);
+  const replayMetas = useStore((s) => s.metas, Object.is, replayIndexStore);
+  useEffect(() => { replayStorage.refreshIndex(); }, []);
   const inMatch = useStore((s) => selectRoute(s) === 'game');
   const nickname = useStore((s) => s.me.name);
   useCover(true, 'full', boxRef); // what the overlay covers is not drawn (ui/cover.js, §37.413)
@@ -631,6 +701,7 @@ function StatsScreen({ tab }) {
   useEffect(() => {
     const onKey = (e) => {
       if (e.key !== 'Escape' || document.querySelector('.modal')) return; // a confirm dialog on top takes the Esc
+      if (battleReplayRef.current) return; // BattleReplayView handles its own Escape
       e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
       if (replayRef.current) { setReplay(null); clearReplayVersion(); } else closeStats();
     };
@@ -661,6 +732,94 @@ function StatsScreen({ tab }) {
     setReplay(rec);
   };
   const closeReplay = () => { setReplay(null); clearReplayVersion(); };
+  const closeBattleReplay = () => { setBattleReplay(null); clearReplayVersion(); };
+  const openBattleReplayPkg = (pkg, saved = true) => {
+    const st = store.get();
+    const v = pkg?.version || DEFAULT_VERSION;
+    if (v !== shownVersion(st) && (st.room || !versionOffered(st, v))) {
+      toast(st.room
+        ? t('同盟中的数据由房间的版本决定，离开同盟后才能回看「{version}」的结算', { version: versionLabel(v) })
+        : t('这台服务器没有提供「{version}」，不能回看该局结算', { version: versionLabel(v) }), 'warn');
+      return;
+    }
+    const wantCs = pkg?.cs || pkg?.battles?.[0]?.spec?.cs || null;
+    const vanillaCs = st.content?.vanilla || null;
+    const activeCs = simContent()?.cs || null;
+    const versionCsSet = new Set(
+      Array.isArray(st.versions) ? st.versions.map((x) => x?.cs).filter(Boolean) : [],
+    );
+    const activeIsPlugin = !!(activeCs && activeCs !== vanillaCs && !versionCsSet.has(activeCs));
+    const isOfficialReplay = !wantCs || (vanillaCs && wantCs === vanillaCs) || versionCsSet.has(wantCs);
+    if (activeIsPlugin && wantCs !== activeCs) {
+      setMissingCsModal({ cs: isOfficialReplay ? null : wantCs, moddedActive: isOfficialReplay });
+      return;
+    }
+    if (wantCs) {
+      const hasCs = (vanillaCs && wantCs === vanillaCs)
+        || (activeCs && wantCs === activeCs)
+        || versionCsSet.has(wantCs);
+      if (!hasCs) {
+        setMissingCsModal({ cs: wantCs, moddedActive: false });
+        return;
+      }
+    }
+    if (st.replayVersion !== v) store.set({ replayVersion: v });
+    setBattleReplay({ pkg, saved });
+  };
+  const openBattleReplayById = async (id) => {
+    const pkg = await replayStorage.load(id);
+    if (!pkg) { toast(t('未找到该局的本地回放数据'), 'error'); replayStorage.refreshIndex(); return; }
+    openBattleReplayPkg(pkg, true);
+  };
+  const openBattleReplay = (rec) => openBattleReplayById(rec.id);
+  const deleteReplayById = async (id) => {
+    if (!id) return;
+    const ok = await confirmDialog({
+      title: t('删除战斗回放'), micro: 'DELETE REPLAY', danger: true, okText: t('删除'),
+      text: t('将从本机存储删除该局战斗回放（不影响统计数据）。'),
+    });
+    if (!ok) return;
+    await replayStorage.remove(id);
+    if (battleReplayRef.current?.pkg?.id === id) closeBattleReplay();
+    toast(t('已删除该局战斗回放'), 'success');
+  };
+  const doDeleteBattleReplay = () => deleteReplayById(battleReplay?.pkg?.id);
+  const doClearReplays = async () => {
+    const ok = await confirmDialog({
+      title: t('清空全部战斗回放'), micro: 'CLEAR REPLAYS', danger: true, okText: t('清空'),
+      text: t('将从本机 IndexedDB 删除全部 {n} 份战斗回放（不影响统计数据），无法恢复。', { n: replayIds.length }),
+    });
+    if (!ok) return;
+    await replayStorage.clearAll();
+    toast(t('已清空本机战斗回放'), 'success');
+  };
+  const handleReplayImportText = async (rawText) => {
+    setImportBusy(true);
+    try {
+      const pkg = await parseReplayInput(rawText);
+      const saved = await replayStorage.save(pkg);
+      setImportReplayOpen(false);
+      setImportCode('');
+      if (saved) toast(t('已导入战斗回放'), 'success');
+      else toast(t('无法保存到本机存储（空间不足或不可用），仅本次临时播放'), 'warn');
+      openBattleReplayPkg(pkg, saved);
+    } catch (err) {
+      const code = err?.code;
+      toast(code === 'replay-too-large' ? t('回放文件过大，无法导入')
+        : code === 'replay-unsupported-version' ? t('导入失败：这份回放由更新版本的客户端导出，请先升级客户端')
+          : code === 'replay-decompress-unsupported' ? t('当前浏览器不支持解压该压缩分享码，请使用 JSON 文件导入')
+            : t('导入失败：不是有效的战斗回放文件或分享码'), 'error');
+    } finally {
+      setImportBusy(false);
+    }
+  };
+  const doReplayFile = async (e) => {
+    const file = e.currentTarget.files?.[0];
+    e.currentTarget.value = '';
+    if (!file) return;
+    if (file.size > MAX_REPLAY_BYTES) { toast(t('回放文件过大，无法导入'), 'error'); return; }
+    await handleReplayImportText(await readFileText(file));
+  };
   useEffect(() => clearReplayVersion, []);
   const reload = () => setStats(loadStats());
 
@@ -704,6 +863,10 @@ function StatsScreen({ tab }) {
     toast(t('已清空本机统计数据'), 'success');
   };
 
+  if (battleReplay) return html`<div class="st st--replay" ref=${boxRef} tabindex="-1" role="dialog" aria-modal="true" aria-label=${t('战斗回放')}>
+    <${BattleReplayGate} pkg=${battleReplay.pkg} onBack=${closeBattleReplay} onDelete=${battleReplay.saved ? doDeleteBattleReplay : null} />
+  </div>`;
+
   if (replay) return html`<div class="st st--replay" ref=${boxRef} tabindex="-1" role="dialog" aria-modal="true" aria-label=${t('统计数据')}>
     <${Replay} rec=${replay} onBack=${closeReplay} />
   </div>`;
@@ -724,9 +887,11 @@ function StatsScreen({ tab }) {
         </div>
       </div>
       <div class="st-top__right">
+        <${Button} variant="ghost" size="sm" data-testid="stats-import-replay" onClick=${() => setImportReplayOpen(true)} title=${t('导入战斗回放文件或分享码')}>${t('导入回放')}<//>
         <${Button} variant="ghost" size="sm" data-testid="stats-export" disabled=${empty || stats.newer} onClick=${doExport} title=${t('导出为文件（可在别的设备上导入）')}>${t('导出')}<//>
         <${Button} variant="ghost" size="sm" data-testid="stats-import" disabled=${stats.newer} onClick=${() => fileRef.current?.click()} title=${t('从导出的文件导入（与现有记录合并）')}>${t('导入')}<//>
         <input ref=${fileRef} type="file" accept="application/json,.json" hidden onChange=${doFile} />
+        <input ref=${replayFileRef} type="file" accept="application/json,.json" hidden onChange=${doReplayFile} />
         <${Button} variant="secondary" size="sm" data-testid="stats-clear" disabled=${empty || stats.newer} onClick=${doClear} title=${t('清空本机的统计数据')}>${t('清空')}<//>
       </div>
     </header>
@@ -742,9 +907,31 @@ function StatsScreen({ tab }) {
             : !recs.length && !(tab === 'bands' && badges.length) ? html`<p class="st-empty" data-testid="stats-version-empty">${t('这个版本还没有记录。')}</p>`
             : tab === 'bands' ? html`<${Bands} agg=${agg} gd=${gd} badges=${badges} />`
               : tab === 'totals' ? html`<${CombatSums} agg=${agg} />`
-                : tab === 'history' ? html`<${History} records=${recs} gd=${gd} onOpen=${openRecord} />`
+                : tab === 'history' ? html`<${History} records=${recs} gd=${gd} onOpen=${openRecord} replayIds=${replayIds} replayMetas=${replayMetas}
+                  onReplay=${openBattleReplay} onReplayById=${openBattleReplayById} onDeleteReplay=${deleteReplayById} onClearReplays=${doClearReplays} />`
                   : html`<${Overview} agg=${agg} gd=${gd} nickname=${nickname} records=${achRecords} />`}
     </main>
+    <${Modal} open=${importReplayOpen} onClose=${() => setImportReplayOpen(false)} title=${t('导入战斗回放')} micro="IMPORT REPLAY">
+      <div class="st-imp-replay">
+        <textarea class="st-imp-replay__ta" value=${importCode} placeholder=${t('在此粘贴回放分享码（SPREP1: / SPREP0:）或 JSON 内容，或点击下方选择文件')}
+          onInput=${(e) => setImportCode(e.currentTarget.value)}></textarea>
+        <div class="st-imp-replay__acts">
+          <${Button} variant="secondary" size="sm" disabled=${importBusy} onClick=${() => replayFileRef.current?.click()}>${t('选择 JSON 文件')}<//>
+          <${Button} variant="primary" size="sm" disabled=${importBusy || !importCode.trim()} onClick=${() => handleReplayImportText(importCode)}>${t('导入并观看')}<//>
+        </div>
+      </div>
+    <//>
+    <${Modal} open=${!!missingCsModal} onClose=${() => setMissingCsModal(null)} title=${t('无法播放战斗回放')} micro="MISSING CONTENT SET">
+      <div class="rp-export">
+        <p class="rp-export__note">${missingCsModal?.moddedActive
+          ? t('当前页面已加载插件内容集，请先离开插件同盟后再观看官方原版回放。')
+          : t('此回放需要以下内容集，本地未加载该内容集，无法模拟：')}</p>
+        ${missingCsModal?.cs ? html`<code class="st-missing-cs" data-testid="stats-missing-cs">${missingCsModal.cs}</code>` : null}
+        <div class="rp-export__acts">
+          <${Button} variant="primary" size="sm" data-testid="stats-missing-cs-ok" onClick=${() => setMissingCsModal(null)}>${t('确认')}<//>
+        </div>
+      </div>
+    <//>
   </div>`;
 }
 
