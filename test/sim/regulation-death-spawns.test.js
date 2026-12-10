@@ -169,17 +169,17 @@ for (const rulesVersion of [version, 'act3autochess@V3_1_1']) {
     } finally { match.m.dispose(); }
   });
 
-  test(`${rulesVersion}: the giant rock spider's periodic summon does not count as a leak`, () => {
+  test(`${rulesVersion}: the giant rock spider's periodic summon counts as a leak`, () => {
     for (const [key, childKey] of [['enemy_1133_harchn', 'enemy_1137_plasm'], ['enemy_1133_harchn_2', 'enemy_1138_tumor']]) {
       const h = makeBattle({ content: 'generic', extraContent: [enemiesMod], defs: { enemies: data.enemies }, timeLimit: 30 });
       const parent = spawn(h, key);
       assert.equal(h.runUntil(() => h.enemies().some(e => e.defId === childKey), 6), true, key);
       assert.equal(parent.alive, true, 'the child comes from SummonToken');
       const child = h.enemies().find(e => e.defId === childKey);
-      assert.deepEqual([child.counted, child.inTotal], [false, false], key);
+      assert.deepEqual([child.counted, child.inTotal], [true, false], key);
       h.b.leak(child);
       assert.equal(h.eventsOf('leak').length, 1, key);
-      assert.equal(battleProgress(h.b).leaks, 0, key);
+      assert.equal(battleProgress(h.b).leaks, 1, key);
       assert.equal(h.b.errorCount, 0, key);
     }
   });
@@ -268,4 +268,103 @@ test('shared delayed replacement also holds the last rock spider until all four 
     assert.equal(h.b.finished, true);
     assert.equal(h.b.errorCount, 0);
   }
+});
+
+// These children walk to the normal goal without increasing the stage's scheduled enemy count.
+for (const rulesVersion of [version, 'act3autochess@V3_1_1']) {
+  const data = getVersionData(rulesVersion);
+  for (const kind of ['normal', 'unite']) {
+    test(`${rulesVersion}: ${kind} walking parasite, breeder, split and periodic children use their target value`, () => {
+      const match = makeMatch({ version: rulesVersion, data, mode: 'coop', humans: 2, fake: true, instant: false }).start();
+      try {
+        match.toPrep(1, { band: 'band_amiya' });
+        const m = match.m;
+        const src = kind === 'unite' ? 'p_1' : 'p_0';
+        const players = [{ playerId: 'p_0', seat: 0, side: 'L', colOffset: 0, units: [], bonds: {} }];
+        const cases = [
+          ['enemy_9030_acpara', 'parasite'],
+          ...['', '_2'].flatMap(suffix => [
+            ...[0.1, 0.4, 0.9].map(r => ['enemy_1437_dsfull' + suffix, 'breeder', r]),
+            ['enemy_1436_dsdivi' + suffix, 'split'],
+            ['enemy_1133_harchn' + suffix, 'periodic'],
+          ]),
+        ];
+        for (const [key, trigger, roll] of cases) {
+          const route = { motion: 'WALK', start: [9, trigger === 'periodic' ? 10 : 3], end: [9, 2], steps: [] };
+          const keys = trigger === 'parasite' ? [key, 'enemy_1000_gopro_2'] : [key];
+          const spawns = keys.map(enemyKey => ({ enemyKey, route, sourcePlayerId: src }));
+          const spec = { kind, round: 1, timeLimit: 30, spawns, players };
+          const h = makeBattle({
+            kind, content: 'generic', extraContent: [enemiesMod], defs: { enemies: data.enemies },
+            enemies: spawns.map(s => ({ ...s, key: s.enemyKey })), players, autoFinish: true, timeLimit: spec.timeLimit,
+          });
+          h.step();
+          const parent = h.enemies().find(e => e.defId === key);
+          if (trigger === 'parasite') {
+            h.b.kill(h.enemies().find(e => e !== parent), null);
+            h.b.kill(parent, null);
+          } else if (trigger === 'breeder') {
+            h.b.rng = () => roll;
+            h.b.kill(parent, null);
+          } else if (trigger === 'split') {
+            h.b.dealDamage(null, parent, { amount: parent.s.maxHp * 0.6, type: 'true' });
+          } else {
+            assert.ok(h.runUntil(() => h.enemies().some(e => e !== parent), 6), key);
+            h.b.leak(parent);
+          }
+          const child = h.enemies().find(e => e !== parent && e.alive);
+          assert.ok(child, key);
+          assert.deepEqual([child.counted, child.inTotal, child.lpr], [true, false, 1], key);
+          h.runToEnd(spec.timeLimit);
+          const result = h.result();
+          const count = trigger === 'split' || trigger === 'periodic' ? 2 : 1;
+          assert.deepEqual([result.total, result.resolved, battleProgress(h.b).leaks], [keys.length, keys.length, count], key);
+          assert.equal(h.b.errorCount, 0);
+          const checked = validateClientResult(spec, compactResult(result), { gd: m.gd });
+          assert.equal(checked.ok, true, `${key}: ${checked.reason}`);
+          const row = checked.result.perPlayer.p_0;
+          assert.equal(row.perfect, false, key);
+          assert.equal(row.leaked.length, count, key);
+          assert.ok(row.leaked.every(l => l.counted && l.lpr === 1), key);
+          if (kind === 'unite') {
+            assert.equal(row.leaked.filter(l => l.uniteRuntime).length, 1, key);
+            assert.equal(uniteSurvivors({ notReentered: new Map() }, checked.result).get(src) || 0, count - 1, key);
+          } else {
+            m.lastResults.set('p_0', row);
+            m.lastResults.set('p_1', { total: 1, killed: 1, leaked: [], perfect: true });
+            const plan = planUnite(m, m.lastResults);
+            assert.equal(plan?.leaked.length, count, key);
+            const player = m.players.get('p_0');
+            const before = player.lp;
+            m.settle(null, null);
+            assert.equal(player.lp, before - count, key);
+            player.lp = before;
+          }
+        }
+      } finally { match.m.dispose(); }
+    });
+  }
+}
+
+test('a giant rock spider can create more 联防 children than its deathrattle count', () => {
+  const data = getVersionData('act3autochess@V3_1_1');
+  const key = 'enemy_1133_harchn';
+  const sourcePlayerId = 'p_1';
+  const players = [{ playerId: 'p_0', seat: 0, side: 'L', colOffset: 0, units: [], bonds: {} }];
+  const spec = { kind: 'unite', round: 1, timeLimit: 30, spawns: [{ enemyKey: key, route: wait, sourcePlayerId }], players };
+  const h = makeBattle({ kind: 'unite', content: 'generic', extraContent: [enemiesMod], defs: { enemies: data.enemies },
+    enemies: [{ key, route: wait, sourcePlayerId }], players, timeLimit: spec.timeLimit, autoFinish: true });
+  h.run(26);
+  const children = h.enemies().filter(e => e.defId !== key && e.alive);
+  assert.equal(children.length, 5);
+  for (const child of children) h.b.leak(child);
+  h.b.leak(h.enemies().find(e => e.defId === key));
+  h.runToEnd(spec.timeLimit);
+  const match = makeMatch({ version: 'act3autochess@V3_1_1', data, mode: 'coop', humans: 2, fake: true, instant: false }).start();
+  try {
+    const checked = validateClientResult(spec, compactResult(h.result()), { gd: match.m.gd });
+    assert.equal(checked.ok, true, checked.reason);
+    assert.equal(checked.result.perPlayer.p_0.leaked.filter(l => l.uniteRuntime).length, 5);
+    assert.equal(uniteSurvivors({ notReentered: new Map() }, checked.result).get(sourcePlayerId), 1);
+  } finally { match.m.dispose(); }
 });

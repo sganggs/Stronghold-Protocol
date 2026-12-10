@@ -1207,7 +1207,7 @@ test('神勇的帕拉杜利斯 冲锋: with an ally ahead in its row it marks th
   assert.equal(h.b.errors.length, 0);
 });
 
-test('诡核 / 异光体集养者: below half HP after a hit, one split of its own key around its tile centre with its HP ratio, uncounted and unable to split; silence waits; once (PRTS)', () => {
+test('诡核 / 异光体集养者: below half HP after a hit, one split of its own key around its tile centre with its HP ratio, counted outside the wave and unable to split; silence waits; once (PRTS)', () => {
   for (const key of ['enemy_1436_dsdivi', 'enemy_1436_dsdivi_2']) {
     const rec = V.enemies[key];
     assert.equal(rec.talents.bb['0.hp_ratio'], 0.5, key);
@@ -1224,7 +1224,7 @@ test('诡核 / 异光体集养者: below half HP after a hit, one split of its o
     assert.equal(k.defId, key);
     assert.ok(Math.abs(k.x - 8) <= 0.3 + 1e-9 && Math.abs(k.y - 9) <= 0.3 + 1e-9, `${key}: ${k.x}, ${k.y}`);
     assert.ok(near(k.hpRatio, e.hpRatio), `${key}: ${k.hpRatio}`);
-    assert.equal(k.counted, false);
+    assert.deepEqual([k.counted, k.inTotal], [true, false]);
     h.b.dealDamage(null, k, { amount: 1, type: 'true' });
     h.b.dealDamage(null, e, { amount: 1, type: 'true' });
     assert.equal(h.enemies().length, 2, `${key}: neither splits again`);

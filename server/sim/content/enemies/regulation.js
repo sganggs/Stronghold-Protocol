@@ -624,6 +624,8 @@ function kitDkmage(ab) {
   ];
 }
 
+// [ASSUMED] Walking runtime children of 饲育者、巨岩蛛、寄生者 and 集养者 use the child's enemy record
+// for kill/leak eligibility. Runtime spawns already stay outside the scheduled wave counter (inTotal).
 /** 饲育者: weighted death spawn (dsfull_tr_1 RandomAction prob1, otherwise prob2, otherwise enemy_3).
  *  The child buff is MOVE_SPEED MULTIPLIER, loadFromBlackboard, value fallback 0. Talent 0.move_speed 2 is ×2.
  *  _useRandomDelay is false and _delayTime is 0, so the summon is immediate. */
@@ -642,7 +644,7 @@ function kitDsfull(ab) {
       if (!key) return;
       const pos = [e.y, e.x];
       const route = remainingRoute(e);
-      const kids = spawnChildren(b, e, key, cnt, { countInTotal: false, pos, route });
+      const kids = spawnChildren(b, e, key, cnt, { pos, route });
       for (let i = 0; i < kids.length; i++) {
         b.addBuff(kids[i], { key: 'reg:fast', persist: true, mods: { moveMul: mul } });
       }
@@ -707,7 +709,7 @@ function kitHarchn(ab) {
       const n = bb(sk, 'cnt', 1);
       const pos = [e.y, e.x];
       const route = remainingRoute(e);
-      spawnChildren(b, e, k, n, { countInTotal: false, pos, route });
+      spawnChildren(b, e, k, n, { pos, route });
     }, { sil: true }),
   ];
 }
@@ -727,7 +729,7 @@ function kitAcpara(ab) {
       if (c.reason !== 'killed' || !v || v === e || v.side !== 'enemy' || !key) return;
       if (v.defId === key) return;
       if (hypot(v.x - e.x, v.y - e.y) > radius + 1e-9) return;
-      spawnChildren(b, e, key, 1, { countInTotal: false, pos: [v.y, v.x], route: remainingRoute(e) });
+      spawnChildren(b, e, key, 1, { pos: [v.y, v.x], route: remainingRoute(e) });
     },
   }];
 }
@@ -1294,8 +1296,9 @@ function kitMnctur(ab) {
  * 诡核集养者」). Templates dsdivi_tr_1[listener] (ON_APPLIED_MODIFIER: below `0.hp_ratio`, not SILENCED, no split mark) and
  * dsdivi_tr_1 / [2] (summon the skill's `enemy_key` on its own route, ±`offset_bound` around its tile's centre, WALK_ONLY,
  * the split mark at once, dsdivi_tr_1[copy_hp] copying the HP ratio; `_delayTime` 0). Each damage instance it survives —
- * a 流失 too — is a modifier; the offset is two draws of the battle rng (x, then y). The child is uncounted, as every
- * runtime summon here. [ASSUMED] a stun does not stop the forced trigger, the parent does not stand for the Skill clip;
+ * a 流失 too — is a modifier; the offset is two draws of the battle rng (x, then y). The runtime child counts for
+ * leaks and kills, but not the scheduled wave counter. [ASSUMED] a stun does not stop the forced trigger, the parent
+ * does not stand for the Skill clip;
  * the talent's `0.interval` / `0.offset_bound` are not used (the summon has no delay; PRTS's 0.6 square is the skill's
  * `offset_bound` 0.3). Round 84 §37.318 had kept it out (the listener's filter reads a literal 0); PRTS's 50 % is the
  * talent's `0.hp_ratio`.
@@ -1314,7 +1317,7 @@ function kitDsdivi(ab) {
       const oy = (b.rng() * 2 - 1) * bound;
       const pos = [Math.round(e.y) + oy, Math.round(e.x) + ox];
       if (sk) castSlot(b, e, sk);
-      const kids = spawnChildren(b, e, childKey || e.defId, 1, { countInTotal: false, pos, route: remainingRoute(e) });
+      const kids = spawnChildren(b, e, childKey || e.defId, 1, { pos, route: remainingRoute(e) });
       for (const k of kids) {
         k.mem.dsdiviSplit = true;
         k.hp = Math.min(k.s.maxHp, k.s.maxHp * e.hpRatio);
