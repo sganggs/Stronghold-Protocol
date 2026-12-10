@@ -131,15 +131,17 @@ const resist = (immune = []) => ({
 
 const immuneTo = (...keys) => ({ spawn(b, e, a, ab) { ab.immune = new Set([...(ab.immune || []), ...keys]); } });
 
-/** Every Nth attack: status on the targets ("攻击2次后，下一次攻击会晕眩目标"). */
+/** Every Nth attack: status on the targets ("攻击2次后，下一次攻击会晕眩目标"; silence blocks triggering, not attack-SP charging). */
 const nthAttackStatus = (n, key, dur, sil = true, s = null) => ({
-  sil,
+  silAware: !!sil,
   spawn(b, e, a) { a.n = 0; },
   // the Nth attack is the skill's (display only: its slot for the client, castSlot)
-  before(c, b, e, a) { if (s && (a.n + 1) % n === 0) castSlot(b, e, s); },
+  before(c, b, e, a) { if (s && !(sil && e.s.flags.silence) && (a.n ?? 0) >= n - 1) castSlot(b, e, s); },
   attack(c, b, e, a) {
-    a.n++;
-    if (a.n % n) return;
+    const cnt = a.n ?? 0;
+    if (cnt < n - 1) { a.n = cnt + 1; return; }
+    if (sil && e.s.flags.silence) return;
+    a.n = 0;
     for (const t of c.targets) {
       if (!t.alive || !(dur > 0) || (c.targetDeployments && c.targetDeployments.get(t) !== t.deploySeq)) continue;
       b.applyStatus(t, key, { duration: dur, source: e });

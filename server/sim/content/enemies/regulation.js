@@ -574,7 +574,7 @@ function kitDklord(ab) {
   }];
 }
 
-/** 责罚者: spCost 3 reads as the 4th attack (nthOf). Splash stun. Attack.enemy_key replaces it on death (PRTS: no delay). */
+/** 责罚者: spCost 3 reads as the 4th attack (nthOf). Splash stun (silence blocks triggering, not attack-SP charging). Attack.enemy_key replaces it on death (PRTS: no delay). */
 function kitDfat(ab) {
   const sk = ab.sk.StunAttack;
   const n = nthOf(sk);
@@ -582,10 +582,13 @@ function kitDfat(ab) {
   const key = sv(ab.tS, 'Attack.enemy_key');
   return [
     {
-      sil: true,
+      silAware: true,
+      spawn(b, e, a) { a.n = 0; },
       attack(c, b, e, a) {
-        a.n = (a.n ?? 0) + 1;
-        if (a.n % n) return;
+        const cnt = a.n ?? 0;
+        if (cnt < n - 1) { a.n = cnt + 1; return; }
+        if (e.s.flags.silence) return;
+        a.n = 0;
         if (!(dur > 0)) return;
         for (const u of areaAllies(b, e, e.x, e.y, BOOM_RADIUS)) b.applyStatus(u, 'stun', { duration: dur, source: e });
       },

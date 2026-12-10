@@ -1272,3 +1272,21 @@ test('炫目刀技厨师: ground enemies within 2.5 (including self) gain +50 AS
   assert.ok(near(nearGround.s.res, V11.enemies.enemy_1000_gopro_2.stats.res));
   assert.equal(h.b.errors.length, 0);
 });
+
+test('萨卡兹子裔责罚者: temporary silence does not halt attack-SP charging; 4th attack after silence ends stuns', () => {
+  const h = fight({
+    defs: { enemies: V11.enemies, chess: CHESS },
+    units: [{ chessId: 't_wall', row: 9, col: 8, uid: 1 }],
+    timeLimit: 60,
+  });
+  h.step(1);
+  const w1 = h.allies()[0];
+  const e = put(h, 'enemy_1362_dfat', [9, 8]);
+  // Silence across attacks 1-2 (bat 4 s): attack SP still charges so attack 4 stuns once silence ends.
+  h.b.applyStatus(e, 'silence', { duration: 7 });
+  h.runUntil(() => e.stats.attacks >= 3, 25);
+  assert.ok(!w1.s.flags.stun, 'no stun before 4th attack');
+  h.runUntil(() => e.stats.attacks >= 4, 15);
+  assert.ok(w1.s.flags.stun, '4th attack stuns after temporary silence');
+  assert.equal(h.b.errors.length, 0);
+});

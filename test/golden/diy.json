@@ -1992,10 +1992,10 @@
       "bossHpLeft": null,
       "rngDraws": 0,
       "errors": {"count":0,"kinds":[]},
-      "players": {"p1":{"killed":0,"total":60,"perfect":false,"leaks":60,"leaksUncounted":0,"coins":0,"dmg":101623,"bossDmg":0,"heal":0,"deaths":13,"layerGains":{}}},
+      "players": {"p1":{"killed":0,"total":60,"perfect":false,"leaks":60,"leaksUncounted":0,"coins":0,"dmg":101447,"bossDmg":0,"heal":0,"deaths":13,"layerGains":{}}},
       "units": [
-        ["p1",1,"op","chess_char_5_diy2_b",0,"uniequip_003_nian",3241.63,1,78,0,33827,6513,0,58,2],
-        ["p1",2,"op","chess_char_5_diy1_b",1,"uniequip_003_nian",0,0,75,0,12888,9755,0,15,2],
+        ["p1",1,"op","chess_char_5_diy2_b",0,"uniequip_003_nian",3241.63,1,79,0,33827,6513,0,58,2],
+        ["p1",2,"op","chess_char_5_diy1_b",1,"uniequip_003_nian",0,0,75,0,12712,9755,0,10,2],
         ["p1",3,"op","chess_char_5_diy2_b",2,"uniequip_003_nian",0,0,6,0,14291,4877,0,83,1],
         ["p1",4,"op","chess_char_5_diy1_a",0,null,3612.84,1,81,0,11755,7226,0,30,1],
         ["p1",5,"op","chess_char_5_diy2_a",1,null,3612.84,1,82,0,7974,7226,0,18,1],
@@ -2007,11 +2007,11 @@
         ["p1",11,"op","chess_char_5_diy2_b",1,"uniequip_002_nian",4719,1,7,0,0,0,0,0,0],
         ["p1",12,"op","chess_char_5_diy1_b",2,"uniequip_002_nian",4719,1,9,0,0,0,0,0,0]
       ],
-      "enemies": {"enemy_1045_hammer_2":[12,0,12,36938,39567],"enemy_1061_zomshd":[48,0,42,19916,173336]},
-      "hooks": [1,82,6900,609,609,3436,3436,22039,13,67,9,8,0,16823,624,77,60,54,1,13,0,0,0],
-      "events": {"atk":608,"cast":11,"deploy":22,"die":13,"dmg":3391,"engage":7,"fx":69,"leak":54,"rate":112,"skill":17,"spawn":72,"status":151},
+      "enemies": {"enemy_1045_hammer_2":[12,0,12,37110,39847],"enemy_1061_zomshd":[48,0,42,19744,172040]},
+      "hooks": [1,82,6900,604,604,3408,3408,21776,13,67,9,8,0,16820,625,82,60,54,1,13,0,0,0],
+      "events": {"atk":601,"cast":15,"deploy":22,"die":13,"dmg":3363,"engage":7,"fx":69,"leak":54,"rate":112,"skill":17,"spawn":72,"status":153},
       "fx": {"buff":1,"counter":46,"shield":22},
-      "snaps": "3eb20163 baaa18aa aaa1c1f6 a52b7ed5 8572db58 256003c4 b426c0fc e888ade2 298e0342 d8a16deb 78e0f3f0 5b5f9c05 a5d2659c 621a0105 7cb2ea8d b2fedfd7 9fe69aab 7a7ee16e 59ff889f 8930f565 309f4e65 a64352f1 d1300344"
+      "snaps": "3eb20163 baaa18aa aaa1c1f6 a52b7ed5 8572db58 256003c4 b426c0fc e888ade2 d5394c51 780b4aed eb3064a9 6ec24b01 b97a129b fd2d5781 ea56dbd2 d3e18294 4efb4811 f1f3a6a9 703b5951 75b8f397 57c1f4a5 75808c67 b1ec3e83"
     },
     "diy-050": {
       "about": "6_diy2_b=nian/S1/003_nian 6_diy1_b=nian/S2/003_nian 6_diy2_b=nian/S3/003_nian 6_diy1_a=nian/S1 6_diy2_a=nian/S2 6_diy1_a=nian/S3 6_diy2_b=nian/S1 6_diy1_b=nian/S2 6_diy2_b=nian/S3 6_diy1_b=nian/S1/002_nian 6_diy2_b=nian/S2/002_nian 6_diy1_b=nian/S3/002_nian",
