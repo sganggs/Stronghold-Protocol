@@ -505,8 +505,6 @@ function derivedKeys(gd, key) {
     let text = '';
     try { text = JSON.stringify(rec); } catch { text = ''; }
     for (const k of text.match(ENEMY_KEY_RE) || []) if (k !== key && gd.enemy(k)) out.add(k);
-    // A split can summon its own record; do not confuse that explicit skill with the record's own id.
-    if (rec.skills?.some(sk => sk.bbStr?.enemy_key === key)) out.add(key);
   }
   const list = [...out];
   m.set(key, list);
@@ -514,12 +512,25 @@ function derivedKeys(gd, key) {
 }
 
 /**
+ * Copies of itself one scheduled enemy can leave: 诡核集养者 / 异光体集养者's skill `0` names its own key (the split,
+ * kitDsdivi), once per body — the copy is marked `dsdiviSplit` and never splits again. 0 for every other record. The
+ * key stays out of `derivedKeys`: a scheduled key there would waive the 'uncounted leak' check and widen its leak
+ * multiset to `maxTotal` (review of PR #1086, DESIGN §37.496).
+ */
+function selfSplitsOf(gd, key) {
+  const rec = gd && typeof gd.enemy === 'function' ? gd.enemy(key) : null;
+  const skills = rec && Array.isArray(rec.skills) ? rec.skills : [];
+  return skills.some((sk) => sk && sk.prefabKey === '0' && sk.bbStr && sk.bbStr.enemy_key === key) ? 1 : 0;
+}
+
+/**
  * How many `child` enemies one `parent` can leave behind, when its data says so: a talent naming the child
  * (`<X>.enemy_key`) with a count (`<X>.cnt`, e.g. 磨砻 DeadSpawn 2, 烹泉 4, 沉沙's unconsumed blades ≤ 4) or without one
- * (DeathRattle: the 术师 of a 术师快艇 = 1) — the sim's kitDeathSpawn / kitBlades / DeathRattle kits. Explicit
- * self-splits and SummonToken cooldowns also give bounds. null when the data gives no such bound (e.g. BornBugs).
+ * (DeathRattle: the 术师 of a 术师快艇 = 1) — the sim's kitDeathSpawn / kitBlades / DeathRattle kits — plus a periodic
+ * `SummonToken` skill naming it: one cast per `cooldown` within `maxTime` (巨岩蛛 also drop their death children
+ * after summoning all battle long). null when the data gives no such bound (e.g. BornBugs).
  */
-function offspringPerParent(gd, parent, child, timeLimit) {
+function offspringPerParent(gd, parent, child, maxTime) {
   const rec = gd && typeof gd.enemy === 'function' ? gd.enemy(parent) : null;
   const t = rec && rec.talents && typeof rec.talents === 'object' ? rec.talents : null;
   if (!t || !t.bbStr || typeof t.bbStr !== 'object') return null;
@@ -532,15 +543,10 @@ function offspringPerParent(gd, parent, child, timeLimit) {
     else if (prefix === 'DeathRattle') n = (n || 0) + 1;
     else return null; // a countless summon talent (a boss's endless 余音): no bound from data
   }
-  // The same-key 集养者 splits once. Giant rock spiders also summon the deathrattle
-  // child periodically while alive, so the death count alone is not their bound.
-  for (const sk of rec.skills || []) {
-    if (sk.bbStr?.enemy_key !== child) continue;
-    if (parent === child && sk.prefabKey === '0') n = (n || 0) + 1;
-    else if (sk.prefabKey === 'SummonToken' && sk.cooldown > 0) {
-      const casts = Math.ceil(timeLimit / sk.cooldown);
-      n = (n || 0) + casts * Math.max(1, Number(sk.bb?.cnt) || 1);
-    }
+  for (const sk of Array.isArray(rec.skills) ? rec.skills : []) {
+    if (!sk || !sk.bbStr || sk.bbStr.enemy_key !== child || sk.prefabKey !== 'SummonToken' || !(sk.cooldown > 0)) continue;
+    const casts = Math.ceil(maxTime / sk.cooldown);
+    n = (n || 0) + casts * Math.max(1, Number(sk.bb && sk.bb.cnt) || 1);
   }
   return n;
 }
@@ -681,17 +687,31 @@ export function specBounds(spec, gd = null) {
   const derived = new Set();
   for (const k of keyCounts.keys()) for (const d of derivedKeys(gd, k)) derived.add(d);
   const maxTotal = spawnCount * 4 + 100;
+  const maxTime = spec && spec.timeLimit > 0 ? spec.timeLimit + 5 : HARD_CAP_SECONDS;
+  // scheduled key → the copies of itself its bodies can split into (selfSplitsOf): extra leaks of that key, counted
+  // like the body (no 'uncounted leak' waiver), billed in 联防 to the leaker who sent the body in
+  const splitCounts = new Map();
+  for (const [k, n] of keyCounts) {
+    const per = selfSplitsOf(gd, k);
+    if (per) splitCounts.set(k, n * per);
+  }
   // 联防: `${childKey}|${sourcePlayerId}` → how many content-spawned children the enemies that leaker sent in can leave
-  // (offspringPerParent per parent; maxTotal when the data gives no bound) — a reported child must belong to a leaker
-  // whose own enemies can have produced it, including a child marked `uniteRuntime` (which is not billed)
+  // (offspringPerParent per parent; maxTotal when the data gives no bound; a self-split's copy per body) — a reported
+  // child must belong to a leaker whose own enemies can have produced it, including a child marked `uniteRuntime`
+  // (which is not billed)
   const derivedSourceCounts = new Map();
   for (const s of Array.isArray(spec && spec.spawns) ? spec.spawns : []) {
     if (!s || typeof s.enemyKey !== 'string' || typeof s.sourcePlayerId !== 'string') continue;
     const n = Math.max(1, Math.min(10_000, Math.floor(Number(s.count) || 1)));
     for (const d of derivedKeys(gd, s.enemyKey)) {
-      const per = offspringPerParent(gd, s.enemyKey, d, spec.timeLimit > 0 ? spec.timeLimit : HARD_CAP_SECONDS);
+      const per = offspringPerParent(gd, s.enemyKey, d, maxTime);
       const ks = `${d}|${s.sourcePlayerId}`;
       derivedSourceCounts.set(ks, Math.min(maxTotal, (derivedSourceCounts.get(ks) || 0) + (per == null ? maxTotal : n * per)));
+    }
+    const split = selfSplitsOf(gd, s.enemyKey);
+    if (split) {
+      const ks = `${s.enemyKey}|${s.sourcePlayerId}`;
+      derivedSourceCounts.set(ks, Math.min(maxTotal, (derivedSourceCounts.get(ks) || 0) + n * split));
     }
   }
   for (const k of keyCounts.keys()) {
@@ -741,11 +761,12 @@ export function specBounds(spec, gd = null) {
   }
   const round = Number(spec && spec.round) || 0;
   return {
-    keyCounts, keySourceCounts, derivedSourceCounts, uncountedKeys, derived, spawnCount, bountyCoins, sources, players,
+    keyCounts, keySourceCounts, derivedSourceCounts, uncountedKeys, derived, splitCounts, spawnCount, bountyCoins, sources,
+    players,
     // content spawns (splits, summons, boss minions) can add enemies beyond the schedule
     maxTotal,
     layerCap: 60 + 4 * round,
-    maxTime: spec && spec.timeLimit > 0 ? spec.timeLimit + 5 : HARD_CAP_SECONDS,
+    maxTime,
   };
 }
 
@@ -828,7 +849,8 @@ export function validateClientResult(spec, raw, { gd = null } = {}) {
     };
     const takeSource = (key, src) => takeFrom(sourceLeft, key, src);
     // a content-spawned enemy (split, summon): billed only to a leaker who sent in a parent, within its offspring bound
-    const takeDerived = (key, src) => B.derived.has(key) && takeFrom(derivedLeft, key, src);
+    // (a 集养者's copy of itself: within its bodies' splits, B.splitCounts)
+    const takeDerived = (key, src) => (B.derived.has(key) || B.splitCounts.has(key)) && takeFrom(derivedLeft, key, src);
     let coinsSum = 0;
     const perPlayer = {};
     for (const pid of pids) {
@@ -850,7 +872,8 @@ export function validateClientResult(spec, raw, { gd = null } = {}) {
           if (!B.keyCounts.has(key) && !B.derived.has(key)) return bad('leak key');
           const n = (leakCount.get(key) || 0) + 1;
           leakCount.set(key, n);
-          const bound = (B.keyCounts.get(key) || 0) + (B.derived.has(key) ? B.maxTotal : 0);
+          // the schedule, the copies its bodies split into (counted like them), and a content spawn's allowance
+          const bound = (B.keyCounts.get(key) || 0) + (B.splitCounts.get(key) || 0) + (B.derived.has(key) ? B.maxTotal : 0);
           if (n > bound) return bad('leak multiset');
           // a leak costs LP unless the enemy never counts (data notCountInTotal, countInTotal false, boss / part
           // entries); content-spawned keys (summons, splits) may carry their own flag

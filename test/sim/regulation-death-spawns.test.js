@@ -368,3 +368,45 @@ test('a giant rock spider can create more 联防 children than its deathrattle c
     assert.equal(uniteSurvivors({ notReentered: new Map() }, checked.result).get(sourcePlayerId), 1);
   } finally { match.m.dispose(); }
 });
+
+// review of PR #1086: the 集养者's own key stays out of the content-spawn set — a scheduled body and its one split copy
+// must leak counted (LP) and no more than one copy per body may be reported, as for any scheduled key
+for (const rulesVersion of [version, 'act3autochess@V3_1_1']) {
+  test(`${rulesVersion}: the result audit refuses an uncounted or extra 集养者 split leak on a normal field`, () => {
+    const data = getVersionData(rulesVersion);
+    const match = makeMatch({ version: rulesVersion, data, mode: 'coop', humans: 2, fake: true, instant: false }).start();
+    try {
+      match.toPrep(1, { band: 'band_amiya' });
+      const gd = match.m.gd;
+      for (const key of ['enemy_1436_dsdivi', 'enemy_1436_dsdivi_2']) {
+        const route = { motion: 'WALK', start: [9, 3], end: [9, 2], steps: [] };
+        const players = [{ playerId: 'p_0', seat: 0, side: 'L', colOffset: 0, units: [], bonds: {} }];
+        const spawns = [{ enemyKey: key, route, sourcePlayerId: 'p_0' }];
+        const spec = { kind: 'normal', round: 1, timeLimit: 30, spawns, players };
+        const h = makeBattle({
+          kind: 'normal', content: 'generic', extraContent: [enemiesMod], defs: { enemies: data.enemies },
+          enemies: spawns.map(s => ({ ...s, key: s.enemyKey })), players, autoFinish: true, timeLimit: spec.timeLimit,
+        });
+        h.step();
+        const parent = h.enemies().find(e => e.defId === key);
+        h.b.dealDamage(null, parent, { amount: parent.s.maxHp * 0.6, type: 'true' });
+        h.runToEnd(spec.timeLimit);
+        const honest = compactResult(h.result());
+        const ok = validateClientResult(spec, honest, { gd });
+        assert.equal(ok.ok, true, `${key}: ${ok.reason}`);
+        assert.equal(ok.result.perPlayer.p_0.leaked.length, 2, key);
+        const forge = (fn) => {
+          const r = JSON.parse(JSON.stringify(honest));
+          fn(r.perPlayer.p_0);
+          return validateClientResult(spec, r, { gd });
+        };
+        const uncounted = forge((p) => { for (const l of p.leaked) l.counted = false; p.perfect = true; });
+        assert.equal(uncounted.ok, false, `${key}: an uncounted body and copy settle as a perfect round`);
+        assert.match(String(uncounted.reason), /uncounted leak/, key);
+        const extra = forge((p) => { p.leaked.push({ ...p.leaked[0] }); });
+        assert.equal(extra.ok, false, `${key}: a second copy of one body`);
+        assert.match(String(extra.reason), /leak multiset/, key);
+      }
+    } finally { match.m.dispose(); }
+  });
+}
