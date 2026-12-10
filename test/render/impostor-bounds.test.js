@@ -225,8 +225,8 @@ describe('impostor box (render/units.js impostorBox, playedClips)', () => {
     const once = [...m].filter(([, o]) => o).map(([n]) => n).sort();
     const loops = [...m].filter(([, o]) => !o).map(([n]) => n).sort();
     assert.deepEqual(once, ['Move_Begin', 'Move_End', 'Skill_1_Begin', 'Skill_2_Begin', 'Skill_2_End', 'Start', 'Start_B', 'Stun_Begin']);
-    assert.deepEqual(loops, ['Attack_B', 'Attack_Begin', 'Attack_End', 'Attack_Loop', 'Die', 'Die_B', 'Idle', 'Idle_B', 'Move_Loop', 'Run_Loop', 'Skill_1_Loop', 'Skill_2_Idle', 'Skill_2_Loop', 'Stun']);
-    assert.ok(!m.has('Attack_Down'), 'attackDown is no clip the renderer plays');
+    assert.deepEqual(loops, ['Attack_B', 'Attack_Begin', 'Attack_Down', 'Attack_End', 'Attack_Loop', 'Die', 'Die_B', 'Idle', 'Idle_B', 'Move_Loop', 'Run_Loop', 'Skill_1_Loop', 'Skill_2_Idle', 'Skill_2_Loop', 'Stun']);
+    assert.equal(m.get('Attack_Down'), false, 'attackDown is sized as a looping attack clip');
     // a name that is the deploy clip and the idle clip loops
     assert.equal(units.playedClips({ idle: 'Idle', deploy: 'Idle' }).get('Idle'), false);
     assert.equal(units.playedClips(null).size, 0);

@@ -493,7 +493,7 @@ export function playedClips(anims, forms = null) {
   const roles = (r) => {
     if (!r || typeof r !== 'object') return;
     add(r.idle, false); add(r.deploy, true); add(r.die, false);
-    clip(r.attack, false); clip(r.skill, true); clip(r.move, true); clip(r.run, true); clip(r.stun, true);
+    clip(r.attack, false); clip(r.attackDown, false); clip(r.skill, true); clip(r.move, true); clip(r.run, true); clip(r.stun, true);
     if (r.skills && typeof r.skills === 'object') for (const s of Object.values(r.skills)) clip(s, true);
   };
   roles(anims);
@@ -994,6 +994,7 @@ export class UnitView {
         if (this.info.kind === 'op') {
           actor.setVariety(attackVarietyOf(this.info.diy?.charId || this.info.spine || this.info.defId), this.id);
           actor.blockedNow = () => !!(this.flags & UF.BLOCKED);
+          actor.downNow = () => this.dir === 'DOWN';
         }
         // Query at attack time: late index loads, skill slots and facing changes need no new model or request.
         actor.skillAttackMode = () => {

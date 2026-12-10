@@ -9,8 +9,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { installFakePixi } from './fakepixi.js';
+import { installFakePixi, fakeViewCtx } from './fakepixi.js';
 import { ATTACK_VARIETY, attackVarietyOf } from '../../public/js/render/attackVariety.js';
+import { presetCamera } from '../../public/js/render/projection.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const assets = JSON.parse(readFileSync(path.join(ROOT, 'data/assets.json'), 'utf8'));
@@ -41,7 +42,13 @@ function swing(a, interval = 1.2, lead = 0.02) {
   return wound;
 }
 
+const BACK_OMITS = new Set([
+  // 棘刺 Back skeleton ships Skill2_1 only (no Skill2_2); SpineActor gracefully falls back to Attack_1 on Back.
+  'char_293_thorns:Skill2_2',
+]);
+
 test('every rule names clips of the operator\'s own models, keyed by the clip our roles play in that mode (char ids only)', () => {
+  const namesOf = (p) => (p == null ? [] : typeof p === 'string' ? [p] : p.clips);
   for (const [charId, modes] of Object.entries(ATTACK_VARIETY)) {
     assert.match(charId, /^char_\d+_[a-z0-9]+$/, 'a character id, never a chess id');
     const sp = assets.chars[charId]?.spine;
@@ -55,9 +62,16 @@ test('every rule names clips of the operator\'s own models, keyed by the clip ou
         const loops = [e.anims.attack?.loop, slot != null ? e.anims.skills?.[slot]?.loop : null].filter(Boolean);
         for (const [from, rule] of Object.entries(rows)) {
           assert.ok(loops.includes(from), `${charId} ${side} ${mode}: ${from} is a clip our roles play (${loops.join(' / ')})`);
-          const named = [rule.free, rule.blocked].flatMap((p) => (p == null ? [] : typeof p === 'string' ? [p] : p.clips));
-          assert.ok(named.length, `${charId} ${mode} ${from} says something`);
-          for (const clip of named) assert.ok(clip in e.animations, `${charId} ${side} has ${clip}`);
+          const baseNamed = [rule.free, rule.blocked].flatMap(namesOf);
+          const downNamed = [rule.down, rule.blockedDown].flatMap(namesOf);
+          assert.ok(baseNamed.length + downNamed.length, `${charId} ${mode} ${from} says something`);
+          for (const clip of baseNamed) {
+            if (side === 'back' && BACK_OMITS.has(`${charId}:${clip}`)) continue;
+            assert.ok(clip in e.animations, `${charId} ${side} has ${clip}`);
+          }
+          if (side === 'front') {
+            for (const clip of downNamed) assert.ok(clip in e.animations, `${charId} ${side} has ${clip}`);
+          }
         }
       }
     }
@@ -188,4 +202,241 @@ test('a Front ⇄ Back swap during 伺夜 S3 keeps the turn: the new model resto
   b.setSkill(true);                       // a real new activation still starts over
   run(b, 0.1);
   assert.equal(swing(b, 1), 'Skill3_Attack_A');
+});
+
+test('棘刺 S3: plays Skill2_2 on Front (unblocked and blocked), falls back to Attack_1 on Back; Default keeps Attack_2 / Attack_1', () => {
+  const a = actor('char_293_thorns');
+  let blocking = false;
+  a.blockedNow = () => blocking;
+  assert.equal(swing(a, 1.3), 'Attack_2');
+  blocking = true;
+  assert.equal(swing(a, 1.3), 'Attack_1');
+  a.setSkillIndex(2);
+  a.setSkill(true);
+  assert.equal(swing(a, 1.3), 'Skill2_2', 'S3 blocked');
+  blocking = false;
+  assert.equal(swing(a, 1.3), 'Skill2_2', 'S3 unblocked');
+  const b = actor('char_293_thorns', { side: 'back' });
+  b.setSkillIndex(2);
+  b.setSkill(true);
+  assert.equal(swing(b, 1.3), 'Attack_1', 'Back skeleton lacks Skill2_2: falls back to Attack_1');
+});
+
+test('仇白 S2: casts Skill_2 once on activation, then attacks with Attack unblocked and Combat_A / Combat_B while blocking', () => {
+  const a = actor('char_4082_qiubai');
+  let blocking = false;
+  a.blockedNow = () => blocking;
+  a.setSkillIndex(1);
+  a.setSkill(true);
+  assert.equal(a.current, 'Skill_2', 'one-shot S2 cast clip plays on activation');
+  run(a, 2);
+  assert.equal(swing(a, 1.3), 'Attack', 'unblocked S2 swing');
+  blocking = true;
+  const seen = Array.from({ length: 16 }, () => swing(a, 1.3));
+  assert.deepEqual([...new Set(seen)].sort(), ['Combat_A', 'Combat_B'], 'blocked S2 swings pick Combat_A / Combat_B');
+});
+
+test('贝洛内 S3: alternates Attack_A / Attack_B without repeating instead of Skill_3_Back, while keeping Skill_3_Idle between swings', () => {
+  const a = actor('char_4037_demetr');
+  a.setSkillIndex(2);
+  a.setSkill(true);
+  assert.equal(a.current, 'Skill_3_Begin');
+  run(a, 2);
+  const seen = [];
+  for (let i = 0; i < 8; i++) {
+    seen.push(swing(a, 1.2));
+    assert.equal(a.current, 'Skill_3_Idle', 'returns to Skill_3_Idle between swings');
+  }
+  assert.deepEqual([...new Set(seen)].sort(), ['Attack_A', 'Attack_B']);
+  for (let i = 1; i < seen.length; i++) assert.notEqual(seen[i], seen[i - 1]);
+  a.setSkill(false);
+  assert.equal(a.current, 'Skill_3_End');
+});
+
+test('维什戴尔, 望, 重岳, 阿斯卡纶, 弑君者, 予愿安洁莉娜, Sharp: verified official multi-clip and blocked rules', () => {
+  // 维什戴尔: Attack_A/B/C (noRepeat) and Attack_Down_A/B/C (noRepeat) facing DOWN; Back falls back to Attack_A/B/C
+  const w = actor('char_1035_wisdel');
+  let down = false;
+  w.downNow = () => down;
+  const wFree = Array.from({ length: 18 }, () => swing(w, 2));
+  assert.deepEqual([...new Set(wFree)].sort(), ['Attack_A', 'Attack_B', 'Attack_C']);
+  for (let i = 1; i < wFree.length; i++) assert.notEqual(wFree[i], wFree[i - 1]);
+  down = true;
+  const wDown = Array.from({ length: 18 }, () => swing(w, 2));
+  assert.deepEqual([...new Set(wDown)].sort(), ['Attack_Down_A', 'Attack_Down_B', 'Attack_Down_C']);
+  for (let i = 1; i < wDown.length; i++) assert.notEqual(wDown[i], wDown[i - 1]);
+  const wBack = actor('char_1035_wisdel', { side: 'back' });
+  wBack.downNow = () => true;
+  assert.ok(['Attack_A', 'Attack_B', 'Attack_C'].includes(swing(wBack, 2)), 'Back lacks *_Down clips: falls back to free pool');
+
+  // 望: Default/S1 alternate Attack_1_A/B; S2 alternates Attack_2_A/B
+  const wang = actor('char_2027_wang');
+  assert.deepEqual([swing(wang, 1.5), swing(wang, 1.5), swing(wang, 1.5)], ['Attack_1_A', 'Attack_1_B', 'Attack_1_A']);
+  wang.setSkillIndex(1);
+  wang.setSkill(true);
+  assert.deepEqual([swing(wang, 1.5), swing(wang, 1.5), swing(wang, 1.5)], ['Attack_2_A', 'Attack_2_B', 'Attack_2_A']);
+
+  // 重岳, 阿斯卡纶: inTurn Attack_A / Attack_B
+  for (const id of ['char_2024_chyue', 'char_4132_ascln']) {
+    const a = actor(id);
+    assert.deepEqual([swing(a, 1), swing(a, 1), swing(a, 1)], ['Attack_A', 'Attack_B', 'Attack_A']);
+  }
+
+  // 弑君者: random Attack_A/B in Default, Skill_1_A/B in S1
+  const cr = actor('char_1502_crosly');
+  assert.deepEqual([...new Set(Array.from({ length: 16 }, () => swing(cr, 1)))].sort(), ['Attack_A', 'Attack_B']);
+  cr.setSkillIndex(0);
+  cr.setSkill(true);
+  run(cr, 2);
+  assert.deepEqual([...new Set(Array.from({ length: 16 }, () => swing(cr, 1)))].sort(), ['Skill_1_A', 'Skill_1_B']);
+
+  // 予愿安洁莉娜 S3 blocked → Skill_3_Combat; Sharp Default blocked → Combat
+  const ag = actor('char_1015_aglna2');
+  let blk = false;
+  ag.blockedNow = () => blk;
+  ag.setSkillIndex(2);
+  ag.setSkill(true);
+  run(ag, 2);
+  assert.equal(swing(ag, 1.5), 'Skill_3_Loop');
+  blk = true;
+  assert.equal(swing(ag, 1.5), 'Skill_3_Combat');
+  const sh = actor('char_617_sharp2');
+  sh.blockedNow = () => blk;
+  blk = false;
+  assert.equal(swing(sh, 1.2), 'Attack');
+  blk = true;
+  assert.equal(swing(sh, 1.2), 'Combat');
+});
+
+test('领主 via:combat guard (银灰 / 霜叶 / 断崖) and 烈夏 / 灰毫 downward vs blocked attacks', () => {
+  for (const id of ['char_172_svrash', 'char_193_frostl', 'char_294_ayer']) {
+    const a = actor(id);
+    let down = true, blocking = false;
+    a.downNow = () => down;
+    a.blockedNow = () => blocking;
+    assert.equal(swing(a, 1.3), 'Attack', `${id}: unblocked DOWN never plays Combat_Down`);
+    blocking = true;
+    assert.equal(swing(a, 1.3), 'Combat_Down', `${id}: blocked DOWN plays Combat_Down`);
+    down = false;
+    assert.equal(swing(a, 1.3), 'Combat', `${id}: blocked non-DOWN plays Combat`);
+    // Back skeleton has no Combat_Down: falls back to Combat while blocking
+    const b = actor(id, { side: 'back' });
+    b.downNow = () => true;
+    b.blockedNow = () => true;
+    assert.equal(swing(b, 1.3), 'Combat', `${id}: Back blocked falls back to Combat`);
+  }
+  // 霜叶 S2 keeps the same guard
+  const fl = actor('char_193_frostl');
+  let flBlk = false;
+  fl.downNow = () => true;
+  fl.blockedNow = () => flBlk;
+  fl.setSkillIndex(1);
+  fl.setSkill(true);
+  assert.equal(swing(fl, 1.3), 'Attack');
+  flBlk = true;
+  assert.equal(swing(fl, 1.3), 'Combat_Down');
+
+  // 烈夏 / 灰毫: unblocked DOWN plays Attack_Down / Attack01_Down, blocked plays melee Combat / Attack02
+  for (const [id, downClip, blockedClip] of [['char_194_leto', 'Attack_Down', 'Combat'], ['char_431_ashlok', 'Attack01_Down', 'Attack02']]) {
+    const a = actor(id);
+    let blocking = false;
+    a.downNow = () => true;
+    a.blockedNow = () => blocking;
+    assert.equal(swing(a, 1.5), downClip, `${id} unblocked DOWN`);
+    blocking = true;
+    assert.equal(swing(a, 1.5), blockedClip, `${id} blocked DOWN`);
+  }
+});
+
+test('ordinary downward attacks: UnitView wires downNow from dir === DOWN and sizes attackDown into the impostor box', async () => {
+  const { UnitView } = await import('../../public/js/render/units.js');
+  const ctx = fakeViewCtx(fake.P, {
+    cam: () => presetCamera('normal', { width: 1280, height: 720 }),
+    assets: {
+      picture: () => null,
+      hasBack: () => true,
+      spineEntry: (_id, { back }) => assets.chars.char_134_ifrit.spine[back ? 'back' : 'front'],
+      spine: { acquire: async (entry) => dataOf(entry), release() {} },
+    },
+  });
+  const v = new UnitView(ctx, { id: 9, kind: 'op', side: 'ally', spine: 'char_134_ifrit', maxHp: 100, dir: 'RIGHT' });
+  await new Promise((r) => setImmediate(r));
+  try {
+    assert.equal(v.actor._attackClip().loop, 'Attack');
+    v.setDir('DOWN');
+    assert.equal(v.actor._attackClip().loop, 'Attack_Down');
+    assert.equal(swing(v.actor, 2.9), 'Attack_Down');
+    assert.equal(v._clipNames().get('Attack_Down'), false, 'Attack_Down included in impostor clip list');
+    v.setDir('LEFT');
+    assert.equal(v.actor._attackClip().loop, 'Attack');
+  } finally { v.destroy(); }
+});
+
+test('first-attack begin clip: plays once from idle, transitions into loop on time, skips mid-volley, and replays after Attack_End', () => {
+  // 提丰: Attack_Begin 0.167 s -> Attack_Loop 2.4 s (hit 0.033 s) -> Attack_End; same for Attack_Down_*
+  const ty = actor('char_2012_typhon');
+  assert.equal(ty.windUp(2.4, 0.5), false, 'still earlier than begin + hit');
+  assert.equal(ty.windUp(2.4, 0.2), true, 'enters Attack_Begin at begin + hit');
+  assert.equal(ty.current, 'Attack_Begin');
+  run(ty, 0.17);
+  assert.equal(ty.current, 'Attack_Loop', 'transitions to Attack_Loop after Attack_Begin');
+  run(ty, 0.03);
+  ty.attack(2.4);
+  assert.equal(ty.current, 'Attack_Loop');
+  // Mid-volley (still in mode === attack): next wind-up does NOT replay Attack_Begin
+  run(ty, 2.35);
+  assert.equal(ty.mode, 'attack');
+  assert.equal(ty.windUp(2.4, 0.03), true);
+  assert.equal(ty.current, 'Attack_Loop');
+  run(ty, 0.03);
+  ty.attack(2.4);
+  // Volley ends -> plays Attack_End -> returns to base -> next volley plays Attack_Begin again
+  run(ty, 2.5);
+  assert.equal(ty.mode, 'base');
+  assert.equal(ty.current, 'Attack_End');
+  assert.equal(ty.windUp(2.4, 0.2), true);
+  assert.equal(ty.current, 'Attack_Begin');
+
+  // Facing DOWN: Attack_Down_Begin -> Attack_Down_Loop -> Attack_Down_End
+  const tyDown = actor('char_2012_typhon');
+  tyDown.downNow = () => true;
+  assert.equal(tyDown.windUp(2.4, 0.2), true);
+  assert.equal(tyDown.current, 'Attack_Down_Begin');
+  run(tyDown, 0.17);
+  assert.equal(tyDown.current, 'Attack_Down_Loop');
+  run(tyDown, 0.03);
+  tyDown.attack(2.4);
+  run(tyDown, 2.5);
+  assert.equal(tyDown.current, 'Attack_Down_End');
+
+  // 响石: hits[Attack_Loop] = [0] — Attack_Begin (0.667 s) now winds up cleanly, including early attack() during begin
+  const rm = actor('char_4194_rmixer');
+  assert.equal(rm.windUp(1.2, 0.667), true);
+  assert.equal(rm.current, 'Attack_Begin');
+  run(rm, 0.2);
+  rm.attack(1.2); // early arrival during Attack_Begin still transitions cleanly to Attack_Loop
+  assert.equal(rm.current, 'Attack_Loop');
+
+  // 风笛 facing DOWN: Attack_Loop_Down shares Attack_Begin / Attack_End with Attack_Loop
+  const bp = actor('char_222_bpipe');
+  bp.downNow = () => true;
+  assert.equal(bp.windUp(0.833, 0.43), true);
+  assert.equal(bp.current, 'Attack_Begin');
+  run(bp, 0.18);
+  assert.equal(bp.current, 'Attack_Loop_Down');
+  run(bp, 0.25);
+  bp.attack(0.833);
+  run(bp, 1.0);
+  assert.equal(bp.current, 'Attack_End');
+
+  // 凛御银灰: Attack_Begin composes with ATTACK_VARIETY random clip selection
+  const sv = actor('char_1045_svash2', { seed: 'u42' });
+  assert.equal(sv.windUp(1.2, 0.6), true);
+  assert.equal(sv.current, 'Attack_Begin');
+  run(sv, 0.15);
+  const chosen = sv.current;
+  assert.ok(['Attack_A', 'Attack_B', 'Attack_C'].includes(chosen), `transitions into chosen variety clip (${chosen})`);
+  run(sv, 0.45);
+  sv.attack(1.2);
+  assert.equal(sv.current, chosen, 'attack() preserves the clip committed before Attack_Begin');
 });
