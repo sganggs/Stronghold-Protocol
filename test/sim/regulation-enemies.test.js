@@ -1273,20 +1273,60 @@ test('炫目刀技厨师: ground enemies within 2.5 (including self) gain +50 AS
   assert.equal(h.b.errors.length, 0);
 });
 
-test('萨卡兹子裔责罚者: temporary silence does not halt attack-SP charging; 4th attack after silence ends stuns', () => {
+// PRs #1084 (【责罚】's damage) and #1085 (charging under silence), merged by hand (DESIGN §37.498 / §37.499): the charged
+// attack turn casts the skill in the strike's place — PRTS 「自身半径1.0范围内存在我方单位时可触发：对范围内的我方单位造成
+// 4s晕眩与攻击力100%的物理伤害」, 「大多数技能自动触发会占用攻击间隔」
+const wall2 = () => chessRec({ id: 't_wall2', profession: 'TANK', stats: { atk: 0, maxHp: 1e7, def: 0, res: 0, blockCnt: 3 }, rangeGrid: [[0, 0]], skill: null });
+function punishField(key) {
   const h = fight({
-    defs: { enemies: V11.enemies, chess: CHESS },
-    units: [{ chessId: 't_wall', row: 9, col: 8, uid: 1 }],
+    defs: { enemies: V11.enemies, chess: { ...CHESS, t_wall2: wall2() } },
+    units: [{ chessId: 't_wall', row: 9, col: 8, uid: 1 }, { chessId: 't_wall2', row: 10, col: 8, uid: 2 }],
     timeLimit: 60,
   });
   h.step(1);
-  const w1 = h.allies()[0];
-  const e = put(h, 'enemy_1362_dfat', [9, 8]);
-  // Silence across attacks 1-2 (bat 4 s): attack SP still charges so attack 4 stuns once silence ends.
+  const w1 = h.allies().find((u) => u.uid === 1);
+  const w2 = h.allies().find((u) => u.uid === 2);
+  const e = put(h, key, [9, 8]);
+  return { h, w1, w2, e, taken: (u) => u.s.maxHp - u.hp };
+}
+
+test('萨卡兹子裔责罚者 / 惩戒者: the charged 4th attack turn casts 【责罚】 instead of striking — 100% ATK physical skill damage and the stun to every ally within 1.0, the struck one once', () => {
+  for (const key of ['enemy_1362_dfat', 'enemy_1362_dfat_2']) {
+    const { h, w1, w2, e, taken } = punishField(key);
+    const atk = e.s.atk;
+    h.runUntil(() => e.stats.attacks >= 3, 25);
+    assert.equal(taken(w2), 0, `${key}: no splash before the skill`);
+    assert.ok(near(taken(w1), atk * 3), `${key}: three strikes on the blocker`);
+    assert.ok(h.runUntil(() => taken(w2) > 0, 15), `${key}: the skill is cast`);
+    assert.equal(e.stats.attacks, 3, `${key}: the cast took the 4th turn's strike`);
+    assert.ok(near(taken(w1), atk * 4), `${key}: the blocker takes the skill hit, no strike beside it`);
+    assert.ok(near(taken(w2), atk), `${key}: the ally 1.0 away takes 100% ATK physical`);
+    assert.ok(w1.s.flags.stun && w2.s.flags.stun, `${key}: both stunned`);
+    assert.equal(h.b.errors.length, 0, key);
+  }
+});
+
+test('萨卡兹子裔责罚者: silence blocks the cast, not the charging — silenced strikes fill the bar, a charged attack under silence is a plain strike, the first turn after it casts', () => {
+  const { h, w1, w2, e, taken } = punishField('enemy_1362_dfat');
+  const atk = e.s.atk;
+  // silence over strikes 1–4 (bat 4 s): the bar fills by strike 3, strike 4 is still a strike (no splash, no stun)
+  h.b.applyStatus(e, 'silence', { duration: 13 });
+  h.runUntil(() => e.stats.attacks >= 4, 30);
+  assert.ok(near(taken(w1), atk * 4), 'four plain strikes');
+  assert.equal(taken(w2), 0, 'no splash while silenced');
+  assert.ok(!w1.s.flags.stun && !w2.s.flags.stun, 'no stun while silenced');
+  assert.ok(h.runUntil(() => taken(w2) > 0, 15), 'the first attack turn after the silence casts');
+  assert.equal(e.stats.attacks, 4, 'that turn is the skill, not a strike');
+  assert.ok(w1.s.flags.stun && w2.s.flags.stun, 'both stunned');
+  assert.equal(h.b.errors.length, 0);
+});
+
+test('萨卡兹子裔责罚者: a silence over the first two strikes does not delay the skill (attack SP keeps charging)', () => {
+  const { h, w1, e } = punishField('enemy_1362_dfat');
   h.b.applyStatus(e, 'silence', { duration: 7 });
   h.runUntil(() => e.stats.attacks >= 3, 25);
-  assert.ok(!w1.s.flags.stun, 'no stun before 4th attack');
-  h.runUntil(() => e.stats.attacks >= 4, 15);
-  assert.ok(w1.s.flags.stun, '4th attack stuns after temporary silence');
+  assert.ok(!w1.s.flags.stun, 'no stun before the charged turn');
+  assert.ok(h.runUntil(() => w1.s.flags.stun, 6), 'the 4th attack turn casts and stuns');
+  assert.equal(e.stats.attacks, 3);
   assert.equal(h.b.errors.length, 0);
 });
