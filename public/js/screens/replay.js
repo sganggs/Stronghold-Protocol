@@ -76,12 +76,16 @@ async function resolveBrowserReplayContent(cs, { vanillaCs = null } = {}) {
   if (active && active.data && cs && active.cs === cs) {
     return { ...active, cs: active.cs || 'version' };
   }
-  if (data.contentId() !== null) {
+  const moddedConflict = () => {
     const err = new Error(t('当前页面已加载插件内容集，请先离开插件同盟后再观看官方原版回放。'));
     err.code = 'replay-modded-conflict';
-    throw err;
-  }
+    return err;
+  };
+  if (data.contentId() !== null) throw moddedConflict();
   await Promise.all(SIM_DATA_FILES.map((n) => data.load(n)));
+  // a content set (a lobby preview, a room's plugins) may have mounted while the files loaded: its files are the
+  // store's now, and getRaw would hand them to the worker as the official ones (review of PR #1068)
+  if (data.contentId() !== null) throw moddedConflict();
   const rawData = {};
   for (const n of SIM_DATA_FILES) {
     rawData[n] = data.getRaw(n) || data.get(n) || null;
