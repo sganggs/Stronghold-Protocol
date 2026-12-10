@@ -415,7 +415,7 @@
         "enemy_1121_lifbos_2": [30,0,30,6323,70029]
       },
       "hooks": [1,123,6900,430,430,1209,1194,2281,13,115,11,11,0,15064,0,18,104,102,1,24,0,0,15],
-      "events": {"atk":512,"deploy":17,"die":13,"dmg":1194,"engage":7,"fx":74,"leak":102,"rate":125,"skill":22,"spawn":113,"status":116},
+      "events": {"atk":512,"deploy":17,"die":13,"dmg":1194,"engage":7,"fx":74,"leak":102,"rate":166,"skill":22,"spawn":113,"status":157},
       "fx": {"aoe":10,"appear":5,"disappear":5,"dodge":15,"dp":2,"liberate":8,"phase":13,"slash":16},
       "snaps": "74683f92 41153e21 1bd10e38 4b6842fc 147c5988 1bc87e1e b7709883 80f34af6 eba47ac7 c0f08a7e 562d47d0 d608997f c7571956 935e0037 57226c58 7f2f28f5 0f44a794 fcf12f3d b146634b c92f8cea 0fa294a2 0bd3493e 891bb8d0"
     },

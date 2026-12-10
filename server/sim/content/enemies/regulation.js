@@ -587,7 +587,7 @@ const PUNISH_RADIUS = 1;
  * ai.js beforeAttack) and restarts the attack interval as a strike would. With nobody in that radius the attack goes
  * ahead and the skill stays charged. Silence (the ability is silenceable) blocks the cast, not the charging (PR #1085):
  * silenced strikes still fill the bar and the first attack turn after the silence casts. PR #1084 (the damage) and
- * PR #1085 (the charging), merged by hand (DESIGN §37.498). Attack.enemy_key replaces it on death (PRTS: no delay).
+ * PR #1085 (the charging), merged by hand (DESIGN §37.498, §37.499). Attack.enemy_key replaces it on death (PRTS: no delay).
  */
 function kitDfat(ab) {
   const sk = ab.sk.StunAttack;
