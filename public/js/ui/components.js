@@ -228,14 +228,14 @@ export function TierChip({ tier, golden = false, size = 'md', class: cls, overla
  * there too — in the same official 规程 screenshot the open 不屈 card ([2,3], 3 members) draws 2_2 while its strip disc is
  * unbroken (§37.342 review). The strip, the briefing and the banned groups keep the version's rule.
  * The segmented N_k rings are the member count toward activation (inactive progress: k of N members); disabled
- * (本局禁用) or no count → 1_0. N is at most 4 (the sprites stop at 4_4; no official bond starts higher).
- * @param {{ active?: boolean, disabled?: boolean, members?: number, minCount?: number, phased?: boolean, split?: boolean }} [props]
+ * (本局禁用) or no count → 1_0. Downward bonds exceeding maxCount use 1_0 instead. N is at most 4 (the sprites stop at 4_4; no official bond starts higher).
+ * @param {{ active?: boolean, disabled?: boolean, members?: number, minCount?: number, maxCount?: number|null, phased?: boolean, split?: boolean }} [props]
  *   split: the lit ring is N_N by the first threshold (default: a 盟约 period, !phased)
  * @returns {{ key: string, lit: boolean, progress: boolean, filled: number, full: boolean }}
  */
-export function bondFrame({ active = false, disabled = false, members = 0, minCount = 0, phased = false, split = !phased } = {}) {
+export function bondFrame({ active = false, disabled = false, members = 0, minCount = 0, maxCount = null, phased = false, split = !phased } = {}) {
   const lit = !!active && !disabled;
-  const progress = !active && !disabled && minCount > 0;
+  const progress = !active && !disabled && minCount > 0 && (maxCount == null || members <= maxCount);
   const n = Math.max(1, Math.min(4, minCount | 0 || 1));
   const filled = progress ? Math.max(0, Math.min(n, members | 0)) : 0;
   const key = lit ? (split ? `${n}_${n}` : '1_1') : progress ? `${n}_${Math.max(1, filled)}` : '1_0';
@@ -253,7 +253,7 @@ const CROPPED_BOND_ARCS = {
 /**
  * Bond disc: round glyph disc in the official ring (full once active, member progress before it: bondFrame), stack
  * count and name.
- * @param {{ name?: string, icon?: string, count?: number, layers?: number, members?: number, minCount?: number,
+ * @param {{ name?: string, icon?: string, count?: number, layers?: number, members?: number, minCount?: number, maxCount?: number|null,
  *   tier?: number, active?: boolean, disabled?: boolean, layersDisabled?: boolean, size?: 'sm'|'md'|'lg',
  *   showName?: boolean, onClick?: Function, class?: string, title?: string, cross?: boolean, tag?: any, phased?: boolean,
  *   split?: boolean }} props
@@ -266,14 +266,14 @@ const CROPPED_BOND_ARCS = {
  *   popup's header disc)
  */
 export function BondDisc({
-  name = '', icon, count, layers, members = 0, minCount = 0, tier = 0, active = false, disabled = false, layersDisabled = false,
+  name = '', icon, count, layers, members = 0, minCount = 0, maxCount = null, tier = 0, active = false, disabled = false, layersDisabled = false,
   size = 'md', showName = true, onClick, class: cls, title, cross = disabled, tag = null, phased = bondPhased(data.get('config')),
   split = !phased,
 }) {
   // Remember which URL failed (a per-URL flag can't race a reset effect).
   const [badSrc, setBadSrc] = useState(null);
   const imgOk = !!icon && badSrc !== icon;
-  const { key, lit, progress, filled, full } = bondFrame({ active, disabled, members, minCount, phased, split });
+  const { key, lit, progress, filled, full } = bondFrame({ active, disabled, members, minCount, maxCount, phased, split });
   const [badFrame, setBadFrame] = useState(null);
   const [croppedFrame, setCroppedFrame] = useState(null);
   const frameUrl = uiUrl(data.get('assets'), key);

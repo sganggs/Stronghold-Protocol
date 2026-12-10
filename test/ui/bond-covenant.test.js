@@ -355,3 +355,24 @@ test('zero-member no-stack bonds with internal layers leave the strip, flyout an
   check();
   for (const id of Object.keys(VERSIONS)) withVersion(id, check);
 });
+
+test('独行: exceeding its maximum member count leaves a neutral disc on the strip, popup and flyout', () => {
+  const check = () => {
+    const record = data.lookup('bonds', 'soloShip');
+    if (!record) return;
+    assert.equal(record.maxCount, 1);
+    for (const count of [1, 2, 3, 1]) {
+      const active = count === 1;
+      const row = { bondId: 'soloShip', count, tier: active ? 1 : 0, active, layers: 0 };
+      const key = active ? '1_1' : '1_0';
+      const strip = slotOf([row], row.bondId);
+      assert.deepEqual([strip.key, strip.count, hasClass(strip.slot, 'is-full')], [key, null, active]);
+      assert.deepEqual([popupOf(row.bondId, row).ring, popupOf(row.bondId, row).inactive], [key, !active]);
+      assert.deepEqual(drawn(FlyBonds({ bonds: [row], ownerId: 'p_1' })[0].props), { key, count: null });
+    }
+  };
+  eachCovenant(check);
+  withVersion('V3_1', check);
+  data.setContent({ id: 'solo-disc-v3_1_1', values: versionFiles('act3autochess-v3_1_1') });
+  try { check(); } finally { data.setContent(null); }
+});
