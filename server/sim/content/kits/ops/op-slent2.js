@@ -218,9 +218,12 @@ export default {
           }
           /** BLS-Y barrier on operator `a` (once per deployment of hers); `c` = the hpDamage ctx it takes, if any. */
           function giveBarrier(b, u, a, c) {
+            // the card mark (slent2_e_003_t2[mark]) lives on that operator's deployment: a redeploy below 50 % gets it again
+            // (round 107 kit audit: keyed by unit id, once for the whole battle)
             const marks = u.mem.slent2Marks ?? (u.mem.slent2Marks = new Set());
-            if (a.kind !== 'op' || marks.has(a.id)) return;
-            marks.add(a.id);
+            const mark = `${a.id}:${a.deploySeq}`;
+            if (a.kind !== 'op' || marks.has(mark)) return;
+            marks.add(mark);
             let cap = u.s.maxHp * barrierScale * (isRhine(a) ? 2 : 1);
             if (c) { const took = Math.min(cap, c.amount); c.amount -= took; cap -= took; }
             if (cap > 1e-6) b.addBuff(a, { key: `slent2:barrier#${u.id}`, shield: cap, source: u, visible: true, tags: ['talent'] });

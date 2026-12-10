@@ -31,11 +31,14 @@ export default {
       }),
       talents: [
         { install(battle, unit) { // "编入队伍时": every Abyssal Hunter of this player, for the whole battle
-          for (const a of battle.allyUnits) {
-            if (a.kind === 'op' && a.ownerId === unit.ownerId && ABYSSAL.has(a.def?.charId)) {
+          const give = (a) => {
+            if (a.kind === 'op' && a.ownerId === unit.ownerId && ABYSSAL.has(a.def?.charId) && !a.findBuff('talent:skadi_predator')) {
               battle.addBuff(a, { key: 'talent:skadi_predator', mods: { atkPct: num(t0.atk) }, persist: true, allowDead: true, source: unit });
             }
-          }
+          };
+          for (const a of battle.allyUnits) give(a);
+          // a hunter that joins later (规程's bench pieces: Battle.spawnOperator) is in the squad too (round 107 kit audit)
+          battle.on('deploy', (ctx) => { if (ctx.unit && ctx.unit !== unit) give(ctx.unit); }, { owner: unit });
         } },
         { install(battle, unit) {
           if (unit.mem.skadiSwift) return; // base stats are per unit; never apply twice

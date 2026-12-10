@@ -48,7 +48,7 @@ export default {
       talents: [{ install(battle, unit) {
         const cut = Math.abs(num(t.value, -1)), cap = num(t.max_stack_cnt, 1), every = num(t.flag) === 1;
         let deploys = 0;
-        battle.on('deploy', ({ unit: u }) => {
+        battle.on('deploy', ({ unit: u, initial }) => {
           if (u === unit) {
             deploys++;
             if (!every && deploys > 1) return;
@@ -58,8 +58,9 @@ export default {
               const d = Math.min(cut, cap - done, a.base.cost);
               if (d > 0) { a.base.cost -= d; a.mem.wildmnCut = done + d; }
             }
-          } else if (u.mem.wildmnCut > 0) {
-            // the discount is consumed by this deployment
+          } else if (u.mem.wildmnCut > 0 && !initial) {
+            // the discount is consumed by this (paid) deployment; the free opening placement keeps it for the first
+            // paid redeploy (round 107 kit audit: a guard placed after her lost the cut to its free opening deploy)
             u.base.cost += u.mem.wildmnCut;
             u.mem.wildmnCut = 0;
           }

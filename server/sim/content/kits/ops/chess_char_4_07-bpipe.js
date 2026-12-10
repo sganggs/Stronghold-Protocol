@@ -11,9 +11,16 @@ export default withDefaults({
   chess_char_4_07_a: (bb, chess, def) => {
     const t0 = tbb(def, 0), t1 = tbb(def, 1);
     const tb = def.traitBb || {};
+    // S2 高效冲击 by id as well: on 第一期 S3 is the record's default, so `skill` alone left a selected S2 on the generic spec
+    const s2 = () => ({
+      kind: (def.skill?.maxCharges ?? 1) > 1 ? 'charges' : 'instant',
+      attack: { atkScale: num(bb.atk_scale, 1.45), hits: 2 },
+      onStart({ battle, unit }) { battle.fx('charge', { x: unit.x, y: unit.y, id: unit.id }); },
+    });
     return {
       skills: alt(def, {
         'skcom_quickattack[3]': () => ({ kind: 'duration', mods: { atkPct: num(bb.atk), aspd: num(bb.attack_speed) } }),
+        skchr_bpipe_2: s2,
         skchr_bpipe_3: () => ({
           kind: 'duration',
           mods: { atkPct: num(bb.atk), defPct: num(bb.def), blockCnt: num(bb.block_cnt, 1), batPct: batFlat(def, bb.base_attack_time) },
@@ -28,11 +35,7 @@ export default withDefaults({
           if (c.source === unit && c.dmg.isAttack && c.target.side === 'enemy' && c.target.hpRatio < hr) c.dmg.amount *= sc;
         }, { owner: unit });
       },
-      skill: {
-        kind: (def.skill?.maxCharges ?? 1) > 1 ? 'charges' : 'instant',
-        attack: { atkScale: num(bb.atk_scale, 1.45), hits: 2 },
-        onStart({ battle, unit }) { battle.fx('charge', { x: unit.x, y: unit.y, id: unit.id }); },
-      },
+      skill: s2(),
       talents: [
         { install(battle, unit) { // 精密填弹: 25 % → ×1.3 and one extra target
           battle.on('beforeAttack', (c) => {

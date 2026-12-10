@@ -194,7 +194,8 @@ export class Unit {
       spCostFlat: a('spCostFlat'),
       redeployMul: m('redeployMul'),
       costMul: m('costMul'),
-      hpRegen: fin(b.hpRecoveryPerSec + a('hpRegen') + a('hpRegenRatio') * maxHp, 0),
+      // hpRegenMul: a 回复 cut (引星棘刺 S2 「受到的治疗和回复效果降低50%」); *Mul mods multiply across buffs
+      hpRegen: fin((b.hpRecoveryPerSec + a('hpRegen') + a('hpRegenRatio') * maxHp) * m('hpRegenMul'), 0),
       shield,
       flags: flags || EMPTY,
     };

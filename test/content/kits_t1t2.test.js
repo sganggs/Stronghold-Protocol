@@ -618,13 +618,15 @@ test('1_19 野鬃: 夹枪冲锋 wider range, ATK +atk, pushes targets away; elit
   const h2 = run({ units: [{ chessId: idb, row: 9, col: 4 }, { chessId: 'chess_char_1_12_a', row: 9, col: 6 }], flags: { dpInit: 99 } });
   h2.step();
   const wm = h2.unit(idb), est = h2.unit('chess_char_1_12_a');
-  const cost0 = est.base.cost;
+  const catalog = est.def.raw.stats.cost;
+  // the 近卫 placed after her (column-major opening) was undeployed when she came: −1, kept through its free placement
+  assert.equal(est.base.cost, catalog + t.value, 'the free opening placement does not consume the discount (round 107)');
   h2.b.kill(est, null);
   h2.b.kill(wm, null);
   h2.b.redeploy(wm);
-  assert.equal(est.base.cost, cost0 + t.value, 'undeployed 近卫 costs 1 less');
+  assert.equal(est.base.cost, catalog + 2 * t.value, 'her redeploy cuts the undeployed 近卫 again (elite: up to 5)');
   h2.b.redeploy(est);
-  assert.equal(est.base.cost, cost0, 'the discount is consumed by the deployment');
+  assert.equal(est.base.cost, catalog, 'the paid deployment consumes the discount');
   done(h2);
 });
 

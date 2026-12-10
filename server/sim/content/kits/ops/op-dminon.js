@@ -58,7 +58,8 @@
 //   （例如反伤、受伤计数等）仍可处理") from a ground (not an air unit: targeting.js evadesGround's 行动方式), visible enemy
 //   spreads his field — once per attack@cd s — to the source's tile and its four neighbours, which join his attack range
 //   (Battle.setExtraRange), and deals attack@aoe_atk_scale × his ATK physical to every enemy standing on those five tiles
-//   (the tile rule of the field it lays) [ASSUMED: the aoe key ⇒ the spread area; air units too, no 对空 note].
+//   (the tile rule of the field it lays) [ASSUMED: the aoe key ⇒ the spread area]; ground enemies only (buff template
+//   dminon_s_3[spread]: its damage selector is WALK_ONLY — round 107).
 //   "技能结束时重置自身的“国度”状态回等同于自身的攻击范围": the
 //   spread tiles go at its end (after 此身为界 cached them when he leaves).
 
@@ -196,7 +197,9 @@ function spread(battle, unit, src, cd, scale) {
   if (own.length > before) battle.setExtraRange(unit, own);
   battle.fx('aoe', { x: src.x, y: src.y, radius: 1, id: unit.id, skill: SPREAD_TAG });
   if (!(scale > 0)) return;
-  for (const e of foesNow(battle, unit, tiles, ANY)) {
+  // buff template dminon_s_3[spread]: the burst's selector is WALK_ONLY — ground enemies only (round 107 kit audit; it
+  // used to hit flyers on the five tiles too)
+  for (const e of foesNow(battle, unit, tiles, GROUND)) {
     battle.dealDamage({ source: unit, target: e, amount: unit.s.atk * scale, type: 'phys', isSkill: true, tags: ['skill', SPREAD_TAG] });
   }
 }

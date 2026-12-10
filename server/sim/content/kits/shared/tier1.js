@@ -187,8 +187,14 @@ export function installAura(battle, unit, { key, select, mods, value = 0, interv
     for (const a of battle.alliesFor(unit)) {
       if (!select(a)) continue;
       const cur = a.findBuff(key);
-      if (cur && cur.source !== unit && (cur.data?.v ?? 0) > value && cur.timeLeft > 0.05) continue;
-      battle.addBuff(a, { key, duration: interval + 0.1, mods: typeof mods === 'function' ? mods(a) : mods, source: unit, data: { v: value }, tags: ['aura'] });
+      // `value` may be a function (a, mods) => rank of this refresh: an aura whose strength varies (奥尔佳's S2 ×talent_scale)
+      // ranks by what it writes now, so another copy's stronger instance is kept (round 107 kit audit)
+      let m;
+      let v = value;
+      if (typeof value === 'function') { m = typeof mods === 'function' ? mods(a) : mods; v = value(a, m); }
+      if (cur && cur.source !== unit && (cur.data?.v ?? 0) > v && cur.timeLeft > 0.05) continue;
+      if (m === undefined) m = typeof mods === 'function' ? mods(a) : mods;
+      battle.addBuff(a, { key, duration: interval + 0.1, mods: m, source: unit, data: { v }, tags: ['aura'] });
     }
   }, { owner: unit, immediate: true });
 }

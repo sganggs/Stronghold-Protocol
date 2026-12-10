@@ -3,10 +3,6 @@
 
 import { bodyInRange } from '../../../body.js';
 import { num, tbb, live, elementDmg } from '../shared/tier6.js';
-import { isVersionData, gameData } from '../../tokens.js';
-
-/** 规程 only. 盟约's tier-6 chess keeps S1 / S3 on the generic spec they already had. */
-const regulation = () => isVersionData() && gameData()?.config?.version?.family === 'regulation';
 
 // ------------------------------------------------------------------------------------------------------------------
 // 妮芙 chess_char_6_10 (本源术师, hidden tier-6 entry) — S2 怵然震爆; 失魂; 窥心钥; module 心声
@@ -14,7 +10,6 @@ const regulation = () => isVersionData() && gameData()?.config?.version?.family 
 function nymph(bb, chess, def) {
   const t0 = tbb(def, 0), t1 = tbb(def, 1), tb = def?.traitBb || {};
   const sid = def?.skill?.id ?? null;
-  const reg = regulation();
   // 规程 module 003 restates the DoT period; the base talent has no interval key (one second).
   const soulIv = Math.max(0.1, num(t0['nymph_t_1[ep_damage].interval'], 1));
   const soul = (battle, unit, t, scale) => {
@@ -30,13 +25,14 @@ function nymph(bb, chess, def) {
     });
   };
   const grid = def?.skill?.rangeGrid;
-  const skills = reg ? {
-    // S1 笞心击 / S3 心防溃决 are selectable on the 规程 chess. The tier-6 kit only authored S2.
-    skchr_nymph_1: {
-      kind: 'duration',
-      mods: { atkPct: num(bb.atk) },
-    },
-    skchr_nymph_3: {
+  const S1 = sid === 'skchr_nymph_1', S3 = sid === 'skchr_nymph_3';
+  // S1 笞心击 / S3 心防溃决 are selectable wherever this record is sold (第二期上半, 规程). Until round 107 they were
+  // authored for 规程 only, and there S1's riders never fired (they keyed on dmg.isSkill, which a timed skill without an
+  // attack override never sets) — see T1 below. S2 by id too.
+  const build = {
+    skchr_nymph_1: () => ({ kind: 'duration', mods: { atkPct: num(bb.atk) } }),
+    skchr_nymph_2: () => s2,
+    skchr_nymph_3: () => ({
       kind: 'duration',
       mods: { atkPct: num(bb.atk), aspd: num(bb.attack_speed) },
       targeting: {
@@ -44,22 +40,23 @@ function nymph(bb, chess, def) {
         maxTargets: Math.max(1, num(bb['attack@max_target'], 2)),
       },
       attack: { atkScale: num(bb['attack@split_atk_scale'], 1) },
-    },
-  } : null;
-  return {
-    ...(skills ? { skills } : {}),
-    skill: {
-      kind: 'charges',
-      attack: {
-        atkScale: num(bb.atk_scale, 1),
-        splashRadius: num(bb.projectile_range, 1.5),
-        splashScale: 1,
-        onHit({ battle, unit, target }) {
-          if (target && target.alive && num(bb.fear) > 0) battle.applyStatus(target, 'fear', { duration: num(bb.fear), source: unit });
-          battle.fx('shockBlast', { x: target ? target.x : unit.x, y: target ? target.y : unit.y, id: unit.id });
-        },
+    }),
+  };
+  const s2 = {
+    kind: 'charges',
+    attack: {
+      atkScale: num(bb.atk_scale, 1),
+      splashRadius: num(bb.projectile_range, 1.5),
+      splashScale: 1,
+      onHit({ battle, unit, target }) {
+        if (target && target.alive && num(bb.fear) > 0) battle.applyStatus(target, 'fear', { duration: num(bb.fear), source: unit });
+        battle.fx('shockBlast', { x: target ? target.x : unit.x, y: target ? target.y : unit.y, id: unit.id });
       },
     },
+  };
+  return {
+    skills: sid && build[sid] ? { [sid]: build[sid]() } : {},
+    skill: s2,
     talents: [
       { install(battle, unit) { // skill apoptosis (per damaged target) + 失魂
         battle.on('damaged', (ctx) => {
@@ -68,14 +65,18 @@ function nymph(bb, chess, def) {
           const skillHit = !!ctx.dmg.isSkill;
           if (t.alive) soul(battle, unit, t, skillHit ? num(bb.element_atk_scale, num(t0.element_atk_scale)) : num(t0.element_atk_scale));
           if (skillHit && t.alive) elementDmg(battle, unit, t, 'apoptosis', ctx.amount * num(bb.ep_damage_ratio));
-          // 规程 S1: 附带法术伤害的凋亡损伤, and extra elemental damage on a target already in a burst.
-          if (reg && skillHit && t.alive) {
+          // S1 (no attack override: its attacks are ordinary attacks while it runs): 攻击附带造成法术伤害N%的凋亡损伤, and on a
+          // target already in an apoptosis burst 额外造成相当于攻击力N%的元素伤害 (elemental damage, not 损伤 — as the tier-5 kit)
+          if (S1 && unit.skill?.active && t.alive) {
             elementDmg(battle, unit, t, 'apoptosis', ctx.amount * num(bb['attack@ep_damage_ratio']));
-            if (t.findBuff('apoptosisBurst')) elementDmg(battle, unit, t, 'apoptosis', unit.s.atk * num(bb['attack@extra_ep_damage_scale']));
+            const extra = num(bb['attack@extra_ep_damage_scale']);
+            if (extra > 0 && t.alive && t.findBuff('apoptosisBurst')) {
+              battle.dealDamage(unit, t, { amount: unit.s.atk * extra, type: 'elemental', element: 'apoptosis', canDodge: false, tags: ['skill', 'element', 'nymphLash'] });
+            }
           }
         }, { owner: unit });
-        // 规程 S3: an attack on a target in an apoptosis burst deals elemental damage.
-        if (reg && sid === 'skchr_nymph_3') battle.on('hit', (c) => {
+        // S3: an attack on a target in an apoptosis burst deals elemental damage.
+        if (S3) battle.on('hit', (c) => {
           if (c.source !== unit || !unit.skill?.active || !c.dmg?.isAttack || !c.target?.findBuff('apoptosisBurst')) return;
           if (c.dmg.type !== 'arts' && c.dmg.type !== 'phys') return;
           c.dmg.type = 'elemental';

@@ -175,7 +175,12 @@ export default {
           whileOn(battle, unit, AURA_IV, () => {
             const m = battle.time - unit.deployedAt >= after - 1e-9 ? 2 : 1;
             for (const a of battle.allies()) {
-              if (isOp(a) && isKjerag(a)) battle.addBuff(a, { key: 'svash2:snow', duration: AURA_DUR, mods: mods({ defFlat: defv * m, hpRegenRatio: regen * m }) });
+              if (!isOp(a) || !isKjerag(a)) continue;
+              // one key (two equal auras do not stack), but a copy never replaces another copy's stronger aura: the veteran's
+              // 「在场15秒后…翻倍」 holds while she stays (round 107 kit audit: the later tick overwrote it with the base values)
+              const cur = a.findBuff('svash2:snow');
+              if (cur && cur.source !== unit && cur.timeLeft > 1e-6 && num(cur.mods?.defFlat) > defv * m + 1e-9) continue;
+              battle.addBuff(a, { key: 'svash2:snow', duration: AURA_DUR, source: unit, mods: mods({ defFlat: defv * m, hpRegenRatio: regen * m }) });
             }
           });
           battle.on('beforeStatus', (c) => {

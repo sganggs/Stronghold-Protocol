@@ -199,7 +199,9 @@ export default {
         battle.on('beforeStatus', (c) => {
           if (c.target === unit && unit.mem.chenS3 && (c.status === 'stun' || c.status === 'freeze')) c.cancel = true;
         }, { owner: unit });
-        if (unit.skill?.id === S3) guardActivation(battle, unit, grid3);
+        // the ground-target gate reads the 第二期 / 第一期 SKILL_RANGE rule ([ASSUMED] above); 第三期's official charId row is
+        // ALWAYS (engine SP_FULL: cast when ready, no target needed — a cast with nobody to cut ends on its first tick)
+        if (unit.skill?.id === S3 && unit.skill.rule !== 'SP_FULL') guardActivation(battle, unit, grid3);
       },
     };
   },

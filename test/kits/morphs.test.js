@@ -192,9 +192,10 @@ test('S2 沉睡变为噩梦，优先打噩梦，醒来溅射，进入时多一�
 
 test('S3 开场召唤不超过提高后的上限，溅射，伤害转移，模组倍率与穿透，部署击倒卡尔顿', () => {
   const { h, u } = field({ skill: 2, mod: MOD });
-  assert.equal(u.profile.hitSleep, true);
+  assert.ok(!u.profile.hitSleep, 'S3 attacks sleeping enemies only during the skill');
   u.skill.gainSp(9999, 'test');
   assert.equal(u.skill.activate('test'), true);
+  assert.equal(u.profile.hitSleep, true);
   assert.equal(ghosts(u).length, 4);
   assert.equal(u.skill.active, true);
   const list = ghosts(u);

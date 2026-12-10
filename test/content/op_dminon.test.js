@@ -382,7 +382,7 @@ test('S3 无人的国度 (MANUAL, data ACTIVE_RANGE on y-10): y-10, ATK +55 % / 
     h.b.dealDamage({ source: src, target: ally, amount: 1, type: 'phys' });
     assert.deepEqual([...u.extraRangeKeys].sort((a, b) => a - b), [tileKey(9, 8), tileKey(10, 7), tileKey(10, 8), tileKey(10, 9), tileKey(11, 8)].sort((a, b) => a - b), 'x-5 around it');
     assert.ok(u.rangeKeySet.has(tileKey(10, 8)) && u.rangeKeySet.has(tileKey(12, 3)), 'his range grows');
-    assert.deepEqual(new Set(spreads().map((c) => c.target)), new Set([src, nearFly]), 'the enemies standing there, air units too');
+    assert.deepEqual(new Set(spreads().map((c) => c.target)), new Set([src]), 'the ground enemies standing there (dminon_s_3[spread] WALK_ONLY), not the flyer');
     assert.ok(!spreads().some((c) => c.target === edge), 'not the enemy whose collider only reaches a spread tile (the tile rule)');
     for (const c of spreads()) {
       approx(c.amount, u.s.atk * sk.bb['attack@aoe_atk_scale'], `${sk.bb['attack@aoe_atk_scale'] * 100} % ATK`);
@@ -390,7 +390,7 @@ test('S3 无人的国度 (MANUAL, data ACTIVE_RANGE on y-10): y-10, ATK +55 % / 
     }
     // once per 0.5 s
     h.b.dealDamage({ source: apart, target: u, amount: 1, type: 'phys' });   // he stands on the 国度 too
-    assert.equal(spreads().length, 2, 'cooling down');
+    assert.equal(spreads().length, 1, 'cooling down');
     h.run(0.5);
     h.b.dealDamage({ source: apart, target: u, amount: 1, type: 'phys' });
     assert.ok(u.rangeKeySet.has(tileKey(12, 8)) && spreads().some((c) => c.target === apart), 'after 0.5 s');

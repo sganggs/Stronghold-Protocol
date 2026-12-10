@@ -2,7 +2,7 @@
 // Conventions of the tier-3 kits: ../shared/tier3.js; kit contract and rules: ../README.md.
 
 import { PUSH_DIRECTIONAL_MIN_DIST } from '../../../constants.js';
-import { num, defOf, talentBb, traitBb, onTiles, gridKeys, fx, copyGrid } from '../shared/tier3.js';
+import { num, defOf, talentBb, traitBb, onTiles, gridKeys, fx, copyGrid, instantKindOf } from '../shared/tier3.js';
 import { hypot } from '../../../detmath.js';
 
 /** Two enemy bodies touch within this distance (tiles) — 见行者 collision stun. */
@@ -57,6 +57,25 @@ export default {
           if (ctx.source === unit && ctx.target.side === 'enemy' && ctx.target.s.massLevel >= num(t0.value, 3)) ctx.dmg.defIgnoreFlat += num(t0.def_penetrate_fixed);
         }, { owner: unit });
       } }],
+    };
+    // S1 护身射击 (skchr_forcer_1, selectable on 第二期上半 and 第一期): 「下次攻击会把目标往攻击方向中等力度地推开，目标撞到高台时晕眩
+    // 1.4秒」 — her next attack pushes its target the way S2 pushes (her facing, fixed angle, a 特效 push: PRTS 推与拉 names
+    // 见行者's skills 特效类), stunned `stun` s only when the push stops short (a wall). The generic spec stunned on every hit.
+    kit.skills = {
+      skchr_forcer_1: {
+        kind: instantKindOf(d.skill),
+        attack: {
+          onHit({ battle, unit, target }) {
+            if (!target || !target.alive || target.side !== 'enemy') return;
+            const near = hypot(target.x - unit.x, target.y - unit.y) < PUSH_DIRECTIONAL_MIN_DIST;
+            const expect = battle.pushDistance(target, near ? force - 2 : force, { effect: true });
+            const moved = battle.push(target, force, { from: unit, dir: { x: unit.fwd[1], y: unit.fwd[0] }, fixedAngle: true, effect: true });
+            if (expect > 0 && moved + 0.05 < expect && target.alive) battle.applyStatus(target, 'stun', { duration: num(bb.stun, 1.4), source: unit });
+            fx(battle, 'push', unit, { skill: 'forcer_1', n: 1 });
+          },
+        },
+      },
+      skchr_forcer_2: kit.skill, // S2 by id too
     };
     if (num(tb.value) > 0) {
       kit.install = (battle, unit) => {

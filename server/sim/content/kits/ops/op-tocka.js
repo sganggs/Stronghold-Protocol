@@ -323,11 +323,21 @@ export default {
       for (const e of hit) {
         if (weakVal > 0 && weakDur > 0) battle.applyStatus(e, 'weaken', { duration: weakDur, value: weakVal, source: unit });
         if (dotScale > 0 && weakDur > 0) {
-          battle.addBuff(e, {
-            key: SNOW_DOT + unit.id, duration: weakDur, interval: 1, source: unit, tags: ['talent', 'dot'],
-            onTick: ({ battle: b, unit: t }) => b.dealDamage({ source: unit, target: t, amount: unit.s.atk * dotScale, type: 'arts',
-              attackType: 'BUFF', dodgeMode: 'ignore', tags: ['talent', 'dot', 'tocka:snow'] }),
-          });
+          // buff template tocka_mx_a[t2_dot]: the tick value is fixed at the buff's start (cached ATK × t2_magic_atk_scale) and a
+          // reapply EXTENDs it, keeping the higher value (AssignBuffBlackboard MAX) — round 107 kit audit: it read her live ATK
+          const amount = unit.s.atk * dotScale;
+          const cur = e.findBuff(SNOW_DOT + unit.id);
+          if (cur && cur.timeLeft > 1e-6) {
+            cur.timeLeft = Math.max(cur.timeLeft, weakDur);
+            cur.duration = Math.max(cur.duration, weakDur);
+            cur.data.amount = Math.max(num(cur.data.amount), amount);
+          } else {
+            battle.addBuff(e, {
+              key: SNOW_DOT + unit.id, duration: weakDur, interval: 1, source: unit, tags: ['talent', 'dot'], data: { amount },
+              onTick: ({ battle: b, unit: t, buff }) => b.dealDamage({ source: unit, target: t, amount: num(buff.data.amount), type: 'arts',
+                attackType: 'BUFF', dodgeMode: 'ignore', tags: ['talent', 'dot', 'tocka:snow'] }),
+            });
+          }
         }
         // [ASSUMED] the attack's on-hit stun reaches every victim of its area (the main target has it from the attack)
         if (s3 && e !== main) battle.applyStatus(e, 'stun', { duration: num(b3['attack@stun']), source: unit });

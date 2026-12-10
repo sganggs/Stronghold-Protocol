@@ -21,8 +21,22 @@ export default {
     const t0 = talent(chess, 0), t1 = talent(chess, 1), tm = talent(chess, -1);
     const sid = selectedId(chess, def);
     const prob = num(bb.prob), refill = num(bb.recover_cnt, 1);
+    // S2 近身铳斗, also by id: on 第一期 S3 is the record's default, so `skill` alone left a selected S2 on the generic spec
+    const s2 = () => ({
+      kind: 'ammo', ammo: num(bb['attack@trigger_time'], 12),
+      mods: mods({ atkPct: num(bb.atk), defPct: num(bb.def), blockCnt: num(bb.block_cnt) }),
+      onStart({ battle, unit }) {
+        // PRTS: +2000, enemy-source melee-route damage; all four HP damage types can be dodged.
+        battle.addBuff(unit, { key: 'excu2:meleeDodge', injuryPriority: 2000, tags: ['skill'], injury(c) {
+          if (c.source?.side !== 'enemy' || damageApplyWay(c.dmg) === 'RANGED') return;
+          if (c.dodge(prob)) unit.skill.addAmmo(refill);
+        } });
+      },
+      onEnd({ battle, unit }) { battle.removeBuff(unit, 'excu2:meleeDodge'); },
+    });
     return {
       skills: lazySkills({
+        skchr_excu2_2: s2,
         skchr_excu2_1: () => ({
           kind: 'ammo', ammo: num(bb['attack@trigger_time'], 8),
           mods: mods({ atkPct: num(bb.atk), defIgnoreFlat: num(bb.def_penetrate_fixed) }),
@@ -52,18 +66,7 @@ export default {
           },
         }),
       }),
-      skill: {
-        kind: 'ammo', ammo: num(bb['attack@trigger_time'], 12),
-        mods: mods({ atkPct: num(bb.atk), defPct: num(bb.def), blockCnt: num(bb.block_cnt) }),
-        onStart({ battle, unit }) {
-          // PRTS: +2000, enemy-source melee-route damage; all four HP damage types can be dodged.
-          battle.addBuff(unit, { key: 'excu2:meleeDodge', injuryPriority: 2000, tags: ['skill'], injury(c) {
-            if (c.source?.side !== 'enemy' || damageApplyWay(c.dmg) === 'RANGED') return;
-            if (c.dodge(prob)) unit.skill.addAmmo(refill);
-          } });
-        },
-        onEnd({ battle, unit }) { battle.removeBuff(unit, 'excu2:meleeDodge'); },
-      },
+      skill: s2(),
       // REA-Y: its trait part is DISPLAY-only (official battle_equip_table uniequip_003_excu2: target DISPLAY, the ASPD
       // text "{value}" = 12; the ASPD rider itself is the talent −1 part). data/chess.json merges that display blackboard
       // into trait.bb ({value: 12}), which the reaper profile would read as its per-hit heal: the heal stays the base

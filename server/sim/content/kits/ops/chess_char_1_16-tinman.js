@@ -104,8 +104,54 @@ export function tinmanKit(bb, chess, def) {
   };
 }
 
+/**
+ * 锡人 with every selectable skill (chess_char_1_16 hidden, chess_char_2_19): tinmanKit's S2 plus S1 “老科利” by id —
+ * throws an alchemy unit at the target (ground first); for projectile_delay_time s ground enemies within
+ * projectile_range tiles are 虚弱 (weaken −atk) and take atk_scale × ATK arts per second (ATK cached at the cast; damage
+ * over time, so the elite 凋敝魂灵 ×skill@damage_scale applies; the zone counts for the module's SP bonus and outlives
+ * her). 第二期上半 sells her as the tier-1 chess, where S1 is selectable too.
+ */
+export function tinmanAllSkills(bb, chess, def) {
+  const k = tinmanKit(bb, chess, def);
+  const dur = num(bb.projectile_delay_time, 8), radius = num(bb.projectile_range, 1), dmgScale = num(bb.atk_scale);
+  const weak = Math.min(1, Math.max(0, -num(bb.atk)));
+  const wither = num(talentBb(chess, 1)['skill@damage_scale'], 1);
+  const STEP = 0.25; // [ASSUMED] Existing weaken refresh cadence; damage every 1 s.
+  return {
+    ...k,
+    skills: {
+      ...(k.skills || {}),
+      skchr_tinman_2: k.skill, // S2 by id too: a version whose default is S1 would otherwise leave S2 on the generic spec
+      skchr_tinman_1: {
+        kind: instantKind(def),
+        onStart({ battle, unit }) {
+          const tgt = enemiesInGrid(battle, unit, null, { n: 1, groundOnly: true })[0] ?? enemiesInGrid(battle, unit, null, { n: 1 })[0];
+          const x = tgt ? tgt.x : unit.x + unit.fwd[1], y = tgt ? tgt.y : unit.y + unit.fwd[0];
+          const atk = unit.s.atk;
+          const n = Math.max(1, Math.round(dur / STEP)), per = Math.max(1, Math.round(1 / STEP));
+          const zoneKey = `tinman:zone:${unit.id}:${unit.mem.tinZoneSeq = (unit.mem.tinZoneSeq ?? 0) + 1}`;
+          let i = 0;
+          const sync = startTinmanCoverage(battle, unit, { key: zoneKey, x, y, radius, duration: dur, mul: wither });
+          battle.fx('zone', { x, y, radius, dur, id: unit.id, skill: 'tinman1' });
+          battle.every(STEP, (b, sc) => {
+            sync();
+            const pulse = i % per === 0;
+            for (const e of b.foesInRadius(x, y, radius)) {
+              if (e.isFlying || e.s.flags.untargetable) continue;
+              if (weak > 0) b.applyStatus(e, 'weaken', { duration: STEP + 0.05, value: weak, source: unit });
+              if (pulse && dmgScale > 0) b.dealDamage({ source: null, credit: unit, target: e, amount: atk * dmgScale, type: 'arts',
+                attackType: 'BUFF', calculation: 'precomputed', isSkill: true, tags: ['dot', 'zone'] });
+            }
+            if (++i >= n) sc.cancel();
+          }, { immediate: true });
+        },
+      },
+    },
+  };
+}
+
 export default {
   // ---------------------------------------------------------------------------------------------------------------
-  // 1_16 锡人 (hidden tier-1 entry of chess_char_2_19): see tinmanKit.
-  chess_char_1_16_a: tinmanKit,
+  // 1_16 锡人 (hidden tier-1 entry of chess_char_2_19): see tinmanAllSkills.
+  chess_char_1_16_a: tinmanAllSkills,
 };

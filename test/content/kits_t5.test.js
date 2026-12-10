@@ -504,7 +504,9 @@ test('魔王 S3: inspire +65 % of her max HP to others in range, HP equalised ev
   approx(a.hpRatio, u.hpRatio, 1e-9);
   assert.equal(u.profile.auraRatio, bb['attack@atk_to_hp_recovery_ratio']);
   h.runUntil(() => !u.skill.active, 40);
+  h.run(1); // 鼓舞 (shared inspireStat) lapses within its 0.75 s refresh once the skill stops
   approx(a.s.maxHp, 10000, 1e-6, 'inspire removed');
+  assert.equal(u.mem.noInspire, true, 'trait: 自身不受鼓舞影响');
   clean(h);
 });
 

@@ -765,7 +765,8 @@ hpRegenRatio spCostFlat moveFlat massFlat blockRadiusScale` (重量 levels: 失�
 `blockRadiusScale` = 阻挡半径倍率 − 1, the air-block radius of §1.2; `artsAttackAddition` = 法术攻击加算, added to an arts
 hit's attack at the target's calculation, design/engine.md §5.5);
 multiplicative: `atkMul defMul hpMul resMul moveMul dmgDealtMul dmgTakenMul physTakenMul artsTakenMul trueTakenMul
-elemTakenMul elementalTakenMul healingDealtMul healingTakenMul spRecoveryMul redeployMul atkScaleMul physDealtMul artsDealtMul`.
+elemTakenMul elementalTakenMul healingDealtMul healingTakenMul hpRegenMul spRecoveryMul redeployMul atkScaleMul physDealtMul artsDealtMul`
+(`hpRegenMul` scales the whole 生命回复速度 — flat, max-HP ratio and the base stat —, a 回复 cut such as 引星棘刺 S2's; DESIGN §37.505).
 A `rangeExtend` on a `persist` never-expiring buff is **permanent**: it also widens the initial range (§7.1). It widens
 a running skill's range too, unless that skill's range ignores 攻击距离 (`targeting.noRangeExtend`; PRTS 数值范围 "根据配置
 不同，任何范围都可以受/不受该属性影响" — 信仰搅拌机 S3 "此技能的攻击范围不受“攻击距离”属性影响").

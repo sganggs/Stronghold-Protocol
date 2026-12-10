@@ -585,13 +585,27 @@ function rosmonGear(bb, raw, def) {
   };
 }
 
-/** “小自在” (夕 talent 点睛): arts melee blocker with a talent lifetime. */
+/**
+ * “小自在” (夕 talent 点睛): arts melee blocker with a talent lifetime. 夕's own kit (kits/ops/chess_char_5_12-dusk.js) keeps
+ * the deadline in tk.mem.duskUntil — S3's 「召唤/刷新」 pushes it back — and retreats her then; the token's fixed timer yields
+ * to a later duskUntil (round 107 kit audit: a refreshed 小自在 still left 25 s after it first came).
+ */
 function duskDragon(bb, raw, def) {
   const life = num(talentBb(def, 'duration').duration, 0);
   return {
     skill: null,
     install(battle, unit) {
-      onDeploy(battle, unit, () => scheduleLifetime(battle, unit, unit.mem.lifeOverride ?? life));
+      onDeploy(battle, unit, () => {
+        const s = num(unit.mem.lifeOverride ?? life, 0);
+        if (!(s > 0)) return;
+        startCountdown(battle, unit, s);
+        const seq = unit.deploySeq;
+        unit.mem.expiresAt = battle.time + s;
+        battle.after(s, () => {
+          if (!unit.alive || unit.deploySeq !== seq || num(unit.mem.duskUntil, 0) > battle.time + 1e-6) return;
+          battle.retreat(unit, { reason: 'expired', permanent: true });
+        }, { owner: unit });
+      });
     },
   };
 }
@@ -1211,10 +1225,19 @@ function catShield(bb, raw, def) {
         return a;
       };
       onDeploy(battle, unit, connect);
+      const inRange = (a) => !!a && (unit.rangeKeys || []).includes(a.tileR * COLS + a.tileC);
       battle.every(every, () => {
         if (!unit.alive || !unit.deployed) return;
         const a = unit.mem.target;
         if (!valid(a)) { connect(); return; }
+        // 「使攻击范围内一名友方干员获得…屏障」: the link (catsld_t_1, which carries the shield) breaks when its operator leaves the
+        // device's range alive (a move): that shield goes, and the operator now in range is taken (round 107 kit audit)
+        if (!inRange(a)) {
+          const b = a.findBuff(CAT_SHIELD_KEY);
+          if (b && b.source === unit) battle.removeBuff(a, b);
+          connect();
+          return;
+        }
         const o = ownerOf(unit);
         const skillOn = !!(o && o.alive && o.skill && o.skill.active && o.skill.isTimed);
         const rate = skillOn ? num(o.skill.bb?.overwrite_ratio, refill) : refill;

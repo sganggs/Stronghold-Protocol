@@ -277,9 +277,12 @@ export default {
             },
           },
           onStart({ battle, unit }) {
+            // 「技能期间……可以攻击沉睡的敌人」: only while S3 runs (S2 does the same with its own cast)
+            unit.profile.hitSleep = true;
             const n = Math.max(0, Math.floor(num(b3.spawn_cnt_start)));
             if (n > 0) summonNow(battle, unit, n);
           },
+          onEnd({ unit }) { unit.profile.hitSleep = false; },
         },
       },
       talents: [
@@ -323,8 +326,9 @@ export default {
         } },
       ],
       install(battle, unit) {
-        // [ASSUMED] S1's 可攻击沉睡 and S3's 可攻击处于沉睡的敌人 hold for the whole time that skill is selected, not only during S3's duration.
-        if (unit.skill?.id === S1 || unit.skill?.id === S3) unit.profile.hitSleep = true;
+        // [ASSUMED] S1's 可以攻击沉睡的敌人 (a remark of the charged skill, no 技能期间) holds for the whole time S1 is selected. S3's
+        // sits inside 「技能期间」 and is set by its onStart / onEnd.
+        if (unit.skill?.id === S1) unit.profile.hitSleep = true;
         const blockedKeys = () => {
           if (!up(unit)) return [];
           const keys = [];

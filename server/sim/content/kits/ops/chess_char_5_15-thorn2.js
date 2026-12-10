@@ -124,6 +124,7 @@ export default {
     const baseDur = num(bb.projectile_delay_time, num(bb.remaining_time, 12));
     const r0 = num(bb.projectile_range, 1.1), grow = num(bb.value), speed = num(bb.projectile_move_speed);
     const healMul = Math.max(0, num(bb.heal_scale, 1));
+    const regenMul = Math.max(0, 1 + num(bb.hp_recovery_per_sec, 0)); // the flat and max-HP-ratio keys are both −0.5 in data
     const extend = (battle, unit) => (battle.alliesInGrid(unit).some((a) => a !== unit && isOp(a)) ? Math.min(num(t0.projectile_extend), num(t0.projectile_extend_max, Infinity)) : 0);
     // S3 ramp: value after `steps` intervals, clamped towards the max ("效果逐渐提升…15秒后达到最大")
     const ramp = (base, per, max, steps) => {
@@ -290,7 +291,9 @@ export default {
             z.y = Math.max(R.r0, Math.min(R.r1, z.y + z.vy * AURA_IV));
             const r = r0 + grow * z.t;
             const foes = battle.foesInRadius(z.x, z.y, r).filter((e) => !e.isFlying);
-            for (const e of foes) battle.addBuff(e, { key: 'thorn2:rot', duration: AURA_DUR, mods: { healingTakenMul: healMul } });
+            // 受到的治疗和回复效果降低50%: heals ×heal_scale and 生命回复速度 ×(1 + hp_recovery_per_sec); one buff per zone, so
+            // overlapping zones multiply (PRTS S2 备注 「其中治疗/回复降低效果乘算叠加」 — round 107 kit audit: one shared key, no 回复 cut)
+            for (const e of foes) battle.addBuff(e, { key: `thorn2:rot:${z.key}`, duration: AURA_DUR, mods: { healingTakenMul: healMul, hpRegenMul: regenMul } });
             if (z.acc >= 1 - 1e-9) {
               z.acc -= 1;
               for (const e of foes) pulseDamage(battle, unit, e, z, num(bb.atk_scale), 'alchemy');

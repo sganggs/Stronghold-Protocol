@@ -39,7 +39,13 @@ function cammou(_bb, chess, def) {
           const rel = unit.mem.cammou;
           if (!rel || rel.done || !up(unit) || !unit.skill?.active) return;
           rel.cd -= dt;
-          if (rel.lock && !rel.lock.alive) { rel.done = true; rel.lock = null; return; }
+          if (rel.lock && !rel.lock.alive) {
+            // 「浮游单元锁敌后直至敌人被击杀或技能结束后返回干员身边」: the drone is home at the kill — the trait drone attaches again
+            // (round 107 kit audit: it stayed off until the skill's end). onEnd writes the same multiplier again.
+            rel.done = true; rel.lock = null;
+            if (rel.key && unit.profile) unit.profile = { ...unit.profile, [rel.key]: rel.mul };
+            return;
+          }
           if (!rel.lock) {
             rel.lock = enemiesInGrid(battle, unit, null, { canHitFly: true })[0] ?? null;
             rel.scale = null;

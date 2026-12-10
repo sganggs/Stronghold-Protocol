@@ -3,6 +3,7 @@
 // that damage has no fatal step. S2's extra hit has no delay key [ASSUMED: 0.5 s after the enemy is first seen
 // below half HP, once per enemy, dropped if the skill stops first].
 
+import { sortEnemyTargets } from '../../../targeting.js';
 import { DYING, isDying } from './op-saga.js';
 import { enemiesInGrid, giveSp, num, talentBb } from '../shared/tier1.js';
 import { chargeKind, kitSkills, posDur } from '../shared/version.js';
@@ -98,7 +99,11 @@ function ju(_bb, chess, def) {
         if (ctx.attacker !== unit) return;
         const sk = unit.skill;
         if (!sk?.pending || sk.id !== S1) return;
-        ctx.targets = (ctx.targets || []).filter((e) => e && e.hpRatio <= 0.5);
+        // 「不会选择生命值高于一半的敌人作为目标」: choose again among the enemies in range at or below half HP, in the trait's order
+        // (round 107 kit audit: filtering the one heaviest target left her with nobody and the charge stuck)
+        const cands = battle.enemiesInKeys(unit.rangeKeys, unit, ctx.profile).filter((e) => e && e.alive && !isDying(e) && e.hpRatio <= 0.5);
+        sortEnemyTargets(battle, unit, cands, ctx.profile?.priority ?? null);
+        ctx.targets = cands.length ? [cands[0]] : [];
       }, { owner: unit });
     },
   };

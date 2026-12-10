@@ -24,16 +24,19 @@ function heidi(_bb, chess, def) {
       },
     };
     if (id === S2) return {
+      // 「攻击范围内所有友方单位阻挡数+1」: the block goes on every ally in range (her tile too), as S1's block aura — round 107
+      // kit audit: it was a skill mod on herself only
       kind: 'duration', duration: rec?.duration,
-      mods: { blockCnt: num(sbb.block_cnt) },
       onStart({ unit }) {
         unit.mem.heidiProf = unit.profile;
         unit.profile = { ...unit.profile, auraRatio: num(sbb['attack@atk_to_hp_recovery_ratio']) };
       },
       onTick({ battle, unit }) {
+        const block = num(sbb.block_cnt);
         for (const a of alliesInGridOf(battle, unit)) {
           inspireStat(battle, a, unit.s.def * num(sbb.def), unit, 'def');
           inspireStat(battle, a, unit.s.maxHp * num(sbb.max_hp), unit, 'hp');
+          if (block) battle.addBuff(a, { key: `heidi:block:${unit.id}`, mods: { blockCnt: block }, duration: 0.6, refresh: 'replace', source: unit });
         }
       },
       onEnd({ unit }) {
@@ -50,8 +53,8 @@ function heidi(_bb, chess, def) {
       const mods = sid === S1 ? { atkPct: num(t0.atk) } : sid === S2 ? { defPct: num(t0.def) } : null;
       if (mods && Object.values(mods)[0]) battle.every(0.5, () => {
         if (!up(unit)) return;
+        // 「攻击范围内友方单位…+6%」 includes her (her tile is in range; it is no 鼓舞, so noInspire does not apply) — round 107
         for (const a of alliesInGridOf(battle, unit)) {
-          if (a === unit) continue;
           battle.addBuff(a, { key: `heidi:keen:${unit.id}`, mods, duration: 0.7, refresh: 'replace', source: unit });
         }
       }, { owner: unit, immediate: true });

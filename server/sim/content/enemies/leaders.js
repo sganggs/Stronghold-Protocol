@@ -180,8 +180,10 @@ function kitLeaderMisc(key, ab, e) {
       const bar = artsBarrier(s ? s.bb.dynamic ?? 0 : T(ab, 'shield.dynamic') ?? 0, { key: 'ab:rockPower',
         whileUp: { hpPct: (s ? s.bb.max_hp : null) ?? T(ab, 'shield.max_hp') ?? 0, aspd: (s ? s.bb.attack_speed : null) ?? T(ab, 'shield.attack_speed') ?? 0 } });
       return [bar, {
-        // 攻击时攻击力永久提升，最多六层 (the blackboard ATK is the 6-stack total [ASSUMED split])
-        attack(c, b, e2) { b.addBuff(e2, { key: 'ab:rockCharge', refresh: 'stack', stacks: 1, maxStacks: 6, persist: true, mods: { atkPct: (T(ab, 'charge.attack@enemy_mdrock_s_1[charge].atk') ?? 0) / 6 } }); },
+        // 攻击时攻击力永久提升，最多六层: buff template enemy_mdrock_s_1[charge] is one ATK MULTIPLIER stack of the blackboard
+        // value per attack (STACK, max 6), and PRTS 泥岩(敌方) 「攻击成功时获得1层攻击力+60%的永久增益（当次攻击也能受到增益影响，增益最多
+        // 叠加6层）」: +0.6 per stack, added before the hit it comes with (round 107 kit audit: was 0.6 / 6, after the hit)
+        before(c, b, e2) { b.addBuff(e2, { key: 'ab:rockCharge', refresh: 'stack', stacks: 1, maxStacks: 6, persist: true, mods: { atkPct: T(ab, 'charge.attack@enemy_mdrock_s_1[charge].atk') ?? 0 } }); },
       }, skill(s, (b, e2) => bar.refresh(b, e2, bar))];
     }
     case 'enemy_1513_dekght': {

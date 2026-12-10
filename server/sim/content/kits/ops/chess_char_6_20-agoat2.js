@@ -129,6 +129,10 @@ function agoat2(bb, chess, def) {
         aura(battle, unit, 0.5, () => {
           const f = unit.skill?.active ? mulS : 1;
           for (const a of battle.alliesInGrid(unit)) {
+            // one 火山灰 per ally (template agoat2_t_2 EpDamageScale `_isStackable: false`), the stronger kept: another copy's
+            // S3 ×talent_scale is not replaced by this copy's base pulse (round 107 kit audit)
+            const cur = a.findBuff('agoat2:ash');
+            if (cur && cur.source !== unit && cur.timeLeft > 1e-6 && num(cur.data?.epCut) > Math.min(1, er * f) + 1e-9) continue;
             battle.addBuff(a, { key: 'agoat2:ash', mods: { hpPct: hp * f }, data: { epCut: Math.min(1, er * f) }, source: unit, duration: 0.75, refresh: 'replace' });
           }
         });

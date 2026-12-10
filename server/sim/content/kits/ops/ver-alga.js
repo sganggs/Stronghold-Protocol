@@ -70,7 +70,8 @@ function alga(_bb, chess) {
     install(battle, unit) {
       if (auraGrid && (baseUp || check)) {
         installAura(battle, unit, {
-          key: 'alga:aura', value: Math.abs(baseUp) + Math.abs(check) + 1,
+          // ranked by the percentage it writes this refresh: two 奥尔佳 keep the stronger (S2 ×talent_scale, the elite check)
+          key: 'alga:aura', value: (a, m) => Math.abs(num(m?.atkPct)),
           select: (a) => a.kind === 'op' && covers(unit, auraGrid, a),
           mods: () => {
             let pct = baseUp;

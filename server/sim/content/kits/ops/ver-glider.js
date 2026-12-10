@@ -54,9 +54,10 @@ function glider(_bb, chess, def) {
       }, { owner: unit });
       if (hp > 0) battle.every(0.5, () => {
         if (!up(unit)) return;
+        // PRTS 集体意识 备注 「该天赋仅能对部署类型与原始部署类型均为远程位或全部位的单位生效，与该单位所在地块的部署类型无关」: the
+        // position (RANGED / ALL), not the attack kind (a melee-position lord attacks at range); herself included — round 107
         for (const a of alliesInGridOf(battle, unit)) {
-          if (a === unit) continue;
-          const ranged = a.def?.position === 'RANGED' || a.profile?.attack === 'ranged';
+          const ranged = a.def?.position === 'RANGED' || a.def?.position === 'ALL';
           if (!ranged) continue;
           battle.addBuff(a, { key: `glider:hp:${unit.id}`, mods: { hpPct: hp }, duration: 0.7, refresh: 'replace', source: unit });
         }

@@ -303,7 +303,8 @@ export default {
                 if (l.e.alive && l.e.findBuff('sleep')) b.removeStatus(l.e, 'sleep');
               }
               const f = unit.s.flags;
-              if (links.every((l) => l.done) || f.stun || f.freeze || f.silence) unit.skill.end('links');
+              // 「可被眩晕/冰冻/沉默效果打断」: a stun status (not the stun flag 沉睡 / 浮空 also set), freeze, silence
+              if (links.every((l) => l.done) || unit.findBuff('stun') || f.freeze || f.silence) unit.skill.end('links');
             }, { owner: unit });
           },
           onEnd({ battle, unit }) {

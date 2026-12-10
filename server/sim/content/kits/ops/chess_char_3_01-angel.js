@@ -26,18 +26,38 @@ export default {
       talents: [
         { install(battle, unit) { battle.addBuff(unit, { key: 'talent:angel_mag', mods: { aspd: num(t0.attack_speed) }, persist: true, allowDead: true }); } },
         { install(battle, unit) {
+          // 天使的祝福 「置入战场后这个效果会同样赋予给一名随机友方单位」: one other operator per deployment of hers. PRTS 天赋生效条件一览
+          // files it under 在场时生效 and notes 「能天使部署时，若场上没有其他可选的友方干员，则本天赋将应用于…之后被部署的友方干员，直至达到最大
+          // 额外生效数量」: with nobody to bless at her deployment the first operator deployed later gets it, and her leaving the field
+          // (killed or retreated) takes it back — round 107 kit audit: it outlived her and a redeploy blessed a second ally.
+          const KEY = 'talent:angel_bless_ally';
           battle.addBuff(unit, { key: 'talent:angel_bless', mods: { ...bless }, persist: true, allowDead: true });
+          let given = null, checked = false;
+          const eligible = (a) => !!a && a !== unit && a.alive && a.deployed && a.kind === 'op' && a.ownerId === unit.ownerId && !a.findBuff(KEY);
+          const grant = (pick) => {
+            given = pick;
+            battle.addBuff(pick, { key: KEY, mods: { ...bless }, persist: true, source: unit, visible: true });
+            fx(battle, 'buff', pick, { src: unit.id, talent: 'angel_bless' });
+          };
           battle.on('deploy', (ctx) => {
-            if (ctx.unit !== unit) return;
-            // after the whole board is deployed (the initial deployment goes one unit after another)
-            battle.after(0, () => {
-              if (!alive(unit)) return;
-              const cands = battle.allies(unit.ownerId).filter((a) => a !== unit && a.kind === 'op' && !a.findBuff('talent:angel_bless_ally'));
-              const pick = battle.rng.pick(cands);
-              if (!pick) return;
-              battle.addBuff(pick, { key: 'talent:angel_bless_ally', mods: { ...bless }, persist: true, source: unit, visible: true });
-              fx(battle, 'buff', pick, { src: unit.id, talent: 'angel_bless' });
-            }, { owner: unit });
+            if (ctx.unit === unit) {
+              checked = false;
+              // after the whole board is deployed (the initial deployment goes one unit after another)
+              battle.after(0, () => {
+                checked = true;
+                if (!alive(unit) || given) return;
+                const pick = battle.rng.pick(battle.allies(unit.ownerId).filter(eligible));
+                if (pick) grant(pick);
+              }, { owner: unit });
+              return;
+            }
+            if (checked && !given && alive(unit) && eligible(ctx.unit)) grant(ctx.unit);
+          }, { owner: unit });
+          battle.on('death', (ctx) => {
+            if (ctx.unit !== unit || !given) return;
+            const b = given.buffs.find((x) => x.key === KEY && x.source === unit);
+            if (b) battle.removeBuff(given, b);
+            given = null;
           }, { owner: unit });
         } },
       ],

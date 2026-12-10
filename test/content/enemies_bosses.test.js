@@ -721,15 +721,18 @@ test(`${nm('enemy_1275_dwlock_2')}: apoptosis on hit; DeathEye channels arts dam
 });
 
 for (const key of ['enemy_1439_dslntf', 'enemy_1439_dslntf_2']) {
-  test(`${nm(key)}: first damage ⇒ combat state (move ×${tb(key, '0.move_speed')}) and a neural pulse around it every s`, () => {
+  test(`${nm(key)}: no normal attack (待命 and 临战); first damage ⇒ combat state (move +${tb(key, '0.move_speed') * 100} %, a MULTIPLIER) and a neural pulse around it every s`, () => {
     const h = arena({ units: [{ chessId: 't_wall', row: 10, col: 5 }] });
     h.step();
     const e = put(h, key, [10, 7], { move: true });
     const v0 = e.s.moveSpeed;
+    assert.equal(e.profile.noAttack, true, '「初始处于【待命】状态：不进行普通攻击」');
     h.b.dealDamage(null, e, { amount: 1, type: 'true' });
-    approx(e.s.moveSpeed, v0 * tb(key, '0.move_speed'));
+    approx(e.s.moveSpeed, v0 * (1 + tb(key, '0.move_speed')));
     h.run(1.05);
     approx(h.unit('t_wall').elem.neural, e.s.atk * tb(key, '1.ep_damage_ratio'), 1e-6);
+    h.run(6);
+    assert.equal(e.stats.attacks ?? 0, 0, 'still no normal attack in 临战');
   });
 }
 
@@ -1941,14 +1944,17 @@ test(`${nm('enemy_1509_mousek')}: 【唱沙】 ${skb('enemy_1509_mousek', 'Drift
   checkInvariants(h.b);
 });
 
-test(`${nm('enemy_1511_mdrock')}: stacking ATK on attacks; barrier raises max HP and ASPD while it holds`, () => {
+test(`${nm('enemy_1511_mdrock')}: +60 % ATK per attack (the hit that earns it included, max 6 stacks); barrier raises max HP and ASPD while it holds`, () => {
   const h = arena({ units: [{ chessId: 't_wall', row: 9, col: 5 }] });
   h.step();
   const e = put(h, 'enemy_1511_mdrock', [9, 5]);
   h.run(0.3);
   assert.equal(e.s.aspd, 100 + tb('enemy_1511_mdrock', 'shield.attack_speed'));
+  const per = tb('enemy_1511_mdrock', 'charge.attack@enemy_mdrock_s_1[charge].atk');
   h.runUntil(() => e.stats.attacks >= 2, 20);
-  approx(e.s.atk, E.enemy_1511_mdrock.stats.atk * (1 + 2 * tb('enemy_1511_mdrock', 'charge.attack@enemy_mdrock_s_1[charge].atk') / 6));
+  approx(e.s.atk, E.enemy_1511_mdrock.stats.atk * (1 + 2 * per));
+  h.runUntil(() => e.stats.attacks >= 8, 60);
+  approx(e.s.atk, E.enemy_1511_mdrock.stats.atk * (1 + 6 * per), 1e-6, 'six stacks at most');
 });
 
 test(`${nm('enemy_1513_dekght')} + ${nm('enemy_1513_dekght_2')}: plus-shaped hits / two targets; each rages when the other dies`, () => {

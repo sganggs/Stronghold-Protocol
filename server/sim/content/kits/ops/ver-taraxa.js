@@ -85,7 +85,10 @@ function taraxa(_bb, chess, def) {
         const targets = [];
         if (injured[0]) targets.push(injured[0]);
         // [ASSUMED] the extra 起飞 ally is added only once a heal target exists: a heal attack does not start otherwise.
-        const extra = alliesInGridOf(battle, unit).find((a) => a !== injured[0] && airborne(a));
+        // 「可以额外治疗一名起飞的干员」: the most injured airborne ally (then deploy order, as splashHeal) — not the first in deploy
+        // order, which a full-HP self could be (round 107 kit audit); she stays eligible (no 其他 in the text)
+        const extra = alliesInGridOf(battle, unit).filter((a) => a !== injured[0] && airborne(a))
+          .sort((a, b) => a.hpRatio - b.hpRatio || a.deploySeq - b.deploySeq)[0];
         if (extra) targets.push(extra);
         if (targets.length) ctx.targets = targets;
       }, { owner: unit });

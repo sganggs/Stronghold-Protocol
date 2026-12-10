@@ -113,7 +113,8 @@ export default {
             const st = unit.mem.pocaS3;
             if (!st) return;
             const f = unit.s.flags;
-            if (f.stun || f.freeze || f.silence) { skill.end('interrupted'); return; }
+            // PRTS 雪崩击 备注 「链接可被晕眩/冻结/沉默效果打断」: a stun status (not the stun flag 沉睡 / 浮空 also set), freeze, silence
+            if (unit.findBuff('stun') || f.freeze || f.silence) { skill.end('interrupted'); return; }
             for (const e of [...st.links]) if (linkBroken(e)) { st.links.delete(e); unbind(battle, unit, e); }
             if (!st.links.size) skill.end('unlinked');
           },

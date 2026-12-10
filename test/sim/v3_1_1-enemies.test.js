@@ -251,6 +251,55 @@ test('饲育者 with prob1 0 never summons the first child; 近卫 shots use atk
   assert.ok(Math.abs(hp - gun.hp - 520) < 0.05, hp - gun.hp);
 });
 
+test('马特奥的近卫 直击 bursts on the first ally down its row, 1.1 around the impact, twice (round 107)', () => {
+  const h = fight({
+    units: [
+      { chessId: 't_gun', row: 9, col: 6, uid: 1 },   // two tiles along its row: the bombs' target
+      { chessId: 't_gun', row: 10, col: 6, uid: 2 },  // beside the impact, off its row and column
+      { chessId: 't_gun', row: 12, col: 3, uid: 3 },  // off the line, far from the impact
+    ],
+  });
+  h.step(1);
+  const [a, b, c] = [h.unit(1), h.unit(2), h.unit(3)];
+  const hp = [a.hp, b.hp, c.hp];
+  const e = h.spawn('enemy_1409_bdguad_2', { pos: [9, 8], route: waitAt(9, 8) });
+  const per = e.s.atk * V.enemies.enemy_1409_bdguad_2.skills.find((x) => x.key === 'CrossBomb' || x.prefabKey === 'CrossBomb')?.bb?.atk_scale;
+  h.run(4);
+  assert.ok(Math.abs(hp[0] - a.hp - 2 * per) < 0.05, `target lost ${hp[0] - a.hp}, expected ${2 * per}`);
+  assert.ok(Math.abs(hp[1] - b.hp - 2 * per) < 0.05, `impact neighbour lost ${hp[1] - b.hp}`);
+  assert.equal(hp[2] - c.hp, 0);
+});
+
+test('马特奥的近卫 throws no bombs while it is blocked (round 107)', () => {
+  const h = fight({ units: [{ chessId: 't_two', row: 9, col: 8, uid: 1 }, { chessId: 't_gun', row: 9, col: 5, uid: 2 }], captureNoisy: true });
+  h.step(1);
+  const gun = h.unit(2);
+  const hp = gun.hp;
+  const e = h.spawn('enemy_1409_bdguad_2', { pos: [9, 8], route: waitAt(9, 8) });
+  h.run(6);
+  assert.ok(e.blockedBy, 'blocked by the tank on its tile');
+  assert.equal(hp - gun.hp, 0);
+  // the blocker takes its melee hits only: no bomb (any non-attack damage from it)
+  assert.equal(h.hooksOf('damaged').filter((x) => x.source === e && !x.dmg?.isAttack).length, 0);
+});
+
+test('管乐家: unblocked ATK stacks are a final addition and the hit that spends them does not stun (round 107)', () => {
+  for (const key of ['enemy_1375_ltnclr', 'enemy_1375_ltnclr_2']) {
+    const h = fight({ units: [{ chessId: 't_one', row: 9, col: 4, uid: 1 }] });
+    h.step(1);
+    const tank = h.unit(1);
+    const hp = tank.hp;
+    const e = h.spawn(key, { pos: [9, 8] });
+    h.run(1.5);
+    const boost = e.findBuff('reg:boost');
+    assert.ok(boost && boost.mods.atkFinal > 0 && !boost.mods.atkFlat, `${key} stacks as atkFinal`);
+    assert.equal(h.runUntil(() => tank.hp < hp, 25), true, `${key} hits the tank`);
+    h.step(2);
+    assert.ok(!tank.s.flags.stun, `${key} must not stun outside 沉郁变奏`);
+    assert.equal(e.findBuff('reg:boost'), null);
+  }
+});
+
 test('聚焦魂灵残迹 laser uses the 下半 atk_scale 0.2', () => {
   assert.equal(V.enemies.enemy_1429_lrwzrd.skills[0].bb.atk_scale, 0.2);
   assert.equal(V.enemies.enemy_1429_lrwzrd.skills[0].bb.atk_step, 0.2);

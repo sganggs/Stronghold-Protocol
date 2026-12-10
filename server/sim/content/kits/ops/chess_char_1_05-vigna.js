@@ -7,11 +7,14 @@ export default {
   // ---------------------------------------------------------------------------------------------------------------
   // 1_05 红豆 (hidden) 槌音: base attack time +base_attack_time s, ATK +atk. 蛮力穿刺: each attack prob1 (prob2 while the skill
   // runs) for ATK +atk on that attack. Elite module (CHG-Y): vs enemies below hp_ratio HP, ATK ×atk_scale.
+  // S1 攻击力强化·β型 (skchr_vigna_1, selectable on 第二期上半 and 第一期): ATK +atk for its duration. S2 by id too.
   chess_char_1_05_a: (bb, chess) => {
     const t = talentBb(chess, 0);
     const tb = traitBb(chess);
+    const s2 = { kind: 'duration', mods: { atkPct: num(bb.atk), batPct: batMod(bb.base_attack_time, chess) } };
     return {
-      skill: { kind: 'duration', mods: { atkPct: num(bb.atk), batPct: batMod(bb.base_attack_time, chess) } },
+      skills: { skchr_vigna_1: { kind: 'duration', mods: { atkPct: num(bb.atk) } }, skchr_vigna_2: s2 },
+      skill: s2,
       talents: [{ install(battle, unit) {
         const key = 'vigna:proc';
         battle.on('beforeAttack', (ctx) => {

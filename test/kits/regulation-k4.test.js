@@ -204,23 +204,19 @@ describe('regulation K4 shared kits', { concurrency: 1 }, () => {
     assert.equal(rule('char_350_surtr', 'skchr_surtr_3'), 'CUSTOM_RANGE');
   });
 
-  test('妮芙 S1 and S3 are authored only while the loaded data is 规程', (t) => {
+  test('妮芙 S1, S2 and S3 are authored by id on every version (round 107: S1 / S3 were 规程 only, S2 the default spec only)', (t) => {
     use(t);
     const s1 = defOf('char_4146_nymph', 'skchr_nymph_1', true);
     const s3 = defOf('char_4146_nymph', 'skchr_nymph_3', true);
     const s2 = defOf('char_4146_nymph', 'skchr_nymph_2', true);
-    assert.equal(skillSpecSource(s1), 'skills');
-    assert.equal(skillSpecSource(s3), 'skills');
-    assert.equal(skillSpecSource(s2), 'kit');
+    for (const d of [s1, s2, s3]) assert.equal(skillSpecSource(d), 'skills');
     const spec = specOf(s3);
     assert.equal(spec.mods.atkPct, s3.skill.bb.atk);
     assert.equal(spec.mods.aspd, s3.skill.bb.attack_speed);
     assert.equal(spec.attack.atkScale, s3.skill.bb['attack@split_atk_scale']);
     assert.equal(s3.skill.bb['attack@magic_atk_scale'], 0);
     setGameData(null);
-    assert.equal(skillSpecSource(s1), 'generic');
-    assert.equal(skillSpecSource(s3), 'generic');
-    assert.equal(skillSpecSource(s2), 'kit');
+    for (const d of [s1, s2, s3]) assert.equal(skillSpecSource(d), 'skills');
   });
 
   test('史尔特尔 golden 余烬 gains the module attack speed; 盟约 does not', (t) => {

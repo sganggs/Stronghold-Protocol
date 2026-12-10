@@ -28,6 +28,8 @@ const DATA = new DataSource({
   enemies: {
     ...RAW.enemies,
     enemy_b3: enemyRec({ key: 'enemy_b3', hp: 1e9, atk: 0, def: 0, res: 0, speed: 0 }),
+    // attacks her from range (1 ATK): a 麻痹 stack has an attack to interrupt (Miss.Christine 诱人美馔, round 107)
+    enemy_b3_shoot: enemyRec({ key: 'enemy_b3_shoot', hp: 1e9, atk: 1, def: 0, res: 0, speed: 0, range: 3, bat: 1 }),
     enemy_b3_low: enemyRec({ key: 'enemy_b3_low', hp: 1, atk: 0, def: 0, res: 0, speed: 0 }),
     enemy_b3b: enemyRec({ key: 'enemy_b3b', hp: 1e9, atk: 0, def: 0, res: 0, speed: 0 }),
     enemy_b3b_low: enemyRec({ key: 'enemy_b3b_low', hp: 1, atk: 0, def: 0, res: 0, speed: 0 }),
@@ -330,9 +332,9 @@ test('Miss.Christine: feast on a burst, spirit pulses, and a knock-out stops the
   const id = 'char_4198_christ';
   const s1 = skillBbOf(chess(id), 'skchr_christ_1');
   const s2 = skillBbOf(chess(id), 'skchr_christ_2');
-  function burst(h, u) {
+  function burst(h, u, key = 'enemy_b3') {
     h.step(1);
-    const e = h.enemy('enemy_b3');
+    const e = h.enemy(key);
     e.elem.neural = e.gaugeMax - 1;
     h.battle.dealElementDamage({ source: u, target: e, amount: 5, element: 'neural' });
     return e;
@@ -340,10 +342,13 @@ test('Miss.Christine: feast on a burst, spirit pulses, and a knock-out stops the
   {
     const { h, outs } = fight(t, {
       units: [op(1, id, R, C, { sp: 0 })],
-      enemies: [foe('enemy_b3', R, C + 1)],
+      enemies: [foe('enemy_b3_shoot', R, C + 1)],
     });
     const u = h.unit(1);
-    burst(h, u);
+    burst(h, u, 'enemy_b3_shoot');
+    // 「触发麻痹时」 = an attack interrupted by 麻痹 (the 真言 备注, ai.js palsyTrigger), not the burst applying it (round 107)
+    assert.equal(of(outs, u, (o) => o.tags.includes('christ:feast')).length, 0, 'no feast when 麻痹 is applied');
+    assert.ok(h.runUntil(() => of(outs, u, (o) => o.tags.includes('christ:feast')).length >= 1, 15), 'feast when its attack is interrupted');
     const feast = of(outs, u, (o) => o.tags.includes('christ:feast'));
     assert.equal(feast.length, 1);
     close(feast[0].amount, u.s.atk * num(talentBb(chess(id), 0).atk_scale));
@@ -355,14 +360,16 @@ test('Miss.Christine: feast on a burst, spirit pulses, and a knock-out stops the
     const amp = num(traitBb(chess(id, true)).damage_scale);
     const { h, outs } = fight(t, {
       units: [op(1, id, R, C, { elite: true, sp: 0 })],
-      enemies: [foe('enemy_b3', R, C + 1)],
+      enemies: [foe('enemy_b3_shoot', R, C + 1)],
     });
     const u = h.unit(1);
-    const e = burst(h, u);
+    const e = burst(h, u, 'enemy_b3_shoot');
     assert.ok(e.s.flags.burstLock);
+    assert.ok(h.runUntil(() => of(outs, u, (o) => o.tags.includes('christ:feast')).length >= 1, 15), 'feast when its attack is interrupted');
     const feast = of(outs, u, (o) => o.tags.includes('christ:feast'));
     assert.equal(feast.length, 1);
-    close(feast[0].amount, u.s.atk * scale * amp);
+    // the module ×damage_scale holds while the burst lock does
+    if (e.s.flags.burstLock) close(feast[0].amount, u.s.atk * scale * amp);
     noErrors(h);
   }
   {

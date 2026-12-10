@@ -66,9 +66,11 @@ function christ(_bb, chess, def) {
     skills, skill,
     install(battle, unit) {
       const feast = num(t0.atk_scale);
-      if (feast > 0) battle.on('statusApplied', (c) => {
-        if (c.status !== 'palsy' || !c.entered || !up(unit)) return;
-        const e = c.target;
+      // 「攻击范围内的敌人触发麻痹时」: the engine's 触发麻痹 is the attack a 麻痹 stack interrupts (palsyTrigger, ai.js — as 真言), not
+      // the status being applied (round 107 kit audit: it feasted once per application, never on later interrupts)
+      if (feast > 0) battle.on('palsyTrigger', (c) => {
+        if (!up(unit)) return;
+        const e = c.enemy;
         if (!e || e.side !== 'enemy' || !e.alive) return;
         if (!battle.enemiesInKeys(unit.rangeKeys, unit, { canHitFly: true }).includes(e)) return;
         battle.dealDamage({

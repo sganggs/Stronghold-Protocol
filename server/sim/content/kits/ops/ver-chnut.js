@@ -2,19 +2,16 @@
 // 行医 heals element as well as HP (the profession). 脚踏实地 multiplies that element recovery on ground allies.
 // S2 "连续治疗同一目标" raises both from the second heal of that target onward [ASSUMED: the first is unboosted].
 
-import { alliesInGridOf, num, skillBbOf, talentBb, traitBb } from '../shared/tier1.js';
+import { num, skillBbOf, talentBb, traitBb } from '../shared/tier1.js';
 import { chargeKind, gridOf, kitSkills } from '../shared/version.js';
 
 const S1 = 'skchr_chnut_1';
 const S2 = 'skchr_chnut_2';
 
+/** S1's patient = her normal heal's (行医: HP, and element on an ally missing none; herself included) — round 107 kit audit:
+ *  it dropped her and could pick a full-HP ally with no element damage. */
 function pickPatient(battle, unit) {
-  let list = alliesInGridOf(battle, unit);
-  const others = list.filter((a) => a !== unit);
-  if (others.length) list = others;
-  let best = null;
-  for (const a of list) if (!best || a.hpRatio < best.hpRatio) best = a;
-  return best;
+  return battle.injuredAlliesInKeys(unit.rangeKeys, unit, true)[0] ?? null;
 }
 
 function chnut(_bb, chess, def) {

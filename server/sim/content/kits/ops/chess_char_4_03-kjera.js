@@ -2,7 +2,7 @@
 // Conventions of the tier-4 kits: ../shared/tier4.js; kit contract and rules: ../README.md.
 
 import { COLS } from '../../../constants.js';
-import { num, tbb, withDefaults } from '../shared/tier4.js';
+import { num, tbb, alt, withDefaults } from '../shared/tier4.js';
 import { kjeraRelease } from './chess_char_3_20-kjera.js';
 
 export default withDefaults({
@@ -13,6 +13,11 @@ export default withDefaults({
     const t0 = tbb(def, 0);
     const rel = kjeraRelease(bb, { restart: true, announce: true });
     return {
+      // S1 攻击力强化·γ型 (skcom_atk_up[3], selectable on 第二期上半): ATK +atk for its duration. S2 by id too.
+      skills: alt(def, {
+        'skcom_atk_up[3]': () => ({ kind: 'duration', mods: { atkPct: num(bb.atk) } }),
+        skchr_kjera_2: () => rel.skill,
+      }),
       skill: rel.skill,
       talents: [{ install(battle, unit) { // 低眉: ATK +10 %, +16 % with ≥ 2 ground tiles in range
         battle.on('deploy', (c) => {
