@@ -47,7 +47,9 @@ for (const sfx of ['a', 'b']) {
   }
 }
 
-test('远牙 grants once to a dollkeeper even with duplicate holders; inactive 精准 does not gain or consume its cap', () => {
+// Round 110 (DESIGN §37.509, GitHub #1089): every granter hands over its own copy — two 远牙 on the row give the
+// rightmost dollkeeper two garrison_108_a, each +4 with its own 24 cap (until round 110 the second copy was dropped).
+test('远牙: two holders on one row give the dollkeeper two copies; inactive 精准 does not gain or consume its cap', () => {
   const id = 'chess_char_2_11_a';
   const h = makeBattle({
     units: [{ chessId: 'chess_char_4_20_a', row: 10, col: 3 }, { chessId: 'chess_char_4_20_a', row: 10, col: 5 }, { chessId: id, row: 10, col: 8 }],
@@ -56,10 +58,10 @@ test('远牙 grants once to a dollkeeper even with duplicate holders; inactive �
   h.step();
   const u = h.unit(id);
   enter(h, u);
-  assert.deepEqual(gains(h), { kazimierzShip: 8 }, 'one granted trait, no inactive bond');
+  assert.deepEqual(gains(h), { kazimierzShip: 16 }, 'two granted copies (deploy and the swap, +4 each), no inactive bond');
   Object.assign(h.b.getPlayer('p1').bonds.preciShip, bond());
   leave(h, u);
-  assert.deepEqual(gains(h), { kazimierzShip: 12, preciShip: 4 });
+  assert.deepEqual(gains(h), { kazimierzShip: 24, preciShip: 8 });
   checkInvariants(h.b);
 });
 

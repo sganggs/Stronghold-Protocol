@@ -198,3 +198,40 @@ test('元核孽生者: its first damage ends a WAIT checkpoint it stands at (Ene
   assert.ok(stay.alive && Math.abs(stay.x - 8) < 0.05, 'a stay route keeps it there (no leak)');
   assert.equal(h.b.errors.length, 0);
 });
+
+test('第二期上半 魔王 S2 orbit per PRTS 备注: 0.9 rad/s, radius → 2.0 at 0.01 / frame; after it 1.0 rad/s, radius → 1.0, three motes at once (round 110)', () => {
+  const id = Object.keys(V21.chess).find((k) => V21.chess[k].charId === 'char_4134_cetsyr' && k.endsWith('_a') && k.startsWith('chess_char_5_09'));
+  const s2 = V21.chess[id].skills.findIndex((s) => s.skillId === 'skchr_cetsyr_2');
+  setGameData(V21);
+  const h = makeBattle({
+    data: new DataSource(V21), autoFinish: false, timeLimit: 80, flags: { dpPerSec: 0, dpMax: 999, startOpCooldown: 0 },
+    units: [{ uid: 1, row: 10, col: 5, chessId: id, skillIndex: s2 }],
+  });
+  h.step();
+  const u = h.unit(1);
+  assert.equal(u.skill.id, 'skchr_cetsyr_2');
+  const ring = () => u.mem.cetsyrRing;
+  near(ring().r, 1.15, 'talent radius');
+  const p0 = ring().phase;
+  h.run(2);
+  near((ring().phase - p0) / 2, Math.PI / 6, 'talent: 30°/s', 0.03);
+  u.skill.gainSp(999);
+  assert.equal(u.skill.activate('test'), true);
+  h.run(0.3); // the ring is updated on the aura pulse: start measuring after the first one
+  const q0 = ring().phase, r0 = ring().r;
+  h.run(1);
+  near(ring().r - r0, 0.3, 'S2: +0.01 tile per frame', 0.08);
+  near(ring().phase - q0, 0.9, 'S2: 0.9 rad/s', 0.08);
+  h.run(3);
+  near(ring().r, 2, 'S2: radius 2.0');
+  u.skill.end('test');
+  h.run(0.3);
+  const w0 = ring().phase;
+  h.run(1);
+  near(ring().phase - w0, 1, 'after S2: 1.0 rad/s', 0.08);
+  h.run(4);
+  near(ring().r, 1, 'after S2: radius 1.0');
+  assert.deepEqual(h.b.errors, []);
+});
+
+function near(a, b, msg, eps = 1e-6) { assert.ok(Math.abs(a - b) <= eps, `${msg}: ${a} vs ${b}`); }

@@ -25,7 +25,8 @@
 export const MOTE_MAX = 9;
 /**
  * 一圈用多少秒：官方 `talents.bb.dynamic_spd` = 30 度/秒（隐藏五星的同一组参数，维护者评审确认），360 / 30 = 12 秒。
- * S2 黑板里的 `dynamic_spd: 0.9` 含义不明，这里不采用（[ASSUMED]）。
+ * S2 黑板里的 `dynamic_spd: 0.9` 是 rad/s（PRTS 备注：S2 期间约 51.56°/s，结束后 1.0 rad/s、半径回到 1.0；隐藏五星的模拟端按此
+ * 判定，DESIGN §37.509）。四星的环只是装饰，这里仍按 12 秒一圈画。
  */
 export const MOTE_PERIOD = 12;
 /** 一格 = 多少骨架单位（`render/style.js` UNIT.modelScale = 1 / 320，干员的模型就按它画）。 */

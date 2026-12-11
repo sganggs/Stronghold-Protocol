@@ -71,7 +71,7 @@ function battle(units, bonds = {}, extra = {}) {
   const h = makeBattle({
     seed: extra.seed || 1, bonds, kind: extra.kind, flags: extra.flags,
     data: new DataSource({ ...RAW, chess, enemies: { e_dummy: enemyRec({ key: 'e_dummy', hp: 8000, speed: 0, atk: 0 }) } }),
-    units: units.map((u) => ({ chessId: u.id, row: u.row, col: u.col, uid: u.uid })),
+    units: units.map((u) => ({ chessId: u.id, row: u.row, col: u.col, uid: u.uid, ...(u.dir ? { dir: u.dir } : {}) })),
     autoFinish: false, timeLimit: 60,
   });
   if (extra.step !== false) h.step(1);
@@ -1074,6 +1074,21 @@ test('ex_bond_cnt adds extra on garrison and item gains only, from the carrier w
   ], { yanShip: B(0) });
   assert.equal(both.b.addLayers('p1', 'yanShip', 1, 'garrison', { source: both.unit('op') }), 2);
   assert.equal(both.b.addLayers('p1', 'yanShip', 1, 'garrison', { source: both.unit('other') }), 3);
+});
+
+test('ADD_BOND grants stack per granter: two 精锐阿米娅 behind one operator give +2 twice (GitHub #1089, round 110)', () => {
+  // 阿米娅 garrison_114: 「身前一格干员提升盟约层数时，每次提升的层数额外+1 / +2」 — granted as garrison_235_a / _b
+  const gain = (left, right) => {
+    const units = [{ id: 'op', row: 10, col: 4 }];
+    if (left) units.push({ id: 'amiyaL', g: [left], row: 10, col: 3, dir: 'RIGHT' });
+    if (right) units.push({ id: 'amiyaR', g: [right], row: 10, col: 5, dir: 'LEFT' });
+    const h = battle(units, { yanShip: B(0) });
+    const copies = h.b._garInstances.filter((x) => x.unit === h.unit('op') && x.gid.startsWith('garrison_235')).length;
+    return { n: h.b.addLayers('p1', 'yanShip', 1, 'garrison', { source: h.unit('op') }), copies };
+  };
+  assert.deepEqual(gain('garrison_114_b', null), { n: 3, copies: 1 }, 'one elite: +2');
+  assert.deepEqual(gain('garrison_114_a', 'garrison_114_b'), { n: 4, copies: 2 }, 'normal + elite: +1 +2 (stacked before too)');
+  assert.deepEqual(gain('garrison_114_b', 'garrison_114_b'), { n: 5, copies: 2 }, 'two elites: +2 +2 (the second was dropped)');
 });
 
 test('garrison_124 grants 不屈 on a 傀儡 swap; a charger selfdead does not', () => {

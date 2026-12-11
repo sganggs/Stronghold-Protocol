@@ -10,6 +10,12 @@ import { hypot, sin, cos } from '../../../detmath.js';
 
 /** 魔王 T1 微尘: collision radius of one mote (PRTS 备注 0.4); orbit radius / speed come from the talent bb. */
 const MOTE_HIT_RADIUS = 0.4;
+/**
+ * PRTS 魔王 S2 备注 (round 110): 「角速度增加至0.9rad/s（≈51.56°/s），公转半径线性增加至2.0（变化速度0.01/帧）…技能结束时清除全部
+ * “微尘”，随后立刻获得3枚“微尘”。角速度不复原而是变为1.0rad/s（≈57.30°/s），公转半径线性恢复至1.0（变化速度0.01/帧）」: S2's
+ * dynamic_spd is rad/s; the radius moves 0.01 tile per 1/30 s frame; after S2 the orbit keeps 1.0 rad/s and radius 1.0.
+ */
+const ORBIT_RATE = 0.01 * 30, POST_S2_SPD = 1, POST_S2_RADIUS = 1;
 
 export default {
   // ---------------------------------------------------------------------------------------------------------------
@@ -26,8 +32,10 @@ export default {
   // 鼓舞效果，“微尘”不再碰撞友方干员，“微尘”碰撞敌方单位时造成相当于魔王攻击力220%的真实伤害，并使目标束缚3秒」: cnt + 3 motes, all of
   // them out at the cast, orbit outside_radius; a mote meeting an enemy (canTargetEnemy, flyers too) vanishes, deals atk_scale
   // × ATK true damage and binds unmoveable_duration s, then respawns after the talent cooldown [ASSUMED, as the tier-4 kit];
-  // 鼓舞 = shared/version.js inspireStat (strongest source, after the target's own multipliers). [ASSUMED] S2's
-  // dynamic_spd 0.9 scales the talent's angular speed. At its end the normal cap returns with the motes back soonest.
+  // 鼓舞 = shared/version.js inspireStat (strongest source, after the target's own multipliers). The orbit per PRTS
+  // (ORBIT_RATE above): S2 turns at dynamic_spd rad/s while the radius grows to outside_radius; at its end every mote is
+  // cleared and the normal cap is back at once, then 1.0 rad/s and radius 1.0 for the rest of the battle (round 110:
+  // was the talent speed × 0.9 at once on a 2-tile orbit, and the S2 motes' respawn timers carried over).
   // S3's 「“微尘”不再消失」 holds while S3 runs only.
   chess_char_5_09_a: (bb, chess, def) => {
     const t0 = talent(chess, 0), t1 = talent(chess, 1), tb = traitBb(chess), tm = talent(chess, -1);
@@ -101,10 +109,19 @@ export default {
           const cd = num(t0.cooldown, 6), dur = num(t0.talent_duration, 6), mul = num(t0['attack@trait_mul'], 1.5);
           unit.mem.noInspire = true; // trait: 自身不受鼓舞影响 (another bard's 鼓舞 skips her)
           let motes = new Array(cnt).fill(0); // per orbit slot: the time its mote is back (vanished → respawn after cd)
-          const reach = orbit + MOTE_HIT_RADIUS + 0.01;
-          battle.on('deploy', (c) => { if (c.unit === unit) { motes = new Array(cnt).fill(0); unit.mem.cetsyrS2 = null; } }, { owner: unit });
-          const at = (k, n, r, w, t) => {
-            const ang = w * t + (2 * Math.PI * k) / n;
+          // the ring: radius r moving toward rTo at ORBIT_RATE; angle = phase0 + w × (t − t0), restarted where the speed
+          // changes (S2's start and end) — so a ring whose speed never changes turns exactly as since its deployment
+          const freshRing = () => ({ r: orbit, rTo: orbit, base: spd, w: spd, t0: null, phase0: 0, phase: 0 });
+          let ring = unit.mem.cetsyrRing = freshRing();
+          const phaseAt = (t) => ring.phase0 + ring.w * (t - (ring.t0 ?? num(unit.deployedAt)));
+          battle.on('deploy', (c) => {
+            if (c.unit !== unit) return;
+            motes = new Array(cnt).fill(0);
+            unit.mem.cetsyrS2 = null;
+            ring = unit.mem.cetsyrRing = freshRing();
+          }, { owner: unit });
+          const at = (k, n, r, phase) => {
+            const ang = phase + (2 * Math.PI * k) / n;
             // the orbit turns with his direction: angle 0 = straight ahead, π/2 = his left hand
             const [fr, fc] = unit.fwd, [lr, lc] = rotateOffset(1, 0, unit.dir);
             return [unit.x + r * (fc * cos(ang) + lc * sin(ang)), unit.y + r * (fr * cos(ang) + lr * sin(ang))];
@@ -112,21 +129,27 @@ export default {
           whileOn(battle, unit, AURA_IV, () => {
             const on = !!unit.skill?.active;
             const cdNow = S1 && on ? num(bb.talent_cool_down, cd) : cd; // S1: 重生速度加快
-            if (unit.mem.cetsyrS2End) { // S2 over: back to the normal cap, the motes back soonest first
+            if (unit.mem.cetsyrS2End) { // S2 over: every mote cleared, the normal cap back at once, 1.0 rad/s, radius → 1.0
               unit.mem.cetsyrS2End = false;
-              const back = (unit.mem.cetsyrS2 || []).slice().sort((x, y) => x - y);
-              motes = new Array(cnt).fill(0).map((_, k) => back[k] ?? 0);
+              motes = new Array(cnt).fill(0);
               unit.mem.cetsyrS2 = null;
+              ring.base = POST_S2_SPD;
+              ring.rTo = POST_S2_RADIUS;
             }
-            const t = battle.time - num(unit.deployedAt);
             const s2 = S2 && on ? unit.mem.cetsyrS2 : null;
+            const rTo = s2 ? num(bb.outside_radius, 2) : ring.rTo;
+            const step = ORBIT_RATE * AURA_IV;
+            ring.r += Math.max(-step, Math.min(step, rTo - ring.r));
+            const w = s2 ? num(bb.dynamic_spd, 0.9) : ring.base;
+            if (w !== ring.w) { ring.phase0 = phaseAt(battle.time); ring.t0 = battle.time; ring.w = w; }
+            ring.phase = phaseAt(battle.time);
             if (s2) { // S2: a wider orbit; motes meet enemies, never operators
-              const r = num(bb.outside_radius, 2), w = spd * num(bb.dynamic_spd, 1);
+              const r = ring.r;
               const foes = battle.foesInRadius(unit.x, unit.y, r + MOTE_HIT_RADIUS + 0.01).filter((e) => e.alive && canTargetEnemy(unit, e, { canHitFly: true }));
               if (!foes.length) return;
               for (let k = 0; k < s2.length; k++) {
                 if (s2[k] > battle.time + 1e-9) continue;
-                const [mx, my] = at(k, s2.length, r, w, t);
+                const [mx, my] = at(k, s2.length, r, ring.phase);
                 let hit = null, hd = Infinity;
                 for (const e of foes) {
                   if (!e.alive) continue;
@@ -144,11 +167,11 @@ export default {
             if (!cnt) return;
             const keep = S3 && on; // S3: "微尘"不再消失
             // "微尘"碰撞友方干员: operators only; a mote never collides with an operator already under a mote effect
-            const cands = battle.alliesInRadius(unit.x, unit.y, reach, null).filter((a) => a !== unit && isOp(a) && !a.findBuff('cetsyr:mote'));
+            const cands = battle.alliesInRadius(unit.x, unit.y, ring.r + MOTE_HIT_RADIUS + 0.01, null).filter((a) => a !== unit && isOp(a) && !a.findBuff('cetsyr:mote'));
             if (!cands.length) return;
             for (let k = 0; k < cnt; k++) {
               if (motes[k] > battle.time + 1e-9) continue;
-              const [mx, my] = at(k, cnt, orbit, spd, t);
+              const [mx, my] = at(k, cnt, ring.r, ring.phase);
               let hit = null, hd = Infinity;
               for (const a of cands) {
                 if (a.findBuff('cetsyr:mote')) continue;

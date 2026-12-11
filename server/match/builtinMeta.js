@@ -367,14 +367,20 @@ const ITEM_HANDLERS = {
     onEquip(ctx, ev) { ctx.addPendingFunds(int(paramsOf(ctx, ev.item).count, 2)); },
   },
   // 简易通讯机 (规程): FIRST bond, tier ≤ shop level; an explicitly marked special carrier may recruit its own base form.
+  // Another operator of that bond first (GitHub #1088, round 110: official play gives 薇薇安娜 / 锏 for 复奏 and other
+  // 远见 for 渡桥, never the carrier itself, while the sim drew the carrier 2 times in 3): the carrier's own operator only
+  // when no other one can be had — 录像 BV1FVWN6VEAr (§37.214): on 第三期上半 shop II 暴躁铁皮's emptyShip had nobody
+  // else at tier ≤ 2, and it recruited 铁皮 again.
   equip_destory_first_bond_char: {
     onEquip(ctx, ev) {
       const n = Math.max(1, int(paramsOf(ctx, ev.item).count, 1));
       const first = ctx.pieceBonds(ev.target.uid)[0];
+      const own = ctx.gd.chess(ev.target.id)?.charId ?? null;
       let got = 0;
       if (first) {
+        const opts = { bond: first, maxTier: ctx.shopLevel(), tierExemptChess: [ctx.gd.baseIdOf(ev.target.id)] };
         for (let k = 0; k < n; k++) {
-          const id = ctx.rollChess({ bond: first, maxTier: ctx.shopLevel(), tierExemptChess: [ctx.gd.baseIdOf(ev.target.id)] });
+          const id = (own && ctx.rollChess({ ...opts, filter: (cid) => ctx.gd.chess(cid)?.charId !== own })) || ctx.rollChess(opts);
           if (id && ctx.grantChess(id)) got++;
         }
       }

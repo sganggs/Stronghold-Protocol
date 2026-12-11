@@ -33,7 +33,7 @@ function battle({ units, bonds = {}, enemies = [], edefs = {}, kind, seed = 3, p
   const h = makeBattle({
     kind, seed, bonds, players,
     defs: { chess, enemies: { e_dummy: dummy(), ...edefs } },
-    units: units.map((u) => ({ chessId: u.id, row: u.row, col: u.col })),
+    units: units.map((u) => ({ chessId: u.id, row: u.row, col: u.col, ...(u.dir ? { dir: u.dir } : {}) })),
     enemies, autoFinish: false, timeLimit: 400,
   });
   h.step(1);
@@ -384,6 +384,24 @@ test('ADD_BOND 华法琳 72: the front operator gets garrison_95 (own active bon
     checkInvariants(h.b);
     cover(gid); cover(give);
   }
+});
+
+test('ADD_BOND 华法琳 72: two elite 华法琳 behind one operator hand over two copies, each with its own 14-layer cap (round 110, GitHub #1089)', () => {
+  const h = battle({
+    units: [
+      { id: 'warfarinL', g: ['garrison_72_b'], row: 10, col: 4, dir: 'RIGHT' },
+      { id: 'front', row: 10, col: 5, bonds: ['yanShip'] },
+      { id: 'warfarinR', g: ['garrison_72_b'], row: 10, col: 6, dir: 'LEFT' },
+    ],
+    bonds: { yanShip: B(0) },
+  });
+  const f = h.unit('front');
+  assert.equal(h.b._garInstances.filter((x) => x.unit === f && x.gid === 'garrison_95_b').length, 2, 'one copy per granter');
+  skill(h, f);
+  assert.deepEqual(gains(h), { yanShip: 4 }, '+2 from each copy');
+  for (let i = 0; i < 30; i++) skill(h, f);
+  assert.deepEqual(gains(h), { yanShip: 28 }, 'each copy stops at its own 14');
+  checkInvariants(h.b);
 });
 
 test('ADD_BOND 寒芒克洛丝 73 (front → 精准 +1 / +2, cap 10 / 20) and 凛御银灰 126 (front 【谢拉格】 → 60 % freeze trait)', () => {

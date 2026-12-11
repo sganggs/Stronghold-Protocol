@@ -4,8 +4,10 @@
 // dispatched here by their effectKey (bbStr.key for battle runes, else effectType — docs/DATA.md §4):
 //
 //   ADD_BOND            grants `give_garrison_id` to other operators before the first deployment (targets parsed from
-//                       the text: 身前一格 / 身前一格【X】/ 自身和身前一格 / 同一行最右边 / 所有【X】). A unit owns a garrison id
-//                       at most once (耀骑士临光 already carries the 144/159 it grants to itself). A granted trait keeps
+//                       the text: 身前一格 / 身前一格【X】/ 自身和身前一格 / 同一行最右边 / 所有【X】). A unit owns its own copy
+//                       of a garrison id once, plus one copy per OTHER granter (two 精锐阿米娅 behind one operator: two
+//                       garrison_235_b, GitHub #1089); a self-grant of a trait it carries adds nothing (耀骑士临光's
+//                       144/159). A granted trait keeps
 //                       its data cap like a native one: 华法琳's garrison_95 stops at 7 / 14 layers per battle (PRTS 下半
 //                       3月27日更新#2: 「从 初始12/精锐24 降低至 初始7/精锐14」; GitHub #175, PR #192 by @kukiC).
 //   layer events        act1autochess_gar_event_useskill (skillStart) · _selfkillenemy (kill, every check_cnt) ·
@@ -92,9 +94,12 @@ function makeInstance(unit, g, grantedBy = null) {
   // a 规程 指令 may raise the per-battle cap (unit.commandLayerCapBonus, bandCommands.js)
   const cap = S.num(bb.max_add_count_per_battle, 0) > 0
     ? S.num(bb.max_add_count_per_battle) + S.num(unit.commandLayerCapBonus) : Infinity;
+  // each copy keeps its own per-battle cap: a copy another granter handed over counts apart (two 华法琳 behind one
+  // operator: 「每场战斗至多14层」 each, as fields.js layerAllowanceOf already credits them)
+  const from = grantedBy && grantedBy.unit !== unit ? `@${grantedBy.unit.id}` : '';
   return {
     unit, g, gid: g.garrisonId, key: g.effectKey, bb, bbStr: g.bbStr || {}, grantedBy,
-    cap, capKey: `gar:${g.garrisonId}:${unit.id}`, cnt: 0, k: -1,
+    cap, capKey: `gar:${g.garrisonId}:${unit.id}${from}`, cnt: 0, k: -1,
   };
 }
 
@@ -171,8 +176,14 @@ export function install(battle) {
   const add = (unit, g, grantedBy = null) => {
     let set = battle._garOwned.get(unit);
     if (!set) { set = new Set(); battle._garOwned.set(unit, set); }
-    if (set.has(g.garrisonId)) return null;
-    set.add(g.garrisonId);
+    // A unit owns its own copy of a garrison id once, and every OTHER granter hands it one more copy: each granter's
+    // trait works on its own (two 精锐阿米娅 behind one operator — 「身前一格干员…每次提升的层数额外+2」 twice: two
+    // garrison_235_b, +2 each; GitHub #1089 — until round 110 the second was dropped, while one normal + one elite
+    // Amiya, two different ids, already stacked). A self-grant of a trait the unit carries already adds nothing
+    // (耀骑士临光's 144 / 159 to 「自身和身前一格」).
+    const key = grantedBy && grantedBy.unit !== unit ? `${g.garrisonId}@${grantedBy.unit.id}:${grantedBy.gid}` : g.garrisonId;
+    if (set.has(key)) return null;
+    set.add(key);
     const it = makeInstance(unit, g, grantedBy);
     all.push(it);
     battle._garInstances.push(it);
