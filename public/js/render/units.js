@@ -90,14 +90,14 @@ import { MoteRing } from './motes.js';
 import { UF, ANIM } from '../../../shared/constants.js';
 import { SpineActor } from './spine.js';
 import { skillAttackMode } from './skillAttack.js';
-import { attackVarietyOf, varietyClips } from './attackVariety.js';
+import { attackVarietyOf, attackDownModesOf, firstAttackBeginModesOf, varietyClips } from './attackVariety.js';
 import { MANIFOLD, isManifold, manifoldCopyForm, manifoldAttackForm } from './manifold.js';
 import { diamondTexture, shadowTexture, fxAtlas, tierChip, statusTexture, itemTexture, itemIconTexture, ITEM_ICON, hudRings, ringArc, downLabel, HUD_DISC, ELEMENT_RING } from './textures.js';
 import { COLORS, TIER_COLORS, ENEMY_FRAME, UNIT, PROJ, BENCH_UNIT, BENCH_ITEM, statusIconKey, statusIconSuppressed } from './style.js';
 import { stealthIconCovered } from './vfx/stealthcover.js';
 import { drawCrate, rowDepthKey, ROW_KEY, deviceBoxOf, DEVICE_BOX } from './tiles.js';
 import { startAtkInterval, nextAtkInterval, clampAtkInterval } from './attackRate.js';
-import { FacingState, faceModeFlags, faceModeFor, faceAction } from './facing.js';
+import { FacingState, facingDir, faceModeFlags, faceModeFor, faceAction } from './facing.js';
 import { FACE_MODES } from './faceModes.js';
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
@@ -483,7 +483,7 @@ export const FORMS = Object.freeze({
  * run loops, the stun loop, the death clip a knocked-out operator lies in). A name with both kinds of role loops.
  * @returns {Map<string, boolean>}
  */
-export function playedClips(anims, forms = null) {
+export function playedClips(anims, forms = null, { attackDown = false } = {}) {
   const out = new Map();
   const add = (name, once) => { if (typeof name === 'string' && name) out.set(name, out.has(name) ? out.get(name) && once : once); };
   const clip = (c, endsOnce) => {
@@ -493,7 +493,8 @@ export function playedClips(anims, forms = null) {
   const roles = (r) => {
     if (!r || typeof r !== 'object') return;
     add(r.idle, false); add(r.deploy, true); add(r.die, false);
-    clip(r.attack, false); clip(r.attackDown, false); clip(r.skill, true); clip(r.move, true); clip(r.run, true); clip(r.stun, true);
+    clip(r.attack, false); clip(r.skill, true); clip(r.move, true); clip(r.run, true); clip(r.stun, true);
+    if (attackDown && r.attackDown && r.attackDown.via !== 'combat') clip(r.attackDown, false);
     if (r.skills && typeof r.skills === 'object') for (const s of Object.values(r.skills)) clip(s, true);
   };
   roles(anims);
@@ -717,6 +718,8 @@ export class UnitView {
     // the operator's model facing in battle (render/facing.js, DESIGN §37.329): turned toward an attack's target when the
     // attack starts, held until the next one; `dir` above stays the deploy direction the range and the sim use
     this.face = this.isEnemy ? null : new FacingState(this.dir);
+    // whether the current/upcoming swing strikes DOWN (computed before SpineActor chooses the clip, DESIGN §37.495)
+    this._attackDown = this.dir === 'DOWN';
     // the official per-ability face modes of this operator (render/faceModes.js; none = Target for every clip)
     this.faceRows = this.isEnemy ? null : FACE_MODES[this.info.spine] || FACE_MODES[this.info.defId] || null;
     this._castSeen = false;       // the running skill has started an attack already (FirstCastTarget rows)
@@ -989,12 +992,16 @@ export class UnitView {
       try {
         actor = new SpineActor(data, entry);
         actor.setSkillIndex(this.skillIndex ?? undefined);
-        // §37.495: the operator's official swing choices (random / in-turn pools, the blow while it blocks); seeded by the
-        // unit id, so its picks do not depend on frame timing
+        // §37.495: the operator's official swing choices (random / in-turn pools, the blow while it blocks, verified
+        // downward / first-attack begin modes); seeded by the unit id, so its picks do not depend on frame timing
         if (this.info.kind === 'op') {
-          actor.setVariety(attackVarietyOf(this.info.diy?.charId || this.info.spine || this.info.defId), this.id);
+          const charId = this.info.diy?.charId || this.info.spine || this.info.defId;
+          actor.setVariety(attackVarietyOf(charId), this.id, {
+            downModes: attackDownModesOf(charId),
+            beginModes: firstAttackBeginModesOf(charId),
+          });
           actor.blockedNow = () => !!(this.flags & UF.BLOCKED);
-          actor.downNow = () => this.dir === 'DOWN';
+          actor.downNow = () => this._attackDown;
         }
         // Query at attack time: late index loads, skill slots and facing changes need no new model or request.
         actor.skillAttackMode = () => {
@@ -1064,8 +1071,10 @@ export class UnitView {
         // the Front ⇄ Back swap of an attack turn (DESIGN §37.329) in the middle of that attack: the new model goes on with it
         if (swap && req === this._turnReq) this._resumeAttack();
       }
-      // a swing that was not resumed leaves no carried clip for a later swing (§37.495)
+      // a swing that was not resumed leaves no carried clip or begin state for a later swing (§37.495)
       this.actor.resumeSwing = null;
+      this.actor._resumeBeginLeft = null;
+      this.actor._skipResumeBegin = false;
     }, () => {
       if (req === this._spineReq) { this._spineBusy = false; this._stuckAt = 0; }
       this._releaseEntry(entry);
@@ -1520,6 +1529,7 @@ export class UnitView {
     this.visFacing = this.facing;
     // a real re-orientation settles the model facing on the new direction (no attack turn survives it)
     this.face?.reset(d);
+    this._attackDown = d === 'DOWN';
     if (this.imp) this.imp.dirty = true;
     this._syncModel();
   }
@@ -1606,6 +1616,8 @@ export class UnitView {
       this.lungeDir.x = dx / len; this.lungeDir.y = dy / len;
     }
     this.lunge = 1;
+    // an attack no wind-up started decides its downward direction BEFORE SpineActor picks its clip (DESIGN §37.495)
+    if (this.face && !wound) this._attackDown = this._isAttackDown(target, area);
     if (this.actor) {
       this.actor.castStrike?.(this._takeStrike(now));
       this.actor.attack(this.atkInterval, once); // game seconds: the actor's clock runs in game time
@@ -1705,18 +1717,45 @@ export class UnitView {
   }
 
   /**
+   * Whether the attack starting now strikes DOWN (render/facing.js facingDir, DESIGN §37.495): for Target-mode
+   * abilities the direction toward this attack's target (FirstCastTarget: the running skill's first target); when the
+   * ability's face mode keeps deployed facing (Default / Front) the deploy direction `dir`; when no turn runs (none,
+   * area attack, missing target, stun, or target too close for facingDir) the current model facing. Computed before
+   * SpineActor picks the clip so downward attacks never lag one swing behind _faceTurn.
+   * @param {{ x: number, y: number }|null|undefined} target
+   * @param {boolean} area
+   */
+  _isAttackDown(target, area) {
+    const f = this.face;
+    if (!f) return false;
+    const curDown = (f.view || this.dir) === 'DOWN';
+    if (area || !target || this._heldFacing()) return curDown;
+    const skillOn = this.statuses.has('skill');
+    const firstCast = skillOn && !this._castSeen;
+    const flags = this._faceMode(firstCast, { preAttack: true });
+    const act = faceAction(flags);
+    if (act === 'none') return curDown;
+    if (act === 'deploy' || flags.front) return this.dir === 'DOWN';
+    const aim = flags.firstCast && skillOn && !firstCast && this._castTarget ? this._castTarget : target;
+    const d = facingDir(Number(aim.x) - this.x, Number(aim.y) - this.y, f.sign).dir;
+    return d ? d === 'DOWN' : curDown;
+  }
+
+  /**
    * The face-mode flags of the clip this attack plays (render/facing.js faceModeFor over render/faceModes.js): while a
    * skill runs, the skill's rows — the clip playing when it is that skill's, the skill role's clip names, then the
    * `Skill_<n>` names of the equipped slot —, then the attack clip's; otherwise the attack clip's. No row: Target.
    * @param {boolean} firstCast this is the running skill's first attack
+   * @param {{ preAttack?: boolean }} [opts]
    */
-  _faceMode(firstCast) {
+  _faceMode(firstCast, { preAttack = false } = {}) {
     const rows = this.faceRows;
     if (!rows) return faceModeFlags('Target');
     const a = this.actor;
-    const clip = String((a && a.current) || '');
+    const clip = preAttack ? '' : String((a && a.current) || '');
     const atk = a && typeof a._attackClip === 'function' ? a._attackClip() : null;
     const attack = atk && typeof atk.loop === 'string' ? atk.loop : 'Attack';
+    const baseAttack = a?.roles?.attack?.loop || '';
     const skillOn = this.statuses.has('skill');
     /** @type {string[]} */
     let candidates;
@@ -1725,13 +1764,13 @@ export class UnitView {
       const n = Number.isInteger(this.skillIndex) ? /** @type {number} */ (this.skillIndex) + 1 : 0;
       const slot = (clip.match(/^skill_?(\d)/i) || [])[1];
       candidates = [];
-      if (/^skill/i.test(clip) && (!n || !slot || Number(slot) === n)) candidates.push(clip);
+      if (clip && /^skill/i.test(clip) && (!n || !slot || Number(slot) === n)) candidates.push(clip);
       const sk = a && a.roles && a.roles.skill;
       if (sk && typeof sk === 'object') for (const k of ['loop', 'begin', 'end', 'idle']) if (typeof sk[k] === 'string' && sk[k]) candidates.push(sk[k]);
       if (n) candidates.push(`Skill_${n}_Loop`, `Skill_${n}`);
-      candidates.push('Skill_Loop', 'Skill', attack, 'Attack');
+      candidates.push('Skill_Loop', 'Skill', attack, baseAttack, 'Attack');
     } else {
-      candidates = [clip, attack, 'Attack'];
+      candidates = [clip, attack, baseAttack, 'Attack'];
     }
     return faceModeFlags(faceModeFor(rows, candidates, skillOn ? 'skill' : 'attack', { firstCast })?.[1]);
   }
@@ -1780,9 +1819,13 @@ export class UnitView {
     this.actor.castStrike?.(this._strikeClip(castSlot));
     const once = !!PROJ[kind]?.once;
     const iv = clampAtkInterval(interval);
+    const prevDown = this._attackDown;
+    if (this.face) this._attackDown = this._isAttackDown(target, area);
     const ok = this.actor.windUp(iv, lead, once);
-    if (!ok) this.actor.castStrike?.(null);
-    else {
+    if (!ok) {
+      this._attackDown = prevDown;
+      this.actor.castStrike?.(null);
+    } else {
       this._faceAttack(target);
       if (this.face) {
         this._holdAttack(lead, once, iv);
@@ -1891,6 +1934,7 @@ export class UnitView {
     // a (re)deployment faces its deploy direction again: an attack turn does not outlive it (DESIGN §37.329)
     if (this.face) {
       this.face.reset(this.dir);
+      this._attackDown = this.dir === 'DOWN';
       this._pendingAttack = null;
       this._modelDirty = true;
     }
@@ -2674,7 +2718,7 @@ export class UnitView {
     const out = new Map();
     if (idle) out.set(idle, false);
     if (!this.lodIdle) {
-      for (const [name, once] of playedClips(anims, FORMS[this.info.spine || this.info.defId] || null)) {
+      for (const [name, once] of playedClips(anims, FORMS[this.info.spine || this.info.defId] || null, { attackDown: !!a.downModes })) {
         if (a.has(name)) out.set(name, out.has(name) ? out.get(name) && once : once);
       }
       // §37.495: a swing may play an official alternative (render/attackVariety.js) — sized like the attack clip

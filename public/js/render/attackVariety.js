@@ -22,6 +22,13 @@
 // render/spine.js picks once per swing (when its wind-up starts, or when an attack arrives without one); a clip the
 // skeleton lacks (a Back model without Attack_B / Skill2_2 / *_Down) leaves the pool, and an empty pick keeps the role's clip.
 //
+// Alongside ATTACK_VARIETY, this module exports two per-mode official allowlists from the same charpack audit:
+// - `ATTACK_DOWN_MODES` (47 operators): modes whose ordinary attack ability sets `_downAnimKey` to our `anims.attackDown`
+//   (so skeletons with an unused `Attack_Down` clip — 煌, W, 幽灵鲨, 归溟幽灵鲨 Default, 森蚺, 克莱门莎, 云迹 Default — do not play it);
+// - `FIRST_ATTACK_BEGIN_MODES` (20 operators): modes whose attack animator has `_beginAnim` with
+//   `_onlyPlayBeginAnimWhenFirstAttack: 1` (so operators with `Attack_Begin` in the skeleton but plain `Attack_Loop` in
+//   charpack — 耀骑士临光, 提丰, 远牙, 阿 — do not play a begin clip).
+//
 // Not in this table, though the round-104 audit found them: the second action beside a blow (a talent hit, a heal, a token
 // shot: 圣约送葬人, 慕斯, 黍, 琳琅诗怀雅, 新约能天使, 涤火杰西卡, 焰尾), modes we never enter (贝洛内 S3_Resapwn, 号角 S3(D),
 // 风丸 Stand, 薇薇安娜 S3_1 / S3_2) and 遥 S3, whose pair replaces only two of her S3 children.
@@ -121,6 +128,107 @@ export const ATTACK_VARIETY = Object.freeze({
  * @param {string|null|undefined} charId
  */
 export const attackVarietyOf = (charId) => (charId && Object.hasOwn(ATTACK_VARIETY, charId) ? ATTACK_VARIETY[charId] : null);
+
+const DEFAULT_ONLY = Object.freeze(['Default']);
+const modes = (...list) => Object.freeze(list);
+
+/**
+ * Operators and modes whose ordinary attack ability sets `_downAnimKey` to our manifest's `anims.attackDown` (47
+ * operators, verified from charpack). Skeletons whose `Attack_Down` is unused by the official ability (煌, W, 幽灵鲨,
+ * 归溟幽灵鲨 Default, 森蚺, 克莱门莎, 云迹 Default) stay out of this table; the 6 verified skills in render/skillAttack.js
+ * keep their own `mode.down` path.
+ * @type {Readonly<Record<string, readonly string[]>>}
+ */
+export const ATTACK_DOWN_MODES = Object.freeze({
+  char_1013_chen2: modes('Default', 'S1', 'S2', 'S3'),
+  char_1015_aglna2: DEFAULT_ONLY,
+  char_1032_excu2: modes('Default', 'S1', 'S2', 'S3'),
+  char_1034_jesca2: modes('Default', 'S1', 'S2'),
+  char_1035_wisdel: DEFAULT_ONLY,
+  char_1041_angel2: DEFAULT_ONLY,
+  char_1052_kalts2: modes('Default', 'S1'),
+  char_134_ifrit: DEFAULT_ONLY,
+  char_136_hsguma: DEFAULT_ONLY,
+  char_194_leto: DEFAULT_ONLY,
+  char_2012_typhon: DEFAULT_ONLY,
+  char_222_bpipe: DEFAULT_ONLY,
+  char_225_haak: DEFAULT_ONLY,
+  char_279_excu: modes('Default', 'S1'),
+  char_290_vigna: DEFAULT_ONLY,
+  char_308_swire: modes('Default', 'S1', 'S2'),
+  char_4036_forcer: DEFAULT_ONLY,
+  char_4051_akkord: DEFAULT_ONLY,
+  char_4055_bgsnow: DEFAULT_ONLY,
+  char_4065_judge: modes('Default', 'S3'),
+  char_4078_bdhkgt: modes('Default', 'S1'),
+  char_4098_vvana: modes('Default', 'S1'),
+  char_4100_caper: DEFAULT_ONLY,
+  char_4117_ray: DEFAULT_ONLY,
+  char_4137_udflow: DEFAULT_ONLY,
+  char_4138_narant: DEFAULT_ONLY,
+  char_4165_ctrail: modes('S1', 'S2'),
+  char_4166_varkis: DEFAULT_ONLY,
+  char_4177_brigid: DEFAULT_ONLY,
+  char_4193_lemuen: DEFAULT_ONLY,
+  char_4203_kichi: DEFAULT_ONLY,
+  char_4211_snhunt: DEFAULT_ONLY,
+  char_4228_closur: DEFAULT_ONLY,
+  char_4229_aphris: modes('Default', 'S1'),
+  char_4230_mcnist: DEFAULT_ONLY,
+  char_4232_hbound: DEFAULT_ONLY,
+  char_423_blemsh: modes('Default', 'S2'),
+  char_4244_tocka: DEFAULT_ONLY,
+  char_4245_alga: DEFAULT_ONLY,
+  char_427_vigil: DEFAULT_ONLY,
+  char_430_fartth: modes('Default', 'S1', 'S2'),
+  char_431_ashlok: DEFAULT_ONLY,
+  char_440_pinecn: DEFAULT_ONLY,
+  char_446_aroma: DEFAULT_ONLY,
+  char_485_pallas: DEFAULT_ONLY,
+  char_496_wildmn: DEFAULT_ONLY,
+  char_498_inside: DEFAULT_ONLY,
+});
+
+/**
+ * Modes in which this operator plays its ordinary `attackDown` clip when striking DOWN, or null.
+ * @param {string|null|undefined} charId
+ */
+export const attackDownModesOf = (charId) => (charId && Object.hasOwn(ATTACK_DOWN_MODES, charId) ? ATTACK_DOWN_MODES[charId] : null);
+
+/**
+ * Operators and modes whose attack animator carries `_beginAnim` with `_onlyPlayBeginAnimWhenFirstAttack: 1` (20
+ * operators, verified from charpack). Operators whose manifest has `attack.begin` without that flag (耀骑士临光, 提丰,
+ * 远牙, 阿) and enemies (`clipPerAttack`) do not play a first-attack begin clip.
+ * @type {Readonly<Record<string, readonly string[]>>}
+ */
+export const FIRST_ATTACK_BEGIN_MODES = Object.freeze({
+  char_102_texas: DEFAULT_ONLY,
+  char_1041_angel2: DEFAULT_ONLY,
+  char_1045_svash2: DEFAULT_ONLY,
+  char_1052_kalts2: modes('Default', 'S1'),
+  char_107_liskam: DEFAULT_ONLY,
+  char_133_mm: DEFAULT_ONLY,
+  char_2014_nian: modes('Default', 'S1'),
+  char_222_bpipe: DEFAULT_ONLY,
+  char_340_shwaz: modes('Default', 'S2'),
+  char_362_saga: DEFAULT_ONLY,
+  char_367_swllow: DEFAULT_ONLY,
+  char_4036_forcer: DEFAULT_ONLY,
+  char_4055_bgsnow: DEFAULT_ONLY,
+  char_4117_ray: DEFAULT_ONLY,
+  char_4193_lemuen: DEFAULT_ONLY,
+  char_4194_rmixer: DEFAULT_ONLY,
+  char_4211_snhunt: DEFAULT_ONLY,
+  char_4228_closur: DEFAULT_ONLY,
+  char_4244_tocka: DEFAULT_ONLY,
+  char_498_inside: DEFAULT_ONLY,
+});
+
+/**
+ * Modes in which this operator plays its first-attack begin clip (`attack.begin` / `attackDown.begin`), or null.
+ * @param {string|null|undefined} charId
+ */
+export const firstAttackBeginModesOf = (charId) => (charId && Object.hasOwn(FIRST_ATTACK_BEGIN_MODES, charId) ? FIRST_ATTACK_BEGIN_MODES[charId] : null);
 
 /**
  * Every clip those rules can play (render/units.js sizes the impostor box from them, GitHub #542).

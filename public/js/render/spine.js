@@ -584,17 +584,21 @@ export class SpineActor {
     // early (kept, so waiting frames neither re-draw a random pick nor advance a pool), each in-turn pool's next index,
     // each pool's last pick (noRepeat), and whether this operator blocks an enemy now (render/units.js: UF.BLOCKED).
     this.variety = null;
+    this.downModes = null;
+    this.beginModes = null;
     this._swing = null;
     this._planned = null;
     this._turns = Object.create(null);
     this._lastPick = Object.create(null);
     this._seed = 0x9e3779b9;
     this.blockedNow = null;
-    this.downNow = null;          // facing DOWN (render/units.js: dir === 'DOWN'), for attackDown / downward variety picks
+    this.downNow = null;          // striking DOWN (render/units.js: target dir === 'DOWN' or deploy dir), for attackDown / downward variety picks
     this.resumeSwing = null;      // a Front ⇄ Back swap's swing in flight (adoptVariety), for the attack it resumes
     this._beginLoop = null;       // first-attack begin clip in flight: the loop clip to enter at _beginUntil
     this._beginUntil = null;
     this._beginTs = 1;
+    this._resumeBeginLeft = null; // a Front ⇄ Back swap's remaining begin time (s), or null
+    this._skipResumeBegin = false; // swapped mid-attack past begin: do not replay begin on the resumed swing
     this._applied = false;        // an update has posed the skeleton since its clip last changed (poseHeld)
     this._posed = false;          // the skeleton was ever posed (a model frozen before that shows its clip's first frame)
     this._appliedTint = undefined; // the tint that update put on the slots (pixi-spine applies `tint` in update)
@@ -627,13 +631,16 @@ export class SpineActor {
 
   /**
    * The operator's official swing rules (render/attackVariety.js ATTACK_VARIETY[charId], DESIGN §37.495) and a seed for
-   * its random picks (render/units.js: the unit id, so a unit's sequence does not depend on frame timing); null = one
-   * clip per state, as before.
+   * its random picks (render/units.js: the unit id, so a unit's sequence does not depend on frame timing), plus the
+   * verified per-mode allowlists for ordinary `attackDown` and first-attack `attack.begin`; null = one clip per state.
    * @param {Record<string, Record<string, { free?: any, blocked?: any, down?: any, blockedDown?: any }>>|null} rules
    * @param {number|string} [seed]
+   * @param {{ downModes?: readonly string[]|null, beginModes?: readonly string[]|null }} [opts]
    */
-  setVariety(rules, seed = 0) {
+  setVariety(rules, seed = 0, { downModes = null, beginModes = null } = {}) {
     this.variety = rules && typeof rules === 'object' ? rules : null;
+    this.downModes = Array.isArray(downModes) && downModes.length ? downModes : null;
+    this.beginModes = Array.isArray(beginModes) && beginModes.length ? beginModes : null;
     let h = 0x811c9dc5;
     for (const ch of String(seed)) h = Math.imul(h ^ ch.charCodeAt(0), 0x01000193);
     this._seed = h >>> 0 || 0x9e3779b9;
@@ -670,16 +677,18 @@ export class SpineActor {
    */
   _swingPlan(base) {
     const mode = this._varietyMode();
+    const isAttackDown = base === this.roles.attackDown;
     const rows = base && this.variety ? this.variety[mode] : null;
     const rule = rows
-      ? (rows[base.loop] || (base === this.roles.attackDown && this.roles.attack ? rows[this.roles.attack.loop] : null))
+      ? (rows[base.loop] || (isAttackDown && this.roles.attack ? rows[this.roles.attack.loop] : null))
       : null;
     if (!rule) return null;
     const down = !!this.downNow?.();
     const useBlockedDown = down && this._hasPick(rule.blockedDown);
     const useBlocked = (useBlockedDown || this._hasPick(rule.blocked)) && !!this.blockedNow?.();
     const useDown = !useBlocked && down && this._hasPick(rule.down);
-    const sel = useBlocked ? (useBlockedDown ? rule.blockedDown : rule.blocked) : (useDown ? rule.down : rule.free);
+    const sel = useBlocked ? (useBlockedDown ? rule.blockedDown : rule.blocked)
+      : (useDown ? rule.down : (isAttackDown ? null : rule.free));
     if (sel == null) return null;
     const key = `${mode}|${base.loop}|${useBlocked ? 'b' : 'f'}${useBlockedDown || useDown ? 'd' : ''}`;
     const p = this._planned;
@@ -718,12 +727,23 @@ export class SpineActor {
 
   /**
    * A Front ⇄ Back swap (render/units.js): this new model continues the previous one's choices — pool positions, last
-   * picks and random stream — and a swing it resumes (units.js _resumeAttack) keeps the clip it was playing when this
-   * skeleton has it.
+   * picks and random stream —, carries over any first-attack begin clip in flight (or skips begin if already mid-volley),
+   * and a swing it resumes (units.js _resumeAttack) keeps the clip it was playing when this skeleton has it.
    * @param {SpineActor|null|undefined} prev
    */
   adoptVariety(prev) {
-    if (!prev || !this.variety || prev.variety !== this.variety) return;
+    if (!prev) return;
+    if (prev.mode === 'attack') {
+      const left = prev._beginLoop && prev._beginUntil != null ? Math.max(0, prev._beginUntil - prev.clock) : 0;
+      if (left > 1e-6) {
+        this._resumeBeginLeft = left;
+        this._skipResumeBegin = false;
+      } else {
+        this._resumeBeginLeft = null;
+        this._skipResumeBegin = true;
+      }
+    }
+    if (!this.variety || prev.variety !== this.variety) return;
     this._turns = Object.assign(Object.create(null), prev._turns);
     this._lastPick = Object.assign(Object.create(null), prev._lastPick);
     this._seed = prev._seed;
@@ -936,7 +956,11 @@ export class SpineActor {
     if (!base) return false;
     // One queued attack owns one wind-up. A later attack may begin while the previous recovery is still playing.
     const curSwing = this._swingClip(base).loop;
-    if (this.mode === 'attack' && (this.current === curSwing || this._beginLoop === curSwing) && (once || this.wound)) return false;
+    const inFlight = this._beginLoop || this.current;
+    const sameFamily = inFlight === curSwing
+      || ((base === this.roles.attack || base === this.roles.attackDown)
+        && (inFlight === this._swing?.loop || inFlight === this.roles.attack?.loop || inFlight === this.roles.attackDown?.loop));
+    if (this.mode === 'attack' && sameFamily && (once || this.wound)) return false;
     // the official choice for this swing (§37.495), planned now and committed only when the wind-up starts below
     const pick = this._swingPlan(base);
     const clip = pick && pick.loop !== base.loop ? { ...base, loop: pick.loop } : base;
@@ -946,15 +970,23 @@ export class SpineActor {
     const hit = this._hitTime(clip.loop, loopDur);
     // clip per attack: its own speed, sped up only when the attacks come quicker than the clip
     const plan = windUpPlan(loopDur, hit, this.clipPerAttack && !once ? Math.min(iv, loopDur) : iv, lead);
-    // First-attack begin clip (_beginAnim with _onlyPlayBeginAnimWhenFirstAttack): played once when entering an attack
-    // volley from idle (mode === 'base'), handing over to clip.loop at _beginUntil so the strike lands on time.
-    const begin = this.mode === 'base' && !once && base !== this.roles.skill && base !== this.strike
+    // First-attack begin clip (_beginAnim with _onlyPlayBeginAnimWhenFirstAttack, FIRST_ATTACK_BEGIN_MODES): played
+    // once when entering an attack volley from idle (mode === 'base'), handing over to clip.loop at _beginUntil so the
+    // strike lands on time. Enemies (clipPerAttack) and unverified operators never play it.
+    const canBegin = !this.clipPerAttack && !once && !this._skipResumeBegin
+      && this.mode === 'base' && base !== this.roles.skill && base !== this.strike
+      && !!this.beginModes?.includes(this._varietyMode());
+    const begin = canBegin
       ? (this.has(clip.begin) ? clip.begin
         : (base === this.roles.attackDown && this.has(this.roles.attack?.begin) ? this.roles.attack.begin : null))
       : null;
     const beginDur = begin ? this.dur(begin) : 0;
-    const playBegin = beginDur > 0 && lead > hit / plan.ts + 1e-6 && lead <= (beginDur + hit) / plan.ts + 1e-6;
+    const resumeLeft = this._resumeBeginLeft;
+    const playBegin = beginDur > 0 && lead > hit / plan.ts + 1e-6
+      && (resumeLeft != null ? resumeLeft > 1e-6 : lead <= (beginDur + hit) / plan.ts + 1e-6);
     if (!playBegin && (!(hit > 0) || lead * plan.ts > hit + 1e-6)) return false;
+    this._resumeBeginLeft = null;
+    this._skipResumeBegin = false;
     if (!once) this.interval = iv;
     this._commitSwing(base, pick);
     this.mode = 'attack';
@@ -964,18 +996,21 @@ export class SpineActor {
     // quicker than the clip, as the client plays it (this actor may stretch the clip over a slower rhythm)
     const tsOff = clampN(loopDur / iv, 1, 4);
     if (playBegin) {
-      const beginStart = Math.max(0, beginDur + hit - lead * plan.ts);
+      const beginStart = resumeLeft != null
+        ? clampN(beginDur - Math.min(resumeLeft, lead - hit / plan.ts) * plan.ts, 0, beginDur)
+        : Math.max(0, beginDur + hit - lead * plan.ts);
       this._play(begin, false, { timeScale: plan.ts, start: beginStart, mix: 0.06 });
       this._beginLoop = clip.loop;
       this._beginUntil = this.clock + (beginDur - beginStart) / plan.ts;
       this._beginTs = plan.ts;
-      this.windSkip = 0;
     } else {
       this._beginLoop = null;
       this._beginUntil = null;
       this._play(clip.loop, false, { timeScale: plan.tsWind, start: plan.start, mix: 0.06 });
-      this.windSkip = plan.start / tsOff;
     }
+    // [ASSUMED] During a first-attack begin clip (lead > hit / ts, so plan.start === 0), ON_CAST_START effects start
+    // with the begin clip rather than waiting for clip.loop (render/vfx/wiring.js does not apply delayIfFirstAttack).
+    this.windSkip = plan.start / tsOff;
     this.windTs = plan.ts;
     this.windUntil = this.clock + lead;
     this.windCastLeft = lead + Math.max(0, loopDur - hit) / tsOff;
@@ -1009,12 +1044,14 @@ export class SpineActor {
     this.wound = false;
     this._beginLoop = null;
     this._beginUntil = null;
+    this._resumeBeginLeft = null;
+    this._skipResumeBegin = false;
     if (!wasAttacking) {
       // not wound up (no look-ahead, e.g. a batch that arrived late): the sim already resolved the hit, so show the
       // strike frame now — unless a clip-per-attack actor's rhythm leaves room for the whole clip (interval ≥ clip):
       // then the clip plays complete from its wind-up at its own speed, the strike a little late (重犯's iron ball
       // lifts before the slam; #246 by @TsangAsuna, accepted by the owner on 2026-10-07)
-      const whole = !wasBegin && per && this.interval >= loopDur;
+      const whole = per && this.interval >= loopDur;
       if (whole) this.attackUntil = this.clock + loopDur / ts;
       this._play(clip.loop, false, { timeScale: ts, start: whole ? 0 : hit, mix: wasBegin ? 0.04 : 0.06 });
     } else {
@@ -1094,11 +1131,12 @@ export class SpineActor {
   }
 
   /**
-   * The normal-attack role clip, using `attackDown` when facing DOWN — except `via: 'combat'` (银灰 / 霜叶 / 断崖:
-   * `Combat_Down` belongs to the blocked melee blow in `attackVariety.js`, not unblocked ranged attacks).
+   * The normal-attack role clip, using `attackDown` when striking DOWN in a verified mode (`ATTACK_DOWN_MODES`) —
+   * except `via: 'combat'` (银灰 / 霜叶 / 断崖: `Combat_Down` belongs to the blocked melee blow in `attackVariety.js`,
+   * not unblocked ranged attacks).
    */
   _normalAttackClip(down) {
-    const ad = down ? this.roles.attackDown : null;
+    const ad = down && this.downModes?.includes(this._varietyMode()) ? this.roles.attackDown : null;
     if (ad && ad.via !== 'combat' && this.has(ad.loop)) return ad;
     const a = this.roles.attack;
     return a && this.has(a.loop) ? a : null;
@@ -1107,12 +1145,11 @@ export class SpineActor {
   _attackClip() {
     if (this.strike) return this.strike;
     const sk = this.roles.skill;
-    const down = !!this.downNow?.();
     const mode = this.skillOn ? this.skillAttackMode?.() : null;
     if (this.skillOn && !this._skillLoopHeld()) {
       if (mode?.animKey === 'Attack') {
-        const a = this._normalAttackClip(mode.down ?? down);
-        if (a) return a;
+        const a = mode.down && this.has(this.roles.attackDown?.loop) ? this.roles.attackDown : this.roles.attack;
+        if (this.has(a?.loop)) return a;
       } else if (this.has(mode?.animKey)) {
         if (mode.animKey === sk?.loop) return sk; // keep a skill's own idle / End ownership
         return { begin: null, loop: mode.animKey, end: null };
@@ -1135,7 +1172,7 @@ export class SpineActor {
       // OnAttack is not proof of a cast (the integrator kept unverified operators unchanged, with or without the index).
       return sk;
     }
-    return this._normalAttackClip(down);
+    return this._normalAttackClip(!!this.downNow?.());
   }
 
   // Skill loops that are pure stances (no OnAttack in the loop) are still valid attack visuals during a skill;
