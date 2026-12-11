@@ -1411,29 +1411,29 @@
       "units": [
         ["p1",1,"op","chess_char_4_17_b",2,"uniequip_002_huang",3415.83,1,8,0,0,0,0,0,0],
         ["p1",2,"op","chess_char_2_04_b",1,"uniequip_002_wanqin",1640.1,1,9,0,0,0,0,0,1],
-        ["p1",3,"op","chess_char_3_03_b",1,"uniequip_002_waaifu",1747.24,1,10,4,7350,0,0,4,0],
-        ["p1",4,"op","chess_char_3_04_b",1,"uniequip_002_swire2",1715.3,1,11,26,46279,840,0,20,0],
+        ["p1",3,"op","chess_char_3_03_b",1,"uniequip_002_waaifu",1747.24,1,10,5,9000,0,0,5,0],
+        ["p1",4,"op","chess_char_3_04_b",1,"uniequip_002_swire2",1715.3,1,11,25,44695,840,0,19,0],
         ["p1",5,"op","chess_char_1_03_b",1,"uniequip_002_leizi",1530.1,1,7,0,0,0,0,0,0],
         ["p1",6,"op","chess_char_4_15_b",0,"uniequip_002_mberry",1515.8,1,4,0,0,0,0,0,0],
-        ["p1",7,"op","chess_char_4_13_b",1,"uniequip_002_gnosis",2406.69,1,5,0,3694,0,0,6,6],
-        ["p1",8,"op","chess_char_4_14_b",1,"uniequip_002_lionhd",1698.1,1,6,2,4926,91,0,9,4],
+        ["p1",7,"op","chess_char_4_13_b",1,"uniequip_002_gnosis",2406.69,1,5,0,3358,0,0,6,6],
+        ["p1",8,"op","chess_char_4_14_b",1,"uniequip_002_lionhd",1607.6,1,6,2,5197,181,0,9,4],
         ["-","~1","device","trap_1105_accrate",null,null,100,1,1,0,0,0,0,0,null],
         ["-","~2","device","trap_1105_accrate",null,null,100,1,2,0,0,0,0,0,null],
         ["-","~3","device","trap_1105_accrate",null,null,100,1,3,0,0,0,0,0,null],
-        ["p1","~1","token","enemy_9012_acloon",null,null,14883.5,1,12,3,12376,697,0,4,2],
+        ["p1","~1","token","enemy_9012_acloon",null,null,14900.5,1,12,3,12376,680,0,4,2],
         ["p1","~1","token","token_10031_swire2_gdtrap",null,null,1000,0,13,0,0,0,0,0,null],
         ["p1","~2","token","token_10031_swire2_gdtrap",null,null,1000,0,22,0,0,0,0,0,null],
         ["p1","~3","token","token_10031_swire2_gdtrap",null,null,1000,0,25,0,0,0,0,0,null],
-        ["p1","~4","token","token_10031_swire2_gdtrap",null,null,1000,0,33,0,0,0,0,0,null],
+        ["p1","~4","token","token_10031_swire2_gdtrap",null,null,1000,0,34,0,0,0,0,0,null],
         ["p1","~5","token","token_10031_swire2_gdtrap",null,null,1000,0,41,0,0,0,0,0,null],
         ["p1","~6","token","token_10031_swire2_gdtrap",null,null,1000,0,47,0,0,0,0,0,null],
         ["p1","~7","token","token_10031_swire2_gdtrap",null,null,1000,1,53,0,0,0,0,0,null]
       ],
-      "enemies": {"enemy_1009_lurker":[23,23,0,0,37950],"enemy_1019_jshoot_2":[7,7,0,788,14175],"enemy_1404_msnip":[5,5,0,840,22500]},
+      "enemies": {"enemy_1009_lurker":[23,23,0,0,37950],"enemy_1019_jshoot_2":[7,7,0,861,14175],"enemy_1404_msnip":[5,5,0,840,22500]},
       "hooks": [1,54,2148,85,85,91,91,45,35,41,13,13,0,8172,325,32,35,0,1,35,0,0,0],
       "events": {"atk":85,"cast":5,"deploy":16,"die":41,"dmg":91,"engage":5,"fx":39,"rate":7,"skill":30,"spawn":54,"status":26},
       "fx": {"coin":11,"displace":1,"explode":6,"explosion":4,"frostNova":6,"shield":3,"summon":7,"yanyouSummon":1},
-      "snaps": "0292dbe2 855138c9 ea289749 4fd7f584 961e9fc8 2ab5acb4 7aee6438 38c4cdb1"
+      "snaps": "0292dbe2 855138c9 06778cb8 b7b99df5 65ccd1dd c57f17e8 a1fd73c0 0f265241"
     }
   }
 }

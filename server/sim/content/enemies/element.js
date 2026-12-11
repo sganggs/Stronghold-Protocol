@@ -189,14 +189,30 @@ function kitFlameVine(ab) {
   }];
 }
 
-/** 元核孽生者 / 异光体孽生者 (PRTS 元核孽生者 「初始处于【待命】状态：不进行普通攻击」; 临战 adds speed, the checkpoint skip, the
- *  neural aura — no attack): it never makes a normal attack (`noAttack`, round 107 kit audit: it used to hit its blocker). 临战's
- *  speed is the MOVE_SPEED MULTIPLIER buff dslntf_tr_1[take_damage] of `0.move_speed` (4): ×(1 + 4), PRTS 「移动速度+400%」 —
- *  the project's MULTIPLIER reading (archetypes.js runWhenHit, §25.18.6). */
+/** 元核孽生者 / 异光体孽生者 (PRTS 元核孽生者 「初始处于【待命】状态：不进行普通攻击」): the client prefab's Default mode fights with an
+ *  EmptyActiveAbility, mode "1" (临战) with a MeleeAttack, and buff template dslntf_tr_1 ON_TAKE_DAMAGE switches to mode 1 —
+ *  so no normal attack until its first damage, then it melees its blocker (round 109: round 107 made it never attack).
+ *  The same event gives the MOVE_SPEED MULTIPLIER dslntf_tr_1[take_damage] of `0.move_speed` (4): ×(1 + 4), PRTS
+ *  「移动速度+400%」 — the project's MULTIPLIER reading (archetypes.js runWhenHit, §25.18.6) — the neural aura, and
+ *  EnemySkipWaitCheckPoint (PRTS 「若处于停驻检查点，跳过该停驻检查点」). Its ON_OWNER_BLOCKEE_CHANGED twin needs a 赘生甲壳
+ *  blocker (trap_156_dsshell), absent in this mode. */
 function kitNucleus(ab) {
   return [{
     spawn(b, e) { e.profile.noAttack = true; },
-    taken(c, b, e, a) { if (a.on) return; a.on = true; b.addBuff(e, { key: 'ab:combat', persist: true, visible: true, mods: { moveMul: 1 + (T(ab, '0.move_speed') ?? 0) } }); },
+    taken(c, b, e, a) {
+      if (a.on) return;
+      a.on = true;
+      e.profile.noAttack = false;
+      b.addBuff(e, { key: 'ab:combat', persist: true, visible: true, mods: { moveMul: 1 + (T(ab, '0.move_speed') ?? 0) } });
+      // EnemySkipWaitCheckPoint: a WAIT checkpoint it stands at ends now (ai.js updateEnemy's wait leg) — one the route goes on
+      // from: a stay route (helpers.js stayRoute: a wait, then its own tile as the end) is no checkpoint, and skipping it
+      // would leak the enemy where it stands
+      const R = e.route;
+      if (R && R.legs?.[R.legIdx]?.t === 'wait') {
+        const r = Math.round(e.y), c = Math.round(e.x);
+        if (R.legs.slice(R.legIdx + 1).some((L) => L.t !== 'move' || L.r !== r || L.c !== c)) { R.waitLeft = null; R.legIdx++; R.pts = null; }
+      }
+    },
     iv: T(ab, '1.interval') ?? 1,
     // 【孽生者的神经毒素】 "（无视迷彩，同名效果不叠加…）": an area selection (no unblocking 隐匿 ally)
     tick(b, e, a) { if (!a.on) return; for (const u of areaAllies(b, e, e.x, e.y, T(ab, '1.range_radius') ?? 0)) elem(b, e, u, 'neural', e.s.atk * (T(ab, '1.ep_damage_ratio') ?? 0)); },

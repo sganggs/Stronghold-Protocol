@@ -257,6 +257,16 @@ export function targetsNear(b, e, r, { ranged = true, x = e.x, y = e.y } = {}) {
   return b.alliesInRadius(x, y, r).filter((a) => canTargetAlly(e, a, ranged));
 }
 
+/**
+ * 直击's pick (PRTS 特殊机制 §直击 「此技能仅自身未被阻挡，且所在行列（基于射线，碰撞判定）存在…我方单位时可触发；此技能发射的弹道碰撞
+ * 半径0.3（无视迷彩）」; the shots' client selectors `_forceIgnoreCamouflage` 1): what a ranged pick of `e` may take
+ * (canTargetAlly), a 迷彩 ally included — a 隐匿 one still not. The line has no reach of its own (the projectiles'
+ * FarthestPointMovement `distance` 0): the field's edge. Round 109 (DESIGN §37.508).
+ */
+export function directShotPick(e, u) {
+  return canTargetAlly(e, u, false) && !(u.s.flags.stealth && (e.blockedBy !== u || (e.profile && e.profile.blockFree)));
+}
+
 /** Every targetable ally on the field. */
 export function allTargets(b, e) {
   return b.allies().filter((a) => canTargetAlly(e, a, true));

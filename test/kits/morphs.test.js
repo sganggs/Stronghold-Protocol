@@ -79,7 +79,8 @@ test('莫菲丝 is fielded from a 自选 pick: kit, stats, bonds, three skills, 
   assert.equal(u.profile.dmgType, 'arts');
   assert.equal(u.profile.attack, 'ranged');
   assert.equal(u.profile.canHitFly, true);
-  assert.equal(u.profile.hitSleep, true);
+  // S1's 「可以攻击沉睡的敌人」 is its own damage (PRTS 备注), not her normal attacks (round 109, DESIGN §37.508)
+  assert.ok(!u.profile.hitSleep);
   assert.deepEqual(u.def.bonds, ['victoriaShip']);
   assert.equal(u.def.profession, 'CASTER');
   const form = V31.backups.units[CHAR].forms['2/60/7/3'];
@@ -142,6 +143,32 @@ test('S1 打到范围内的敌人和卡尔顿，击倒层数加上下一次', ()
   approx(hp1 - tank.hp, atk * 5.15, 1, 'S1 next cast');
   assert.equal(u.mem.morphs.s1, 0);
   assert.equal(u.skill.charges, 0);
+  quiet(h);
+});
+
+test('S1 的技能伤害打得到沉睡的敌人，她的普通攻击打不到；卡尔顿的随机撞击伤害得到沉睡单位（PRTS 备注，round 109）', () => {
+  const { h, u } = field({ skill: 0, mod: MOD });
+  const sleeper = foe(h, 10, 4, { res: 0, hp: 200000 });
+  h.b._buildEnemyIndex();
+  h.b.applyStatus(sleeper, 'sleep', { duration: 60, source: null });
+  assert.ok(sleeper.findBuff('sleep'));
+  const hp0 = sleeper.hp;
+  h.run(2);
+  assert.equal(sleeper.hp, hp0, 'a sleeper is no target of her normal attacks');
+  assert.equal(u.stats.attacks, 0);
+  u.skill.gainSp(9999, 'test');
+  assert.equal(u.skill.activate('test'), true);
+  assert.ok(sleeper.hp < hp0, 'S1 hits the sleeper');
+  // a 卡尔顿 knocked out beside the sleeper: its random crash (随机撞击) hurts the sleeper too
+  killAt(h, 11, 4);
+  h.run(0.12);
+  const g = ghosts(u).find((x) => x.tileR === 11 && x.tileC === 4);
+  assert.ok(g);
+  const hp1 = sleeper.hp;
+  h.b.kill(g, null);
+  h.run(0.25);
+  const crash = h.hooks.damaged.filter((c) => c.target === sleeper && c.dmg?.tags?.includes('morphs:crash'));
+  assert.ok(crash.length >= 1 && sleeper.hp < hp1, 'the crash damages the sleeper');
   quiet(h);
 });
 

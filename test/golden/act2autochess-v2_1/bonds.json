@@ -647,9 +647,9 @@
       ],
       "enemies": {"enemy_1000_gopro_2":[19,19,0,10,29070],"enemy_1325_cbgpro":[5,5,0,112,17100],"enemy_1325_cbgpro_2":[3,3,0,49,12420]},
       "hooks": [1,38,1413,90,90,110,110,9,27,27,7,5,0,8552,4,16,27,0,1,27,3,0,0],
-      "events": {"atk":115,"deploy":8,"die":27,"dmg":110,"engage":6,"fx":69,"heal":9,"layer":3,"rate":1,"skill":12,"spawn":38,"status":4},
+      "events": {"atk":115,"deploy":8,"die":27,"dmg":110,"engage":6,"fx":69,"heal":9,"layer":3,"rate":1,"skill":12,"spawn":38,"status":5},
       "fx": {"aoe":1,"displace":33,"garrison":3,"pull":31,"push":1},
-      "snaps": "1786b36c cfeba690 9d7c97be 6b1db108 18b99170"
+      "snaps": "1786b36c cfeba690 bf154d7b 8261c421 93e53955"
     },
     "bond-kjeragShip-high": {
       "about": "谢拉格 high: tier 2 layers 999; chess_char_1_02_b chess_char_5_13_b chess_char_2_03_b chess_char_2_05_b chess_char_3_11_b chess_char_3_14_b chess_char_4_03_b chess_char_5_12_b",

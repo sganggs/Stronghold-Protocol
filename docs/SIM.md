@@ -1214,9 +1214,11 @@ flag alters movement or 失衡.
   returns false, `activate()` refuses every activation (the automatic ones and a kit's own call alike) and the SP and
   charges stay. It stands for the client's SkillTrigger: a MANUAL skill whose prefab (`battle/prefabs/[uc]skills`) sets
   `_useTriggerInManualMode` 1 with a `_minTargetNum` trigger cannot be opened, not even by hand, without that many targets
-  its selector accepts in its range. Seven skills carry one (DESIGN §37.507): 陈 S3, 艾丽妮 S2 and 锏 S2 (ground
-  targets); 赤刃明霄陈 S2, 艾丽妮 S3, 锏 S3 and 异客 S3 (ground or air). So 第三期's `ALWAYS` rows wait for a target there
-  too. Silence blocks activation. The automatic operations cool down (`constants.js AUTO_OP_COOLDOWN` 3 s,
+  its selector accepts in its range; an AUTO skill's trigger always applies. Seven MANUAL skills carry one (DESIGN
+  §37.507): 陈 S3, 艾丽妮 S2 and 锏 S2 (ground targets); 赤刃明霄陈 S2, 艾丽妮 S3, 锏 S3 and 异客 S3 (ground or air). So
+  第三期's `ALWAYS` rows wait for a target there too. One AUTO skill does (DESIGN §37.508): 矩 S1, whose selector takes
+  only enemies at or below half HP and not 重伤 — the basic strategy would cast it on her next attack at anyone, and the
+  attack would then find nobody. Silence blocks activation. The automatic operations cool down (`constants.js AUTO_OP_COOLDOWN` 3 s,
   "自动操作具有3s冷却，在完成一次操作或作战开始时部署的单位将进入冷却"): a MANUAL skill is auto-cast no sooner than 3 s
   after its previous cast (a charged skill spends its charges 3 s apart) or after its battle-start deployment
   (`Battle._deploy` initial; `battle.flags.startOpCooldown`, default 3 — the test harness sets 0 unless told otherwise);

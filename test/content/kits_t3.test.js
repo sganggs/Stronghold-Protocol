@@ -254,6 +254,8 @@ test('3_07 见行者: 惊爆射击 pushes enemies forward + stun (wall / collisi
   approx(stun(c).duration, bb['forcer_s_2[brush].stun'], 1e-6, 'collided enemy');
   done(h);
 
+  // 「撞到高台时晕眩时间延长」 is a highland collision (ON_COLLIDE_WITH_HIGHLAND): the field's edge on low ground stops the
+  // push but keeps the short stun (round 109, DESIGN §37.508)
   const w = makeBattle({
     defs: { enemies: { enemy_a: dummy('enemy_a', { mass: 1 }) } }, timeLimit: 30, hooks: ['statusApplied'],
     units: [{ chessId: id, row: 12, col: 9 }], enemies: [{ key: 'enemy_a', pos: [12, 10] }],
@@ -262,8 +264,21 @@ test('3_07 见行者: 惊爆射击 pushes enemies forward + stun (wall / collisi
   w.step();
   fill(v);
   assert.ok(w.runUntil(() => v.skill.activations === 1, 5));
-  approx(w.hooksOf('statusApplied').find((s) => s.status === 'stun').duration, bb.stun, 1e-6, 'slammed into the edge');
+  assert.ok(w.enemy('enemy_a').x < 10.6, 'the edge stopped it');
+  approx(w.hooksOf('statusApplied').find((s) => s.status === 'stun').duration, bb['forcer_s_2[hit_directly].stun'], 1e-6, 'edge on low ground: no 高台');
   done(w);
+  const hw = makeBattle({
+    defs: { enemies: { enemy_a: dummy('enemy_a', { mass: 1 }) } }, timeLimit: 30, hooks: ['statusApplied'],
+    flat: { rows: { 10: '##hrrrhrrrfrrrrrrrf##' } }, // a high tile (h) on [10, 6]
+    units: [{ chessId: id, row: 10, col: 4 }], enemies: [{ key: 'enemy_a', pos: [10, 5] }],
+  });
+  const hv = hw.unit(id);
+  hw.step();
+  fill(hv);
+  assert.ok(hw.runUntil(() => hv.skill.activations === 1, 5));
+  assert.ok(hw.enemy('enemy_a').x < 5.6, 'the high tile stopped it');
+  approx(hw.hooksOf('statusApplied').find((s) => s.status === 'stun').duration, bb.stun, 1e-6, 'slammed into a 高台');
+  done(hw);
 
   const k = makeBattle({
     defs: { enemies: { enemy_heavy: dummy('enemy_heavy', { mass: t0.value, def: 300 }), enemy_light: dummy('enemy_light', { mass: t0.value - 1, def: 300 }) } },

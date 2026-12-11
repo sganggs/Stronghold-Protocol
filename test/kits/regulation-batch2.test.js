@@ -414,16 +414,25 @@ test('ju S1 hits an enemy at half HP and not a full one', () => {
   function cast(ratio) {
     const h = battle([op(1, ID.ju, 5, 0)]);
     const e = foe(h.battle, 9, 7, { hp: 10000 });
+    let opened = null;
     h.battle.on('battleStart', () => {
       assert.equal(h.unit(1).skill.bb.atk_scale_s1, 2.1);
       e.hp = e.s.maxHp * ratio;
-      assert.ok(open(h.unit(1)));
+      h.battle._buildEnemyIndex(); // castIf reads the tile index, rebuilt at the start of the ally phase
+      opened = open(h.unit(1));
     });
     h.run(0.5);
-    return lost(e.s.maxHp * ratio, e);
+    return { dealt: lost(e.s.maxHp * ratio, e), opened, skill: h.unit(1).skill };
   }
-  approx(cast(0.4), 817 * 2.1, 1e-4, 'half');
-  approx(cast(1), 0, 1e-6, 'full HP is not a target');
+  const half = cast(0.4);
+  assert.equal(half.opened, true);
+  approx(half.dealt, 817 * 2.1, 1e-4, 'half');
+  // round 109 (DESIGN §37.508): the skill's own trigger needs an enemy at half HP. With none there is no cast, the
+  // charge stays, and she makes her normal attack (she used to stand still with the charge pending)
+  const full = cast(1);
+  assert.equal(full.opened, false, 'no cast without a half-HP enemy');
+  approx(full.dealt, 817, 1e-4, 'a normal attack, not the S1 hit');
+  assert.ok(full.skill.charges >= 1, 'the charge stays');
 });
 
 test('ju S2 extra hit waits 0.5s and is dropped if the skill stops', () => {

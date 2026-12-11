@@ -141,12 +141,14 @@ test(`${nm('enemy_1404_msnip')}: 直击 — 1.4 s after the cast a unit in line 
   assert.ok(e.findBuff('ab:revealed') && e.s.flags.noMove, 'cast: revealed, standing');
   h.run(1.2);                                               // 1.3 s into the skill: still charging
   assert.equal(w.stats.taken, 0, 'no bolt before the 1.4 s charge');
-  h.run(0.8);                                               // 2.1 s in: the bolt (4 tiles at 12/s) has landed
+  h.run(0.7);                                               // 2.0 s in: the bolt (projectile_enemy_msnip, 5 tiles/s) is in flight
+  assert.equal(w.stats.taken, 0, 'four tiles at 5 tiles/s take 0.8 s');
+  h.run(0.3);                                               // 2.3 s in: it has landed
   assert.equal(statuses(h, w.id, 'stun').length, 1);
   approx(statuses(h, w.id, 'stun')[0].duration, s.bb.stun);
   approx(w.stats.taken, e.s.atk * s.bb.atk_scale * (1 - 0 / 100));
-  assert.ok(e.findBuff('ab:revealed'), 'still revealed at 2.1 s');
-  h.run(0.5);                                               // 2.6 s in: the skill is over
+  assert.ok(e.findBuff('ab:revealed'), 'still revealed at 2.3 s');
+  h.run(0.3);                                               // 2.6 s in: the skill is over
   assert.ok(!e.findBuff('ab:revealed') && !e.s.flags.noMove, 'skill over after 2.5 s');
   // stunned during the charge: no bolt
   const h2 = arena({ units: [{ chessId: 't_wall', row: 9, col: 4 }] });
@@ -721,18 +723,24 @@ test(`${nm('enemy_1275_dwlock_2')}: apoptosis on hit; DeathEye channels arts dam
 });
 
 for (const key of ['enemy_1439_dslntf', 'enemy_1439_dslntf_2']) {
-  test(`${nm(key)}: no normal attack (待命 and 临战); first damage ⇒ combat state (move +${tb(key, '0.move_speed') * 100} %, a MULTIPLIER) and a neural pulse around it every s`, () => {
+  // round 109 (DESIGN §37.508): the prefab's Default mode has no attack (EmptyActiveAbility), its 临战 mode a MeleeAttack
+  test(`${nm(key)}: no normal attack in 待命; first damage ⇒ 临战 (move +${tb(key, '0.move_speed') * 100} %, a MULTIPLIER), a neural pulse around it every s, and it melees its blocker`, () => {
     const h = arena({ units: [{ chessId: 't_wall', row: 10, col: 5 }] });
     h.step();
     const e = put(h, key, [10, 7], { move: true });
     const v0 = e.s.moveSpeed;
     assert.equal(e.profile.noAttack, true, '「初始处于【待命】状态：不进行普通攻击」');
+    h.run(4);
+    assert.equal(e.stats.attacks ?? 0, 0, 'no normal attack in 待命, blocked or not');
     h.b.dealDamage(null, e, { amount: 1, type: 'true' });
+    assert.equal(e.profile.noAttack, false, '临战 = the MeleeAttack mode');
     approx(e.s.moveSpeed, v0 * (1 + tb(key, '0.move_speed')));
+    const wall = h.unit('t_wall');
+    const n0 = wall.elem.neural;
     h.run(1.05);
-    approx(h.unit('t_wall').elem.neural, e.s.atk * tb(key, '1.ep_damage_ratio'), 1e-6);
+    approx(wall.elem.neural - n0, e.s.atk * tb(key, '1.ep_damage_ratio'), 1e-6);
     h.run(6);
-    assert.equal(e.stats.attacks ?? 0, 0, 'still no normal attack in 临战');
+    assert.ok((e.stats.attacks ?? 0) >= 1, `melee attacks in 临战 (${e.stats.attacks ?? 0})`);
   });
 }
 

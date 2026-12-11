@@ -550,9 +550,10 @@ export class SkillRuntime {
     const u = this.unit;
     if (!u.alive || !u.deployed) return false;
     // SkillSpec castIf: the skill's own cast condition, the client prefab's SkillTrigger that a MANUAL skill flagged
-    // `_useTriggerInManualMode` must meet before any cast (陈 S3: `_minTargetNum` 1 on a ground selector, so a ground
-    // enemy in its x-1). The strategy's rule (SP_FULL / SKILL_RANGE / …) only says when to try: while castIf is false
-    // every activation is refused, an automatic cast and content's alike, and the SP and charges stay.
+    // `_useTriggerInManualMode` — or any AUTO skill — must meet before a cast (陈 S3: `_minTargetNum` 1 on a ground
+    // selector, so a ground enemy in its x-1; 矩 S1: an enemy at half HP). The strategy's rule (SP_FULL / SKILL_RANGE /
+    // DEFAULT …) only says when to try: while castIf is false every activation is refused, an automatic cast and
+    // content's alike, and the SP and charges stay.
     if (typeof this.spec.castIf === 'function' && !this._call('castIf', { reason })) return false;
     if (!free) {
       const wasFull = this.charges >= this.maxCharges;

@@ -1,9 +1,9 @@
 // server/sim/content/enemies/invisible.js — INVISIBLE 隐匿 kits (stealthy enemies) and their part of KITS (split from
 // content/enemies.js).
 
-import { canTargetAlly, enemyStealthed } from '../../targeting.js';
+import { enemyStealthed } from '../../targeting.js';
 import { ALLY_COLLIDER_RADIUS } from '../../constants.js';
-import { T, elem, hurt, targetsNear, byPriority, auraBuff, castSlot, attackSkillOf } from './helpers.js';
+import { T, elem, hurt, targetsNear, byPriority, auraBuff, castSlot, attackSkillOf, directShotPick } from './helpers.js';
 import { stealth, onHitStatus, skill, kitStealth } from './archetypes.js';
 import { hypot } from '../../detmath.js';
 
@@ -14,16 +14,18 @@ import { hypot } from '../../detmath.js';
  *  (enemy_database; the handbook line says 「数个目标」) and PRTS 天赋 「隐匿期间可同时攻击3个目标」 (GitHub #365). */
 const ACBUNN_TARGETS = 3;
 
-/** 重弩突袭者 直击 reach along a row/column [ASSUMED]; the skill's length and its charge before the bolt (PRTS 直击 "蓄力1.4s后
- *  向目标方向发射1支弩箭…※技能持续2.5s"). */
-const CROSS_REACH = 6, CROSS_SKILL = 2.5, CROSS_CHARGE = 1.4;
+/** 重弩突袭者 直击: the skill's length and its charge before the bolt (PRTS 直击 "蓄力1.4s后向目标方向发射1支弩箭…※技能持续2.5s");
+ *  the bolt's speed — projectile_enemy_msnip FarthestPointMovement `speed` 5, `distance` 0 (no reach of its own). */
+const CROSS_SKILL = 2.5, CROSS_CHARGE = 1.4, CROSS_BOLT_SPEED = 5;
 
 // ---------------------------------------------------------------------------------------------------------------
 // kits
 
 function kitCrossbow(ab) {
   const s = ab.sk.CrossAttack;
-  const aligned = (b, e) => b.allies().filter((u) => canTargetAlly(e, u, true) && (Math.abs(u.y - e.y) < 0.5 || Math.abs(u.x - e.x) < 0.5) && hypot(u.x - e.x, u.y - e.y) <= CROSS_REACH);
+  // PRTS 特殊机制 §直击 (the page links it): only while not blocked, along its whole row / column, 迷彩 ignored, 隐匿 not
+  // (helpers.js directShotPick) — round 109: it shot while blocked, reached 6 tiles, skipped 迷彩 and flew at 12 tiles/s
+  const aligned = (b, e) => b.allies().filter((u) => directShotPick(e, u) && (Math.abs(u.y - e.y) < 0.5 || Math.abs(u.x - e.x) < 0.5));
   const nearest = (b, e, l) => l.sort((p, q) => hypot(p.x - e.x, p.y - e.y) - hypot(q.x - e.x, q.y - e.y))[0];
   // PRTS 重弩突袭者: 天赋 "隐匿（被阻挡，主动攻击期间均可解除）"; 直击 "蓄力1.4s后向目标方向发射1支弩箭，对击中的首个目标造成攻击力100%
   // 的法术伤害与5s晕眩 ※技能持续2.5s": revealed for the whole skill, the bolt leaves CROSS_CHARGE s in — at the nearest unit still
@@ -41,13 +43,13 @@ function kitCrossbow(ab) {
       if (!e.alive || e.hidden || e.s.flags.stun || e.s.flags.silence) return;
       const tt = nearest(b, e, aligned(b, e).filter((u) => Math.sign(Math.round(u.x - e.x)) === dx && Math.sign(Math.round(u.y - e.y)) === dy));
       if (!tt) return;
-      b.addProjectile({ from: e, target: tt, speed: 12, visual: 'enemy', source: e, onHit: (c) => {
+      b.addProjectile({ from: e, target: tt, speed: CROSS_BOLT_SPEED, visual: 'enemy', source: e, onHit: (c) => {
         if (!c.target || !c.target.alive) return;
         hurt(b, e, c.target, e.s.atk * (bb.atk_scale ?? 1), 'arts');
         if (bb.stun > 0 && c.target.alive) b.applyStatus(c.target, 'stun', { duration: bb.stun, source: e });
       } });
     }, { owner: e });
-  }, { sil: true, cond: (b, e) => aligned(b, e).length > 0, turn: attackSkillOf('enemy_1404_msnip', 'CrossAttack') })];   // the attack's turn (DESIGN §35.52)
+  }, { sil: true, cond: (b, e) => !e.blockedBy && aligned(b, e).length > 0, turn: attackSkillOf('enemy_1404_msnip', 'CrossAttack') })];   // the attack's turn (DESIGN §35.52)
 }
 
 /**
