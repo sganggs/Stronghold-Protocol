@@ -1,11 +1,15 @@
 // server/sim/content/kits/ops/chess_char_6_19-blkkgt.js — 锏 (char_4116_blkkgt) kit, tier 6.
 // Conventions of the tier-6 kits: ../shared/tier6.js; kit contract and rules: ../README.md.
 
-import { sortEnemyTargets, canTargetEnemy } from '../../../targeting.js';
+import { absoluteRangeKeys, sortEnemyTargets, canTargetEnemy } from '../../../targeting.js';
 import { num, tbb, textCount, live, ANY, enemiesIn, instantKind, pullToward } from '../shared/tier6.js';
 
 // ------------------------------------------------------------------------------------------------------------------
 // 锏 chess_char_6_19 (剑豪) — S3 归于宁静; “天生的武者”; 活着的传奇; module “过往的注脚”
+// S2 and S3 are never cast with nobody to hit (castIf): the client's skill prefabs (battle/prefabs/[uc]skills,
+// skchr_blkkgt_2 / skchr_blkkgt_3) set `_useTriggerInManualMode` 1 and `_checkHasTargetBeforeDoCast` 1 with a SkillTrigger
+// of `_minTargetNum` 1 — on a ground selector for S2 (`_targetMotion` 1), a ground-or-air one for S3 (3) — so 第三期's
+// official charId rows ALWAYS (engine SP_FULL) wait for a target as 第二期's SKILL_RANGE does.
 
 function blkkgt(bb, chess, def) {
   const t0 = tbb(def, 0), t1 = tbb(def, 1), tb = def?.traitBb || {};
@@ -23,6 +27,15 @@ function blkkgt(bb, chess, def) {
     sortEnemyTargets(battle, unit, c, null);
     return c.slice(0, maxT);
   };
+  /** S3's cast condition: an enemy (air too) of the range the slashes will take — the skill range as Battle._refreshRange
+   *  builds it while S3 runs (her 攻击距离 bonus included), her own range for a record with no skill range. */
+  const s3Ready = (battle, unit) => {
+    const keys = skillGrid ? absoluteRangeKeys(skillGrid, unit.tileR, unit.tileC, unit.dir, unit.s.rangeExtend) : unit.rangeKeys;
+    return battle.enemiesInKeys(keys, unit, { ...unit.profile, canHitFly: true, groundOnly: false }).length > 0;
+  };
+  /** S2's targets: the ground enemies of its front skill range she can select (its cast condition: one of them). */
+  const s2Targets = (battle, unit) => battle.unitsInGrid(unit, skillGrid || [[0, 0], [0, 1]], { side: 'enemy' })
+    .filter((e) => !e.isFlying && canTargetEnemy(unit, e, unit.profile));
   const slash = (battle, unit, scale) => {
     const v = victims(battle, unit);
     if (v.length) battle.fx('slash', { x: unit.x, y: unit.y, id: unit.id, n: v.length });
@@ -47,9 +60,9 @@ function blkkgt(bb, chess, def) {
     // (3 when blocked) of dot_scale × ATK; the talent procs at 100 % meanwhile (skill active + bb.prob)
     skchr_blkkgt_2: {
       kind: instantKind(def),
+      castIf: ({ battle, unit }) => s2Targets(battle, unit).length > 0,
       onStart({ battle, unit }) {
-        const grid = skillGrid || [[0, 0], [0, 1]];
-        const c = battle.unitsInGrid(unit, grid, { side: 'enemy' }).filter((e) => !e.isFlying && canTargetEnemy(unit, e, unit.profile));
+        const c = s2Targets(battle, unit);
         sortEnemyTargets(battle, unit, c, null);
         const v = c.slice(0, Math.max(1, Math.floor(num(bb.max_target, 5))));
         const nFree = Math.floor(num(bb['blkkgt_s_2[not_blocked].trig_cnt'], 2)), nBlocked = Math.floor(num(bb['blkkgt_s_2[blocked].trig_cnt'], 3));
@@ -88,6 +101,7 @@ function blkkgt(bb, chess, def) {
       duration: slashes * iv,
       ...(skillGrid ? { targeting: { rangeGrid: skillGrid } } : {}),
       attack: { noAttack: true },
+      castIf: ({ battle, unit }) => s3Ready(battle, unit),
       // PRTS 备注 "※多段斩击期间，自身获得无敌，晕眩免疫，冻结免疫": invulnerable while the slashes run (removed in onEnd,
       // before the finisher); stun / freeze refused by her `beforeStatus` hook (install) while `mem.dgb` is set
       onStart({ battle, unit }) {

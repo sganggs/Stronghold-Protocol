@@ -26,10 +26,14 @@
 //   `levitate` s, then hits it again for atk_scale × ATK physical (her skeleton's Skill_1 clip: two OnAttack) — the second
 //   hit meets an air unit when the levitation took.
 // - S2 裂潮 (MANUAL, attack SP, 2 charges, 技能范围 3-12, data SKILL_RANGE): at once, up to max_target ground enemies of the
-//   skill range take atk_scale × ATK physical, and those of 重量 ≤ value (3) are levitated `levitate` s. It cannot be opened
-//   while its range holds no ground enemy at all [ASSUMED: PRTS's S3 note "仅存在飞行单位时，该技能也可开启" marks the opposite
-//   as the rule for this ground-only skill; the strategy's SKILL_RANGE still counts unselectable ones, "无视其不可选中"].
-// - S3 判决 (MANUAL, attack SP, 技能范围 x-1, data SKILL_RANGE — PRTS: opens with only flyers in range): every ground enemy of
+//   skill range take atk_scale × ATK physical, and those of 重量 ≤ value (3) are levitated `levitate` s. It is never cast
+//   without a ground enemy she can strike in the 3-12 (castIf): the client's skill prefab (battle/prefabs/[uc]skills,
+//   skchr_irene_2) sets `_useTriggerInManualMode` 1 with a SkillTrigger of `_minTargetNum` 1 on a ground selector
+//   (`_targetMotion` 1) — so the 第三期 ALWAYS row (engine SP_FULL) waits for one too, and a flyer alone opens it in no
+//   version.
+// - S3 判决 (MANUAL, attack SP, 技能范围 x-1, data SKILL_RANGE, 第三期 ALWAYS — PRTS: opens with only flyers in range; the
+//   prefab's SkillTrigger: `_minTargetNum` 1 on a ground-or-air selector, `_targetMotion` 3, used in manual mode — so never
+//   cast with nobody in the x-1, castIf, the 第三期 ALWAYS row included): every ground enemy of
 //   the skill range takes atk_scale × ATK physical and is levitated `levitate` s, then multi_times (10) bombardments, one
 //   every multi_hit_interval (0.3) s, each on a random enemy of the skill range (flyers included) hitting every enemy within
 //   1.1 of it (中点判定; PRTS 溅射半径1.1, 可对空) for multi_atk_scale × ATK physical; the skill runs PRTS's fixed 3.5 s with
@@ -58,22 +62,6 @@ const keysOf = (unit, grid) => absoluteRangeKeys(grid, unit.tileR, unit.tileC, u
 /** A living 【海怪】 enemy on the field. */
 const seaMonsterOnField = (battle) => battle.enemies.some((e) => e.alive && !e.hidden && Array.isArray(e.def?.tags) && e.def.tags.includes('seamonster'));
 
-/**
- * A skill that strikes ground enemies only cannot be opened while its range holds no ground enemy: every activation path
- * (the strategy's SKILL_RANGE, content) is refused and the charge stays — the pattern of 莎草 S2 (ops/chess_char_2_06-papyrs.js,
- * non-enumerable: never serialised).
- */
-function guardActivation(battle, unit, grid) {
-  const sk = unit.skill;
-  if (!sk || Object.prototype.hasOwnProperty.call(sk, 'activate')) return;
-  const activate = sk.activate;
-  const ok = () => battle.unitsInGrid(unit, grid, { side: 'enemy' }).some((e) => !e.isFlying);
-  Object.defineProperty(sk, 'activate', {
-    configurable: true, writable: true, enumerable: false,
-    value(reason, opts) { return ok() ? activate.call(this, reason, opts) : false; },
-  });
-}
-
 export default {
   char_4009_irene: (bb, chess) => {
     const t0 = talentBb(chess, 0), t1 = talentBb(chess, 1);
@@ -100,9 +88,11 @@ export default {
         },
         [S2]: {
           kind: num(s2?.maxChargeTime, 1) > 1 ? 'charges' : 'instant',
-          // [ASSUMED] its strike and its guard (guardActivation) take ground enemies only: 白铁's 铁钳号 alone does not open
-          // it (skills.js allyTargetsOk)
+          // [ASSUMED] its strike and its cast condition take ground enemies only: 白铁's 铁钳号 alone does not open it
+          // (skills.js allyTargetsOk)
           allyTargets: false,
+          // the prefab's SkillTrigger (`_minTargetNum` 1, ground selector): a ground enemy she can strike in the 3-12
+          castIf: ({ battle, unit }) => battle.enemiesInKeys(keysOf(unit, grid2), unit, GROUND).length > 0,
           onStart({ battle, unit }) {
             const list = battle.enemiesInKeys(keysOf(unit, grid2), unit, GROUND);
             sortEnemyTargets(battle, unit, list, null);
@@ -122,6 +112,10 @@ export default {
           // 白铁's 铁钳号·原型机 (a registered ally target) is struck like an enemy — the owner's rule of 2026-10-08; its kit
           // cancels the hits [ASSUMED: its strikes take it like a ground enemy of the skill range] (skills.js allyTargetsOk)
           allyTargets: true,
+          // the prefab's SkillTrigger (`_minTargetNum` 1, selector `_targetMotion` 3: ground or air — PRTS "仅存在飞行单位时，
+          // 该技能也可开启"): an enemy she can select in the x-1, or the 铁钳号 she strikes like one
+          castIf: ({ battle, unit }) => battle.enemiesInKeys(keysOf(unit, grid3), unit, AIR).length > 0
+            || battle.allyTargetsInKeys(keysOf(unit, grid3), unit).length > 0,
           onStart({ battle, unit }) {
             unit.mem.ireneS3 = { t: 0, n: 0 };
             const v = [...battle.enemiesInKeys(keysOf(unit, grid3), unit, GROUND), ...battle.allyTargetsInKeys(keysOf(unit, grid3), unit)];
@@ -205,7 +199,6 @@ export default {
         // SWO-X “审判官口粮”: 技能造成的伤害提升10%
         const skillMul = num(tb.damage_scale, 1);
         if (skillMul !== 1) onHitBy(battle, unit, ({ dmg }) => { if (dmg.isSkill) dmg.mul *= skillMul; });
-        if (unit.skill?.id === S2) guardActivation(battle, unit, grid2);
       },
     };
   },

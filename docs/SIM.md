@@ -1200,7 +1200,7 @@ flag alters movement or 失衡.
   `TAKE_DAMAGE` — ready and just hit (重装: "不受技能范围影响，受到伤害时释放技能"; in the data every MANUAL 重装 skill but
   the six of DESIGN §21.29 — 深巡 / 雷蛇 S2, 号角 S2 / S3, 灰毫 S1 / S2 — which are `DEFAULT`, a deliberate deviation (深巡
   S2 then `ACTIVE_RANGE` on its 3-2), and 余 S2 厚礼上宾, `SKILL_RANGE` on its own x-1 since DESIGN §22.10);
-  `SP_FULL` (`ALWAYS`) — immediately;
+  `SP_FULL` (`ALWAYS`) — immediately (the skill's own `castIf`, below, still applies);
   `CUSTOM_RANGE` — an enemy inside `trigger.customRangeGrid` (rotated by the unit direction like every grid); `SEARCH` — an
   enemy inside the INITIAL range, checked every tick (no attack needed: "不受基础策略影响，在初始攻击范围内存在敌人时释放技能");
   `GDGLOW_SKILL_2` — "全场存在可选目标时释放技能": a targetable enemy anywhere (a heal skill: an ally that needs healing),
@@ -1210,7 +1210,13 @@ flag alters movement or 失衡.
   enemy-camp summon) counts like an enemy for a skill that acts on it (`_allyTargetIn`, `allyTargetsOk` — the owner's rule
   of 2026-10-08: with the device alone in range such a skill opens and spends itself, its bullets included, on it): one
   acting through the unit's own attacks, or flagged `allyTargets` by its kit; [ASSUMED] one that picks enemies only waits.
-  Silence blocks activation. The automatic operations cool down (`constants.js AUTO_OP_COOLDOWN` 3 s,
+  A rule only says when to try. A skill's own cast condition, SkillSpec `castIf(ctx)`, has the last word: while it
+  returns false, `activate()` refuses every activation (the automatic ones and a kit's own call alike) and the SP and
+  charges stay. It stands for the client's SkillTrigger: a MANUAL skill whose prefab (`battle/prefabs/[uc]skills`) sets
+  `_useTriggerInManualMode` 1 with a `_minTargetNum` trigger cannot be opened, not even by hand, without that many targets
+  its selector accepts in its range. Seven skills carry one (DESIGN §37.507): 陈 S3, 艾丽妮 S2 and 锏 S2 (ground
+  targets); 赤刃明霄陈 S2, 艾丽妮 S3, 锏 S3 and 异客 S3 (ground or air). So 第三期's `ALWAYS` rows wait for a target there
+  too. Silence blocks activation. The automatic operations cool down (`constants.js AUTO_OP_COOLDOWN` 3 s,
   "自动操作具有3s冷却，在完成一次操作或作战开始时部署的单位将进入冷却"): a MANUAL skill is auto-cast no sooner than 3 s
   after its previous cast (a charged skill spends its charges 3 s apart) or after its battle-start deployment
   (`Battle._deploy` initial; `battle.flags.startOpCooldown`, default 3 — the test harness sets 0 unless told otherwise);

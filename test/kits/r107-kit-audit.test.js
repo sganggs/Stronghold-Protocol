@@ -105,19 +105,8 @@ test('冻河 雪的印痕: the DoT value is fixed at the buff start (cached ATK)
   for (const t of ticks.slice(1, 3)) approx(t, ticks[0], 'every tick of one DoT has the value of its start');
 });
 
-test('陈 S3 on 第三期: the official ALWAYS row (SP_FULL) opens it with no ground enemy in x-1 (it ends at once, nobody to cut)', () => {
-  const h = onVersion(V311, {
-    hooks: ['skillStart', 'skillEnd'],
-    units: [{ uid: 1, diy: { slot: 'chess_char_6_diy1_a', charId: 'char_010_chen', skillIndex: 2, uniEquipId: null }, elite: true, row: 10, col: 5 }],
-  });
-  h.step();
-  const u = h.unit(1);
-  assert.equal(u.skill.rule, 'SP_FULL');
-  u.skill.gainSp(999);
-  h.run(1);
-  assert.equal(u.skill.activations, 1, 'cast when ready');
-  assert.ok(h.hooksOf('skillEnd').some((c) => c.unit === u && c.reason === 'noTarget'));
-});
+// (陈 S3 on 第三期: round 107's "the ALWAYS row casts it with nobody to cut" was wrong — §37.507 reverts it, locked by
+// test/kits/r108-cast-if.test.js)
 
 test('妮芙 (tier-6 record, 规程): S1 attacks add 凋亡 and, on a target in an apoptosis burst, extra elemental damage; S3 turns hits on a burst target elemental', () => {
   const nymph = Object.keys(V311.chess).find((k) => V311.chess[k].charId === 'char_4146_nymph' && k.endsWith('_a'));

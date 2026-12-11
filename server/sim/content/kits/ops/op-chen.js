@@ -33,10 +33,13 @@
 //   The slashes fall at her skeleton's Skill_3 OnAttack times (0.6 … 2.2 s every 0.2 s, then 2.833 s) and the skill lasts
 //   the clip (2.933 s) [ASSUMED: the first ten of its eleven OnAttack events are the ten slashes, the eleventh marks the
 //   clip's end]. Meanwhile (PRTS 备注): 无敌 (flag invulnerable), 无法阻挡 (noBlock: her blocked enemies walk on), stun and
-//   freeze immunity, no normal attack. Ground only (不可对空): no flyer, no levitated enemy is slashed. The skill cannot be
-//   opened while its range holds no ground enemy at all [ASSUMED: PRTS 艾丽妮 S3's 备注 "技能范围内仅存在飞行单位时，该技能
-//   也可开启" marks the opposite as the rule for a skill that strikes ground enemies only; the strategy's SKILL_RANGE still
-//   counts unselectable ones, "无视其不可选中", so a stealthed ground enemy alone opens it and it ends with nobody to cut].
+//   freeze immunity, no normal attack. Ground only (不可对空): no flyer, no levitated enemy is slashed. It is never cast
+//   without a ground enemy to cut in the x-1 (castIf), whatever the version's strategy: the client's skill prefab
+//   (battle/prefabs/[uc]skills, skchr_chen_3) sets `_useTriggerInManualMode` 1 with a trigger of `_minTargetNum` 1 on
+//   its ground selector (`_targetMotion` 1), so even a manual cast needs one. 第三期's official charId row ALWAYS (engine
+//   SP_FULL) only tries at once; 第二期 / 第一期's SKILL_RANGE tries with any enemy in the x-1 (flyers and unselectable
+//   ones too, "无视其不可选中"); the cast waits for a target in both. Round 107 took the ALWAYS row for "cast with nobody
+//   to cut" (§37.505); §37.507 reverts that.
 
 import { num, talentBb, traitBb, moduleOn, skillRec, statBuff, giveSp, onHitBy } from '../shared/tier1.js';
 import { absoluteRangeKeys, sortEnemyTargets } from '../../../targeting.js';
@@ -61,22 +64,6 @@ function activeModule(chess) {
 }
 /** Absolute tile keys of a skill range at the unit's tile and facing (a 技能范围 ignores 攻击距离: no extend). */
 const keysOf = (unit, grid) => absoluteRangeKeys(grid, unit.tileR, unit.tileC, unit.dir, 0);
-
-/**
- * A skill that strikes ground enemies only cannot be opened while its range holds no ground enemy: every activation path
- * (the strategy's SKILL_RANGE, content) is refused and the charge stays — the pattern of 莎草 S2 (ops/chess_char_2_06-papyrs.js,
- * non-enumerable: never serialised).
- */
-function guardActivation(battle, unit, grid) {
-  const sk = unit.skill;
-  if (!sk || Object.prototype.hasOwnProperty.call(sk, 'activate')) return;
-  const activate = sk.activate;
-  const ok = () => battle.unitsInGrid(unit, grid, { side: 'enemy' }).some((e) => !e.isFlying);
-  Object.defineProperty(sk, 'activate', {
-    configurable: true, writable: true, enumerable: false,
-    value(reason, opts) { return ok() ? activate.call(this, reason, opts) : false; },
-  });
-}
 
 export default {
   char_010_chen: (bb, chess) => {
@@ -136,9 +123,11 @@ export default {
           duration: S3_CLIP,
           flags: { invulnerable: true, noBlock: true },
           attack: { noAttack: true },
-          // [ASSUMED] its slashes and its guard (guardActivation) take ground enemies only: 白铁's 铁钳号 alone does not open
-          // it (skills.js allyTargetsOk) — the skill ends at once without a target
+          // [ASSUMED] its slashes and its cast condition take ground enemies only: 白铁's 铁钳号 alone does not open it
+          // (skills.js allyTargetsOk)
           allyTargets: false,
+          // the prefab's trigger (`_minTargetNum` 1, ground selector): a ground enemy she can cut in the x-1
+          castIf: ({ battle, unit }) => battle.enemiesInKeys(keysOf(unit, grid3), unit, GROUND).length > 0,
           onStart({ battle, unit }) {
             battle.releaseBlocked(unit); // 无法阻挡
             unit.mem.chenS3 = { t: 0, n: 0, target: null };
@@ -199,9 +188,6 @@ export default {
         battle.on('beforeStatus', (c) => {
           if (c.target === unit && unit.mem.chenS3 && (c.status === 'stun' || c.status === 'freeze')) c.cancel = true;
         }, { owner: unit });
-        // the ground-target gate reads the 第二期 / 第一期 SKILL_RANGE rule ([ASSUMED] above); 第三期's official charId row is
-        // ALWAYS (engine SP_FULL: cast when ready, no target needed — a cast with nobody to cut ends on its first tick)
-        if (unit.skill?.id === S3 && unit.skill.rule !== 'SP_FULL') guardActivation(battle, unit, grid3);
       },
     };
   },

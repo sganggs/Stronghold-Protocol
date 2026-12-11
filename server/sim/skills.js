@@ -47,7 +47,8 @@
 //   the unit's 攻击距离), showOwnRange (rangeGrid only selects targets: the detail card keeps the unit's own range)},
 //   attack {dmgType, atkScale, splashRadius, splashScale, hits, projectile, maxTargets, dmgMul, onHit, heal…},
 //   heal (bool: heal-type skill for the trigger rule), allyTargets (bool: the skill acts on a registered ally target — see
-//   `allyTargetsOk`), onStart(ctx), onEnd(ctx), onHit(ctx), onAttack(ctx), onTick(ctx).
+//   `allyTargetsOk`), castIf(ctx) (the skill's own cast condition: see `activate`), onStart(ctx), onEnd(ctx), onHit(ctx),
+//   onAttack(ctx), onTick(ctx).
 // ctx passed to spec callbacks: { battle, unit, skill, bb, target?, dealt?, targets?, dt?, reason? }; onAttack's ctx
 //   also carries `noAmmo` (set it to true: this attack spends no ammo). onEnd runs while the skill's mods / range are
 //   still applied (`active` is already false); they are removed right after it (unless onEnd re-activated the skill).
@@ -548,6 +549,11 @@ export class SkillRuntime {
     if (this.active && this.isTimed) return false;
     const u = this.unit;
     if (!u.alive || !u.deployed) return false;
+    // SkillSpec castIf: the skill's own cast condition, the client prefab's SkillTrigger that a MANUAL skill flagged
+    // `_useTriggerInManualMode` must meet before any cast (陈 S3: `_minTargetNum` 1 on a ground selector, so a ground
+    // enemy in its x-1). The strategy's rule (SP_FULL / SKILL_RANGE / …) only says when to try: while castIf is false
+    // every activation is refused, an automatic cast and content's alike, and the SP and charges stay.
+    if (typeof this.spec.castIf === 'function' && !this._call('castIf', { reason })) return false;
     if (!free) {
       const wasFull = this.charges >= this.maxCharges;
       this.charges--;

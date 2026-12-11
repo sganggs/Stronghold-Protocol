@@ -66,11 +66,17 @@ function pasngr(bb, chess, def) {
     },
   };
   // 辉煌裂片 stays reachable when S1 is the chess default (规程). Same object as `skill`.
+  /** S3's candidates: the enemies she can select in the skill range (her own range for a record with none). */
+  const stormCands = (battle, unit) => enemiesIn(battle, unit,
+    skillGrid ? absoluteRangeKeys(skillGrid, unit.tileR, unit.tileC, unit.dir, unit.s.rangeExtend) : unit.rangeKeys);
   const storm = {
     kind: 'charges',
+    // never cast with nobody in range: the client's skill prefab (battle/prefabs/[uc]skills, skchr_pasngr_3) sets
+    // `_useTriggerInManualMode` 1 with a trigger of `_minTargetNum` 1 on a ground-or-air selector (`_targetMotion` 3), so
+    // 第三期's official charId row ALWAYS (engine SP_FULL) waits for a target as SKILL_RANGE does
+    castIf: ({ battle, unit }) => stormCands(battle, unit).length > 0,
     onStart({ battle, unit }) {
-        const keys = skillGrid ? absoluteRangeKeys(skillGrid, unit.tileR, unit.tileC, unit.dir, unit.s.rangeExtend) : unit.rangeKeys;
-        const cands = enemiesIn(battle, unit, keys);
+        const cands = stormCands(battle, unit);
         if (!cands.length) return;
         const tgt = cands.reduce((a, b) => (b.hp > a.hp ? b : a));
         // 判定中心所在格: the tile of the target's centre (the rounding of body.js posKey); fixed for the storm's 4 s

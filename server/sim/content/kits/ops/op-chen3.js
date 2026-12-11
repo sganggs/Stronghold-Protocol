@@ -30,7 +30,10 @@
 // - S1 赤霄·奔夜 (MANUAL, data DEFAULT): ATK +atk for `duration` s, every attack hits twice (二连击) and 特殊能力失效 — 沉默 —
 //   its target until the skill ends (chen3_s1[derived_silence]: derived from the skill's holder buff, independentCharacter
 //   Source): the status for the skill's time left; an early end (she leaves) lifts the ones she set.
-// - S2 赤霄·绝影-驰 (MANUAL, 技能范围 x-1, data SKILL_RANGE): she slashes the nearest enemy she can select in the x-1 (air units
+// - S2 赤霄·绝影-驰 (MANUAL, 技能范围 x-1, data SKILL_RANGE, 第三期 ALWAYS): never cast with nobody she can select in the x-1
+//   (castIf) — the client's skill prefab (battle/prefabs/[uc]skills, skchr_chen3_2) sets `_useTriggerInManualMode` 1 with a
+//   SkillTrigger of `_minTargetNum` 1 on a ground-or-air selector (`_targetMotion` 3), so the 第三期 ALWAYS row (engine
+//   SP_FULL) waits for a target too. She slashes the nearest enemy she can select in the x-1 (air units
 //   too) `times` (10) times, 0.4 s apart, for atk_scale × ATK arts each (the first at the cast [ASSUMED], so the slashing lasts
 //   0.4 s × its slashes); a target that leaves the field (or hides [ASSUMED]) hands the slashes to the selectable enemy
 //   nearest it within 1.7 of it, else in her x-1, and adds one slash (+0.4 s); with nobody to select the slashing ends.
@@ -194,6 +197,8 @@ export default {
         },
         [S2]: {
           kind: 'duration',
+          // the prefab's SkillTrigger (`_minTargetNum` 1, ground-or-air selector): an enemy she can select in the x-1
+          castIf: ({ battle, unit }) => battle.enemiesInKeys(keysOf(unit, grid2), unit, AIR).length > 0,
           onStart({ battle, unit, skill }) {
             const m = unit.mem.chen3S2 = { phase: 1, t: 0, n: 0, hits: slashes, target: null, at: null, lost: false };
             battle.addBuff(unit, { key: DASH_KEY, flags: { invulnerable: true, noBlock: true, noSp: true, silence: true }, tags: ['skill'] });
