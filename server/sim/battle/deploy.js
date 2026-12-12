@@ -38,7 +38,8 @@ export class BattleDeploy {
     const k = R0 * COLS + C0;
     const occ = this._occ[k];
     if (!mobile && occ && occ !== u && occ.alive && occ.deployed) {
-      // 莫菲丝 S3 「干员部署在卡尔顿所在位置时会将其击倒」. Rebirth is queued, so the tile stays empty for this deploy.
+      // 莫菲丝 S3 「干员部署在卡尔顿所在位置时会将其击倒」. A forced knock-out is no lethal hit: no rebirth roll (the kit's
+      // `fatal` hook), so the tile stays empty for this deploy.
       if (!(u.kind === 'op' && this.yieldsDeployTile(occ))) {
         this.log(`tile ${R0},${C0} occupied; ${u} not deployed`);
         return false;

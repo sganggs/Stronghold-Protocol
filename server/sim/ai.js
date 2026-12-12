@@ -101,12 +101,15 @@ export function updateAlly(b, u, dt) {
   if (prof.noAttackUnlessSkill && !(sk && sk.active)) return;
   if (u.s.flags.disarm) return;
   if (u.atkCd > 0) return;
+  // a skill's cast clip (SkillSpec `cast`, skills.js header): no attack until it ends; the cooldown stays ready for then
+  if (sk && sk.cast) return;
   // (a 秘术师's `canAttack` is its own target rule: false = no valid target — 深靛's bound enemies, 维伊's marked ones)
   if (prof.canAttack && !prof.canAttack(b, u)) { if (prof.storeEnergy) { u.trait.hadTarget = false; storeEnergy(b, u, prof); } return; }
   let targets = acquireTargets(b, u, prof);
   // A DEFAULT charged heal can replace this attack with an eligible ally even when no enemy exists.
   // Run after cooldown/control checks so silence, disarm and the exact attack cadence still apply (#406).
   if (!targets.length && sk?.triggerAllies && sk.onAboutToAttack()) {
+    if (sk.cast) return;
     prof = effectiveProfile(u);
     if (prof.noAttack || !u.alive) return;
     targets = acquireTargets(b, u, prof);
@@ -119,6 +122,7 @@ export function updateAlly(b, u, dt) {
   if (!targets.length) { u.trait.hadTarget = false; storeEnergy(b, u, prof); return; }
   u.trait.hadTarget = true;
   if (sk && sk.onAboutToAttack()) {
+    if (sk.cast) return;   // a cast clip replaces this attack (莫菲丝 S1): the unit attacks when the clip has ended
     prof = effectiveProfile(u);
     if (prof.noAttack || !u.alive) return;
     targets = acquireTargets(b, u, prof);

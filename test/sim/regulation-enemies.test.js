@@ -731,6 +731,42 @@ test('第三期下半 co-op 终极 follows the 2.8.01 live match: no 急行军, 
   }
 });
 
+test('第三期下半 solo 规程等级20 follows the server list of 20 live solo matches; 规程等级15–19 keep the stack table (#1015)', () => {
+  // GitHub #1015 (2026-12-12): global_effects of 20 CN solo 规程等级20 matches on 2.8.01, one list whatever the map:
+  // 7, 7, —, 7, 2_3, 7, 11, —, 16, 38, 7, 2_3, 27, 27, 2
+  const scales = V11.config.modes.mode_single_20.enemyScale;
+  const posted = { // the issue's table, two decimals
+    hp: [1.20, 1.44, 1.44, 1.73, 2.07, 2.49, 2.99, 2.99, 3.73, 4.67, 5.60, 6.72, 7.73, 8.89, 9.60],
+    atk: [1.10, 1.21, 1.21, 1.33, 1.33, 1.46, 1.46, 1.46, 1.46, 1.61, 1.77, 1.77, 1.95, 2.14, 2.14],
+  };
+  const supply = [null, null, null, null, 1.2, 1.2, 1.2, 1.2, 1.5, 1.875, 1.875, 2.25, 2.25, 2.25, 2.43];
+  const abyss = V11.config.modes.mode_multi_abyss.enemyScale;
+  assert.equal(Object.keys(scales).length, 15);
+  for (let i = 0; i < 15; i++) {
+    const r = scales[i + 1];
+    assert.ok(Math.abs(r.hp - posted.hp[i]) < 0.006, `R${i + 1} HP ${r.hp}`);
+    assert.ok(Math.abs(r.atk - posted.atk[i]) < 0.006, `R${i + 1} ATK ${r.atk}`);
+    assert.ok(near(r.atk, abyss[i + 1].atk), `R${i + 1} ATK equals co-op 终极`);
+    assert.equal(r.speed, 1, `R${i + 1} 移速`);
+    assert.equal(r.aspdAdd, 0, `R${i + 1} ASPD`);
+    assert.equal(r.excludeEffect, 'aceffect_enemy_7');
+    if (supply[i] == null) assert.equal(r.supplyHp, undefined, `R${i + 1} supply`);
+    else assert.ok(near(r.supplyHp, supply[i]), `R${i + 1} supply ${r.supplyHp}`);
+  }
+  assert.ok(scales[14].hp < abyss[14].hp - 1, 'HP is not co-op 终极 (R14 ×8.89 against ×10.36)');
+  // the stack table stays where no list was measured, and 第三期上半 keeps its own
+  for (const id of ['mode_single_15', 'mode_single_19']) {
+    assert.deepEqual(V11.config.modes[id].enemyScale, V.config.modes[id].enemyScale, id);
+    assert.ok(near(V11.config.modes[id].enemyScale[14].hp, 3.583181), id);
+  }
+  assert.ok(near(V.config.modes.mode_single_20.enemyScale[14].hp, 3.583181));
+  // the scale reaches the match: a normal R10 spawn and the leader round's escorts / ATK
+  const gd = new GameData(V11, 'mode_single_20');
+  assert.ok(near(gd.enemyScale(10).hpMul, 4.6656));
+  assert.ok(near(gd.enemyScale(14).atkMul, 2.143589));
+  assert.equal(gd.enemyScale(14).speedMul, 1);
+});
+
 test('规程 co-op 终极 round stats match the observed R1–R15 global effects', () => {
   const scales = V.config.modes.mode_multi_abyss.enemyScale;
   const hp = [1.2, 1.44, 1.44, 1.728, 2.2464, 2.69568, 3.234816, 3.881779, 4.852224, 6.307891, 7.569469,

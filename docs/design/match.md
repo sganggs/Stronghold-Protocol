@@ -203,9 +203,11 @@ Per match: pick stage (weighted among the mode's `config.modes[m].stages`, weigh
 绝境 use the same fold of the 路标档案馆 spawn preview's added-effect lists
 (https://www.lubiao.wiki/tools/garrison-spawn-preview, data script https://www.lubiao.wiki/_nuxt/DQTTtovG.js, key
 `seq1`). Those three add no attack speed and no move-speed effect; a round with no new effect keeps the previous
-cumulative scale. The preview's 第二期下半 co-op 终极 list matches research 01 A3. Solo 规程 stays on the 下半 stack
-table: the preview has no solo list, and a shared `level_event_*` does not give one (绝境 and 终极 both use
-`level_event_2` and still differ; solo 规程等级15–20 share `level_event_1` with co-op 险境/标准). The cumulative HP,
+cumulative scale. The preview's 第二期下半 co-op 终极 list matches research 01 A3. 第三期下半 solo 规程等级20 folds its
+own server list: the `global_effects` of 20 CN solo matches on 2.8.01, one list on every map (GitHub #1015, history
+§37.510) — ATK as co-op 终极 in every round, lower HP, no move or attack speed. The other solo levels stay on the 下半
+stack table: no list for them, and a shared `level_event_*` does not give one (绝境 and 终极 both use `level_event_2`
+and still differ; solo 规程等级15–20 share `level_event_1` with co-op 险境/标准). The cumulative HP,
 ATK and movement multipliers and the additive ASPD bonus travel with eligible spawns. The leader's shared HP pool is
 set separately.
 

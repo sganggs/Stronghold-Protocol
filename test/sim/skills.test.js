@@ -463,3 +463,45 @@ test('a deploy-time passive fires the skill animation window; a deploy-timed ski
   assert.deepEqual(t.eventsOf('skill').map((e) => e[2]), [1, 0], 'and the skill ended');
   assert.equal(tx.skill.ready, false, 'one charge per deployment');
 });
+
+test('SkillSpec cast: a cast clip holds attacks, other casts and SP for its length; onCast at its hit; without it the attack follows the cast (§37.511)', () => {
+  const run = (cast) => {
+    const log = [];
+    const h = makeBattle({
+      defs: { chess: { t_sn: sniperWith({ spCost: 5, initSp: 5, duration: 0, spType: 'INCREASE_WITH_TIME' }, { stats: { atk: 100, bat: 1 } }) },
+        enemies: { enemy_dummy: dummy() } },
+      units: [{ chessId: 't_sn', row: 10, col: 4 }], enemies: [{ key: 'enemy_dummy', pos: [10, 6] }],
+      flags: { startOpCooldown: 0 },
+      kits: { t_sn: () => ({ skill: {
+        kind: 'instant', ...(cast ? { cast } : {}),
+        onStart: (c) => log.push(['start', +c.battle.time.toFixed(3)]),
+        onCast: (c) => log.push(['cast', +c.battle.time.toFixed(3)]),
+      } }) },
+      hooks: ['attack', 'skillStart', 'skillEnd'],
+    });
+    return { h, log, u: h.unit('t_sn') };
+  };
+  // a moment's cast (no `cast`): the attack it was cast before comes in the same check, nothing waits
+  const plain = run(null);
+  plain.h.run(0.2);
+  assert.equal(plain.log.filter((x) => x[0] === 'start').length, 1);
+  assert.equal(plain.log.filter((x) => x[0] === 'cast').length, 0, 'onCast belongs to a cast clip');
+  assert.equal(plain.h.hooksOf('attack').length, 1, 'the attack follows the cast');
+  // a 1 s clip with its hit at 0.4 s
+  const clip = run({ time: 1, hit: 0.4 });
+  clip.h.run(0.2);
+  const t0 = clip.log.find((x) => x[0] === 'start')[1];
+  assert.equal(clip.h.hooksOf('attack').length, 0, 'the cast replaces the attack');
+  assert.ok(clip.u.skill.cast && clip.u.skill.active);
+  const sp = clip.u.skill.sp;
+  clip.h.run(0.5);
+  const hit = clip.log.find((x) => x[0] === 'cast');
+  assert.ok(hit && Math.abs(hit[1] - t0 - 0.4) < 1e-6, `onCast 0.4 s after the cast: ${hit && hit[1] - t0}`);
+  assert.equal(clip.u.skill.sp, sp, 'no SP inside the clip');
+  assert.equal(clip.h.hooksOf('attack').length, 0, 'no attack inside the clip');
+  clip.h.run(0.4);
+  assert.equal(clip.u.skill.cast, null);
+  assert.equal(clip.h.hooksOf('skillEnd').length, 1);
+  assert.ok(clip.h.hooksOf('attack').length >= 1, 'the attack comes once the clip has ended');
+  assert.ok(clip.u.skill.sp > 0, 'SP again after the clip');
+});

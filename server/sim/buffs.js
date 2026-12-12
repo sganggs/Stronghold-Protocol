@@ -48,6 +48,9 @@ export const FLAG_KEYS = Object.freeze([
   // 放逐 (PRTS 异常效果 ISOLATE, 克莱门莎 S2's cabin): its 无法行动 part — the unit derives `stun` (units.js), the renderer
   // shows no 晕眩 icon for it (snapshot.js flagsOf; PRTS gives 无法行动 no icon)
   'exile',
+  // 噩梦 (PRTS 异常组合 NIGHTMARE = 无法行动 only, 莫菲丝 S2): derives `stun` like `exile`; not 无敌 and blockable, unlike
+  // 沉睡. The client draws it with the sleep mark (snapshot.js flagsOf) [ASSUMED: no icon of its own here]
+  'nightmare',
   // 缚地 (status `groundbind`): an enemy air unit counts as a ground unit meanwhile (Unit.isFlying)
   'groundbind',
 ]);

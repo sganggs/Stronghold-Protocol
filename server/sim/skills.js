@@ -42,13 +42,19 @@
 // Kinds: duration (mods for `duration` s), ammo (mods until `ammo` attacks were made; optional duration cap),
 //   instant (onStart + optional one-shot attack override for the next attack), charges (= instant with charges),
 //   passive (always on from deployment, no SP), toggle (stays on until death once activated).
+//   An instant / charge skill with no attack of its own is a moment by default: its effect lands at the cast and the
+//   unit's attacks go on (the attack it was cast before follows in the same check). SkillSpec `cast` { time, hit } makes
+//   it a cast clip instead (莫菲丝 S1, from frame data: §37.511): the skill stays on for `time` s — no attack, no other
+//   cast, no SP of any kind (as a running timed skill) — and `onCast` runs `hit` s after the cast. The attack it was
+//   cast before is not made (its cooldown stays ready for the clip's end). A unit that cannot act at the hit (晕眩 /
+//   冻结 …) loses it [ASSUMED: as an enemy swing cut before its damage frame, GitHub #187]; the clip still runs out.
 // SkillSpec fields (all optional): kind, duration, ammo, spCost, initSp, charges, spType, trigger,
 //   mods, flags, targeting {maxTargets, rangeGrid, priority, allInRange, rangeExtend, noRangeExtend (the range ignores
 //   the unit's 攻击距离), showOwnRange (rangeGrid only selects targets: the detail card keeps the unit's own range)},
 //   attack {dmgType, atkScale, splashRadius, splashScale, hits, projectile, maxTargets, dmgMul, onHit, heal…},
 //   heal (bool: heal-type skill for the trigger rule), allyTargets (bool: the skill acts on a registered ally target — see
-//   `allyTargetsOk`), castIf(ctx) (the skill's own cast condition: see `activate`), onStart(ctx), onEnd(ctx), onHit(ctx),
-//   onAttack(ctx), onTick(ctx).
+//   `allyTargetsOk`), castIf(ctx) (the skill's own cast condition: see `activate`), cast { time, hit } (see Kinds),
+//   onStart(ctx), onCast(ctx), onEnd(ctx), onHit(ctx), onAttack(ctx), onTick(ctx).
 // ctx passed to spec callbacks: { battle, unit, skill, bb, target?, dealt?, targets?, dt?, reason? }; onAttack's ctx
 //   also carries `noAmmo` (set it to true: this attack spends no ammo). onEnd runs while the skill's mods / range are
 //   still applied (`active` is already false); they are removed right after it (unless onEnd re-activated the skill).
@@ -122,6 +128,7 @@ export class SkillRuntime {
     this.ammoLeft = 0;
     this.ammoMax = 0;             // ammo kind: the most bullets this activation held (snapshot's draining bar)
     this.pending = false;         // instant/charges: next attack uses spec.attack
+    this.cast = null;             // SkillSpec `cast` running: { hitAt, until, hit } (battle times; see the header Kinds)
     this.activations = 0;
     this.lastStart = -Infinity;
     this._buffKey = `skill:${unit.id}`;
@@ -270,6 +277,7 @@ export class SkillRuntime {
   reset(carry = null) {
     this.active = false;
     this.pending = false;
+    this.cast = null;
     this.timeLeft = 0;
     this.ammoLeft = 0;
     this.ammoMax = 0;
@@ -328,7 +336,7 @@ export class SkillRuntime {
   // ignoreLock is reserved for explicitly documented exceptions (黄沙罗盘), not ordinary SP gifts.
   gainSp(amount, reason = 'time', silent = false, { ignoreLock = false } = {}) {
     if (this.noSkill || this.kind === 'passive' || !(amount > 0)) return 0;
-    if (this.active && this.isTimed && reason !== 'init' && !ignoreLock) return 0;
+    if (((this.active && this.isTimed) || this.cast) && reason !== 'init' && !ignoreLock) return 0;
     // 阻回 (the operators' 凋亡 burst, attack/element.js): "停止并阻止任意形式的技力回复" — no SP of any kind (time, attack, hurt, gifts)
     if (reason !== 'init' && !ignoreLock && this.unit.s.flags.noSp) return 0;
     let cost = this.spCost;
@@ -375,11 +383,30 @@ export class SkillRuntime {
     if (this.sp > cost) this.sp = cost;
   }
 
+  /**
+   * A SkillSpec `cast` clip (header, Kinds): `onCast` at its hit frame — not for a unit that cannot act then (晕眩 /
+   * 冻结 …: the hit is lost [ASSUMED]) — and the skill's end when the clip runs out. Runs first in the skill tick, before
+   * the unit's attack check of the same tick (lifecycle `allies`): the clip's end frame is free to attack or cast again.
+   */
+  _castTick() {
+    const c = this.cast;
+    const b = this.battle;
+    if (!c.hit && b.time + 1e-9 >= c.hitAt) {
+      c.hit = true;
+      if (this.unit.alive && this.unit.canAct) this._call('onCast', {});
+    }
+    if (this.cast === c && b.time + 1e-9 >= c.until) {
+      this.cast = null;
+      this.end('instant');
+    }
+  }
+
   /** Per-tick update: durations, SP regen, tick-based triggers. */
   tick(dt) {
     if (this.noSkill) return;
     const u = this.unit;
     if (this.kind !== 'passive' && this.sp > this.spCost) this._normalize();
+    if (this.cast) this._castTick();
     if (this.active && this.kind !== 'passive') {
       if (this.spec.onTick) this._call('onTick', { dt });
       if (this.kind === 'duration' || (this.kind === 'ammo' && Number.isFinite(this.timeLeft))) {
@@ -392,7 +419,7 @@ export class SkillRuntime {
     // natural SP recovery stops only under 阻回 (noSp; a running timed skill holds it too) — not while 晕眩 / 冻结 / 浮空
     // keep the unit from acting: PRTS 技能 "在阻回状态或技力条已满时，保留剩余冷却时间，计时暂停"; PRTS 异常效果 STUNNED
     // "无法攻击、释放技能、阻挡敌人类单位" says nothing of SP (community report #18: 洛洛's S2 self-stun froze her SP)
-    if (this.spType === 'time' && !(this.active && this.isTimed) && !u.s.flags.noSp && u.alive && u.deployed && !u.hidden) {
+    if (this.spType === 'time' && !(this.active && this.isTimed) && !this.cast && !u.s.flags.noSp && u.alive && u.deployed && !u.hidden) {
       const rate = u.s.spRecovery;
       if (rate > 0) this.gainSp(rate * dt, 'time');
     }
@@ -413,7 +440,7 @@ export class SkillRuntime {
       this.addCharge(1);
     }
     if (!this.ready || u.s.flags.silence) return;
-    if (this.active && this.isTimed) return;
+    if ((this.active && this.isTimed) || this.cast) return;
     // a cast "next attack" still waits for its attack: another charge now would be spent on the same attack
     if (this.pending || this._opCooling()) return;
     // an instant / charge skill with no attack of its own is cast at most once per attack interval of its unit
@@ -524,7 +551,7 @@ export class SkillRuntime {
   /** Called by the attack loop right before a normal attack/heal. Returns true when the skill fired. */
   onAboutToAttack() {
     if (!this.ready || this.unit.s.flags.silence) return false;
-    if (this.active && this.isTimed) return false;
+    if ((this.active && this.isTimed) || this.cast) return false;
     if (this.rule === 'TAKE_DAMAGE' || this.rule === 'NEVER' || TICK_RULES.has(this.rule)) return false;
     if (this.pending || this._opCooling()) return false;
     // Guardian charged heals supply their own attack target; no enemy is required (#406).
@@ -546,7 +573,7 @@ export class SkillRuntime {
   activate(reason = 'manual', { free = false } = {}) {
     if (this.noSkill || this.kind === 'passive') return false;
     if (!free && !this.ready) return false;
-    if (this.active && this.isTimed) return false;
+    if ((this.active && this.isTimed) || this.cast) return false;
     const u = this.unit;
     if (!u.alive || !u.deployed) return false;
     // SkillSpec castIf: the skill's own cast condition, the client prefab's SkillTrigger that a MANUAL skill flagged
@@ -576,15 +603,20 @@ export class SkillRuntime {
       this.pending = !!this.spec.attack;
       // (a targeting-only instant skill must still switch to its skill range for the pending attack)
       if (this.spec.mods || this.spec.flags || this.spec.targeting) this._applyMods();
+      // a cast clip (SkillSpec `cast`): the skill stays on until the clip ends, its effect at the hit frame (_castTick)
+      const c = this.spec.cast;
+      if (c && !this.pending) this.cast = { hitAt: b.time + Math.max(0, c.hit || 0), until: b.time + Math.max(0, c.time || 0), hit: false };
     }
     b._ev(['skill', u.id, 1]);
-    u.skillAnimUntil = b.time + SKILL_ANIM_WINDOW;
+    // the client plays the skill clip for the whole cast; a moment's cast shows it for the bounded window
+    u.skillAnimUntil = this.cast ? this.cast.until : b.time + SKILL_ANIM_WINDOW;
     this._call('onStart', { reason });
     if (b._hooks.skillStart) b.emit('skillStart', { unit: u, skill: this, reason });
     // bullets added in skillStart (拉特兰's ×(1.05 + 0.015 × layers), 逃犯引渡手续, talents): the bar's full mark
     // (community report #35: the extra bullets sat above a full bar until fewer than the base count were left)
     if (this.active && this.ammoLeft > this.ammoMax) this.ammoMax = this.ammoLeft;
-    if (!this.isTimed && !this.pending) {
+    if (this.cast && this.active && this.cast.until <= b.time + 1e-9) this._castTick();   // a zero-length clip: hit and end now
+    if (!this.isTimed && !this.pending && !this.cast) {
       this.end('instant');
       // an instant / charge skill with no attack of its own (no spec.attack: a throw, a heal, a buff, DP …) waits one
       // attack interval of its unit before it is cast again from the tick (GitHub #298: 引星棘刺 S1 度算浪波, an SP_FULL
@@ -637,6 +669,7 @@ export class SkillRuntime {
     const b = this.battle;
     this.active = false;
     this.pending = false;
+    this.cast = null;   // a cast clip ended early (death, retreat, stop) loses a hit it had not made yet
     this.timeLeft = 0;
     this.ammoLeft = 0;
     this.ammoMax = 0;

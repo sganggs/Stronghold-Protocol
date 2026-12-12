@@ -120,29 +120,65 @@ test('击倒召唤卡尔顿直到上限，再堆一层阻挡；范围外不召�
   quiet(h);
 });
 
-test('S1 打到范围内的敌人和卡尔顿，击倒层数加上下一次', () => {
+test('S1 是 49 帧的施放：第 17 帧出伤，期间不普攻、不回技力；倍率 ×(1+0.15×层)；打到的卡尔顿必定重生并计层（方舟测评#80、PRTS）', () => {
   const { h, u } = field({ skill: 0 });
   killAt(h, 10, 5);
   h.run(0.12);
   const g = ghosts(u)[0];
   assert.ok(g);
-  const tank = foe(h, 10, 4, { res: 0 });
+  const tank = foe(h, 10, 4, { res: 0, hp: 500000 });
   // The enemy index is rebuilt at the start of the ally phase. A foe spawned after the last tick is not in it yet.
   h.b._buildEnemyIndex();
   const atk = u.s.atk;
   u.skill.gainSp(9999, 'test');
   assert.equal(u.skill.charges, 2);
-  const hp0 = tank.hp;
+  const s1Hits = () => h.hooks.damaged.filter((c) => c.target === tank && c.dmg?.tags?.includes('morphs:s1'));
+  const attacks0 = u.stats.attacks;
   assert.equal(u.skill.activate('test'), true);
-  approx(hp0 - tank.hp, atk * 5, 1, 'S1 base');
-  assert.equal(g.alive, false);
+  assert.equal(s1Hits().length, 0, 'nothing at the press');
+  assert.ok(u.skill.cast && u.skill.active, 'the cast clip runs');
+  assert.equal(u.skill.activate('test'), false, 'no second cast inside the clip');
+  // activated between two steps: the next step runs the press frame's phases (frame 0), so step k is frame k - 1
+  h.step(17);
+  assert.equal(s1Hits().length, 0, 'frames 0–16: no damage yet');
+  h.step(1);
+  assert.equal(s1Hits().length, 1, 'frame 17: the hit');
+  approx(s1Hits()[0].amount, atk * 5, 1, 'S1 base, no stack');
+  // 1697 HP < 5 × ATK: lethal, but 「被莫菲丝击倒则必定重生」 — the same 卡尔顿 at full HP, one stack for the next cast
+  assert.equal(g.alive, true);
+  assert.equal(g.hp, g.s.maxHp);
   assert.equal(u.mem.morphs.s1, 1);
+  const sp0 = u.skill.sp;
+  h.step(31);   // frame 48 of the clip
+  assert.ok(u.skill.cast, 'still casting on frame 48');
+  assert.equal(u.skill.sp, sp0, 'no SP inside the clip');
+  assert.equal(u.stats.attacks, attacks0, 'no attack inside the clip');
+  h.step(1);    // frame 49: the clip is over
+  assert.equal(u.skill.cast, null);
+  assert.equal(u.skill.active, false);
   assert.equal(u.skill.charges, 1);
-  const hp1 = tank.hp;
   assert.equal(u.skill.activate('test'), true);
-  approx(hp1 - tank.hp, atk * 5.15, 1, 'S1 next cast');
-  assert.equal(u.mem.morphs.s1, 0);
-  assert.equal(u.skill.charges, 0);
+  h.step(18);
+  assert.equal(s1Hits().length, 2);
+  approx(s1Hits()[1].amount, atk * 5 * 1.15, 1, 'one stack: × 1.15 on the 500 %');
+  assert.equal(u.mem.morphs.s1, 1, 'the second cast spent its stack, its own rebirth gave the next one');
+  quiet(h);
+});
+
+test('S1 的施放被晕眩打断时不出伤，技能照常结束', () => {
+  const { h, u } = field({ skill: 0 });
+  const tank = foe(h, 10, 4, { res: 0, hp: 500000 });
+  h.b._buildEnemyIndex();
+  u.skill.gainSp(9999, 'test');
+  assert.equal(u.skill.activate('test'), true);
+  h.step(5);
+  h.b.applyStatus(u, 'stun', { duration: 1, source: u });
+  h.step(20);
+  assert.equal(h.hooks.damaged.filter((c) => c.target === tank && c.dmg?.tags?.includes('morphs:s1')).length, 0,
+    'a stun before frame 17 loses the hit [ASSUMED]');
+  h.run(1.5);
+  assert.equal(u.skill.cast, null);
+  assert.equal(u.skill.charges, 1);
   quiet(h);
 });
 
@@ -158,21 +194,24 @@ test('S1 的技能伤害打得到沉睡的敌人，她的普通攻击打不到�
   assert.equal(u.stats.attacks, 0);
   u.skill.gainSp(9999, 'test');
   assert.equal(u.skill.activate('test'), true);
+  h.step(18);
   assert.ok(sleeper.hp < hp0, 'S1 hits the sleeper');
+  h.run(1.2);
   // a 卡尔顿 knocked out beside the sleeper: its random crash (随机撞击) hurts the sleeper too
   killAt(h, 11, 4);
   h.run(0.12);
   const g = ghosts(u).find((x) => x.tileR === 11 && x.tileC === 4);
   assert.ok(g);
   const hp1 = sleeper.hp;
+  const n0 = h.hooks.damaged.length;
   h.b.kill(g, null);
-  h.run(0.25);
-  const crash = h.hooks.damaged.filter((c) => c.target === sleeper && c.dmg?.tags?.includes('morphs:crash'));
+  h.run(0.6);
+  const crash = h.hooks.damaged.slice(n0).filter((c) => c.target === sleeper && c.dmg?.tags?.includes('morphs:crash'));
   assert.ok(crash.length >= 1 && sleeper.hp < hp1, 'the crash damages the sleeper');
   quiet(h);
 });
 
-test('S2 沉睡变为噩梦，优先打噩梦，醒来溅射，进入时多一个卡尔顿', () => {
+test('S2 沉睡变为噩梦（只是无法行动：可受伤、可阻挡），固定 6 秒或受 40% 最大生命伤害惊醒，惊醒按进入时攻击力溅射半径 1.0；优先打噩梦，进入时多一个卡尔顿', () => {
   const { h, u } = field({ skill: 1 });
   const bb = V31.backups.units[CHAR].forms['2/60/7/3'].skills.find((s) => s.skillId === 'skchr_morphs_2').bb;
   assert.equal(bb['attack@sleep_prob'], 0.2);
@@ -187,12 +226,20 @@ test('S2 沉睡变为噩梦，优先打噩梦，醒来溅射，进入时多一�
   approx(u.s.aspd, u.base.aspd + bb.attack_speed, 1, 'S2 aspd');
   const orig = h.b.rng.chance;
   h.b.rng.chance = (p) => (p >= 0.2 ? true : orig(p));
-  const sleeper = foe(h, 10, 6, { res: 0 });
+  const sleeper = foe(h, 10, 6, { res: 0, hp: 100000 });
   const near = foe(h, 10, 4, { res: 0 });
   const neighbor = foe(h, 10, 7, { res: 0 });
+  const far = foe(h, 10, 8, { res: 0 });
   h.b.dealDamage(g, sleeper, { amount: 40, type: 'arts' });
-  assert.ok(sleeper.findBuff('sleep'));
-  assert.ok(sleeper.buffs.some((b) => String(b.key).startsWith('morphs:nightmare')));
+  // 噩梦 instead of the sleep: 无法行动 only (PRTS 异常组合 NIGHTMARE), so not 无敌 and blockable
+  assert.equal(sleeper.findBuff('sleep'), null, 'the sleep became the 噩梦');
+  const night = sleeper.buffs.find((b) => String(b.key).startsWith('morphs:nightmare'));
+  assert.ok(night);
+  approx(night.timeLeft, 6, 1e-6, 'a fixed 6 s, whatever the sleep');
+  assert.equal(sleeper.s.flags.nightmare, true);
+  assert.equal(sleeper.s.flags.stun, true, '无法行动');
+  assert.ok(!sleeper.s.flags.sleep && !sleeper.s.flags.invulnerable && !sleeper.s.flags.unblockable);
+  assert.equal(h.b.applyStatus(sleeper, 'sleep', { duration: 5, source: null }), false, 'no sleep inside a 噩梦');
   h.b._buildEnemyIndex();
   u.atkCd = 99;
   const nAtk = h.hooks.attack.length;
@@ -201,19 +248,37 @@ test('S2 沉睡变为噩梦，优先打噩梦，醒来溅射，进入时多一�
   assert.equal(volley.targets[0], sleeper);
   assert.ok(volley.targets.includes(near));
   assert.equal(volley.targets.includes(neighbor), false);
-  const n0 = h.hooks.damaged.length;
-  h.run(0.4);
-  const hers = h.hooks.damaged.slice(n0).filter((c) => c.source === u && c.target && c.target.side === 'enemy');
-  assert.ok(hers.some((c) => c.target === near));
-  assert.equal(hers.some((c) => c.target === neighbor), false);
+  // the 噩梦 summon lands on its tile
   h.b.applyStatus(u, 'stun', { duration: 30, source: u });
   h.run(0.12);
   assert.ok(ghosts(u).some((x) => x.tileR === 10 && x.tileC === 6));
+  // anyone's damage counts; 40 % of the max HP it had on entering wakes it, the wake hits radius 1.0 at 300 % of the
+  // ATK she had then (her ATK changes meanwhile: the recorded one is used)
+  const atkThen = night.data.atk;
+  approx(atkThen, u.base.atk * (1 + bb.atk), 1);
+  h.b.addBuff(u, { key: 'test:atk', mods: { atkPct: 1 } });
+  // from here no 20 % sleep (the wake's own damage would put the sleeper to sleep again: her damage, S2 still on)
+  h.b.rng.chance = (p) => (p >= 0.2 ? false : orig(p));
   const mark = h.hooks.damaged.length;
-  h.run(4);
-  const wake = h.hooks.damaged.slice(mark).filter((c) => c.target === neighbor && c.dmg?.tags?.includes('morphs:wake'));
-  assert.ok(wake.length >= 1);
-  approx(wake[0].amount, u.s.atk * bb['attack@wake_atk_scale'], 1, 'wake splash');
+  h.b.dealDamage(near, sleeper, { amount: 39000, type: 'true' });
+  assert.ok(sleeper.buffs.some((b) => String(b.key).startsWith('morphs:nightmare')), '39 %: still asleep');
+  h.b.dealDamage(near, sleeper, { amount: 1000, type: 'true' });
+  assert.equal(sleeper.buffs.some((b) => String(b.key).startsWith('morphs:nightmare')), false, '40 %: awake');
+  const wake = h.hooks.damaged.slice(mark).filter((c) => c.dmg?.tags?.includes('morphs:wake'));
+  assert.ok(wake.some((c) => c.target === neighbor), 'radius 1.0 reaches the next tile');
+  assert.equal(wake.some((c) => c.target === far), false, 'two tiles away is outside radius 1.0');
+  approx(wake.find((c) => c.target === neighbor).amount, atkThen * bb['attack@wake_atk_scale'], 1, 'wake at the recorded ATK');
+  // a 噩梦 nobody hits ends after its 6 s, with its wake
+  const second = foe(h, 11, 8, { res: 0, hp: 100000 });
+  h.b.applyStatus(second, 'sleep', { duration: 1, source: u });
+  assert.ok(second.buffs.some((b) => String(b.key).startsWith('morphs:nightmare')));
+  const mark2 = h.hooks.damaged.length;
+  h.run(5.9);
+  assert.ok(second.buffs.some((b) => String(b.key).startsWith('morphs:nightmare')), 'still on at 5.9 s');
+  h.run(0.2);
+  assert.equal(second.buffs.some((b) => String(b.key).startsWith('morphs:nightmare')), false, 'off after 6 s');
+  assert.ok(h.hooks.damaged.slice(mark2).some((c) => c.target === second && c.dmg?.tags?.includes('morphs:wake')));
+  h.b.rng.chance = orig;
   quiet(h);
 });
 
@@ -223,6 +288,13 @@ test('S3 开场召唤不超过提高后的上限，溅射，伤害转移，模�
   u.skill.gainSp(9999, 'test');
   assert.equal(u.skill.activate('test'), true);
   assert.equal(u.profile.hitSleep, true);
+  // the opening summons: 4 frames after the cast, then one every 3 frames (方舟测评#80 11:57)
+  assert.equal(ghosts(u).length, 0);
+  h.step(5);
+  assert.equal(ghosts(u).length, 1);
+  h.step(3);
+  assert.equal(ghosts(u).length, 2);
+  h.step(6);
   assert.equal(ghosts(u).length, 4);
   assert.equal(u.skill.active, true);
   const list = ghosts(u);
@@ -266,8 +338,8 @@ test('S3 开场召唤不超过提高后的上限，溅射，伤害转移，模�
   approx(before - victim.hp, expected, 1, 'trait ×1.15 and one pen stack');
   const beside = foe(modBattle.h, 11, 4, { res: 0, hp: 200000 });
   modBattle.h.b.kill(summoned, null);
-  modBattle.h.run(0.25);
-  const crashHits = modBattle.h.hooks.damaged.filter((c) => c.target === beside && c.dmg?.tags?.includes('morphs:crash'));
+  modBattle.h.run(0.8);
+  const crashHits = modBattle.h.hooks.damaged.filter((c) => (c.target === beside || c.target === victim) && c.dmg?.tags?.includes('morphs:crash'));
   assert.ok(crashHits.length >= 1);
   approx(crashHits[0].amount, mu.s.atk * 0.19, 1, 'module crash');
   quiet(modBattle.h);
@@ -293,4 +365,116 @@ test('S3 开场召唤不超过提高后的上限，溅射，伤害转移，模�
   assert.equal(held.h.b.spawnOperator('p1', cid, kept.tileR, kept.tileC), null);
   assert.equal(kept.alive, true);
   quiet(held.h);
+});
+
+test('卡尔顿：禁疗、能打沉睡；堆叠回满血、挡 2、每次攻击多一段法伤；致命伤先掷重生（同一只回满血，莫菲丝打的必定），失败则降级或被击倒；三者都计 S1 层（PRTS 备注）', () => {
+  const { h, u } = field({ skill: 0 });
+  for (const [r, c] of [[10, 5], [10, 4], [9, 4], [11, 4]]) {
+    killAt(h, r, c);
+    h.run(0.2);
+  }
+  assert.equal(ghosts(u).length, 4);
+  const g = ghosts(u).find((x) => x.tileR === 10 && x.tileC === 4);
+  assert.ok(g.s.flags.noHeal, '持有禁疗');
+  assert.equal(g.profile.hitSleep, true, '可以攻击沉睡的单位');
+  // past the cap: one 卡尔顿 stacks — the lowest HP — at full HP, block 2
+  g.hp = 100;
+  killAt(h, 10, 6);
+  h.run(0.2);
+  assert.equal(ghosts(u).length, 4);
+  assert.equal(g.mem.morphsStacks, 1);
+  assert.equal(g.hp, g.s.maxHp, '成功堆叠时立刻回复全部生命值');
+  assert.equal(g.s.blockCnt, 2);
+  // a stacked 卡尔顿 hits twice: its attack and one more melee arts hit
+  const tgt = foe(h, 10, 3, { res: 0, hp: 200000 });
+  h.b._buildEnemyIndex();
+  const n0 = h.hooks.damaged.length;
+  g.atkCd = 99;
+  assert.equal(h.b.forceAttack(g, [tgt]), true);
+  h.run(0.05);
+  const hits = h.hooks.damaged.slice(n0).filter((c) => c.source === g && c.target === tgt);
+  assert.equal(hits.length, 2);
+  assert.ok(hits.some((c) => c.dmg?.tags?.includes('morphs:double')));
+  const orig = h.b.rng.chance;
+  const roll = (ok) => { h.b.rng.chance = (p) => (Math.abs(p - 0.68) < 1e-9 ? ok : orig(p)); };
+  // an enemy's lethal hit, no rebirth: the stacked one turns back (降级) at full HP — not knocked out
+  const s1a = u.mem.morphs.s1;
+  roll(false);
+  h.b.dealDamage(tgt, g, { amount: 99999, type: 'true' });
+  assert.equal(g.alive, true);
+  assert.equal(g.mem.morphsStacks, 0);
+  assert.equal(g.s.blockCnt, 1);
+  assert.equal(g.hp, g.s.maxHp);
+  assert.equal(u.mem.morphs.s1, s1a + 1, '降级 counts for S1');
+  // the rebirth roll succeeds: the same 卡尔顿 at full HP
+  roll(true);
+  h.b.dealDamage(tgt, g, { amount: 99999, type: 'true' });
+  assert.equal(g.alive, true);
+  assert.equal(g.hp, g.s.maxHp);
+  assert.equal(u.mem.morphs.s1, s1a + 2, 'a rebirth counts for S1');
+  // 莫菲丝's own lethal damage: always a rebirth (no roll)
+  roll(false);
+  h.b.dealDamage(u, g, { amount: 99999, type: 'true' });
+  assert.equal(g.alive, true);
+  assert.equal(u.mem.morphs.s1, s1a + 3);
+  // the roll fails on a normal one: knocked out
+  h.b.dealDamage(tgt, g, { amount: 99999, type: 'true' });
+  assert.equal(g.alive, false);
+  assert.equal(u.mem.morphs.s1, Math.min(5, s1a + 4));
+  h.b.rng.chance = orig;
+  quiet(h);
+});
+
+test('随机撞击：弹道速度 3.0 打周围 12 格的随机敌人，每次伤害给一层圆舞曲；部署强制击倒撞两次（PRTS 备注）', () => {
+  const { h, u } = field({ skill: 2, mod: MOD });
+  killAt(h, 10, 4);
+  h.run(0.12);
+  const g = ghosts(u).find((x) => x.tileR === 10 && x.tileC === 4);
+  assert.ok(g);
+  const inReach = foe(h, 10, 6, { res: 0, hp: 200000 });   // two tiles: inside the 12
+  const outside = foe(h, 10, 7, { res: 0, hp: 200000 });   // three tiles: outside
+  h.b._buildEnemyIndex();
+  const crashes = (t, from = 0) => h.hooks.damaged.slice(from).filter((c) => c.target === t && c.dmg?.tags?.includes('morphs:crash'));
+  const n0 = h.hooks.damaged.length;
+  h.b.kill(g, null);
+  assert.equal(h.b.projectiles.list.filter((p) => p.source === u).length, 1, 'one crash projectile');
+  h.run(0.6);
+  assert.equal(crashes(inReach, n0).length, 0, 'still flying: 2 tiles at 3.0/s is 0.67 s');
+  h.run(1);
+  assert.equal(crashes(inReach, n0).length, 5, 'every 0.1 s for 0.5 s');
+  assert.equal(crashes(outside, n0).length, 0);
+  assert.equal(inReach.mem.morphsPen[u.id], 5, 'each crash damage gives one 【圆舞曲】');
+  // forced knock-out: an operator deployed on a 卡尔顿 (S3) crashes twice
+  killAt(h, 11, 4);
+  h.run(0.2);
+  const k = ghosts(u).find((x) => x.tileR === 11 && x.tileC === 4);
+  assert.ok(k);
+  foe(h, 11, 5, { res: 0, hp: 200000 });
+  h.b._buildEnemyIndex();
+  const before = h.b.projectiles.list.filter((p) => p.source === u).length;
+  const op = h.b.spawnOperator('p1', otherChess(), 11, 4);
+  assert.ok(op);
+  assert.equal(k.alive, false);
+  assert.equal(h.b.projectiles.list.filter((p) => p.source === u).length - before, 2, '被强制击倒时触发两次随机撞击');
+  quiet(h);
+});
+
+test('随机撞击的持续伤害不叠加：第二次撞击在第一次持续中到达时重新计时（方舟测评#80 6:47）', () => {
+  const { h, u } = field({ skill: 0 });
+  killAt(h, 10, 4);
+  killAt(h, 10, 5);
+  h.run(0.25);
+  const far = ghosts(u).find((x) => x.tileR === 10 && x.tileC === 4);
+  const close = ghosts(u).find((x) => x.tileR === 10 && x.tileC === 5);
+  assert.ok(far && close);
+  const t = foe(h, 10, 6, { res: 0, hp: 500000 });   // the only enemy in reach of both
+  h.b._buildEnemyIndex();
+  const n0 = h.hooks.damaged.length;
+  h.b.kill(far, null);      // 2 tiles: lands at 0.67 s
+  h.run(0.5);
+  h.b.kill(close, null);    // 1 tile: lands at 0.83 s, while the first DoT runs
+  h.run(1.5);
+  const ticks = h.hooks.damaged.slice(n0).filter((c) => c.target === t && c.dmg?.tags?.includes('morphs:crash')).length;
+  assert.ok(ticks > 5 && ticks < 10, `one DoT restarted: ${ticks} ticks (not 5, not two full DoTs)`);
+  quiet(h);
 });

@@ -78,10 +78,15 @@ export default Object.freeze({
     // same ordinary-enemy HP and ATK as these three lists in every round (标准 R1–R14, 险境 and 绝境 R1–R15, 绝境 R15
     // from a second match whose R1–R14 agree), each round's new factor equal to that suffix's blackboard, and no ASPD
     // or move speed. [ASSUMED] each list applies on every battlefield of that co-op mode (the measurements do not name
-    // the battlefields). Solo stays on 下半's stack counts: neither source has a solo list. Solo 规程等级15–20 share
-    // level_event_1 with co-op 险境/标准, while 绝境 and 终极 both use level_event_2 and still differ, so the event
-    // id does not give a solo list. 标准 is 14 rounds in the preview (no hidden round).
+    // the battlefields). Solo 规程等级20 has its own server list (below); 规程等级15–19 stay on 下半's stack counts: no
+    // source has a list for them. Solo 规程等级15–20 share level_event_1 with co-op 险境/标准, while 绝境 and 终极 both
+    // use level_event_2 and still differ, so the event id does not give a solo list. 标准 is 14 rounds in the preview
+    // (no hidden round).
     enemyRoundEffects: Object.freeze({
+      // Solo 规程等级20 (2.8.01): the server's per-round global_effects of 20 CN solo matches (12-07 / 12-08, 5 maps,
+      // 134 rounds), the same list in every match whatever the map (GitHub #1015, 2026-12-12). ATK equals co-op 终极 in
+      // every round; HP does not (R3 ×1.44 against ×1.5552, R14 ×8.89 against ×10.36), no move speed, no attack speed.
+      mode_single_20: roundEffects(['7', '7', null, '7', '2_3', '7', '11', null, '16', '38', '7', '2_3', '27', '27', '2']),
       // 第三期下半 (2.8.01) co-op 终极, re-measured (§37.426). A CN player compared two live co-op 终极 matches (NGA tid
       // 48023613, 2026-12-02: live_20261110_143725 on 2.7.91, live_20261202_135525 on 2.8.01). The 2.7.91 curve is
       // 第三期上半's list ['8', '6', '1', '7', '2_2', '7', '7', '9', '16', '2_2', '8', '10', '15', '7', '2_2'] to the

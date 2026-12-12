@@ -810,6 +810,9 @@
                           "exile": {
                             "type": "boolean"
                           },
+                          "nightmare": {
+                            "type": "boolean"
+                          },
                           "groundbind": {
                             "type": "boolean"
                           }
@@ -1620,6 +1623,9 @@
                                   "type": "boolean"
                                 },
                                 "exile": {
+                                  "type": "boolean"
+                                },
+                                "nightmare": {
                                   "type": "boolean"
                                 },
                                 "groundbind": {
@@ -3634,6 +3640,9 @@
                             "exile": {
                               "type": "boolean"
                             },
+                            "nightmare": {
+                              "type": "boolean"
+                            },
                             "groundbind": {
                               "type": "boolean"
                             }
@@ -4444,6 +4453,9 @@
                                     "type": "boolean"
                                   },
                                   "exile": {
+                                    "type": "boolean"
+                                  },
+                                  "nightmare": {
                                     "type": "boolean"
                                   },
                                   "groundbind": {
@@ -6472,6 +6484,9 @@
                                 "exile": {
                                   "type": "boolean"
                                 },
+                                "nightmare": {
+                                  "type": "boolean"
+                                },
                                 "groundbind": {
                                   "type": "boolean"
                                 }
@@ -7282,6 +7297,9 @@
                                         "type": "boolean"
                                       },
                                       "exile": {
+                                        "type": "boolean"
+                                      },
+                                      "nightmare": {
                                         "type": "boolean"
                                       },
                                       "groundbind": {

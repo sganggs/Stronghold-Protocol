@@ -229,7 +229,7 @@ replace the original body for that battle and are selected from the rightmost le
 
 `SpawnSpec = { time, enemyKey, routeIndex, count=1, interval=0, mods:{hpMul,atkMul,defMul,resMul,speedMul,aspdAdd?,supplyHpMul?}, sourcePlayerId?,
 bounty?:{coins, ownerPlayerId}, tag?:'boss'|'part'|'escort'|'bounty', ownerPlayerId?, pos?:[r,c], route?:RouteSpec, countInTotal? }`.
-规程 co-op writes those mods from the folded per-round `aceffect_enemy_*` list. 同盟终极 is the 2026-11-25 recording (§37.353). [ASSUMED] 同盟标准 / 险境 / 绝境 use the 路标档案馆 spawn preview (https://www.lubiao.wiki/tools/garrison-spawn-preview, data script https://www.lubiao.wiki/_nuxt/DQTTtovG.js): those three add no attack speed and no move-speed effect. Solo 规程 stays on the 下半 stack table — the preview has no solo list, and a shared `level_event_*` does not give one (绝境 and 终极 both use `level_event_2` and differ). `supplyHpMul` is the HP-only 补给线 share, taken back out of 频次 器物 and excluded leader tokens.
+规程 co-op writes those mods from the folded per-round `aceffect_enemy_*` list. 同盟终极 is the 2026-11-25 recording (§37.353). [ASSUMED] 同盟标准 / 险境 / 绝境 use the 路标档案馆 spawn preview (https://www.lubiao.wiki/tools/garrison-spawn-preview, data script https://www.lubiao.wiki/_nuxt/DQTTtovG.js): those three add no attack speed and no move-speed effect. 第三期下半 solo 规程等级20 folds its own server list (20 CN solo matches, GitHub #1015, DESIGN §37.510: ATK as co-op 终极, lower HP, no move or attack speed). The other solo levels stay on the 下半 stack table — no list for them, and a shared `level_event_*` does not give one (绝境 and 终极 both use `level_event_2` and differ). `supplyHpMul` is the HP-only 补给线 share, taken back out of 频次 器物 and excluded leader tokens.
 A spec entry the battle queues (`_queueSpawn`) is `inTotal` when it counts (`countInTotal`, `tag`, data `notCountInTotal`):
 that is the HUD capsule's own set (§1.3); everything content spawns at runtime (a split, a summon — a boss's included —,
 a part) is not, even when it counts for LP (`counted`).
@@ -771,8 +771,9 @@ A `rangeExtend` on a `persist` never-expiring buff is **permanent**: it also wid
 a running skill's range too, unless that skill's range ignores 攻击距离 (`targeting.noRangeExtend`; PRTS 数值范围 "根据配置
 不同，任何范围都可以受/不受该属性影响" — 信仰搅拌机 S3 "此技能的攻击范围不受“攻击距离”属性影响").
 **Flags:** `stun freeze sleep silence disarm stealth stealthOff invulnerable unblockable levitate fear cold reveal bind noHeal
-healFree untargetable blockFly noMove noSp burstLock hidden attract float noDisplace isolated groundbind exile camou liftoff` (`exile` = 放逐's
-无法行动 (克莱门莎 S2's cabin: the unit derives `stun`, the renderer draws no 晕眩 icon), `float` = 近地悬浮 (an air
+healFree untargetable blockFly noMove noSp burstLock hidden attract float noDisplace isolated groundbind exile nightmare camou liftoff` (`exile` = 放逐's
+无法行动 (克莱门莎 S2's cabin: the unit derives `stun`, the renderer draws no 晕眩 icon), `nightmare` = 噩梦 (PRTS 异常组合 NIGHTMARE: 无法行动
+only — no 无敌, blockable; 莫菲丝 S2: the unit derives `stun`, drawn with the sleep mark), `float` = 近地悬浮 (an air
 unit, `Unit.isFlying`), `groundbind` = 缚地 (the status below: an enemy air unit counts as a ground unit), `liftoff` = an ally's 起飞 (蒂比's skills; gamedata_const ba.liftoff "不阻挡地面敌人且不会被地面敌人攻击，
 可以阻挡飞行敌人"): it blocks no ground enemy (`Battle._blockerFor`) and has 对地规避 — no ground enemy (not `isFlying`)
 selects it, so no selected damage or status of one lands on it (`targeting.js evadesGround`), while what selects nobody
@@ -1218,7 +1219,13 @@ flag alters movement or 失衡.
   §37.507): 陈 S3, 艾丽妮 S2 and 锏 S2 (ground targets); 赤刃明霄陈 S2, 艾丽妮 S3, 锏 S3 and 异客 S3 (ground or air). So
   第三期's `ALWAYS` rows wait for a target there too. One AUTO skill does (DESIGN §37.508): 矩 S1, whose selector takes
   only enemies at or below half HP and not 重伤 — the basic strategy would cast it on her next attack at anyone, and the
-  attack would then find nobody. Silence blocks activation. The automatic operations cool down (`constants.js AUTO_OP_COOLDOWN` 3 s,
+  attack would then find nobody. An instant / charge skill with no attack of its own is a moment: its effect lands at the
+  cast and the attack it was cast before follows in the same check. SkillSpec `cast` { time, hit } makes it a cast clip
+  instead (DESIGN §37.511, 莫菲丝 S1 from frame data: 49 frames, the damage on frame 17): the skill stays on for `time`
+  — no attack, no other cast, no SP of any kind — and `onCast` runs `hit` after the cast; the attack it was cast before
+  is not made, its cooldown waits for the clip's end. [ASSUMED] a unit that cannot act at the hit loses it (as an enemy
+  swing cut before its damage frame). The other such skills keep the moment until frame data says otherwise.
+  Silence blocks activation. The automatic operations cool down (`constants.js AUTO_OP_COOLDOWN` 3 s,
   "自动操作具有3s冷却，在完成一次操作或作战开始时部署的单位将进入冷却"): a MANUAL skill is auto-cast no sooner than 3 s
   after its previous cast (a charged skill spends its charges 3 s apart) or after its battle-start deployment
   (`Battle._deploy` initial; `battle.flags.startOpCooldown`, default 3 — the test harness sets 0 unless told otherwise);
