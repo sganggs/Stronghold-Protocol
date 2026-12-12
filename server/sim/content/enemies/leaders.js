@@ -196,8 +196,27 @@ function kitLeaderMisc(key, ab, e) {
           const dur = s.bb.duration ?? 0, r = t.tileR, cc = t.tileC;
           b.addBuff(e2, { key: 'ab:charging', duration: dur, visible: true, flags: { disarm: true } });
           b.fx('telegraph', { x: cc, y: r, r: 1, dur, kind: 'chargeAttack', tiles: 'plus', id: e2.id });
-          b.after(dur, () => {
-            if (!e2.alive || e2.s.flags.stun) return;
+          // ChargeAttack (`_immuneStunWhenAffecting: 0`) is interrupted immediately if hard-CC'd during the charge.
+          let done = false;
+          let timer = null;
+          let statusHook = null;
+          const finish = () => {
+            if (done) return false;
+            done = true;
+            if (statusHook) { b.off(statusHook); statusHook = null; }
+            return true;
+          };
+          statusHook = b.on('statusApplied', (ev) => {
+            if (ev.target !== e2) return;
+            if (ev.status === 'stun' || ev.status === 'freeze' || ev.status === 'levitate' || ev.status === 'sleep') {
+              if (!finish()) return;
+              if (timer) timer.cancel();
+              b.removeBuff(e2, 'ab:charging');
+            }
+          }, { owner: e2 });
+          timer = b.after(dur, () => {
+            if (!finish()) return;
+            if (!e2.alive || e2.s.flags.stun || e2.s.flags.freeze || e2.s.flags.levitate || e2.s.flags.sleep) return;
             b.fx('explode', { x: cc, y: r, r: 1, kind: 'chargeAttack', tiles: 'plus' });
             for (const u of areaAlliesInTiles(b, e2, r, cc, 'plus', 1)) hurt(b, e2, u, e2.s.atk * (s.bb['dekght[aoe].atk_scale'] ?? s.bb.atk_scale ?? 1), 'phys');
           }, { owner: e2 });
