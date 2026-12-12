@@ -1330,3 +1330,37 @@ test('萨卡兹子裔责罚者: a silence over the first two strikes does not de
   assert.equal(e.stats.attacks, 3);
   assert.equal(h.b.errors.length, 0);
 });
+
+test('畸变恶性瘤 (enemy_1138_tumor): blocking reduces blocker ASPD by ×0.2 directly, non-stacking across tumors, cleared when last tumor dies', () => {
+  const h = fight({
+    defs: { enemies: V11.enemies, chess: CHESS },
+    units: [{ chessId: 't_wall', row: 9, col: 8, uid: 1 }],
+  });
+  h.step(1);
+  const wall = h.allies().find((u) => u.uid === 1);
+  // Give blocker +68 flat ASPD (168 total, mirroring 海沫 with 灵巧) to prove direct multiplication rather than -80 flat.
+  h.b.addBuff(wall, { key: 'test:aspd', duration: Infinity, mods: { aspd: 68 } });
+  assert.ok(near(wall.s.aspd, 168));
+
+  const t1 = put(h, 'enemy_1138_tumor', [9, 8]);
+  h.step(2);
+  assert.equal(t1.blockedBy, wall);
+  assert.ok(near(wall.s.aspd, 168 * 0.2), `1 tumor: expected 33.6, got ${wall.s.aspd}`);
+
+  // Second tumor blocked by the same unit does not stack (stays ×0.2, not ×0.04 → floor 20).
+  const t2 = put(h, 'enemy_1138_tumor', [9, 8]);
+  h.step(2);
+  assert.equal(t2.blockedBy, wall);
+  assert.ok(near(wall.s.aspd, 168 * 0.2), `2 tumors non-stacking: expected 33.6, got ${wall.s.aspd}`);
+
+  // Killing only one tumor keeps the debuff active while the second is still blocked.
+  h.b.kill(t1, null);
+  h.step(1);
+  assert.ok(near(wall.s.aspd, 168 * 0.2), `1 tumor left: expected 33.6, got ${wall.s.aspd}`);
+
+  // Killing the last tumor clears the debuff immediately.
+  h.b.kill(t2, null);
+  h.step(1);
+  assert.ok(near(wall.s.aspd, 168), `all tumors dead: expected 168, got ${wall.s.aspd}`);
+  assert.equal(h.b.errors.length, 0);
+});

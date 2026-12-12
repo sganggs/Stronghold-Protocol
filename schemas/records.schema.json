@@ -616,6 +616,11 @@
                             "minimum": -1000000000,
                             "maximum": 1000000000
                           },
+                          "aspdMul": {
+                            "type": "number",
+                            "minimum": -1000000000,
+                            "maximum": 1000000000
+                          },
                           "moveMul": {
                             "type": "number",
                             "minimum": -1000000000,
@@ -1428,6 +1433,11 @@
                                   "minimum": -1000000000,
                                   "maximum": 1000000000
                                 },
+                                "aspdMul": {
+                                  "type": "number",
+                                  "minimum": -1000000000,
+                                  "maximum": 1000000000
+                                },
                                 "moveMul": {
                                   "type": "number",
                                   "minimum": -1000000000,
@@ -2109,6 +2119,11 @@
                   "maximum": 1000000000
                 },
                 "resMul": {
+                  "type": "number",
+                  "minimum": -1000000000,
+                  "maximum": 1000000000
+                },
+                "aspdMul": {
                   "type": "number",
                   "minimum": -1000000000,
                   "maximum": 1000000000
@@ -3440,6 +3455,11 @@
                               "minimum": -1000000000,
                               "maximum": 1000000000
                             },
+                            "aspdMul": {
+                              "type": "number",
+                              "minimum": -1000000000,
+                              "maximum": 1000000000
+                            },
                             "moveMul": {
                               "type": "number",
                               "minimum": -1000000000,
@@ -4252,6 +4272,11 @@
                                     "minimum": -1000000000,
                                     "maximum": 1000000000
                                   },
+                                  "aspdMul": {
+                                    "type": "number",
+                                    "minimum": -1000000000,
+                                    "maximum": 1000000000
+                                  },
                                   "moveMul": {
                                     "type": "number",
                                     "minimum": -1000000000,
@@ -4933,6 +4958,11 @@
                     "maximum": 1000000000
                   },
                   "resMul": {
+                    "type": "number",
+                    "minimum": -1000000000,
+                    "maximum": 1000000000
+                  },
+                  "aspdMul": {
                     "type": "number",
                     "minimum": -1000000000,
                     "maximum": 1000000000
@@ -6278,6 +6308,11 @@
                                   "minimum": -1000000000,
                                   "maximum": 1000000000
                                 },
+                                "aspdMul": {
+                                  "type": "number",
+                                  "minimum": -1000000000,
+                                  "maximum": 1000000000
+                                },
                                 "moveMul": {
                                   "type": "number",
                                   "minimum": -1000000000,
@@ -7090,6 +7125,11 @@
                                         "minimum": -1000000000,
                                         "maximum": 1000000000
                                       },
+                                      "aspdMul": {
+                                        "type": "number",
+                                        "minimum": -1000000000,
+                                        "maximum": 1000000000
+                                      },
                                       "moveMul": {
                                         "type": "number",
                                         "minimum": -1000000000,
@@ -7771,6 +7811,11 @@
                         "maximum": 1000000000
                       },
                       "resMul": {
+                        "type": "number",
+                        "minimum": -1000000000,
+                        "maximum": 1000000000
+                      },
+                      "aspdMul": {
                         "type": "number",
                         "minimum": -1000000000,
                         "maximum": 1000000000
