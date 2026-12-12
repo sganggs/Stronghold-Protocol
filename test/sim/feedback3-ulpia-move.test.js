@@ -370,3 +370,20 @@ test('Battle.moveRedeploy: refused like relocate (nothing changes); 气流 follo
   assert.ok(u.findBuff('terrain:airflow') && u.s.atk > 1000, 'the new tile\'s airflow starts');
   clean(h);
 });
+
+test('Battle.moveRedeploy: clears 活性源石 (terrain:infection) when moving off the tile and re-applies on return', REAL, () => {
+  const op = chessRec({ id: 't_inf', profession: 'WARRIOR', skill: null, stats: { atk: 1000, maxHp: 10000, def: 0 } });
+  // act1 m04: (11,6) is 活性源石, (11,7) is a normal ground tile
+  const h = makeBattle({ stageId: 'act1autochess_m04', defs: { chess: { t_inf: op } },
+    units: [{ chessId: 't_inf', row: 11, col: 6 }], autoFinish: false, timeLimit: 20 });
+  h.run(0.5);
+  const u = h.unit('t_inf'), b = h.b;
+  assert.ok(u.findBuff('terrain:infection') && u.s.atk > 1000 && u.s.aspd > 100, 'on active originium');
+  assert.ok(b.moveRedeploy(u, 11, 7));
+  assert.equal(u.findBuff('terrain:infection'), null, 'cleared immediately on 【移动】 off the tile');
+  close(u.s.atk, 1000, 1e-6);
+  close(u.s.aspd, 100, 1e-6);
+  assert.ok(b.moveRedeploy(u, 11, 6));
+  assert.ok(u.findBuff('terrain:infection') && u.s.atk > 1000, 're-applied on 【移动】 back onto the tile');
+  clean(h);
+});
