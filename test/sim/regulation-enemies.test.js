@@ -717,7 +717,10 @@ test('第三期下半 co-op 终极 follows the 2.8.01 live match: no 急行军, 
     assert.ok(near(r.atk, atk), `R${i + 1} ATK: ${r.atk} vs ${atk}`);
     assert.equal(r.aspdAdd, 0, `R${i + 1} ASPD`);
     assert.equal(r.speed, 1, `R${i + 1} 移速`);
+    assert.equal(r.excludeEffect, 'aceffect_enemy_7', `R${i + 1} excludeEffect`);
   }
+  assert.ok(near(scales[7].supplyHp, 1.08 * 1.2), `R7 supplyHp ${scales[7].supplyHp}: R7 is aceffect_enemy_11 (excluded for supply tokens)`);
+  assert.ok(near(scales[15].supplyHp, 1.08 * 1.2 * 1.08 * 1.25 * 1.25 * 1.2 * 1.08), `R15 supplyHp ${scales[15].supplyHp}`);
   assert.ok(Math.abs(scales[15].hp - 11.19) < 0.005, `R15 HP ${scales[15].hp}: ×11.19 as published`);
   assert.ok(Math.abs(scales[15].atk - 2.14) < 0.005, `R15 ATK ${scales[15].atk}: ×2.14 as published`);
   // the published 2.8.01 / 2.7.91 HP ratios
