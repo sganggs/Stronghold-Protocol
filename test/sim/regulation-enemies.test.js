@@ -127,7 +127,7 @@ test('械 below half health spawns an untargetable armor pair; hidden 械 does n
   assert.equal(living(h2, ARMOR).length, 2);
 });
 
-test('茧 volley hits the highest-HP operators and evade stacks from missing health', () => {
+test('茧 volley hits the highest-HP operators', () => {
   const h = fight({
     units: [3, 4, 5, 6].map((col, i) => ({ chessId: 't_gun', row: 10, col, uid: i + 1 })),
   });
@@ -143,20 +143,44 @@ test('茧 volley hits the highest-HP operators and evade stacks from missing hea
   assert.ok(ops[1].hp < 4000);
   assert.ok(ops[2].hp < 3000);
   assert.equal(ops[0].hp, 4500);
+});
 
-  const base = fight();
-  const s = put(base, SPIDER, [9, 8]);
-  s.hp = s.s.maxHp * 0.75;
-  base.step(1);
-  assert.equal(s.s.dodgePhys, 0.5);
-  assert.equal(s.s.dodgeArts, 0.5);
+for (const [key, chance] of [[SPIDER, 0.5], [SPIDER_2, 0.8]]) {
+  test(`${key}: 茧 dodge expires and only a new HP threshold can refresh it`, () => {
+    const h = fight({ timeLimit: 60 });
+    const e = put(h, key, [9, 8]);
+    for (const ratio of [0.75, 0.5, 0.25]) {
+      e.hp = e.s.maxHp * ratio;
+      h.step(1);
+      assert.ok(!e.findBuff('reg:evade'), 'exactly on the threshold');
+      h.b.dealDamage(null, e, { amount: 1, type: 'true' });
+      h.step(1);
+      assert.equal(e.s.dodgePhys, chance);
+      assert.equal(e.s.dodgeArts, chance);
+      h.run(14);
+      assert.ok(e.findBuff('reg:evade'));
+      h.b.dealDamage(null, e, { amount: 1, type: 'true' });
+      h.run(1.1);
+      assert.ok(!e.findBuff('reg:evade'), 'neither ticks nor hits in the same band renew dodge');
+    }
+  });
+}
 
-  const hid = fight();
-  const s2 = put(hid, SPIDER_2, [9, 8]);
-  s2.hp = s2.s.maxHp * 0.75;
-  hid.step(1);
-  assert.equal(s2.s.dodgePhys, 0.8);
-  assert.equal(s2.s.dodgeArts, 0.8);
+test('茧 consumes skipped thresholds together and never re-arms them after healing', () => {
+  const h = fight();
+  const e = put(h, SPIDER, [9, 8]);
+  e.hp = e.s.maxHp * 0.49;
+  h.step(1);
+  assert.equal(e.s.dodgePhys, 0.5);
+  h.run(15.1);
+  e.hp = e.s.maxHp;
+  h.step(1);
+  e.hp = e.s.maxHp * 0.74;
+  h.step(1);
+  assert.ok(!e.findBuff('reg:evade'));
+  e.hp = e.s.maxHp * 0.24;
+  h.step(1);
+  assert.equal(e.s.dodgePhys, 0.5);
 });
 
 test('鳍 holds a damage cut while it is not blocked', () => {
