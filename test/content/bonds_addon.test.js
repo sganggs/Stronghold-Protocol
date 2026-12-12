@@ -21,12 +21,28 @@ const hasBondBuff = (u) => u.buffs.some((b) => String(b.key).startsWith('bond:')
 
 test('精准: members ATK ×(1+0.10+0.012·L), live layers; tier 2 widens to ranged operators with 30% DEF/RES ignore', () => {
   const bb = bondBb('preciShip');
-  const defs = { chess: { p_m: op('p_m', ['preciShip']), p_r: ranged('p_r', []), p_x: op('p_x', []) } };
-  const units = [{ chessId: 'p_m', row: 10, col: 3 }, { chessId: 'p_r', row: 11, col: 3 }, { chessId: 'p_x', row: 12, col: 3 }];
+  const defs = {
+    chess: {
+      p_m: op('p_m', ['preciShip']),
+      p_r: ranged('p_r', []),
+      p_dual: op('p_dual', [], { placeOnRanged: true }),
+      p_trait: op('p_trait', [], { trait: '同时攻击阻挡的所有敌人\n可以放置于远程位' }),
+      p_x: op('p_x', []),
+    },
+  };
+  const units = [
+    { chessId: 'p_m', row: 10, col: 3 },
+    { chessId: 'p_r', row: 11, col: 3 },
+    { chessId: 'p_dual', row: 10, col: 5 },
+    { chessId: 'p_trait', row: 11, col: 5 },
+    { chessId: 'p_x', row: 12, col: 3 },
+  ];
   const h = makeBattle({ defs, units, bonds: { preciShip: bond(1, 10) } });
   h.step();
   close(h.unit('p_m').s.atk, 500 * (1 + bb.base_atk + bb.atk_per_stack * 10), 'member');
   close(h.unit('p_r').s.atk, 500, 'ranged non-member (tier 1)');
+  close(h.unit('p_dual').s.atk, 500, 'placeOnRanged melee non-member (tier 1)');
+  close(h.unit('p_trait').s.atk, 500, 'trait-only dual-tile melee non-member (tier 1)');
   close(h.unit('p_m').s.defIgnorePct, 0);
   gainLayers(h.b, { playerId: 'p1', bonds: 'preciShip', n: 15 });
   h.step(2);
@@ -39,6 +55,12 @@ test('精准: members ATK ×(1+0.10+0.012·L), live layers; tier 2 widens to ran
   close(r.s.atk, 500 * (1 + bb.base_atk), 'ranged op in scope');
   close(r.s.defIgnorePct, bb.power_def_penetrate);
   close(r.s.resIgnorePct, bb.power_magic_resist_penetrate);
+  for (const id of ['p_dual', 'p_trait']) {
+    const dual = h2.unit(id);
+    close(dual.s.atk, 500 * (1 + bb.base_atk), `${id} (e.g. 温蒂) in tier-2 scope even on ground tile`);
+    close(dual.s.defIgnorePct, bb.power_def_penetrate);
+    close(dual.s.resIgnorePct, bb.power_magic_resist_penetrate);
+  }
   close(h2.unit('p_x').s.atk, 500, 'melee non-member');
   checkInvariants(h2.b);
 });

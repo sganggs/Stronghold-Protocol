@@ -1163,7 +1163,7 @@
           "title": {"id":"comment_1","name":"卫戍之星","picId":"comment_icon_1","text":"对敌方领袖造成伤害最高（仅胜利时）"},
           "trophies": 4,
           "reward": 400,
-          "stats": {"activatedLayers":381,"bossDamage":1072709,"dmgDealt":2553761,"gold":157,"itemsEquipped":7,"kills":297,"leaks":11,"lpLost":0,"merges":5,"perfectRounds":11,"refreshes":48},
+          "stats": {"activatedLayers":381,"bossDamage":1094433,"dmgDealt":2575065,"gold":157,"itemsEquipped":7,"kills":297,"leaks":11,"lpLost":0,"merges":5,"perfectRounds":11,"refreshes":48},
           "lineup": ["4_14_a@12,6","2_01_b@12,7","3_07_b@12,8","4_10_b@11,7","5_01_b@11,8","4_02_b@10,4","6_01_b@10,5[3_02_e_b+6_09_e_a]","4_01_b@10,6"],
           "bonds": ["kjeragShip 0/24","lateranoShip 2/167","preciShip 2/130","raidShip 0/58","steadShip 0/2","swiftShip 1/84"]
         },
@@ -1177,7 +1177,7 @@
           "title": {"id":"comment_3","name":"坚若磐石","picId":"comment_icon_3","text":"目标生命值损失最少"},
           "trophies": 4,
           "reward": 400,
-          "stats": {"activatedLayers":127,"bossDamage":502291,"dmgDealt":2012826,"gold":147,"itemsEquipped":8,"kills":328,"leaks":0,"lpLost":0,"merges":5,"perfectRounds":13,"refreshes":47},
+          "stats": {"activatedLayers":127,"bossDamage":480567,"dmgDealt":1990486,"gold":147,"itemsEquipped":8,"kills":328,"leaks":0,"lpLost":0,"merges":5,"perfectRounds":13,"refreshes":47},
           "lineup": ["5_16_a@12,6","3_08_b@12,7","2_10_a@12,8","6_12_a@11,4","4_17_b@11,7[2_06_e_a]","4_07_b@11,8[2_05_e_b+2_04_e_b]","6_08_a@10,5","6_07_a@9,9"],
           "bonds": ["deputShip 1/16","kjeragShip 0/18","preciShip 0/26","skillfulShip 1/4","victoriaShip 2/107"]
         }
