@@ -20,6 +20,7 @@
 import { getData } from '../../../data.js';
 import { grantedBondsByMorph } from '../../../../shared/plugins/rules.js';
 import { RECORD_MAPS } from '../../../../shared/plugins/dataUtils.js';
+import { meleeOnHighGround } from '../../../../shared/highGround.js';
 import { COLS, DIRECT_BONUS_STACKING } from '../../constants.js';
 import { frontOf, offsetTile } from '../../dir.js';
 import { bodyInKeys, bodyDist, bodyInRadius, bodyOnTile, bodyTileReach, bodyInRange, bodyInRangeTile } from '../../body.js';
@@ -248,6 +249,15 @@ export function tierOf(u) {
  * enemies' 地面单位 targeting reads.
  */
 export const isGroundOp = (u) => isOp(u) && u.def?.position === 'MELEE';
+/**
+ * "远程干员": a ranged-position (远程位, deploy class RANGED) operator, or a MELEE operator whose branch trait allows
+ * placing on ranged tiles (`placeOnRanged` / `meleeOnHighGround`: 推击手 温蒂, 钩索师 歌蕾蒂娅 — official BuildableType
+ * includes the RANGED flag, so 3 精准 grants them its ATK buff and DEF/RES ignore even when placed on ground tiles;
+ * verified from live V3_1_1 battle stats on act3autochess_m10).
+ */
+export const isRangedOp = (u) => isOp(u) && (
+  u.def?.position === 'RANGED' || u.def?.position === 'ALL' || u.def?.placeOnRanged === true || meleeOnHighGround(u.def?.raw)
+);
 /** Base (normal) chess id of an operator (normal and elite share it). */
 export const baseChessId = (u) => u?.def?.baseId ?? String(u?.defId ?? '').replace(/_b$/, '_a');
 

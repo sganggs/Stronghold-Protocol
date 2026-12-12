@@ -43,6 +43,7 @@ import { resolveRecordLoadout, composeStats, composeTalents, loadoutRecord } fro
 import { atPotential, isPotential, POTENTIAL_DEFAULT, cultivateMul } from '../../shared/potential.js';
 import { standInRecord } from '../../shared/standIn.js';
 import { diyRecordOf, diyTokenOwner } from '../../shared/diy.js';
+import { meleeOnHighGround } from '../../shared/highGround.js';
 import { normHitArea } from './body.js';
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -195,6 +196,7 @@ export function normalizeChess(rec) {
     profession: String(rec.profession ?? 'WARRIOR').toUpperCase(),
     subProf: rec.subProfessionId ?? rec.subProfession ?? rec.subProf ?? null,
     position: String(rec.position ?? 'MELEE').toUpperCase(),
+    placeOnRanged: meleeOnHighGround(rec),
     bonds: [...(rec.bondIds ?? rec.bonds ?? [])],
     stats: normStats(rec.stats),
     rangeGrid: toArrayOfPairs(rec.rangeGrid ?? rec.range?.grid) ?? [[0, 0], [0, 1]],

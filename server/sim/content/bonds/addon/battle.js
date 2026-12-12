@@ -78,7 +78,7 @@ import { isHpLoss, reserveTransfer } from '../../../attack.js';
 import { BOSS_ROW_OFFSET } from '../../../constants.js';
 import { GEO } from '../../../../../shared/constants.js';
 import {
-  num, bondRecord, buffParams, bondTier, bondLayers, isMember, isElite, isGroundOp, onField, playerOps, passiveBuff,
+  num, bondRecord, buffParams, bondTier, bondLayers, isMember, isElite, isGroundOp, isRangedOp, onField, playerOps, passiveBuff,
   fxOn, N4, N8, directMods, COLS, isFirstPeriod,
 } from '../../support/index.js';
 import { installArcaneExtra, arcaneRider } from '../regulation.js';
@@ -140,7 +140,7 @@ function applyPassives(battle, st) {
     const mods = directMods({ atk: num(bb.base_atk) + num(bb.atk_per_stack) * L(battle, st, ID.preci) });
     if (wide) { mods.defIgnorePct = num(bb.power_def_penetrate); mods.resIgnorePct = num(bb.power_magic_resist_penetrate); }
     for (const u of st.ops) {
-      if (isFirstPeriod() ? u.def?.position === 'RANGED' : st.members[ID.preci].has(u) || (wide && u.def?.position === 'RANGED')) passiveBuff(battle, u, KEY.preci, mods);
+      if (isFirstPeriod() ? isRangedOp(u) : st.members[ID.preci].has(u) || (wide && isRangedOp(u))) passiveBuff(battle, u, KEY.preci, mods);
     }
   }
   if (t[ID.stead]) {
