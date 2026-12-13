@@ -148,7 +148,7 @@ export function enforceBlockCapacity(b, u) {
   for (const e of u.blocking) used += e.blockWeight ?? 1;
   while (used > cap && u.blocking.length) { // loop-cap: block cap and the blocking list
     const e = u.blocking.pop();
-    if (e.blockedBy === u) { e.blockedBy = null; b._stealthSwitch(e); }   // a released 隐匿 enemy hides again later
+    if (e.blockedBy === u) { e.blockedBy = null; b._blockEnded(e, u); }   // a released 隐匿 enemy hides again later; 'unblocked'
     used -= e.blockWeight ?? 1;
   }
 }

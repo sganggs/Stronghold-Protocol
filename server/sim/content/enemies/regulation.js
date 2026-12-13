@@ -1449,6 +1449,8 @@ function kitTumor(ab) {
   return [{
     iv: 0,
     blocked(c, b, e, a) { sync(b, e, a); },
+    // a push / pull / hiding / block count drop ends the block before the blocker's attack this tick (DESIGN §37.514)
+    unblocked(c, b, e, a) { release(b, e, a); },
     tick(b, e, a) { sync(b, e, a); },
     death(c, b, e, a) { release(b, e, a); },
   }];

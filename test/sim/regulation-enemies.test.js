@@ -743,7 +743,7 @@ test('第三期下半 co-op 终极 follows the 2.8.01 live match: no 急行军, 
     assert.equal(r.speed, 1, `R${i + 1} 移速`);
     assert.equal(r.excludeEffect, 'aceffect_enemy_7', `R${i + 1} excludeEffect`);
   }
-  assert.ok(near(scales[7].supplyHp, 1.08 * 1.2), `R7 supplyHp ${scales[7].supplyHp}: R7 is aceffect_enemy_11 (excluded for supply tokens)`);
+  assert.ok(near(scales[7].supplyHp, 1.08 * 1.2), `R7 supplyHp ${scales[7].supplyHp}: R7 is aceffect_enemy_11, whose list is the common one, so its ×1.2 stays out of the 补给线 share (器物 units take it)`);
   assert.ok(near(scales[15].supplyHp, 1.08 * 1.2 * 1.08 * 1.25 * 1.25 * 1.2 * 1.08), `R15 supplyHp ${scales[15].supplyHp}`);
   assert.ok(Math.abs(scales[15].hp - 11.19) < 0.005, `R15 HP ${scales[15].hp}: ×11.19 as published`);
   assert.ok(Math.abs(scales[15].atk - 2.14) < 0.005, `R15 ATK ${scales[15].atk}: ×2.14 as published`);
@@ -1425,5 +1425,40 @@ test('畸变恶性瘤 (enemy_1138_tumor): blocking reduces blocker ASPD by ×0.2
   h.b.kill(t2, null);
   h.step(1);
   assert.ok(near(wall.s.aspd, 168), `all tumors dead: expected 168, got ${wall.s.aspd}`);
+  assert.equal(h.b.errors.length, 0);
+});
+
+test('畸变恶性瘤: a block that ends without a kill (block count drop, push) lifts the ×0.2 before the blocker swings (§37.514)', () => {
+  const h = fight({
+    defs: { enemies: V11.enemies, chess: CHESS },
+    units: [{ chessId: 't_wall', row: 9, col: 8, uid: 1 }],
+  });
+  h.step(1);
+  const wall = h.allies().find((u) => u.uid === 1);
+  h.b.addBuff(wall, { key: 'test:aspd', duration: Infinity, mods: { aspd: 68 } });
+  const fast = wall.s.interval;
+  const t1 = put(h, 'enemy_1138_tumor', [9, 8]);
+  h.step(2);
+  assert.equal(t1.blockedBy, wall);
+  assert.ok(near(wall.s.interval, fast * 5), `slowed interval ${wall.s.interval}`);
+
+  // The wall's block count drops to 0 on a tick where its attack is ready: ai.js enforceBlockCapacity releases the
+  // tumor at the top of updateAlly ('unblocked'), so the swing that follows stores the normal interval, not ×5.
+  h.b.addBuff(wall, { key: 'test:noblock', duration: Infinity, mods: { blockCnt: -3 } });
+  wall.atkCd = 0;
+  h.step(1);
+  assert.equal(t1.blockedBy, null);
+  assert.ok(!wall.findBuff('reg:tumorSlow'));
+  assert.ok(near(wall.s.aspd, 168), `released: ${wall.s.aspd}`);
+  assert.ok(wall.atkCd > 0 && wall.atkCd <= fast + 1e-9, `the swing after the release: atkCd ${wall.atkCd} vs ${fast}`);
+
+  // Any release path (displacement and hiding call Battle._unblock) ends it at once, not at the end of the tick.
+  h.b.removeBuff(wall, 'test:noblock');
+  h.step(2);
+  assert.equal(t1.blockedBy, wall);
+  assert.ok(wall.findBuff('reg:tumorSlow'));
+  h.b._unblock(t1);
+  assert.ok(!wall.findBuff('reg:tumorSlow'), 'cleared inside _unblock');
+  assert.ok(near(wall.s.aspd, 168));
   assert.equal(h.b.errors.length, 0);
 });

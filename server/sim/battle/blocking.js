@@ -114,7 +114,7 @@ export class BattleBlocking {
     const i = bl.blocking.indexOf(e);
     if (i >= 0) bl.blocking.splice(i, 1);
     e.blockedBy = null;
-    this._stealthSwitch(e);
+    this._blockEnded(e, bl);
   }
 
   /** Release every enemy blocked by ally `u` (death, retreat, block count drop, substitution…). */
@@ -122,12 +122,25 @@ export class BattleBlocking {
     if (!u || !u.blocking || !u.blocking.length) return;
     const was = u.blocking;
     u.blocking = [];
-    for (const e of was) if (e.blockedBy === u) { e.blockedBy = null; this._stealthSwitch(e); }
+    for (const e of was) if (e.blockedBy === u) { e.blockedBy = null; this._blockEnded(e, u); }
   }
 
   /**
-   * A block on enemy `e` just ended (every release goes through here: `_unblock`, `releaseBlocked`, ai.js
-   * enforceBlockCapacity). Each 隐匿 source it holds stays switched off for its restore time — PRTS 作战机制 §隐匿 "对于
+   * A block on enemy `e` by `blocker` just ended — every release goes through here (`_unblock`: displacement, hiding,
+   * the enemy's removal; `releaseBlocked`: the blocker's death, retreat or substitution; ai.js enforceBlockCapacity: a
+   * block count drop), with `e.blockedBy` already cleared and `e` already out of `blocker.blocking`. It switches the
+   * enemy's 隐匿 off for its restore time (`_stealthSwitch`) and emits 'unblocked' `{ blocker, enemy }`, in the phase
+   * that ended the block — before the allies' attacks of that tick — so an effect that lasts while the block does
+   * (畸变恶性瘤's attack speed ×0.2 on its blocker, DESIGN §37.514) ends before the blocker's next swing samples its
+   * attack interval.
+   */
+  _blockEnded(e, blocker) {
+    this._stealthSwitch(e);
+    if (this._hooks.unblocked) this.emit('unblocked', { blocker, enemy: e });
+  }
+
+  /**
+   * A block on enemy `e` just ended (`_blockEnded`). Each 隐匿 source it holds stays switched off for its restore time — PRTS 作战机制 §隐匿 "对于
    * 绝大部分可隐匿的敌人而言，在被我方单位阻挡后会解除隐匿，不被阻挡的3秒后重新进入隐匿" (STEALTH_RESTORE), or the source's
    * own "（解除阻挡N秒后恢复）" (buff `data.stealthRestore`, content/enemies/helpers.js STEALTH_RESTORE_BY_KEY: 0 s / 1 s on some enemy pages) — as a
    * `stealthOff` buff per source; meanwhile it is targetable, operator splash reaches it and it is drawn solid

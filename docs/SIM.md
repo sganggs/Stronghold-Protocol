@@ -1073,6 +1073,7 @@ registration order. `battle.off(handle)` / `battle.off(name, fn)` / `battle.offO
 | `beforeStatus` | `{ source, target, status, duration, value, cancel }` | set `cancel` (e.g. 浓缩嗅盐) |
 | `statusApplied` | `{ source, target, status, duration, value, entered }` | after immunity check; `duration` = final (after 抵抗 / weight); `entered` = newly started (not a refresh) |
 | `blocked` | `{ blocker, enemy }` | enemy became blocked |
+| `unblocked` | `{ blocker, enemy }` | a block ended, before the allies' attacks of that tick (`Battle._blockEnded`: displacement, hiding, removal, the blocker's death / retreat, a block count drop; §37.514) |
 | `enemySpawn` / `enemyLeak` | `{ enemy }` | |
 | `elementBurst` | `{ source, target, element }` | before the burst's lock/effects; same-element fills of `target` are already refused |
 | `palsyTrigger` | `{ enemy, buff, keep }` | a 麻痹 stack interrupts the enemy's normal attack ("触发麻痹"), before the stack is used: set `keep` to leave it (真言 噤声限域); a handler may kill the enemy (its turn ends) |

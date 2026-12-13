@@ -134,6 +134,7 @@ Base stats (from data): `maxHp, atk, def, res` (0–100), `aspd` (100 base), `ba
 | `spGain` | `{ unit, amount }` | mutable |
 | `statusApplied` | `{ source, target, status, duration }` | after immunity check |
 | `blocked` | `{ blocker, enemy }` | enemy became blocked |
+| `unblocked` | `{ blocker, enemy }` | a block ended, before the allies' attacks of that tick (`Battle._blockEnded`: displacement, hiding, removal, the blocker's death / retreat, a block count drop; §37.514) |
 | `enemySpawn` / `enemyLeak` | `{ enemy }` | |
 | `battleEnd` | `{ result }` | may add layer gains / coins |
 

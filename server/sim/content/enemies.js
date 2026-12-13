@@ -13,7 +13,7 @@
 //   non-element) · hitIn(c,…) ('hit' on e, late: after every other hit handler) · hitOut(c,…) ('hit' from e, early) ·
 //   (`c.source` is null for 无来源 damage — element bursts; target-side reactions that must still fire, e.g. damage
 //   sharing, read `c.source || c.credit`, `credit` naming the unit that filled the gauge) ·
-//   before(c,…) (beforeAttack of e) · attack(c,…) · blocked(c,…) · killed(c,…) (return true = revived; the kill is then
+//   before(c,…) (beforeAttack of e) · attack(c,…) · blocked(c,…) · unblocked(c,…) (its block ended, `c.blocker`: Battle._blockEnded) · killed(c,…) (return true = revived; the kill is then
 //   hidden from later 'kill' handlers) · death(c,…) · status(c,…) (statusApplied on e) · burst(c,…) (elementBurst on e)
 //   · tick(b,e,a,dt) every `iv` s (every tick when iv is 0) · skill: `cd`/`left`(=icd)/`cond`/`fire` (cooldown runs
 //   continuously; fires when ready, the enemy can act and `cond` holds; `clip` = the skill's clip length in s, its
@@ -152,6 +152,7 @@ export function ensureInstalled(b) {
   b.on('beforeAttack', (c) => onBeforeAttack(b, c), { priority: 50 });
   b.on('attack', (c) => { if (c.attacker && c.attacker.side === 'enemy') dispatch(b, c.attacker, 'attack', c); }, { priority: 50 });
   b.on('blocked', (c) => dispatch(b, c.enemy, 'blocked', c), { priority: 50 });
+  b.on('unblocked', (c) => dispatch(b, c.enemy, 'unblocked', c), { priority: 50 });
   b.on('kill', (c) => onKill(b, c), { priority: 1000 });
   b.on('death', (c) => onDeath(b, c), { priority: 50 });
   b.on('beforeStatus', (c) => {
