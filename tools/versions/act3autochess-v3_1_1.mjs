@@ -86,18 +86,18 @@ export default Object.freeze({
       // Solo 规程等级20 (2.8.01): the server's per-round global_effects of 20 CN solo matches (12-07 / 12-08, 5 maps,
       // 134 rounds), the same list in every match whatever the map (GitHub #1015, 2026-12-12). ATK equals co-op 终极 in
       // every round; HP does not (R3 ×1.44 against ×1.5552, R14 ×8.89 against ×10.36), no move speed, no attack speed.
+      // The ids are co-op 终极's below except R3 and R8, where solo adds nothing (co-op: 2, HP ×1.08).
       mode_single_20: roundEffects(['7', '7', null, '7', '2_3', '7', '11', null, '16', '38', '7', '2_3', '27', '27', '2']),
-      // 第三期下半 (2.8.01) co-op 终极, re-measured (§37.426). A CN player compared two live co-op 终极 matches (NGA tid
-      // 48023613, 2026-12-02: live_20261110_143725 on 2.7.91, live_20261202_135525 on 2.8.01). The 2.7.91 curve is
-      // 第三期上半's list ['8', '6', '1', '7', '2_2', '7', '7', '9', '16', '2_2', '8', '10', '15', '7', '2_2'] to the
+      // 第三期下半 (2.8.01) co-op 终极. Curve re-measured first (§37.426): a CN player compared two live co-op 终极 matches
+      // (NGA tid 48023613, 2026-12-02: live_20261110_143725 on 2.7.91, live_20261202_135525 on 2.8.01). The 2.7.91 curve
+      // is 第三期上半's list ['8', '6', '1', '7', '2_2', '7', '7', '9', '16', '2_2', '8', '10', '15', '7', '2_2'] to the
       // last digit (HP ×15.96, ATK ×2.14 at R15). On 2.8.01 the +30 % move speed from R3 (急行军) and every attack-speed
-      // add are gone, HP ends at ×11.19 and ATK at ×2.14. One effect per round with the official values reproduces
-      // every point of both published curves: R3 / R8 / R15 HP ×1.08, R5 / R7 / R12 HP ×1.2, R9 HP ×1.25, R10 the new
-      // 攻坚装备LIX (ATK ×1.1, HP ×1.25), R13–R14 ATK ×1.1 HP ×1.15, the other rounds ATK ×1.1 HP ×1.2. [ASSUMED] the ids
-      // where several effects share those values: one without attack speed, of the same exclusion family (the
-      // supply-style list for HP-only rounds). 绝境 / 险境 / 标准 below keep 第三期上半's lists [ASSUMED]: no 2.8.01
-      // measurement of them yet.
-      mode_multi_abyss: roundEffects(['9', '7', '2', '7', '2_3', '7', '2_3', '2', '16', '38', '9', '2_3', '27', '27', '2']),
+      // add are gone, HP ends at ×11.19 and ATK at ×2.14. The ids are measured (PR #1091, §37.513): the round-start global
+      // effects of 4 live V3_1_1 co-op 终极 matches (2026-12-05 to 12-10) give this one list. Against the earlier
+      // [ASSUMED] ids, R1 / R11 are 7 (the same values and exclusions as 9) and R7 is 11 (HP ×1.2 with the common
+      // exclusions only; 2_3 also spared the supply / 器物 / 频次子体 units, whose HP was therefore ×1.2 too low from R7).
+      // 绝境 / 险境 / 标准 below keep 第三期上半's lists [ASSUMED]: no 2.8.01 measurement of them yet.
+      mode_multi_abyss: roundEffects(['7', '7', '2', '7', '2_3', '7', '11', '2', '16', '38', '7', '2_3', '27', '27', '2']),
       mode_multi_hard: roundEffects(['7', '7', null, '7', '2_2', '7', '7', null, '2_2', '2_2', '7', '2_3', '21', '21', '2']),
       mode_multi_normal: roundEffects(['4', '7', null, '7', '2', '2', '12', '14', '13', '2', '13', '13', '20', null, '2']),
       mode_multi_funny: roundEffects(['4', '2', null, null, null, '2', null, null, null, null, null, '3', null, null]),
