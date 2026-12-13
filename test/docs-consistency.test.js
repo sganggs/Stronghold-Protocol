@@ -482,7 +482,7 @@ test('user playtest #6 (DESIGN §20): summons, skill triggers, blocking, push fo
   assert.match(sub('20.2', '20.3'), /180 % \(精锐 200 %\)/, '#8: the elite shield ratio');
   // #14 / #17: push force vs weight, ASPD floor, 孤立 (code = §5.2 / §5.3 / §5.4 = §20.3)
   assert.equal(ASPD_MIN, 20);
-  assert.match(sec(5), /`aspd = clamp\(100 \+ Σaspd \+ base-100, 20, 600\)`/);
+  assert.match(sec(5), /`aspd = clamp\(\(100 \+ Σaspd \+ base-100\) × ΠaspdMul, 20, 600\)`/);   // §37.514 aspdMul
   assert.match(sec(5), /isolated \(孤立: no friendly selector picks it/);
   assert.match(sec(5), /`battle\.push\(e, force, \{ from, dir, fixed, fixedAngle, inward, effect \}\)`/);
   assert.match(sec(19), /锏 S3 归于宁静 \(added by §20\.3\)/);
