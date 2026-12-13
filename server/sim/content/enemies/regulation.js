@@ -1418,6 +1418,42 @@ function kitAgactr(ab) {
   }];
 }
 
+const TUMOR_SLOW_KEY = 'reg:tumorSlow';
+/**
+ * 畸变恶性瘤 (enemy_1138_tumor): PRTS 「被阻挡时使阻挡单位攻击速度极大幅降低」 — `atkSpeedDown.attack_speed` (-0.8)
+ * is a direct multiplier (`aspdMul = 1 + (-0.8) = 0.2`, non-stacking across multiple tumors blocking the same unit,
+ * format NORMAL / silence-immune). Verified from live V3_1_1 battle stats: 海沫 168→33, 棘刺 S3 119→23, 温蒂 100→20.
+ */
+function kitTumor(ab) {
+  const delta = tv(ab, 'atkSpeedDown.attack_speed', -0.8);
+  const aspdMul = Math.max(0, 1 + delta);
+  if (!(aspdMul < 1)) return [];
+  const release = (b, e, a) => {
+    const prev = a.host;
+    if (!prev) return;
+    a.host = null;
+    if (prev.alive && !prev.blocking.some((o) => o !== e && o.alive && o.defId === e.defId)) {
+      b.removeBuff(prev, TUMOR_SLOW_KEY);
+    }
+  };
+  const sync = (b, e, a) => {
+    const host = e.blockedBy && e.blockedBy.alive ? e.blockedBy : null;
+    if (a.host && a.host !== host) release(b, e, a);
+    if (host) {
+      a.host = host;
+      if (!host.findBuff(TUMOR_SLOW_KEY)) {
+        b.addBuff(host, { key: TUMOR_SLOW_KEY, duration: Infinity, refresh: 'replace', mods: { aspdMul } });
+      }
+    }
+  };
+  return [{
+    iv: 0,
+    blocked(c, b, e, a) { sync(b, e, a); },
+    tick(b, e, a) { sync(b, e, a); },
+    death(c, b, e, a) { release(b, e, a); },
+  }];
+}
+
 const UCOMMD_BLOCK = 2;
 function kitUcommd() {
   return [blockWeight(UCOMMD_BLOCK)];
@@ -1489,4 +1525,5 @@ export const REGULATION_KITS = Object.freeze({
   enemy_9038_achest: kitAchest,
   enemy_1111_ucommd_2: kitUcommd,
   enemy_10229_agactr_2: kitAgactr,
+  enemy_1138_tumor: kitTumor,
 });
