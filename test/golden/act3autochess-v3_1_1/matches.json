@@ -57,8 +57,8 @@
       "combat": "client",
       "boost": null,
       "setup": {"stageId":"act3autochess_m01","bossId":"boss_12","hiddenBossId":null,"factions":["DOT","CRITIC"]},
-      "end": {"victory":true,"roundsPassed":9,"hiddenReached":false,"hiddenCleared":false,"reason":"victory","teamLp":28,"bossPoolLeft":0,"virtualMs":70100},
-      "rng": {"setup":23,"shop":235,"waves":0,"draft":0,"bots":6630,"meta":0},
+      "end": {"victory":false,"roundsPassed":8,"hiddenReached":false,"hiddenCleared":false,"reason":"defeat","teamLp":0,"bossPoolLeft":58086,"virtualMs":70100},
+      "rng": {"setup":23,"shop":235,"waves":0,"draft":0,"bots":6619,"meta":0},
       "errors": {"engine":0,"logged":0,"sim":0,"dispatcher":0},
       "rounds": [
         {"round":1,"ai_0":[1,28,6,0,0,1,3,"54bb5a5e",0,"preciShip 0/2",4,4,0,6]},
@@ -88,16 +88,16 @@
       "players": {
         "ai_0": {
           "alive": true,
-          "victory": true,
-          "roundsPassed": 9,
+          "victory": false,
+          "roundsPassed": 8,
           "eliminatedRound": null,
-          "lp": 28,
+          "lp": 0,
           "bandId": "band_upgrade",
-          "title": {"id":"comment_1","name":"百花齐放","picId":"comment_icon_1_0","text":"对敌方领袖造成伤害最高（仅胜利时）"},
+          "title": {"id":"comment_2","name":"坚实盟约","picId":"comment_icon_1_1","text":"激活的盟约层数总和最高"},
           "trophies": 0,
           "reward": 0,
-          "stats": {"activatedLayers":151,"bossDamage":107825,"dmgDealt":882266,"gold":93,"itemsEquipped":3,"kills":132,"leaks":0,"lpLost":0,"merges":3,"perfectRounds":8,"refreshes":30},
-          "lineup": ["2_04_a@12,3","5_23_a@11,3","5_18_a@11,6","3_02_b@10,3","2_03_b@10,4[3_04_e_b]","3_24_a@10,7","1_09_b@9,3","1_02_b@9,4[3_04_e_b]"],
+          "stats": {"activatedLayers":151,"bossDamage":180954,"dmgDealt":1122009,"gold":93,"itemsEquipped":3,"kills":132,"leaks":0,"lpLost":0,"merges":3,"perfectRounds":8,"refreshes":30},
+          "lineup": ["3_02_b@12,3","1_02_b@12,4[3_04_e_b]","2_03_b@12,5[3_04_e_b]","5_18_a@11,3","5_23_a@11,6","3_24_a@11,7","2_04_a@10,3","1_09_b@10,7"],
           "bonds": ["arcaneShip 1/20","docShip 0/2","indomShip 0/1","kjeragShip 0/1","preciShip 0/2","sargonShip 2/130","steadShip 0/32","swiftShip 1/1"]
         }
       }

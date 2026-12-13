@@ -337,6 +337,10 @@ The official client `26-11-06-12-42-25-70182449` keeps Attack / Net selector `_i
 `_forceIgnoreCamouflage` at 0. AcidRain's damage / debuff options instead set `ignoreTargetFree:1`; its separate
 area effect and an already-applied poison tick remain unchanged (`test/sim/cocoon-targeting.test.js`).
 
+Both forms of 假想敌：茧 track consumed HP thresholds in `e.mem.cocoonEvadeSteps`. A hit or a tick can observe
+a new threshold, including a change to the shared boss pool. Further checks in the same band leave the 15 s
+`reg:evade` timer alone. Expiry and healing do not reset the counter (`test/sim/regulation-enemies.test.js`).
+
 The parasite 假想敌：淤困 is an exception to the ordinary contact position: when it attaches, it blinks from the contact
 point to its blocker's tile centre and holds 自缚 (`selfBound` / `noMove`) until that block ends (PRTS 假想敌：淤困).
 Its route is recalculated from the new position when movement resumes. The `teleport` fx with `kind: 'parasite'`

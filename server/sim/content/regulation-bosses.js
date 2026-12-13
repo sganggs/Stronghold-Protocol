@@ -376,8 +376,12 @@ function refreshEvade(b, e, ab) {
   const prob = tv(ab, 'Evade.prob', 0);
   const dur = tv(ab, 'Evade.duration', 15);
   if (!(ratio > 0) || !(prob > 0)) return;
-  const steps = Math.floor((1 - e.hpRatio) / ratio + 1e-9);
-  if (steps <= 0) return;
+  // PRTS 假想敌：茧: strictly below each threshold for the first time. A hit and a tick can see the same HP.
+  // [ASSUMED] Crossing several thresholds at once consumes all of them with one non-stacking refresh.
+  if (!e.alive || e.hpRatio <= 0) return;
+  const steps = Math.ceil((1 - e.hpRatio) / ratio - 1e-9) - 1;
+  if (steps <= (e.mem.cocoonEvadeSteps ?? 0)) return;
+  e.mem.cocoonEvadeSteps = steps;
   b.addBuff(e, { key: 'reg:evade', duration: dur, refresh: 'replace', mods: { dodgePhys: prob, dodgeArts: prob } });
 }
 
