@@ -196,7 +196,7 @@ export function normalizeChess(rec) {
     profession: String(rec.profession ?? 'WARRIOR').toUpperCase(),
     subProf: rec.subProfessionId ?? rec.subProfession ?? rec.subProf ?? null,
     position: String(rec.position ?? 'MELEE').toUpperCase(),
-    placeOnRanged: meleeOnHighGround(rec),
+    ...(meleeOnHighGround(rec) ? { placeOnRanged: true } : {}),   // only when true, as build-data / standIn / plugin records
     bonds: [...(rec.bondIds ?? rec.bonds ?? [])],
     stats: normStats(rec.stats),
     rangeGrid: toArrayOfPairs(rec.rangeGrid ?? rec.range?.grid) ?? [[0, 0], [0, 1]],

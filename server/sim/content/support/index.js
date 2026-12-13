@@ -250,13 +250,14 @@ export function tierOf(u) {
  */
 export const isGroundOp = (u) => isOp(u) && u.def?.position === 'MELEE';
 /**
- * "远程干员": a ranged-position (远程位, deploy class RANGED) operator, or a MELEE operator whose branch trait allows
- * placing on ranged tiles (`placeOnRanged` / `meleeOnHighGround`: 推击手 温蒂, 钩索师 歌蕾蒂娅 — official BuildableType
- * includes the RANGED flag, so 3 精准 grants them its ATK buff and DEF/RES ignore even when placed on ground tiles;
- * verified from live V3_1_1 battle stats on act3autochess_m10).
+ * "远程干员" (第二期 / 第三期 精准 tier 2): a ranged-position (deploy class RANGED) operator, or a MELEE operator whose
+ * branch trait lets it stand on a ranged tile (`placeOnRanged` / `meleeOnHighGround`: 推击手 / 钩索师 — 温蒂, 崖心,
+ * 歌蕾蒂娅, 见行者), wherever it stands: a live V3_1_1 panel showed 温蒂 on a road tile of act3autochess_m10 with the
+ * tier-2 buff (PR #1093, DESIGN §37.515). Not 第一期's 「高台干员」, which stays position RANGED (§23.28), and not
+ * `isGroundOp`'s 「地面干员」 (such an operator is both). Operators only (tokens and devices are not 干员).
  */
 export const isRangedOp = (u) => isOp(u) && (
-  u.def?.position === 'RANGED' || u.def?.position === 'ALL' || u.def?.placeOnRanged === true || meleeOnHighGround(u.def?.raw)
+  u.def?.position === 'RANGED' || u.def?.placeOnRanged === true || meleeOnHighGround(u.def?.raw)
 );
 /** Base (normal) chess id of an operator (normal and elite share it). */
 export const baseChessId = (u) => u?.def?.baseId ?? String(u?.defId ?? '').replace(/_b$/, '_a');

@@ -1618,7 +1618,7 @@ export function install(battle) {
     for (const p of battle.players) {
       const bond = p.bonds.preciShip;
       if (!bond?.active || bond.tier < 2) continue;
-      for (const u of p.units) if (u.def.bonds?.includes('preciShip') || isRangedOp(u))   // 远程位 or 可以放置于远程位 (§37.515)
+      for (const u of p.units) if (u.def.bonds?.includes('preciShip') || isRangedOp(u))   // 远程位 or 可以放置于远程位 (§37.515); 第一期: position RANGED
         battle.addBuff(u, { key: 'bond:preci', persist: true, allowDead: true, mods: { defIgnorePct: 0.3, resIgnorePct: 0.3 } });
     }
   });
