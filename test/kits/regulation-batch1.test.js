@@ -278,6 +278,85 @@ describe('regulation batch 1 kits', { concurrency: 1 }, () => {
     close(fly.findBuff('sluggish').duration ?? fly.findBuff('sluggish').timeLeft, s2['attack@sluggish'], 0.2, 'sluggish dur');
   });
 
+  for (const kind of ['normal', 'unite']) {
+    test(`渡桥 uses the placed 樱桃三号 as her only reinforcement in ${kind}`, (t) => {
+      use(t);
+      const elite = kind === 'unite';
+      const owner = { uid: 35, chessId: chessId('char_4147_mitm', elite), row: 11, col: 5, skillIndex: 1 };
+      const piece = { uid: 41, kind: 'token', tokenId: TOKEN, ownerUid: 35, row: 10, col: 6 };
+      const h = makeBattle({
+        kind, data: new DataSource(DATA), units: elite ? [piece, owner] : [owner, piece],
+        timeLimit: 80, autoFinish: false,
+      });
+      h.battle.start();
+      const u = h.unit(35);
+      const car = h.unit(41);
+      assert.equal(u.skill.id, 'skchr_mitm_2');
+      assert.equal(u.profile.reinforceScale, elite ? 1.65 : 1.5);
+      const checkCar = () => {
+        assert.deepEqual(cars(h, u).map(a => a.uid), [41]);
+        assert.ok(u.trait.reinforcement === car);
+        assert.ok(u.mem.mitmCar === car);
+        assert.deepEqual([car.tileR, car.tileC], [10, 6]);
+        assert.equal(car.s.blockCnt, 1);
+        assert.ok(!car.profile.noAttack);
+      };
+      checkCar();
+      u.skill.setSpTotal(u.skill.spCost);
+      h.step();
+      assert.equal(car.s.blockCnt, 2);
+      assert.equal(car.profile.noAttack, true);
+      assert.ok(h.runUntil(() => !car.alive, 20));
+      assert.equal(cars(h, u).length, 0);
+      assert.ok(wrecks(h, u).length > 0);
+      h.run((elite ? 15 : 17) - 0.5);
+      assert.equal(cars(h, u).length, 0);
+      h.run(1);
+      checkCar();
+      h.battle.kill(u);
+      assert.equal(cars(h, u).length, 0);
+      assert.equal(wrecks(h, u).length, 0);
+      h.step();
+      assert.ok(h.battle.redeploy(u));
+      checkCar();
+      cast(u);
+      assert.equal(car.profile.noAttack, true);
+      h.battle.kill(car);
+      h.run((elite ? 15 : 17) + 0.5);
+      checkCar();
+      const enemy = foe(h, [car.tileR, car.tileC]);
+      h.run(0.5);
+      assert.ok(enemy.blockedBy === car);
+      assert.equal(enemy.s.taunt, elite ? 1 : 0);
+      assert.equal(h.battle.errorCount, 0);
+    });
+  }
+
+  test('渡桥 S1 destroys the placed car and waits for its tile to clear', (t) => {
+    use(t);
+    const h = makeBattle({
+      data: new DataSource(DATA),
+      units: [
+        { uid: 1, chessId: chessId('char_4147_mitm'), row: 11, col: 5, skillIndex: 0 },
+        { uid: 2, kind: 'token', tokenId: TOKEN, ownerUid: 1, row: 10, col: 6 },
+      ],
+    });
+    h.battle.start();
+    const u = h.unit(1);
+    const car = h.unit(2);
+    cast(u);
+    assert.equal(car.alive, false);
+    assert.ok(wrecks(h, u).length > 0);
+    const obstacle = h.battle.spawnDevice('occupied', 10, 6);
+    assert.ok(obstacle);
+    h.run(18);
+    assert.equal(cars(h, u).length, 0);
+    h.battle.kill(obstacle);
+    h.run(1);
+    assert.deepEqual(cars(h, u).map(a => a.uid), [2]);
+    assert.equal(h.battle.errorCount, 0);
+  });
+
   test('渡桥 fields the car, S1 pays DP and wrecks it, the car returns, and it leaves with her', (t) => {
     const s1 = skillBb('char_4147_mitm', 'skchr_mitm_1');
     const h = field(t, [{ charId: 'char_4147_mitm', row: 10, col: 5, skillIndex: 0 }], { timeLimit: 80 });

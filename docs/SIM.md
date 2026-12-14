@@ -165,6 +165,10 @@ is the user's call after playtest #6 (DESIGN §20); `shared/constants.js SKILL_S
 back the playtest #4 reading (only with the skill) in the sim and the summon card's hint (docs/PLAYING.md §4 and this
 passage must follow; test/ui/playtest6_summons.test.js checks).
 
+渡桥 gives a placed 樱桃三号 the same kit as an automatically summoned car. Her deployment hook deploys the piece
+and keeps it for `redeploy` after the talent interval (17 s, elite 15 s). [ASSUMED] If the tile is occupied,
+the car waits for it to clear.
+
 **Facing (DESIGN §3, `sim/dir.js`).** Every ally has `unit.dir`; `unit.fwd` = its forward vector `[dRow, dCol]` (UP
 `[1,0]`, RIGHT `[0,1]`, DOWN `[−1,0]`, LEFT `[0,−1]`; row 0 is the bottom). Range grids and every relative offset
 `[dRow, dCol]` are authored facing RIGHT and rotated: RIGHT `(dr,dc)`, UP `(dc,−dr)`, LEFT `(−dr,−dc)`, DOWN `(−dc,dr)`
