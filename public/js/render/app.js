@@ -2180,6 +2180,11 @@ export async function createFieldView(host, options = {}) {
     },
     off(name, fn) { listeners.get(name)?.delete(fn); },
     /** Current prep piece under an unobstructed client point; resolve again when a hotkey is pressed. */
+    /** Camera provenance for destructive hotkeys (client issue #20): the framing a pointer was tracked on and whether
+     *  it is still moving. `screens/game.js` refuses a hover pick when either changed since the pointer event. */
+    hoverCamera() {
+      return { params: cam.params(), flight: !!camTo };
+    },
     pieceAtClientPoint(clientX, clientY) {
       if (destroyed || mode !== 'prep' || camKind === 'pen' || drag.dragging
         || !Number.isFinite(clientX) || !Number.isFinite(clientY)

@@ -117,7 +117,7 @@ import {
   snapHud, activeBubbles, shortcutFor, shortcutBlocked, prepShortcutsSuspended, closesOnFieldPress, phaseTotalSeconds, homeFieldId, ownFieldId, normalizeSp, normalizePersonalChoice, sortedPlayers,
   terrainInfo, deviceInfo, deviceTipAt, noteDeviceUnits, deviceUnitsForEntry,
   countdownState, shopBlockReason, stageOverrides, effectiveStage, watchTarget, dropFailureReason,
-  previewEnemyKey, prepCamera, prepCameraFor, deployFoldsShop, deployZoomStep, deployZoomRemember, prepDeployCamera, deployFieldOf, fieldTile, panelSide, panelSlots, bondPopupPlace, unitLoadout, deployedRecord,
+  previewEnemyKey, prepCamera, prepCameraFor, deployFoldsShop, deployZoomStep, deployZoomRemember, prepDeployCamera, deployFieldOf, fieldTile, panelSide, panelSlots, bondPopupPlace, unitLoadout, deployedRecord, hoverPickFresh,
   mergeTarget, modeOffBonds, readyFundsPrompt, readyShopFold, ownerBandId, ownDiyRecord, ownStandIn, roundStartReplay,
 } from '../ui/gameLogic.js';
 import { toast } from '../ui/toasts.js';
@@ -1435,11 +1435,16 @@ function MatchScreen() {
 
   // ---- keyboard ---------------------------------------------------------------------------------------------
   useEffect(() => {
-    // Remember only pointer coordinates. Hit-test again on keydown so moved/removed pieces, overlays,
-    // camera changes and an old click selection cannot redirect a destructive action.
+    // Remember pointer coordinates *and* the camera framing they were tracked on. Hit-test again on keydown so
+    // moved/removed pieces, overlays and an old click selection cannot redirect a destructive action — but only
+    // while the projection is still the same. A shop-fold zoom (issue #20) keeps the client point on the neighbouring
+    // tile, so a stale hover must not sell that neighbour.
     let pointer = null;
     const trackPointer = (e) => {
-      pointer = e.pointerType === 'touch' ? null : { x: e.clientX, y: e.clientY, buttons: e.buttons };
+      pointer = e.pointerType === 'touch' ? null : {
+        x: e.clientX, y: e.clientY, buttons: e.buttons,
+        cam: L.view?.hoverCamera?.()?.params || null,
+      };
     };
     const clearPointer = () => { pointer = null; };
     const leaveWindow = (e) => { if (!e.relatedTarget) clearPointer(); };
@@ -1514,6 +1519,10 @@ function MatchScreen() {
       }
       if (act === 'retreat' || act === 'sell') {
         if (!L.showPrep || L.drag || L.facing || L.selBusy || L.pen || !pointer || pointer.buttons) return;
+        // A pointer tracked before a zoom/fold must not resolve against the new projection (issue #20): the same
+        // client point would name the neighbouring operator. require a fresh pointer move in that case.
+        const now = L.view?.hoverCamera?.();
+        if (!hoverPickFresh(pointer.cam, now?.params, now?.flight)) return;
         const uid = L.view?.pieceAtClientPoint(pointer.x, pointer.y);
         const hovered = Number.isInteger(uid) ? L.placeCtx.pieces.get(uid) : null;
         if (hovered?.piece.kind !== 'chess') return;
