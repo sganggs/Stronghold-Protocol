@@ -4,6 +4,7 @@
 // 暂离 (co-op): turns on AI 托管 (g.autoplay on) so the seat keeps playing; the overlay's 返回模拟 turns it
 // off. 放弃模拟: g.leave (room.leave when no match remains), back to the lobby.
 
+import { ChatButton } from './roomChat.js';
 import { useState } from '../../vendor/hooks.module.js';
 import { html, Button, Modal, PingPill, DifficultyTag, Countdown, MicroLabel } from './components.js';
 import { actions } from './gameActions.js';
@@ -154,6 +155,7 @@ export function StepHeader({ step, of, title, micro, pub, total, onExit, extra =
     </div>
     <div class="stephead__right">
       ${status ? html`<div class="stephead__status">${status}</div><i class="stephead__sep" aria-hidden="true"></i>` : null}
+      <${ChatButton} />
       <${GuideButton} class="stephead__guide" variant="secondary" />
       <${Countdown} deadline=${pub?.deadline} total=${total ?? undefined} size="md" />
     </div>

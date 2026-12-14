@@ -78,6 +78,7 @@ import { recordError, installTrafficMeter } from './diag.js';
 import { installContent, installContentSet, installLobbyPlugins } from './content.js';
 import { cosmetics } from './cosmetics.js';
 import { sanitizeVersions, roomVersion, isDefaultVersion, matchFrameVersion, musicSeason, seasonOf, startupVersion, REGULATION_SEASON } from './versions.js';
+import { appendChat, validChatText } from '../../shared/chat.js';
 import { acceptedSpectatorSeats } from '../../shared/constants.js';
 
 const RESTORE_GRACE_MS = 1500;
@@ -190,6 +191,7 @@ function onWelcome(msg) {
     installedPlugins: pluginCount(msg.content),
     installedNotices: msg.content?.notices === true,
     testMode: msg.testMode === true,
+    roomChat: msg.roomChat === true,
     // the official versions the server enables (protocol §2; absent: the switch is off — versions.js)
     versions: sanitizeVersions(msg.versions),
     // Absent or unusable: null, and the lobby hint falls back to MAX_SPECTATORS (an old server).
@@ -252,6 +254,12 @@ const CLOSE_REASON = {
 };
 
 function wireNet() {
+  // All exits (including kicks, failed resume and switching accounts) go through the room store.
+  store.subscribe((s, prev) => {
+    if (prev.roomChat && (!s.roomChat || s.room?.code !== prev.room?.code || s.me.playerId !== prev.me.playerId)) {
+      store.set({ chatHistory: [], chatUnread: false, emotes: [] });
+    }
+  });
   net.on('status', (snap) => {
     const cur = store.get().connection;
     store.set({
@@ -360,6 +368,16 @@ function wireNet() {
     // its broadcast priority: the strip plays the highest first (ui/ticker.js enqueueTickerLines)
     const priority = Number.isFinite(msg.priority) ? msg.priority : 0;
     store.set((s) => ({ ticker: [...s.ticker.slice(-(TICKER_KEEP - 1)), { id: ++seq, text, at: Date.now(), type, playerId, round: s.match?.public?.round ?? null, priority }] }));
+  });
+  net.on('m.chat', (msg) => {
+    const s = store.get();
+    if (!s.roomChat || s.room?.mode !== 'coop' || !validChatText(msg.text) || typeof msg.playerId !== 'string' || typeof msg.name !== 'string') return;
+    const entry = { seq: ++seq, playerId: msg.playerId, name: msg.name, text: msg.text, at: Date.now(), sentAt: msg.at };
+    store.set({
+      chatHistory: appendChat(s.chatHistory, entry),
+      chatUnread: s.chatUnread || msg.playerId !== s.me.playerId,
+      emotes: [...s.emotes.slice(-(EMOTE_KEEP - 1)), entry],
+    });
   });
   net.on('m.emote', (msg) => {
     store.set((s) => ({ emotes: [...s.emotes.slice(-(EMOTE_KEEP - 1)), { seq: ++seq, playerId: msg.playerId, id: msg.id, at: Date.now() }] }));

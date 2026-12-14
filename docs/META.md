@@ -1261,6 +1261,12 @@ trophies, reward }] }`. Trophies and 卫戍认证 follow each row's OWN rounds p
 Hidden-Core trophy row only for the players still in when it was cleared — a teammate eliminated or departed earlier
 gets the table value of its own rounds. `onEnd(summary)` receives the same object (without `t`, plus `errors`).
 
+When the host enables alliance chat (`SP_ROOM_CHAT=1`, §8.1), `room.chat {text}` accepts a single nonblank
+line of up to 20 Unicode code points. Leading and trailing spaces count toward the limit and are trimmed
+before delivery. The lobby limits each session to one message per second (`RATE`), independently of emotes.
+Spectators receive `m.chat` and cannot send (`SPECTATOR`). Only the current page keeps the last 100 messages,
+cleared on leaving the room or changing identity. The server keeps no backlog.
+
 `m.emote { playerId, id }`: `id` must be one of `shared/constants.js EMOTES` (`BAD_MSG` otherwise, also when `handle()`
 is called without protocol validation); 1 per second per player (`RATE`).
 
