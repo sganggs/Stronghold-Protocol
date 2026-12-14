@@ -15,6 +15,7 @@ import {
 } from '../../shared/constants.js';
 import { validateC2S } from '../../shared/protocol.js';
 import { buildEmotes, formatEmotes, THEME_DIRS } from '../../tools/build-emotes.mjs';
+import { hasDefaultGamedata, readDefaultGamedata } from '../helpers/defaultGamedata.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const readJson = (rel) => JSON.parse(readFileSync(path.join(ROOT, rel), 'utf8'));
@@ -94,13 +95,16 @@ describe('data/emotes.json (tools/build-emotes.mjs)', () => {
     })));
   });
 
+  // The builder can fall back to theme ids without item_table, but the checked-in catalog includes the names.
+  const display = 'excel/display_meta_table.json', activity = 'excel/activity_table.json', items = 'excel/item_table.json';
+  const missing = [display, activity, items].filter(rel => !hasDefaultGamedata(rel));
   test('regenerating from the cached official tables reproduces it byte for byte', {
-    skip: !existsSync(path.join(ROOT, '.cache/gamedata/excel/display_meta_table.json')) && 'no cached display_meta_table.json',
+    skip: missing.length > 0 && `missing cached tables: ${missing.join(', ')}`,
   }, () => {
     const { doc, warnings } = buildEmotes({
-      display: readJson('.cache/gamedata/excel/display_meta_table.json'),
-      activity: readJson('.cache/gamedata/excel/activity_table.json'),
-      items: tryJson('.cache/gamedata/excel/item_table.json'),
+      display: readDefaultGamedata(display),
+      activity: readDefaultGamedata(activity),
+      items: readDefaultGamedata(items),
     });
     assert.deepEqual(warnings, []);
     assert.equal(formatEmotes(doc), readFileSync(path.join(ROOT, 'data/emotes.json'), 'utf8'));
