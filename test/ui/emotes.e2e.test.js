@@ -204,7 +204,11 @@ describe('official emotes in the browser', { skip: !ENABLED && 'set SP_E2E=1 (an
     // hover over an official cell (emoji_cell_bkg: rounded, transparent corners) brightens it, never fills its square box
     const cell = await (await page.$('#emo-stage .ewheel__item:nth-child(2)')).boundingBox();
     await page.mouse.move(cell.x + cell.width / 2, cell.y + cell.height / 2);
-    await sleep(200);
+    // A slow frame can delay the start of the hover transition past the pointer event.
+    await page.waitForFunction(() => {
+      const el = document.querySelector('#emo-stage .ewheel__item:nth-child(2):hover');
+      return el && !el.getAnimations().some(a => a.playState === 'running');
+    }, { timeout: 3000 });
     const hover = await page.$eval('#emo-stage .ewheel__item:nth-child(2)', (el) => ({
       sprite: el.closest('.ewheel__panel').classList.contains('has-cell'), bg: getComputedStyle(el).backgroundColor, filter: getComputedStyle(el).filter,
     }));
