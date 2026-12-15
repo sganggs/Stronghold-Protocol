@@ -114,7 +114,7 @@
 .st-record--gold .st-record__icon { width: min(36%, 1.05625rem); }
 .st-record--kills .st-record__icon { width: min(36%, .9875rem); }
 .st-record__decoration { display: block; width: max(.6625rem, 32px, calc(42px * var(--sp-ui, 1))); height: max(.0875rem, 5px); object-fit: contain; object-position: left; }
-.st-record__label { margin-top: max(.08125rem, calc(6px * var(--sp-ui, 1))); font-family: 'Official Stats Labels', var(--font-ui, sans-serif); font-size: max(.1875rem, 11px); line-height: 1.3; color: #898989; overflow-wrap: anywhere; }
+.st-record__label { margin-top: max(.08125rem, calc(6px * var(--sp-ui, 1))); font-family: 'Official Stats Labels', sans-serif; font-size: max(.1875rem, 11px); line-height: 1.3; color: #898989; overflow-wrap: anywhere; }
 .st-record__value { display: flex; align-items: baseline; gap: .045rem; margin-top: max(.0375rem, calc(3px * var(--sp-ui, 1))); font-family: 'Official Stats Numerals', var(--font-num); line-height: 1; }
 .st-record__value > span { color: #fff; font-size: max(.28125rem, 16px); }
 .st-record__value > b { min-width: 0; color: var(--st-record-color); font-size: max(.41875rem, 24px); font-weight: 400; overflow-wrap: anywhere; }
@@ -147,14 +147,14 @@
 }
 
 /* Most used alliances follow the official statistics template. */
-.st-record-heading { box-sizing: border-box; display: flex; align-items: center; position: relative; height: max(.41875rem, 30px); margin: .2rem 0 .375rem; padding-left: .2375rem; background-position: center; background-size: 100% 100%; background-repeat: no-repeat; color: #d3d3d3; font-family: 'Official Stats Labels', var(--font-ui, sans-serif); font-size: max(.2625rem, 16px); font-weight: 900; line-height: 1; }
+.st-record-heading { box-sizing: border-box; display: flex; align-items: center; position: relative; height: max(.41875rem, 30px); margin: .2rem 0 .375rem; padding-left: .2375rem; background-position: center; background-size: 100% 100%; background-repeat: no-repeat; color: #d3d3d3; font-family: 'Official Stats Labels', sans-serif; font-size: max(.2625rem, 16px); font-weight: 900; line-height: 1; }
 .st-record-heading--strategy { margin-top: .5375rem; }
 .st-record-heading--achievement { margin-top: .35rem; }
 .st-record-heading__icon { position: relative; width: max(.7rem, 32px, calc(44px * var(--sp-ui, 1))); height: max(.74375rem, 32px, calc(47px * var(--sp-ui, 1))); flex: none; margin-right: .175rem; }
 .st-record-heading__frame { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .st-record-heading__glyph { position: absolute; top: 50%; left: 50%; width: 63.4%; height: 71.4%; transform: translate(-50%, -50%); object-fit: contain; }
 .st-achievement { display: grid; grid-template-columns: 1.825rem minmax(0, 6.86875rem); justify-content: center; gap: .35rem; max-width: 9.6rem; margin: .2rem auto .3rem; }
-.st-achievement__peak { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; color: #898989; font-family: 'Official Stats Labels', var(--font-ui, sans-serif); font-size: max(.1875rem, 11px); }
+.st-achievement__peak { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; color: #898989; font-family: 'Official Stats Labels', sans-serif; font-size: max(.1875rem, 11px); }
 .st-achievement__caption { position: absolute; top: 0; padding: .04rem .15rem; background: rgba(104,106,106,.3); border-radius: .1375rem; font-weight: 700; }
 .st-achievement__bond { display: flex; align-items: center; justify-content: center; width: 1.31875rem; aspect-ratio: 1; margin: .38rem 0 .175rem; background-position: center; background-size: contain; }
 .st-achievement__bond .bglyph { width: 83.4%; height: 83.4%; }
@@ -200,7 +200,7 @@
   .st-achievement__detail { grid-template-columns: minmax(0, 1fr) 1rem; gap: .15rem; padding-left: .2rem; }
   .st-achievement__lineup { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .12rem; }
 }
-.st-favorites__heading, .st-strategies__heading, .st-bond-members__heading { font-family: 'Official Stats Labels', var(--font-ui, sans-serif); font-weight: 500; color: #898989; }
+.st-favorites__heading, .st-strategies__heading, .st-bond-members__heading { font-family: 'Official Stats Labels', sans-serif; font-weight: 500; color: #898989; }
 .st-favorites__heading { margin-top: 0; }
 .st-top-bonds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: max(.18rem, calc(10px * var(--sp-ui, 1))); max-width: 9rem; margin: .18rem auto .3rem; }
 .st-top-bond { display: flex; flex-direction: column; align-items: center; min-width: 0; }
@@ -210,7 +210,7 @@
 .st-top-bond__art .bglyph img { width: 100%; height: 100%; object-fit: contain; }
 .st-top-bond__rank { position: absolute; top: 7.8%; left: 7.8%; font-family: var(--font-num); font-size: max(.225rem, 9px); line-height: 1; color: rgba(233, 233, 233, .3); }
 .st-top-bond__text { width: 100%; min-width: 0; text-align: center; }
-.st-top-bond__name { display: block; font-family: 'Official Stats Labels', var(--font-ui, sans-serif); font-size: max(.20625rem, 11px); line-height: 1.3; color: #e9e9e9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st-top-bond__name { display: block; font-family: 'Official Stats Labels', sans-serif; font-size: max(.20625rem, 11px); line-height: 1.3; color: #e9e9e9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .st-bond-members { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(1.3375rem, 100%), 1fr)); max-width: 8.025rem; margin: .1rem auto 0; padding: 0; list-style: none; }
 .st-bond-member { position: relative; display: flex; align-items: center; justify-content: center; width: 100%; max-width: 1.3375rem; aspect-ratio: 1; justify-self: center; background-position: center; background-size: contain; background-repeat: no-repeat; }
 .st-bond-member__avatar { width: 77.1%; height: 77.1%; object-fit: contain; border-radius: 50%; mask: radial-gradient(circle, #fff 50%, transparent 67%); }
@@ -228,7 +228,7 @@
 .st-top-strategy__art .bandicon img, .st-strategy-badge__art .bandicon img { object-fit: contain; }
 .st-top-strategy__rank { position: absolute; z-index: 1; top: 7.8%; left: 7.8%; font-family: var(--font-num); font-size: max(.225rem, 9px); line-height: 1; color: rgba(233, 233, 233, .3); }
 .st-top-strategy__text { min-width: 0; }
-.st-top-strategy__name { display: block; font-family: 'Official Stats Labels', var(--font-ui, sans-serif); font-size: max(.20625rem, 11px); line-height: 1.3; color: #e9e9e9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st-top-strategy__name { display: block; font-family: 'Official Stats Labels', sans-serif; font-size: max(.20625rem, 11px); line-height: 1.3; color: #e9e9e9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .st-top-strategy__count { display: flex; align-items: baseline; gap: .04rem; margin-top: max(.125rem, calc(5px * var(--sp-ui, 1))); font-family: 'Official Stats Numerals', var(--font-num); line-height: 1; }
 .st-top-strategy__count > span { color: #fff; font-size: max(.1625rem, 10px); }
 .st-top-strategy__count > b { color: #4ed7b8; font-size: max(.31875rem, 16px); font-weight: 400; }
@@ -237,7 +237,7 @@
 .st-strategy-badge__art { position: relative; width: min(100%, 1.275rem); aspect-ratio: 1; }
 .st-strategy-badge__art .bandicon { width: 101.96%; height: 101.96%; }
 .st-strategy-badge__mark { position: absolute; top: -10.8%; right: -10.8%; width: 82.35%; height: 84.8%; object-fit: contain; pointer-events: none; }
-.st-strategy-badge__name { max-width: 100%; margin-top: max(.09rem, calc(6px * var(--sp-ui, 1))); font-family: 'Official Stats Labels', var(--font-ui, sans-serif); font-size: max(.20625rem, 11px); color: #e9e9e9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st-strategy-badge__name { max-width: 100%; margin-top: max(.09rem, calc(6px * var(--sp-ui, 1))); font-family: 'Official Stats Labels', sans-serif; font-size: max(.20625rem, 11px); color: #e9e9e9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 480px) {
   .st-strategy-badges { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
@@ -317,7 +317,7 @@
   background: var(--st-title-glow, radial-gradient(ellipse, rgba(64, 238, 200, .85), transparent 75%)) center / contain no-repeat;
   pointer-events: none;
 }
-.st-titlehex__name { font-family: 'Official Stats Labels', var(--font-ui, sans-serif); font-size: max(.15rem, 11px); line-height: 1; color: #75948d; overflow-wrap: anywhere; }
+.st-titlehex__name { font-family: 'Official Stats Labels', sans-serif; font-size: max(.15rem, 11px); line-height: 1; color: #75948d; overflow-wrap: anywhere; }
 
 /* what counts (the rule of ui/stats.js countsTowardStats) */
 .st-rule { display: flex; flex-wrap: wrap; align-items: center; gap: .06rem; margin: .24rem 0 0; font-size: max(.14rem, 10px); line-height: 1.6; color: var(--text-lo); }
