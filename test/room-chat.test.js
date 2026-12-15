@@ -28,6 +28,15 @@ test('chat counts code points, rejects controls, and caps local history without 
   assert.ok(validChatText(max));
   assert.equal(truncateChat(max + '中'), max);
   for (const v of [null, {}, 3, '  ', max + '中', 'a\nb', 'a\u0000', 'a\u2028', 'a\ud800']) assert.equal(validChatText(v), false);
+  // nothing a reader cannot see and nothing that reorders the line (§37.518): bidi overrides / embeddings / isolates,
+  // zero-width space / non-joiner, LRM, BOM, soft hyphen; and no line made only of joiners or combining marks
+  for (const v of ['a\u202eops', '\u202ashan', 'x\u2066y\u2069', 'a\u200eb', '\ufeffhi', '\u00ad', '\u200b'.repeat(4), 'a\u200bb', 'a\u200cb', '\u200d\u200d', '\u0301\u0301']) {
+    assert.equal(validChatText(v), false, JSON.stringify(v));
+  }
+  // ZWJ emoji, a flag tag sequence and a combining accent stay legal
+  for (const v of ['👩\u200d💻', '🏴\u{e0067}\u{e0062}\u{e0065}\u{e006e}\u{e0067}\u{e007f}', 'cafe\u0301', '给山']) {
+    assert.ok(validChatText(v), JSON.stringify(v));
+  }
   const old = Array.from({ length: 100 }, (_, i) => i);
   assert.deepEqual(appendChat(old, 100), [...old.slice(1), 100]);
   assert.equal(old.length, 100);

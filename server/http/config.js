@@ -10,6 +10,7 @@
 //     with a warning when the server starts, and an explicit startServer() option still wins over the environment;
 //   * SP_MAX_SPECTATORS overrides how many spectator seats a co-op room has (1–8, default MAX_SPECTATORS = 2). Unlike
 //     the global caps, 0 does not turn spectating off: 0, a negative, junk, or a value above 8 warns once and keeps 2;
+//   * SP_ROOM_CHAT=1 (or the `roomChat: true` option, which wins) → 同盟 text chat (DESIGN §37.518); off unless exactly '1';
 //   * SP_ASSET_INDEX=0 (or the `assetIndex: false` option) → no content-hash index: plain asset URLs, size-mtime ETags
 //     (assetIndex.js); the index of the default public/ persists in .cache/asset-hashes.json;
 //   * SP_VERSIONS ('all' or a comma list of shared/versions.js ids), SP_VERSION_DEFAULT and SP_MAX_VERSION_HOSTS (or the
