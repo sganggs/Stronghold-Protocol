@@ -138,7 +138,7 @@ import {
   snapHud, activeBubbles, shortcutFor, shortcutBlocked, prepShortcutsSuspended, closesOnFieldPress, phaseTotalSeconds, homeFieldId, ownFieldId, normalizeSp, normalizePersonalChoice, sortedPlayers,
   terrainInfo, deviceInfo, deviceTipAt, noteDeviceUnits, deviceUnitsForEntry,
   countdownState, shopBlockReason, stageOverrides, effectiveStage, watchTarget, dropFailureReason,
-  previewEnemyKey, prepCamera, prepCameraFor, deployFoldsShop, deployZoomStep, deployZoomRemember, prepDeployCamera, deployFieldOf, fieldTile, panelSide, panelSlots, bondPopupPlace, PHONE_PANEL_QUERY, PHONE_PANEL_K, unitLoadout, deployedRecord,
+  previewEnemyKey, prepCamera, prepCameraFor, deployFoldsShop, deployZoomStep, deployZoomRemember, prepDeployCamera, deployFieldOf, fieldTile, panelSide, panelSlots, bondPopupPlace, PHONE_PANEL_QUERY, PHONE_PANEL_K, unitLoadout, deployedRecord, hoverPickFresh,
   mergeTarget, mergeProgress, modeOffBonds, readyFundsPrompt, readyCommandPrompt, readyOverflowPrompt, readyPrompt, readyShopFold, ownerBandId, ownDiyRecord, ownStandIn, roundStartReplay, heldDraftPub,
 } from '../ui/gameLogic.js';
 import { toast } from '../ui/toasts.js';
@@ -1834,10 +1834,15 @@ function MatchScreen() {
 
   // ---- keyboard ---------------------------------------------------------------------------------------------
   useEffect(() => {
-    // Q/X prefer the current selection; with none, hit-test the pointer again on keydown.
+    // Q/X prefer the current selection; with none, hit-test the pointer again on keydown — but only on the camera
+    // framing the pointer was tracked on (PR #1096): the shop-fold zoom (GitHub #5 / #602) keeps the client point
+    // still while the board moves under it, so a stale hover would name the neighbouring operator.
     let pointer = null;
     const trackPointer = (e) => {
-      pointer = e.pointerType === 'touch' ? null : { x: e.clientX, y: e.clientY, buttons: e.buttons };
+      pointer = e.pointerType === 'touch' ? null : {
+        x: e.clientX, y: e.clientY, buttons: e.buttons,
+        cam: live.current.view?.hoverCamera?.()?.params || null,
+      };
     };
     const clearPointer = () => { pointer = null; };
     const leaveWindow = (e) => { if (!e.relatedTarget) clearPointer(); };
@@ -1917,7 +1922,12 @@ function MatchScreen() {
       }
       if (act === 'retreat' || act === 'sell') {
         if (!L.showPrep || L.drag || L.facing || L.selBusy || L.pen || pointer?.buttons) return;
-        const uid = L.sel ? L.sel.uid : pointer ? L.view?.pieceAtClientPoint(pointer.x, pointer.y) : null;
+        let uid = L.sel ? L.sel.uid : null;
+        if (uid == null && pointer) {
+          // a hover tracked before a zoom / fold / resize is refused until the pointer moves again (PR #1096)
+          const now = L.view?.hoverCamera?.();
+          if (hoverPickFresh(pointer.cam, now?.params, now?.flight)) uid = L.view?.pieceAtClientPoint(pointer.x, pointer.y);
+        }
         const target = Number.isInteger(uid) ? L.placeCtx.pieces.get(uid) : null;
         if (target?.piece.kind !== 'chess') return;
         const available = underframeActions(L.placeCtx, uid);

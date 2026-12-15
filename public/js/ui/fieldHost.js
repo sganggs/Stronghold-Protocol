@@ -36,7 +36,7 @@ function themeFetch(url, init) {
   return fetch(url, init);
 }
 
-const OPTIONAL = ['trapCheer', 'finishBattle', 'pieceScreenRect', 'pieceAtClientPoint', 'setSettings', 'setMe', 'setSkins', 'off', 'tileScreen', 'holdPiece', 'setPieceDir', 'setPen', 'prepField', 'stripesUnder', 'replayDeploys'];
+const OPTIONAL = ['trapCheer', 'finishBattle', 'pieceScreenRect', 'pieceAtClientPoint', 'hoverCamera', 'setSettings', 'setMe', 'setSkins', 'off', 'tileScreen', 'holdPiece', 'setPieceDir', 'setPen', 'prepField', 'stripesUnder', 'replayDeploys'];
 
 /**
  * Camera padding (px) that keeps the field clear of the DOM HUD (top bar + bond strip, team panel, shop bar /
