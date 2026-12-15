@@ -27,6 +27,7 @@ pub fn warn(msg: impl AsRef<str>) {
     eprintln!("sp-shield: warn {}", msg.as_ref());
 }
 
+#[cfg(windows)]
 unsafe extern "system" fn ctrl_handler(_ctrl_type: u32) -> i32 {
     let n = CTRL_COUNT.fetch_add(1, Ordering::SeqCst);
     STOP.store(true, Ordering::SeqCst);
@@ -47,6 +48,7 @@ unsafe extern "system" fn ctrl_handler(_ctrl_type: u32) -> i32 {
     1 // 已处理，阻止默认终止
 }
 
+#[cfg(windows)]
 extern "system" {
     fn SetConsoleCtrlHandler(
         handler: Option<unsafe extern "system" fn(u32) -> i32>,
@@ -57,6 +59,7 @@ extern "system" {
 }
 
 /// 让控制台按 UTF-8 显示中文（仅影响当前控制台，尽力而为）。
+#[cfg(windows)]
 pub fn enable_utf8_console() {
     unsafe {
         SetConsoleOutputCP(65001);
@@ -64,14 +67,53 @@ pub fn enable_utf8_console() {
     }
 }
 
+#[cfg(unix)]
+pub fn enable_utf8_console() {}
+
+#[cfg(windows)]
 pub fn install_ctrl_handler() {
     unsafe {
         SetConsoleCtrlHandler(Some(ctrl_handler), 1);
     }
 }
 
+#[cfg(unix)]
+extern "C" fn unix_sig_handler(_sig: i32) {
+    let n = CTRL_COUNT.fetch_add(1, Ordering::SeqCst);
+    STOP.store(true, Ordering::SeqCst);
+    if n >= 1 {
+        std::process::exit(130);
+    }
+    if let Some(addr) = WAKE_ADDR.get() {
+        if let Ok(sa) = addr.parse::<std::net::SocketAddr>() {
+            let sa = if sa.ip().is_unspecified() {
+                std::net::SocketAddr::from((std::net::Ipv4Addr::LOCALHOST, sa.port()))
+            } else {
+                sa
+            };
+            let _ = std::net::TcpStream::connect_timeout(&sa, std::time::Duration::from_millis(300));
+        }
+    }
+}
+
+#[cfg(unix)]
+extern "C" {
+    fn signal(sig: i32, handler: usize) -> usize;
+}
+
+#[cfg(unix)]
+pub fn install_ctrl_handler() {
+    const SIGINT: i32 = 2;
+    const SIGTERM: i32 = 15;
+    unsafe {
+        signal(SIGINT, unix_sig_handler as usize);
+        signal(SIGTERM, unix_sig_handler as usize);
+    }
+}
+
 /// 尽力收紧 Windows ACL：去掉继承、只保留当前用户 / SYSTEM / Administrators。
 /// 非 NTFS 或权限不足时返回 Err（调用方只告警，不失败）。
+#[cfg(windows)]
 pub fn tighten_acl(path: &Path) -> Result<(), String> {
     let p = path.to_string_lossy().to_string();
     let user = std::env::var("USERNAME").map_err(|_| "无法读取环境变量 USERNAME".to_string())?;
@@ -105,6 +147,13 @@ pub fn tighten_acl(path: &Path) -> Result<(), String> {
         ));
     }
     Ok(())
+}
+
+#[cfg(unix)]
+pub fn tighten_acl(path: &Path) -> Result<(), String> {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))
+        .map_err(|e| format!("chmod 0600 失败: {e}"))
 }
 
 /// 解析 `host:port`（要求显式端口；IPv6 请用 `[::1]:port`）。

@@ -1,11 +1,12 @@
-//! 运行时动态加载 wfp.dll（kernel32 LoadLibraryW / GetProcAddress）。
+//! 运行时动态加载 WFP 共享库（Windows: LoadLibraryW/GetProcAddress; Unix: dlopen/dlsym）。
 //!
-//! 不使用 wfp.lib 导入库，避免 MSVC 运行库/链接器版本不匹配。
-//! 所有结构体与函数签名以 `dist/dynamic/include/wfp/wfp_c.h` 为准。
+//! 不使用静态导入库，避免运行库/链接器版本不匹配。
+//! 所有结构体与函数签名以 `vendor/wfp-minimal/include/wfp/wfp_c.h` 为准。
 
 #![allow(non_camel_case_types, non_snake_case, dead_code)]
 
 use std::ffi::{c_char, c_void, CStr};
+#[cfg(windows)]
 use std::os::windows::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
@@ -86,11 +87,27 @@ pub struct wfp_bench_result_t {
     pub server_crypto_ops: u64,
 }
 
+#[cfg(windows)]
 #[link(name = "kernel32")]
 extern "system" {
     fn LoadLibraryW(lp_lib_file_name: *const u16) -> *mut c_void;
     fn GetProcAddress(h_module: *mut c_void, lp_proc_name: *const u8) -> *mut c_void;
 }
+
+#[cfg(unix)]
+#[cfg_attr(target_os = "linux", link(name = "dl"))]
+extern "C" {
+    fn dlopen(filename: *const c_char, flags: i32) -> *mut c_void;
+    fn dlsym(handle: *mut c_void, symbol: *const c_char) -> *mut c_void;
+    fn dlerror() -> *const c_char;
+}
+
+#[cfg(windows)]
+const DEFAULT_LIB_NAME: &str = "wfp.dll";
+#[cfg(target_os = "macos")]
+const DEFAULT_LIB_NAME: &str = "libwfp.dylib";
+#[cfg(all(unix, not(target_os = "macos")))]
+const DEFAULT_LIB_NAME: &str = "libwfp.so";
 
 pub struct Api {
     pub version: unsafe extern "system" fn() -> *const c_char,
@@ -189,7 +206,7 @@ pub fn resolve_dll_path(explicit: Option<&str>) -> Result<(PathBuf, String), Str
     let mut candidates: Vec<(PathBuf, String)> = Vec::new();
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
-            candidates.push((dir.join("wfp.dll"), "可执行文件同目录".to_string()));
+            candidates.push((dir.join(DEFAULT_LIB_NAME), "可执行文件同目录".to_string()));
         }
     }
 
@@ -200,20 +217,65 @@ pub fn resolve_dll_path(explicit: Option<&str>) -> Result<(PathBuf, String), Str
         tried.push(format!("{} ({})", path.display(), source));
     }
     Err(format!(
-        "未找到 wfp.dll，已尝试：\n  {}",
+        "未找到 {DEFAULT_LIB_NAME}，已尝试：\n  {}",
         tried.join("\n  ")
     ))
 }
 
+#[cfg(windows)]
 fn wide(path: &Path) -> Vec<u16> {
     path.as_os_str().encode_wide().chain(std::iter::once(0)).collect()
 }
 
+#[cfg(windows)]
+unsafe fn open_library(path: &Path) -> Result<*mut c_void, String> {
+    let w = wide(path);
+    let lib = LoadLibraryW(w.as_ptr());
+    if lib.is_null() {
+        return Err(format!(
+            "LoadLibraryW 失败: {}（os error {}）",
+            path.display(),
+            std::io::Error::last_os_error()
+        ));
+    }
+    Ok(lib)
+}
+
+#[cfg(unix)]
+unsafe fn open_library(path: &Path) -> Result<*mut c_void, String> {
+    use std::os::unix::ffi::OsStrExt;
+    let cpath = std::ffi::CString::new(path.as_os_str().as_bytes())
+        .map_err(|_| format!("非法库路径: {}", path.display()))?;
+    const RTLD_NOW: i32 = 2;
+    let lib = dlopen(cpath.as_ptr(), RTLD_NOW);
+    if lib.is_null() {
+        let err = dlerror();
+        let msg = if err.is_null() {
+            "unknown dlopen error".to_string()
+        } else {
+            CStr::from_ptr(err).to_string_lossy().into_owned()
+        };
+        return Err(format!("dlopen 失败: {} ({msg})", path.display()));
+    }
+    Ok(lib)
+}
+
+#[cfg(windows)]
 unsafe fn symbol<T: Copy>(lib: *mut c_void, name: &str) -> Result<T, String> {
     let cname = std::ffi::CString::new(name).map_err(|_| format!("非法导出名: {name}"))?;
     let proc = GetProcAddress(lib, cname.as_ptr() as *const u8);
     if proc.is_null() {
-        return Err(format!("wfp.dll 缺少导出函数: {name}"));
+        return Err(format!("{DEFAULT_LIB_NAME} 缺少导出函数: {name}"));
+    }
+    Ok(std::mem::transmute_copy::<*mut c_void, T>(&proc))
+}
+
+#[cfg(unix)]
+unsafe fn symbol<T: Copy>(lib: *mut c_void, name: &str) -> Result<T, String> {
+    let cname = std::ffi::CString::new(name).map_err(|_| format!("非法导出名: {name}"))?;
+    let proc = dlsym(lib, cname.as_ptr());
+    if proc.is_null() {
+        return Err(format!("{DEFAULT_LIB_NAME} 缺少导出函数: {name}"));
     }
     Ok(std::mem::transmute_copy::<*mut c_void, T>(&proc))
 }
@@ -230,15 +292,7 @@ macro_rules! load_api {
 
 impl Api {
     fn load(path: PathBuf, source: String) -> Result<Api, String> {
-        let w = wide(&path);
-        let lib = unsafe { LoadLibraryW(w.as_ptr()) };
-        if lib.is_null() {
-            return Err(format!(
-                "LoadLibraryW 失败: {}（os error {}）",
-                path.display(),
-                std::io::Error::last_os_error()
-            ));
-        }
+        let lib = unsafe { open_library(&path)? };
         load_api!(lib, path, source,
             "wfp_version" => version: unsafe extern "system" fn() -> *const c_char,
             "wfp_abi_version" => abi_version: unsafe extern "system" fn() -> u32,

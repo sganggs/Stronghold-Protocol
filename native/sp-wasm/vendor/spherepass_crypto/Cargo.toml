@@ -1,0 +1,16 @@
+[package]
+name = "spherepass_crypto"
+version = "2.0.0"
+edition = "2021"
+description = "SpherePassCrypto v2.0: Geometric-Logarithmic Key Derivation, Ristretto255 Three-Pass (<100us), AVX2 AEAD & OpenCL GPU Batch Acceleration"
+license = "MIT OR Apache-2.0"
+
+[lib]
+name = "spherepass_crypto"
+crate-type = ["rlib", "staticlib", "cdylib"]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "unwind"

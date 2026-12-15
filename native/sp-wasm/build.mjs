@@ -34,7 +34,7 @@ const OUT_FILE = join(OUT_DIR, 'sp-core.wasm');
 const HASH_FILE = join(OUT_FILE + '.sha256');
 const ARTIFACT = join(HERE, 'target', 'wasm32-unknown-unknown', 'release', 'sp_wasm.wasm');
 const TARGET = 'wasm32-unknown-unknown';
-const CARGO_ARGS = ['build', '--release', '--target', TARGET];
+const CARGO_ARGS = ['build', '--release', '--target', TARGET, '--offline'];
 
 const argv = new Set(process.argv.slice(2));
 
@@ -220,7 +220,7 @@ const cargo = findCargo();
 if (!cargo) {
   fail(
     'cargo not found. Install the Rust toolchain (https://rustup.rs) and ensure\n' +
-      '        %USERPROFILE%\\.cargo\\bin is on PATH, then re-run.',
+      '        ~/.cargo/bin is on PATH, then re-run.',
   );
 }
 log(`cargo: ${cargo}`);

@@ -9,8 +9,9 @@
 //
 // * The origin keeps serving plain HTTP on 127.0.0.1:3000 (unchanged `npm start`, `HOST=127.0.0.1`);
 // * the edge terminates TLS with the local CA minted by server/secure/tls.js (or SP_TLS_CERT/KEY);
-// * with SP_EDGE_TUNNEL=wfp the hop to the origin is the WFP tunnel (AES-256-GCM, multiplexed, rekeying), driven by
-//   native/sp-shield/bin/sp-shield.exe; with SP_EDGE_TUNNEL=direct it is loopback TCP (one machine / tests);
+// * with SP_EDGE_TUNNEL=wfp the hop to the origin is the WFP tunnel (AES-256-GCM, multiplexed, rekeying), using the
+//   native sp-shield sidecar when built or the built-in pure Node.js WFP engine (SP_WFP_IMPL=auto|native|node);
+//   with SP_EDGE_TUNNEL=direct it is loopback TCP (one machine / tests);
 // * WebSocket upgrades are tunnelled as raw bytes, so /ws is wss:// to the browser and ordinary HTTP/1.1 upstream.
 //
 // Environment:
@@ -22,7 +23,8 @@
 //   SP_EDGE_TARGET     target the WFP server dials (default 127.0.0.1:3000)
 //   SP_WFP_SERVER      WFP server address for wfp mode (required), e.g. game.example.com:9443
 //   SP_WFP_DERIV       client DerivArray file (default .sp-shield/tunnel/wfp-client.deriv)
-//   SP_WFP_BIN         sp-shield.exe (default native/sp-shield/bin/sp-shield.exe)
+//   SP_WFP_IMPL        auto | native | node (default auto: use native sidecar if built, else pure Node.js WFP)
+//   SP_WFP_BIN         sp-shield executable path (default native/sp-shield/bin/sp-shield[.exe])
 //   SP_TLS / SP_TLS_DIR / SP_TLS_CERT / SP_TLS_KEY   as for the game server (server/secure/tls.js)
 //
 // Start the origin side once (on the machine that serves the game):
@@ -47,6 +49,9 @@ import { fileURLToPath } from 'node:url';
 import {
   resolveTls, createTlsServerOptions, createRedirectServer, HSTS_VALUE, CA_DOWNLOAD_PATH,
 } from '../server/secure/tls.js';
+import {
+  keygenToDir, loadClientDerivFile, startWfpClient, startWfpServer,
+} from '../server/secure/wfp.js';
 
 const ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 const log = {
@@ -74,10 +79,71 @@ function parseOrigin(value) {
 // WFP tunnel sidecar
 // ---------------------------------------------------------------------------------------------------
 
+function nativeLibName() {
+  if (process.platform === 'win32') return 'wfp.dll';
+  if (process.platform === 'darwin') return 'libwfp.dylib';
+  return 'libwfp.so';
+}
+
+function defaultNativeBin() {
+  return path.join(ROOT, 'native', 'sp-shield', 'bin', process.platform === 'win32' ? 'sp-shield.exe' : 'sp-shield');
+}
+
+function nativeAvailable(binPath) {
+  const exe = path.resolve(binPath || defaultNativeBin());
+  const lib = path.join(path.dirname(exe), nativeLibName());
+  return fs.existsSync(exe) && fs.existsSync(lib);
+}
+
+class NodeTunnel {
+  constructor() {
+    this.srv = null;
+    this.cli = null;
+    this.dir = null;
+    this.closing = false;
+  }
+
+  async start({ server, deriv, target, localDir }) {
+    let clientDeriv;
+    if (localDir) {
+      fs.mkdirSync(localDir, { recursive: true, mode: 0o700 });
+      this.dir = fs.mkdtempSync(path.join(localDir, 'run-'));
+      const keys = keygenToDir(this.dir, 1n);
+      this.srv = await startWfpServer({ listen: '127.0.0.1:0', serviceKey: keys.serviceKey });
+      server = `127.0.0.1:${this.srv.port}`;
+      clientDeriv = keys.deriv;
+    } else {
+      if (!server || !fs.existsSync(deriv)) {
+        throw new Error('WFP requires SP_WFP_SERVER=<host:port> and a client .deriv file');
+      }
+      clientDeriv = loadClientDerivFile(deriv);
+    }
+    this.cli = await startWfpClient({
+      server,
+      deriv: clientDeriv,
+      local: '127.0.0.1:0',
+      target,
+    });
+    log.info(`WFP tunnel ready (node): 127.0.0.1:${this.cli.port} → ${server} → ${target}`);
+    return { host: '127.0.0.1', port: this.cli.port, label: `wfp:${server}→${target}` };
+  }
+
+  async stop() {
+    if (this.closing) return;
+    this.closing = true;
+    try { await this.cli?.close(); } catch { /* ignore */ }
+    try { await this.srv?.close(); } catch { /* ignore */ }
+    if (this.dir) {
+      try { fs.rmSync(this.dir, { recursive: true, force: true, maxRetries: 3 }); }
+      catch (err) { log.warn(`清理临时目录失败：${err.message}`); }
+    }
+  }
+}
+
 class Tunnel {
   constructor(bin, onFailure) {
-    this.exe = path.resolve(bin || env.SP_WFP_BIN || path.join(ROOT, 'native', 'sp-shield', 'bin', process.platform === 'win32' ? 'sp-shield.exe' : 'sp-shield'));
-    if (!fs.existsSync(this.exe)) throw new Error(`WFP 边车不存在：${this.exe}（运行 npm run native:wfp）`);
+    this.exe = path.resolve(bin || env.SP_WFP_BIN || defaultNativeBin());
+    if (!fs.existsSync(this.exe)) throw new Error(`WFP 边车不存在：${this.exe}（运行 npm run native:wfp，或使用 SP_WFP_IMPL=node）`);
     this.children = new Set();
     this.onFailure = onFailure;
     this.onExit = () => this.stop();
@@ -221,19 +287,27 @@ function createProxy({ host, port, label }, viaWfp) {
 // Main
 // ---------------------------------------------------------------------------------------------------
 
-export async function startEdge({ port, host, redirectPort = 0, mode, target, localDir, bin, tlsOptions, onFailure,
+export async function startEdge({ port, host, redirectPort = 0, mode, target, localDir, bin, impl, tlsOptions, onFailure,
   wfpServer = env.SP_WFP_SERVER, deriv = env.SP_WFP_DERIV, direct = env.SP_EDGE_ORIGIN } = {}) {
   const tls = resolveTls({ log, tls: { ...tlsOptions, enabled: 'on' } });
   if (!tls.enabled) throw new Error('TLS could not be initialised');
   if (mode !== 'wfp' && mode !== 'direct') throw new Error('SP_EDGE_TUNNEL must be direct or wfp');
+  const wfpImpl = String(impl || env.SP_WFP_IMPL || 'auto').trim().toLowerCase();
+  if (!['auto', 'native', 'node'].includes(wfpImpl)) {
+    throw new Error('SP_WFP_IMPL must be auto, native, or node');
+  }
+  const resolvedBin = bin || env.SP_WFP_BIN;
+  const useNative = wfpImpl === 'native' || (wfpImpl === 'auto' && nativeAvailable(resolvedBin));
   let origin;
-  const tunnel = mode === 'wfp' ? new Tunnel(bin, onFailure || (err => log.error(err.message))) : null;
+  const tunnel = mode === 'wfp'
+    ? (useNative ? new Tunnel(resolvedBin, onFailure || (err => log.error(err.message))) : new NodeTunnel())
+    : null;
   try {
     origin = tunnel ? await tunnel.start({ server: wfpServer?.trim(), target, localDir,
       deriv: path.resolve(deriv || path.join(ROOT, '.sp-shield', 'tunnel', 'wfp-client.deriv')) }) : parseOrigin(direct);
     return await listenGateway({ origin, port, host, redirectPort, tls, tunnel });
   } catch (err) {
-    tunnel?.stop();
+    await tunnel?.stop();
     throw err;
   }
 }
@@ -281,7 +355,7 @@ async function listenGateway({ origin, port, host, redirectPort, tls, tunnel }) 
   let closing;
   function close() {
     return closing ??= (async () => {
-      tunnel?.stop();
+      await tunnel?.stop();
       proxy.agent.destroy();
       for (const socket of sockets) socket.destroy();
       await new Promise(resolve => server.close(resolve));

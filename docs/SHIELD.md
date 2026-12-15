@@ -1,7 +1,7 @@
 # SP-Shield —— 从 HTTP 转发到 HTTPS 转发的低延迟无感加密
 
 > 适用版本：本分支 0.4.3
-> 从源码构建时，将 `SpherePassCrypto`（Ristretto255 三段握手 + AEAD）和 `wfp-minimal`（WFP 加密多路复用传输）放在本项目的同级目录。
+> 本项目已完全脱机自包含：`SpherePassCrypto`（Ristretto255 三段握手）和 `wfp-minimal` 均已内嵌至仓库，且 WFP 隧道内置纯 Node.js 实现（零编译即可在全平台脱机运行）。
 
 ---
 
@@ -28,7 +28,7 @@ HTTPS：
 | --- | --- | --- | --- |
 | **A. 原生 HTTPS/WSS** | 不再需要反代/tunnel 才能有 https；浏览器地址栏、`wss://`、HSTS、CA 信任（默认开启） | `SP_TLS=on\|off\|auto` | 仅 Node 内置 `node:https` + 自带 X.509 生成器 |
 | **B. SP-Seal 端到端封包** | TLS 在代理处被解开时，游戏 JSON 仍然只有浏览器和游戏服务器看得懂 | `SP_SEAL=1`（默认开） | SpherePassCrypto → WebAssembly（浏览器与服务端同一份） |
-| **C. WFP 加密转发** | 源站不必暴露公网、不必自己处理 TLS；跨机那一段是 WFP 隧道 | `SP_EDGE_TUNNEL=wfp` | wfp-minimal → `native/sp-shield`（Rust 边车） |
+| **C. WFP 加密转发** | 源站不必暴露公网、不必自己处理 TLS；跨机那一段是 WFP 隧道 | `SP_EDGE_TUNNEL=wfp` | 内置纯 Node.js WFP（默认零编译），或可选 `native/sp-shield` 原生边车 |
 
 ---
 
@@ -65,12 +65,13 @@ HTTPS：
 
 ### 2.3 WFP 加密转发（C 层）
 
-- `native/sp-shield` 是一个零第三方依赖的 Rust 边车，运行时动态加载 `wfp.dll`：
+- 内置纯 Node.js WFP 实现（`server/secure/wfp.js` + `scripts/wfp-tunnel.mjs`）**零编译、跨平台**，在未编译原生边车时由网关自动启用，与原生实现协议完全互通；
+- 可选原生边车 `native/sp-shield`（基于内嵌 `vendor/wfp-minimal` 源码脱机编译，动态加载 `wfp.dll` / `libwfp.so` / `libwfp.dylib`）：
   - `client`：本地 TCP 监听 → 每条连接开一条 WFP 流到固定 target；
   - `serve`：WFP 服务端，按客户端的 target 主动建连；
   - `keygen` / `qos` / `probe`；
 - `scripts/shield-edge.mjs`（`npm run edge`）是边缘网关：HTTPS/WSS 终止 + HTTP 代理 + WebSocket 原样隧道，
-  上游可以是 `direct`（本机/同机容器）或 `wfp`（跨机加密隧道）；
+  上游可以是 `direct`（本机/同机容器）或 `wfp`（跨机加密隧道，`SP_WFP_IMPL=auto|native|node`）；
 - 源站保持 `HOST=127.0.0.1` 明文 HTTP，由 WFP 服务端以 loopback 访问，公网只暴露边缘的 3443 与隧道的 9443。
 
 ---
@@ -97,7 +98,7 @@ $env:SP_TLS='on'; npm start
 
 ### 3.3 单机自动启动 WFP+SPC
 
-使用 Windows 启动脚本选 `3`，或运行 `npm run launch -- --tls wfp --port 3000`。需有 `native/sp-shield/bin/` 下的 `sp-shield.exe` 和 `wfp.dll`；若缺少，先按本机原生构建要求运行 `npm run native:wfp`。无需另开 `npm run edge`。
+使用 Windows 启动脚本选 `3`，或运行 `npm run launch -- --tls wfp --port 3000`。默认**无需任何原生编译**：未检测到原生 `sp-shield` 时自动使用内置纯 Node.js WFP 引擎；若已通过 `npm run native:wfp` 构建原生边车则自动使用原生边车（可用 `SP_WFP_IMPL=node` 或 `native` 显式切换）。无需另开 `npm run edge`。
 
 ```
 HTTPS/WSS 网关（默认 127.0.0.1:3000） → 本机 WFP 客户端 → 本机 WFP 服务端 → 回环 HTTP 游戏源站
@@ -113,14 +114,14 @@ HTTPS/WSS 网关（默认 127.0.0.1:3000） → 本机 WFP 客户端 → 本机 
 
 ### 3.4 跨机：边缘网关 + WFP 隧道
 
-源站机器（只监听 loopback）：
+源站机器（只监听 loopback；原生命令可替换为 `node scripts/wfp-tunnel.mjs` 实现零编译运行）：
 
 ```powershell
 npm install
-node native/sp-shield/build.mjs                 # 构建边车（需要 Rust + MSVC）
-native\sp-shield\bin\sp-shield.exe keygen --dir .sp-shield\tunnel
+# 可选：若需原生 C++ 加速边车，执行 node native/sp-shield/build.mjs；否则将下列 sp-shield 替换为 node scripts/wfp-tunnel.mjs
+node scripts/wfp-tunnel.mjs keygen --dir .sp-shield/tunnel
 $env:HOST='127.0.0.1'; $env:SP_TLS='off'; npm start   # 源站仍然是明文 HTTP:3000（WFP 隧道自己加密）
-native\sp-shield\bin\sp-shield.exe serve --listen 0.0.0.0:9443 --key .sp-shield\tunnel\wfp-server.key
+node scripts/wfp-tunnel.mjs serve --listen 0.0.0.0:9443 --key .sp-shield/tunnel/wfp-server.key
 ```
 
 边缘机器（公网）：
@@ -261,9 +262,11 @@ SP-Seal（客户端会静默跳过握手，游戏照常运行，只是没有端�
 
 | 组件 | 作用 |
 | --- | --- |
-| `native/sp-shield` | Rust 边车，动态加载 `wfp.dll` 的 C ABI；`keygen/serve/client/qos/probe` |
+| `server/secure/wfp.js` | 纯 Node.js WFP v0.7.0 协议实现（零编译、跨平台、与原生边车互通） |
+| `scripts/wfp-tunnel.mjs` | 纯 Node.js WFP 命令行（`keygen`/`serve`/`client`/`probe`） |
+| `native/sp-shield` | 可选 Rust 原生边车，动态加载内嵌 `vendor/wfp-minimal` 编译的共享库 |
 | `scripts/shield-edge.mjs` | 边缘网关：本地 CA/外部证书的 HTTPS/WSS、HTTP 代理、WS 原始字节隧道、可选 WFP 上游 |
-| `wfp.dll` + 密钥/DerivArray | WFP 的 AES-256-GCM 会话与客户端凭据 |
+| `wfp` 共享库/纯 Node + 密钥 | WFP 的 AES-256-GCM 会话与客户端凭据 |
 
 ### 6.2 密钥
 
@@ -319,7 +322,7 @@ SP-Seal（客户端会静默跳过握手，游戏照常运行，只是没有端�
    JIT/缓存侧信道不在本项目的威胁模型内；这不是面向主动本地攻击者的场景。
 4. **服务端进程内存里始终有会话密钥**，能读进程内存的攻击者可以解密；SP-Seal 不防本机 root/管理员。
 5. **浏览器不信任本地 CA 时**，用户必须点过一次「继续访问」，此后才是无警告的 https。
-6. **WFP 的 Suite 0x05 握手不含非对称密钥交换**（见 `wfp-minimal/SECURITY.md`）：隧道适合放在可信网络
+6. **WFP 的 Suite 0x05 握手不含非对称密钥交换**：隧道适合放在可信网络
    （专线/VPN/同机）或叠加 TLS 的链路上；公网裸跑 WFP 时，本项目建议同时在边缘启用 HTTPS（本方案默认如此），
    隧道两端的密钥文件按主机密钥管理。
 7. **性能**：SP-Seal 的加密/压缩在浏览器主线程（WebCrypto 异步），大帧会增加约 0.1–1 ms；服务器侧每帧一次
@@ -374,7 +377,8 @@ SP-Seal（客户端会静默跳过握手，游戏照常运行，只是没有端�
 | `SP_EDGE_TARGET` | `127.0.0.1:3000` | WFP 服务端建连目标 |
 | `SP_WFP_SERVER` | — | WFP 服务端地址（wfp 模式必填） |
 | `SP_WFP_DERIV` | `.sp-shield/tunnel/wfp-client.deriv` | 客户端 DerivArray |
-| `SP_WFP_DLL` | 自动查找 | `wfp.dll` 路径 |
+| `SP_WFP_IMPL` | `auto` | `auto`（有原生边车用原生，否则用内置 Node WFP）/ `native` / `node` |
+| `SP_WFP_DLL` | 自动查找 | 原生边车 `wfp` 共享库路径 |
 
 ### 9.2 `/healthz`
 
@@ -438,16 +442,18 @@ node native/sp-shield/e2e.mjs     # 源站 + keygen + serve + client + 32 并发
 server/secure/
 ├── x509.js           手写 DER/X.509：本地 CA、叶证书、SAN、fingerprint
 ├── tls.js            SP_TLS 模式、证书生命周期、https 选项、308 监听、HSTS
-└── seal.js           服务端 SP-Seal 通道表、能力开关、/healthz 计数
+├── seal.js           服务端 SP-Seal 通道表、能力开关、/healthz 计数
+└── wfp.js            纯 Node.js WFP v0.7.0 协议与隧道引擎（零编译、跨平台）
 shared/secure/
 ├── spCore.js         SpherePassCrypto WASM 加载器（浏览器 fetch / Node fs）
 └── spSeal.js         帧格式、握手状态机、HKDF、AES-GCM、压缩、降级
-native/sp-wasm/       Rust wrapper crate + build.mjs → public/wasm/sp-core.wasm
-native/sp-shield/     Rust WFP 边车（动态加载 wfp.dll）+ build.mjs + e2e.mjs
+native/sp-wasm/       Rust wrapper crate（内嵌 vendor/spherepass_crypto）+ build.mjs → public/wasm/sp-core.wasm
+native/sp-shield/     可选 Rust WFP 边车（内嵌 vendor/wfp-minimal）+ build.mjs + e2e.mjs
 scripts/
 ├── enable-https.mjs  npm run https
-└── shield-edge.mjs   npm run edge
-test/secure/          tls / seal / edge / sp-core 测试
+├── shield-edge.mjs   npm run edge
+└── wfp-tunnel.mjs    纯 Node.js WFP CLI（keygen/serve/client/probe）
+test/secure/          tls / seal / edge / sp-core / wfp-edge 测试
 ```
 
 ---

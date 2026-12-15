@@ -1,14 +1,14 @@
 # native/sp-wasm — SP-Shield WASM core
 
-`cdylib` wrapper around [SpherePassCrypto v2](../../../SpherePassCrypto) that exposes the
-Ristretto255 three-pass handshake and transcript MAC to JavaScript over a stable C ABI.
-The same `sp-core.wasm` is loaded by the browser and by the Node.js server; AEAD is done in
-JavaScript (AES-256-GCM), not here.
+`cdylib` wrapper around the vendored [SpherePassCrypto v2](vendor/spherepass_crypto) crate
+that exposes the Ristretto255 three-pass handshake and transcript MAC to JavaScript over a
+stable C ABI. The same `sp-core.wasm` is loaded by the browser and by the Node.js server; AEAD
+is done in JavaScript (AES-256-GCM), not here.
 
-## Build
+## Build (offline)
 
 ```bash
-node native/sp-wasm/build.mjs            # build + publish public/wasm/sp-core.wasm
+node native/sp-wasm/build.mjs            # build offline + publish public/wasm/sp-core.wasm
 node native/sp-wasm/build.mjs --check    # verify published file, hash record and exports
 ```
 
@@ -19,8 +19,9 @@ The script needs only Node.js built-ins and the Rust toolchain with the
 rustup target add wasm32-unknown-unknown
 ```
 
-The crate has **no third-party dependencies**: `spherepass_crypto` is referenced by path
-(`../../../SpherePassCrypto`, i.e. `D:/DSh workspace/SpherePassCrypto`) and is not modified.
+The crate is completely self-contained and builds with `cargo build --release --target wasm32-unknown-unknown --offline`:
+`spherepass_crypto` is vendored in-repo at `vendor/spherepass_crypto` with zero external crate
+dependencies.
 
 ## ABI v1
 
@@ -52,15 +53,15 @@ every allocation so `memory.grow()` cannot leave stale views.
 `OsRng`: key pairs are derived from a caller-supplied 32-byte seed and step 1 from a
 caller-supplied 32-byte entropy value via `ChaChaDrbg`. The unused SpherePassCrypto
 `ffi`/`gpu` modules still compile (their non-Windows GPU path is a no-op and AVX2 is
-`cfg(target_arch = "x86_64")`), so the upstream source stays untouched.
+`cfg(target_arch = "x86_64")`), so the vendored source stays unmodified.
 
 ## Reference vector
 
-`examples/kat.rs` prints a deterministic handshake computed by the native x86_64 build.
+`examples/kat.rs` prints a deterministic handshake computed by the native host build.
 `test/secure/sp-core.test.mjs` asserts the wasm module reproduces it bit-for-bit
 (C1/C2/C3/session key/fingerprint/MAC), which proves the wasm32 arithmetic matches the
 native library.
 
 ```bash
-cd native/sp-wasm && cargo run --release --example kat
+cd native/sp-wasm && cargo run --release --offline --example kat
 ```

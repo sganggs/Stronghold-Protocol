@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // sp-shield 真实端到端验证（无第三方依赖）
 //
-//   node e2e.mjs               在本机跑完整链路：HTTP 源站 → serve → client → HTTP 200
+//   node e2e.mjs               跑完整链路：HTTP 源站 → serve → client → HTTP 200（无原生产物时自动使用内置 Node WFP）
+//   node e2e.mjs --node        强制使用内置纯 Node.js WFP（scripts/wfp-tunnel.mjs）
 //   node e2e.mjs --keep        保留临时密钥/日志目录，便于排查
-//   node e2e.mjs --with-qos    额外跑一次 qos 门禁基准
+//   node e2e.mjs --with-qos    额外跑一次 qos 门禁基准（仅原生模式）
 //
 // 拓扑：
 //   [node:http 源站 127.0.0.1:P0] <-TCP- [serve 127.0.0.1:随机] <==WFP==> [client 127.0.0.1:随机]
@@ -26,16 +27,25 @@ const WITH_QOS = process.argv.includes('--with-qos');
 const MESSAGE = 'stronghold-sp-shield-e2e-ok';
 const CONCURRENCY = 32;
 
-const EXE = (() => {
-  const bin = path.join(ROOT, 'bin', 'sp-shield.exe');
-  if (fs.existsSync(bin)) return bin;
-  const rel = path.join(ROOT, 'target', 'release', 'sp-shield.exe');
-  if (fs.existsSync(rel)) {
-    console.log(`[note] 未找到 bin/sp-shield.exe，改用 ${rel}（建议先运行 node build.mjs）`);
-    return rel;
+const FORCE_NODE = process.argv.includes('--node');
+const NODE_TUNNEL = path.resolve(ROOT, '..', '..', 'scripts', 'wfp-tunnel.mjs');
+const IS_WIN = process.platform === 'win32';
+const EXE_NAME = IS_WIN ? 'sp-shield.exe' : 'sp-shield';
+const LIB_NAME = IS_WIN ? 'wfp.dll' : process.platform === 'darwin' ? 'libwfp.dylib' : 'libwfp.so';
+
+const RUNNER = (() => {
+  if (!FORCE_NODE) {
+    const bin = path.join(ROOT, 'bin', EXE_NAME);
+    const lib = path.join(ROOT, 'bin', LIB_NAME);
+    if (fs.existsSync(bin) && fs.existsSync(lib)) return { cmd: bin, prefix: [], isNode: false };
+    const rel = path.join(ROOT, 'target', 'release', EXE_NAME);
+    if (fs.existsSync(rel) && fs.existsSync(lib)) {
+      console.log(`[note] 未找到 bin/${EXE_NAME}，改用 ${rel}（建议先运行 node build.mjs）`);
+      return { cmd: rel, prefix: [], isNode: false };
+    }
   }
-  console.error('e2e: 找不到 sp-shield.exe，请先运行: node build.mjs');
-  process.exit(1);
+  console.log(`[note] ${FORCE_NODE ? '已指定 --node' : '未找到原生边车'}，使用内置纯 Node.js WFP (${NODE_TUNNEL})`);
+  return { cmd: process.execPath, prefix: [NODE_TUNNEL], isNode: true };
 })();
 
 const state = { origin: null, serve: null, client: null };
@@ -51,8 +61,8 @@ function check(name, cond, detail = '') {
   }
 }
 
-function runSync(exe, args, label) {
-  const r = spawnSync(exe, args, { encoding: 'utf8', windowsHide: true });
+function runSync(runner, args, label) {
+  const r = spawnSync(runner.cmd, [...runner.prefix, ...args], { encoding: 'utf8', windowsHide: true });
   const out = (r.stdout || '').trim();
   const err = (r.stderr || '').trim();
   if (r.status !== 0) {
@@ -69,7 +79,7 @@ class Proc {
     this.exitCode = null;
     this.matchers = new Set();
     this.startedAt = Date.now();
-    this.child = spawn(EXE, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    this.child = spawn(RUNNER.cmd, [...RUNNER.prefix, ...args], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
     this.child.stdout.setEncoding('utf8');
     this.child.stderr.setEncoding('utf8');
     this.child.on('error', (e) => {
@@ -145,7 +155,11 @@ class Proc {
     this.child.kill();
     const r = await Promise.race([this.exitPromise, sleep(5000).then(() => null)]);
     if (r === null) {
-      spawnSync('taskkill', ['/F', '/T', '/PID', String(this.child.pid)], { windowsHide: true });
+      if (IS_WIN) {
+        spawnSync('taskkill', ['/F', '/T', '/PID', String(this.child.pid)], { windowsHide: true });
+      } else {
+        try { this.child.kill('SIGKILL'); } catch { /* ignore */ }
+      }
       await Promise.race([this.exitPromise, sleep(3000)]);
     }
   }
@@ -239,7 +253,7 @@ async function main() {
   const derivPath = path.join(keyDir, 'wfp-client.deriv');
 
   // 2) keygen
-  const kg = runSync(EXE, ['keygen', '--dir', keyDir, '--client-id', '1'], 'keygen');
+  const kg = runSync(RUNNER, ['keygen', '--dir', keyDir, '--client-id', '1'], 'keygen');
   for (const p of [keyPath, derivPath]) {
     check(`keygen 生成 ${path.basename(p)}`, fs.existsSync(p), `${fs.statSync(p).size} bytes`);
   }
@@ -367,8 +381,8 @@ async function main() {
 
   // 8) probe 健康检查（新会话）
   const probe = spawnSync(
-    EXE,
-    ['probe', '--server', serveAddr, '--deriv', derivPath, '--target', `127.0.0.1:${originPort}`],
+    RUNNER.cmd,
+    [...RUNNER.prefix, 'probe', '--server', serveAddr, '--deriv', derivPath, '--target', `127.0.0.1:${originPort}`],
     { encoding: 'utf8', windowsHide: true }
   );
   const probeOut = (probe.stdout || '').trim();
@@ -427,9 +441,9 @@ async function main() {
   check('client stderr 无 error/panic', badClient.length === 0, badClient.join(' | ') || 'stderr 无输出');
 
   // 11) 可选 qos
-  if (WITH_QOS) {
+  if (WITH_QOS && !RUNNER.isNode) {
     console.log('[11] qos 门禁基准 ...');
-    const q = spawnSync(EXE, ['qos', '--bytes', '67108864', '--streams', '4'], { encoding: 'utf8', windowsHide: true });
+    const q = spawnSync(RUNNER.cmd, [...RUNNER.prefix, 'qos', '--bytes', '67108864', '--streams', '4'], { encoding: 'utf8', windowsHide: true });
     console.log((q.stdout || '').trim());
     if ((q.stderr || '').trim()) console.log((q.stderr || '').trim());
     check('qos 基准返回 0', q.status === 0, `exit=${q.status}`);

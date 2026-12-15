@@ -13,9 +13,8 @@ name = "sp_wasm"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-# Sibling checkout of the dependency project at D:/DSh workspace/SpherePassCrypto.
-# From native/sp-wasm: ../../../SpherePassCrypto == D:/DSh workspace/SpherePassCrypto.
-spherepass_crypto = { path = "../../../SpherePassCrypto" }
+# Vendored in-repo SpherePassCrypto v2 crate (MIT OR Apache-2.0, zero external crates).
+spherepass_crypto = { path = "vendor/spherepass_crypto" }
 
 [profile.release]
 opt-level = 3
