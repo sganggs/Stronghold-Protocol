@@ -1,5 +1,5 @@
-// Client issue #20 (real browser regression): after a shop-fold zoom, X must not sell the neighbouring operator.
-// Run with SP_E2E=1 CHROME_PATH=... node --test test/ui/issue20-zoom-hotkey.e2e.test.js
+// PR #1096 (real browser regression): after a shop-fold zoom, X on a hovered (not selected) operator must not sell the
+// neighbouring one. Run with SP_E2E=1 CHROME_PATH=... node --test test/ui/hover-hotkey-camera.e2e.test.js
 //
 // The pre-fix code re-hit-tested the last pointer position on every keydown; a fold changes the camera from the shop
 // framing to the shop-collapsed framing, so the same client point lands on the adjacent tile. The fix records the
@@ -13,7 +13,7 @@ const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Conte
 const ENABLED = process.env.SP_E2E === '1' && existsSync(CHROME);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-describe('issue #20: a shop-fold zoom never redirects X/Q to the neighbouring operator', { skip: !ENABLED && 'set SP_E2E=1 and CHROME_PATH' }, () => {
+describe('a shop-fold zoom never redirects X/Q to the neighbouring operator (PR #1096)', { skip: !ENABLED && 'set SP_E2E=1 and CHROME_PATH' }, () => {
   let srv, browser;
   before(async () => {
     const { startServer } = await import('../../server/index.js');

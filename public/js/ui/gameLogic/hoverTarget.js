@@ -1,16 +1,16 @@
 // ui/gameLogic/hoverTarget.js — when a hovered operator hotkey (Q retreat / X sell) may use the last pointer pick.
 //
-// `screens/game.js` only remembers the pointer's client coordinates and resolves them again on keydown: pieces can
-// have moved, and a click selection must not redirect a destructive action (test/ui/hover-hotkeys.e2e.test.js).
-// Hit-testing again is right *only while the camera is the one the pointer was tracked on*. The shop-fold zoom
-// (`ui/gameLogic/foldCamera.js`, public issue #5) flies the prep camera from the shop framing to the shop-collapsed
-// framing: the same client point then projects onto the neighbouring tile. Pressing X in that window sold the
-// neighbour (client issue #20). The camera is identified by its framing parameters — `Camera.params()` is the
-// serialised state used by `presetCamera` / `lerpCamera` / debug stats.
+// Q/X act on the selected operator first (GitHub #859); with nothing selected, `screens/game.js` resolves the pointer's
+// last client coordinates again on keydown (pieces can have moved; test/ui/hover-hotkeys.e2e.test.js). That is right
+// *only while the board is framed as it was when the pointer was tracked*. The shop-fold zoom (`foldCamera` in
+// ui/gameLogic/camera.js, GitHub #5 / #602) flies the prep camera while the pointer stays still: the same client point
+// then lands on the neighbouring tile, and X sold the neighbour (PR #1096, lilyco-42). The view reports its framing
+// with `hoverCamera()` — the engine's `Camera.params()` (render/projection.js), the DOM fallback's board rect — and
+// whether the camera is still flying.
 //
-// Pure so the rule can be pinned without a browser; the view passes `cam.params()` at pointer time and keydown time.
+// Pure so the rule can be pinned without a browser.
 
-/** Stable string for a camera's framing (parameter order is fixed by projection.js Camera.params()). */
+/** Stable string for a framing (the keys of projection.js Camera.params(); the fallback fills tx/ty/scale/dist). */
 export function cameraKey(params) {
   if (!params || typeof params !== 'object') return '';
   return ['tx', 'ty', 'tz', 'tilt', 'dist', 'scale', 'cx', 'cy']
@@ -19,14 +19,13 @@ export function cameraKey(params) {
 }
 
 /**
- * Whether a hover pick is still trustworthy. `pointerCam` is the camera key recorded when the pointer was last
- * tracked; `nowCam` the key at keydown; `flight` is `view.stats()?.cameraFlight` (true while the camera is moving).
- * A moving camera is never safe: `pieceAtClientPoint` resolves against the current interpolated frame, which can be
- * between two tilts/centres, and the next frame may already name another tile. An unchanged framing is safe even after
- * the flight ends — the rendered board is back on the same projection.
+ * Whether a hover pick is still trustworthy. `pointerCam` is the framing recorded when the pointer was last tracked,
+ * `nowCam` the framing at keydown, `flight` whether the camera is moving (`hoverCamera().flight`). A moving camera is
+ * never safe: `pieceAtClientPoint` resolves against the current interpolated frame, and the next frame may already
+ * name another tile. An unchanged framing is safe even after a flight that came back to it.
  */
 export function hoverPickFresh(pointerCam, nowCam, flight = true) {
   if (flight) return false;
-  if (!pointerCam || !nowCam) return false; // unknown provenance: callers fall back to no hover (never a guess)
+  if (!pointerCam || !nowCam) return false; // unknown provenance: no hover pick (never a guess)
   return cameraKey(pointerCam) === cameraKey(nowCam);
 }

@@ -556,6 +556,11 @@ export function createFallbackView(host, opts = {}) {
       return () => listeners.get(type)?.delete(fn);
     },
     off(type, fn) { listeners.get(type)?.delete(fn); },
+    /** The board's framing for hover hotkeys (PR #1096): its client rect, which a re-layout (shop fold, resize) moves. */
+    hoverCamera() {
+      const br = root.querySelector('.ff-board')?.getBoundingClientRect();
+      return br ? { params: { tx: br.left, ty: br.top, scale: br.width, dist: br.height }, flight: false } : null;
+    },
     /** Resolve the live DOM target, never a remembered hover or selected piece. */
     pieceAtClientPoint(clientX, clientY) {
       if (st.destroyed || st.mode !== 'prep' || st.camera === 'pen' || st.drag
