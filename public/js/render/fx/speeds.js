@@ -1,13 +1,11 @@
 // public/js/render/fx/speeds.js — sim projectile speeds (one module-level table) and the flight-time lookup.
 
 import { PROJ } from '../style.js';
+import { currentEngineLoad } from '../../battle/engine.js';
 
 /**
- * The sim's projectile speeds (server/sim/constants.js PROJECTILE_SPEEDS — pure data, served read-only at
- * /sim/constants.js with the rest of the client-side sim, DESIGN §14): a shot's visual flight ends when the sim lands it,
- * i.e. with its damage number. Loaded once in a browser (the game already has the module from its battle runner);
- * until it arrives — and in Node, where '/sim/' is no module path — style.js PROJ speeds (a copy the unit tests keep
- * equal to the sim's) stand in.
+ * Use the room's verified simulation bundle for the visual timing. Until it arrives (or with no room,
+ * as in a preview), style.js PROJ speeds stand in.
  */
 let simSpeeds = null;
 
@@ -21,9 +19,9 @@ export function setSimProjectileSpeeds(table, boomerangReturn = null) {
   if (Number(boomerangReturn) > 0) simSpeeds.boomerangReturn = Number(boomerangReturn);
 }
 
-if (typeof window !== 'undefined' && typeof window.location?.origin === 'string') {
-  import('/sim/constants.js').then((m) => { if (m?.PROJECTILE_SPEEDS) setSimProjectileSpeeds(m.PROJECTILE_SPEEDS, m.BOOMERANG_RETURN_SPEED); }, () => {});
-}
+currentEngineLoad()?.then(({ values }) => {
+  if (values?.PROJECTILE_SPEEDS) setSimProjectileSpeeds(values.PROJECTILE_SPEEDS, values.BOOMERANG_RETURN_SPEED);
+}, () => {});
 
 /**
  * Tiles per game second of a projectile kind ('boomerangReturn': a boomerang's way back): the sim's value, else

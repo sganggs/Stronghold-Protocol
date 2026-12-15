@@ -7,9 +7,9 @@ export function releaseSections(markdown, version) {
   let fenced = false;
   for (const line of markdown.split(/\r?\n/)) {
     if (/^```/.test(line)) fenced = !fenced;
-    const heading = !fenced && line.match(/^## (\d+\.\d+\.\d+)(?:-dev)? — (.+)$/);
+    const heading = !fenced && line.match(/^## (\d+\.\d+\.\d+(?:-[a-z0-9-]+)?) — (.+)$/);
     if (heading) {
-      current = { version: heading[1], title: line.slice(3), body: '' };
+      current = { version: heading[1].replace(/-dev$/, ''), title: line.slice(3), body: '' };
       sections.push(current);
     } else if (current) current.body += `${line}\n`;
   }

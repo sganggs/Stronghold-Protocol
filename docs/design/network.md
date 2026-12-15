@@ -350,6 +350,12 @@ Deployment details: [DEPLOY.md](../../DEPLOY.md#26-p2p-公共状态转发).
 
 ## 14. Client-side combat (v2 architecture — supersedes the combat-streaming parts of §4, §8.2, §9)
 
+The page and Worker load the same verified engine bundle. After bounded retries, failed initialization, a 10 s
+startup timeout or a Worker failure, the authority sends `b.unavailable { battleId, reason }` instead of a result.
+Only the current authority of a live client field may hand it back. Stale, duplicate, held and verifying fields
+are ignored. The server runs the field from its spec; a closed boss pool uses the final watchdog settlement.
+See [SP-Shield](../SHIELD.md) for the secure transport and [deployment](../DEPLOY.md) for preloading.
+
 **Why:** like the official client, each player's browser simulates its own battle locally and uploads the result. The server no longer paces battles in real time nor streams `b.snap`/`b.ev` for combat, so a low-power host (e.g. a Windows mini PC) is enough, and combat rendering has no network jitter. Measured (4 human seats, HARD, real sim, in-process): server CPU per combat round ≈ 170–360 ms → ≈ 1 ms; server→client traffic ≈ 2–3.3 MB → ≈ 0.25 MB per round. Browser cost ≈ 0.05–0.1 ms per tick (≈ 3–6 ms per real second at 2×) on the main thread (no worker needed).
 
 **Modes.** `Match` option `clientCombat` (default **on**; env `SP_COMBAT=server` → the legacy server-run + streaming mode, kept as a fallback). `m.public.combatMode` = `'client' | 'server'` tells the UI which one runs.

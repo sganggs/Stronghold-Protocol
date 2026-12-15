@@ -6,7 +6,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import { readFileSync } from 'node:fs';
+import { SIM_DATA_FILES as runnerFiles } from '../../public/js/battle/runner.js';
+import { SIM_DATA_FILES as workerFiles } from '../../public/js/battle/simLoader.js';
 import { hex, hashNumbers, hashValue, deepHash, trace, tracer, compare, diffDumps, selectScenarios, textFingerprint } from '../../public/dev/simcheck/core.js';
 import { SIM_DATA_FILES, scenariosOf } from '../../public/dev/simcheck/stronghold.js';
 import { corpusSpecs, nodeAdapter, FAMILIES, parseOptions, bundleIdentity } from '../../tools/sim-check.mjs';
@@ -80,12 +81,9 @@ test('simcheck compare: a one-ulp change at tick 45 is found in its block and na
 });
 
 test('simcheck page: the data files are the browser runner\'s', () => {
-  // runner.js re-exports the list from the loader the Worker shares (simLoader.js, 0.3.0)
-  const src = readFileSync(new URL('../../public/js/battle/simLoader.js', import.meta.url), 'utf8');
-  const m = /export const SIM_DATA_FILES = Object\.freeze\((\[[^\]]*\])\)/.exec(src);
-  assert.ok(m, 'simLoader.js SIM_DATA_FILES');
-  assert.match(readFileSync(new URL('../../public/js/battle/runner.js', import.meta.url), 'utf8'), /export \{[^}]*SIM_DATA_FILES[^}]*\} from '\.\/simLoader\.js'/);
-  assert.deepEqual([...SIM_DATA_FILES], JSON.parse(m[1].replace(/'/g, '"')));
+  assert.equal(runnerFiles, workerFiles);
+  assert.ok(Object.isFrozen(runnerFiles));
+  assert.deepEqual(SIM_DATA_FILES, runnerFiles);
 });
 
 test('simcheck corpus: the golden battle families, a battle traced the same whatever ran before, the plain run\'s result', () => {

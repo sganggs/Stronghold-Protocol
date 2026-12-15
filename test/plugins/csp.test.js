@@ -33,7 +33,9 @@ function handler(csp = siteCsp(publicDir)) {
 }
 test('page import maps hash exact bytes; no inline executable script/events; page forbids eval', () => {
   const csp = siteCsp(publicDir);
-  assert.ok(!csp.includes('unsafe-eval')); assert.match(csp, /worker-src 'self' blob:/);
+  assert.ok(!csp.includes("'unsafe-eval'"));
+  assert.match(csp, /script-src 'self' 'wasm-unsafe-eval'/);
+  assert.match(csp, /worker-src 'self' blob:/);
   assert.match(csp,/connect-src 'self';/);assert.ok(!/script-src[^;]*(?:data:|blob:)/.test(csp));
   // the player's own lobby video (ui/lobbyMedia.js) plays from an object URL; no remote media origin
   assert.match(csp, /media-src 'self' blob:;/);

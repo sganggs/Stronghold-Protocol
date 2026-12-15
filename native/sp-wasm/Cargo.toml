@@ -1,0 +1,29 @@
+[package]
+name = "sp-wasm"
+version = "1.0.0"
+edition = "2021"
+publish = false
+description = "Stronghold-Protocol SP-Shield WASM core: SpherePassCrypto v2 Ristretto255 three-pass handshake + transcript MAC over a stable C ABI"
+license = "GPL-3.0-or-later"
+
+[lib]
+name = "sp_wasm"
+# cdylib is the shipped artifact; rlib additionally lets `cargo run --example`
+# link the wrapper on the host (see examples/kat.rs).
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# Sibling checkout of the dependency project at D:/DSh workspace/SpherePassCrypto.
+# From native/sp-wasm: ../../../SpherePassCrypto == D:/DSh workspace/SpherePassCrypto.
+spherepass_crypto = { path = "../../../SpherePassCrypto" }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = "debuginfo"
+
+# Standalone workspace root so the release profile above actually applies and
+# Cargo never walks up into an unrelated workspace.
+[workspace]

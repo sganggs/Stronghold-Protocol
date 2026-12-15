@@ -28,10 +28,11 @@ the five hooks, `botStrategies.js` registers legacy/external/ioleta/adaptive/iol
  └──────────────────────────────────────┘        └─────────────────────────────────────────────────────┘
 ```
 
-- **The server** is one Node process: plain `node:http` plus `ws`, no framework (`server/index.js` wires
+- **The server** is one Node process: `node:https` (or `node:http` with `SP_TLS=off`) plus `ws`, no framework (`server/index.js` wires
   `server/http/`). It serves the static client, the generated data and the sim's source files, and runs every room and
   match in memory — rounds, shop, economy, bots, validation. Plugin authoring writes folders and locks to disk; the studio key persists too. Gameplay content sets use separate match children (§3).
-- **The browser** loads native ES modules with no bundler and no build step; the libraries are vendored into
+- **The browser** loads native ES modules. The server bundles the simulation with esbuild before listening;
+  the browser verifies its digest and version. SP-Seal confirmation starts session preloading. Libraries are vendored into
   `public/vendor/` by `tools/vendor.mjs` on `npm install`.
 - **The battle simulation** (`server/sim/`) is pure ESM without any Node API, served read-only at `/sim/`. Both sides
   run it from the same JSON battle description (`server/sim/spec.js`, the BattleSpec): each player's browser simulates
@@ -60,7 +61,7 @@ Every frame is JSON text, `{ t, rid?, …fields }`.
 | client → server | `hello` (name, reconnect token) → `welcome`; `ping` → `pong` | `server/net.js` |
 | | `room.*`: create, join, ready, difficulty, AI seats, kick, start, the 干员调配 loadout, 干员持有 ownership, 自选编队 picks, spectating | `server/lobby.js` |
 | | `g.*`: match intents — buy, refresh, freeze, level up, sell, move, equip, Arts, rewards, 机变 choices, ready, emotes, watching, pause … | `server/match/match/intents.js` → `server/match/player/` |
-| | `b.progress`, `b.result`: the battle reports of the authoritative browser | `server/match/match/reports.js` |
+| | `b.progress`, `b.result`, `b.unavailable`: battle reports and takeover requests from the authoritative browser | `server/match/match/reports.js` |
 | | `b.rehearsalResult`: the host's choice of AI layout (only with `SP_BOT_REHEARSAL=host`) | `server/match/match/rehearsal.js` |
 | server → client | `room.state`, `room.closed` | `server/lobby.js` |
 | | `m.public` (what every player sees), `m.private` (one player's shop, hand, funds …), `m.field`, `m.toast`, `m.ticker`, `m.emote`, `m.unitStats`, `m.result` | `server/match/match/views.js`, `server/match/player/views.js` |

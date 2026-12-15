@@ -8,7 +8,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { once } from 'node:events';
 import { CHROME, hasChrome } from '../e2e/client.mjs';
-import { createStaticHandler } from '../../server/http/static.js';
+import { createStaticHandler, DATA_SHIM_JS } from '../../server/http/static.js';
+import { buildSimBundle } from '../../server/http/simBundle.js';
+import { computeVanillaContent } from '../../server/plugins/identity.js';
 import { createRequestHandler } from '../../server/http/routes.js';
 import { siteCsp, SIM_WORKER_CSP } from '../../server/http/csp.js';
 import { forkSandbox } from '../../server/match/host/childHost.js';
@@ -21,7 +23,10 @@ test('Chrome: CSP, escape corpus, real Worker data/script determinism, 2 s takeo
   const nativeScriptSet = makeScriptSet(operatorScript,'trusted');
   const nativePlugin = nativeScriptSet.scripts[0];
   const root = path.resolve('.');
-  const staticFiles = createStaticHandler({ publicDir: path.join(root, 'public'), sharedDir: path.join(root, 'shared'), dataDir: path.join(root, 'data') });
+  const dirs = { publicDir: path.join(root, 'public'), sharedDir: path.join(root, 'shared'),
+    dataDir: path.join(root, 'data'), simDir: path.join(root, 'server/sim') };
+  const vanilla = computeVanillaContent({ ...dirs, shim: DATA_SHIM_JS });
+  const staticFiles = createStaticHandler({ ...dirs, simBundle: await buildSimBundle(vanilla, DATA_SHIM_JS) });
   const handler = createRequestHandler({ csp: siteCsp(path.join(root, 'public')), health: {}, log: console,
     serveStatic: async (req, res, url, query) => {
       if (url === '/') { res.writeHead(200, { 'Content-Type': 'text/html' }); res.end('<!doctype html><title>Sandbox tests</title>'); return; }
@@ -47,7 +52,7 @@ test('Chrome: CSP, escape corpus, real Worker data/script determinism, 2 s takeo
   const page = await browser.newPage();
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   const response = await page.goto(`http://127.0.0.1:${server.address().port}/`);
-  assert.ok(!response.headers()['content-security-policy'].includes('unsafe-eval'));
+  assert.ok(!response.headers()['content-security-policy'].includes("'unsafe-eval'"));
   await page.evaluate(async () => {
     const { WorkerSimHost, InPageSimHost } = await import('/js/battle/simHost.js');
     window.hostTypes = { WorkerSimHost, InPageSimHost };
@@ -123,8 +128,8 @@ test('Chrome: CSP, escape corpus, real Worker data/script determinism, 2 s takeo
       } finally { clearInterval(pulse); runner.dispose(); }
     }, { set: bad, spec, dataLoop });
     assert.ok(result.pulses > 25); assert.ok(result.ms >= 1900 && result.ms < 7000);
-    assert.equal(result.sent.length, 1); assert.equal(result.sent[0].t, 'b.result'); assert.equal(result.sent[0].cs, undefined);
-    assert.deepEqual(result.toasts, ['插件卡死，本场由服务器接管']); assert.equal(result.state, null);
+    assert.deepEqual(result.sent, [{ t: 'b.unavailable', battleId: 'hang', reason: 'worker' }]);
+    assert.deepEqual(result.toasts, ['本机战斗模拟失败，已请求服务器接管']); assert.equal(result.state, null);
   }
   assert.deepEqual(errors, []);
 });

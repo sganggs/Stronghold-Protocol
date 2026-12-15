@@ -58,6 +58,7 @@
 
 import { createStore, loadPref, savePref, store as appStore } from './store.js';
 import { data as dataStore } from './data.js';
+import { simulationFirst } from './battle/priority.js';
 import { net as appNet } from './net.js';
 import { cosmetics, loadVisual, visualNow } from './cosmetics.js';
 import { PLUGINS_URL, pluginSupportsVersion } from '../../shared/plugins/manifest.js';
@@ -446,7 +447,7 @@ export async function fetchVisualDoc(vs, { fetch: doFetch = defaultFetch, retryD
     let res;
     let text = null;
     try {
-      res = await Promise.race([doFetch(url, { cache: 'no-cache', signal: ctrl?.signal }), timedOut]);
+      res = await Promise.race([doFetch(url, { cache: 'no-cache', signal: ctrl?.signal, priority: 'low' }), timedOut]);
       if (res && res.ok) text = await Promise.race([res.text(), timedOut]);
     } catch { res = null; }
     clearTimeout(timer);
@@ -630,7 +631,7 @@ export async function fetchChecked(url, want, { fetch: doFetch, retryDelays = CO
     let res;
     let buf = null;
     try {
-      res = await Promise.race([doFetch(url, { cache, signal: ctrl?.signal }), timedOut]);
+      res = await Promise.race([doFetch(url, { cache, signal: ctrl?.signal, priority: 'high' }), timedOut]);
       if (res && res.ok) buf = await Promise.race([res.arrayBuffer(), timedOut]);
     } catch { res = null; }
     clearTimeout(timer);
@@ -665,7 +666,7 @@ export async function loadContentSet(cs, { fetch: doFetch = defaultFetch, retryD
   const index = await fetchChecked(`/cs/${csUrlPart(cs)}/index.json`, null, { fetch: doFetch, retryDelays, wait, timeoutMs });
   if (!isObj(index) || index.cs !== cs || index.vanilla !== false || !isObj(index.data)) throw new Error('the manifest is not the room\'s content set');
   const listed = (files) => (isObj(files) ? Object.entries(files).filter(([, f]) => isObj(f) && typeof f.url === 'string' && isContentHash(f.sha256)) : []);
-  const entries = listed(index.data);
+  const entries = listed(index.data).sort(simulationFirst);
   const hashes = Object.fromEntries(entries.map(([name, f]) => [name, f.sha256]));
   // its translation files (a plugin's operators named per language): the cs covers their hashes too
   const langs = listed(index.i18n);
@@ -758,7 +759,7 @@ export async function loadVersionSet(cs, id, { fetch: doFetch = defaultFetch, re
   const index = await fetchChecked(`${own}index.json`, null, { fetch: doFetch, retryDelays, wait, timeoutMs, cache: 'reload' });
   if (!isObj(index) || index.cs !== cs || index.vanilla !== true || index.version !== id || !isObj(index.data)) throw new Error('the manifest is not that version\'s set');
   if (!Array.isArray(index.plugins) || index.plugins.length || !isObj(index.settings) || Object.keys(index.settings).length) throw new Error('a version set names plugins or settings');
-  const entries = Object.entries(index.data);
+  const entries = Object.entries(index.data).sort(simulationFirst);
   if (!entries.length || entries.some(([, f]) => !isObj(f) || typeof f.url !== 'string' || !isContentHash(f.sha256) || !Number.isInteger(f.bytes))) throw new Error('a data entry is malformed');
   const prefix = `/data/versions/${versionSlug(entry)}/`;
   for (const [name, f] of entries) if (!f.url.startsWith(prefix) || f.url.includes('..')) throw new Error(`${name}: an address outside the version's data`);

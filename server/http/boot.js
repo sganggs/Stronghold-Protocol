@@ -20,25 +20,26 @@ import { applyPendingUpdate } from '../update.js';
 import { ROOT } from './config.js';
 
 /**
- * Non-internal addresses as http URLs — IPv4 first, then IPv6 (an IPv6 literal needs brackets: `http://[240e:…]:3000`).
+ * Non-internal addresses as URLs — IPv4 first, then IPv6 (an IPv6 literal needs brackets: `http://[240e:…]:3000`).
  * Link-local (`fe80::`) is left out: a URL cannot carry the zone id. Several privacy addresses in one /64 collapse
  * to one URL (`limitKeyOf`).
  * @param {number} port
+ * @param {'http' | 'https'} [scheme] `https` when the server terminates TLS itself (server/secure/tls.js)
  */
-export function lanUrls(port) {
+export function lanUrls(port, scheme = 'http') {
   const v4 = [];
   const v6 = [];
   const v6Seen = new Set();
   for (const addrs of Object.values(os.networkInterfaces())) {
     for (const a of addrs || []) {
       if (a.internal) continue;
-      if (a.family === 'IPv4' || a.family === 4) { v4.push(`http://${a.address}:${port}`); continue; }
+      if (a.family === 'IPv4' || a.family === 4) { v4.push(`${scheme}://${a.address}:${port}`); continue; }
       if (a.family !== 'IPv6' && a.family !== 6) continue;
       if (/^fe80:/i.test(a.address)) continue;
       const prefix = limitKeyOf(a.address);
       if (v6Seen.has(prefix)) continue;
       v6Seen.add(prefix);
-      v6.push(`http://[${a.address}]:${port}`);
+      v6.push(`${scheme}://[${a.address}]:${port}`);
     }
   }
   return [...v4, ...v6];
@@ -72,13 +73,23 @@ export function printBanner(srv) {
   console.log(`\n  卫戍协议：盟约 · Stronghold Protocol: Alliance v${APP_VERSION}`);
   if (DEV_BUILD) console.log('  ! 开发版（dev 分支）：不稳定，请勿用于公开服务器 · development build — unstable, not for public servers');
   console.log(`  Local:   ${srv.url}`);
+  const scheme = String(srv.url || '').startsWith('https:') ? 'https' : 'http';
   if (srv.host === '0.0.0.0' || srv.host === '::') {
-    for (const u of lanUrls(srv.port)) console.log(`  LAN:     ${u}`);
+    for (const u of lanUrls(srv.port, scheme)) console.log(`  LAN:     ${u}`);
+  }
+  // A locally minted CA is not trusted yet: the browser warning is the one thing that is not "无感". One install fixes
+  // it for every leaf this CA signs, so print the command instead of leaving the host to guess.
+  const tls = srv.secure?.enabled ? srv.secure.info : null;
+  if (tls?.selfSigned && tls.caPath) {
+    console.log(`  Trust:   ${tls.caPath} is not trusted yet → https://<host>:${srv.port}${tls.caDownloadPath || '/sp-shield-ca.crt'}`);
+    console.log(`           Windows: certutil -addstore -user Root "${tls.caPath}"`);
+    if (tls.mintedCa) console.log('           (a new CA was minted this boot: install it once, then reload the page)');
   }
   // the plugin studio with its key: what a change in it needs (a raw TCP tunnel looks like this machine; the key does not)
   const studio = srv.studio?.pageUrl?.(srv.url);
   if (studio) console.log(`  Studio:  ${studio}  (插件工作台 · plugin studio — this machine and the LAN; the link carries its key)`);
-  console.log('  Internet: cloudflared tunnel --url ' + `http://localhost:${srv.port}` + '\n');
+  console.log('  Internet: cloudflared tunnel --url ' + `${srv.url || `http://localhost:${srv.port}`}` + (tls?.selfSigned ? ' --no-tls-verify' : '') + '\n');
+  if (tls?.selfSigned) console.log('            (or start with SP_TLS=off and let the tunnel terminate TLS)');
 }
 
 /**

@@ -38,8 +38,8 @@
      ```powershell
      git clone https://github.com/sganggs/Stronghold-Protocol.git C:\Stronghold-Protocol
      ```
-3. 双击 `C:\Stronghold-Protocol\scripts\start-windows.bat`。首次会：安装依赖（`npm ci`；整合包已含，跳过）→ 复制前端库（整合包已含，跳过）→ 下载约 550 MB 素材（完整包已含，跳过；精简包和源码在这一步下载，显示进度，中断后再次启动会续传）→ 若检测到本机的明日方舟客户端，询问是否提取官方贴图（可跳过）→ 启动服务器并打开浏览器。
-4. 窗口里会打印朋友可用的地址，例如 `http://192.168.1.23:3000`。用另一台设备打开它确认能进入。关闭窗口即停止服务器。
+3. 双击 `C:\Stronghold-Protocol\scripts\start-windows.bat`。它会先问本次使用的加密方式（`1) TLS off` / `2) TLS on`，默认 / `3) only WFP+SPC`，见 §2.4），然后首次会：安装依赖（`npm ci`；整合包已含，跳过）→ 复制前端库（整合包已含，跳过）→ 下载约 550 MB 素材（完整包已含，跳过；精简包和源码在这一步下载，显示进度，中断后再次启动会续传）→ 若检测到本机的明日方舟客户端，询问是否提取官方贴图（可跳过）→ 启动服务器并打开浏览器。
+4. 窗口里会打印朋友可用的地址，例如 `https://192.168.1.23:3000`（默认 HTTPS）。用另一台设备打开它确认能进入；第一次会提示本地 CA 未信任，按窗口里的 `certutil` 命令装一次即可。关闭窗口即停止服务器。
 
 等价的手动命令：`npm ci`、`node tools/setup.mjs`、`npm start`。
 
@@ -174,14 +174,15 @@ powershell -ExecutionPolicy Bypass -File scripts\install-service-windows.ps1 -Re
 
 组一个虚拟局域网：不需要公网 IP、不需要改路由器、不暴露到互联网。
 
-- **Tailscale**：主机和朋友都安装 <https://tailscale.com/download>（Windows：`winget install Tailscale.Tailscale`）并登录。朋友用自己的账号时，在 Tailscale 管理后台把这台主机「Share」给他们，或邀请他们加入你的 tailnet。朋友访问 `http://<主机的 100.x.y.z 地址>:3000`（`tailscale ip -4` 查看；开了 MagicDNS 也可以用 `http://<主机名>:3000`）。
-- **ZeroTier**：在 <https://my.zerotier.com> 创建网络，主机和朋友安装客户端并加入同一个 Network ID，在后台勾选授权成员；访问 `http://<主机的 ZeroTier IP>:3000`。
+- **Tailscale**：主机和朋友都安装 <https://tailscale.com/download>（Windows：`winget install Tailscale.Tailscale`）并登录。朋友用自己的账号时，在 Tailscale 管理后台把这台主机「Share」给他们，或邀请他们加入你的 tailnet。朋友访问 `https://<主机的 100.x.y.z 地址>:3000`（`tailscale ip -4` 查看；开了 MagicDNS 也可以用 `https://<主机名>:3000`）。
+- **ZeroTier**：在 <https://my.zerotier.com> 创建网络，主机和朋友安装客户端并加入同一个 Network ID，在后台勾选授权成员；访问 `https://<主机的 ZeroTier IP>:3000`。
 - 连不上时运行 `node tools/doctor.mjs`：看 VPN 网卡是否被 Windows 识别为「公用网络」，是的话按 1.2 改为专用，或安装自启时加 `-AllowPublicNetwork`。
 
 ### 2.2 cloudflared 临时隧道（朋友什么都不用装）
 
 ```powershell
 winget install --id Cloudflare.cloudflared      # macOS: brew install cloudflared
+$env:SP_TLS = 'off'                              # 隧道自己提供 https，源站用明文 http
 cloudflared tunnel --url http://localhost:3000
 ```
 
@@ -195,11 +196,13 @@ cloudflared tunnel --url http://localhost:3000
 
 1. 先按 1.3 固定主机的局域网 IP。
 2. 路由器「虚拟服务器 / 端口转发」：外部端口 3000（或任意端口）→ 内部 `主机IP:3000`，TCP。
-3. 朋友访问 `http://<你的公网 IP>:外部端口`。
+3. 朋友访问 `https://<你的公网 IP>:外部端口`（默认 HTTPS；自签证书会提示一次）。
 
 注意：游戏没有账号系统，知道地址的人都能进来。服务器对来自互联网的连接有按网络的数量限制（每个网络最多 64 个连接，房间 / 对局数量也有上限），但仍建议不玩时关掉转发，或优先用 Tailscale。
 
 ### 2.4 反向代理与 HTTPS（有域名时）
+
+> 0.4.3 起服务器默认自己终止 TLS。放在反向代理 / 隧道后面时，先设 `SP_TLS=off`，让代理按明文 http 连源站；否则代理连不上自签的 https 监听。
 
 必须部署在**域名根路径**（客户端使用 `/data/`、`/vendor/`、`/ws` 等绝对路径，不支持挂在子路径下）。代理需要转发 WebSocket 升级（路径 `/ws`）。建议让服务器只监听本机：`HOST=127.0.0.1`（Windows 自启：`-BindHost 127.0.0.1`）。
 
@@ -238,13 +241,43 @@ server {
 }
 ```
 
+**服务器原生 HTTPS / WSS（0.4.3 起，SP-Shield）**：不想配反向代理时，服务器可以自己终止 TLS，把上面的代理整段省掉：
+
+```powershell
+npm start                         # 首次启动自动生成 .sp-shield/tls 的本地 CA + 叶证书，直接以 https/wss 提供服务
+certutil -addstore -user Root ".sp-shield/tls/ca.pem"   # 每台要访问的电脑做一次
+```
+
+- `SP_TLS=on`（**默认**）：HTTPS/WSS，没有证书就在首次启动时生成；`SP_TLS=off` 保持旧的明文 HTTP（反代/隧道自己终止 TLS 的部署用它）；`SP_TLS=auto` 只在已有证书/外部证书时启用。
+- 证书 SAN 覆盖 `localhost`、主机名、`127.0.0.1`、`::1` 和所有非内部网卡地址（局域网 / Tailscale / ZeroTier），
+  额外域名用 `SP_TLS_HOSTS=a.example,b.example`。CA 装一次即可，换 LAN 地址只重签叶证书。
+- 启动脚本（`start-windows.bat` / `.ps1` / `start.sh`）每次启动会询问：`1) TLS off`、`2) TLS on`（默认）、`3) only WFP+SPC`。非交互启动不问，按默认 `on`；脚本自动化可用 `--tls off|on|wfp`、`SP_TLS_CHOICE` 或直接设 `SP_TLS` 跳过。
+- 保留旧的 `http://主机:3000` 链接：设 `PORT=3443` 和 `SP_TLS_REDIRECT_PORT=3000`，原端口会用 308 跳到 HTTPS 端口（方法和路径保留）。
+- **cloudflared / 反向代理**：它们无法直接连自签的 https 源站，最省事是设 `SP_TLS=off`（隧道/反代终止 TLS）；也可以让 cloudflared 指向 `https://localhost:3000` 并加 `--no-tls-verify`。
+- **有反向代理 / 隧道时选择 `1) TLS off`（或设 `SP_TLS=off`）**：让代理终止 TLS；此时服务器的 SP-Seal 仍会把游戏帧端到端加密，代理只能看到密文。
+- **`3) only WFP+SPC`**：自动启动 HTTPS/WSS 网关和本机 WFP 隧道，游戏源站仅监听回环临时端口并启用 SP-Seal。`--host`、`--port` 指定网关地址（默认 `https://127.0.0.1:3000`）。FRP 需支持 HTTPS 回源或 TLS 透传，见 [SHIELD.md §3.3](SHIELD.md#33-单机自动启动-wfpspc)。
+- `/healthz` 的 `secure` 字段给出 TLS 指纹、有效期和 SP-Seal 计数；`ca.pem` 可以从 `/sp-shield-ca.crt` 下载。
+- 完整说明（证书生命周期、威胁模型、WFP 跨机转发、排错表）见 [SHIELD.md](SHIELD.md)。
+
 **HTTP/2**：客户端由数百个小脚本模块组成（0.2.0 起进入对局时约 340 个），隔着公网时建议让代理以 HTTP/2 提供页面：所有模块走同一条连接，远距离玩家首次进入对局明显更快。Caddy 默认就是 HTTP/2；Nginx 见上面的 `http2`。服务器本身只说 HTTP/1.1，局域网或本机游玩不受影响。HTTP/2 省的是往返等待，不减少字节数。
 
-**压缩**：服务器自己压缩脚本、样式、数据和 Spine 的 `.skel` / `.atlas`：浏览器支持 brotli 时用 brotli（0.2.6 起，质量 5，比 gzip 快且更小：实测 `.skel` 小约 27%、游戏数据 JSON 小约 26%、前端库小约 14%、脚本小约 5%），否则用 gzip；图片和音频本来就是压缩格式，原样发送。浏览器只在 HTTPS 页面（以及 `localhost`）上声明支持 brotli，所以通过代理或隧道的 https 地址访问时用 brotli，局域网里的 `http://192.168.x.x:3000` 这类地址用 gzip。代理不需要另开压缩（Caddy 的 `encode`、Nginx 的 `gzip` 遇到已经压缩的响应会跳过）。
+**压缩**：服务器自己压缩脚本、样式、数据和 Spine 的 `.skel` / `.atlas`：浏览器支持 brotli 时用 brotli（0.2.6 起，质量 5，比 gzip 快且更小：实测 `.skel` 小约 27%、游戏数据 JSON 小约 26%、前端库小约 14%、脚本小约 5%），否则用 gzip；图片和音频本来就是压缩格式，原样发送。浏览器只在 HTTPS 页面（以及 `localhost`）上声明支持 brotli，所以通过代理或隧道的 https 地址访问时用 brotli，`SP_TLS=off` 时局域网里的 `http://192.168.x.x:3000` 这类地址用 gzip。代理不需要另开压缩（Caddy 的 `encode`、Nginx 的 `gzip` 遇到已经压缩的响应会跳过）。
 
 **Cloudflare 缓存**（命名隧道或自己的域名经过 Cloudflare 时）：Cloudflare 默认只缓存常见扩展名，`.skel`、`.atlas` 和没有扩展名的音频地址 `/media/…` 都不在其中，每个请求都会回到开服的电脑。在 Cloudflare 控制台的「缓存规则」里加一条：主机名是你的游戏域名、且 URI 路径以 `/assets/`、`/fonts/` 或 `/media/` 开头时「符合缓存条件」，边缘 TTL 选「使用源站的 Cache-Control」。0.2.6 起素材清单里的地址带内容哈希（`/assets/~<哈希>/…`），服务器给这类地址一年的 `immutable`，换了内容的文件会换地址，所以长期缓存是安全的；`/data/`、页面和脚本不要加进规则（它们要随服务器更新）。注意：边缘公开缓存官方素材会增加被投诉的风险，大量媒体文件也要留意 Cloudflare 的服务条款；只给自己人玩时不加这条规则也可以。
 
-https / wss 说明：页面通过 https 打开时客户端自动连接 `wss://同一域名/ws`；http 时用 `ws://`。服务器本身只提供 http，证书由代理 / 隧道负责。代理与服务器在同一台机器或内网时，`TRUST_PROXY=auto` 会信任它的 `X-Forwarded-For` / `X-Real-IP`；代理在公网另一台机器上时设 `TRUST_PROXY=1`（同时确保游戏端口只对代理开放）。
+https / wss 说明：页面通过 https 打开时客户端自动连接 `wss://同一域名/ws`；http 时用 `ws://`。0.4.3 起服务器可以自己提供 https（见上），也可以在代理 / 隧道后面保持 http（`SP_TLS=off`，证书由代理负责）。代理与服务器在同一台机器或内网时，`TRUST_PROXY=auto` 会信任它的 `X-Forwarded-For` / `X-Real-IP`；代理在公网另一台机器上时设 `TRUST_PROXY=1`（同时确保游戏端口只对代理开放）。
+
+### 2.4a 加密连接后的后台预载
+
+0.4.3 起，浏览器收到首个通过 SP-Seal 验证的加密帧就会开始预载，无需点击下载或先创建房间。HTTPS/WSS 直连、反向代理和 WFP 网关都适用。只打开标题页、尚未完成登录握手，或关闭 SP-Seal 时，不启动这条队列。
+
+1. 先加载战斗引擎、模拟数据和渲染库。基础版本在大厅最多同时读取两张模拟表，进房沿用已有的四路优先加载；其他官方版本和玩法插件使用各自的校验清单。游戏直接复用本页已经加载或正在加载的内容。
+2. 按素材清单先取开场图片、地图、首波敌人和一阶干员，再取其他界面、模型、特效、字体及音频。配音遵循「下载资源管理」里的语言选择。每次只发一个低优先级素材请求，按传输耗时和文件大小间隔发送。大厅停留越久，预载量可能越大，完整素材的体积见下节。
+3. 断线、页面隐藏、进入对局、加载版本或插件数据、手动下载或导入时暂停，条件恢复后继续。浏览器报告省流量或 2G 网络时暂停。无需等预载完成就可以进入对局，未命中的文件按需加载。
+
+**缓存范围**：素材预载需要 Service Worker 和 Cache Storage。已导入的文件和已有的带哈希 HTTP 缓存会跳过。临时素材按浏览器页面隔离，离开页面时请求清理，异常关闭留下的缓存由下次访问时的 Service Worker 回收。临时缓存不计入「下载素材」的长期存储；存储余量不足时停止预载。刷新后仍要保留素材，请用下节的手动下载或导入功能。
+
+**查看进度**：「设置 → 资源与反馈 → 问题反馈」复制的诊断中，`preload: art cached=18 failed=0` 表示正在预载素材，本页已临时缓存 18 个文件。`waiting` 为等待启动，`core` 为加载引擎和数据，`paused` 为暂停，`storage-limit` 为达到存储预算。
 
 ### 2.5 玩家导入已有素材（需要 HTTPS）
 
@@ -252,10 +285,10 @@ https / wss 说明：页面通过 https 打开时客户端自动连接 `wss://�
 
 标题画面登录框下面的「下载资源管理」统一提供「干员语音」「下载素材」「导入素材包」「检查资源」。语音可按干员多选；「下载素材」主动点击后下载非语音素材及勾选的配音；「导入素材包」读取玩家自己的文件夹或 zip，用来少传重复的美术。打开面板或切换栏目都不会开始下载。打开导入窗口不会向服务器请求任何素材，也不会开始下载；真正开始导入时，浏览器只向服务器读取三份素材清单。
 
-- 只有 **HTTPS** 或 **localhost** 能导入。浏览器只在安全上下文里提供 Service Worker 和可用的 Cache Storage。`http://局域网IP:3000` 可以正常玩游戏，也可以用「下载素材」，但不能导入；这时下载的素材只能放进浏览器的 HTTP 缓存（Windows 版 Chrome 最多约 320 MB），放不下完整素材，刷新后会重新下载。HTTPS 或 localhost 下，下载的素材和导入的一样存进站点存储（#725）。资源管理面板里都会说明原因，而不是报错。
+- 只有 **HTTPS** 或 **localhost** 能导入。浏览器只在安全上下文里提供 Service Worker 和可用的 Cache Storage。`SP_TLS=off` 时的 `http://局域网IP:3000` 可以正常玩游戏，也可以用「下载素材」，但不能导入；默认的 https 局域网地址没有这个限制；这时下载的素材只能放进浏览器的 HTTP 缓存（Windows 版 Chrome 最多约 320 MB），放不下完整素材，刷新后会重新下载。HTTPS 或 localhost 下，下载的素材和导入的一样存进站点存储（#725）。资源管理面板里都会说明原因，而不是报错。
 - 玩家导入的是自己已经有的文件：维护者另外提供的素材包 `Stronghold-Protocol-v<版本>-assets.zip`（见第 7 节，不在 GitHub Releases 里），setup 得到的 `public/assets`，或完整发布包 zip。校验通过的文件存在这台浏览器里，并且按地址分开：换了域名或端口就要重新导入。整套素材包约 3.1 万个文件，桌面版 Chrome 导入约 1–2 分钟；zip 分段读取，不会整个读进内存。
 - 和服务器清单里 SHA-256 一致的文件不再向这台服务器请求。整套美术大约 1 GB（下载的约 720 MB，加本地提取的场景和官方战斗特效）；玩家第一局真正用到的通常约 20–50 MB。导入能省下的，是这些本来会从你的机器发出去的字节。哈希对不上的旧版本文件会被拒绝，仍走下载。
-- 导入不经过服务器，服务器日志里看不到这些文件。Service Worker 只回答带内容哈希的 `/assets/`、`/fonts/`、`/media/`。页面、脚本、`/data/`、`/sim/` 和 `/ws` 仍每次走网络。
+- 导入不经过服务器，服务器日志里看不到这些文件。Service Worker 仅对带内容哈希的 `/assets/`、`/fonts/`、`/media/` 查询导入缓存，同一页面也可使用上节的临时素材。页面、脚本、`/data/`、`/sim/` 和 `/ws` 均不由素材缓存提供。
 
 ### 2.6 P2P 公共状态转发（可选，默认关闭）
 
@@ -288,6 +321,8 @@ docker build -t stronghold-protocol .
 docker run -d --name stronghold -p 3000:3000 --restart unless-stopped \
   -v "$PWD/public/assets:/app/public/assets:ro" stronghold-protocol
 ```
+
+> 0.4.3 起镜像里的服务器**默认自己终止 TLS**（`SP_TLS=on`，证书在 `/app/.sp-shield/tls`）。要让容器重建后 CA 不变、玩家不用重新信任，把证书目录挂出来：`-v stronghold-tls:/app/.sp-shield/tls`。放在反向代理 / 隧道后面时用 `-e SP_TLS=off`，由代理终止 TLS（否则代理连不上自签的 https 源站）。
 
 镜像从源码（`git clone`）构建，Releases 的整合包不含 `Dockerfile`。镜像基于 `node:22-alpine`，多阶段构建，只含生产依赖（包括 `ses@2.3.0` 和 `acorn@8.18.0`）；`public/vendor`（含 `ses.umd.js` / `acorn.mjs`）在构建时生成。构建阶段会删掉外部 AI / 语言模型集成的文件并写入 `server/release-without-llm`，与发布包同一道门（§35.66）：镜像里的服务器忽略 `SP_BOT_STRATEGY=external` 及相关变量，用内置 AI。`node_modules` 是镜像安装目录里的实际文件，不是指向镜像外的符号链接，脚本沙箱子进程可以在 `--allow-fs-read` 范围内读取。`.dockerignore` 排除了 `public/assets`（不会把宿主机素材打进构建上下文）；`public/fonts`、`data/assets.json` 和 `data/local-assets.json` 若存在会被复制进去。镜像根目录带 `CHANGELOG.md`（游戏内的「更新说明」读它）和许可证与说明（`LICENSE`、`NOTICE.md`、`THIRD-PARTY-NOTICES.md`），与发布包相同。环境变量同 README（`-e SP_VERIFY=sample` 等）；README 表里没有、服主还会用到的变量见 §13。健康检查：`GET /healthz`。
 
@@ -358,7 +393,7 @@ volumes:
 | 本地提取失败 | 游戏照常运行，只是第 6 节表格里的几样换成替代样式。确认客户端已下载全部资源；Python 版本太新导致依赖安装失败时，安装 Python 3.12 后删除 `.venv-extract` 再运行 `node tools/setup.mjs --local` |
 | 3D 棋盘没出现 | 需要本地提取的棋盘贴图（`node tools/doctor.mjs` 会显示「3D 棋盘可用」），以及支持 WebGL2 的浏览器。没有客户端的服务器可以从同一版本的整合包复制本地素材（第 6 节） |
 | 素材地址里的 `~` 加一串字母数字 | `/assets/~<哈希>/…` 是 0.2.6 起的带版本地址（见第 0 节「网络」），浏览器可以长期缓存，属于正常现象。怀疑它导致问题时，可以用 `SP_ASSET_INDEX=0` 启动服务器临时关闭（清单改回普通地址），并请在 issue 里说明 |
-| 想知道开服电脑上传了多少流量 | 浏览器打开 `http://localhost:3000/healthz?traffic=1`（换成你的端口）：`traffic.http` 是服务器启动以来各类内容（`assets` 图片和模型、`audio` 音频、`code` 页面和脚本、`data` 游戏数据和素材清单）发出的字节数和请求数（压缩后的实际字节，`notModified` 是只回了「没变」的 304），`traffic.ws` 是 WebSocket 的线上字节（`wireOut` / `wireIn`，压缩后）和压缩前的消息字节（`payloadOut` / `payloadIn`）。数字只在内存里，重启后从 0 开始；只有本机和局域网（含虚拟局域网地址）的访问能看到，公网访问者（包括经隧道 / 反代转发来的）只拿到普通的 `/healthz`。玩家那边：设置 →「问题反馈」复制的诊断里有一行 `traffic:`，是这个页面从打开起下载的字节数（`cached` 是浏览器缓存直接给的，不占流量；`external` 是其他网站，例如 Google 字体） |
+| 想知道开服电脑上传了多少流量 | 浏览器打开 `https://localhost:3000/healthz?traffic=1`（`SP_TLS=off` 时用 http）（换成你的端口）：`traffic.http` 是服务器启动以来各类内容（`assets` 图片和模型、`audio` 音频、`code` 页面和脚本、`data` 游戏数据和素材清单）发出的字节数和请求数（压缩后的实际字节，`notModified` 是只回了「没变」的 304），`traffic.ws` 是 WebSocket 的线上字节（`wireOut` / `wireIn`，压缩后）和压缩前的消息字节（`payloadOut` / `payloadIn`）。数字只在内存里，重启后从 0 开始；只有本机和局域网（含虚拟局域网地址）的访问能看到，公网访问者（包括经隧道 / 反代转发来的）只拿到普通的 `/healthz`。玩家那边：设置 →「问题反馈」复制的诊断里有一行 `traffic:`，是这个页面从打开起下载的字节数（`cached` 是浏览器缓存直接给的，不占流量；`external` 是其他网站，例如 Google 字体） |
 | 断线 | 同盟模拟 10 分钟内、独立模拟 24 小时内（`config.constants.singleReconnectTime`；第一期数据没有这项，24 小时是沿用的便利 [ASSUMED]）用同一浏览器重新打开页面，自动回到原座位。同盟掉线期间按原阵容自动作战、到时自动准备（不会代为购买；想让 AI 代打请用「离开模拟 → 暂离（AI 托管）」）；第二期独立模拟不计时，等你回来。第一期独立模拟的休整与机变按每轮计时，断线后仍可在这 24 小时内回来 |
 
 ## 6. 本地客户端素材（可选）
@@ -456,7 +491,7 @@ node tools/package.mjs --theme-packs --out <目录>   # 主题包 Stronghold-Pro
 - 文件改了不用重启：房主下一次操作时（最多每秒检查一次）按新内容生效。写错的字段保持默认值，并在服务器日志里提示一次（`[plugins] …`）。
 - 用了改变玩法插件的房间，对局在单独的子进程里运行（每套内容组合一个，同一组合的房间共用）：开发机实测子进程启动约 0.2 秒，载入数据和对局代码后约占 117 MB 内存（RSS），每个的堆上限 768 MB，最多同时 4 个，空闲 10 分钟后自动结束。子进程卡死（10 秒没有心跳）、崩溃或内存用尽时，只结束这套组合的对局，房间回到大厅并提示原因，服务器和其他房间不受影响。
 - `SP_MATCH_HOST=worker` 改用 worker 线程（在服务器进程里运行，不另起 Node 进程）。**公网服务器不要用**：在 Node 22 上实测，worker 线程里一次性的超大分配用尽内存时，会让**整个服务器进程**退出（`FATAL ERROR: … Allocation failed`，退出码 134），原版房间也一起断开；子进程同样的情况只结束子进程。默认就是子进程（DESIGN §32.6）。
-- `http://localhost:3000/healthz` 的 `content.sets` 是当前在用的改变玩法内容组合数。
+- `https://localhost:3000/healthz` 的 `content.sets` 是当前在用的改变玩法内容组合数。
 - 按地址安装（[PLUGINS.md](PLUGINS.md) §17）只接受公网 https 的 443 端口，并且必须校验 zip 的 SHA-256；服务器下载后先检查再放入 `plugins/`，不执行包里的任何代码。内网、本机、链路本地和 `.local` 默认拒绝，重定向到这些地址或离开 https 也会拒绝。一次等待包含正文，不是每一跳重新计时。服主要放行某个主机，写在上面的 `allowDownloadHosts` 或 `SP_PLUGIN_DOWNLOAD_ALLOW` 里。
 - 有人反馈问题时，诊断信息里的 `content:` 一行写着房间用的内容（`MODDED cs=… plugins=…` 表示开了改变玩法的插件），问题模板也会问「是否开了插件」。插件房间的问题请先找插件作者，并尽量在原版里复现。
 
@@ -574,7 +609,7 @@ Docker 镜像一起提供（`data/versions/`）。**不设置时六个版本都�
 - 这些房间的 AI 布阵试算总在服务器上算（不会交给房主浏览器），CPU 比第二期下半的房间略高。规程·序列Ⅰ是大厅默认版本，所以大多数
   对局会跑在它的子进程里；想让新房间回到第二期下半（主进程运行），设置 `SP_VERSION_DEFAULT=act2autochess`。
 - 玩家第一次进入某个版本时，浏览器要下载该版本的数据（约 5 MB，之后缓存）。
-- `http://localhost:3000/healthz` 在启用了非默认版本时多一项 `versions`（不设置时就会有）：启用的版本、默认版本、已载入数据的版本数（`loaded`：第二期下半以外、数据已在内存里的版本，大厅默认的规程也算在内；版本数据在第一次用到时才载入，刚启动时为 0）和版本子进程的数量。空闲时 `workers` 为 0。
+- `https://localhost:3000/healthz` 在启用了非默认版本时多一项 `versions`（不设置时就会有）：启用的版本、默认版本、已载入数据的版本数（`loaded`：第二期下半以外、数据已在内存里的版本，大厅默认的规程也算在内；版本数据在第一次用到时才载入，刚启动时为 0）和版本子进程的数量。空闲时 `workers` 为 0。
 - 也可以在 `startServer({ versions: { enabled, default, maxHosts } })` 里设置（优先于环境变量）。
 
 ## 12. 容量与调优（服务端配额）
@@ -620,6 +655,14 @@ Docker 镜像一起提供（`data/versions/`）。**不设置时六个版本都�
 
 | 变量 | 默认 | 取值 |
 |---|---|---|
+| `SP_TLS` | `on` | `on`：HTTPS/WSS，首次启动自动生成 `.sp-shield/tls` 的 CA + 叶证书；`off`：明文 HTTP（反向代理 / 隧道终止 TLS 时必须用）；`auto`：只有已有证书或 `SP_TLS_CERT`+`SP_TLS_KEY` 时启用 |
+| `SP_TLS_DIR` | `.sp-shield/tls` | 本地 CA / 叶证书目录（`ca.pem` `ca-key.pem` `cert.pem` `key.pem`）。建议和 `plugins/` 一起备份；删掉会重新签一套 CA，所有客户端都要重新信任 |
+| `SP_TLS_CERT` / `SP_TLS_KEY` | 空 | 外部证书与私钥（PEM），设置后不再使用本地 CA |
+| `SP_TLS_HOSTS` | 空 | 追加到证书 SAN 的域名，逗号或空白分隔（局域网 IP 会自动加入） |
+| `SP_TLS_CHOICE` | 空 | 启动脚本的加密选择：`off` / `on` / `wfp`，等价于 `--tls`，优先于交互询问 |
+| `SP_NO_PROMPT` | 空 | `1` / `true` / `yes` 时启动脚本不询问加密方式，按默认 `on`（服务/自动化） |
+| `SP_TLS_REDIRECT_PORT`（旧别名 `SP_HTTP_PORT`） | 关 | 额外监听一个明文端口，所有请求 308 到 https；检测到 `X-Forwarded-Proto: https` 时返回 400 而不是重定向 |
+| `SP_SEAL` | 开 | `0` / `off` / `false` / `no` 关闭 SP-Seal 端到端加密；浏览器端可用 `?seal=off` 单次关闭 |
 | `PORT` | `3000` | 不设置或空字符串是 3000。服务器只接受整数 0–65535（`server/http/config.js` 的 `listenAddress`）；不是整数，或超出这段，启动抛出 `RangeError`，不会夹到最近的合法端口。启动脚本和 `node tools/doctor.mjs` 先做 `Number(PORT) \|\| 3000`，所以空字符串、非数字和 `0` 在进服务器之前就变成 3000 |
 | `HOST` | `::` | 不设置或空字符串是 `::`（双栈）。`0.0.0.0` 只 IPv4，`127.0.0.1` 只本机 |
 | `SP_COMBAT` | 客户端演算 | 只有 `server`（不区分大小写）改成服务器演算并推流。不设置或其他值都是各玩家浏览器演算自己的战斗 |

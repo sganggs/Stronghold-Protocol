@@ -71,7 +71,7 @@
 // Content sets (DESIGN §32.6 and §32.11 — cs checks preserved across both hosts): a b.start whose spec names a
 // content set (`spec.cs`) other than the one this page holds — the original content's (welcome.content.vanilla) or the
 // room's content set the page downloaded and checked (public/js/content.js) — is simulated by this page as a display
-// replica only, never as the battle's authority: no b.progress, no b.result; the server's deadline gives the field to
+// replica only, never as the battle's authority: no b.progress, no b.result; b.unavailable returns the field to
 // the server — and so is every spec naming a content while the page does not know the original one's cs. For a room's
 // content set the simulation is loaded on that set's data (content.js contentFor; the next spec of another content
 // loads it again — one at a time), and a b.result names the content the battle was simulated on (`cs`, its
@@ -89,8 +89,9 @@ import { store as appStore } from '../store.js';
 import { contentFor as appContentFor, simContent as appSimContent, contentSet as appContentSet } from '../content.js';
 import { fxForm } from '../../../shared/protocol.js';
 import { spectateEffects } from './observe.js';
-import { recordError, setBattleSource } from '../diag.js';
+import { recordError, setBattleSource, setSimulationSource } from '../diag.js';
 import { loadBrowserSim } from './simLoader.js';
+import { engineStatus } from './engine.js';
 import { data as gameData } from '../data.js';
 import { InPageSimHost, WorkerSimHost } from './simHost.js';
 import { trackCombat, combineCombat } from './metrics.js';
@@ -99,6 +100,8 @@ import { leaderOpsFromBattle } from '../../../shared/leaderOps.js';
 export { loadBrowserSim, SIM_DATA_FILES } from './simLoader.js';
 
 const TICK = 1 / 30;
+// From b.start, including any remaining cold load. Earlier than the boss silence watchdog (12 s).
+const START_TIMEOUT_MS = 10_000;
 /** Fast-forward budget per frame (ticks) when far behind. */
 export const CATCHUP_TICKS = 240;
 /** Silent catch-up slice (ticks) while a new battle is prepared before it is shown. */
@@ -164,7 +167,7 @@ const SIM_LOGGER = Object.freeze({
  * @param {{ net: any, store: any, loadSim?: () => Promise<{ spec: any, ds: any }>, now?: () => number,
  *   raf?: (fn: (t: number) => void) => any, caf?: (h: any) => void, setInterval?: Function, clearInterval?: Function,
  *   doc?: { hidden?: boolean, addEventListener?: Function } | null, logger?: object,
- *   combatMetrics?: boolean, createHost?: Function }} deps
+ *   combatMetrics?: boolean, createHost?: Function, startTimeoutMs?: number }} deps
  * `combatMetrics` true/false pins the 作战统计 meter for a test. Omit it and call setCombatMetrics (the settings
  * screen does; the default is off). A Worker host never attaches the meter.
  */
@@ -178,7 +181,10 @@ export function createBattleRunner(deps) {
   const clearIv = deps.clearInterval || ((h) => globalThis.clearInterval(h));
   const doc = deps.doc !== undefined ? deps.doc : (typeof document !== 'undefined' ? document : null);
   // `content` (DESIGN §32.6): `{ cs, data }` of a room's content set → the sim on it; null → the original content
-  const loadSim = deps.loadSim || ((content) => (content ? loadBrowserSim({ data: content.data, cs: content.cs, bounds: content.bounds ?? null, scripts:content.scripts || [], hashInput:content.hashInput, nativeVerified:content.nativeVerified }) : loadBrowserSim({ reuse: deps.reuseSimData || ((n) => gameData.getRaw(n)), reuseOwner: deps.reuseSimOwner || (() => gameData.contentId()) })));
+  const loadSim = deps.loadSim || ((content) => content
+    ? loadBrowserSim({ data: content.data, cs: content.cs, bounds: content.bounds ?? null, scripts: content.scripts || [],
+      hashInput: content.hashInput, nativeVerified: content.nativeVerified })
+    : loadBrowserSim({ reuse: deps.reuseSimData || (n => gameData.load(n)), reuseOwner: deps.reuseSimOwner || (() => gameData.contentId()) }));
   const logger = deps.logger || SIM_LOGGER;
   // the content sets (DESIGN §32.6): the room's set the page holds (content.js) and the server's original one
   const contentFor = deps.contentFor || appContentFor;
@@ -274,6 +280,24 @@ export function createBattleRunner(deps) {
   /** a normal field's leak count (or a battle's bond layers) changed since the last publishState() */
   let leaksDirty = false;
   const stats = { ticks: 0, stepMs: 0, maxFrameMs: 0, catchups: 0, errors: 0, battles: 0, frames: 0 };
+  // Only counters survive a failed start / round change. Never retain a Battle, its spec or its host for diagnostics.
+  let latest = null;
+  function diagnostics() {
+    const p = latest;
+    const engine = p?.engineAtFailure ?? engineStatus();
+    if (!p) return { status: 'idle', engine };
+    const e = entries.get(p.id) || pending.get(p.id);
+    const age = at => Math.max(0, Math.round(now() - at));
+    const tickMs = p.lastTick == null ? null : age(p.lastTick);
+    const status = p.failure ? 'failed' : e?.done ? 'done' : !e ? 'previous'
+      : pausedAt != null ? 'paused' : !e.battle ? 'loading' : hidden() ? 'hidden'
+      : (tickMs ?? age(p.ready)) > 3000 ? 'stalled' : p.ticks ? 'running' : 'starting';
+    return {
+      status, engine, ticks: p.ticks, tickMs, snaps: p.snaps, events: p.events,
+      initMs: Math.round((p.ready ?? p.failedAt ?? p.closedAt ?? now()) - p.start),
+      role: p.role, failure: p.failure, handoff: p.handoff, reason: p.reason, previous: p.closedAt != null,
+    };
+  }
   /** Hidden-tab backlog tuple → the game time it was drained at (emitFrame batches the backlog by it). */
   const heldAt = new WeakMap();
 
@@ -464,7 +488,14 @@ export function createBattleRunner(deps) {
     const b = e.battle;
     const t = now();
     let k = 0;
-    const accept = (out) => { k = out.ticks; e.slices.push(...out.slices); };
+    const accept = (out) => {
+      k = out.ticks;
+      if (k > 0) {
+        e.pulse.ticks += k;
+        e.pulse.lastTick = now();
+      }
+      e.slices.push(...out.slices);
+    };
     try {
       const out = e.host.step(n, { slice: sliced ? EV_SLICE : 0 });
       if (e.host.remote) return out.then((value) => {
@@ -476,6 +507,7 @@ export function createBattleRunner(deps) {
       });
       accept(out);
     } catch (err) {
+      e.pulse.failure = 'step';
       stats.errors++;
       console.warn('[runner] battle step failed', err);
       recordError('runner', err, 'battle step failed');
@@ -489,6 +521,7 @@ export function createBattleRunner(deps) {
 
   function frameOf(e) {
     const snap = e.battle.snapshot();
+    e.pulse.snaps++;
     const { t: gt, ...rest } = snap || {};
     return { ...rest, t: 'b.snap', fieldId: e.fieldId, gt: Number.isFinite(gt) ? gt : 0 };
   }
@@ -509,6 +542,7 @@ export function createBattleRunner(deps) {
     const gt = Number(e.battle.time) || 0;
     // the hidden-tab backlog first, batched by the game time each tuple was drained at (a tuple put there by hand: now)
     const held = e.held;
+    e.pulse.events += held.length;
     if (held.length) e.held = [];
     let run = null;
     for (const x of held) {
@@ -519,6 +553,7 @@ export function createBattleRunner(deps) {
     if (run) emit('ev', run);
     for (const s of drainSlices(e, gt)) {
       const list = catchingUp ? s.ev.filter(keepsState) : s.ev;
+      e.pulse.events += list.length;
       if (list.length) emit('ev', { t: 'b.ev', fieldId: e.fieldId, gt: s.gt, ev: list });
     }
     try { emit('snap', frameOf(e)); } catch (err) { console.warn('[runner] snapshot failed', err); recordError('runner', err, 'snapshot failed'); }
@@ -660,7 +695,7 @@ export function createBattleRunner(deps) {
     } else {
       const d = Math.max(0, now() - pausedAt);
       pausedAt = null;
-      // a pending battle not built yet takes its clock when it is built
+      // Loading and retries count towards elapsed field time, but a solo pause does not.
       for (const e of [...entries.values(), ...pending.values()]) if (e.t0 != null) { e.t0 += d; e.lastProgressAt += d; }
     }
     publishState();
@@ -694,25 +729,46 @@ export function createBattleRunner(deps) {
     } else finishStep(step);
   }
 
-  /** Stop reports immediately. Existing server deadline/takeover is the fallback; b.result's cs refusal asks for it now. */
-  function failWorker(e, err) {
+  function relinquish(e, reason) {
+    if (!e.authoritative || e.watch || e.resultSent) return;
+    e.authoritative = false;
+    e.pulse.handoff = 'requested';
+    e.pulse.reason = reason;
+    try {
+      Promise.resolve(net.request('b.unavailable', { battleId: e.battleId, reason }))
+        .catch(err => recordError('runner', err, 'battle handoff failed'));
+    } catch (err) { recordError('runner', err, 'battle handoff failed'); }
+  }
+
+  function assignAuthority(e, msg) {
+    e.watch = !!msg.watch;
+    e.authoritative = !!msg.authoritative && !e.watch && !msg.done && !e.resultSent;
+    e.pulse.role = e.authoritative ? 'authority' : e.watch ? 'watch' : 'replica';
+    if (!e.authoritative) return;
+    if (e.failed) relinquish(e, 'worker');
+    else if (!csAccepted(e.spec.cs, { loading: !e.battle })) relinquish(e, 'content');
+  }
+
+  function failWorker(e, err) { failBattle(e, err, 'worker'); }
+
+  /** A late failure from a dropped field, or the rejected RPC after onFailure, has nothing left to report. */
+  function failBattle(e, err, reason) {
     if (e.failed || (pending.get(e.battleId) !== e && entries.get(e.battleId) !== e)) return;
     const authority = e.authoritative;
+    e.pulse.failure = reason;
+    // A phase change can start another preload before the server acknowledges this handoff.
+    e.pulse.engineAtFailure = engineStatus();
+    e.pulse.failedAt = now();
+    relinquish(e, reason);
     e.failed = true; e.authoritative = false; e.done = true;
     e.host?.stop();
     if (parked && parked.host === e.host) parked = null;
     stats.errors++;
-    recordError('runner', err, 'plugin worker stopped');
-    const text = t('插件卡死，本场由服务器接管');
+    recordError('runner', err, `simulation failed: ${reason}`);
+    const text = authority ? t('本机战斗模拟失败，已请求服务器接管') : t('本机无法显示这场战斗');
     if (deps.toast) deps.toast(text, 'error');
     else if (typeof document !== 'undefined') import('../ui/toasts.js').then(m => m.toast(text, 'error')).catch(() => {});
-    emit('takeover', { battleId: e.battleId, fieldId: e.fieldId, text });
-    // A structurally valid result with no cs is always refused for gameplay sets (requireCs), invoking _runOnServer.
-    // It is a failure signal only, never a claimed battle outcome. Vanilla never reaches this path.
-    if (authority) {
-      const perPlayer = Object.fromEntries(e.members.map(id => [id, { killed: 0, total: 0, leaked: [], perfect: false, layerGains: {}, unitsEnd: [] }]));
-      try { Promise.resolve(net.request('b.result', { battleId: e.battleId, result: { reason: 'forced', time: 0, perPlayer } })).catch(() => {}); } catch { /* deadline takes over offline */ }
-    }
+    if (authority) emit('takeover', { battleId: e.battleId, fieldId: e.fieldId, text, reason });
     if (cur === e) cur = null;
     if (loading === e) loading = null;
     publishState(); schedule();
@@ -785,22 +841,23 @@ export function createBattleRunner(deps) {
   async function onStart(msg) {
     if (!msg || typeof msg !== 'object' || !msg.spec || typeof msg.battleId !== 'string') return;
     const speed = Number(msg.speed) > 0 ? Number(msg.speed) : 2;
+    const t0 = clock() - ((Number(msg.elapsed) || 0) / speed) * 1000;
     const seq = ++startSeq;
     const prep = pending.get(msg.battleId);
     const existing = entries.get(msg.battleId) || prep;
     if (existing) {
+      latest = existing.pulse;
       existing.seq = seq;
       const was = existing.authoritative;
-      existing.authoritative = !!msg.authoritative && !existing.failed && !existing.resultSent && csAccepted(existing.spec.cs, { loading: !existing.battle });
-      existing.watch = !!msg.watch;
+      assignAuthority(existing, msg);
       // the server still waits for this finished battle's result (lost with the socket, or its answer was): again
       if (msg.authoritative && existing.resultSent) deliver(existing);
       if (!existing.battle) {
         // still loading: it starts from the latest field clock
-        existing.elapsed = Number(msg.elapsed) || 0;
+        existing.t0 = t0;
       } else if (existing.authoritative && !was) {
         // handover (the partner left): continue from the field's clock and report from now on
-        existing.t0 = clock() - ((Number(msg.elapsed) || 0) / speed) * 1000;
+        existing.t0 = t0;
         existing.lastProgressAt = -Infinity;
         if (existing.battle.finished) { existing.done = false; finished(existing); }
       }
@@ -818,14 +875,15 @@ export function createBattleRunner(deps) {
       return;
     }
     const e = {
+      pulse: { id: msg.battleId, start: now(), ticks: 0, snaps: 0, events: 0 },
       battleId: msg.battleId, fieldId: msg.fieldId || msg.spec.fieldId, kind: msg.kind || msg.spec.kind, spec: msg.spec,
-      // built by prepare(); `seq` = its latest b.start, `elapsed` = the field clock to start from, `endReason` = the first
+      // built by prepare(); `seq` = its latest b.start, `t0` = the field clock to start from, `endReason` = the first
       // forced / timeout b.end (applied once the Battle exists), `ready` = the preparation (a promise)
-      sim: null, battle: null, meter: null, seq, elapsed: Number(msg.elapsed) || 0, endReason: null, ready: null,
+      sim: null, battle: null, meter: null, seq, endReason: null, ready: null, cancelInit: null,
       // (a spec of another content than the page's: a display replica only — see the header)
-      authoritative: !!msg.authoritative && csAccepted(msg.spec.cs, { loading: true }), watch: !!msg.watch, own: !msg.watch, speed,
+      authoritative: false, watch: !!msg.watch, own: !msg.watch, speed,
       members: (msg.spec.players || []).map((p) => p && p.playerId).filter(Boolean),
-      t0: null, lastProgressAt: -Infinity, done: false, resultSent: false,
+      t0, lastProgressAt: -Infinity, done: false, resultSent: false,
       result: null, delivery: null,
       // local-only combat accounting (battle/metrics.js), attached once the Battle exists; the 作战统计 panel reads
       // it on demand — never sent to the server
@@ -841,10 +899,37 @@ export function createBattleRunner(deps) {
       held: [], stale: false, slices: [],
     };
     pending.set(e.battleId, e);
+    latest = e.pulse;
+    assignAuthority(e, msg);
     loading = e;
     publishState();
     e.ready = prepare(e);
     return e.ready;
+  }
+
+  async function initialize(e, wanted) {
+    const sim = await ensureSim(e.spec.cs);
+    if (!wanted()) return;
+    e.sim = sim;
+    // The room could have changed its content while loading.
+    if (!csAccepted(e.spec.cs)) relinquish(e, 'content');
+    const reused = sim.remote ? takeParked(sim.cs) : null;
+    if (reused) {
+      reused.onFailure = err => failWorker(e, err);
+      e.host = reused;
+    } else {
+      e.host = deps.createHost ? deps.createHost(sim, err => failWorker(e, err)) : sim.remote
+        ? new WorkerSimHost({ onFailure: err => failWorker(e, err), timeoutMs: deps.workerTimeoutMs })
+        : new InPageSimHost();
+    }
+    if (e.host.remote) {
+      if (!reused) {
+        await e.host.load(sim.cs, sim.content);
+        if (!wanted()) return;
+      }
+      await e.host.start(e.spec);
+    } else { e.host.sim = sim; e.host.start(e.spec, { logger }); }
+    return e.host.battle;
   }
 
   /**
@@ -854,52 +939,39 @@ export function createBattleRunner(deps) {
    * authority (it must finish and report) or the server already ended it (switching back shows the end).
    */
   async function prepare(e) {
-    const wanted = () => pending.get(e.battleId) === e && (e.seq === startSeq || e.authoritative || !!e.endReason);
+    const wanted = () => !e.failed && pending.get(e.battleId) === e && (e.seq === startSeq || e.authoritative || !!e.endReason);
     try {
-      let sim;
-      try { sim = await ensureSim(e.spec.cs); } catch (err) {
-        console.warn('[runner] simulation unavailable', err);
-        recordError('runner', err, 'simulation unavailable');
+      let battle, timer, timedOut = false;
+      // One budget per field, even on a duplicate b.start. Shared engine reads may still warm the next round.
+      const deadline = new Promise((resolve, reject) => {
+        e.cancelInit = resolve;
+        timer = setTimeout(() => {
+          timedOut = true;
+          reject(new Error('battle initialization timed out'));
+        }, deps.startTimeoutMs ?? START_TIMEOUT_MS);
+      });
+      try {
+        battle = await Promise.race([initialize(e, wanted), deadline]);
+      } catch (err) {
+        if (wanted()) failBattle(e, err, timedOut ? 'timeout'
+          : !e.sim ? 'load' : e.host?.remote ? 'worker' : 'start');
         return;
+      } finally {
+        clearTimeout(timer);
+        e.cancelInit = null;
       }
       if (!wanted()) return;
-      // the content the simulation holds must still be the spec's (the room could have changed it meanwhile)
-      if (!csAccepted(e.spec.cs)) e.authoritative = false;
-      let battle;
-      try {
-        const reused = sim.remote ? takeParked(sim.cs) : null;
-        if (reused) {
-          reused.onFailure = (err) => failWorker(e, err);
-          e.host = reused;
-        } else {
-          e.host = deps.createHost ? deps.createHost(sim, err => failWorker(e, err)) : sim.remote
-            ? new WorkerSimHost({ onFailure: err => failWorker(e, err), timeoutMs: deps.workerTimeoutMs })
-            : new InPageSimHost();
-        }
-        if (e.host.remote) {
-          if (!reused) {
-            await e.host.load(sim.cs, sim.content);
-            if (!wanted()) return;
-          }
-          await e.host.start(e.spec);
-        } else { e.host.sim = sim; e.host.start(e.spec, { logger }); }
-        battle = e.host.battle;
-      } catch (err) {
-        if (e.host?.remote) failWorker(e, err);
-        else { console.warn('[runner] battle construction failed', err); recordError('runner', err, 'battle construction failed'); }
-        return;
-      }
-      if (!wanted() || e.failed) return;
+      if (!battle) throw new Error('simulation returned no battle');
       stats.battles++;
-      e.sim = sim;
       e.battle = battle;
+      e.pulse.ready = now();
       e.meter = e.host.meter;
       // The Worker page holds wire state only (time, ids): no `damaged` hook and no `heal`, so trackCombat cannot
       // run there. An in-page Battle gets the meter only when 作战统计 is on (default off; a test may pin it).
       if (metricsEnabled() && !e.host.remote) e.combatMetrics = trackCombat(battle);
-      e.t0 = clock() - (e.elapsed / e.speed) * 1000;
       if (lastPool) await e.host.syncPool(lastPool.hp, lastPool.acked ? lastPool.acked[e.fieldId] : undefined);
       if (e.endReason) await endBattle(e);
+      if (!wanted()) return;
       // silent catch-up to the field's clock before it is shown (a reconnect / observing a running field) — for the view
       // asked for; a superseded authority catches up in the background (advance)
       while (!battle.finished && e.seq === startSeq && targetTick(e, clock()) - battle.tickCount > ticksPerFrameCap(e.speed)) {
@@ -921,7 +993,8 @@ export function createBattleRunner(deps) {
       flushLeaks();
       schedule();
     } catch (err) {
-      if (e.host?.remote) failWorker(e, err); else throw err;
+      if (e.host?.remote) failWorker(e, err);
+      else failBattle(e, err, 'start');
     } finally {
       // A host parked by clear() is still the next round's worker. Anything else this prepare no longer owns stops.
       if (entries.get(e.battleId) !== e && parked?.host !== e.host) e.host?.stop();
@@ -942,6 +1015,11 @@ export function createBattleRunner(deps) {
 
   function onEnd(msg) {
     const e = msg && (entries.get(msg.battleId) || pending.get(msg.battleId));
+    // Failure removes a pending entry before the server's b.end can arrive.
+    if (msg?.reason === 'takeover') {
+      const pulse = e?.pulse ?? (latest?.id === msg.battleId ? latest : null);
+      if (pulse) pulse.handoff = 'confirmed';
+    }
     if (!e || e.failed) return;
     if (msg.reason === 'takeover') {
       e.authoritative = false;
@@ -978,6 +1056,7 @@ export function createBattleRunner(deps) {
    * in `retained` so a later resume can send them.
    */
   function clear({ keepMetrics = false } = {}) {
+    if (latest && latest.closedAt == null) latest.closedAt = now();
     ++startSeq;
     loading = null;
     for (const e of entries.values()) {
@@ -996,6 +1075,7 @@ export function createBattleRunner(deps) {
     }
     let keep = null;
     for (const e of dropped) {
+      e.cancelInit?.();
       const host = e.host;
       if (!host) continue;
       // Only a host that already started a battle is reusable. One still inside load stays with prepare's finally.
@@ -1043,6 +1123,7 @@ export function createBattleRunner(deps) {
       lastPhase = phase;
       if (!phase || ['PREP', 'ROUND_START', 'SP_DRAFT', 'RESULT', 'LOBBY', 'INFO_CHECK', 'BAND_DRAFT', 'CUSTOM_CHECK', 'BATTLE_CHECK'].includes(phase)) {
         if (entries.size || pending.size) clear({ keepMetrics: !resetMetrics });
+        else if (latest && latest.closedAt == null) latest.closedAt = now();
       }
       // Leaving the room drops the parked Worker even when RESULT already cleared the entries.
       if (!pub || phase === 'LOBBY') releaseParked();
@@ -1063,7 +1144,7 @@ export function createBattleRunner(deps) {
       listeners.get(type).add(fn);
       return () => listeners.get(type)?.delete(fn);
     },
-    state,
+    state, diagnostics,
     /**
      * 设置「作战统计」. Ignored when `deps.combatMetrics` pins the runner. Off detaches meters already attached.
      * On does not attach to a battle that was prepared while the meter was off.
@@ -1179,3 +1260,4 @@ export const battleRunner = typeof window !== 'undefined' && typeof document !==
   : null;
 if (battleRunner) globalThis.__SP_RUNNER__ = battleRunner; // dev / E2E introspection
 if (battleRunner) setBattleSource(() => battleRunner.currentBattle());
+if (battleRunner) setSimulationSource(() => battleRunner.diagnostics());

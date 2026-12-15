@@ -157,7 +157,7 @@ export const HIT_TINT = Object.freeze({ phys: 0xffd9a0, arts: 0xc77dff, true: 0x
  *          ground shadow, smoke trail) | dart (small fast bolt) | boomerang (spins to the target and back to the thrower)
  *   speed  tiles per game second — a copy of the sim's PROJECTILE_SPEEDS (server/sim/constants.js; `back` of the
  *          boomerang = BOOMERANG_RETURN_SPEED, PRTS 跃跃: out 15, back 3.75). fx.js prefers the sim's own values, loaded
- *          from /sim/constants.js, so the visual flight ends with the sim's hit; this copy stands in until then (and in
+ *          from the verified engine bundle, so the visual flight ends with the sim's hit; this copy stands in until then (and in
  *          Node). test/render/fxproj.test.js keeps the two equal.
  *   sizes  in tiles (× the camera's px per tile at the shot): `len` trail length, `width` trail thickness, `head` glow
  *          diameter; `arc` peak height of a lob over a 3-tile throw (scales with the range)

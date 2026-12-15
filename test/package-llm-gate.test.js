@@ -106,7 +106,7 @@ test('a packaged server boots and plays a bot match while ignoring external-AI s
     fs.mkdirSync(path.join(stage, 'tools'), { recursive: true });
     for (const name of links) {
       const from = path.join(ROOT, name);
-      if (fs.existsSync(from)) fs.symlinkSync(from, path.join(stage, name));
+      if (fs.existsSync(from)) fs.symlinkSync(from, path.join(stage, name), process.platform === 'win32' ? 'junction' : 'dir');
     }
     omitLlmFromRelease(stage);
     for (const rel of LLM_RELEASE_EXCLUDE) {

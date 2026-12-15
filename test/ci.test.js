@@ -123,8 +123,8 @@ test('npm test runs every test file and nothing else under test/: no helper, no 
   const walk = (dir) => fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true })
     .flatMap((d) => (d.isDirectory() ? walk(`${dir}/${d.name}`) : [`${dir}/${d.name}`]));
   const underTest = walk('test');
-  const tests = [...underTest, ...walk('plugins/_template')].filter((f) => f.endsWith('.test.js'));
-  assert.deepEqual(picked, [...tests, 'test/e2e/coop.e2e.mjs'].sort());
+  const tests = [...underTest, ...walk('plugins/_template')].filter((f) => /\.test\.m?js$/.test(f));
+  assert.deepEqual(picked, [...tests, 'test/version-rule.mjs', 'test/e2e/coop.e2e.mjs'].sort());
   assert.ok(!picked.some((f) => /^test\/(fixtures|helpers)\/|\/fixtures\//.test(f)), 'a fixture or helper would run as a test');
   // every other module under test/ is imported by the tests (or is untrusted bait): one that uses node:test is a test
   // file the globs miss — name it *.test.js
@@ -200,7 +200,7 @@ test('arguments: --keep-going, --only (comma list, repeated, = form) in workflow
 test("env: the job test steps get ci.yml's env for unset keys only; the tooling steps get the caller's env as is", () => {
   const test_ = STEPS.find((s) => s.id === 'test');
   const lint = STEPS.find((s) => s.id === 'lint');
-  assert.deepEqual(stepEnv(test_, { PATH: 'p', SP_E2E: '1' }), { PATH: 'p', SP_E2E: '1', SP_REAL_E2E: '0', RENDER_E2E: '0', NO_COLOR: '1' });
+  assert.deepEqual(stepEnv(test_, { PATH: 'p', SP_E2E: '1' }), { PATH: 'p', SP_E2E: '1', SP_REAL_E2E: '0', RENDER_E2E: '0', SP_TLS: 'off', NO_COLOR: '1' });
   assert.deepEqual(stepEnv(lint, { PATH: 'p' }), { PATH: 'p' });
 });
 

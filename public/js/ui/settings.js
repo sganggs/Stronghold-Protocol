@@ -39,7 +39,7 @@ import { detectFeatures, isIOS } from './device.js';
 import { LangToggle, machineTranslationNote, communityTranslationNote } from './lang.js';
 import { SettingsBrowser } from './settingsBrowser.js';
 import { t, tc, tParts, N_ } from '../../../shared/i18n.js';
-import { errorCount, currentBattle, diagnosticsText } from '../diag.js';
+import { errorCount, currentBattle, diagnosticsText, runtimeHealth } from '../diag.js';
 import { copyText } from './clipboard.js';
 import { catalog, loadCatalog, cosmeticPlugins, installedCount, isPersonalCosmetic, personal, personalApplied, personalSet, pluginName, setPersonalPlugin } from '../content.js';
 import { resolveThemeVars, themeVarsOf } from '../../../shared/plugins/theme.js';
@@ -259,7 +259,44 @@ export const ISSUES_URL = 'https://github.com/sganggs/Stronghold-Protocol/issues
 /** The result line of 复制诊断信息, by outcome (msgids: translated when shown, so a language switch reaches it). */
 const DIAG_NOTES = { copied: N_('已复制诊断信息，可以粘贴到 GitHub issue 中'), refused: N_('无法写入剪贴板，请手动复制下面的内容') };
 
-function DiagSection() {
+const HEALTH_LABELS = {
+  idle: N_('待机'), connecting: N_('连接中'), connected: N_('已连接'), handshaking: N_('握手中'), online: N_('在线'),
+  reconnecting: N_('重连中'), closed: N_('已断开'), silent: N_('收包延迟'), loading: N_('加载中'), starting: N_('启动中'),
+  running: N_('运行中'), failed: N_('失败'), stalled: N_('停滞'), paused: N_('已暂停'), hidden: N_('页面在后台'),
+  done: N_('已结束'), previous: N_('已结束'), drawing: N_('绘制中'), noView: N_('等待画面'), noInput: N_('未收到新快照'),
+};
+const FAILURE_LABELS = {
+  load: N_('资源加载失败'), content: N_('内容不匹配'), start: N_('初始化失败'), timeout: N_('初始化超时'),
+  worker: N_('插件线程异常'), step: N_('模拟执行失败'),
+};
+
+function RuntimePanel() {
+  const [{ network: n, simulation: s, rendering: r }, update] = useState(() => runtimeHealth());
+  useEffect(() => {
+    const timer = setInterval(() => update(runtimeHealth()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const row = (name, layer, ...details) => html`<div class="set-diag__layer">
+    <span>${name}</span>
+    <b class=${cx(['silent', 'failed', 'stalled', 'noInput', 'closed'].includes(layer.status) && 'is-warn')}>
+      ${layer.previous ? t('上场') + ' · ' : ''}${t(HEALTH_LABELS[layer.status] || N_('未知'))}
+    </b>
+    <span>${details.filter(Boolean).join(' · ')}</span>
+  </div>`;
+  const reason = s.failure || s.reason;
+  return html`<div class="set-diag__layers" data-testid="diag-layers">
+    ${row(t('通信'), n, Number.isFinite(n.ping) && `${n.ping} ms`, n.sealed && 'SP-Seal',
+      Number.isFinite(n.rxMs) && t('距上次收包 {ms} ms', { ms: n.rxMs }))}
+    ${row(t('模拟'), s, s.engine?.stage === 'failed' ? t('引擎加载失败')
+      : ['descriptor', 'bundle'].includes(s.engine?.stage) ? t('引擎加载中') : s.engine?.stage === 'ready' && t('引擎就绪'),
+      Number.isFinite(s.ticks) && `${s.ticks} Tick`, Number.isFinite(s.snaps) && t('快照 {n}', { n: s.snaps }),
+      reason && t(FAILURE_LABELS[reason]), s.handoff === 'confirmed' ? t('服务器已接管') : s.handoff === 'requested' && t('已请求接管'))}
+    ${row(t('渲染'), r, Number.isFinite(r.fps) && `${r.fps} FPS`, Number.isFinite(r.snaps) && t('快照 {n}', { n: r.snaps }),
+      Number.isFinite(r.events) && t('事件 {n}', { n: r.events }))}
+  </div>`;
+}
+
+function DiagSection({ active }) {
   const [attach, setAttach] = useState(true);
   const [note, setNote] = useState(null);       // 'copied' | 'refused' | null: the result line
   const [manual, setManual] = useState(null);   // the report, when the clipboard refused it
@@ -282,6 +319,7 @@ function DiagSection() {
       <${Button} variant="ghost" size="sm" icon="copy" class="set-diag__copy" data-testid="diag-copy" onClick=${copy}>${t('复制诊断信息')}<//>
     <//>
     <p class="set-hint">${t('遇到问题时，复制诊断信息并粘贴到 GitHub issue 中，开发者就能看到出错时的情况。诊断信息只在本机生成，不会自动上传；玩家名和房间号会被替换。')}</p>
+    ${active ? html`<${RuntimePanel} />` : null}
     <div class="set-diag__meta">
       <span class="set-diag__stat">${t('已记录的错误')}<b class=${cx('set-diag__count num', n > 0 && 'is-warn')} data-testid="diag-count">${n}</b></span>
       <span class="set-diag__url">${ISSUES_URL.replace(/^https:\/\//, '')}</span>
@@ -684,8 +722,8 @@ export function SettingsModal({ open, onClose }) {
     { id: 'storage', category: 'resources', render: () => html`
       <${StorageSection} />
     ` },
-    { id: 'diagnostics', category: 'resources', render: () => html`
-      <${DiagSection} />
+    { id: 'diagnostics', category: 'resources', render: active => html`
+      <${DiagSection} active=${active} />
     ` },
     { id: 'inputHint', category: 'controls', render: () => html`
       <p class="set-hint">${touchUi ? t('触屏操作：点击单位选中（撤退 / 出售）· 长按单位或卡牌查看详情 · 拖动部署后滑动选择朝向') : t('右键查看详情')}</p>

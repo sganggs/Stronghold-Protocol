@@ -257,7 +257,7 @@ describe('views re-resolve and retry (render/units.js)', () => {
   });
 
   test('a failed / timed-out model is loaded again after SPINE_RETRY_MS (bounded); a success ends the retries', async () => {
-    assert.deepEqual([...SPINE_RETRY_MS], [2000, 6000, 15000, 30000]);
+    assert.deepEqual([...SPINE_RETRY_MS], [2000, 6000, 15000, 30000, 60000, 120000]);
     let calls = 0, fail = true;
     const a = createAssets({ manifest: M, loadImage: async () => IMG, unloadSpine: () => {},
       loadSpine: async () => { calls++; if (fail) throw new Error('load timeout'); return { animations: [{ name: 'Idle' }] }; } });

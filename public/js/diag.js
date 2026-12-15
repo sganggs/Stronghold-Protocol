@@ -192,6 +192,44 @@ export function currentRender() {
   try { return renderSource ? renderSource() || null : null; } catch { return null; }
 }
 
+// Sample on demand, independently of the battle attachment, without subscribing the UI to every tick or frame.
+let networkSource, simulationSource;
+export function setNetworkSource(fn) { networkSource = fn; }
+export function setSimulationSource(fn) { simulationSource = fn; }
+function sample(fn) {
+  try { return fn?.() ?? { status: 'idle' }; } catch { return { status: 'unknown' }; }
+}
+
+export function runtimeHealth(render = currentRender(), hidden = !!globalThis.document?.hidden) {
+  const network = sample(networkSource);
+  const simulation = sample(simulationSource);
+  // A live ticker with no new accepted snapshots is distinct from a stopped ticker. A paused or finished
+  // simulation owes the view no snapshots. Server-simulated fields have no local tick source at all.
+  const active = simulation.status === 'running';
+  const status = hidden ? 'hidden' : !render ? (active ? 'noView' : 'idle')
+    : (render.drawMs ?? render.viewMs) > 3000 ? 'stalled'
+    : !render.framesDrawn ? 'starting'
+    : active && (render.mode !== 'battle' || (render.snapshotMs ?? render.viewMs) > 3000) ? 'noInput'
+    : 'drawing';
+  return { network, simulation, rendering: {
+    status, mode: render?.mode, fps: render?.fps, frames: render?.framesDrawn, drawMs: render?.drawMs,
+    snaps: render?.snapshots, events: render?.eventsReceived, snapshotMs: render?.snapshotMs,
+  } };
+}
+
+function healthLines({ network: n, simulation: s, rendering: r }) {
+  const ms = n => Number.isFinite(n) ? `${n}ms` : '-';
+  return [
+    `network: ${join(n.status, `seal=${n.sealed ? 'on' : 'off'}`, `rtt=${ms(n.ping)}`, `messages=${n.messages ?? 0}`, `lastRx=${ms(n.rxMs)}`, `lastStart=${ms(n.startMs)}`)}`,
+    ...(n.preload ? [`preload: ${n.preload.status} cached=${n.preload.cached} failed=${n.preload.failed}`] : []),
+    `simulation: ${join(s.status, s.previous && 'last field', s.role, `engine=${s.engine?.stage ?? '-'}`, `retries=${s.engine?.retries ?? 0}`,
+      `init=${ms(s.initMs)}`, `ticks=${s.ticks ?? 0}`, `lastTick=${ms(s.tickMs)}`, `snapshots=${s.snaps ?? 0}`, `events=${s.events ?? 0}`,
+      s.failure && `failure=${s.failure}`, s.handoff && `handoff=${s.handoff}${s.reason ? ':' + s.reason : ''}`)}`,
+    `rendering: ${join(r.status, r.mode, `frames=${r.frames ?? 0}`, `lastDraw=${ms(r.drawMs)}`, `fps=${r.fps ?? '-'}`,
+      `snapshots=${r.snaps ?? 0}`, `events=${r.events ?? 0}`, `lastSnapshot=${ms(r.snapshotMs)}`)}`,
+  ];
+}
+
 /** The report's `render:` line from a field view's figures (render/app.js stats), or null. @param {any} r */
 export function renderLine(r) {
   if (!r || typeof r !== 'object') return null;
@@ -322,7 +360,7 @@ export function contentLine(state, personal = []) {
  * `state` are whole tokens in the prose and exact string values in the JSON.
  * @param {{ state: any, env?: any, settings?: any, battle?: any, entries?: any[], dropped?: number, total?: number,
  *   now?: number, pageStart?: number, version?: string, traffic?: ReturnType<typeof trafficSummary> | null,
- *   personal?: { id: string }[], render?: any }} input personal: the player's own cosmetic plugins the page applies
+ *   personal?: { id: string }[], render?: any, health?: ReturnType<typeof runtimeHealth> }} input personal: the player's own cosmetic plugins the page applies
  *   (contentLine); render: the field view's figures (renderLine)
  */
 export function buildDiagnostics(input) {
@@ -341,6 +379,7 @@ export function buildDiagnostics(input) {
   const c = state.connection || {};
   lines.push(`connection: ${join(c.status || 'unknown', Number.isFinite(c.ping) ? `ping ${Math.round(c.ping)} ms` : null,
     c.attempt ? `retry ${c.attempt}` : null, c.lastError ? `last error ${messageOf(c.lastError)}` : null)}`);
+  if (input.health) lines.push(...healthLines(input.health));
   const pub = state.match?.public || null;
   const room = state.room || null;
   lines.push(`where: ${join(pub?.phase ? `phase ${pub.phase}` : room ? 'room' : state.session?.entered ? 'lobby' : 'title',
@@ -416,5 +455,7 @@ export function browserEnv() {
  * @param {{ state: any, settings?: any, attachBattle?: boolean }} opts
  */
 export function diagnosticsText({ state, settings = null, attachBattle = false, personal = [] }) {
-  return buildDiagnostics({ state, settings, env: browserEnv(), battle: attachBattle ? currentBattle() : null, traffic: trafficSummary(), personal, render: currentRender() });
+  const render = currentRender();
+  return buildDiagnostics({ state, settings, env: browserEnv(), battle: attachBattle ? currentBattle() : null,
+    traffic: trafficSummary(), personal, render, health: runtimeHealth(render) });
 }

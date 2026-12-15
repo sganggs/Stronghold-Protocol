@@ -45,6 +45,7 @@ import { randomBytes } from 'node:crypto';
 import { isIP } from 'node:net';
 import { C2S, validateC2S } from '../shared/protocol.js';
 import { ERR, ERR_TEXT, NAME_MAX_LEN, PROTOCOL_VERSION } from '../shared/constants.js';
+import { createServerChannel, isSealEnabled, releaseSeal, sealFor } from './secure/seal.js';
 
 /** Tunables (all overridable through the Network / SessionRegistry constructors). */
 export const NET_DEFAULTS = Object.freeze({
@@ -300,6 +301,11 @@ export function sendRaw(ws, data, { droppable = false } = {}) {
     const queued = ws.bufferedAmount;
     if (queued > NET_DEFAULTS.hardBufferBytes) { ws.terminate(); return false; }
     if (droppable && queued > NET_DEFAULTS.snapDropBytes) return false;
+    // SP-Seal (shared/secure/spSeal.js): on a sealed socket the JSON goes through the channel, which encrypts it and
+    // calls ws.send with the binary frame itself. The frame is queued in order (compression and AES are async), so the
+    // caller's commit()/backpressure logic still runs synchronously and in the same order as before.
+    const seal = sealFor(ws);
+    if (seal && seal.active) { seal.sendText(data); return true; }
     ws.send(data, onSendDone);
     return true;
   } catch {
@@ -598,12 +604,34 @@ export class Network {
     const conn = new Connection(ws, clientAddress(req, this.opts.trustProxy), this.now(), this.opts);
     this.conns.set(ws, conn);
     if (conn.key) this.connsPerKey.set(conn.key, (this.connsPerKey.get(conn.key) || 0) + 1);
+    // SP-Seal: a decrypted frame re-enters exactly where a text frame would (same rate limit, same dispatch). The
+    // channel is inert until the client sends C1, so a plain client wastes one small object per socket.
+    const seal = createServerChannel({
+      ws,
+      log: this.log,
+      onText: (text) => { try { this.onFrame(conn, Buffer.from(text, 'utf8'), false); } catch (e) { this.log.error('[net] sealed frame crashed', e); } },
+      sendPlain: (text) => { try { ws.send(text, onSendDone); } catch { /* closing */ } },
+      onError: (e) => {
+        this.log.warn?.(`[seal] channel failed on ${conn.ip}: ${e?.message}`);
+        // Once frames were sealed, a plaintext continuation would be a downgrade: close instead (the client
+        // reconnects and negotiates a fresh channel). A failure before activation keeps the old plain protocol.
+        if (conn.session && conn.session.ws === ws && seal.stats.activeAt) {
+          try { ws.close(1002, 'seal failure'); } catch { /* closing */ }
+        }
+      },
+    });
     ws.on('message', (data, isBinary) => {
-      try { this.onFrame(conn, data, isBinary); } catch (e) { this.log.error('[net] frame handler crashed', e); }
+      try {
+        if (isBinary && seal && seal.accept(data)) return;
+        this.onFrame(conn, data, isBinary);
+      } catch (e) { this.log.error('[net] frame handler crashed', e); }
     });
     ws.on('pong', () => { conn.alive = true; if (conn.session && conn.session.ws === ws) conn.session.lastSeen = this.now(); });
     ws.on('error', (e) => { this.log.debug?.('[net] socket error', e?.code || e?.message); });
-    ws.on('close', () => { try { this.onClose(conn); } catch (e) { this.log.error('[net] close handler crashed', e); } });
+    ws.on('close', () => {
+      try { if (seal) releaseSeal(ws, seal); } catch { /* ignore */ }
+      try { this.onClose(conn); } catch (e) { this.log.error('[net] close handler crashed', e); }
+    });
   }
 
   /** @param {Connection} conn @param {object} msg */
@@ -614,6 +642,8 @@ export class Network {
     // A socket we are closing (replaced by another tab, hello timeout, flooding, shutdown) may still have
     // frames in flight; acting on them could e.g. mint an orphan session from a late `hello`.
     if (conn.closing || this.closed) return;
+    // Allow transport overhead on the wire, but keep the original limit after decompression/decryption.
+    if (data.length > 64 * 1024) { conn.close(1009, 'frame too large'); return; }
     const now = this.now();
     conn.alive = true;
     if (conn.session && conn.session.ws === conn.ws) conn.session.lastSeen = now;
@@ -755,6 +785,9 @@ export class Network {
     let extra = null;
     try { extra = this.handler.welcomeInfo?.() ?? null; } catch (e) { this.log.error('[net] welcomeInfo crashed', e); }
     const welcome = { ...(extra && typeof extra === 'object' ? extra : null), t: 'welcome', playerId: session.playerId, token: session.token, name: session.name, serverNow: now, version: PROTOCOL_VERSION, resumed };
+    // SP-Seal capability (shared/secure/spSeal.js). Unknown fields are ignored by every existing client; a client that
+    // understands it answers with the handshake, and every later frame on this socket is sealed.
+    if (isSealEnabled()) welcome.seal = { v: 1, alg: 'SP-v2/AES-256-GCM' };
     if (session.aiTakeoverFrom) { welcome.takeoverFrom = session.aiTakeoverFrom; session.aiTakeoverFrom = null; }
     if (validRid(rid)) welcome.rid = rid;
     this.reply(conn, welcome);

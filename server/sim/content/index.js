@@ -41,18 +41,30 @@ import { isVersionData } from './support/index.js';
 
 // Content files are loaded with guarded dynamic imports: a module that fails to load (syntax error, throwing
 // top-level code, missing file) is logged and replaced by an empty module instead of breaking the server.
-async function safeImport(path) {
+async function safeImport(path, load) {
   try {
-    return await import(path);
+    return await load();
   } catch (e) {
     console.error(`[content] failed to load ${path}: ${e && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : e}`);
     return {};
   }
 }
 
-const KIT_REGISTRY = await safeImport('./kits/index.js');
-const DOMAIN_NAMES = ['tokens', 'devices', 'enemies', 'bosses', 'bonds', 'garrisons', 'items', 'bands', 'choices'];
-const DOMAINS = await Promise.all(DOMAIN_NAMES.map((n) => safeImport(`./${n}.js`)));
+// Literal import targets let the browser build include every guarded dependency.
+const KIT_REGISTRY = await safeImport('./kits/index.js', () => import('./kits/index.js'));
+const loaders = {
+  tokens: () => import('./tokens.js'),
+  devices: () => import('./devices.js'),
+  enemies: () => import('./enemies.js'),
+  bosses: () => import('./bosses.js'),
+  bonds: () => import('./bonds.js'),
+  garrisons: () => import('./garrisons.js'),
+  items: () => import('./items.js'),
+  bands: () => import('./bands.js'),
+  choices: () => import('./choices.js'),
+};
+const DOMAIN_NAMES = Object.keys(loaders);
+const DOMAINS = await Promise.all(DOMAIN_NAMES.map((n) => safeImport(`./${n}.js`, loaders[n])));
 const tokens = DOMAINS[0];
 
 /**

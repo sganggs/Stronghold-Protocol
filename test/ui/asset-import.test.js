@@ -510,7 +510,7 @@ test('the download queue does not request a URL the import cache already has', a
   assert.equal(calls.includes('/media/~1234567890abcdef/bgm/a'), false);
 });
 
-test('the worker answers only hashed asset GET, and its copy matches the module', async () => {
+test('the worker imports only hashed asset GETs and isolates temporary entries by client', async () => {
   const sw = fs.readFileSync(path.resolve('public/sw.js'), 'utf8');
   assert.ok(sw.includes(`const IMPORTED_ASSET_CACHE = '${IMPORTED_ASSET_CACHE}';`));
   assert.ok(sw.includes(`const IMPORTED_ASSET_CACHE_PREFIX = '${IMPORTED_ASSET_CACHE_PREFIX}';`));
@@ -532,17 +532,12 @@ test('the worker answers only hashed asset GET, and its copy matches the module'
       clients: { claim() { claimed++; return Promise.resolve(); } },
     },
     caches: {
-      async open() {
-        return {
-          async match(request, options) {
-            // exact keys only (the worker never asks for ignoreSearch: Chrome scans every entry for it)
-            assert.equal(options, undefined);
-            const key = typeof request === 'string' ? request : request.url;
-            const hit = stored.get(key);
-            return hit ? new Response(hit) : undefined;
-          },
-          async put() { throw new Error('network responses must not be cached'); },
-        };
+      async match(request, { cacheName, ignoreSearch }) {
+        assert.equal(ignoreSearch, undefined);
+        const key = typeof request === 'string' ? request : request.url;
+        if (cacheName === 'sp-session-art-v1-tabA' && key === `${origin}/assets/plain.png`) return new Response('temporary');
+        const hit = cacheName === IMPORTED_ASSET_CACHE && stored.get(key);
+        return hit ? new Response(hit) : undefined;
       },
       async keys() { return ['sp-imported-assets-v0', IMPORTED_ASSET_CACHE, 'other-cache']; },
       async delete(name) { deleted.push(name); return true; },
@@ -627,6 +622,12 @@ test('the worker answers only hashed asset GET, and its copy matches the module'
     assert.equal(responded, null, `cache-only probe is not answered by the worker: ${url}`);
   }
   assert.equal(fetched.length, fetchedBeforeProbe, 'a cache-only probe does not use the network');
+  for (const [clientId, expected] of [['tabA', 'temporary'], ['tabB', 'from-network']]) {
+    const request = new Request(`${origin}/assets/plain.png`);
+    let response;
+    listeners.fetch({ clientId, request, respondWith(p) { response = p; } });
+    assert.equal(await (await response).text(), expected);
+  }
 });
 
 test('site CSP keeps worker-src self and blob, and the sim worker policy does not gain the asset worker', () => {

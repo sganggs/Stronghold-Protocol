@@ -24,7 +24,7 @@
 // not-owned list (0.2.0 补位) by installOwnershipSync (room.ownership, likewise), the 自选编队 picks (0.2.0 DIY) by
 // installDiySync (room.diy, likewise; it also keeps welcome.diyKitted for the picker).
 // Game data: every text of the game is static data (/data/*.json) downloaded once per page; the in-match files are
-// warmed in the background as soon as the player is in a room (warmGameData), before the match needs them.
+// warmed after SP-Seal confirmation and prioritized when a player enters a room (warmGameData).
 // Language (ui/lang.js, docs/I18N.md): chosen before the first render (initLang); App re-renders on a switch (useLang).
 // Server texts are translated on arrival: m.toast / m.ticker frames (msgid + params, or the text as a msgid; a
 // config.broadcasts line from its id + args), error codes (ui/toasts.js describeError) and room.closed reasons.
@@ -61,19 +61,22 @@ import { GuideHost } from './ui/guide.js';
 import { installDeviceSupport, useFullscreen, useScreenWakeLock } from './ui/device.js';
 import { isCombatPhase } from './ui/gameLogic/phases.js';
 import { registerImportedAssetWorker } from './assetCache.js';
+import { installSessionPreload } from './sessionPreload.js';
 import { LoadoutHost } from './screens/loadout.js';
 import { ThemeScreenHost } from './screens/themeScreen.js';
 import { StatsHost, useStatsOpen } from './screens/stats.js';
 import { LobbyPluginHost } from './ui/pluginTag.js';
 import { CoveredVersionVote } from './ui/versionVote.js';
 import { installRehearsal } from './battle/rehearsal.js';
+import { preloadEngine } from './battle/engine.js';
+import { warmSimulationData } from './battle/priority.js';
 import { recordResult, installStatsRecorder } from './ui/stats.js';
 import { installLoadoutSync, installOwnershipSync, installDiySync, installSkinsSync, installCardSync, installSettingsViews, loadoutStore } from './ui/loadoutSync.js';
 import { startBuildGuard } from './ui/buildGuard.js';
 import { initLang, useLang, tickerText } from './ui/lang.js';
 import { t, N_, translateWire } from '../../shared/i18n.js';
-import { recordError, installTrafficMeter } from './diag.js';
-import { installContent, installContentSet, installLobbyPlugins } from './content.js';
+import { recordError, installTrafficMeter, setNetworkSource } from './diag.js';
+import { contentSet, installContent, installContentSet, installLobbyPlugins } from './content.js';
 import { cosmetics } from './cosmetics.js';
 import { sanitizeVersions, roomVersion, isDefaultVersion, matchFrameVersion, musicSeason, seasonOf, startupVersion, REGULATION_SEASON } from './versions.js';
 import { acceptedSpectatorSeats } from '../../shared/constants.js';
@@ -332,7 +335,8 @@ function wireNet() {
   store.subscribe((s, prev) => {
     if (s.session.entered && !prev.session.entered) schedulePendingJoin();
     // in a room (co-op or solo, also a resumed one) a match is near: its data starts downloading
-    if (s.room && !prev.room) warmGameData();
+    if (s.room?.code !== prev.room?.code || s.room?.version !== prev.room?.version
+      || s.room?.content?.cs !== prev.room?.content?.cs) warmGameData(s.room);
     // the match on screen is over (left, closed, kicked, a new session): a rehearsal task of it is dead, and the frame
     // that cancels it may never arrive (a disposed match sends nothing) — the page stops what it is running itself
     if (selectRoute(prev) === 'game' && selectRoute(s) !== 'game') rehearsal?.clear();
@@ -341,26 +345,31 @@ function wireNet() {
 
 /**
  * Download every data file of the match UI (gameComponents GAME_FILES: operators, skills, bonds, items, enemies, 特质 …)
- * and the pre-game sprites in the background once the player is in a room — a match is near (the lobby alone never
- * downloads them). The game's
+ * and the pre-game sprites in the background once the player is in a room, reusing any sealed lobby preload. The game's
  * texts are static data loaded once per page — never fetched during a match — and the match screen waits for these
  * files, so with them warmed it opens at once and no text ever appears late (user playtest #3 item 9). Idempotent (the
  * data store shares each file's promise).
  */
-function warmGameData() {
-  // a room with gameplay plugins: content.js downloads its content set's files instead (DESIGN §32.6). With the art list
-  // in, the pre-game sprites (协议启动！ and the 请选择策略 band, ui/protocolBoot.js) start too: a solo player who starts
-  // at once and skips through the briefing meets the band draft's first turn with them at hand (§35.18's leftover)
-  // Another official version's room (DESIGN §35.23): its version set brings those files (content.js) — the server's
-  // default ones would race it; only the art list the sprites need is fetched.
-  const go = () => {
-    const room = store.get().room;
-    if (room?.content?.vanilla === false) return;
-    if (typeof room?.version === 'string') { data.load('assets').then(() => preloadBootArt(), () => {}); return; }
-    data.loadAll(GAME_FILES).then(() => preloadBootArt(), () => {});
-  };
-  if (typeof globalThis.requestIdleCallback === 'function') globalThis.requestIdleCallback(go, { timeout: 2500 });
-  else setTimeout(go, 600);
+let warmGeneration = 0;
+async function warmGameData(room) {
+  const generation = ++warmGeneration;
+  const current = () => generation === warmGeneration;
+  if (!room?.code) return;
+  // Start code and data in parallel, without waiting for an idle frame. Official versions and mods get their
+  // own checked tables from content.js, never race those with the default set.
+  const engine = preloadEngine().catch(err => recordError('runner', err, 'simulation preload failed'));
+  if (room.content?.vanilla === false) return;
+  const versioned = typeof room.version === 'string';
+  // Let the content-set subscriber release a lobby preview before checking the data owner.
+  const tables = versioned ? null : Promise.resolve().then(() => warmSimulationData(data, current));
+  // A stalled preload must not starve the remaining UI. A mounted screen can request its own files immediately.
+  let timer;
+  const limit = new Promise(resolve => { timer = setTimeout(resolve, 2500); });
+  await Promise.race([Promise.all([engine, tables]), limit]);
+  clearTimeout(timer);
+  if (!current()) return;
+  await data.loadAll(versioned ? ['assets'] : GAME_FILES);
+  if (current()) preloadBootArt();
 }
 
 // ---- UI chrome (the connection banner lives in ui/connBanner.js) -----------------------------------
@@ -473,6 +482,8 @@ async function boot() {
   installContent({ toast });
   installContentSet({ toast });
   installLobbyPlugins({ net, toast });
+  const preload = installSessionPreload({ net, store, data, contentSet, gameFiles: GAME_FILES });
+  setNetworkSource(() => ({ ...net.diagnostics(), preload: preload() }));
   // the loadout / 干员持有 / 自选 settings by operator, shown for the data on screen (DESIGN §35.23; a v1 store migrates)
   installSettingsViews();
   installLoadoutSync({ net });

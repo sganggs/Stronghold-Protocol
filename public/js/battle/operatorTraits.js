@@ -2,8 +2,9 @@
 // Kept outside /sim and /shared so legacy content identities retain their exact bytes.
 // Its source hash is pinned in each participating record by the content builder.
 const installed = new WeakMap(), layerRoutes = new WeakMap();
-export async function installOperatorTraits(raw, base = new URL('../../../server/sim/', import.meta.url).href) {
-  const [{ Battle }, vocab, support] = await Promise.all([import(base + 'Battle.js'), import(base + 'content/dsl/vocab.js'), import(base + 'content/support/index.js')]);
+export async function installOperatorTraits(raw, base = new URL('../../../server/sim/', import.meta.url).href, engine = null) {
+  const [{ Battle }, vocab, support] = engine ? [engine, engine.vocab, engine.support]
+    : await Promise.all([import(base + 'Battle.js'), import(base + 'content/dsl/vocab.js'), import(base + 'content/support/index.js')]);
   let state = installed.get(Battle);
   if (!state) {
     state = { original: Battle.prototype._setupUnit, table: [] };

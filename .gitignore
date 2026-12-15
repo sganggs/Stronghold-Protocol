@@ -58,6 +58,8 @@ logs/
 scripts/service.env.cmd
 .env
 .env.*
+# Local TLS CA, private keys, generated certificates and tunnel credentials
+/.sp-shield/
 
 # --- OS / editor clutter ---------------------------------------------------------------------------
 .DS_Store

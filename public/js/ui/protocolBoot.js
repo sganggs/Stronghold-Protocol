@@ -60,6 +60,7 @@ export function preloadBootArt() {
   const imgs = [];
   for (const src of urls) {
     const img = new Image();
+    img.fetchPriority = 'low';
     imgs.push(img);
     img.onload = () => {
       left -= 1;

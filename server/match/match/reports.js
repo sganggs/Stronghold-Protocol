@@ -15,6 +15,21 @@ export class MatchReports {
     return typeof battleId === 'string' ? this.fields.find((f) => f.cc && f.battleId === battleId) || null : null;
   }
 
+  /** Relinquish only the sender's live field. A failure is never a result or a verification rejection. */
+  _onUnavailable(ps, msg) {
+    if (!this.clientCombat) return fail(ERR.WRONG_PHASE, 'server-run combat');
+    const f = this._fieldByBattle(msg.battleId);
+    if (!f || f.done || f.heldResult || f.verifyJob || f.mode !== 'client' || f.authority !== ps.playerId) return OK;
+    if ((f.kind === 'boss' || f.kind === 'hidden') && this._finalEnding) {
+      // The pool has already closed. Use the same credits as the final result watchdog, never restart the pacer.
+      f.result = syntheticResult(f.players, { bossBy: f.bossBy, time: this._fieldElapsed(f) });
+      this._fieldDone(f);
+    } else {
+      this._runOnServer(f, `client-${msg.reason}`);
+    }
+    return OK;
+  }
+
   /** b.progress from a field's authority (anything else — a stale battle, a demoted client — is ignored). */
   _onProgress(ps, msg) {
     if (!this.clientCombat) return fail(ERR.WRONG_PHASE, 'server-run combat');

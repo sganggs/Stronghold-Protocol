@@ -12,6 +12,7 @@
 // Exit code 1 when something essential is missing (the same rule as tools/setup.mjs --check).
 
 import http from 'node:http';
+import https from 'node:https';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -49,8 +50,8 @@ function ipv6Head(ip) {
 }
 
 /** An http URL for one address. An IPv6 literal needs brackets (`http://[240e:…]:3000`). Also used by scripts/launch.mjs. */
-export function hostUrl(address, port) {
-  return `http://${String(address).includes(':') ? `[${address}]` : address}:${port}`;
+export function hostUrl(address, port, scheme = 'http') {
+  return `${scheme}://${String(address).includes(':') ? `[${address}]` : address}:${port}`;
 }
 
 /** IPv6 counterpart of the IPv4 chain (same order, same kinds). @param {string} name @param {string} ip */
@@ -125,6 +126,27 @@ function getJson(url, timeoutMs = 1500) {
     });
     req.on('timeout', () => { req.destroy(); resolve({ error: 'timeout' }); });
     req.on('error', (e) => resolve({ error: e.code || e.message }));
+  });
+}
+
+/** Inspect only the local listener. It can use a freshly generated development certificate. */
+export function probeTls(port, host = '127.0.0.1', timeout = 1500) {
+  return new Promise((resolve, reject) => {
+    const req = https.get({ host, port, path: '/healthz', rejectUnauthorized: false, agent: false,
+      signal: AbortSignal.timeout(timeout) }, res => {
+      let body = '';
+      res.setEncoding('utf8');
+      res.on('data', chunk => { body += chunk; if (body.length > 65536) req.destroy(new Error('invalid /healthz')); });
+      res.once('error', reject);
+      res.once('end', () => {
+        try {
+          const health = JSON.parse(body);
+          if (res.statusCode !== 200 || !health.ok || !Number.isFinite(health.uptimeSec)) throw new Error('invalid /healthz');
+          resolve({ health, transport: res.headers['x-sp-transport'] });
+        } catch (err) { reject(err); }
+      });
+    });
+    req.on('error', reject);
   });
 }
 
@@ -262,7 +284,14 @@ async function main() {
   }
 
   section('服务器');
-  const port = await probePort(opts.port, opts.host);
+  let port = await probePort(opts.port, opts.host);
+  let scheme = port.state === 'ours' || process.env.SP_TLS === 'off' ? 'http' : 'https';
+  if (port.state === 'busy' || port.state === 'denied') {
+    try {
+      port = { state: 'ours', ...await probeTls(opts.port) };
+      scheme = 'https';
+    } catch { /* keep the port diagnostic */ }
+  }
   if (port.state === 'ours') {
     const h = port.health;
     row('ok', `端口 ${opts.port}`, `服务器正在运行${h.app ? `（v${h.app}）` : ''}：运行 ${h.uptimeSec}s · 房间 ${h.rooms ?? '?'} · 对局 ${h.matches ?? '?'} · 连接 ${h.sockets ?? '?'}`);
@@ -278,7 +307,7 @@ async function main() {
   for (const a of addrs) {
     const usable = a.kind === 'lan' || a.kind === 'vpn' || a.kind === 'public';
     // An IPv6 literal needs the brackets of hostUrl(): `http://240e:…:3000` is not a URL anyone can open.
-    row(usable ? 'ok' : 'skip', hostUrl(a.address, opts.port), `${KIND_LABEL[a.kind]} · ${a.name}`);
+    row(usable ? 'ok' : 'skip', hostUrl(a.address, opts.port, scheme), `${KIND_LABEL[a.kind]} · ${a.name}`);
   }
   if (opts.host !== '0.0.0.0' && opts.host !== '::') row('warn', 'HOST', `HOST=${opts.host}：只监听这个地址，其他电脑可能连不上（默认 :: 双栈）`);
 

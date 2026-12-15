@@ -1,0 +1,8 @@
+/target/
+/bin/
+/.e2e-run/
+/.smoke-keys/
+/.smoke-origin.cjs
+/.e2e-last.log
+/*.out
+/*.err

@@ -62,10 +62,20 @@ function Show-Status {
     $m = Select-String -Path $EnvFile -Pattern 'set "PORT=(\d+)"' | Select-Object -First 1
     if ($m) { $p = [int]$m.Matches[0].Groups[1].Value }
   }
+  # 先试 https（本地 CA 是自签的，只在这条探测里跳过校验），再回退 http
+  $h = $null
+  $prev = [Net.ServicePointManager]::ServerCertificateValidationCallback
   try {
-    $h = Invoke-RestMethod -Uri "http://127.0.0.1:$p/healthz" -TimeoutSec 3
+    [Net.ServicePointManager]::ServerCertificateValidationCallback = { $true }
+    $h = Invoke-RestMethod -Uri "https://127.0.0.1:$p/healthz" -TimeoutSec 3
+  } catch {
+    try { $h = Invoke-RestMethod -Uri "http://127.0.0.1:$p/healthz" -TimeoutSec 3 } catch { $h = $null }
+  } finally {
+    [Net.ServicePointManager]::ServerCertificateValidationCallback = $prev
+  }
+  if ($h) {
     Write-Host "服务器正在运行：端口 $p，房间 $($h.rooms)，对局 $($h.matches)，连接 $($h.sockets)" -ForegroundColor Green
-  } catch { Write-Host "端口 $p 上没有响应（刚启动时请等几秒；日志：$Log）" -ForegroundColor Yellow }
+  } else { Write-Host "端口 $p 上没有响应（刚启动时请等几秒；日志：$Log）" -ForegroundColor Yellow }
   & netsh advfirewall firewall show rule name="$RuleName" | Out-Null
   if ($LASTEXITCODE -eq 0) { Write-Host "防火墙规则「$RuleName」已存在。" } else { Write-Host "防火墙规则「$RuleName」不存在。" -ForegroundColor Yellow }
   if (Test-Path $Log) { Write-Host "`n日志最后 10 行（$Log）："; Get-Content $Log -Tail 10 }
@@ -165,7 +175,7 @@ try {
   Write-Host "`n朋友访问地址（局域网 / IPv6，方括号不能少）："
   # doctor prints a full URL. An IPv6 literal is bracketed, so a pattern that requires a digit right after http://
   # would drop it. Keep every http:// line; the rest of the report is classification text.
-  & $nodeExe tools\doctor.mjs --port $Port | Select-String -Pattern 'http://' | ForEach-Object { Write-Host "  $($_.Line.Trim())" }
+  & $nodeExe tools\doctor.mjs --port $Port | Select-String -Pattern 'https?://' | ForEach-Object { Write-Host "  $($_.Line.Trim())" }
   Write-Host "`n停止：-Stop   重启：-Restart   状态：-Status   卸载：-Uninstall   日志：$Log"
 } catch {
   Write-Host "`n出错：$($_.Exception.Message)" -ForegroundColor Red

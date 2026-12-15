@@ -35,7 +35,7 @@ import { fileURLToPath } from 'node:url';
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 /** The env of ci.yml's job `test` (test/ci.test.js compares it with the workflow). */
-export const CI_TEST_ENV = { SP_E2E: '0', SP_REAL_E2E: '0', RENDER_E2E: '0', NO_COLOR: '1' };
+export const CI_TEST_ENV = { SP_E2E: '0', SP_REAL_E2E: '0', RENDER_E2E: '0', SP_TLS: 'off', NO_COLOR: '1' };
 
 /**
  * What ci.yml's job `test` adds on top of CI_TEST_ENV: the shard of the matrix this job runs. tools/test-run.mjs turns
@@ -56,7 +56,8 @@ export const SMOKE_PATHS = ['/healthz', '/', '/vendor/pixi.min.js'];
  * test/ for a test file too: the helpers, the child-process entries and the Forge fixtures — untrusted bait that writes
  * files when it runs. test/ci.test.js checks this list against the tree.
  */
-export const TEST_FILES = ['test/**/*.test.js', 'test/e2e/coop.e2e.mjs', 'plugins/_template/**/*.test.js'];
+export const TEST_FILES = ['test/**/*.test.js', 'test/**/*.test.mjs', 'test/version-rule.mjs',
+  'test/e2e/coop.e2e.mjs', 'plugins/_template/**/*.test.js'];
 
 /** Runner setup / install steps, and the full Golden check run separately (scoped to its job and command). */
 export const SKIPPED_CI_STEPS = [

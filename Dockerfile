@@ -70,12 +70,12 @@ COPY --from=build /app/docs/PLUGIN*.md /app/docs/plugin-catalog.example.json ./d
 COPY CHANGELOG.md LICENSE NOTICE.md THIRD-PARTY-NOTICES.md ./
 # Root-owned templates and author guides remain visible when /app/plugins is a bind mount or named volume.
 COPY --from=build /app/plugin-resources ./plugin-resources
-RUN mkdir -p /app/plugins && chown node:node /app/plugins
+RUN mkdir -p /app/plugins /app/.sp-shield && chown node:node /app/plugins /app/.sp-shield
 # research tables: read by server/sim/nodeData.js as a fallback
 COPY --from=build /app/docs/research ./docs/research
 
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
-  CMD wget -q -O /dev/null "http://127.0.0.1:${PORT}/healthz" || exit 1
+  CMD wget --no-check-certificate -q -O /dev/null "https://127.0.0.1:${PORT}/healthz" || wget -q -O /dev/null "http://127.0.0.1:${PORT}/healthz" || exit 1
 CMD ["node", "server/index.js"]

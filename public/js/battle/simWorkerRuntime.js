@@ -1,5 +1,6 @@
 // Kept separate from the browser port so the same engine/packets can be verified with a Node worker.
 import { InPageSimHost } from './simHost.js';
+import { preloadEngine } from './engine.js';
 
 export function createSimWorker({ loadSim, prepareScripts = browserScripts } = {}) {
   const host = new InPageSimHost(loadSim ? { loadSim } : {});
@@ -65,7 +66,10 @@ export function createSimWorker({ loadSim, prepareScripts = browserScripts } = {
 }
 
 async function browserScripts(content) {
-  return prepareScriptRuntime(content);
+  // SES calls loadMath only after lockdown. Use the same module for math, SDK registration and battles.
+  return prepareScriptRuntime(content, {
+    loadMath: async () => (await preloadEngine(content.engineUrl)).deterministic,
+  });
 }
 
 /** Same production adapter in both browser Workers and the Node determinism harness. */
@@ -73,10 +77,12 @@ export async function prepareScriptRuntime(content, { loadSES = () => import('/v
   loadMath = () => import('/sim/detmath.js'), loadParser = () => import('/vendor/acorn.mjs'), sdkUrl, extensionsUrl } = {}) {
   const { verifyScripts, scriptExecution, loadScripts } = await import('../../../shared/plugins/scriptLoad.js');
   verifyScripts(content.scripts, content.hashInput);
-  const opts = { hashInput: content.hashInput, cs: content.cs, nativeVerified: content.nativeVerified, sdkUrl, extensionsUrl };
-  if (scriptExecution(content.scripts) !== 'sandbox') return () => loadScripts(content.scripts, opts);
+  // Resolve at installation, after host.load: the Worker may have retried on a fresh module URL.
+  const options = async () => ({ hashInput: content.hashInput, cs: content.cs, nativeVerified: content.nativeVerified, sdkUrl,
+    extensionsUrl: extensionsUrl ?? (content.engineUrl ? (await preloadEngine(content.engineUrl)).url : undefined) });
+  if (scriptExecution(content.scripts) !== 'sandbox') return async () => loadScripts(content.scripts, await options());
   const sandbox = await import('../../../shared/plugins/sandbox.js');
   await sandbox.initializeSandbox({ loadSES, loadMath });
   const { parse } = await loadParser();
-  return () => sandbox.installSandboxScripts(content.scripts, { ...opts, parse });
+  return async () => sandbox.installSandboxScripts(content.scripts, { ...await options(), parse });
 }

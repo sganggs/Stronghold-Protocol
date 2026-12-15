@@ -357,6 +357,8 @@ export async function createFieldView(host, options = {}) {
   const held = new Map();     // uid → world { x, y, z }: prep pieces pinned to a tile by the direction step (holdPiece)
   let hoverUnit = null;
   let frameMs = 16, fps = 60, lastNow = performance.now();
+  let framesDrawn = 0, lastDraw = null, viewSince = lastNow;
+  let snapshots = 0, eventsReceived = 0, lastSnapshot = null;
   const layerPops = new Map();
   // prep field (render/prepfield.js): identity on the own board, the boss-field half in the Final Assault prep
   let prepXf = IDENTITY;
@@ -1154,6 +1156,8 @@ export async function createFieldView(host, options = {}) {
 
   function enterPrepMode() {
     mode = 'prep';
+    snapshots = eventsReceived = 0;
+    lastSnapshot = null;
     held.clear();
     cancelReplay();
     clearViews();
@@ -1650,6 +1654,9 @@ export async function createFieldView(host, options = {}) {
     clearHl();
     renderT0Battle = null;
     mode = 'battle';
+    snapshots = eventsReceived = 0;
+    lastSnapshot = null;
+    viewSince = performance.now();
     const rect = meta.rect ? normRect(meta.rect) : (meta.kind === 'boss' || meta.kind === 'hidden' ? { ...GEO.BOSS_RECT } : meta.kind === 'unite' ? { ...GEO.UNITE_RECT } : { ...GEO.NORMAL_RECT });
     // prep: true = a read-only scouting board (a teammate's lineup during prep): prep-style pieces, no bars
     battleMeta = { fieldId: meta.fieldId ?? null, kind: meta.kind || 'normal', rect, stageId: meta.stageId ?? null, prep: meta.prep === true };
@@ -1780,7 +1787,11 @@ export async function createFieldView(host, options = {}) {
   function pushSnapshot(snap) {
     if (destroyed || mode !== 'battle') return false;
     if (battleMeta?.fieldId && snap && snap.fieldId && snap.fieldId !== battleMeta.fieldId) return false;
-    return interp.push(snap, performance.now() / 1000);
+    const now = performance.now();
+    if (!interp.push(snap, now / 1000)) return false;
+    snapshots++;
+    lastSnapshot = now;
+    return true;
   }
 
   function pushEvents(ev) {
@@ -1804,7 +1815,9 @@ export async function createFieldView(host, options = {}) {
     if (fresh) wiring.more(fresh);
     // the batch's area attacks, before anything reads them: the look-ahead and a late strike alike (DESIGN §37.329)
     markAreaAttacks(list, areaAtk);
-    return interp.pushEvents(attackRateEvents(list), performance.now() / 1000, t);
+    const accepted = interp.pushEvents(attackRateEvents(list), performance.now() / 1000, t);
+    eventsReceived += accepted;
+    return accepted;
   }
 
   // attack wind-ups: an 'atk' still queued in the buffer starts its Spine clip early enough for the strike frame to
@@ -2208,7 +2221,11 @@ export async function createFieldView(host, options = {}) {
   // render-cost probe (PIXI renders at UPDATE_PRIORITY.LOW = -25)
   let renderT0 = 0, renderMs = 0;
   const preRender = () => { renderT0 = performance.now(); };
-  const postRender = () => { if (renderT0) renderMs = renderMs * 0.9 + (performance.now() - renderT0) * 0.1; };
+  const postRender = () => {
+    lastDraw = performance.now();
+    framesDrawn++;
+    if (renderT0) renderMs = renderMs * 0.9 + (lastDraw - renderT0) * 0.1;
+  };
   app.ticker.add(preRender, null, -24);
   app.ticker.add(postRender, null, -26);
 
@@ -2453,7 +2470,11 @@ export async function createFieldView(host, options = {}) {
       canvas.remove();
     },
     stats() {
+      const now = performance.now();
       return {
+        framesDrawn, snapshots, eventsReceived, viewMs: Math.round(now - viewSince),
+        drawMs: lastDraw == null ? null : Math.round(now - lastDraw),
+        snapshotMs: lastSnapshot == null ? null : Math.round(now - lastSnapshot),
         fps: Math.round(fps * 10) / 10, frameMs: Math.round(frameMs * 100) / 100, cpuMs: Math.round(cpuMs * 100) / 100, renderMs: Math.round(renderMs * 100) / 100, mode, units: views.size, glLost, impostor: impInterval, impostorAtlas: { ...impostors.stats }, boardArt: !!tiles.atlas.art,
         board3d: board3d ? { on: true, ...board3d.stats(), losses: recover.count } : { on: false, error: board3dError, recovering: !!recover.timer, losses: recover.count },
         pen: penViews.size, penHidden, prepField: prepXf.kind === 'bossPrep' ? prepXf.side : null, lod: loadLevel, culled: culledCount,

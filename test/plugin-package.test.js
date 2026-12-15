@@ -54,6 +54,9 @@ test('offline release stage runs plugin CLI, native author harness and sandbox t
     const lock = JSON.parse(fs.readFileSync(path.join(ROOT, 'package-lock.json')));
     for (const [rel, entry] of Object.entries(lock.packages)) {
       if (!rel.startsWith('node_modules/') || entry.dev || entry.link) continue;
+      // esbuild's lock entries include binaries for all targets; npm installs only this host's binary.
+      if (entry.optional && ((entry.os && !entry.os.includes(process.platform)) ||
+        (entry.cpu && !entry.cpu.includes(process.arch)))) continue;
       assert.ok(fs.statSync(path.join(ROOT, rel)).isDirectory(), `npm ci needed: ${rel}`);
       fs.cpSync(path.join(ROOT, rel), path.join(stage, rel), { recursive: true, dereference: true });
     }
@@ -66,6 +69,16 @@ test('offline release stage runs plugin CLI, native author harness and sandbox t
       return r.stdout;
     };
     run(['tools/vendor.mjs']);
+    run(['--input-type=module', '-e', `
+      const { startServer } = await import('./server/index.js');
+      const srv = await startServer({ host: '127.0.0.1', port: 0, tls: false, quiet: true, assetIndex: false });
+      try {
+        const descriptor = await fetch(srv.url + '/sim/engine-info.js');
+        if (!descriptor.ok || !(await descriptor.text()).includes('sha256-')) throw Error('missing engine descriptor');
+        const health = await (await fetch(srv.url + '/healthz')).json();
+        if (!health.secure.seal.enabled) throw Error('missing SP-Seal core');
+      } finally { await srv.close(); }
+    `]);
     const pkg = JSON.parse(fs.readFileSync(path.join(stage, 'package.json')));
     assert.equal(pkg.dependencies.ses, '2.3.0'); assert.equal(pkg.dependencies.acorn, '8.18.0');
     assert.equal(pkg.scripts.test, undefined, 'the release still omits the development test command');

@@ -1118,6 +1118,11 @@
    clipboard refused it, styled like 干员调配's 导出 box (screens/loadout.css .lo-io__text) */
 .set-diag { display: flex; flex-direction: column; gap: .08rem; padding-top: .1rem; border-top: 1px solid var(--line); }
 .set-diag__meta { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .04rem .2rem; }
+.set-diag__layers { display: grid; gap: .05rem; padding: .1rem .12rem; background: rgba(4, 10, 8, .38); border-left: 2px solid var(--line-2); }
+.set-diag__layer { display: flex; align-items: baseline; flex-wrap: wrap; gap: .02rem .12rem; font-size: calc(.14 * var(--t)); color: var(--text-lo); font-variant-numeric: tabular-nums; }
+.set-diag__layer b { color: var(--mint-400); }
+.set-diag__layer b.is-warn { color: var(--amber); }
+.set-diag__layer span:last-child { overflow-wrap: anywhere; }
 .set-diag__stat { display: inline-flex; align-items: baseline; gap: .1rem; font-size: calc(.14 * var(--t)); color: var(--text-lo); }
 .set-diag__count { font-family: var(--font-num); font-size: calc(.2 * var(--t)); line-height: 1; color: var(--mint-400); }
 .set-diag__count.is-warn { color: var(--amber); }

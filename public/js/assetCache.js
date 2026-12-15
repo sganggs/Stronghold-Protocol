@@ -4,8 +4,8 @@
 // public/sw.js. That file is a classic script (not a module) so Firefox 108 and Safari 16.4 can register it; it
 // cannot import this module. A unit test fails if the two copies disagree.
 //
-// The worker serves only same-origin GET of a content-hashed /assets/, /fonts/ or /media/ URL. A hit comes from
-// this cache. A miss goes to the network and is not written here. HTML, scripts, /data/, /sim/ and /ws are never
+// The worker checks this permanent cache only for same-origin GET of a content-hashed /assets/, /fonts/ or /media/
+// URL. It also checks a separate page-scoped preload cache. HTML, scripts, /data/, /sim/ and /ws are never
 // matched. A Range request is left to the network so audio seeking still reaches the server. What an import stored is
 // also listed in one index entry of the cache (IMPORTED_INDEX_URL): Chrome cannot list a cache that large.
 
@@ -172,7 +172,7 @@ async function addToImportIndex(cache, paths) {
  * (1.28 GB elsewhere: Chromium net/disk_cache/cache_util.cc PreferredCacheSize), less than a host's whole art (about
  * 1 GB), and a queue that walks every file in order then evicts each one before it is asked for again: every reload
  * downloaded everything (GitHub #725). Null outside a secure context or without the APIs (importSupport): the HTTP cache
- * is all there is. `put` stores one content-hashed URL (the only ones the worker serves) under its pathname; the
+ * is all there is. `put` stores one content-hashed URL (the only ones eligible for permanent import) under its pathname; the
  * pathnames reach the index in batches (`flush`, one index write at a time).
  * @returns {Promise<{ put(url: string, bytes: Uint8Array, type?: string): Promise<boolean>, flush(): Promise<void> } | null>}
  */

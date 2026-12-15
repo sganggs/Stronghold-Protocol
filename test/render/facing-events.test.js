@@ -350,7 +350,8 @@ describe('the look-ahead and the batch', () => {
 
   test('render/app.js marks every batch and hands the marks to onAttack', () => {
     const src = readFileSync(path.join(ROOT, 'public/js/render/app.js'), 'utf8');
-    assert.match(src, /markAreaAttacks\(list, areaAtk\);\s*return interp\.pushEvents\(/);
+    assert.match(src, /markAreaAttacks\(list, areaAtk\);\s*const accepted = interp\.pushEvents\(/);
+    assert.match(src, /eventsReceived \+= accepted;\s*return accepted;/);
     assert.match(src, /src\.onAttack\?\.\(tgt, now, e\[3\], woundUp\.has\(e\), areaAtk\.has\(e\)\)/);
     assert.match(src, /createWindUpLookahead\(\{ views, woundUp, areaAtk,/);
   });

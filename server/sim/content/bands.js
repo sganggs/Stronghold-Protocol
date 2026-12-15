@@ -7,16 +7,19 @@
 // Parts are loaded with guarded dynamic imports and run in isolation: one failing part never disables the other
 // (the first error is re-thrown afterwards so content/index.js records it in battle.errors / the server log).
 
-async function load(path) {
+async function load(path, read) {
   try {
-    return await import(path);
+    return await read();
   } catch (e) {
     console.error(`[content] failed to load ${path}: ${e && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : e}`);
     return {};
   }
 }
 
-const [battlePart, metaPart] = await Promise.all([load('./bands/battle.js'), load('./bands/meta.js')]);
+const [battlePart, metaPart] = await Promise.all([
+  load('./bands/battle.js', () => import('./bands/battle.js')),
+  load('./bands/meta.js', () => import('./bands/meta.js')),
+]);
 
 export function install(battle) {
   if (typeof battlePart.install === 'function') battlePart.install(battle);

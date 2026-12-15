@@ -33,6 +33,7 @@ jobs:
       SP_E2E: '0'
       SP_REAL_E2E: '0'
       RENDER_E2E: '0'
+      SP_TLS: 'off'
       NO_COLOR: '1'
       # tools/test-run.mjs runs this shard's files: `npm run test` stays the whole suite everywhere else
       SHARD: ${{ matrix.shard }}

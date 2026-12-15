@@ -4,7 +4,10 @@ const URL = /** @type {any} */ (globalThis).URL;
 const moduleUrl = /** @type {any} */ (import.meta).url;
 const root = new URL('../../', moduleUrl);
 const sim = new URL(root.protocol === 'file:' ? 'server/sim/' : 'sim/', root);
-const [helpers, deterministic, values, extensions, directions, targets] = await Promise.all([
+// Browser setup must register into the same extension registry that creates the battle.
+const engine = root.protocol === 'file:' ? null : await (await import(new URL('js/battle/engine.js', root).href)).preloadEngine();
+const [helpers, deterministic, values, extensions, directions, targets] = engine
+  ? [engine.helpers, engine.deterministic, engine.values, engine, engine.directions, engine.targets] : await Promise.all([
   import(new URL('content/kits/shared/tier1.js', sim).href), import(new URL('detmath.js',sim).href),
   import(new URL('constants.js',sim).href), import(new URL('content/extensions.js',sim).href),
   import(new URL('dir.js',sim).href), import(new URL('targeting.js',sim).href),

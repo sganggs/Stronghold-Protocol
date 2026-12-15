@@ -1,0 +1,20 @@
+[package]
+name = "sp-shield"
+version = "0.1.0"
+edition = "2021"
+description = "Stronghold Protocol SP-Shield: encrypted WFP transport tunnel (plaintext HTTP origin <-> WFP)"
+license = "MIT"
+publish = false
+
+[[bin]]
+name = "sp-shield"
+path = "src/main.rs"
+
+# 无第三方依赖：只用 std，wfp.dll 在运行时通过 LoadLibraryW/GetProcAddress 动态加载。
+[dependencies]
+
+[profile.release]
+opt-level = 2
+debug = false
+panic = "unwind"
+strip = false

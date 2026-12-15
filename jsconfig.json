@@ -11,8 +11,8 @@
     "noEmit": true,
     "strict": false,
     "skipLibCheck": true,
-    "types": [],
-    "lib": ["ES2022"],
+    "types": ["node"],
+    "lib": ["ES2022", "DOM"],
     "maxNodeModuleJsDepth": 0
   },
   "include": [

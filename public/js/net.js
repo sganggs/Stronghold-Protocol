@@ -34,6 +34,7 @@ import { validateC2S } from '../../shared/protocol.js';
 import { N_ } from '../../shared/i18n.js';
 import { STATE_DELTA_VERSION, StateReceiver } from '../../shared/stateDelta.js';
 import { PeerTransport } from './p2p.js';
+import { createSealChannel } from '../../shared/secure/spSeal.js';
 
 export const REQUEST_TIMEOUT_MS = 8000;
 export const HELLO_TIMEOUT_MS = 8000;
@@ -168,6 +169,9 @@ export class Net {
     this._helloSentName = null;
     this._helloToken = null;
     this._lastRx = 0;
+    this._messages = 0;
+    this._lastMessageAt = null;
+    this._lastBattleStartAt = null;
     this._unansweredSince = null; // time of the oldest ping sent since the last inbound frame
     this._clockSamples = [];   // [{ offset, rtt }]
     // State-delta decoding (shared/stateDelta.js): only ever fed frames a server chose to send this client after its
@@ -177,13 +181,19 @@ export class Net {
     this._stateRoom = null;
     this._resyncAt = 0;        // epoch ms of the last resync request we sent
     this.peers = new PeerTransport(this, opts.p2p);
+    // SP-Seal (shared/secure/spSeal.js): one channel per socket, created on welcome when the server advertises it.
+    // `?seal=off` opts out (diagnostics: compare wire traffic); a failure leaves the socket on the plain protocol.
+    this.seal = null;
+    this._sealOptOut = (() => {
+      try { return new URLSearchParams(globalThis.location?.search || '').get('seal') === 'off'; } catch { return false; }
+    })();
   }
 
   // ---- events ----------------------------------------------------------------------------------
 
   /**
    * Subscribe to a message type (any S2C `t`), '*' (all messages) or a client event
-   * ('status' | 'ping' | 'clock' | 'helloError' | 'unhandledError').
+   * ('status' | 'sealed' | 'ping' | 'clock' | 'helloError' | 'unhandledError').
    * @param {string} type
    * @param {(payload: any) => void} fn
    * @returns {() => void} unsubscribe
@@ -244,6 +254,8 @@ export class Net {
       return;
     }
     this.ws = ws;
+    // Sealed frames are binary; without this the browser would hand us Blobs (async to read) instead of ArrayBuffers.
+    try { ws.binaryType = 'arraybuffer'; } catch { /* a test double may not care */ }
     if (!quiet) this._setStatus(this.attempt > 0 ? 'reconnecting' : 'connecting');
     ws.onopen = () => { if (ws === this.ws) this._onOpen(); };
     ws.onmessage = (ev) => { if (ws === this.ws) this._onMessage(ev?.data); };
@@ -304,6 +316,8 @@ export class Net {
   }
 
   _onOpen() {
+    this._lastMessageAt = this._lastBattleStartAt = null;
+    this._messages = 0;
     this._openedAt = this.now();
     this._lastRx = this._openedAt;
     this._unansweredSince = null;
@@ -361,6 +375,7 @@ export class Net {
       ws.onopen = ws.onmessage = ws.onerror = ws.onclose = null;
     }
     this.ws = null;
+    if (this.seal) { try { this.seal.close(); } catch { /* ignore */ } this.seal = null; }
     this._unansweredSince = null;
     this._clearTimer('_pingTimer', 'clearInterval');
     this._clearTimer('_helloTimer', 'clearTimeout');
@@ -427,6 +442,42 @@ export class Net {
     this._setStatus('online');
     this._flushQueue();
     this._sendPing();
+    this._maybeStartSeal(msg);
+  }
+
+  /**
+   * Start SP-Seal when the server advertises it (`welcome.seal`). The handshake runs in the background: frames sent
+   * meanwhile are queued by the channel and go out sealed once it is active. Only a failure before activation
+   * permits plain JSON on this socket. After activation, negotiate again on a fresh socket.
+   * @param {any} welcome
+   */
+  _maybeStartSeal(welcome) {
+    if (this._sealOptOut || !welcome?.seal || Number(welcome.seal.v) < 1) return;
+    if (this.seal) return;
+    const ws = this.ws;
+    if (!ws) return;
+    createSealChannel({
+      role: 'client',
+      onText: (text) => {
+        if (ws !== this.ws || !this.seal?.active) return;
+        // First authenticated inbound frame confirms both ends of this particular connection.
+        if (this.seal.stats.framesIn === 1) this._emit('sealed');
+        this._onMessage(text);
+      },
+      send: (bytes) => { if (ws.readyState === WS_OPEN) { try { ws.send(bytes); } catch { /* closing */ } } },
+      sendPlain: (text) => { if (ws.readyState === WS_OPEN) { try { ws.send(text); } catch { /* closing */ } } },
+      onError: (e) => {
+        console.warn('[net] SP-Seal failed:', e?.message || e);
+        // A channel that was active and then failed must not silently continue as plaintext; reconnect and try again.
+        if (ws === this.ws && this.seal?.stats.activeAt) this.reconnectNow();
+      },
+      log: console,
+    }).then((channel) => {
+      if (ws !== this.ws || this.status === 'closed' || this.seal) { channel.close(); return; }
+      this.seal = channel;
+      channel.start();
+      this._sendPing(); // queued until activation, so even a quiet lobby confirms the handshake promptly
+    }).catch((e) => console.warn('[net] SP-Seal failed to load:', e?.message || e));
   }
 
   _onHelloError(msg) {
@@ -507,7 +558,11 @@ export class Net {
     const ws = this.ws;
     if (!ws || ws.readyState !== WS_OPEN) return false;
     try {
-      ws.send(JSON.stringify(obj));
+      const text = JSON.stringify(obj);
+      // Once the channel is active every frame is ciphertext; during the handshake the channel queues it (order kept)
+      // and flushes it when the keys are ready.
+      if (this.seal && !this.seal.failed) return this.seal.sendText(text);
+      ws.send(text);
       return true;
     } catch (err) {
       console.warn('[net] send failed', err);
@@ -561,9 +616,29 @@ export class Net {
     catch { /* offline: the reconnect resyncs the room from scratch */ }
   }
 
+  /** Accepted application messages on this connection. An encrypted frame and its plaintext count only once. */
+  diagnostics() {
+    const now = this.now();
+    const age = at => at == null ? null : Math.max(0, Math.round(now - at));
+    const rxMs = age(this._lastMessageAt);
+    return {
+      status: this.status === 'online' && rxMs > PING_INTERVAL_MS * 2 ? 'silent' : this.status,
+      ping: this.ping, sealed: !!this.seal?.active, messages: this._messages, rxMs,
+      startMs: age(this._lastBattleStartAt),
+    };
+  }
+
   _onMessage(data) {
     this._lastRx = this.now();
     this._unansweredSince = null;
+    // Binary = a SP-Seal frame (handshake or ciphertext). Anything else keeps the old text path untouched.
+    if (typeof data !== 'string') {
+      if (this.seal && this.seal.accept(data)) return;
+      if (data instanceof ArrayBuffer || ArrayBuffer.isView(data)) {
+        console.warn('[net] dropped binary frame');
+        return;
+      }
+    }
     let msg;
     try {
       msg = JSON.parse(typeof data === 'string' ? data : String(data));
@@ -623,6 +698,9 @@ export class Net {
       this._emit('unhandledError', new NetError(msg.code, msg.msg, msg.detail));
     }
 
+    this._messages++;
+    this._lastMessageAt = this._lastRx;
+    if (t === 'b.start') this._lastBattleStartAt = this._lastRx;
     this._emit(t, msg);
     this._emit('*', msg);
   }

@@ -542,8 +542,8 @@ test('loadBrowserSim: a data file that cannot be fetched fails the loader (no ba
   let calls = 0;
   const flaky = served(new Set(['bonds']));
   await assert.rejects(loadBrowserSim({ base, fetchFn: (u, o) => { calls++; return flaky(u, o); } }), /simulation data unavailable: bonds/);
-  assert.equal(calls, SIM_DATA_FILES.length + 1, 'one retry for the failed file');
-  // a transient failure is retried once
+  assert.equal(calls, SIM_DATA_FILES.length + 2, 'two retries for the failed file only');
+  // a transient failure succeeds on the first retry
   let first = true;
   const once = served();
   const sim = await loadBrowserSim({ base, fetchFn: (u, o) => { if (first && /enemies/.test(u)) { first = false; return Promise.reject(new Error('net')); } return once(u, o); } });

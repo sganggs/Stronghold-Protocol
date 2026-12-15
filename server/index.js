@@ -42,6 +42,7 @@
 // The server only auto-listens when this file is the process entry point.
 
 import http from 'node:http';
+import https from 'node:https';
 import path from 'node:path';
 import { getData, loadData } from './data.js';
 import { getBotStrategy, getBotStrategySeats } from './match/botStrategies.js';
@@ -50,6 +51,7 @@ import { ROOT, listenAddress, bindCandidates, serveDirs, makeLogger, parseTrustP
 import { WS_MAX_PAYLOAD, createSessionStack, attachWebSocket } from './http/websocket.js';
 import { siteCsp } from './http/csp.js';
 import { DATA_SHIM_JS, createStaticHandler } from './http/static.js';
+import { buildSimBundle } from './http/simBundle.js';
 import { createPluginRegistry } from './plugins/registry.js';
 import { computeVanillaContent } from './plugins/identity.js';
 import { createVisualSets } from './plugins/visualSet.js';
@@ -73,6 +75,8 @@ import { answerClientError } from './http/common.js';
 import { createEventLoopMonitor } from './health/eventLoop.js';
 import { createRoomWorkerPool } from './workers/roomPool.js';
 import { lanUrls, displayHost, isProcessEntry, runMain } from './http/boot.js';
+import { resolveTls, createTlsServerOptions, createRedirectServer, HSTS_VALUE, CA_DOWNLOAD_PATH, trustHint } from './secure/tls.js';
+import { enableSeal, sealEnabledFrom, sealStats } from './secure/seal.js';
 
 // The public API of this module (tests and tools import it from here); the code lives in ./http/.
 export {
@@ -83,7 +87,7 @@ export {
 /**
  * Build and start the HTTP + WebSocket server.
  * @param {{
- *   port?: number, host?: string, quiet?: boolean, log?: object,
+ *   port?: number, host?: string, ingressHost?: string, quiet?: boolean, log?: object,
  *   publicDir?: string, dataDir?: string, sharedDir?: string, packsDir?: string, pluginsDir?: string,
  *   MatchClass?: Function, seedFn?: () => number,
  *   lobbyGraceMs?: number, reconnectWindowMs?: number, heartbeatMs?: number, helloTimeoutMs?: number,
@@ -139,11 +143,14 @@ export async function startServer(opts = {}) {
   // the vanilla content hash `cs` (DESIGN §32): the bytes of the served sim, shared code and game data, read once now —
   // like the data the matches use and the build tag below
   const content = computeVanillaContent({ simDir, sharedDir, dataDir, shim: DATA_SHIM_JS, log });
+  // A custom shared tree (e.g. a static-only fixture) cannot use a bundle built from ROOT/shared.
+  const simBundle = path.resolve(sharedDir) === path.join(ROOT, 'shared')
+    ? await buildSimBundle(content, DATA_SHIM_JS) : null;
   log.info(`[content] vanilla ${content.cs.slice(0, 16)} (${Object.keys(content.simFiles).length} code files, ${Object.keys(content.data).length} data files)`);
   // language packs and plugins (docs/PACKS.md, docs/PLUGINS.md): scanned now — the start log names them — and again
   // whenever their folders change
   const scriptMode = process.env.SP_PLUGIN_SCRIPTS;
-  const packs = createPluginRegistry({ publicDir, dataDir, packsDir, pluginsDir }, { log, scriptHost:host, scriptMode });
+  const packs = createPluginRegistry({ publicDir, dataDir, packsDir, pluginsDir }, { log, scriptHost: opts.ingressHost || host, scriptMode });
   packs.refresh(true);
   // the content hashes of the art (built in the background once listening) and the manifests served with them
   const indexOptions = assetIndexOptionsFrom(opts, publicDir);
@@ -189,7 +196,7 @@ export async function startServer(opts = {}) {
         phase: [...phases].sort().join('+') || 'idle', rehearsals };
     },
   });
-  const serveStatic = createStaticHandler({ publicDir, dataDir, sharedDir, simDir, packsDir, pluginsDir, packs, content, log, assetIndex, views, visual, contents, versions });
+  const serveStatic = createStaticHandler({ publicDir, dataDir, sharedDir, simDir, packsDir, pluginsDir, packs, content, simBundle, log, assetIndex, views, visual, contents, versions });
   // the plugin studio (DESIGN §32.9): its page and API for this machine and the local network; it watches plugins/ only
   // once it is used (hot reload), and rooms whose host is the author or alone follow a plugin's changes by themselves
   const studio = opts.studio === false ? null : createStudio({ publicDir, pluginsDir, dataDir, registry: packs, lobby, sessions: registry, log, fetch: opts.fetch, versions });
@@ -201,7 +208,28 @@ export async function startServer(opts = {}) {
   buildTag(ROOT, { servedVersionDirs: versions.servedDirs() });
 
   const traffic = createTrafficCounter();
-  const server = http.createServer(createRequestHandler({ serveStatic, csp: process.env.SP_CSP === 'off' ? null : siteCsp(publicDir), health: { startedAt, network, registry, lobby, content, traffic, assetIndex, views, trusted:trustedRuntime?.health, versions, versionHosts }, log, trustProxy: network.opts.trustProxy, studio, trustedRuntime }));
+  // SP-Seal (shared/secure/spSeal.js): load the WASM core once, before the listener exists, so `welcome.seal` is
+  // truthful and a connection never waits on a module fetch. Failure is logged and leaves the plain protocol running.
+  await enableSeal({ enabled: sealEnabledFrom(opts), log });
+  // HTTPS/WSS (server/secure/tls.js): on (the default) terminates TLS in-process, so the banner, `srv.url`, the browser
+  // and the WebSocket are https:// / wss:// without any proxy; off keeps the old plain listener for a reverse proxy.
+  // The HTTP→HTTPS 308 listener is separate and optional (SP_TLS_REDIRECT_PORT), never guessed.
+  const secure = resolveTls({ log, tls: opts.tls === false ? { enabled: false } : (opts.tls || {}) });
+  const requestHandler = createRequestHandler({ serveStatic, csp: process.env.SP_CSP === 'off' ? null : siteCsp(publicDir), health: { startedAt, network, registry, lobby, content, traffic, assetIndex, views, trusted:trustedRuntime?.health, versions, versionHosts, secure: secure.enabled ? { tls: true, mode: secure.info.mode, selfSigned: secure.info.selfSigned, fingerprint: secure.info.fingerprint, notAfter: secure.info.notAfter, ca: !!secure.info.ca, seal: sealStats } : { tls: false, seal: sealStats } }, log, trustProxy: network.opts.trustProxy, studio, trustedRuntime });
+  /** HSTS, the CA download and the plain handler, in that order. */
+  const handler = (req, res) => {
+    if (secure.enabled) {
+      res.setHeader('Strict-Transport-Security', HSTS_VALUE);
+      if (secure.info?.ca && (req.url || '').split('?')[0] === CA_DOWNLOAD_PATH) {
+        const body = Buffer.from(secure.info.ca, 'utf8');
+        res.writeHead(200, { 'Content-Type': 'application/x-x509-ca-cert', 'Content-Length': body.length, 'Cache-Control': 'no-store' });
+        res.end(req.method === 'HEAD' ? undefined : body);
+        return;
+      }
+    }
+    requestHandler(req, res);
+  };
+  const server = secure.enabled ? https.createServer(createTlsServerOptions(secure.info), handler) : http.createServer(handler);
   server.on('clientError', answerClientError);
   const wss = attachWebSocket(server, { network, log, traffic });
 
@@ -236,7 +264,8 @@ export async function startServer(opts = {}) {
     boundHost = bound;
     // Check the kernel's address too: aliases/DNS and bind fallback cannot weaken the owner gate.
     const actual = server.address();
-    const scriptHost = actual && typeof actual === 'object' ? actual.address : '';
+    // The managed WFP gateway is the exposed listener, even though the origin itself is loopback-only.
+    const scriptHost = opts.ingressHost || (actual && typeof actual === 'object' ? actual.address : '');
     packs.setScriptHost(scriptHost);
     const testGate = lobby.setTestHost(scriptHost);
     if (testGate.warn) log.warn(`[test-mode] ${testGate.warn}`);
@@ -257,13 +286,31 @@ export async function startServer(opts = {}) {
     throw e;
   }
   server.on('error', (e) => log.error('[http] server error', e));
+  // The optional plain listener: 308 to https, same path/query. It binds after the main listener so a port conflict is
+  // reported once and never keeps the game from starting.
+  let redirectServer = null;
+  const listeningAddr = server.address();
+  const httpsPort = typeof listeningAddr === 'object' && listeningAddr ? listeningAddr.port : port;
+  if (secure.enabled && secure.settings.redirectPort) {
+    redirectServer = createRedirectServer({ port: secure.settings.redirectPort, host: boundHost, httpsPort, log, hostName: displayHost(boundHost) });
+    await new Promise((resolve) => {
+      redirectServer.once('listening', resolve);
+      redirectServer.once('error', (e) => {
+        log.warn(`[tls] http→https redirect port ${secure.settings.redirectPort} unavailable (${e.code || e.message}); continuing without it`);
+        redirectServer = null;
+        resolve();
+      });
+      redirectServer.listen(secure.settings.redirectPort, boundHost);
+    });
+    if (redirectServer) log.info(`[tls] http→https 308 on http://${displayHost(boundHost)}:${secure.settings.redirectPort}`);
+  }
   assetIndex?.start();
   // started only once the server is listening: the first window then reports real counts, not a half-built hall
   eventLoop?.start();
 
-  const addr = server.address();
-  const actualPort = typeof addr === 'object' && addr ? addr.port : port;
-  const url = `http://${displayHost(boundHost)}:${actualPort}`;
+  const addr = listeningAddr;
+  const actualPort = httpsPort;
+  const url = `${secure.enabled ? 'https' : 'http'}://${displayHost(boundHost)}:${actualPort}`;
 
   let closing = null;
   async function close() {
@@ -285,11 +332,20 @@ export async function startServer(opts = {}) {
         setTimeout(() => { server.closeAllConnections?.(); }, 500).unref();
       });
       try { wss.close(); } catch { /* ignore */ }
+      if (redirectServer) {
+        await new Promise((resolve) => {
+          try {
+            redirectServer.close(() => resolve());
+            redirectServer.closeIdleConnections?.();
+            setTimeout(() => { redirectServer?.closeAllConnections?.(); }, 500).unref();
+          } catch { resolve(); }
+        });
+      }
     })();
     return closing;
   }
 
-  return { port: actualPort, host: boundHost, url, server, wss, lobby, network, registry, packs, content, visual, contents, hosts, versions, versionHosts, traffic, assetIndex, views, studio, eventLoop, simPool, close };
+  return { port: actualPort, host: boundHost, url, server, wss, lobby, network, registry, packs, content, visual, contents, hosts, versions, versionHosts, traffic, assetIndex, views, studio, eventLoop, simPool, secure, redirect: redirectServer, close };
 }
 
 /**

@@ -56,6 +56,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   if (process.env.JUNIT && Number(process.versions.node.split('.')[0]) < 24) {
     console.error(`JUNIT=${process.env.JUNIT}: node ${process.versions.node}'s JUnit reporter writes no file attribute, so tools/test-timings.mjs cannot weigh this report (node 24 does)`);
   }
-  const r = spawnSync(process.execPath, runArgs(), { cwd: ROOT, stdio: 'inherit' });
+  // Existing HTTP/WS fixtures use the plain origin. `npm run test:secure` exercises the TLS and WFP listeners.
+  const r = spawnSync(process.execPath, runArgs(), { cwd: ROOT, stdio: 'inherit', env: { ...process.env, SP_TLS: 'off' } });
   process.exit(r.status ?? 1);
 }

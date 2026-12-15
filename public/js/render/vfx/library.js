@@ -84,7 +84,7 @@ export class FxLibrary {
    */
   constructor(opts = {}) {
     this.assets = opts.assets || null;
-    this._defaultFetch = typeof fetch === 'function' ? fetch.bind(globalThis) : null;
+    this._defaultFetch = typeof fetch === 'function' ? (url, opts) => fetch(url, { priority: 'low', ...opts }) : null;
     this.fetch = opts.fetch || this._defaultFetch;
     this.listUrl = opts.listUrl || FX_LIST_URL;
     this.list = isObj(opts.list) ? opts.list : null;
@@ -371,6 +371,7 @@ export class FxLibrary {
     if (typeof Image === 'undefined') return null;
     const image = await new Promise((resolve, reject) => {
       const im = new Image();
+      im.fetchPriority = 'low';
       im.crossOrigin = 'anonymous';
       im.onload = () => resolve(im);
       im.onerror = () => reject(new Error(`fx image ${url}`));

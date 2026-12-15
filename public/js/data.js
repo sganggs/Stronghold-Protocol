@@ -46,6 +46,7 @@
 import { useEffect, useReducer } from '../vendor/hooks.module.js';
 import { applyFileOverlay } from '../../shared/i18nData.js';
 import { canonicalLang } from '../../shared/i18nPacks.js';
+import { SIM_DATA_FILES } from './battle/priority.js';
 
 /** Known data files (name → URL basename). Unknown names are allowed too (`/data/<name>.json`). */
 export const DATA_FILES = Object.freeze({
@@ -192,7 +193,7 @@ export function createDataStore(opts = {}) {
    */
   function readJson(name) {
     const run = async () => {
-      const res = await doFetch(urlFor(name), { cache: 'no-cache' });
+      const res = await doFetch(urlFor(name), { cache: 'no-cache', priority: SIM_DATA_FILES.includes(name) ? 'high' : 'auto' });
       if (!res || !res.ok) throw Object.assign(new Error(`HTTP ${res ? res.status : '???'}`), { status: res ? res.status : null });
       try {
         return await res.json();

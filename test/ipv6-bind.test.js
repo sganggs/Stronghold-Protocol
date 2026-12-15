@@ -28,10 +28,10 @@ function restoreHost(saved) {
 test('the listen entry points default to ::, and the image stays on IPv4', () => {
   assert.match(doc('server/http/config.js'), /export const DEFAULT_BIND_HOST = '::';/);
   assert.match(doc('server/http/config.js'), /opts\.host \|\| process\.env\.HOST\) \|\| DEFAULT_BIND_HOST/);
-  assert.match(doc('server/http/boot.js'), /for \(const u of lanUrls\(srv\.port\)\)/);
+  assert.match(doc('server/http/boot.js'), /for \(const u of lanUrls\(srv\.port, scheme\)\)/);
   assert.match(doc('scripts/run-server.cmd'), /^\s*set "HOST=::"$/m);
   assert.match(doc('scripts/install-service-windows.ps1'), /\[string\]\$BindHost = '::',/);
-  assert.match(doc('scripts/install-service-windows.ps1'), /Select-String -Pattern 'http:\/\/'/);
+  assert.match(doc('scripts/install-service-windows.ps1'), /Select-String -Pattern 'https\?:\/\/'/);
   assert.doesNotMatch(doc('scripts/install-service-windows.ps1'), /http:\/\/\\d/);
   assert.match(doc('scripts/launch.mjs'), /process\.env\.HOST \|\| '::'/);
   assert.match(doc('tools/doctor.mjs'), /process\.env\.HOST \|\| '::'/);

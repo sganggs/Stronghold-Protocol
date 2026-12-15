@@ -14,16 +14,16 @@ import { DOWNLOAD_VOICE_TREES, downloadVoiceLanguages, voiceDownloadStore } from
  * plugin's own files are `/p/<id>/<hash8>/…` and are not in these manifests, so they are not queued here. The official
  * battle effects (DESIGN §33) come in their own manifest, /data/local-fx.json, read the same way when the host has them.
  */
+export function* assetUrls(value) {
+  if (typeof value === 'string') {
+    if (/^\/(?:assets|fonts)\/[^/]/.test(value) && !/[?#\\]/.test(value)) yield mediaUrl(value);
+  } else if (value && typeof value === 'object') {
+    for (const child of Object.values(value)) yield* assetUrls(child);
+  }
+}
+
 export function collectAssetUrls(...manifests) {
-  const urls = new Set();
-  const visit = (value) => {
-    if (typeof value === 'string') {
-      if (/^\/(?:assets|fonts)\/[^/]/.test(value) && !/[?#\\]/.test(value)) urls.add(mediaUrl(value));
-    } else if (value && typeof value === 'object') {
-      for (const child of Object.values(value)) visit(child);
-    }
-  };
-  manifests.forEach(visit);
+  const urls = new Set(assetUrls(manifests));
   // Fetch models/images before audio, so an interrupted download still improves battle visuals.
   return [...urls].sort((a, b) => Number(a.startsWith('/media/')) - Number(b.startsWith('/media/')) || a.localeCompare(b));
 }
