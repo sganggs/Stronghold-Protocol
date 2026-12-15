@@ -1,6 +1,8 @@
 // server/sim/content/kits/ops/ver-mitm.js — 渡桥 (char_4147_mitm), 规程·序列Ⅰ.
 // The tactician branch still drops its generic reinforcement on deploy; this kit retreats that token and
-// fields 废品战车 instead. The car's own talent (block, respawn interval, wreckage, the elite taunt) is read
+// fields 废品战车 instead. The placed 樱桃三号 is the reinforcement (talent cnt and deployLimit are both 1).
+// [ASSUMED] A placed car waits for its original tile if occupied when it should return.
+// The car's own talent (block, respawn interval, wreckage, the elite taunt) is read
 // from the token def. [ASSUMED] a car blocks its talent block count (its sheet block is 0). [ASSUMED] S1's
 // self-destruct and S2's end both count as a defeat: wreckage, then the talent interval, not the sheet
 // redeploy time. [ASSUMED] wreckage does not survive her own redeploy. [ASSUMED] `mitm_s_2[to_token].hp` 1
@@ -69,10 +71,15 @@ function spawnWrecks(battle, owner, car) {
 function trySpawn(battle, owner) {
   if (!up(owner) || owner.mem.mitmLeave || owner.mem.mitmWait || owner.mem.mitmSweep) return;
   if (livingCar(battle, owner)) return;
-  const tile = battle.findTacticalPoint(owner);
-  if (!tile) return;
-  const car = battle.spawnToken(owner, TOKEN, tile[0], tile[1], { anySource: true, kit: carKit(owner) });
-  if (!car) return;
+  let car = owner.mem.mitmPiece;
+  if (car) {
+    if (!battle.redeploy(car, { free: true })) return;
+  } else {
+    const tile = battle.findTacticalPoint(owner);
+    if (!tile) return;
+    car = battle.spawnToken(owner, TOKEN, tile[0], tile[1], { anySource: true, kit: carKit(owner) });
+    if (!car) return;
+  }
   owner.mem.mitmCar = car;
   owner.trait.reinforcement = car;
   battle.fx('summon', { x: car.x, y: car.y, id: owner.id, token: TOKEN });
@@ -114,7 +121,15 @@ function carKit(owner) {
           }
         }, { owner: car });
       }
-      battle.on('death', (ctx) => { if (ctx.unit === car) onCarDown(battle, owner, car); }, { owner: car });
+      battle.on('death', ({ unit }) => {
+        if (unit !== car) return;
+        if (car === owner.mem.mitmPiece) {
+          // Keep the board piece and its hooks for the next deployment, even if it died during S2.
+          car.removed = false;
+          car.profile.noAttack = false;
+        }
+        onCarDown(battle, owner, car);
+      }, { owner: car });
     },
   };
 }
@@ -186,6 +201,14 @@ function mitm(_bb, chess) {
   return {
     skills, skill,
     install(battle, unit) {
+      const piece = battle.allyUnits.find(t => t.ownerUnit === unit && t.defId === TOKEN && t.uid != null);
+      if (piece) {
+        // Deploy with the tactician. The normal token pass must not retry a failed or cancelled deployment.
+        piece.deferDeploy = true;
+        unit.mem.mitmPiece = piece;
+        if (piece.kit) battle.offOwner(piece);
+        battle._setupUnit(piece, carKit(unit));
+      }
       unit.mem.mitmGen = 0;
       unit.mem.mitmWait = false;
       unit.mem.mitmLeave = false;
