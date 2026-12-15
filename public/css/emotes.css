@@ -255,7 +255,7 @@
 .echat__text { margin-top: 3px; overflow-wrap: anywhere; line-height: 1.5; }
 .echat__empty { padding: 10px 0; color: var(--text-lo); }
 .ebubble.ebubble--chat {
-  width: max-content; max-width: min(3.2rem, 55vw); height: auto; padding: max(.08rem, 6px) max(.12rem, 8px);
+  width: max-content; max-width: min(3.2rem, 55vw); height: auto; padding: max(.08rem, calc(6px * var(--sp-ui, 1))) max(.12rem, calc(8px * var(--sp-ui, 1)));
   border-radius: 0; background: var(--bg-1, #101513); border: 1px solid var(--mint-700); color: var(--text-hi);
   font-size: max(.15rem, 12px); line-height: 1.5; overflow-wrap: anywhere; white-space: normal;
 }
@@ -269,17 +269,18 @@
 }
 
 /* Chat-enabled communication remains available while only sending is cooling. */
-.ewheel__btn.is-communication { height:max(.44rem,36px); min-width:max(1.2rem,88px); gap:8px; padding:0 12px; border-radius:0; border-color:var(--mint-600); background:#132b22; color:var(--mint-400); font-size:max(.16rem,12px); letter-spacing:.06em; }
+.ewheel__btn.is-communication { height:max(.44rem, calc(36px * var(--sp-ui, 1)), 32px); min-width:max(1.2rem, calc(88px * var(--sp-ui, 1)), 32px); gap:8px; padding:0 12px; border-radius:0; border-color:var(--mint-600); background:#132b22; color:var(--mint-400); font-size:max(.16rem,12px); letter-spacing:.06em; }
 .ewheel__btn.is-communication .icon { width:max(.22rem,18px); height:max(.22rem,18px); }
 .ewheel__btn.is-communication:hover:not(:disabled), .ewheel__btn.is-communication.is-on { background:#1b3b2f; border-color:var(--mint-400); }
 .ewheel__btn.is-communication:disabled { color:var(--text-dim); border-color:var(--line-2); background:#080b0a; }
 @media (pointer:coarse) { .ewheel__btn.is-communication { min-height:44px; } }
 
-/* All chat is modeless; its position is shared by preparation and battle screens. */
-.echat-layer { --ui-unit:1rem; --utility-text:var(--t); position:fixed; inset:0; z-index:60; pointer-events:none; padding:max(8px,var(--sa-t,0px)) max(8px,var(--sa-r,0px)) max(8px,var(--sa-b,0px)) max(8px,var(--sa-l,0px)); }
+/* All chat is modeless; its position is shared by preparation and battle screens. z-index 54: above the screens and the
+   in-match banners (40), below 干员调配 / 统计数据 / 主题 (.lo / .st / .tscr, 55), the pause and away overlays (65 / 70),
+   modals (80) and the guide (84), which cover it — no :has() (Safari 15 / Firefox ESR 115, test/client-static.test.js). */
+.echat-layer { --ui-unit:1rem; --utility-text:var(--t); position:fixed; inset:0; z-index:54; pointer-events:none; padding:max(8px,var(--sa-t,0px)) max(8px,var(--sa-r,0px)) max(8px,var(--sa-b,0px)) max(8px,var(--sa-l,0px)); }
 .echat-layer .echat-window { position:fixed; inset:auto; left:0; top:0; margin:0; max-width:none; pointer-events:auto; visibility:hidden; }
 /* Screen-local dialogs have their own stacking contexts: keep chat behind their interaction. */
-body:has(.modal, .guide, .st, .lo, [aria-modal="true"], [data-testid="paused"], .awayov) .echat-layer { display:none; }
 .echat__drag { align-self:stretch; flex:1; min-width:18px; display:grid; place-items:center; padding:4px; border:0; background:none; color:var(--text-dim); cursor:grab; touch-action:none; user-select:none; }
 .echat__drag svg { display:block; width:16px; height:16px; fill:currentColor; }
 .echat__drag:hover { color:var(--mint-400); }
