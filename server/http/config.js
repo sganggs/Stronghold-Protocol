@@ -150,6 +150,8 @@ export function lobbyOptionsFrom(opts, log = null) {
   // parseEnvLimit accepts any non-negative integer up to 1_000_000, including 0. Spectator seats are 1–8, and 0 must
   // not turn spectating off, so an out-of-range value warns once more and is dropped (the lobby then keeps 2).
   clampMaxSpectators(lobbyOptions, log);
+  // Text chat is a server choice. Only an explicit opt-in enables it.
+  if (opts.roomChat === true || (opts.roomChat == null && process.env.SP_ROOM_CHAT === '1')) lobbyOptions.roomChat = true;
   // Per instance only: startServer({ roomCode }) or the --room-code argument parsed by server/index.js. No environment
   // variable is read here, so a stop / restart without the argument is random again.
   const roomCode = parseRoomCode(opts.roomCode);

@@ -1,4 +1,14 @@
 {
+  "交流内容": "Chat content",
+  "关闭交流框": "Close communication window",
+  "发送": "Send",
+  "取消固定交流框": "Unpin chat",
+  "固定交流框": "Pin chat",
+  "局内聊天，最多20字": "In-match chat, up to 20 characters",
+  "拖动交流框；方向键移动，双击或 Home 恢复默认位置": "Drag to move the communication window. Use arrow keys to move; double-click or press Home to reset its position.",
+  "暂无聊天记录": "No chat messages yet",
+  "移动交流框": "Move communication window",
+  "聊天历史": "Chat history",
   "当前仍处于临时整备区的干员和装备，将在进入战斗后自动销毁（召唤物仍会在下个休整期出现）。": "Operators and equipment still in temporary storage will be destroyed when combat starts. Summons will return during the next preparation phase.",
   "离线导入（不下载官方数据表）": "Import offline (do not download official data tables)",
   "_meta": {
