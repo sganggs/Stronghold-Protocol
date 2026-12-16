@@ -1363,7 +1363,7 @@ test('default skills: attack-interval rule of the AK calculator — a shortening
       assert.ok(u.skill.activate('test', { free: true }), `${cid} activates`);
       for (let i = 0; i < 30 && u.skill.cast && u.skill.cast.windup; i++) h.step();   // a 前摇 (§37.520): the mods at the 黄条
       const bat = rule === 'flat' ? u.base.bat + v : u.base.bat * (1 + v);
-      assert.ok(near(u.s.interval, bat * 100 / u.s.aspd, 1e-9), `${cid} (${rule} ${v}): interval ${u.s.interval} ≠ ${bat * 100 / u.s.aspd}`);
+      assert.ok(near(u.s.intervalExact, bat * 100 / u.s.aspd, 1e-9), `${cid} (${rule} ${v}): interval ${u.s.interval} ≠ ${bat * 100 / u.s.aspd}`);
       checkInvariants(h.b);
     }
   }

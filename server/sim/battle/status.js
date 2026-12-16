@@ -13,6 +13,7 @@ export class BattleStatus {
   addBuff(unit, b) {
     if (!unit || (!unit.alive && !b.allowDead)) return null;
     const buff = makeBuff(b);
+    if (buff.firstTick != null && buff.interval > 0) buff._firstAt = this.time + buff.firstTick;
     const list = unit.buffs;
     let idx = -1;
     for (let i = 0; i < list.length; i++) if (list[i].key === buff.key) { idx = i; break; }
@@ -108,7 +109,15 @@ export class BattleStatus {
             if (!u.alive) break;
             if (u.buffs.indexOf(b) < 0) continue;
             if (b.onTick) {
-              if (b.interval > 0) {
+              if (b.interval > 0 && b._firstAt != null) {
+                // `firstTick` (buffs.js): the first onTick at its own time — a buff added in this tick's earlier phases
+                // or in this pass waits for its time — then every `interval` s from there
+                if (this.time + 1e-9 >= b._firstAt) {
+                  b._firstAt = null;
+                  b._acc = 0;
+                  this._safe(() => b.onTick({ battle: this, unit: u, buff: b, dt: b.interval }), 'buff.onTick', u);
+                }
+              } else if (b.interval > 0) {
                 b._acc += dt;
                 let n = 0;
                 while (b._acc >= b.interval - 1e-9 && n++ < 8) { // loop-cap: at most 8 interval ticks

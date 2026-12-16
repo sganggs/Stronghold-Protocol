@@ -3394,6 +3394,35 @@ test('假想敌：管: strikes dark 余音 (their pulse hurts operators); 裂管
   assert.ok(alive(h, 'enemy_9023_acdums').length >= 2, 'summoned');
 });
 
+test('假想敌：管 strikes every 450 frames and “萨米的意志” drops a 冰凌 every 180: their attack clocks reach the whole-frame interval like the attack countdown (§37.521, Grok review: 451 / 181 before)', () => {
+  /** The ticks on which `kind` fx go out (a strike's beam, a 冰凌's column). */
+  const fxTicks = (h, pick) => {
+    const ticks = [];
+    const fx = h.b.fx.bind(h.b);
+    h.b.fx = (kind, o) => { if (pick(kind, o)) ticks.push(h.b.tickCount); return fx(kind, o); };
+    return ticks;
+  };
+  const gaps = (l) => l.slice(1).map((t, i) => t - l[i]);
+  // 管 (ASPD 0, floored to 20: 3 × 100 / 20 = 15 s), its strike on a dark 余音; 裂管之奏 (40 s) does not come in 35 s
+  const h = bossArena({ units: [{ chessId: 't_wall', row: 10, col: 6 }], setup: setTpl('act1autochess_h07_03') });
+  h.step();
+  const pipe = put(h, 'enemy_9021_acduml', [3, 10], { tag: 'boss' });
+  put(h, 'enemy_9023_acdums', [3, 6], { tag: 'part' });
+  const strikes = fxTicks(h, (k, o) => k === 'beam' && o?.kind === 'acdumlStrike');
+  assert.equal(Math.round(pipe.s.interval * 30), 450);
+  h.run(31);
+  assert.ok(strikes.length >= 3, `${strikes.length} strikes`);
+  assert.ok(gaps(strikes).every((g) => g === 450), `管: ${gaps(strikes)}`);
+  // “萨米的意志” (6 s = 180 frames)
+  const d = bossArena({ units: [{ chessId: 't_wall', row: 10, col: 6 }] });
+  d.step();
+  const deer = put(d, 'enemy_9033_acdeer', [3, 10], { tag: 'boss' });
+  const cols = fxTicks(d, (k) => k === 'column');
+  d.run(deer.s.interval * 3 + 0.2);
+  assert.ok(cols.length >= 3, `${cols.length} 冰凌`);
+  assert.ok(gaps(cols).every((g) => g === 180), `萨米的意志: ${gaps(cols)}`);
+});
+
 test('假想敌：管 (隐秘核心) + 假想敌：弦: 弦 is invulnerable, 断弦之奏 flips gold 余音 dark; 弦 leaves when 管 falls', () => {
   const h = bossArena({ units: [{ chessId: 't_wall', row: 10, col: 6 }], setup: setTpl('act1autochess_h08_03') });
   h.step();

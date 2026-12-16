@@ -106,7 +106,7 @@ import { bodyDist, bodyInKeys, bodyInRange } from '../../../body.js';
 import { dirVec } from '../../../dir.js';
 import { COLS } from '../../../constants.js';
 import { hasHp, isHpLoss, damageAttackType } from '../../../attack.js';
-import { acquireTargets, performAttack } from '../../../ai.js';
+import { acquireTargets, performAttack, restartAttackCycle } from '../../../ai.js';
 import { bbCap } from '../../../../../shared/plugins/officialBounds.js';
 
 const S1 = 'skchr_oxi_1';
@@ -268,8 +268,7 @@ export default {
           cast: S1_CAST,
           // her attack cycle restarts at the cast [ASSUMED], as for an attack made then (its interval then; ai.js sets an
           // attack's cooldown when it is made), whether or not the hit lands — a stun over the hit frame loses the hit only;
-          // +dt: the attack loop of this same tick counts the cooldown down once more
-          onStart({ battle, unit }) { unit.atkCd = Math.max(unit.atkCd, unit.s.interval + battle.dt); },
+          onStart({ battle, unit }) { restartAttackCycle(battle, unit); },
           // the skill's attack on the hit frame (header): her attack's target then, every ground enemy on its tile
           onCast({ battle, unit }) {
             const prof = { ...unit.profile, isSkill: true, atkScale: num(b1.atk_scale, 1), dmgType: 'arts', heal: null, skillOnEachHit: s1Fear };

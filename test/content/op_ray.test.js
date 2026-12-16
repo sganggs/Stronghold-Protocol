@@ -109,8 +109,8 @@ test('trait 猎手: 8 bullets, one per attack at ×1.2 (HUN-Y ×1.33); empty ⇒
     // (入神 adds +9 % / +10 % per attack on the same target; the first shot has one layer)
     const t1 = (mod === HY && tier === 6) ? 0.1 : 0.09;
     approx(hits[0].amount, u.base.atk * (1 + t1) * sc, `${mod}: ×${sc}`);
-    const iv = u.s.interval;
-    approx(iv, 1.6 * 100 / (u.base.aspd + 100), 'ASPD +100 shortens her attacks');
+    const iv = u.s.interval;   // her attacks run on whole frames (§37.521); the stat is the formula
+    approx(u.s.intervalExact, 1.6 * 100 / (u.base.aspd + 100), 'ASPD +100 shortens her attacks');
     // empty with a target: each reload (after the attack cooldown) loads, and she shoots at once — HUN-X: two bullets
     const hx = elite && mod === HX;
     assert.ok(h.runUntil(() => h.hooksOf('attack').filter((c) => c.attacker === u).length >= 12, 30), 'more shots');

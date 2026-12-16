@@ -314,7 +314,7 @@ test('S3 策略：熔毁 (MANUAL, data DEFAULT, 25 s): refused without her 重�
     assert.deepEqual([u.tileR, u.tileC, u.ground], [10, 6, true], `${label(f)}: on its tile (a ground tile)`);
     assert.deepEqual(u.liveRangeGrid, sk.rangeGrid, `${label(f)}: x-4`);
     approx(u.s.atk, u.base.atk * (1 + sk.bb.atk), `${label(f)}: ATK`);
-    approx(u.s.interval, 2.85 - 1.5, `${label(f)}: 1.35 s`);
+    approx(u.s.intervalExact, 2.85 - 1.5, `${label(f)}: 1.35 s`);
     assert.equal(u.s.blockCnt, 3, `${label(f)}: block 3`);
     approx(u.s.maxHp, u.base.maxHp + 5000, `${label(f)}: max HP +5000`);
     approx(u.hpRatio, hpRatio, `${label(f)}: the ratio kept`, 1e-3);

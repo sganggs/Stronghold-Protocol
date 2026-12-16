@@ -325,7 +325,7 @@ test('S3 爆裂黎明 (MANUAL, data SP_FULL: at once, no enemy needed): 1 / 2 sh
     const sh = shadowsOf(h, u);
     assert.equal(sh.length, 1 + sk.bb.max_cnt, `T${tier}: the talent's + ${sk.bb.max_cnt}`);
     assert.ok(Math.floor(sh[1].skill.sp) === 3 && (sh.length < 3 || Math.floor(sh[2].skill.sp) === 0), `T${tier}: the first S3 shadow with 3 SP`);
-    approx(u.s.interval, (2.1 + 2.9) * 100 / u.s.aspd, `T${tier}: interval +2.9 s`);
+    approx(u.s.intervalExact, (2.1 + 2.9) * 100 / u.s.aspd, `T${tier}: interval +2.9 s`);
     const fly = h.spawn('enemy_fly', { pos: [10, 7] });
     assert.ok(h.runUntil(() => on(h, fly).length > 0, 2), `T${tier}: an air unit alone in her range is her target now`);
     const g = h.spawn('enemy_dummy', { pos: [11, 8] });          // √2 from the flyer: her 2.5 splash, her aftershocks

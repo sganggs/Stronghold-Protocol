@@ -121,20 +121,20 @@ test('S2 “很热的刀” (MANUAL, data DEFAULT): 33 / 36 s, attack interval �
     const { h, u } = field({ tier, elite, skill: 1 });
     assert.deepEqual([u.skill.rule, sk.duration, sk.bb.base_attack_time, sk.spCost, sk.initSp], ['DEFAULT', elite ? 36 : 33, elite ? 0.4 : 0.6, elite ? 44 : 47, elite ? 16 : 13], `T${tier}`);
     h.run(0.6);
-    const iv0 = u.s.interval;
+    const iv0 = u.s.intervalExact;
     const d1 = h.spawn('enemy_d100', { pos: [10, 6] }), d3 = h.spawn('enemy_d300', { pos: [11, 7] }), d2 = h.spawn('enemy_d200', { pos: [9, 6] });
     void d1; void d2;
     u.skill.gainSp(999);
     assert.ok(h.runUntil(() => u.skill.active, 3), `T${tier}: cast`);
     approx(u.skill.timeLeft, sk.duration, `T${tier}: ${sk.duration} s`, 0.05);
-    approx(u.s.interval, iv0 * sk.bb.base_attack_time, `T${tier}: interval × ${sk.bb.base_attack_time}`);
+    approx(u.s.intervalExact, iv0 * sk.bb.base_attack_time, `T${tier}: interval × ${sk.bb.base_attack_time}`);
     const n0 = atkHits(h, u).length;
     h.run(5);
     const hits = atkHits(h, u).slice(n0);
     assert.ok(hits.length >= Math.floor(5 / u.s.interval) - 1, `T${tier}: ${hits.length} attacks`);
     assert.ok(hits.every((c) => c.target === d3), `T${tier}: the DEF 300 enemy`);
     assert.ok(h.runUntil(() => !u.skill.active, sk.duration));
-    approx(u.s.interval, iv0, `T${tier}: interval back`);
+    approx(u.s.intervalExact, iv0, `T${tier}: interval back`);
     done(h);
   }
 });

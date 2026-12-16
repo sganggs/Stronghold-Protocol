@@ -1,7 +1,10 @@
 // server/sim/buffs.js — Buff model, mod keys, status catalogue and immunities (DESIGN §5.3).
 //
 // Buff = { key, source, duration (s, Infinity), timeLeft, stacks, maxStacks, refresh, mods, flags, onTick,
-//          interval, onExpire, onRemove, tags[], shield, shieldHits, persist, status, visible }
+//          interval, firstTick, onExpire, onRemove, tags[], shield, shieldHits, persist, status, visible }
+// An `interval` buff's onTick runs every `interval` s, the first one `interval` s after it was added — or `firstTick` s
+// after it when that is given (the 凋亡 burst's damage one frame after the burst, attack/element.js), then every
+// `interval` s from there (battle/status.js _tickBuffs).
 // refresh: 'replace' (default: new instance replaces the old one), 'extend' (keep the longer remaining time,
 // take the new mods), 'stack' (stacks+1 up to maxStacks, timer reset), 'independent' (separate instances with
 // their own timers, at most maxStacks alive — the oldest is dropped), 'keep' (ignore when already present).
@@ -169,6 +172,9 @@ export function makeBuff(b) {
     onTick: b.onTick ?? null,
     interval: b.interval ?? 0,
     _acc: 0,
+    // seconds from the add to the first onTick of an interval buff (null: one interval); Battle.addBuff stamps `_firstAt`
+    firstTick: Number.isFinite(b.firstTick) && b.firstTick >= 0 ? b.firstTick : null,
+    _firstAt: null,
     onExpire: b.onExpire ?? null,
     onRemove: b.onRemove ?? null,
     injury: b.injury ?? null,

@@ -142,7 +142,7 @@ test('stat aggregation: (base+flat)(1+pct)Πmul, res clamp, aspd clamp, interval
   approx(s.atk, (100 + 50) * (1 + 0.5 + 0.2) * 1.2 * 1.1 * 1.1);
   assert.equal(s.res, 100);
   assert.equal(s.aspd, 130);
-  approx(s.interval, 1.2 * 0.75 * 100 / 130);
+  approx(s.intervalExact, 1.2 * 0.75 * 100 / 130);
   approx(s.maxHp, 2000);
   approx(u.hp, 1000, 1e-6);
   u.buffs.push({ key: 'c', stacks: 1, mods: { aspd: -500 } });

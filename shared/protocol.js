@@ -440,8 +440,14 @@ export function checkDiyPicks(picks, { data, kitted = null } = { data: null }) {
 const fin = (v, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 const round1 = (v) => Math.round(v * 10) / 10;
 const round2 = (v) => Math.round(v * 100) / 100;
-/** Attack interval (s) of a stats object: its own `interval`, else bat × 100 / aspd (null without an attack time). */
+/**
+ * Attack interval (s) of a stats object: the stat — its `intervalExact` (server/sim/units.js: the attacks themselves run on
+ * whole frames since DESIGN §37.521, `interval`), else its `interval`, else bat × 100 / aspd (null without an attack
+ * time). The card compares it with the own numbers' bat × 100 / aspd, so the frame rounding alone never shows as a
+ * change.
+ */
 const intervalOf = (x) => {
+  if (Number.isFinite(x.intervalExact) && x.intervalExact > 0) return round2(x.intervalExact);
   if (Number.isFinite(x.interval) && x.interval > 0) return round2(x.interval);
   const bat = fin(x.bat, 0);
   const aspd = fin(x.aspd, 100) > 0 ? fin(x.aspd, 100) : 100;

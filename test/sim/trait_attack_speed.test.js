@@ -103,20 +103,20 @@ test('圣约送葬人 / 隐德来希 REA-Y: 1 名敌人 → 正好 base，2 名 
     assert.equal(u.findBuff(TRAIT_ASPD_BUFF), null, `${id}: 1 enemy → the module line is NOT installed`);
     assert.equal(u.findBuff(legacy), null, `${id}: the kit copy of the line is gone (${legacy})`);
     assert.equal(u.s.aspd, u.base.aspd, `${id}: 1 enemy → exactly the base (NOT base + 12: no kit + engine double count)`);
-    approx(u.s.interval, u.base.bat * 100 / u.base.aspd, `${id}: interval = bat × 100 / aspd`);
+    approx(u.s.intervalExact, u.base.bat * 100 / u.base.aspd, `${id}: interval = bat × 100 / aspd`);
     const g1 = attackGaps(h, u, 8);
     assert.ok(g1.length >= 4, `${id}: enough attacks to measure (${g1.length})`);
     approx(median(g1), cadence(u.s.interval), `${id}: baseline cadence matches the interval`, 0.02);
 
     // --- a second enemy walks in: the stat is on within one tick
-    const interval0 = u.s.interval;
+    const interval0 = u.s.intervalExact;
     const second = h.spawn('enemy_dummy', { pos: [11, 5] });
     h.step();
     assert.equal(inRange(h, u).length, 2, `${id}: the second enemy is in range (the engine's own targeting)`);
     assert.equal(u.s.aspd, u.base.aspd + 12, `${id}: 2 enemies → +12 ASPD POINTS`);
     assert.notEqual(u.s.aspd, u.base.aspd + 24, `${id}: the engine rule only — the hand-written copy is deleted`);
-    approx(u.s.interval, u.base.bat * 100 / (u.base.aspd + 12), `${id}: the shortened interval`);
-    assert.ok(u.s.interval < interval0 - 1e-9, `${id}: the attack interval really shrank`);
+    approx(u.s.intervalExact, u.base.bat * 100 / (u.base.aspd + 12), `${id}: the shortened interval`);
+    assert.ok(u.s.intervalExact < interval0 - 1e-9, `${id}: the attack interval really shrank`);
     const buff = u.findBuff(TRAIT_ASPD_BUFF);
     assert.ok(buff, `${id}: the engine rule installed the buff`);
     assert.equal(buff.mods.aspd, 12, `${id}: 12 points`);

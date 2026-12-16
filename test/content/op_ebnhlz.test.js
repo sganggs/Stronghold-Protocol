@@ -11,6 +11,7 @@ import { readFileSync } from 'node:fs';
 import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
 import { KITTED_CHARS, OPERATOR_KITS, KITS } from '../../server/sim/content/kits/index.js';
 import { diyPool, validateDiyPicks } from '../../shared/diy.js';
+import { frameInterval } from '../../server/sim/units.js';
 
 const load = (f) => JSON.parse(readFileSync(new URL(`../../data/${f}.json`, import.meta.url), 'utf8'));
 const CHESS = load('chess');
@@ -123,7 +124,8 @@ test('trait + T1 强弱法: no target ⇒ one energy per attack interval (an att
     assert.deepEqual([N, E], [mod === MX ? 4 : 3, 1], `${label(f)}: times / times_2`);
     assert.deepEqual(stored(u), { n: 1, e: 0 }, `${label(f)}: the first at once (his attack is ready at deployment)`);
     const first = [h.b.time, u.atkCd];
-    approx(first[1], u.base.bat * 100 / u.base.aspd, `${label(f)}: then a full interval`, 1e-6);
+    // (the cooldown runs whole frames: units.js frameInterval, §37.521)
+    approx(first[1], frameInterval(u.base.bat * 100 / u.base.aspd), `${label(f)}: then a full interval`, 1e-6);
     const log = [first, ...storeUp(h, u, N, E)];
     assert.equal(log.length, N + E, `${label(f)}: ${N} + ${E} stores`);
     for (let i = 1; i < log.length; i++) approx(log[i][0] - log[i - 1][0], log[i - 1][1], `${label(f)}: store ${i + 1} one interval after the last`, 0.02);
@@ -274,7 +276,7 @@ test('S1 渐快急板 (MANUAL, data DEFAULT): 5 s, range 4-1, attack interval ×
     assert.ok(h.runUntil(() => u.skill.active, 5), `${label(f)}: cast with an enemy in 3-14`);
     assert.deepEqual(u.liveRangeGrid, sk.rangeGrid, `${label(f)}: 4-1`);
     approx(u.skill.timeLeft, 5, `${label(f)}: 5 s`, 0.02);
-    approx(u.s.interval, own() * 0.2, `${label(f)}: ×0.2`, 1e-6);
+    approx(u.s.intervalExact, own() * 0.2, `${label(f)}: ×0.2`, 1e-6);
     assert.ok(h.runUntil(() => mainHits(h, u).length > 0, 2));
     const main = mainHits(h, u)[0];
     approx(main.amount, u.s.atk * sk.bb['attack@atk_scale'], `${label(f)}: ${sk.bb['attack@atk_scale']} ATK`, 1e-3);
@@ -287,7 +289,7 @@ test('S1 渐快急板 (MANUAL, data DEFAULT): 5 s, range 4-1, attack interval ×
     assert.ok(h.runUntil(() => mainHits(h, u).some((c) => c.target === far), 2), `${label(f)}: the 4-1's far tile`);
     h.runUntil(() => !u.skill.active, 6);
     assert.deepEqual(u.liveRangeGrid, formOf(tier, elite).rangeGrid, `${label(f)}: 3-14 back`);
-    approx(u.s.interval, own(), `${label(f)}: interval back`, 1e-6);
+    approx(u.s.intervalExact, own(), `${label(f)}: interval back`, 1e-6);
     done(h);
   }
 });

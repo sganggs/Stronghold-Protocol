@@ -180,7 +180,8 @@ test('昆图斯 third form under 寒冷 (interval 5.0): still alternating; 寒�
   h.b.addBuff(e, { key: 'test:vision', persist: true, mods: { aspd: -5 } });
   h.run(2 * e.s.interval);
   const iv = e.s.interval;
-  assert.ok(Math.abs(iv - 3.5 * 100 / 65) < 1e-6 && iv > ready, `寒冷 + −5: interval ${iv}`);
+  // the stat 3.5 × 100 / 65 = 5.385 s; its attacks run on the whole frames (§37.521): 161.5 → 162 frames = 5.4 s
+  assert.ok(Math.abs(e.s.intervalExact - 3.5 * 100 / 65) < 1e-6 && Math.round(iv * 30) === 162 && iv > ready, `寒冷 + −5: interval ${iv}`);
   const slow = actions(h, e, 70);
   const slowTides = tideRule(slow);
   assert.equal(slow.filter((a) => a.what === 'ATTACK').length, 0, 'every turn goes to a skill');

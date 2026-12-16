@@ -272,18 +272,26 @@ test('a 无来源 burst still passes on through content that shares damage: 圣�
   approx(pool0 - hb.b.sharedBoss.hp, (sp0 - sp.hp) * bossesMod.PART_TRANSFER, 1e-9, '…and passes its share to 铳');
 });
 
-test('凋亡 burst on an enemy: 800 元素伤害 per second, the 50 % 虚弱 drops to 50 % × 剩余时间 ÷ 15 s at each tick (PRTS 元素)', () => {
+test('凋亡 burst on an enemy: 800 元素伤害 per second from the frame after the burst (方舟测评#42, §37.521), the 50 % 虚弱 drops to 50 % × 剩余时间 ÷ 15 s at each tick (PRTS 元素)', () => {
   const h = makeBattle({ defs: { enemies: { enemy_dummy: dummy({ atk: 1000 }) } }, enemies: [{ key: 'enemy_dummy', pos: [11, 8] }], content: 'none', autoFinish: false });
   h.step();
   const e = h.enemy('enemy_dummy');
+  // between steps the burst belongs to the tick about to run (its phases have not run yet): that tick is frame 0
+  const f0 = h.b.tickCount;
   h.b.dealDamage(null, e, { type: 'element', element: 'apoptosis', amount: 1000 });
   approx(e.s.atk, 500, 1e-9, '50 % at once');
-  for (const t of [1, 5, 14]) {
-    h.run(t - (h.b.time - 1 / 30) + 0.02);
-    const left = ELEMENT.apoptosis.enemy.duration - t;
-    assert.ok(Math.abs(e.s.atk - 1000 * (1 - 0.5 * left / ELEMENT.apoptosis.enemy.duration)) < 3, `${t} s: ATK ${e.s.atk.toFixed(1)}`);
+  const ticks = [];
+  let hp = e.hp;
+  h.b.on('tick', () => { if (e.hp < hp - 1e-9) { ticks.push([h.b.tickCount - f0, hp - e.hp, e.s.atk]); hp = e.hp; } });
+  h.run(16);
+  const D = ELEMENT.apoptosis.enemy.duration;
+  assert.deepEqual(ticks.map(([f]) => f), Array.from({ length: D }, (_, k) => 1 + 30 * k), 'frame 1, then every 30 frames: fifteen');
+  for (const [f, dmg, atk] of ticks) {
+    approx(dmg, ELEMENT.apoptosis.enemy.elemDps, 1e-9, `frame ${f}`);
+    const left = D - f / 30;
+    assert.ok(Math.abs(atk - 1000 * (1 - 0.5 * left / D)) < 1e-6, `frame ${f}: ATK ${atk.toFixed(2)}`);
   }
-  approx(1e6 - e.hp, 14 * ELEMENT.apoptosis.enemy.elemDps, 1e-9);
+  assert.equal(e.findBuff('apoptosisBurst'), null, 'the burst is over');
 });
 
 test('麻痹免疫 enemies get no 麻痹 from a 神经 burst (PRTS 元素 "若单位不具有麻痹免疫") — still the 6000 元素伤害', () => {

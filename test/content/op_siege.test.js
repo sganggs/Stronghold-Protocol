@@ -135,14 +135,14 @@ test('S3 碎颅击 (MANUAL, data DEFAULT): 18 / 21 s, attack interval 1.05 + 1.0
     const { h, u } = field({ tier, elite, skill: 2, seed: 11 });
     assert.deepEqual([u.skill.rule, sk.duration, sk.bb['attack@atk_scale'], sk.bb['attack@buff_prob'], sk.bb['attack@stun'], sk.bb.base_attack_time],
       ['DEFAULT', elite ? 21 : 18, elite ? 3.2 : 2.9, 0.4, elite ? 1.1 : 0.8, 1], `T${tier}`);
-    approx(u.s.interval, 1.05, `T${tier}: own interval`);
+    approx(u.s.intervalExact, 1.05, `T${tier}: own interval`);
     u.skill.gainSp(999);
     h.run(2);
     assert.equal(u.skill.activations, 0, `T${tier}: no enemy, no cast`);
     const e = h.spawn('enemy_dummy', { pos: [10, 6] });
     assert.ok(h.runUntil(() => u.skill.active, 3), `T${tier}: cast with an enemy in her range`);
     approx(u.skill.timeLeft, sk.duration, `T${tier}: ${sk.duration} s`, 0.01);
-    approx(u.s.interval, 2.05, `T${tier}: +1.0 s`);
+    approx(u.s.intervalExact, 2.05, `T${tier}: +1.0 s`);
     const n0 = atkHits(h, u).length;
     u.skill.extend(400); // ≈ 200 attacks
     h.runUntil(() => !u.skill.active, 500);
@@ -152,7 +152,7 @@ test('S3 碎颅击 (MANUAL, data DEFAULT): 18 / 21 s, attack interval 1.05 + 1.0
     const stuns = h.hooksOf('statusApplied').filter((c) => c.source === u && c.status === 'stun' && c.target === e);
     assert.ok(stuns.length / hits.length > 0.32 && stuns.length / hits.length < 0.48, `T${tier}: ${stuns.length} / ${hits.length} stuns ≈ 40 %`);
     for (const c of stuns) approx(c.duration, sk.bb['attack@stun'], `T${tier}: stun ${sk.bb['attack@stun']} s`);
-    approx(u.s.interval, 1.05, `T${tier}: interval back`);
+    approx(u.s.intervalExact, 1.05, `T${tier}: interval back`);
     const n1 = atkHits(h, u).length;
     h.run(10);
     assert.ok(atkHits(h, u).slice(n1).every((c) => !c.dmg.isSkill && Math.abs(c.amount - u.s.atk) < 1e-6), `T${tier}: plain attacks once it ends`);

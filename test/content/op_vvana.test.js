@@ -214,7 +214,7 @@ test('S3 “明灭” (MANUAL, DEFAULT): 15 s, interval 1.25 + 0.5 s, ATK / DEF 
     const front = h.spawn('enemy_dummy', { pos: [10, 6] });
     assert.ok(h.runUntil(() => u.skill.active, 3), `T${tier}: cast with an enemy in her range`);
     approx(u.skill.timeLeft, 15, `T${tier}: 15 s`, 0.01);
-    approx(u.s.interval, 1.75, `T${tier}: 攻击间隔延长(+0.5)`);
+    approx(u.s.intervalExact, 1.75, `T${tier}: 攻击间隔延长(+0.5)`);
     approx(u.s.atk, u.base.atk * (1 + sk.bb.atk), `T${tier}: ATK`);
     approx(u.s.def, u.base.def * (1 + sk.bb.def), `T${tier}: DEF`);
     approx(u.s.res, u.base.res + sk.bb.magic_resistance, `T${tier}: RES`);
@@ -223,7 +223,7 @@ test('S3 “明灭” (MANUAL, DEFAULT): 15 s, interval 1.25 + 0.5 s, ATK / DEF 
     h.runUntil(() => !u.skill.active, 20);
     const first = byAttack(atkHits(h, u).slice(n0).filter((c) => c.dmg.isSkill));
     assert.ok(first.length >= 7 && first.every((a) => a.length === 2), `T${tier}: ${first.length} double hits`);
-    approx(u.s.interval, 1.25, `T${tier}: interval back`);
+    approx(u.s.intervalExact, 1.25, `T${tier}: interval back`);
     // the second cast: 25 s, 3-2, triple hits, the elite first
     h.b.kill(front, null);
     const normal = h.spawn('enemy_dummy', { pos: [10, 7] });

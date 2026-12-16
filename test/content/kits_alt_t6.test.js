@@ -437,7 +437,7 @@ test('6_05 异客 S2 聚焦指令: range +1, ATK +, base attack time ×0.7/×0.6
     const u = h.unit(id);
     usesSkill(u, sid);
     assert.ok(h.runUntil(() => u.skill.active, 5));
-    approx(u.s.interval, u.base.bat * (1 + bb.base_attack_time) * 100 / u.s.aspd, 'base attack time ×(1 − 0.3 / 0.4), not a flat −0.3 / −0.4 s');
+    approx(u.s.intervalExact, u.base.bat * (1 + bb.base_attack_time) * 100 / u.s.aspd, 'base attack time ×(1 − 0.3 / 0.4), not a flat −0.3 / −0.4 s');
     approx(skillBuff(u).mods.atkPct, bb.atk);
     assert.ok(u.rangeKeySet.has(10 * COLS + 8) && !u.baseRangeKeys.includes(10 * COLS + 8), 'range +1');
     h.run(3);
@@ -772,7 +772,7 @@ test('6_12 迷迭香 S3 “如你所愿”: two 战术装备 in range, base atta
     assert.ok(h.runUntil(() => u.skill.active, 5));
     const gears = h.b.allyUnits.filter((t) => t.defId === 'token_10012_rosmon_shield' && t.alive);
     assert.equal(gears.length, 2, 'two gears');
-    approx(u.s.interval, u.base.bat * (1 + bb.base_attack_time) * 100 / u.s.aspd, 'base attack time ×0.5, not a flat −0.5 s');
+    approx(u.s.intervalExact, u.base.bat * (1 + bb.base_attack_time) * 100 / u.s.aspd, 'base attack time ×0.5, not a flat −0.5 s');
     approx(skillBuff(u).mods.atkPct, bb.atk);
     const t0 = h.b.time;
     h.run(6);

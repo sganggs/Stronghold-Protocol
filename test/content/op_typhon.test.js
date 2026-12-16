@@ -182,9 +182,12 @@ test('S3 “永恒狩猎”: 7 / 8 rounds, attack interval 2.4 + 3.1 s; the mark
     assert.ok(u.liveRangeGrid.length >= 400, `T${tier}: the card shows 全场`);
     approx(u.s.interval, 2.4 + 3.1, `T${tier}: interval 5.5 s`);
     assert.ok(h.runUntil(() => !u.skill.active, 60), `T${tier}: ammo spent`);
+    // (the skill ends one attack interval after its last round — the ammo tail, §37.521 — and her next normal attack
+    // comes on that tick)
+    const tEnd = h.b.time - h.TICK;
     h.run(0.5);
     const rain = rainHits(h, u);
-    assert.equal(atkHits(h, u).filter((c) => c.t >= t0 - 0.05).length, 0, `T${tier}: the round itself deals nothing`);
+    assert.equal(atkHits(h, u).filter((c) => c.t >= t0 - 0.05 && c.t < tEnd - 1e-9).length, 0, `T${tier}: the round itself deals nothing`);
     assert.equal(rain.length, sk.bb['attack@s3_trigger_time'] * 4, `T${tier}: ${rain.length} arrows (rounds × 4)`);
     assert.ok(rain.every((c) => c.target === marked || c.target === near), `T${tier}: the area only`);
     assert.ok(rain.some((c) => c.target === near) && rain.some((c) => c.target === marked), `T${tier}: random among the area`);

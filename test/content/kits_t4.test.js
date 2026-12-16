@@ -235,7 +235,7 @@ test('寒芒克洛丝 S2: 2-shot, 4-shot after 40 hits; 中的 crits ×1.5 + 0.2
     timeLimit: 200, hooks: ['damaged', 'statusApplied'], captureNoisy: true, seed: 3 });
   const u = h.unit(id);
   assert.ok(h.runUntil(() => u.skill.active, 60));
-  approx(u.s.interval, u.base.bat + bb.base_attack_time, 1e-9, 'flat BAT reduction');
+  approx(u.s.intervalExact, u.base.bat + bb.base_attack_time, 1e-9, 'flat BAT reduction');
   const n0 = dmgBy(h, u).length;
   h.runUntil(() => !u.skill.active, 40);
   const hits = dmgBy(h, u).slice(n0);
@@ -754,7 +754,7 @@ test('焰尾 S3: +8 DP over the skill, 60 % dodge, block +1; 前锋剑术 ripost
   assert.ok(h.runUntil(() => u.skill.active, 60));
   approx(u.s.dodgePhys, 1 - (1 - t1.prob) * (1 - bb.prob), 1e-9, 'summary includes both independent dodge buffs');
   assert.equal(u.s.blockCnt, u.base.blockCnt + bb.block_cnt);
-  approx(u.s.interval, u.base.bat * bb.base_attack_time * 100 / u.s.aspd, 1e-9, '×0.7 attack interval');
+  approx(u.s.intervalExact, u.base.bat * bb.base_attack_time * 100 / u.s.aspd, 1e-9, '×0.7 attack interval');
   const dp0 = h.b.players[0].dp;
   h.runUntil(() => !u.skill.active, 20);
   approx(h.b.players[0].dp - dp0, bb.value * bb.cost, 1e-9, '+8 DP');
@@ -790,7 +790,7 @@ test('白面鸮: SP aura +0.3/s for all allies (highest SP aura wins); S2 faster
   approx(mh.s.spRecovery, 1 + t0.sp_recovery_per_sec, 1e-9);
   approx(mo.s.spRecovery, 1 + Math.max(t0.sp_recovery_per_sec, D('chess_char_4_02_a').talents[0].bb.sp_recovery_per_sec), 1e-9, 'not cumulative');
   assert.ok(u.skill.activate('test', { free: true }));
-  approx(u.s.interval, u.base.bat + bb.base_attack_time, 1e-9);
+  approx(u.s.intervalExact, u.base.bat + bb.base_attack_time, 1e-9);
   assert.ok(u.rangeKeys.length > u.baseRangeKeys.length);
 });
 
@@ -1158,11 +1158,11 @@ test('elite (精锐) kits read the Lv7 blackboard: skill magnitudes differ from 
     ['chess_char_4_01_b', (u, bb) => { approx(u.s.atk, u.base.atk * (1 + bb.atk)); approx(u.s.def, u.base.def * (1 + bb.def)); }],
     ['chess_char_4_02_b', (u, bb) => approx(u.s.atk, u.base.atk * (1 + bb.atk))],
     ['chess_char_4_04_b', (u, bb) => approx(u.s.atk, u.base.atk * (1 + bb.atk))],
-    ['chess_char_4_06_b', (u, bb) => approx(u.s.interval, u.base.bat + bb.base_attack_time)],
-    ['chess_char_4_09_b', (u, bb) => approx(u.s.interval, (u.base.bat + bb.base_attack_time) * 100 / u.s.aspd)],
+    ['chess_char_4_06_b', (u, bb) => approx(u.s.intervalExact, u.base.bat + bb.base_attack_time)],
+    ['chess_char_4_09_b', (u, bb) => approx(u.s.intervalExact, (u.base.bat + bb.base_attack_time) * 100 / u.s.aspd)],
     ['chess_char_4_11_b', (u, bb) => approx(u.s.maxHp, u.base.maxHp * (1 + bb.max_hp))],
     ['chess_char_4_15_b', (u, bb) => approx(u.s.atk, u.base.atk * (1 + bb.atk))],
-    ['chess_char_4_21_b', (u, bb) => approx(u.s.interval, u.base.bat + bb.base_attack_time)],
+    ['chess_char_4_21_b', (u, bb) => approx(u.s.intervalExact, u.base.bat + bb.base_attack_time)],
     ['chess_char_4_22_b', (u, bb) => approx(u.s.atk, u.base.atk * (1 + D('chess_char_4_22_b').talents[0].bb.atk + bb.atk))],
     ['chess_char_4_23_b', (u, bb) => approx(u.s.aspd, u.base.aspd + bb.attack_speed)],
   ]) {

@@ -285,7 +285,7 @@ test('S3 破梏重生 (MANUAL, data DEFAULT): 35 s, ATK +, attack interval 1.30 
     const n0 = heals(h, u).length;
     assert.ok(h.runUntil(() => u.skill.active, 4), label(f));
     approx(u.s.atk, u.base.atk * (1 + sk.bb.atk), `${label(f)}: ATK`);
-    approx(u.s.interval, 2.85 - 1.55, `${label(f)}: 1.30 s`);
+    approx(u.s.intervalExact, 2.85 - 1.55, `${label(f)}: 1.30 s`);
     h.runUntil(() => heals(h, u).length >= n0 + 2, 3);
     const two = heals(h, u).slice(n0, n0 + 2);   // the cast's heal (same tick) already heals two
     assert.deepEqual(two.map((c) => c.target.id).sort(), [yak.id, tx.id].sort(), `${label(f)}: two targets per heal`);
@@ -293,7 +293,7 @@ test('S3 破梏重生 (MANUAL, data DEFAULT): 35 s, ATK +, attack interval 1.30 
     h.run(2);
     assert.deepEqual([u.tileR, u.tileC, u.hidden], [10, 4, false], `${label(f)}: no anchor: no move`);
     h.runUntil(() => !u.skill.active, 40);
-    approx(u.s.interval, 2.85, `${label(f)}: interval back`);
+    approx(u.s.intervalExact, 2.85, `${label(f)}: interval back`);
     done(h);
   }
 });

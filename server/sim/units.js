@@ -4,14 +4,15 @@
 //   ATK/DEF/maxHp = (base + Σflat) × (1 + Σpct) × Πmul        (Πmul includes the unit's 练度 `cultMul`, 0.2.2)
 //   res           = clamp((base + Σflat) × Πmul, 0, 100)
 //   aspd          = clamp((base + Σaspd) × ΠaspdMul, 20, 600) (base is 100 for almost everyone; floor 20 = PRTS 数值范围)
-//   interval      = bat × (1 + ΣbatPct) × 100 / aspd      (ΣbatPct floored at −0.9)
+//   interval      = bat × (1 + ΣbatPct) × 100 / aspd      (ΣbatPct floored at −0.9), rounded to whole frames (1/30 s,
+//                   half up, at least one): 方舟测评#2 「需要对攻击间隔进行四舍五入的取整」 (§37.521)
 //   moveSpeed     = max(mem.moveSpeedFloor ?? 0, (base + ΣmoveFlat) × ΠmoveMul)   (tiles/s = moveSpeed × MOVE_SCALE)
 //   massLevel     = max(0, base + ΣmassFlat)                (重量: displacement, 浮空 halving; 失重 = massFlat −1)
 // Changing maxHp keeps the HP ratio. The sim keeps floats; rounding happens only in snapshots.
 
 import { aggregateMods } from './buffs.js';
 import { flagsOf } from './snapshot.js';
-import { ASPD_MIN, ASPD_MAX, ELEMENT_GAUGE_MAX, ELEMENT_GAUGE_MAX_LEADER } from './constants.js';
+import { ASPD_MIN, ASPD_MAX, ELEMENT_GAUGE_MAX, ELEMENT_GAUGE_MAX_LEADER, TICK } from './constants.js';
 import { DIR_VEC, normDir } from './dir.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -20,6 +21,15 @@ const EMPTY = Object.freeze({});
 const NO_MUL = Object.freeze({ atk: 1, def: 1, hp: 1 });
 /** Aggregates can overflow (huge stacked *Mul mods → Infinity) — fall back to `d` so no stat is ever non-finite. */
 const fin = (v, d) => (Number.isFinite(v) ? v : d);
+
+/**
+ * An attack interval in whole frames of the 30 Hz battle (header: 四舍五入 to the nearest frame, at least one). The
+ * 1e-7 keeps a half frame computed as x.4999999… in floating point a half (1.3 s at ASPD 120 = 32.5 frames → 33).
+ * 艾丽妮's 1.074 s and 0.915 s are 32 and 27 frames in 方舟测评#6, not 33 and 28.
+ */
+export function frameInterval(seconds) {
+  return Math.max(1, Math.floor(seconds / TICK + 0.5 + 1e-7)) * TICK;
+}
 
 export class Unit {
   /**
@@ -160,7 +170,9 @@ export class Unit {
     const bat = fin(bBat * Math.max(0.1, 1 + a('batPct')), bBat);
     const s = {
       maxHp, atk, def, res, aspd, bat,
-      interval: (bat * 100) / aspd,
+      interval: frameInterval((bat * 100) / aspd),
+      // the stat before the frame rounding (bat × 100 / aspd): the formula the kits' data gives; timing reads `interval`
+      intervalExact: (bat * 100) / aspd,
       blockCnt: Math.max(0, fin(Math.round(b.blockCnt + a('blockCnt')), 0)),
       moveSpeed: Math.max(this.mem.moveSpeedFloor ?? 0, fin((b.moveSpeed + a('moveFlat')) * m('moveMul'), fin(b.moveSpeed, 0))),
       rangeExtend: Math.max(0, Math.round(a('rangeExtend'))),

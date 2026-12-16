@@ -94,7 +94,7 @@ test('2_01 送葬人 S1 铳口收束: ATK +atk; the trait multiplier hits every 
     h.run(3);
     assert.ok(u.skill.active);
     approx(u.s.atk, u.base.atk * (1 + bb.atk), 'ATK');
-    approx(u.s.interval, u.base.bat * 100 / u.s.aspd, 'attack interval unchanged (最终旅程 only)');
+    approx(u.s.intervalExact, u.base.bat * 100 / u.s.aspd, 'attack interval unchanged (最终旅程 only)');
     const [front, off] = h.enemies();
     const hits = dealt(h, u, (x) => x.dmg.isAttack);
     const atks = h.hooksOf('attack').filter((x) => x.attacker === u).length;
@@ -181,7 +181,7 @@ test('2_06 莎草 S2 临考发挥: locks the highest-max-HP ally as the only mai
     h.runUntil(() => u.skill.active, 5);
     assert.equal(u.mem.papyrsLock, big, 'locked: highest max HP (at full HP)');
     approx(u.s.atk, u.base.atk * (1 + bb.atk));
-    approx(u.s.interval, (u.base.bat + bb.base_attack_time) * 100 / u.s.aspd, 'base attack time −1.1 s');
+    approx(u.s.intervalExact, (u.base.bat + bb.base_attack_time) * 100 / u.s.aspd, 'base attack time −1.1 s');
     assert.equal(u.profile.heal.count, count0 + bb['attack@chain.extra_value']);
     h.run(u.s.interval * 2.2);
     const atks = h.hooksOf('attack').filter((c) => c.attacker === u);

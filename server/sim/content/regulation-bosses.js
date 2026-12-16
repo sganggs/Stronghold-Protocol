@@ -399,7 +399,8 @@ function kitSpider(ab) {
         refreshEvade(b, e, ab);
         if (!canCast(e, false, b)) return;
         P.acc += dt;
-        if (!(P.acc >= e.s.interval)) return;
+        // within 1e-9 of the attack interval is it (whole frames, units.js frameInterval §37.521; ai.js attackCountdown)
+        if (!(P.acc >= e.s.interval - 1e-9)) return;
         const targets = pickByHp(b, e, maxTarget, batch);
         if (!targets.length) return;
         P.acc = 0;

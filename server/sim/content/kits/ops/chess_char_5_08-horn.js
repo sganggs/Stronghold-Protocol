@@ -2,7 +2,7 @@
 // Conventions of the tier-5 kits: ../shared/tier5.js; kit contract and rules: ../README.md.
 
 import { bodyInRadius } from '../../../body.js';
-import { acquireTargets, performAttack } from '../../../ai.js';
+import { acquireTargets, performAttack, restartAttackCycle } from '../../../ai.js';
 import {
   AURA_IV, AURA_DUR, num, talent, traitBb, batPct, mods, isOp, selectedId, lazySkills, instantKind, whileOn,
 } from '../shared/tier5.js';
@@ -63,8 +63,7 @@ export default {
             cast: S1_CAST,
             // her attack cycle restarts at the cast [ASSUMED], as for an attack made then (its interval then; ai.js sets an
             // attack's cooldown when it is made), whether or not the hit lands — a stun over the hit frame loses the shot only;
-            // +dt: the attack loop of this same tick counts the cooldown down once more
-            onStart({ battle, unit }) { unit.atkCd = Math.max(unit.atkCd, unit.s.interval + battle.dt); },
+            onStart({ battle, unit }) { restartAttackCycle(battle, unit); },
             // the clip's shot (header): her attack's target then, the skill's scale
             onCast({ battle, unit }) {
               const prof = { ...unit.profile, isSkill: true, atkScale: num(bb.atk_scale, 1), skillOnHit: flare, heal: null };

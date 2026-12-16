@@ -172,7 +172,7 @@ describe('regulation batch 1 kits', { concurrency: 1 }, () => {
     const grid = elite.talents[0].rangeGrid;
     assert.deepEqual(g.rangeGrid, grid);
     const add = elite.talents[0].bb.base_attack_time;
-    close(g.s.interval, (g.base.bat + add) * 100 / g.s.aspd, 1e-6, 'frostl elite interval');
+    close(g.s.intervalExact, (g.base.bat + add) * 100 / g.s.aspd, 1e-6, 'frostl elite interval');
   });
 
   test('拜松 talent DEF, S1 def%, S2 self DEF/taunt and the ally aura', (t) => {

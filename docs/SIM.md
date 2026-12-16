@@ -693,7 +693,7 @@ hpRegen, shield, flags{…}`.
 
 Aggregation: `ATK/DEF/maxHp = (base + Σflat) × (1 + Σpct) × Πmul`, for ATK with the 最终加算 `ΣatkFinal` after the
 percentages: `ATK = ((base + ΣatkFlat) × (1 + ΣatkPct) + ΣatkFinal) × ΠatkMul`; `res = clamp((base + ΣresFlat) × ΠresMul, 0, 100)`;
-`aspd = clamp((base + Σaspd) × ΠaspdMul, 20, 600)` (floor 20: PRTS 数值范围 ATTACK_SPEED 默认下限; user playtest #6; `aspdMul` is a 直接乘算 such as 畸变恶性瘤's ×0.2, §37.514); `interval = bat × (1 + ΣbatPct) × 100 / aspd`; `moveSpeed = (base + ΣmoveFlat) × ΠmoveMul`;
+`aspd = clamp((base + Σaspd) × ΠaspdMul, 20, 600)` (floor 20: PRTS 数值范围 ATTACK_SPEED 默认下限; user playtest #6; `aspdMul` is a 直接乘算 such as 畸变恶性瘤's ×0.2, §37.514); `interval = bat × (1 + ΣbatPct) × 100 / aspd`, rounded to whole frames (below); `moveSpeed = (base + ΣmoveFlat) × ΠmoveMul`;
 tiles/s = `moveSpeed × MOVE_SCALE (0.5)`. An enemy kit may set `unit.mem.moveSpeedFloor` on the aggregated
 moveSpeed, before `MOVE_SCALE` (伊利昂的木驮兽 absolute 0.1, §32.14.4). A maxHp change keeps the HP ratio. Elite stats (module included) come from data.
 The attack cooldown `atkCd` starts at `interval` and counts down by `TICK`; what is left within 1e-9 of 0 is 0
@@ -702,10 +702,16 @@ so an interval of a whole number of ticks takes exactly that many: 1 s = 30 tick
 2.1e-16 after thirty steps of 1/30, and every such attack came a tick late — 31, 91). The same countdown runs the 双眼皮
 turrets (`content/devices.js`) and 寒檀's S2 icicles; the drones of 澄闪 / 荒芜拉普兰德 and 电弧's 赛柯 volleys compared
 with 1e-9 already. Content clocks that count up and restart from 0 (the boss self-timers of `content/bosses.js`, kit auras)
-are not covered. Official (PRTS 作战机制/sandbox 「帧对齐机制对攻速的影响」): the time unit is one frame, 1/30 s, and since
-the 2019-12-24 update a non-integer frame count is rounded (四舍五入; before, 进一取整); an exact one stays. Here a
-non-integer count still ends on the tick that crosses 0 — ⌈30 × interval⌉ ticks (1.2 s = 36, 1.25 s = 38; 能天使's
-0.678 s is 21 here, 20 frames officially): an older difference from the official rounding, not changed by this rule.
+are not covered — except the count-up attack clocks of leaders whose attack is a kit loop (假想敌：管 / 弦's strike, “萨米的意志”'s
+冰凌, 假想敌：茧's net), which take the same 1e-9 since DESIGN §37.521 (whole-frame intervals: 管 strikes every 450 frames,
+451 before). Official (PRTS 作战机制/sandbox 「帧对齐机制对攻速的影响」): the time unit is one frame, 1/30 s, and since
+the 2019-12-24 update a non-integer frame count is rounded (四舍五入; before, 进一取整); an exact one stays. Since DESIGN
+§37.521 the unit's `interval` is that rounding (`units.js frameInterval`: the nearest whole frame, a half frame up, at least
+one) — for operators, summons and enemies alike — so the countdown runs whole frames: 1.2 s = 36, 1.25 s = 38, 能天使's
+0.678 s = 20 (it was ⌈30 × interval⌉ before: 21), 艾丽妮's 1.074 / 0.915 s = 32 / 27 (方舟测评#6; 33 / 28 before).
+Everything that reads `s.interval` — a cast clip of one attack interval (引星棘刺's throws), the ammo tail, `nextCastAt`,
+the renderer's pacing — gets the rounded value; the detail card shows the stat before the rounding (`s.intervalExact`,
+shared/protocol.js `statView`), so the rounding alone never shows as a change against the unit's own bat × 100 / aspd.
 
 **Which bucket (PRTS 游戏数据基础 属性基本公式 / 作战机制, DESIGN §20.10).** `Σpct` is the official **直接乘算** class — its
 values are summed (`A = (A₀ + D_p)(1 + D_t)`, D_t = t₁ + … + tₙ): a skill's or talent's "攻击力+X%" **and** every "+X%"
@@ -894,6 +900,10 @@ the source's side):
 | `apoptosis` 凋亡 | 15 s: 阻回 (`noSp`: no SP gain of any kind, skills.js) + 静默 (no skill activation), −1 技力/s — of `spTotal`, stored charges included (PRTS 技能 可充能 "当持有者的技力流失时，充能次数也会实时降低"; `setSpTotal`, a running timed skill untouched; PR #262), 100 arts/s | 15 s: 50 % weaken recovering over the burst, 800 元素伤害/s |
 | `erosion` 侵蚀 | permanent DEF −100 (stacking `erosionDown`) then 800 phys, 10 s lock | permanent DEF −120 then 5000 元素伤害, 8 s lock |
 | `necrosis` (legacy spare gauge) | 12 s: 100 true/s, ATK −20 % | same |
+
+The per-second effects of an 凋亡 burst (both sides) come on the frame after the burst and then every second — fifteen in
+its 15 s (方舟测评#42 妮芙: the first 凋亡 damage the frame after the burst, then one each second; buff `firstTick`,
+DESIGN §37.521 — they were 1 s after the burst).
 
 The lock (`<el>Burst` buff, flag `burstLock`) is the official **爆发冷却**: while it runs NO element of the unit fills or
 can be recovered (`battle.reduceElement(unit, amount, el?)` removes nothing) and the bursting gauge shows full; when it
@@ -1243,7 +1253,9 @@ flag alters movement or 失衡.
   (引星棘刺's throws last her attack interval). A clip whose hit is the unit's attack (塔露拉 / 贝洛内 / 号角 S1) restarts
   its attack cycle at the cast in the kit's `onStart` [ASSUMED], as for an attack made then (the interval at the cast): the
   next attack one interval after the cast (or at the clip's end if that is later), also when a stun over the hit frame
-  loses the hit.
+  loses the hit. `ai.js restartAttackCycle` sets it, with one more tick when the unit's attack countdown has not run yet in
+  this tick (a cast from the skill tick or between steps) and none for a cast in the attack check (DEFAULT, right before
+  an attack): §37.520's fixed `+ dt` put that next attack a frame late (Grok review of §37.521).
   A timed skill (duration / ammo / toggle) starts its 黄条 at the cast unless SkillSpec `windup` (s, or a function of the
   cast's ctx) gives it a 前摇 (§37.520): the SP is spent at the cast and the clip plays, and the 黄条 starts `windup` s
   later — the duration counts from there, the mods go on and `onStart` / `skillStart` run then (`lastStart` is that
@@ -1253,11 +1265,14 @@ flag alters movement or 失衡.
   phase, so a kit that protects the unit for the windup holds its buff one tick longer and removes it in `onStart`
   (乌尔比安's throw, 予愿安洁莉娜's take-off) — otherwise the enemies of the 黄条's tick would find it unprotected. Windups so far, as the frame the 黄条 starts on (the press = frame 0): 冻河 S3 (24 frames), 克莱门莎 S2 / S3 (18 / 6), 可露希尔 S2 / S3 (10 / 13), 凯尔希·思衡托 S2 (22),
   贝洛内 S2 (5), 赤刃明霄陈 S1 (6), 新约能天使 S2 (17), 谬因 S1 (4), 黍 S3 (5), 予愿安洁莉娜 S2 (93: the chant and the 18
-  frames after it) and 乌尔比安 S3 (16 frames of throw + the anchor's flight at 15 tiles/s). An ammo skill ends with the
-  attack that spent its last bullet unless SkillSpec `ammoTail` ('cycle' or s) keeps it on after that attack — 'cycle'
-  for one attack interval, the rest of that attack's cycle (方舟测评#70 「第812帧射完十发子弹，再过71帧结束」: shots 86
-  frames apart that land 16 frames into their attack) — as a clip: no attack, no other cast, no SP, then the end
-  ('ammo'); a bullet added meanwhile resumes the skill. Tails so far: 凯尔希·思衡托 S2, 谬因 S3, 圣约送葬人's three.
+  frames after it) and 乌尔比安 S3 (16 frames of throw + the anchor's flight at 15 tiles/s). An ammo skill whose last
+  bullet is spent by an attack stays on after that attack for the rest of the attack's cycle — SkillSpec `ammoTail`,
+  'cycle' (one attack interval) unless the spec gives seconds or 0 (it ends with that attack): 方舟测评#70 has
+  凯尔希·思衡托 S2 end 71 frames after its tenth shot, shots 86 frames apart landing 16 frames into their attack, and says
+  every ammo skill can be closed by hand once its bullets are gone to cut that 后摇 — the game here has no manual close,
+  so it plays out (DESIGN §37.521; §37.520 gave it to the three skills with the frame data only: 凯尔希·思衡托 S2,
+  谬因 S3, 圣约送葬人's three). The tail is a clip: no attack, no other cast, no SP, then the end ('ammo'); a bullet added
+  meanwhile resumes the skill. Bullets a kit spends itself (望 S3's pieces) end the skill when the kit says.
   Silence blocks activation. The automatic operations cool down (`constants.js AUTO_OP_COOLDOWN` 3 s,
   "自动操作具有3s冷却，在完成一次操作或作战开始时部署的单位将进入冷却"): a MANUAL skill is auto-cast no sooner than 3 s
   after its previous cast (a charged skill spends its charges 3 s apart) or after its battle-start deployment
@@ -1276,7 +1291,11 @@ flag alters movement or 失衡.
   `cast`, above) does not set `nextCastAt`: the clip itself holds the skill, and no SP comes in while it runs, so the next
   cast waits for the bar to fill after the clip. `gainSp` is ignored while a duration/ammo/toggle skill
   runs (its bar shows the skill), while a cast clip runs, and while the unit has `noSp` (阻回; the operators' 凋亡 burst,
-  §3), except for deployment initialization (`reason: 'init'`) and explicitly documented bypasses.
+  §3), except for deployment initialization (`reason: 'init'`) and explicitly documented bypasses. Natural (time) SP
+  also skips the tick in which a skill or clip that held SP ends (`skill._spHeldAt`; a `keepSp` clip never held it):
+  every 方舟测评 frame chart reads 「结束 X / 第 X+1 帧回复SP」 — 塔露拉 S1 37 / 38, S2 40 / 41, 冻河 S3 626 / 627 —
+  where the end in the skill tick used to give SP on frame X (DESIGN §37.521). An end that comes in the attack (an ammo
+  skill with `ammoTail: 0`) is after that tick's SP step anyway.
   `gainSp(n, reason, silent, { ignoreLock: true })` bypasses both locks while retaining the source reason, charge cap
   and `spGain` hook; used by 黄沙罗盘 (PRTS says all its SP ignores 阻回), including its caster's +3 SP.
 - Kinds: `duration` (mods for `duration` s), `ammo` (mods until `ammo` attacks were made, optional duration cap),

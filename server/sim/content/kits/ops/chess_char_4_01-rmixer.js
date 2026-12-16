@@ -66,6 +66,8 @@ export default withDefaults({
           battle.addBuff(unit, { key: 'rmixer:counter', tags: ['skill'], observeInjury(c) {
             const d = c.dmg;
             if (!S3 || !unit.canAct || unit.s.flags.disarm || !skillActive(unit) || !d || c.type === 'element') return;
+            // a counter is a bullet: none after the last one (the skill's `ammoTail`, §37.521)
+            if (!(unit.skill.ammoLeft > 0)) return;
             if (isHpLoss(d)) return;
             if (battle.time < (unit.mem.counterReady ?? -Infinity) - 1e-9) return;
             const list = targetsInRange(battle, unit);

@@ -13,6 +13,9 @@
 //     (noSp) + 静默 (no skill activation), −1 SP/s, 100 arts/s · erosion permanent DEF −100, then 800 phys (10 s).
 //   enemies (operator damage, "·我方"): burn 7000 元素伤害 + RES −20 (10 s) · neural 3 麻痹, then 6000 元素伤害 (10 s) ·
 //     apoptosis 15 s: 50 % weaken recovering over the burst + 800 元素伤害/s · erosion 5000 元素伤害 + permanent DEF −120 (8 s).
+//   An apoptosis burst's per-second effects (both sides) start one frame after the burst and repeat every second from
+//   there — fifteen in its 15 s (方舟测评#42 妮芙: the first 凋亡 damage the frame after the burst, then one each second;
+//   §37.521 — it was 1 s after the burst).
 //   necrosis (legacy spare gauge): 12 s of 100 true dmg/s and ATK −20 %.
 //   The HP damage of a burst is ordinary 无来源 damage, not undodgeable (v0.3.1's canDodge false): on an operator a phys /
 //   arts dodge or an injury-dodge effect cancels burn's 1200, erosion's 800 and apoptosis's 100/s while the status and
@@ -41,7 +44,7 @@
 // = "一次等同于自身最大元素值的全类型元素损伤治疗"). Sleeping units (沉睡: 无敌) take no damage unless the attacker's profile
 // has `hitSleep` or the damage carries `ignoreSleep`.
 
-import { MIN_DAMAGE_RATIO, ELEMENT, ELEMENT_ORDER, PALSY_MAX } from '../constants.js';
+import { MIN_DAMAGE_RATIO, ELEMENT, ELEMENT_ORDER, PALSY_MAX, TICK } from '../constants.js';
 import { hasHp, sleepBlocks, liftoffEvades } from './helpers.js';
 
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -214,7 +217,7 @@ function resolveBurst(battle, source, target, el, credit) {
     if (enemy) {
       // 50 % 虚弱, 800 元素伤害 per second; each second the 虚弱 drops to 50 % × 剩余时间 ÷ 总持续时间 (PRTS 元素)
       lock(c.duration, {
-        mods: { atkMul: 1 - c.weaken }, interval: 1,
+        mods: { atkMul: 1 - c.weaken }, interval: 1, firstTick: TICK,
         onTick: ({ buff }) => {
           buff.mods = { atkMul: 1 - c.weaken * Math.max(0, buff.timeLeft) / c.duration };
           target.markDirty();
@@ -228,7 +231,7 @@ function resolveBurst(battle, source, target, el, credit) {
       // charge it had (a one-charge skill stayed ready through the burst; PR #262). setSpTotal rebuilds the charges
       // silently (no spGain) and leaves a running timed skill alone, whose SP was spent at its cast.
       lock(c.duration, {
-        flags: { silence: true, noSp: true }, interval: 1,
+        flags: { silence: true, noSp: true }, interval: 1, firstTick: TICK,
         onTick: () => {
           const sk = target.skill;
           if (sk && !sk.noSkill && sk.kind !== 'passive' && !(sk.active && sk.isTimed) && sk.spTotal > 0) sk.setSpTotal(Math.max(0, sk.spTotal - c.spLossPerSec));

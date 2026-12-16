@@ -207,7 +207,7 @@ test('S2 “以鲜血洗去” (MANUAL, data DEFAULT): 28 s, attack interval 3.0
     const e = h.spawn('enemy_dummy', { pos: [10, 7] });
     assert.ok(h.runUntil(() => u.skill.active, 4), `T${tier}: cast as she attacks`);
     h.step(2);
-    approx(u.s.interval, 2.5 * 100 / u.s.aspd, `T${tier}: base interval 2.5 s`);
+    approx(u.s.intervalExact, 2.5 * 100 / u.s.aspd, `T${tier}: base interval 2.5 s`);
     const hits = atkHits(h, u);
     h.runUntil(() => atkHits(h, u).length >= 3, 4);
     const v = atkHits(h, u).slice(0, 3);

@@ -65,7 +65,7 @@ test('baseRangeKeys: temporary / skill rangeExtend never counts; a permanent one
 test('forceAttack(u, targets, { noAmmo }): an extra attack that spends no bullet and emits no ammoUsed', () => {
   const h = makeBattle({
     defs: { chess: { t_sn: sniper({ spCost: 100 }) }, enemies: { enemy_dummy: dummy() } },
-    units: [{ chessId: 't_sn', row: 10, col: 4 }], content: 'generic', autoFinish: false, hooks: ['ammoUsed', 'attack'], captureNoisy: true,
+    units: [{ chessId: 't_sn', row: 10, col: 4 }], content: 'generic', autoFinish: false, hooks: ['ammoUsed', 'attack', 'skillEnd'], captureNoisy: true,
     kits: { t_sn: () => ({ skill: { kind: 'ammo', ammo: 5, onAttack(ctx) { if (ctx.unit.mem.freeShot) ctx.noAmmo = true; } } }) },
   });
   const u = h.unit('t_sn');
@@ -91,7 +91,14 @@ test('forceAttack(u, targets, { noAmmo }): an extra attack that spends no bullet
   h.b.forceAttack(u, [e], { noAmmo: true });
   assert.ok(u.skill.active && u.skill.ammoLeft === 1);
   h.b.forceAttack(u, [e]);
-  assert.ok(!u.skill.active, 'the last real bullet ends it');
+  assert.equal(u.skill.ammoLeft, 0, 'the last real bullet');
+  assert.ok(u.skill.active && u.skill.cast?.tail, '…starts the tail (§37.521: every ammo skill)');
+  // a forced attack in the tail spends nothing and ends nothing: the tail runs out
+  h.b.forceAttack(u, [e]);
+  assert.ok(u.skill.active && u.skill.cast?.tail && u.skill.ammoLeft === 0, 'no bullet in the tail');
+  assert.equal(h.hooksOf('ammoUsed').length, 2, 'no ammoUsed for it');
+  assert.ok(h.runUntil(() => !u.skill.active, 2), 'the tail ends');
+  assert.deepEqual(h.hooksOf('skillEnd').map((c) => c.reason), ['ammo']);
   // no target ⇒ false
   const far = makeBattle({ defs: { chess: { t_sn: sniper() } }, units: [{ chessId: 't_sn', row: 10, col: 4 }], content: 'generic', autoFinish: false });
   far.step();

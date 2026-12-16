@@ -90,6 +90,7 @@ export function attackCountdown(cd, dt) {
 }
 
 export function updateAlly(b, u, dt) {
+  u._cdTick = b.tickCount;   // this tick's attack countdown is done (restartAttackCycle)
   if (u.atkCd > 0 && u.canAct) u.atkCd = attackCountdown(u.atkCd, dt);
   if (u.blocking.length) enforceBlockCapacity(b, u);
   if (!u.canAct || !u.profile) return;
@@ -130,6 +131,17 @@ export function updateAlly(b, u, dt) {
   }
   performAttack(b, u, prof, targets);
   u.atkCd = Math.max(u.atkCd, u.s.interval);
+}
+
+/**
+ * Restart `u`'s attack cycle now, as an attack made now would (updateAlly sets an attack's cooldown when it is made): its
+ * next attack one attack interval from this tick. Called before this tick's countdown has run for `u` — from its skill
+ * tick, an earlier phase, or between steps — it adds the tick that countdown will still take; called in or after its
+ * attack check (a DEFAULT cast made right before an attack) it does not (§37.520 attack clips; Grok review of §37.521:
+ * the fixed `+ dt` made their next attack a frame late).
+ */
+export function restartAttackCycle(b, u) {
+  u.atkCd = Math.max(u.atkCd, u.s.interval + (u._cdTick === b.tickCount ? 0 : b.dt));
 }
 
 /**

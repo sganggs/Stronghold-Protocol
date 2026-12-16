@@ -35,11 +35,13 @@ test('attack-SP ammo skill: no SP from any ammo shot, including the last one', (
     units: [{ chessId: 't_sn', row: 10, col: 4 }], enemies: [{ key: 'enemy_dummy', pos: [10, 6] }], content: 'generic',
   });
   const u = h.unit('t_sn');
-  assert.ok(h.runUntil(() => u.skill.activations === 1 && !u.skill.active, 30));
+  assert.ok(h.runUntil(() => u.skill.activations === 1 && u.skill.ammoLeft === 0, 30));
   assert.equal(u.stats.attacks, 5, '2 charging attacks + 3 ammo shots');
   assert.equal(u.skill.sp, 0, 'the last ammo shot recovered nothing');
-  h.runUntil(() => u.stats.attacks === 6, 5);
-  assert.equal(u.skill.sp, 1);
+  assert.ok(u.skill.active && u.skill.cast?.tail, 'the rest of that attack\'s cycle (ammoTail, §37.521)');
+  assert.ok(h.runUntil(() => u.stats.attacks === 6, 5));
+  assert.ok(!u.skill.active, 'the tail ends on the tick of the next attack');
+  assert.equal(u.skill.sp, 1, 'which is a normal attack: +1');
 });
 
 test('unite carryState: a skill running at the end of the own combat is not carried — unitsEnd reports sp 0 and the skill enters 联防 off', () => {

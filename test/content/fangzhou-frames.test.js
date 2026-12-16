@@ -111,6 +111,29 @@ test('琳琅诗怀雅 S2 见面礼 (§37.520): a champagne throw takes her attac
   checkInvariants(h.b);
 });
 
+test('琳琅诗怀雅 S2: a refused champagne holds her next try back exactly one attack interval — whole frames, not one more (Grok review of §37.521)', () => {
+  const h = makeBattle({
+    stageId: 'flat', seed: 5, autoFinish: false, timeLimit: 60,
+    units: [{ uid: 1, chessId: 'chess_char_3_04_a', row: 9, col: 5 }],
+  });
+  h.step();
+  const u = h.unit(1);
+  u.mem.coins = 6;
+  // a 32-frame interval (ASPD 94: 1 / 0.94 = 1.064 s): time + interval lands an ulp past a tick for about a quarter of
+  // the times, which held the next try a frame longer before the fix
+  h.b.addBuff(u, { key: 'test:aspd', mods: { aspd: -6 }, persist: true });
+  // every spawn refused (a tile the free-tile test let through): she keeps her coins and tries again after the hold
+  const tries = [];
+  h.b.spawnToken = () => { tries.push(h.b.tickCount); return null; };
+  h.run(40);   // (many tries: whether battle time + interval lands a few ulps past a tick depends on the time)
+  const iv = frames(u.s.interval);
+  assert.equal(iv, 32);
+  assert.ok(tries.length >= 20, `${tries.length} tries`);
+  const gaps = tries.slice(1).map((t, i) => t - tries[i]);
+  assert.ok(gaps.every((g) => g === iv), `tries ${iv} frames apart: ${gaps}`);
+  checkInvariants(h.b);
+});
+
 /**
  * Records each tick of `u`'s windup on which `flags` are not all on, sampled in the buffs phase after the unit's earlier
  * buffs (a spy added at the end of the cast tick ticks after them) — i.e. what the enemies of that tick find.
@@ -148,7 +171,7 @@ test('a windup\'s protection holds for the enemies of the 黄条\'s own tick —
   }
 });
 
-test('号角 / 塔露拉 / 贝洛内 S1: a stun over the hit frame loses the hit only — the next attack still one interval after the cast, not at the clip\'s end (Grok review of §37.520)', () => {
+test('号角 / 塔露拉 / 贝洛内 S1: a stun over the hit frame loses the hit only — the next attack one interval after the cast (unstunned: exactly), not at the clip\'s end (Grok reviews of §37.520 / §37.521)', () => {
   const dummy = enemyRec({ key: 'e', hp: 1e9, speed: 0, mass: 0, atk: 0 });
   for (const [label, unit, hitFrame] of [
     ['号角', { uid: 1, chessId: 'chess_char_5_08_a', skillIndex: 0, row: 10, col: 2 }, 11],
@@ -169,7 +192,11 @@ test('号角 / 塔露拉 / 贝洛内 S1: a stun over the hit frame loses the hit
       h.runUntil(() => atk.some((a) => !a.skill), iv + 2);
       const next = atk.find((a) => !a.skill)?.f;
       assert.ok(stun ? !atk.some((a) => a.skill) : atk.some((a) => a.skill), `${label}${stun ? ' stunned' : ''}: the hit ${stun ? 'lost' : 'made'} (${JSON.stringify(atk)})`);
-      assert.ok(next >= Math.max(frames(iv), frames(u.skill.spec?.cast?.time ?? 0)), `${label}${stun ? ' stunned' : ''}: the next attack on frame ${next}, not before frame ${frames(iv)} (one ${iv.toFixed(2)} s interval after the cast)`);
+      const due = Math.max(frames(iv), frames(u.skill.spec?.cast?.time ?? 0));
+      assert.ok(next >= due, `${label}${stun ? ' stunned' : ''}: the next attack on frame ${next}, not before frame ${frames(iv)} (one ${iv.toFixed(2)} s interval after the cast)`);
+      // unstunned exactly then: the cast came in her attack check, after this tick's countdown — no extra tick (ai.js
+      // restartAttackCycle; the fixed `+ dt` of §37.520 made it frame due + 1, Grok review of §37.521)
+      if (!stun) assert.equal(next, due, `${label}: the next attack on frame ${due}`);
       checkInvariants(h.b);
     }
   }

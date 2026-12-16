@@ -67,7 +67,7 @@ import { num, talentBb, traitBb, skillRec, up, onHitBy, toggleBuff, once } from 
 import { stepOf, STEP_PER_TICK } from '../../../../../shared/plugins/steps.js';
 import { isElite } from '../shared/tier6.js';
 import { absoluteRangeKeys, sortEnemyTargets } from '../../../targeting.js';
-import { acquireTargets, performAttack } from '../../../ai.js';
+import { acquireTargets, performAttack, restartAttackCycle } from '../../../ai.js';
 
 /** S1's cast clip and S2's 前摇 (方舟测评#68, header): strikes on frames 7 and 12 of a 21-frame clip; S2's 黄条 on frame 5. */
 export const S1_CAST = Object.freeze({ time: 21 / 30, hits: Object.freeze([7 / 30, 12 / 30]) });
@@ -269,8 +269,7 @@ export default {
           cast: S1_CAST,
           // his attack cycle restarts at the cast [ASSUMED], as for an attack made then (its interval then; ai.js sets an
           // attack's cooldown when it is made), whether or not the hit lands — a stun over the hit frame loses the hit only;
-          // +dt: the attack loop of this same tick counts the cooldown down once more
-          onStart({ battle, unit }) { unit.atkCd = Math.max(unit.atkCd, unit.s.interval + battle.dt); },
+          onStart({ battle, unit }) { restartAttackCycle(battle, unit); },
           // one strike on each hit frame, at the target his attack picks then (header)
           onCast({ battle, unit }) {
             const prof = { ...unit.profile, isSkill: true, atkScale: num(b1.atk_scale, 1), hits: 1 };

@@ -275,7 +275,9 @@ test('拉特兰: ammo ×(1.05+0.015L) floored; 6: every ammo used → all member
   for (let i = 0; i < 6; i++) list.push([`l${i}_a`, ['lateranoShip'], { profession: 'SNIPER' }]);
   list.push(['none_a', ['preciShip'], { profession: 'SNIPER' }]);
   const kits = {};
-  for (const [id] of list) kits[id] = () => ({ skill: { kind: 'ammo', ammo: 14 } });
+  // (`ammoTail: 0`: the loop below spends bullets with no time passing, so a skill must end with its last one — the
+  // default tail (§37.521) would hold it on, and a call made in the tail spends nothing)
+  for (const [id] of list) kits[id] = () => ({ skill: { kind: 'ammo', ammo: 14, ammoTail: 0 } });
   const L = 10;
   for (const n of [3, 6]) {
     const ids = [...list.slice(0, n).map((x) => x[0]), 'none_a'];

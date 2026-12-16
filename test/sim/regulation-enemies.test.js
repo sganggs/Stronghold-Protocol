@@ -822,7 +822,7 @@ test('规程 终极 applies the round ASPD to wave enemies and leaders and respe
   const h = fight({ defs: { enemies: V.enemies, chess: CHESS, effects: V.effects } });
   const unit = h.spawn(spec.enemyKey, { pos: [9, 8], mods: spec.mods });
   assert.equal(unit.s.aspd, unit.def.aspd + 30);
-  assert.ok(near(unit.s.interval, (unit.s.bat * 100) / (unit.def.aspd + 30)));
+  assert.ok(near(unit.s.intervalExact, (unit.s.bat * 100) / (unit.def.aspd + 30)));
 
   const chest = h.spawn('enemy_9038_achest', { pos: [9, 8], mods: spec.mods });
   assert.equal(chest.s.maxHp, chest.def.maxHp);
@@ -1436,11 +1436,11 @@ test('畸变恶性瘤: a block that ends without a kill (block count drop, push)
   h.step(1);
   const wall = h.allies().find((u) => u.uid === 1);
   h.b.addBuff(wall, { key: 'test:aspd', duration: Infinity, mods: { aspd: 68 } });
-  const fast = wall.s.interval;
+  const fast = wall.s.intervalExact, fastIv = wall.s.interval;   // the stat, and its whole frames (§37.521)
   const t1 = put(h, 'enemy_1138_tumor', [9, 8]);
   h.step(2);
   assert.equal(t1.blockedBy, wall);
-  assert.ok(near(wall.s.interval, fast * 5), `slowed interval ${wall.s.interval}`);
+  assert.ok(near(wall.s.intervalExact, fast * 5), `slowed interval ${wall.s.interval}`);
 
   // The wall's block count drops to 0 on a tick where its attack is ready: ai.js enforceBlockCapacity releases the
   // tumor at the top of updateAlly ('unblocked'), so the swing that follows stores the normal interval, not ×5.
@@ -1450,7 +1450,7 @@ test('畸变恶性瘤: a block that ends without a kill (block count drop, push)
   assert.equal(t1.blockedBy, null);
   assert.ok(!wall.findBuff('reg:tumorSlow'));
   assert.ok(near(wall.s.aspd, 168), `released: ${wall.s.aspd}`);
-  assert.ok(wall.atkCd > 0 && wall.atkCd <= fast + 1e-9, `the swing after the release: atkCd ${wall.atkCd} vs ${fast}`);
+  assert.ok(wall.atkCd > 0 && wall.atkCd <= fastIv + 1e-9, `the swing after the release: atkCd ${wall.atkCd} vs ${fastIv}`);
 
   // Any release path (displacement and hiding call Battle._unblock) ends it at once, not at the end of the tick.
   h.b.removeBuff(wall, 'test:noblock');

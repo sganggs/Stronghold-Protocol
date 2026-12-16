@@ -154,8 +154,9 @@ export default {
       }
       return out;
     };
-    // (`bombHold`: a refused spawn — a tile freeTile let through — never holds her attack back for longer than one cycle)
-    const hasCoin = (battle, unit) => (unit.mem.coins ?? 0) >= coinCost && !(battle.time < (unit.mem.bombHold ?? -1));
+    // (`bombHold`: a refused spawn — a tile freeTile let through — never holds her attack back for longer than one cycle;
+    // within 1e-9 of it is over, as the attack countdown: her interval is whole frames, §37.521)
+    const hasCoin = (battle, unit) => (unit.mem.coins ?? 0) >= coinCost && !(battle.time < (unit.mem.bombHold ?? -1) - 1e-9);
     const throwDue = (battle, unit) => hasCoin(battle, unit) && bombTiles(battle, unit).length > 0;
     const installS2 = (battle, unit) => {
       const switchT = num(battle.tokenDef(tokenId, unit)?.skill?.bb?.duration_switch, 3);

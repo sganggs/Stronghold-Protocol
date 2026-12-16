@@ -133,7 +133,7 @@ test('S2 三形: base attack time 1.9 → 1.8 / 1.7 s, 3 targets, 停顿 1.1 / 1
     u.skill.gainSp(999);
     assert.ok(h.runUntil(() => u.skill.active, 3));
     const start = castOf(h, u).t;
-    close(u.s.interval * u.s.aspd / 100, 1.9 + sk.bb.base_attack_time, `${id}: base attack time`);
+    close(u.s.intervalExact * u.s.aspd / 100, 1.9 + sk.bb.base_attack_time, `${id}: base attack time`);
     h.run(5);
     const atks = h.hooksOf('attack').filter((c) => c.attacker === u && c.t >= start);
     assert.ok(atks.length >= 3 && atks.every((c) => c.targets.length === 3), `${id}: 3 targets`);
@@ -141,7 +141,7 @@ test('S2 三形: base attack time 1.9 → 1.8 / 1.7 s, 3 targets, 停顿 1.1 / 1
     assert.ok(during.length >= 9 && during.every((d) => d === sk.bb['attack@sluggish']), `${id}: 停顿 ${sk.bb['attack@sluggish']} s`);
     assert.ok(h.runUntil(() => !u.skill.active, 30));
     close(h.b.time - start, sk.duration, `${id}: ${sk.duration} s`, 0.05);
-    close(u.s.interval * u.s.aspd / 100, 1.9, 'back to 1.9 s');
+    close(u.s.intervalExact * u.s.aspd / 100, 1.9, 'back to 1.9 s');
     done(h);
   }
 });

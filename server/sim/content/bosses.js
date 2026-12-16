@@ -962,7 +962,9 @@ function pipeCore(ab, e, b, tpl, { form, prefix }) {
       if (P.acc >= (e2.hpRatio < thr ? lo : hi)) { P.acc = 0; summon(b2, e2); }
       if (!canCast(e2, false, b2)) return;
       P.atk += dt;
-      if (P.atk < e2.s.interval || b2.time < P.heldUntil) return;
+      // the attack interval is whole frames (units.js frameInterval, §37.521): within 1e-9 of it is it, as attackCountdown
+      // (ai.js) — thirty additions of 1/30 fall a few ulps short of 1 s, and the strike came a frame late
+      if (P.atk < e2.s.interval - 1e-9 || b2.time < P.heldUntil) return;
       const t = b2.rng.pick(echoesOf(b2, form));                 // 优先攻击…形态余音
       if (!t) return;
       P.atk = 0;
@@ -1310,7 +1312,7 @@ function kitDeer(ab, e) {
         }
         if (!canCast(e2, false, b)) return;
         P.acc += dt;
-        if (P.acc < e2.s.interval || b.time < P.heldUntil) return;
+        if (P.acc < e2.s.interval - 1e-9 || b.time < P.heldUntil) return;   // (whole frames, as 管's strike above)
         const cands = fairOrder(b, e2, allTargets(b, e2), P);
         if (!cands.length) return;
         P.acc = 0;

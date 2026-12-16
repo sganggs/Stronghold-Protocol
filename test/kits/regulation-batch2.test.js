@@ -534,7 +534,7 @@ test('glassb S1 interval is 1 and the elite talent keeps attack speed 21', () =>
     assert.ok(open(h.unit(1)));
   });
   h.step();
-  approx(h.unit(1).s.interval, 1, 1e-9, 'normal interval');
+  approx(h.unit(1).s.intervalExact, 1, 1e-9, 'normal interval');
 
   assert.equal(rec('glassbE').talents[0].bb.attack_speed, 21);
   assert.equal(rec('glassbE').talents[0].potBelow.bb.attack_speed, 18);
@@ -546,7 +546,7 @@ test('glassb S1 interval is 1 and the elite talent keeps attack speed 21', () =>
   elite.step();
   const u = elite.unit(1);
   approx(u.s.aspd, 124, 1e-6, 'aspd');
-  approx(u.s.interval, 90 / 124, 1e-6, 'elite interval');
+  approx(u.s.intervalExact, 90 / 124, 1e-6, 'elite interval');
 });
 
 test('glassb S2 hits three targets including the tile behind her', () => {

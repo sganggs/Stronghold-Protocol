@@ -330,7 +330,7 @@ test('1_10 古米 S2 食粮烹制: disarm s cooking (no attacks, DEF +def), then
     assert.equal(first.target, a);
     approx(u.s.atk, u.base.atk * (1 + bb.atk), 'served: ATK +atk');
     approx(u.s.def, u.base.def, 'served: DEF back');
-    approx(u.s.interval, u.base.bat * (1 + bb.base_attack_time) * 100 / u.s.aspd, 'interval +130 %');
+    approx(u.s.intervalExact, u.base.bat * (1 + bb.base_attack_time) * 100 / u.s.aspd, 'interval +130 %');
     const k = tb.hp_ratio != null ? tb.heal_scale : 1; // elite module GUA-X below 50 % HP
     approx(first.amount, u.s.atk * k, `${id} heal`);
     h.runUntil(() => !u.skill.active, 60);
@@ -417,7 +417,7 @@ test('1_17 深靛 S1 灯塔守卫者: skill range, attack interval ×0.2 (−80 
     assert.ok(h.runUntil(() => u.skill.active, 5));
     const st = h.b.time;
     assert.deepEqual([...u.rangeKeys].sort((x, y) => x - y), absoluteRangeKeys(s.rangeGrid, u.tileR, u.tileC, u.dir, 0).sort((x, y) => x - y), 'skill range');
-    approx(u.s.interval, u.base.bat * (1 + bb.base_attack_time) * 100 / u.s.aspd, `${id} interval ×0.2`);
+    approx(u.s.intervalExact, u.base.bat * (1 + bb.base_attack_time) * 100 / u.s.aspd, `${id} interval ×0.2`);
     h.runUntil(() => !u.skill.active, 10);
     within(h.b.time - st, s.duration, 0.05, 'duration');
     h.run(0.5); // bolts in flight
@@ -730,9 +730,9 @@ test('1_20 雷蛇 反击电弧: attack interval +70 % of the base (PRTS 增大(+
     const u = h.unit(id);
     assert.ok(h.runUntil(() => u.skill.active, 5));
     assert.equal(started(h, u)[0].reason, 'DEFAULT');
-    approx(u.s.interval, u.base.bat * (1 + bb.base_attack_time) * 100 / u.s.aspd, `${id} interval ×${1 + bb.base_attack_time}`);
+    approx(u.s.intervalExact, u.base.bat * (1 + bb.base_attack_time) * 100 / u.s.aspd, `${id} interval ×${1 + bb.base_attack_time}`);
     h.runUntil(() => !u.skill.active, 30);
-    approx(u.s.interval, u.base.bat * 100 / u.s.aspd, 'restored');
+    approx(u.s.intervalExact, u.base.bat * 100 / u.s.aspd, 'restored');
     done(h);
   }
 });

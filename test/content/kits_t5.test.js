@@ -758,7 +758,7 @@ test('白面鸮 S2: BAT −1.8 s and a larger range; T1 SP aura +0.3/s on every 
   a.hp = 3000;
   u.skill.gainSp(1000);
   assert.ok(h.runUntil(() => u.skill.active, 5));
-  approx(u.s.interval, u.base.bat + bb.base_attack_time, 1e-6);
+  approx(u.s.intervalExact, u.base.bat + bb.base_attack_time, 1e-6);
   assert.ok(u.rangeKeys.length > u.baseRangeKeys.length);
   clean(h);
 });

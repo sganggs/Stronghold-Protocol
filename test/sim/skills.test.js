@@ -259,7 +259,7 @@ test('trigger CUSTOM_RANGE uses the custom grid; unknown rules fall back to DEFA
   assert.equal(h.unit('t_unk').skill.activations, 1, 'unknown rule behaves like DEFAULT');
 });
 
-test('ammo skills end when ammo runs out; ammoUsed fires per shot; no SP gain while active', () => {
+test('ammo skills end when ammo runs out — after the rest of the last attack\'s cycle (§37.521); ammoUsed fires per shot; no SP gain while active', () => {
   const h = makeBattle({
     defs: { chess: { t_sn: sniperWith({ durationType: 'AMMO', duration: 0, spCost: 5, initSp: 5, bb: { atk: 0.5, 'attack@trigger_time': 4 } }) }, enemies: { enemy_dummy: dummy() } },
     units: [{ chessId: 't_sn', row: 10, col: 4 }], enemies: [{ key: 'enemy_dummy', pos: [10, 6] }], content: 'generic',
@@ -269,9 +269,12 @@ test('ammo skills end when ammo runs out; ammoUsed fires per shot; no SP gain wh
   const u = h.unit('t_sn');
   assert.equal(u.skill.kind, 'ammo');
   assert.equal(u.skill.active, true);
-  h.run(3.1);
-  assert.equal(u.skill.active, false);
+  assert.ok(h.runUntil(() => h.hooksOf('ammoUsed').length === 4, 5));
+  const last = h.b.time;
   assert.deepEqual(h.hooksOf('ammoUsed').map((c) => c.left), [3, 2, 1, 0]);
+  assert.ok(u.skill.active && u.skill.cast?.tail, 'on after the last bullet (default ammoTail \'cycle\')');
+  assert.ok(h.runUntil(() => !u.skill.active, 2));
+  assert.equal(Math.round((h.b.time - last) * 30), Math.round(u.s.interval * 30), 'one attack interval after the last shot');
   assert.equal(h.hooksOf('skillEnd').length, 1);
   assert.equal(h.hooksOf('skillEnd')[0].reason, 'ammo');
 });
@@ -513,7 +516,7 @@ test('SkillSpec ammoTail \'cycle\': an ammo skill stays on after its last bullet
         enemies: { enemy_dummy: dummy() } },
       units: [{ chessId: 't_sn', row: 10, col: 4 }], enemies: [{ key: 'enemy_dummy', pos: [10, 6] }],
       flags: { startOpCooldown: 0 },
-      kits: { t_sn: () => ({ skill: { kind: 'ammo', ammo: 2, attack: { atkScale: 1.5 }, ...(ammoTail ? { ammoTail } : {}) } }) },
+      kits: { t_sn: () => ({ skill: { kind: 'ammo', ammo: 2, attack: { atkScale: 1.5 }, ...(ammoTail !== undefined ? { ammoTail } : {}) } }) },
       setup(b) {
         b.on('attack', (c) => atk.push([b.time, !!c.isSkill]));
         b.on('skillEnd', () => ends.push(b.time));
@@ -522,10 +525,15 @@ test('SkillSpec ammoTail \'cycle\': an ammo skill stays on after its last bullet
     const atk = [], ends = [];
     return { h, atk, ends, u: h.unit('t_sn') };
   };
-  const plain = run(null);
+  // `ammoTail: 0`: the skill ends with the attack that spends its last bullet
+  const plain = run(0);
   assert.ok(plain.h.runUntil(() => plain.ends.length > 0, 5));
   const lastPlain = plain.atk.filter(([, sk]) => sk).at(-1)[0];
   approx(plain.ends[0], lastPlain, 1e-9);
+  // no `ammoTail`: 'cycle' (§37.521, every ammo skill) — the same end as an explicit 'cycle'
+  const dflt = run(undefined);
+  assert.ok(dflt.h.runUntil(() => dflt.ends.length > 0, 5));
+  assert.equal(Math.round((dflt.ends[0] - dflt.atk.filter(([, sk]) => sk).at(-1)[0]) * 30), 30, 'the default is the cycle');
   const t = run('cycle');
   assert.ok(t.h.runUntil(() => t.atk.filter(([, sk]) => sk).length === 2, 5), 'two skill attacks');
   const last = t.atk.at(-1)[0];
@@ -536,6 +544,9 @@ test('SkillSpec ammoTail \'cycle\': an ammo skill stays on after its last bullet
   assert.equal(Math.round((t.ends[0] - last) * 30), 30, 'one attack interval (1 s) later');
   assert.equal(t.atk.filter(([time]) => time > last + 1e-9 && time < t.ends[0] - 1e-9).length, 0, 'no attack in the tail');
   assert.ok(sps.length > 20 && sps.every((v) => v === sp), 'no SP in the tail');
+  assert.equal(t.u.skill.sp, sp, 'nor on the tick it ends (§37.521)');
+  t.h.step();
+  assert.ok(t.u.skill.sp > sp, 'SP from the next tick');
   t.h.step(2);
   assert.ok(t.atk.some(([time, sk]) => !sk && time >= t.ends[0] - 1e-9), 'a normal attack once it has ended');
 });

@@ -182,7 +182,7 @@ test('S3 怒目 (MANUAL, data ACTIVE_RANGE on 1-1 + 1): 20 s, ATK +70 % / +100 %
     h.b.players[0].dp = 0;
     assert.deepEqual(u.liveRangeGrid, [[0, 0], [0, 1], [0, 2]], `T${tier}: range +1`);
     approx(u.s.atk, u.base.atk * (1 + sk.bb.atk), `T${tier}: ATK`);
-    approx(u.s.interval, 1.55, `T${tier}: +0.5 s`);
+    approx(u.s.intervalExact, 1.55, `T${tier}: +0.5 s`);
     assert.ok(h.runUntil(() => hitsBy(h, u).some((c) => c.target === far), 3), `T${tier}: reaches 2 tiles ahead`);
     h.b.kill(far, null);
     // two walkers blocked: one attack hits both
@@ -196,7 +196,7 @@ test('S3 怒目 (MANUAL, data ACTIVE_RANGE on 1-1 + 1): 20 s, ATK +70 % / +100 %
     h.runUntil(() => !u.skill.active, 25);
     approx(h.b.players[0].dp, 20, `T${tier}: +20 DP in all`, 1e-6);
     assert.deepEqual(u.liveRangeGrid, formOf(tier, elite).rangeGrid, `T${tier}: 1-1 again`);
-    approx(u.s.interval, 1.05, `T${tier}: interval back`);
+    approx(u.s.intervalExact, 1.05, `T${tier}: interval back`);
     done(h);
   }
 });
