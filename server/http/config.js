@@ -30,6 +30,16 @@ import { DEFAULT_VERSION, LOBBY_DEFAULT_VERSION, VERSIONS, versionById } from '.
 /** Repository root. */
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
+/** Operator-provided PEM files only. A partial configuration must never silently select HTTP. */
+export function tlsPaths() {
+  const { SP_TLS_CERT: cert, SP_TLS_KEY: key } = process.env;
+  if (cert === undefined && key === undefined) return null;
+  if (!cert?.trim() || !key?.trim()) {
+    throw new Error('Set both SP_TLS_CERT and SP_TLS_KEY to PEM file paths, or unset both for HTTP.');
+  }
+  return { cert: path.resolve(ROOT, cert), key: path.resolve(ROOT, key) };
+}
+
 export const noopLog = { info() {}, warn() {}, error() {}, debug() {} };
 
 /** startServer() options handed on to net.js Network / lobby.js Lobby (an absent one keeps that module's default). */

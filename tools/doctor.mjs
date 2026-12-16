@@ -12,6 +12,8 @@
 // Exit code 1 when something essential is missing (the same rule as tools/setup.mjs --check).
 
 import http from 'node:http';
+import https from 'node:https';
+import { X509Certificate } from 'node:crypto';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -24,6 +26,7 @@ import {
   LOCAL_ART_FALLBACK, LOCAL_ART_COPY_HINT,
 } from './setup.mjs';
 import { checkInstall, MANIFEST_FILE, UPDATE_FILE } from '../server/update.js';
+import { tlsPaths } from '../server/http/config.js';
 
 // ---------------------------------------------------------------------------------------------------
 // LAN addresses (also used by scripts/launch.mjs)
@@ -50,7 +53,8 @@ function ipv6Head(ip) {
 
 /** An http URL for one address. An IPv6 literal needs brackets (`http://[240e:…]:3000`). Also used by scripts/launch.mjs. */
 export function hostUrl(address, port) {
-  return `http://${String(address).includes(':') ? `[${address}]` : address}:${port}`;
+  const scheme = tlsPaths() ? 'https' : 'http';
+  return `${scheme}://${String(address).includes(':') ? `[${address}]` : address}:${port}`;
 }
 
 /** IPv6 counterpart of the IPv4 chain (same order, same kinds). @param {string} name @param {string} ip */
@@ -117,7 +121,18 @@ export const KIND_LABEL = { lan: '局域网', vpn: 'VPN/Tailscale/ZeroTier', pub
 
 function getJson(url, timeoutMs = 1500) {
   return new Promise((resolve) => {
-    const req = http.get(url, { timeout: timeoutMs }, (res) => {
+    const options = { timeout: timeoutMs };
+    const secure = tlsPaths();
+    if (secure) {
+      // A public hostname certificate need not cover loopback. Pin the configured leaf for this probe only.
+      const ca = fs.readFileSync(secure.cert);
+      const leaf = new X509Certificate(ca);
+      Object.assign(options, {
+        ca, allowPartialTrustChain: true, agent: false,
+        checkServerIdentity: (_, peer) => leaf.raw.equals(peer.raw) ? undefined : new Error('Unexpected TLS certificate'),
+      });
+    }
+    const req = (secure ? https : http).get(url, options, (res) => {
       let body = '';
       res.setEncoding('utf8');
       res.on('data', (d) => { body += d; if (body.length > 65536) req.destroy(); });
@@ -138,7 +153,8 @@ function canListen(port, host) {
 
 /** 'ours' (our server answers /healthz), 'free', 'busy' (another program) or 'denied'. */
 export async function probePort(port, host = '::') {
-  const r = await getJson(`http://127.0.0.1:${port}/healthz`);
+  const address = host === '::' || host === '0.0.0.0' ? '127.0.0.1' : host;
+  const r = await getJson(`${hostUrl(address, port)}/healthz`);
   if (r.json && r.json.ok === true && 'uptimeSec' in r.json) return { state: 'ours', health: r.json };
   let l = await canListen(port, host);
   // The same three errors startServer treats as "this host has no IPv6": don't report the port busy for that.
@@ -291,7 +307,7 @@ async function main() {
   const cf = tool('cloudflared', ['--version']);
   row(ts ? 'ok' : 'skip', 'Tailscale', ts || '未安装（推荐：https://tailscale.com/download ）');
   row(zt ? 'ok' : 'skip', 'ZeroTier', zt || '未安装');
-  row(cf ? 'ok' : 'skip', 'cloudflared', cf || '未安装（临时公网链接：cloudflared tunnel --url http://localhost:' + opts.port + '）');
+  row(cf ? 'ok' : 'skip', 'cloudflared', cf || `未安装（临时公网链接：cloudflared tunnel --url ${hostUrl('localhost', opts.port)}）`);
 
   // print
   const width = Math.max(...rows.filter((r) => r[0] && r[0] !== 'raw' && r[0] !== 'mark').map((r) => displayWidth(r[1]))) + 2;

@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { APP_VERSION, DEV_BUILD } from '../../shared/constants.js';
 import { limitKeyOf } from '../net.js';
 import { applyPendingUpdate } from '../update.js';
-import { ROOT } from './config.js';
+import { ROOT, tlsPaths } from './config.js';
 
 /**
  * Non-internal addresses as http URLs — IPv4 first, then IPv6 (an IPv6 literal needs brackets: `http://[240e:…]:3000`).
@@ -26,19 +26,20 @@ import { ROOT } from './config.js';
  * @param {number} port
  */
 export function lanUrls(port) {
+  const protocol = tlsPaths() ? 'https:' : 'http:';
   const v4 = [];
   const v6 = [];
   const v6Seen = new Set();
   for (const addrs of Object.values(os.networkInterfaces())) {
     for (const a of addrs || []) {
       if (a.internal) continue;
-      if (a.family === 'IPv4' || a.family === 4) { v4.push(`http://${a.address}:${port}`); continue; }
+      if (a.family === 'IPv4' || a.family === 4) { v4.push(`${protocol}//${a.address}:${port}`); continue; }
       if (a.family !== 'IPv6' && a.family !== 6) continue;
       if (/^fe80:/i.test(a.address)) continue;
       const prefix = limitKeyOf(a.address);
       if (v6Seen.has(prefix)) continue;
       v6Seen.add(prefix);
-      v6.push(`http://[${a.address}]:${port}`);
+      v6.push(`${protocol}//[${a.address}]:${port}`);
     }
   }
   return [...v4, ...v6];
@@ -78,7 +79,7 @@ export function printBanner(srv) {
   // the plugin studio with its key: what a change in it needs (a raw TCP tunnel looks like this machine; the key does not)
   const studio = srv.studio?.pageUrl?.(srv.url);
   if (studio) console.log(`  Studio:  ${studio}  (插件工作台 · plugin studio — this machine and the LAN; the link carries its key)`);
-  console.log('  Internet: cloudflared tunnel --url ' + `http://localhost:${srv.port}` + '\n');
+  console.log('  Internet: cloudflared tunnel --url ' + srv.url + '\n');
 }
 
 /**
