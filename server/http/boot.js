@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { APP_VERSION, DEV_BUILD } from '../../shared/constants.js';
 import { limitKeyOf } from '../net.js';
 import { applyPendingUpdate } from '../update.js';
-import { ROOT, tlsPaths } from './config.js';
+import { ROOT, tlsConfigured, TlsConfigError } from './config.js';
 
 /**
  * Non-internal addresses as http URLs — IPv4 first, then IPv6 (an IPv6 literal needs brackets: `http://[240e:…]:3000`).
@@ -26,7 +26,7 @@ import { ROOT, tlsPaths } from './config.js';
  * @param {number} port
  */
 export function lanUrls(port) {
-  const protocol = tlsPaths() ? 'https:' : 'http:';
+  const protocol = tlsConfigured() ? 'https:' : 'http:';
   const v4 = [];
   const v6 = [];
   const v6Seen = new Set();
@@ -144,6 +144,7 @@ export async function runMain(start) {
     srv = await start();
   } catch (e) {
     if (e && e.code === 'EADDRINUSE') console.error(`端口已被占用 / port in use: ${e.port ?? process.env.PORT ?? 3000}. Try PORT=3001 npm start`);
+    else if (e instanceof TlsConfigError) console.error('[TLS]', e.message);
     else console.error('[boot] failed to start', e);
     process.exit(1);
   }

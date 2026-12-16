@@ -26,7 +26,7 @@ import {
   LOCAL_ART_FALLBACK, LOCAL_ART_COPY_HINT,
 } from './setup.mjs';
 import { checkInstall, MANIFEST_FILE, UPDATE_FILE } from '../server/update.js';
-import { tlsPaths } from '../server/http/config.js';
+import { tlsConfigured, tlsConfigIssue } from '../server/http/config.js';
 
 // ---------------------------------------------------------------------------------------------------
 // LAN addresses (also used by scripts/launch.mjs)
@@ -53,7 +53,7 @@ function ipv6Head(ip) {
 
 /** An http URL for one address. An IPv6 literal needs brackets (`http://[240e:…]:3000`). Also used by scripts/launch.mjs. */
 export function hostUrl(address, port) {
-  const scheme = tlsPaths() ? 'https' : 'http';
+  const scheme = tlsConfigured() ? 'https' : 'http';
   return `${scheme}://${String(address).includes(':') ? `[${address}]` : address}:${port}`;
 }
 
@@ -122,15 +122,19 @@ export const KIND_LABEL = { lan: '局域网', vpn: 'VPN/Tailscale/ZeroTier', pub
 function getJson(url, timeoutMs = 1500) {
   return new Promise((resolve) => {
     const options = { timeout: timeoutMs };
-    const secure = tlsPaths();
+    const secure = url.startsWith('https:');
     if (secure) {
       // A public hostname certificate need not cover loopback. Pin the configured leaf for this probe only.
-      const ca = fs.readFileSync(secure.cert);
-      const leaf = new X509Certificate(ca);
-      Object.assign(options, {
-        ca, allowPartialTrustChain: true, agent: false,
-        checkServerIdentity: (_, peer) => leaf.raw.equals(peer.raw) ? undefined : new Error('Unexpected TLS certificate'),
-      });
+      try {
+        const ca = fs.readFileSync(path.resolve(ROOT, process.env.SP_TLS_CERT.trim()));
+        const leaf = new X509Certificate(ca);
+        Object.assign(options, {
+          ca, allowPartialTrustChain: true, agent: false,
+          checkServerIdentity: (_, peer) => leaf.raw.equals(peer.raw) ? undefined : new Error('Unexpected TLS certificate'),
+        });
+      } catch {
+        return resolve({ tlsError: '无法读取或解析 SP_TLS_CERT，请检查 PEM 证书链文件。' });
+      }
     }
     const req = (secure ? https : http).get(url, options, (res) => {
       let body = '';
@@ -147,14 +151,21 @@ function canListen(port, host) {
   return new Promise((resolve) => {
     const srv = net.createServer();
     srv.once('error', (e) => resolve({ ok: false, code: e.code }));
-    srv.listen({ port, host, exclusive: true }, () => srv.close(() => resolve({ ok: true })));
+    try {
+      srv.listen({ port, host, exclusive: true }, () => srv.close(() => resolve({ ok: true })));
+    } catch (e) {
+      resolve({ ok: false, code: e.code || 'EINVAL' });
+    }
   });
 }
 
-/** 'ours' (our server answers /healthz), 'free', 'busy' (another program) or 'denied'. */
+/** 'ours', 'free', 'busy', 'denied' or 'invalid' (TLS configuration prevents a reliable probe). */
 export async function probePort(port, host = '::') {
+  const issue = tlsConfigIssue();
+  if (issue) return { state: 'invalid', code: issue };
   const address = host === '::' || host === '0.0.0.0' ? '127.0.0.1' : host;
-  const r = await getJson(`${hostUrl(address, port)}/healthz`);
+  const r = await getJson(`${hostUrl(address, port)}/healthz`).catch(() => ({ error: 'probe failed' }));
+  if (r.tlsError) return { state: 'invalid', code: r.tlsError };
   if (r.json && r.json.ok === true && 'uptimeSec' in r.json) return { state: 'ours', health: r.json };
   let l = await canListen(port, host);
   // The same three errors startServer treats as "this host has no IPv6": don't report the port busy for that.
@@ -279,7 +290,8 @@ async function main() {
 
   section('服务器');
   const port = await probePort(opts.port, opts.host);
-  if (port.state === 'ours') {
+  if (port.state === 'invalid') row('err', 'TLS', port.code);
+  else if (port.state === 'ours') {
     const h = port.health;
     row('ok', `端口 ${opts.port}`, `服务器正在运行${h.app ? `（v${h.app}）` : ''}：运行 ${h.uptimeSec}s · 房间 ${h.rooms ?? '?'} · 对局 ${h.matches ?? '?'} · 连接 ${h.sockets ?? '?'}`);
   } else if (port.state === 'free') row('ok', `端口 ${opts.port}`, '空闲（服务器未运行；npm start 启动）');

@@ -126,6 +126,7 @@ async function waitHealthy(port, host, child, timeoutMs = 30000) {
   const until = Date.now() + timeoutMs;
   while (Date.now() < until && child.exitCode === null) {
     const p = await probePort(port, host);
+    if (p.state === 'invalid') { console.error(`${mark.err} TLS: ${p.code}`); return false; }
     if (p.state === 'ours') return true;
     await new Promise((r) => setTimeout(r, 300));
   }
@@ -155,6 +156,7 @@ async function main() {
   const localUrl = hostUrl(o.host === '::' || o.host === '0.0.0.0' ? 'localhost' : o.host, o.port);
 
   const before = await probePort(o.port, o.host);
+  if (before.state === 'invalid') { console.error(`${mark.err} TLS: ${before.code}`); return 1; }
   if (before.state === 'ours') {
     console.log(`${mark.ok} 服务器已经在运行（端口 ${o.port}），直接打开浏览器。`);
     if (o.scripts !== undefined) console.log(c.warn(`  --scripts ${o.scripts} 不会改变正在运行的服务器：先停止它（关掉它的窗口），再重新启动。`));

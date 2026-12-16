@@ -30,14 +30,32 @@ import { DEFAULT_VERSION, LOBBY_DEFAULT_VERSION, VERSIONS, versionById } from '.
 /** Repository root. */
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
-/** Operator-provided PEM files only. A partial configuration must never silently select HTTP. */
-export function tlsPaths() {
+// URL formatting must also work while doctor is reporting a broken installation.
+export function tlsConfigured() {
+  return !!(process.env.SP_TLS_CERT?.trim() && process.env.SP_TLS_KEY?.trim());
+}
+
+export function tlsConfigIssue() {
   const { SP_TLS_CERT: cert, SP_TLS_KEY: key } = process.env;
   if (cert === undefined && key === undefined) return null;
-  if (!cert?.trim() || !key?.trim()) {
-    throw new Error('Set both SP_TLS_CERT and SP_TLS_KEY to PEM file paths, or unset both for HTTP.');
+  if ([cert, key].some((v) => v && /-----BEGIN|[\r\n]/i.test(v))) {
+    return 'SP_TLS_CERT 和 SP_TLS_KEY 应填写 PEM 文件的路径，不要填写证书或私钥内容。';
   }
-  return { cert: path.resolve(ROOT, cert), key: path.resolve(ROOT, key) };
+  if (!tlsConfigured()) return '请同时设置 SP_TLS_CERT 和 SP_TLS_KEY，或同时取消设置以使用 HTTP。';
+  return null;
+}
+
+export class TlsConfigError extends Error {}
+
+/** Strict startup only: never fall back to HTTP on a TLS configuration error. */
+export function tlsPaths() {
+  const issue = tlsConfigIssue();
+  if (issue) throw new TlsConfigError(issue);
+  if (!tlsConfigured()) return null;
+  return {
+    cert: path.resolve(ROOT, process.env.SP_TLS_CERT.trim()),
+    key: path.resolve(ROOT, process.env.SP_TLS_KEY.trim()),
+  };
 }
 
 export const noopLog = { info() {}, warn() {}, error() {}, debug() {} };
