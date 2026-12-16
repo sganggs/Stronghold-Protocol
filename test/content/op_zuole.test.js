@@ -202,7 +202,13 @@ test('S3 佑序有炎 (MANUAL, data SKILL_RANGE on 3-2): 7 slashes on ≤ 3 enem
     const side = h.spawn('enemy_dummy', { pos: [9, 6] });
     h.step();
     assert.equal(u.skill.activations, 1, `T${tier}: cast as soon as an enemy is on its 3-2`);
+    // a cast clip (方舟测评#36 frame chart, §37.519): the slashes on frames 7, 16, 19, 22, 25, 28 and 37, over on frame 59
+    const t0 = h.hooksOf('skillStart').find((c) => c.unit === u).t;
+    assert.equal(hitsBy(h, u).length, 0, `T${tier}: nothing at the press`);
+    assert.ok(h.runUntil(() => !u.skill.cast, 3), `T${tier}: the clip ends`);
+    approx(h.hooksOf('skillEnd').find((c) => c.unit === u).t - t0, 59 / 30, `T${tier}: over on frame 59`);
     const slashes = hitsBy(h, u).filter((c) => c.dmg.isSkill);
+    assert.deepEqual([...new Set(slashes.map((c) => Math.round((c.t - t0) * 30)))], [7, 16, 19, 22, 25, 28, 37], `T${tier}: the slash frames`);
     assert.equal(slashes.length, 21, `T${tier}: 7 × 3`);
     const struck = new Set(slashes.map((c) => c.target));
     assert.equal(struck.size, 3, `T${tier}: the same three`);
@@ -214,10 +220,10 @@ test('S3 佑序有炎 (MANUAL, data SKILL_RANGE on 3-2): 7 slashes on ≤ 3 enem
     const stuns = h.hooksOf('statusApplied').filter((c) => c.source === u && c.status === 'stun');
     assert.equal(stuns.length, 3, `T${tier}: the last slash stuns`);
     for (const c of stuns) approx(c.duration, sk.bb.stun, `T${tier}: ${sk.bb.stun} s`);
-    approx(hpAtEnd, hp0, `T${tier}: no trait heal during the slashes`);
+    approx(hpAtEnd, hp0, `T${tier}: no trait heal for the whole clip`);
     const bar = u.findBuff('skill:zuole:barrier3');
     approx(bar.shield, 21 * 70 * sk.bb.shield_scale, `T${tier}: 21 × 70 × ${sk.bb.shield_scale}`);
-    approx(bar.timeLeft, 15, `T${tier}: 15 s`, 0.01);
+    approx(bar.timeLeft, 15 - (59 - 37) / 30, `T${tier}: 15 s from the seventh slash (屏障计时开始)`, 0.01);
     // afterwards the trait heals again; the barrier lasts 15 s from its last gain
     h.runUntil(() => hitsBy(h, u).some((c) => !c.dmg.isSkill), 3);
     assert.ok(u.hp > hp0, `T${tier}: the trait heals again`);
@@ -232,6 +238,7 @@ test('S3 佑序有炎 (MANUAL, data SKILL_RANGE on 3-2): 7 slashes on ≤ 3 enem
   u.skill.charges = 1;
   h.spawn('enemy_dummy', { pos: [10, 6] });
   h.step();
+  assert.ok(h.runUntil(() => hitsBy(h, u).some((c) => c.dmg.isSkill), 1), 'the first slash');
   const b = u.findBuff('skill:zuole:barrier3');
   approx(b.shield, u.s.maxHp * 2, 'capped at 2× max HP');
   approx(b.timeLeft, 15, 'restarted', 0.01);
@@ -462,6 +469,8 @@ test('S3 obtains and extends the same barrier before every dodged slash, without
     pools.push({ barrier, seq: barrier?.seq, amount: barrier?.shield });
   } });
   assert.ok(u.skill.activate('test', { free: true }));
+  assert.equal(pools.length, 0, 'the slashes come on their frames (§37.519)');
+  assert.ok(h.runUntil(() => !u.skill.cast, 3), 'the clip ends');
   assert.equal(pools.length, 7, JSON.stringify(b.errors));
   for (const [i, pool] of pools.entries()) {
     assert.equal(pool.barrier, pools[0].barrier);
@@ -470,5 +479,23 @@ test('S3 obtains and extends the same barrier before every dodged slash, without
   }
   approx(u.hp, hp, 'S3 suppresses the trait heal');
   approx(e.hp, e.s.maxHp, 'every slash was dodged');
+  done(h);
+});
+
+test('S3 cast clip: a stun between slashes loses the slashes due while it holds — the clip runs on and the later ones land (engine cast rule, §37.519)', () => {
+  const { h, u } = field({ tier: 6, elite: true, skill: 2 });
+  noSp(h, u);
+  const e = h.spawn('enemy_dummy', { pos: [10, 6] });
+  h.step();
+  u.skill.charges = 1;
+  assert.ok(u.skill.activate('test'));
+  // activated between two steps: the next step runs the press frame (frame 0), so after k steps frame k - 1 has run
+  h.step(18); // frames 0–17: slashes on 7 and 16
+  const frames = () => hitsBy(h, u).filter((c) => c.dmg.isSkill && c.target === e).length;
+  assert.equal(frames(), 2);
+  h.b.applyStatus(u, 'stun', { duration: 6 / 30, source: e }); // frames 18–22: 19 and 22 are lost
+  assert.ok(h.runUntil(() => !u.skill.cast, 3), 'the clip ends');
+  assert.equal(frames(), 5, 'frames 7, 16, 25, 28, 37');
+  assert.equal(h.hooksOf('statusApplied').filter((c) => c.source === u && c.status === 'stun').length, 1, 'the seventh still stuns');
   done(h);
 });

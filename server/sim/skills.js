@@ -45,15 +45,17 @@
 //   An instant / charge skill with no attack of its own is a moment by default: its effect lands at the cast and the
 //   unit's attacks go on (the attack it was cast before follows in the same check). SkillSpec `cast` { time, hit } makes
 //   it a cast clip instead (莫菲丝 S1, from frame data: §37.511): the skill stays on for `time` s — no attack, no other
-//   cast, no SP of any kind (as a running timed skill) — and `onCast` runs `hit` s after the cast. The attack it was
-//   cast before is not made (its cooldown stays ready for the clip's end). A unit that cannot act at the hit (晕眩 /
-//   冻结 …) loses it [ASSUMED: as an enemy swing cut before its damage frame, GitHub #187]; the clip still runs out.
+//   cast, no SP of any kind (as a running timed skill) — and `onCast` runs `hit` s after the cast. A clip with several
+//   hits gives `hits` [s, …] instead of `hit` (左乐 S3's 7 slashes, §37.519): `onCast` runs at each, its ctx `hit` = the
+//   hit's index and `hits` = their count. The attack it was cast before is not made (its cooldown stays ready for the
+//   clip's end). A unit that cannot act at a hit (晕眩 / 冻结 …) loses that hit [ASSUMED: as an enemy swing cut before
+//   its damage frame, GitHub #187]; the clip still runs out.
 // SkillSpec fields (all optional): kind, duration, ammo, spCost, initSp, charges, spType, trigger,
 //   mods, flags, targeting {maxTargets, rangeGrid, priority, allInRange, rangeExtend, noRangeExtend (the range ignores
 //   the unit's 攻击距离), showOwnRange (rangeGrid only selects targets: the detail card keeps the unit's own range)},
 //   attack {dmgType, atkScale, splashRadius, splashScale, hits, projectile, maxTargets, dmgMul, onHit, heal…},
 //   heal (bool: heal-type skill for the trigger rule), allyTargets (bool: the skill acts on a registered ally target — see
-//   `allyTargetsOk`), castIf(ctx) (the skill's own cast condition: see `activate`), cast { time, hit } (see Kinds),
+//   `allyTargetsOk`), castIf(ctx) (the skill's own cast condition: see `activate`), cast { time, hit | hits } (see Kinds),
 //   onStart(ctx), onCast(ctx), onEnd(ctx), onHit(ctx), onAttack(ctx), onTick(ctx).
 // ctx passed to spec callbacks: { battle, unit, skill, bb, target?, dealt?, targets?, dt?, reason? }; onAttack's ctx
 //   also carries `noAmmo` (set it to true: this attack spends no ammo). onEnd runs while the skill's mods / range are
@@ -128,7 +130,7 @@ export class SkillRuntime {
     this.ammoLeft = 0;
     this.ammoMax = 0;             // ammo kind: the most bullets this activation held (snapshot's draining bar)
     this.pending = false;         // instant/charges: next attack uses spec.attack
-    this.cast = null;             // SkillSpec `cast` running: { hitAt, until, hit } (battle times; see the header Kinds)
+    this.cast = null;             // SkillSpec `cast` running: { hitsAt, next, until } (battle times; see the header Kinds)
     this.activations = 0;
     this.lastStart = -Infinity;
     this._buffKey = `skill:${unit.id}`;
@@ -384,16 +386,17 @@ export class SkillRuntime {
   }
 
   /**
-   * A SkillSpec `cast` clip (header, Kinds): `onCast` at its hit frame — not for a unit that cannot act then (晕眩 /
-   * 冻结 …: the hit is lost [ASSUMED]) — and the skill's end when the clip runs out. Runs first in the skill tick, before
+   * A SkillSpec `cast` clip (header, Kinds): `onCast` at each hit frame — not for a unit that cannot act then (晕眩 /
+   * 冻结 …: that hit is lost [ASSUMED]) — and the skill's end when the clip runs out. Runs first in the skill tick, before
    * the unit's attack check of the same tick (lifecycle `allies`): the clip's end frame is free to attack or cast again.
    */
   _castTick() {
     const c = this.cast;
     const b = this.battle;
-    if (!c.hit && b.time + 1e-9 >= c.hitAt) {
-      c.hit = true;
-      if (this.unit.alive && this.unit.canAct) this._call('onCast', {});
+    // loop-cap: one pass per hit of the clip (`next` only grows)
+    while (this.cast === c && c.next < c.hitsAt.length && b.time + 1e-9 >= c.hitsAt[c.next]) {
+      const hit = c.next++;
+      if (this.unit.alive && this.unit.canAct) this._call('onCast', { hit, hits: c.hitsAt.length });
     }
     if (this.cast === c && b.time + 1e-9 >= c.until) {
       this.cast = null;
@@ -605,7 +608,10 @@ export class SkillRuntime {
       if (this.spec.mods || this.spec.flags || this.spec.targeting) this._applyMods();
       // a cast clip (SkillSpec `cast`): the skill stays on until the clip ends, its effect at the hit frame (_castTick)
       const c = this.spec.cast;
-      if (c && !this.pending) this.cast = { hitAt: b.time + Math.max(0, c.hit || 0), until: b.time + Math.max(0, c.time || 0), hit: false };
+      if (c && !this.pending) {
+        const hits = (Array.isArray(c.hits) && c.hits.length ? c.hits : [c.hit]).map((h) => b.time + Math.max(0, h || 0));
+        this.cast = { hitsAt: hits.sort((x, y) => x - y), next: 0, until: b.time + Math.max(0, c.time || 0) };
+      }
     }
     b._ev(['skill', u.id, 1]);
     // the client plays the skill clip for the whole cast; a moment's cast shows it for the bounded window

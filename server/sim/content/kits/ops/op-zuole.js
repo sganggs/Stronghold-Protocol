@@ -37,11 +37,15 @@
 //   max_scale × max HP at each gain (PRTS "上限于每次获取屏障时实时发生变化"; Terra: the cap counts this skill's barrier
 //   only); ATK +atk, block +block_cnt, every blocked enemy struck at once. Once the skill is over the barrier loses
 //   −shield_decrease every second (PRTS "技能结束时屏障以每秒-200点的速度流失"; zuole_s_2[shield_core] ON_BUFF_TRIGGER).
-// - S3 佑序有炎 (MANUAL, data SKILL_RANGE on its 3-2): 7 slashes ("立刻…": all in the cast instant [ASSUMED: the kits'
-//   instant convention — his skeleton's 2 s Skill_3 clip spreads its 7 OnAttack events over 0.2 … 1.2 s, and the engine
-//   models no animation lock]), each on at most 3 enemies of the skill range (the 3 is the text's: no
+// - S3 佑序有炎 (MANUAL, data SKILL_RANGE on its 3-2): 7 slashes in a cast clip (skills.js SkillSpec `cast`, §37.519), from
+//   the frame chart of 方舟测评#36 (BV1LZ421S7f4, 5:46): 开技能 0帧, 第一次攻击出手 7帧, 16帧, every 3 frames to the sixth
+//   on 28帧, the seventh (尾刀 + 眩晕, 屏障计时开始) on 37帧, 技能阻回结束 60帧 — his skeleton's 2 s Skill_3 clip has its 7
+//   OnAttack events on frames 6, 15, 18 … 27, 36; PRTS "眩晕刀有1.2秒的延迟" is the narration's. No attack, no other cast and
+//   no SP until the clip ends [ASSUMED: 阻回结束 read as 可以回复sp, so the clip is over on frame 59 — the convention of
+//   op-morphs.js `S1_CAST`]. Each slash hits at most 3 enemies of the skill range on its frame (the 3 is the text's: no
 //   blackboard key; air units too [ASSUMED: no 对空 note — docs/SIM.md §8]) for atk_scale × ATK physical, the last
-//   ×last_atk_bonus and 晕眩 `stun` s (zuole_s_3: AtkScaleUp once spell_times reaches times). Meanwhile the trait heals
+//   ×last_atk_bonus and 晕眩 `stun` s (zuole_s_3: AtkScaleUp once spell_times reaches times); a slash due while he is
+//   stunned is lost (the engine's cast rule). For the whole clip the trait heals
 //   nothing (zuole_trait "CheckContainsBuff zuole_s_3 → IfNot → heal") and every damage instance he outputs adds
 //   value × shield_scale to a barrier (zuole_s_3 ON_OUTPUT_DAMAGE; PRTS "屏障获取不经过治疗流程，不受治疗倍率等影响"), capped
 //   at max_scale × max HP at each gain, lasting shield_duration s from the latest gain (PRTS "每次获取屏障时重置剩余持续
@@ -58,6 +62,8 @@ const S2 = 'skchr_zuole_2';
 const S3 = 'skchr_zuole_3';
 /** S3 "每次对最多3名敌人" — in the text only (no blackboard key). */
 const S3_TARGETS = 3;
+/** S3's cast clip (header): the 7 slashes on the chart's frames, the clip over on the frame before 阻回结束. */
+export const S3_CAST = Object.freeze({ time: 59 / 30, hits: Object.freeze([7, 16, 19, 22, 25, 28, 37].map((f) => f / 30)) });
 /** PRTS S2 备注 "庇护BUFF于技能开启0.1s后重新判定并生效". */
 const PROTECT_RESET = 0.1;
 /** zuole_s_2[shield_core] decays once per trigger: "每秒-200点" (PRTS S2 备注). */
@@ -145,27 +151,30 @@ export default {
         },
         [S3]: {
           kind: 'instant',
-          onStart({ battle, unit }) {
-            const grid = s3?.rangeGrid?.length ? s3.rangeGrid : [[0, 0], [0, 1], [0, 2], [0, 3]];
-            const keys = absoluteRangeKeys(grid, unit.tileR, unit.tileC, unit.dir, 0);
+          cast: S3_CAST,
+          // the trait's heal turns into barrier for the whole clip (header); onEnd runs too when the clip is cut short
+          onStart({ unit }) { unit.mem.zuoleS3 = true; },
+          onEnd({ unit }) { unit.mem.zuoleS3 = false; },
+          // one slash on each hit frame of the clip (`hit`: its index)
+          onCast({ battle, unit, hit, hits }) {
             // [ASSUMED] DESIGN §32.5: a bypass that never ran validateData still cannot loop 1e9 times. Official is 7.
             const times = Math.min(bbCap('times'), Math.max(1, Math.floor(num(b3.times, 7))));
-            battle.fx('aoe', { x: unit.x + 1.5 * unit.fwd.x, y: unit.y + 1.5 * unit.fwd.y, radius: 1, id: unit.id, skill: 'zuole:slash' });
-            unit.mem.zuoleS3 = true;
-            try {
-              for (let i = 1; i <= times && up(unit); i++) {
-                const last = i === times;
-                const foes = battle.enemiesInKeys(keys, unit, { canHitFly: true });
-                sortEnemyTargets(battle, unit, foes, null);
-                const amount = unit.s.atk * num(b3.atk_scale, 1) * (last ? num(b3.last_atk_bonus, 1) : 1);
-                for (const e of foes.slice(0, S3_TARGETS)) {
-                  if (!e.alive) continue;
-                  battle.dealDamage(unit, e, { amount, type: 'phys', isSkill: true, tags: ['skill'] });
-                  if (last && e.alive) battle.applyStatus(e, 'stun', { duration: num(b3.stun), source: unit });
-                }
+            if (hit >= times) return;
+            if (hit === 0) battle.fx('aoe', { x: unit.x + 1.5 * unit.fwd.x, y: unit.y + 1.5 * unit.fwd.y, radius: 1, id: unit.id, skill: 'zuole:slash' });
+            const grid = s3?.rangeGrid?.length ? s3.rangeGrid : [[0, 0], [0, 1], [0, 2], [0, 3]];
+            const keys = absoluteRangeKeys(grid, unit.tileR, unit.tileC, unit.dir, 0);
+            // the clip has 7 hits: more slashes on the blackboard land with its last hit [ASSUMED]
+            const upto = hit === hits - 1 ? times : hit + 1;
+            for (let i = hit + 1; i <= upto && up(unit); i++) {
+              const last = i === times;
+              const foes = battle.enemiesInKeys(keys, unit, { canHitFly: true });
+              sortEnemyTargets(battle, unit, foes, null);
+              const amount = unit.s.atk * num(b3.atk_scale, 1) * (last ? num(b3.last_atk_bonus, 1) : 1);
+              for (const e of foes.slice(0, S3_TARGETS)) {
+                if (!e.alive) continue;
+                battle.dealDamage(unit, e, { amount, type: 'phys', isSkill: true, tags: ['skill'] });
+                if (last && e.alive) battle.applyStatus(e, 'stun', { duration: num(b3.stun), source: unit });
               }
-            } finally {
-              unit.mem.zuoleS3 = false;
             }
           },
         },

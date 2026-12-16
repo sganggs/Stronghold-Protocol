@@ -77,13 +77,23 @@
 // - 干员 = operators: summons and devices are never picked [ASSUMED: the kits' reading of 干员].
 // - The two AUTO skills act on allies, so each fires as soon as its SP is full — no enemy needed (the owner's AUTO rule,
 //   kits/README.md checklist 5) — but only with a legal target ([ASSUMED] none ⇒ it waits full): the kit's own cast
-//   (trigger NEVER + a tick check), paced like the engine's casts of an instant skill without an attack (`nextCastAt`).
+//   (trigger NEVER + a tick check). Each is a cast clip (skills.js SkillSpec `cast`, §37.519), from the frame charts of
+//   方舟测评#79 (BV1j7Wq6fE31): S1 开技能 0帧 / 上buff 12帧 / 可以回复sp 37帧 (5:09), S2 0帧 / 射箭 24帧 / 66帧 (6:12) — no
+//   attack, no other cast and no SP until the clip ends, the effects placed on the hit frame (her skeleton: Skill_1 35
+//   frames with OnAttack at 11, Skill_2 65 frames with OnAttack at 24). [ASSUMED] The picks are made on the hit frame, by
+//   the rules below; none legal then ⇒ nothing is placed (the cast is spent).
 
 import { num, talentBb, skillRec, up, giveSp, alliesInGridOf, once } from '../shared/tier1.js';
 
 const S1 = 'skchr_tocka_1', S2 = 'skchr_tocka_2', S3 = 'skchr_tocka_3';
 /** PRTS 冻河 S2 备注 "每0.2秒检测一次": how often a held S2 effect checks whether its holder's skill can open. */
 const S2_POLL = 0.2;
+/**
+ * S1 / S2 cast clips (header), in the convention of 莫菲丝 S1 (op-morphs.js `S1_CAST`): the hit on the frame the chart gives,
+ * the clip over on the frame before 可以回复sp.
+ */
+export const S1_CAST = Object.freeze({ time: 36 / 30, hit: 12 / 30 });
+export const S2_CAST = Object.freeze({ time: 65 / 30, hit: 24 / 30 });
 /** The S1 barrier: one per holder whatever 冻河 gave it ("此技能屏障", PRTS S1 备注) [ASSUMED]. */
 const BARRIER = 'tocka:s1:barrier';
 /** S2's ASPD and S3's ATK bonus on a unit: + her id (two 冻河 never share them). */
@@ -348,13 +358,15 @@ export default {
       skills: {
         [S1]: {
           kind: kindOf(S1), trigger: 'NEVER', // cast by the kit at full SP with a legal target (install)
-          onStart({ battle, unit }) {
+          cast: S1_CAST,
+          onCast({ battle, unit }) {
             for (const a of s1Picks(battle, unit).slice(0, Math.max(1, Math.floor(num(b1.max_target, 1))))) place(battle, unit, a, 's1');
           },
         },
         [S2]: {
           kind: kindOf(S2), trigger: 'NEVER',
-          onStart({ battle, unit }) {
+          cast: S2_CAST,
+          onCast({ battle, unit }) {
             for (const a of s2Picks(battle, unit).slice(0, Math.max(1, Math.floor(num(b2.max_target, 1))))) place(battle, unit, a, 's2');
           },
         },

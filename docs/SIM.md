@@ -1232,8 +1232,12 @@ flag alters movement or 失衡.
   cast and the attack it was cast before follows in the same check. SkillSpec `cast` { time, hit } makes it a cast clip
   instead (DESIGN §37.511, 莫菲丝 S1 from frame data: 49 frames, the damage on frame 17): the skill stays on for `time`
   — no attack, no other cast, no SP of any kind — and `onCast` runs `hit` after the cast; the attack it was cast before
-  is not made, its cooldown waits for the clip's end. [ASSUMED] a unit that cannot act at the hit loses it (as an enemy
-  swing cut before its damage frame). The other such skills keep the moment until frame data says otherwise.
+  is not made, its cooldown waits for the clip's end. A clip with several hits gives `hits` [s, …] instead: `onCast` runs
+  at each, its ctx `hit` = the index and `hits` = the count (DESIGN §37.519: 左乐 S3's 7 slashes). [ASSUMED] a unit that
+  cannot act at a hit loses that hit (as an enemy swing cut before its damage frame); the clip runs on. Clips from frame
+  data so far: 莫菲丝 S1, 冻河 S1 / S2, 左乐 S3 (§37.519 — the video frames are the skeleton's hit frames +1 for three of
+  them and +0 for 冻河 S2, so there is no general offset). The other such skills keep the moment until frame data says
+  otherwise.
   Silence blocks activation. The automatic operations cool down (`constants.js AUTO_OP_COOLDOWN` 3 s,
   "自动操作具有3s冷却，在完成一次操作或作战开始时部署的单位将进入冷却"): a MANUAL skill is auto-cast no sooner than 3 s
   after its previous cast (a charged skill spends its charges 3 s apart) or after its battle-start deployment
