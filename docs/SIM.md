@@ -1249,9 +1249,11 @@ flag alters movement or 失衡.
   ranges) at most once per attack interval of its unit — `skill.nextCastAt`, set by such a cast, reset on deployment —:
   attack speed paces it, and an SP refund that refills the bar at once (迅捷) no longer recasts it every tick (GitHub #298,
   引星棘刺 S1; [ASSUMED] one attack interval: PRTS prints no 前后摇 for such casts). The cast is no attack: the unit's
-  attacks and heals keep their own rhythm, and its first cast comes as soon as it is ready (#124). `gainSp` is ignored while a duration/ammo/toggle skill
-  runs (its bar shows the skill), and while the unit has `noSp` (阻回; the operators' 凋亡 burst, §3), except for
-  deployment initialization (`reason: 'init'`) and explicitly documented bypasses.
+  attacks and heals keep their own rhythm, and its first cast comes as soon as it is ready (#124). A cast clip (SkillSpec
+  `cast`, above) does not set `nextCastAt`: the clip itself holds the skill, and no SP comes in while it runs, so the next
+  cast waits for the bar to fill after the clip. `gainSp` is ignored while a duration/ammo/toggle skill
+  runs (its bar shows the skill), while a cast clip runs, and while the unit has `noSp` (阻回; the operators' 凋亡 burst,
+  §3), except for deployment initialization (`reason: 'init'`) and explicitly documented bypasses.
   `gainSp(n, reason, silent, { ignoreLock: true })` bypasses both locks while retaining the source reason, charge cap
   and `spGain` hook; used by 黄沙罗盘 (PRTS says all its SP ignores 阻回), including its caster's +3 SP.
 - Kinds: `duration` (mods for `duration` s), `ammo` (mods until `ammo` attacks were made, optional duration cap),

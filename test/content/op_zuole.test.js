@@ -494,8 +494,11 @@ test('S3 cast clip: a stun between slashes loses the slashes due while it holds 
   const frames = () => hitsBy(h, u).filter((c) => c.dmg.isSkill && c.target === e).length;
   assert.equal(frames(), 2);
   h.b.applyStatus(u, 'stun', { duration: 6 / 30, source: e }); // frames 18–22: 19 and 22 are lost
+  const t0 = h.hooksOf('skillStart').find((c) => c.unit === u).t;
   assert.ok(h.runUntil(() => !u.skill.cast, 3), 'the clip ends');
-  assert.equal(frames(), 5, 'frames 7, 16, 25, 28, 37');
+  assert.equal(frames(), 5);
+  assert.deepEqual(hitsBy(h, u).filter((c) => c.dmg.isSkill && c.target === e).map((c) => Math.round((c.t - t0) * 30)), [7, 16, 25, 28, 37],
+    'frames 19 and 22 are lost');
   assert.equal(h.hooksOf('statusApplied').filter((c) => c.source === u && c.status === 'stun').length, 1, 'the seventh still stuns');
   done(h);
 });
