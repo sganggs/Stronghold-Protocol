@@ -170,7 +170,7 @@ test('S1 连续映射 (AUTO, 持续时间无限 — the kit\'s SP_FULL: no enemy
   }
 });
 
-test('S2 临界瞬爆 (MANUAL, data DEFAULT, 8 s): no normal attack; from 0.167 s every 0.5 s the beam hits every enemy along an unbounded path — turned by her 中继器 and by any allied operator it reaches — for 90 % / 120 % ATK arts; 16 hits; her range is back after', () => {
+test('S2 临界瞬爆 (MANUAL, data DEFAULT, 8 s): no normal attack; from frame 5 every 0.5 s the beam hits every enemy along an unbounded path — turned by her 中继器 and by any allied operator it reaches — for 90 % / 120 % ATK arts; 16 hits; her range is back after', () => {
   for (const [tier, elite] of [[5, false], [6, true]]) {
     const sk = skillOf(tier, elite, S2);
     const others = [{ uid: 3, chessId: 'chess_char_1_02_a', row: 11, col: 4, dir: 'RIGHT' }];
@@ -257,6 +257,47 @@ test('S3 混沌的本质 (MANUAL, data DEFAULT, 20 bullets): 3 s 强制缴械 fr
     const back = h.b.time;
     h.run((elite && tier === 6 ? 35 : 25) + 0.5);
     assert.ok(h.hooksOf('death').some((c) => c.unit === r && c.t > back), `T${tier}: and withdraws at its time again`);
+    done(h);
+  }
+});
+
+test('方舟测评#73 frame charts (§37.520): S1 — the toggle\'s 黄条 and ATK on frame 4 of the cast; S2 — the beam on frames 5, 20, … 230 (16 hits); S3 — on after the 20th bullet for the rest of that attack\'s cycle, the 中继器 withdrawn then', () => {
+  // S1
+  {
+    const { h, u } = field({ tier: 6, elite: true, skill: 0 });
+    const atk0 = u.s.atk;
+    u.skill.gainSp(999, 'init');
+    assert.ok(h.runUntil(() => u.skill.cast || u.skill.active, 1));
+    const t0 = u.skill.lastStart;
+    assert.equal(u.s.atk, atk0, 'no ATK in the 前摇');
+    assert.ok(h.runUntil(() => u.skill.active, 1));
+    assert.equal(Math.round((u.skill.lastStart - t0) * 30), 4, 'the 黄条 on frame 4');
+    assert.ok(u.s.atk > atk0, 'ATK on');
+    done(h);
+  }
+  // S2
+  {
+    const { h, u } = field({ tier: 6, elite: true, skill: 1 });
+    h.spawn('enemy_dummy', { pos: [9, 4] });
+    u.skill.gainSp(999, 'init');
+    assert.ok(h.runUntil(() => u.skill.active, 2));
+    const t0 = u.skill.lastStart;
+    h.runUntil(() => !u.skill.active, 9);
+    const frames = [...new Set(tagged(h, u, 'aphris:beam').map((c) => Math.round((c.t - t0) * 30)))];
+    assert.deepEqual(frames, Array.from({ length: 16 }, (_, i) => 5 + 15 * i), 'frames 5 + 15k, the last on 230');
+    done(h);
+  }
+  // S3
+  {
+    const { h, u } = field({ tier: 6, elite: true, skill: 2 });
+    h.spawn('enemy_dummy', { pos: [9, 4] });
+    u.skill.gainSp(999, 'init');
+    assert.ok(h.runUntil(() => u.skill.active, 2));
+    assert.ok(h.runUntil(() => u.skill.ammoLeft === 0, 60), 'the 20th bullet');
+    const last = h.b.time - 1 / 30, iv = u.s.interval;
+    assert.ok(u.skill.active && u.skill.cast?.tail, 'still on (「第1174帧特效消失，召唤物回收，技能结束」)');
+    assert.ok(h.runUntil(() => !u.skill.active, 3));
+    assert.equal(Math.round((h.b.time - 1 / 30 - last) * 30), Math.round(iv * 30), 'one attack interval (54 frames) after the last attack');
     done(h);
   }
 });

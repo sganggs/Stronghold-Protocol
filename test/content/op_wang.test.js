@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
 import { KITTED_CHARS, OPERATOR_KITS, KITS } from '../../server/sim/content/kits/index.js';
 import { diyPool, validateDiyPicks, diyRecord } from '../../shared/diy.js';
-import { STONE } from '../../server/sim/content/kits/ops/op-wang.js';
+import { STONE, FOLLOW_DELAY, LINK_DELAY, ARM } from '../../server/sim/content/kits/ops/op-wang.js';
 import { getData } from '../../server/data.js';
 import { GameData } from '../../server/match/gamedata.js';
 import { diyGameData } from '../../server/match/player/diy.js';
@@ -57,6 +57,8 @@ function field({ tier = 5, elite = false, mod = null, skill = 0, row = 12, col =
   });
   h.b.players[0].dp = dp;
   h.step();
+  // the battle start's 跟子 come FOLLOW_DELAY after their 棋子, link LINK_DELAY later and are armed ARM after that (§37.520)
+  h.run(FOLLOW_DELAY + LINK_DELAY + ARM + 1 / 30);
   const u = h.unit(1);
   return { h, u, st: h.b.allyUnits.filter((a) => a.kind === 'token' && a.defId === STONE) };
 }
@@ -140,6 +142,52 @@ test('铸子: the battle-start deployment of a placed 棋子 is its 手动部署
   }
 });
 
+test('方舟测评#66 4:01 (§37.520): a lone 棋子\'s 跟子 comes 7 frames after its deployment and links 4 frames later; the 棋子 goes off 30 frames after it linked (41; the chart 42); one next to a piece already there links at once and goes off 30 frames after its deployment', () => {
+  const run = (stones) => {
+    const op = { uid: 1, diy: { slot: SLOT[6], charId: WANG, skillIndex: 1 }, elite: true, row: 12, col: 3 };
+    const h = makeBattle({
+      defs: { enemies: ENEMIES }, timeLimit: 60, autoFinish: false, seed: 5, flags: { dpPerSec: 0, dpMax: 999 },
+      hooks: ['damaged', 'deploy'], captureNoisy: true,
+      units: [op, ...stones.map(([r, c], i) => ({ uid: 2 + i, kind: 'token', tokenId: STONE, ownerUid: 1, row: r, col: c }))],
+    });
+    h.b.players[0].dp = 100;
+    return h;
+  };
+  // a lone 棋子 with an enemy waiting on it from the start
+  {
+    const h = run([[9, 6]]);
+    h.step();
+    const u = h.unit(1), st = h.b.allyUnits.find((a) => a.defId === STONE);
+    const t0 = h.hooksOf('deploy').find((c) => c.unit === st).t;
+    const e = h.spawn('enemy_dummy', { pos: [9, 6] });
+    let follow = null, link = null, boom = null;
+    for (let i = 0; i < 90 && boom === null; i++) {
+      h.step();
+      const f = Math.round((h.b.time - 1 / 30 - t0) * 30);
+      if (follow === null && u.mem.wang.followers.length) follow = f;
+      if (link === null && st.mem.wangNode?.act) link = f;
+      if (h.hooksOf('damaged').some((c) => c.target === e && c.dmg.tags.includes('wang:stone'))) boom = f;
+    }
+    assert.deepEqual([follow, link, boom], [7, 11, 41], 'its 跟子 on frame 7, linked on 11, off on 41');
+    done(h);
+  }
+  // two side by side: linked at their deployment, off 30 frames later
+  {
+    const h = run([[9, 6], [9, 7]]);
+    h.step();
+    const st = h.b.allyUnits.filter((a) => a.defId === STONE);
+    const t0 = h.hooksOf('deploy').find((c) => c.unit === st[0]).t;
+    const e = h.spawn('enemy_dummy', { pos: [9, 7] });
+    let boom = null;
+    for (let i = 0; i < 90 && boom === null; i++) {
+      h.step();
+      if (h.hooksOf('damaged').some((c) => c.target === e && c.dmg.tags.includes('wang:stone'))) boom = Math.round((h.b.time - 1 / 30 - t0) * 30);
+    }
+    assert.equal(boom, 30, 'off on frame 30 (「场上已有相邻棋子时」)');
+    done(h);
+  }
+});
+
 test('铸子: a spent 棋子 comes back on its tile 2 s later for its cost (TRP-X: 2 DP), not while a ground enemy stands there, not while 望 is away; each return drops one 跟子 next to it in the PRTS order (enemy tile, undeployable ground, ground, 高台; 上 右 下 左)', () => {
   for (const mod of [null, X]) {
     const { h, u, st } = field({ tier: 6, elite: true, mod, skill: 1, stones: [[10, 6], [10, 7]], dp: 50 });
@@ -153,6 +201,7 @@ test('铸子: a spent 棋子 comes back on its tile 2 s later for its cost (TRP-
     const dp0 = h.b.players[0].dp;
     assert.ok(h.runUntil(() => b.alive, 1), 'back');
     approx(h.b.players[0].dp, dp0 - (mod === X ? 2 : 3), `${mod ?? 'none'}: its cost`);
+    h.run(FOLLOW_DELAY + 1 / 30);   // its 跟子 7 frames after it (方舟测评#66, §37.520)
     // the battle start dropped one 跟子 上 of each (equal road tiles: 上 > 右 > 下 > 左); the return of (10,7) finds its 上
     // (11,7) taken by its own and (10,6) by the other 棋子, so 右 (10,8)
     assert.deepEqual(placed(h), [[11, 6], [11, 7], [10, 8]], `${mod ?? 'none'}: 上 at the battle start, then 右`);
@@ -171,9 +220,10 @@ test('铸子: a spent 棋子 comes back on its tile 2 s later for its cost (TRP-
     assert.deepEqual(placed(h), [[11, 10], [10, 10]], '不可部署地块 > 可部署地面地块 (before 上)');
     const fl = h.spawn('enemy_fly', { pos: [9, 9] });   // 下 of (10,9) holds an enemy (a flyer: no block on the trap rule)
     assert.ok(h.runUntil(() => b.alive, 3), 'back (a flyer does not stop it)');
+    h.run(FOLLOW_DELAY + 1 / 30);
     assert.deepEqual(placed(h)[2], [9, 9], 'the return: the enemy tile first');
-    h.step();
-    assert.ok(h.hooksOf('damaged').some((c) => c.target === fl && c.source === u && c.dmg.tags.includes('wang:stone')), 'the 跟子 sets off at once — its damage is 望\'s');
+    h.run(LINK_DELAY + ARM + 1 / 30);
+    assert.ok(h.hooksOf('damaged').some((c) => c.target === fl && c.source === u && c.dmg.tags.includes('wang:stone')), 'the 跟子 sets off once it is armed — its damage is 望\'s');
     assert.equal(u.mem.wang.followers.length, 2, 'the two on the floor stay; the one on the flyer is spent');
     done(h);
   }
@@ -186,16 +236,19 @@ test('铸子: a spent 棋子 comes back on its tile 2 s later for its cost (TRP-
     u.mem.wang.followers.length = 0;   // (the battle start's 跟子 gone: the floor beside it is free again)
     const n0 = placed(h).length;
     assert.ok(h.runUntil(() => b.alive, 3));
+    h.run(FOLLOW_DELAY + 1 / 30);
     assert.deepEqual(placed(h).slice(n0), [[10, 10]], '不可部署地块 > 可部署地面地块');
     done(h);
   }
-  { // a 跟子 on the tile of a piece still to come at the battle start goes when that piece deploys there ("跟子所在格进行部署…
-    // 时，该跟子会随之消失"): (10,3)'s 上 holds an operator, so its 跟子 takes 右 (10,4) — the next 棋子's tile —, which
-    // deploys there and drops its own 上 (11,4)
+  { // the battle start deploys every piece in one tick and the 跟子 come 7 frames later (§37.520), so none lands on a piece
+    // still to come: (10,3)'s 上 holds an operator and 右 (10,4) the next 棋子 — its 跟子 takes 下 (9,3). "跟子所在格进行部署（或
+    // 进行类似部署的行为）时，该跟子会随之消失": the operator 【移动】d onto (9,3) removes it
     const { h, u } = field({ tier: 6, elite: true, skill: 1, stones: [[10, 3], [10, 4]], others: [{ uid: 10, chessId: 'chess_char_1_01_a', row: 11, col: 3 }] });
-    assert.deepEqual(placed(h), [[10, 4], [11, 4]]);
-    assert.deepEqual(u.mem.wang.followers.map((f) => [f.r, f.c]), [[11, 4]], 'the one on (10,4) is gone');
-    assert.ok(h.eventsOf('fx').some((e) => e[1] === 'disappear' && e[2] === 4 && e[3] === 10), 'it vanishes');
+    assert.deepEqual(placed(h), [[9, 3], [11, 4]]);
+    assert.ok(h.b.moveRedeploy(h.unit(10), 9, 3), 'a deployment-like move onto the 跟子');
+    h.step();
+    assert.deepEqual(u.mem.wang.followers.map((f) => [f.r, f.c]), [[11, 4]], 'the one on (9,3) is gone');
+    assert.ok(h.eventsOf('fx').some((e) => e[1] === 'disappear' && e[2] === 3 && e[3] === 9), 'it vanishes');
     done(h);
   }
   { // 望 away ⇒ her 棋子 leave and wait for her; her 跟子 are gone
@@ -256,6 +309,7 @@ test('S1 取势 (AUTO, SP_FULL): the triggering enemy is 停顿 6.5 s and takes 
     // independent: two triggers ⇒ two DoTs ticking together
     h.b.kill(e, null);
     assert.ok(h.runUntil(() => st.every((s) => s.alive), 5), `T${tier}: back once the tile is clear`);
+    h.run(ARM + 1 / 30);   // the returned 棋子 is armed 30 frames after it linked (§37.520)
     const e2 = h.spawn('enemy_dummy', { pos: [10, 7] });
     h.step();
     e2.x = 6; e2.y = 10;   // onto the other (still active) 棋子
@@ -388,6 +442,7 @@ test('S3 天下劫 (MANUAL, ACTIVE_RANGE 4-12, 20 bullets): passive — the piec
       assert.deepEqual(fl.slice(0, 2), ['12,6', '12,7'], `T${tier}: the battle start's 跟子, 上 of each (${fl})`);
       assert.equal(fl.length, 7, `T${tier}: then (7 − 2 placed) + 8 − 8 over the cap`);
       assert.deepEqual(fl.slice(2, 4).sort(), ['10,7', '9,5'], `T${tier}: the overflow on the enemies' tiles first (${fl})`);
+      h.run(LINK_DELAY + ARM + 1 / 30);   // linked 4 frames after they appear, armed 30 frames later (§37.520)
       assert.ok(h.hooksOf('damaged').some((c) => c.target === a && c.source === u && c.dmg.tags.includes('wang:stone')), `T${tier}: they set off`);
       // inside her range a 棋子 comes back onto an enemy ("可部署至敌人所在位置") — and sets off again
       h.b.kill(a, null); h.b.kill(b, null);

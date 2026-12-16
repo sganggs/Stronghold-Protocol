@@ -89,7 +89,16 @@
 //   (CastSkillWithSuspendable's suspension is not modelled).
 // - 我即火焰: every enemy carries the detector at once (the aura's 0.2 s refresh is not modelled); the damage buff that runs
 //   out on the frame of a tick ends first; an enemy that comes back before then keeps its tick phase.
-// - The skills' clips are not modelled: S2's area lands as its cast settles, S3's first volley comes at the cast.
+// - The skills' clips (§37.520, 方舟测评#78 BV1944q6YED8 frame charts): S1 (5:46: the 黄条 at the cast, the damage and
+//   恐惧 on frame 10, 37 frames, SP from frame 38) and S2 (6:42: the 黄条 and the panel at the cast, the damage on frame 5,
+//   40 frames, SP from frame 41) are cast clips (skills.js SkillSpec `cast`): no attack, no other cast and no SP until they end
+//   (her skeleton: Skill_1 36 frames with OnAttack at 10, Skill_2_Attack 42 frames with OnAttack at 5). S1's attack is made
+//   on frame 10 against the target her attack picks then (the attack it was cast before is not made); her attack cycle
+//   restarts at the cast [ASSUMED], so her next attack comes one interval after the cast or at the clip's end, whichever is
+//   later — also when a stun over frame 10 loses the hit; none then ⇒ the hit is lost. S2's guard window, 庇护 and layer come at the cast (变面板 on frame 0),
+//   the retaliation on frame 5 around the centre found then — the source that cast it if still a legal centre [ASSUMED:
+//   the cast's source, else the blocked / 1-1 enemy of that frame]. S3 (8:30: the 黄条 at the cast, seven fireballs from
+//   frame 2 every 80 frames, 过载 on frame 542, nine more on 543 and from 602 every 60): the volleys on frames 2 + 80k, 过载 from frame 542, its volleys on 543 and 602 + 60k.
 
 import { num, talentBb, skillRec, up, holdProtect } from '../shared/tier1.js';
 import { absoluteRangeKeys, canTargetEnemy, enemyStealthed, sortEnemyTargets, tileKeyOf } from '../../../targeting.js';
@@ -97,7 +106,7 @@ import { bodyDist, bodyInKeys, bodyInRange } from '../../../body.js';
 import { dirVec } from '../../../dir.js';
 import { COLS } from '../../../constants.js';
 import { hasHp, isHpLoss, damageAttackType } from '../../../attack.js';
-import { acquireTargets } from '../../../ai.js';
+import { acquireTargets, performAttack } from '../../../ai.js';
 import { bbCap } from '../../../../../shared/plugins/officialBounds.js';
 
 const S1 = 'skchr_oxi_1';
@@ -122,6 +131,15 @@ const WINDOW_KEY = 'skill:oxi:guardWindow';
 const STACK_KEY = 'skill:oxi:stack';
 /** battle → the 塔露拉 channelling S3 (CheckOxiFireRainSlot: one at a time). */
 const RAIN_SLOT = new WeakMap();
+/**
+ * The skills' clips from 方舟测评#78 (BV1944q6YED8), header: S1 「命中造成伤害和恐惧 10帧 / 技能结束 37帧 / 回复sp 38帧」, S2
+ * 「进黄条变面板 0帧 / 命中造成伤害 5帧 / 可以回复sp 41帧」 — in the convention of 莫菲丝 S1 (op-morphs.js `S1_CAST`): the hit on
+ * the chart's frame, the clip over on the frame before 回复sp.
+ */
+export const S1_CAST = Object.freeze({ time: 37 / 30, hit: 10 / 30 });
+export const S2_CAST = Object.freeze({ time: 40 / 30, hit: 5 / 30 });
+/** S3's chart: the first 簇火 on frame 2, 过载 on frame 542 = half its duration + 2, its first volley one frame later. */
+export const S3_FIRST = 2;
 
 const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 const tileOf = (key) => [Math.floor(key / COLS), key % COLS];
@@ -238,29 +256,42 @@ export default {
       unit.mem.oxiShots = unit.mem.oxiShots.filter((s) => !s.done);
     };
 
+    /** S1's 恐惧 on each enemy its attack hits. */
+    const s1Fear = ({ battle, unit, target }) => {
+      if (target && target.alive && target.side === 'enemy') battle.applyStatus(target, 'fear', { duration: num(b1.fear), source: unit });
+    };
     return {
       trait: { dmgType: 'arts' },   // 绝不妥协 "攻击造成法术伤害"
       skills: {
         [S1]: {
           kind: 'instant',
-          attack: {
-            atkScale: num(b1.atk_scale, 1), dmgType: 'arts',
-            onEachHit({ battle, unit, target }) {
-              if (target && target.alive && target.side === 'enemy') battle.applyStatus(target, 'fear', { duration: num(b1.fear), source: unit });
-            },
+          cast: S1_CAST,
+          // her attack cycle restarts at the cast [ASSUMED], as for an attack made then (its interval then; ai.js sets an
+          // attack's cooldown when it is made), whether or not the hit lands — a stun over the hit frame loses the hit only;
+          // +dt: the attack loop of this same tick counts the cooldown down once more
+          onStart({ battle, unit }) { unit.atkCd = Math.max(unit.atkCd, unit.s.interval + battle.dt); },
+          // the skill's attack on the hit frame (header): her attack's target then, every ground enemy on its tile
+          onCast({ battle, unit }) {
+            const prof = { ...unit.profile, isSkill: true, atkScale: num(b1.atk_scale, 1), dmgType: 'arts', heal: null, skillOnEachHit: s1Fear };
+            const targets = acquireTargets(battle, unit, prof);
+            if (targets.length) performAttack(battle, unit, prof, targets);
           },
         },
         [S2]: {
           kind: 'charges', trigger: 'NEVER',   // NeverTrigger: the guard manager casts it (install)
+          cast: S2_CAST,
           onStart({ battle, unit }) {
             const cast = unit.mem.oxiS2Cast;
             battle.addBuff(unit, { key: WINDOW_KEY, duration: num(b2.skill_duration), tags: ['skill'] });
             shelter(battle, unit);
             setStack(battle, unit, Math.min(Math.max(1, Math.floor(num(b2.max_stack_cnt, 1))), (unit.findBuff(STACK_KEY)?.stacks ?? 0) + 1));
             battle.fx('shield', { x: unit.x, y: unit.y, id: unit.id });
-            const src = cast ? cast.source : null;
-            if (cast && cast.defer) cast.defer(() => retaliate(battle, unit, src));
-            else retaliate(battle, unit, src);
+            unit.mem.oxiS2Src = cast ? cast.source : null;   // the retaliation's centre comes on the hit frame (onCast)
+          },
+          onCast({ battle, unit }) {
+            const src = unit.mem.oxiS2Src;
+            unit.mem.oxiS2Src = null;
+            retaliate(battle, unit, src);
           },
         },
         [S3]: {
@@ -273,21 +304,21 @@ export default {
               n: 0, next: 0, over: false, total: Math.round(skill.duration / dt), half: Math.round(skill.duration / 2 / dt),
               normal: Math.max(1, Math.round(num(b3.normal_interval) / dt)), overload: Math.max(1, Math.round(num(b3.overload_interval) / dt)),
             };
-            volley(battle, unit, Math.max(0, Math.floor(num(b3.normal_half_width))));
-            unit.mem.oxiRain.next = unit.mem.oxiRain.normal;
+            unit.mem.oxiRain.next = S3_FIRST;   // the first volley on frame 2 (header)
           },
           onTick({ battle, unit }) {
             const r = unit.mem.oxiRain;
             if (!r) return;
             r.n++;
-            if (!r.over && r.n >= r.half) {   // 过载: the overload volleys replace the normal ones at once
+            if (!r.over && r.n >= r.half + S3_FIRST) {   // 过载 on frame 542: its volleys replace the normal ones
               r.over = true;
-              r.next = r.n;
+              r.next = r.n + 1;                        // the first one on frame 543, then 602 + 60k (header)
+              r.overAt = r.n;
               battle.fx('overload', { x: unit.x, y: unit.y, id: unit.id });
             }
             if (r.n < r.next || r.n >= r.total) return;
             volley(battle, unit, Math.max(0, Math.floor(num(r.over ? b3.overload_half_width : b3.normal_half_width))));
-            r.next = r.n + (r.over ? r.overload : r.normal);
+            r.next = r.over ? r.overAt + r.overload * (Math.floor((r.n - r.overAt) / r.overload) + 1) : r.n + r.normal;
           },
           onEnd({ battle, unit }) {
             unit.mem.oxiRain = null;
@@ -395,11 +426,11 @@ export default {
       ],
       install(battle, unit) {
         const sid = unit.skill?.id;
-        // S1: the next attack takes every ground enemy on its target's tile
+        // S1: the clip's attack (onCast) takes every ground enemy on its target's tile
         if (sid === S1) {
           battle.on('beforeAttack', (c) => {
             const sk = unit.skill;
-            if (c.attacker !== unit || !c.isSkill || !sk || sk.id !== S1 || !sk.pending) return;
+            if (c.attacker !== unit || !c.isSkill || !sk || sk.id !== S1 || !sk.cast) return;
             const main = c.targets.find((t) => t && t.alive && t.side === 'enemy');
             const key = main ? tileKeyOf(main) : -1;
             if (key < 0) return;

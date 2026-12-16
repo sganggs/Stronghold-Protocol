@@ -5,6 +5,9 @@ import { COLS } from '../../../constants.js';
 import { elemLoad } from '../shared/version.js';
 import { num, bv, tbb, textCount, WHOLE_FIELD, bstate, aura } from '../shared/tier6.js';
 
+/** S2's cast clip (§37.520, the S2 comment below): the heal and the barrier on frame 8 of a 30-frame clip. */
+export const S2_CAST = Object.freeze({ time: 30 / 30, hit: 8 / 30 });
+
 // ------------------------------------------------------------------------------------------------------------------
 // 纯烬艾雅法拉 chess_char_6_20 (行医) — S3 火山回响; 氤氲; 火山灰疗愈
 
@@ -33,11 +36,14 @@ function agoat2(bb, chess, def) {
       },
     },
     // S2 云霭荫佑 (heal): one heal (her normal amount + element recovery) on every ally of her range, then a barrier
-    // over that range for `duration` s absorbing agoat2_s_2[shield].atk_scale × ATK of 元素损伤 in all (install)
+    // over that range for `duration` s absorbing agoat2_s_2[shield].atk_scale × ATK of 元素损伤 in all (install). A 1 s cast
+    // clip (skills.js SkillSpec `cast`, §37.520: 方舟测评#27 (BV1vN411h7dh) 5:51 「该技能有一秒的阻回」, her skeleton's Skill_2 30
+    // frames with OnAttack at 8): the heal and the barrier on frame 8, no attack and no SP until frame 30.
     skchr_agoat2_2: {
       kind: 'instant',
       heal: true,
-      onStart({ battle, unit }) {
+      cast: S2_CAST,
+      onCast({ battle, unit }) {
         const er = num(unit.profile?.heal?.elementHealRatio, num(tb.ep_heal_ratio, 0.5));
         const allies = battle.alliesInGrid(unit);
         for (const a of allies) {

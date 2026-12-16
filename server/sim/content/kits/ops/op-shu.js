@@ -41,7 +41,9 @@
 //   attacks become heals of up to attack@max_target injured allied units on the skill range x-1 (her range meanwhile:
 //   _rangeIdModeIndex 1) for ATK, ATK +atk, block +block_cnt, attack interval +base_attack_time s (a flat +1.3 on her 1.2
 //   s; ASPD and 缴械 still count), T1 ×extra_extend_scale.
-// - S3 离离枯荣 (MANUAL): her range becomes the skill range x-2 (_rangeIdModeIndex 2; "视野扩大至治疗范围"), ATK +atk; every
+// - S3 离离枯荣 (MANUAL; a 5-frame 前摇 — skills.js SkillSpec `windup`, §37.520: 方舟测评#35 (BV1Up421o79q) 23:14 「三技能的前摇是
+//   五帧」, her Skill_3_Begin 0.167 s: the SP spent at the cast, the 黄条, its range, ATK and the sown-tile lock from frame 5;
+//   no attack before): her range becomes the skill range x-2 (_rangeIdModeIndex 2; "视野扩大至治疗范围"), ATK +atk; every
 //   attack on an enemy also heals the most injured allied unit of that range other than herself for ATK
 //   (shu_s_3[heal_in_attack]: the Heal selector excluding her); with no enemy to attack her attack heals the most injured
 //   allied unit of the range, herself included (the mode's Attack-else-Heal ability). While a ground enemy stands on a
@@ -61,6 +63,8 @@ import { effectiveProfile, acquireTargets, performAttack } from '../../../ai.js'
 const S1 = 'skchr_shu_1';
 const S2 = 'skchr_shu_2';
 const S3 = 'skchr_shu_3';
+/** S3's 前摇 (header): the 黄条 on frame 5 of the cast. */
+export const S3_WINDUP = 5 / 30;
 /** The skill ranges when the data carries none: x-4 (S1, 周围), x-1 (S2), x-2 (S3) — range_table. */
 const X4 = Object.freeze([[1, -1], [1, 0], [1, 1], [0, -1], [0, 0], [0, 1], [-1, -1], [-1, 0], [-1, 1]]);
 const X1 = Object.freeze([[2, 0], [1, -1], [1, 0], [1, 1], [0, -2], [0, -1], [0, 0], [0, 1], [0, 2], [-1, -1], [-1, 0], [-1, 1], [-2, 0]]);
@@ -165,6 +169,7 @@ export default {
         },
         [S3]: {
           kind: 'duration',
+          windup: S3_WINDUP,
           mods: { atkPct: num(b3.atk) },
           targeting: { rangeGrid: g3 },
           onStart({ unit }) { unit.mem.shuMarks = new Map(); },

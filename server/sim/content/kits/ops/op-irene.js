@@ -25,8 +25,10 @@
 // - S1 起风 (AUTO, attack SP, DEFAULT): the next attack strikes its target once for atk_scale × ATK physical and levitates it
 //   `levitate` s, then hits it again for atk_scale × ATK physical (her skeleton's Skill_1 clip: two OnAttack) — the second
 //   hit meets an air unit when the levitation took.
-// - S2 裂潮 (MANUAL, attack SP, 2 charges, 技能范围 3-12, data SKILL_RANGE): at once, up to max_target ground enemies of the
-//   skill range take atk_scale × ATK physical, and those of 重量 ≤ value (3) are levitated `levitate` s. It is never cast
+// - S2 裂潮 (MANUAL, attack SP, 2 charges, 技能范围 3-12, data SKILL_RANGE): a 1 s cast clip (skills.js SkillSpec `cast`,
+//   §37.520: 方舟测评#6 (BV16Z4y1h7gf) 3:54 「其阻回只有一秒」, her skeleton's Skill_2 30 frames with OnAttack at 8): on frame 8
+//   up to max_target ground enemies of the skill range (picked then) take atk_scale × ATK physical, and those of 重量 ≤ value
+//   (3) are levitated `levitate` s; no attack and no SP (attack SP included) until frame 30. It is never cast
 //   without a ground enemy she can strike in the 3-12 (castIf): the client's skill prefab (battle/prefabs/[uc]skills,
 //   skchr_irene_2) sets `_useTriggerInManualMode` 1 with a SkillTrigger of `_minTargetNum` 1 on a ground selector
 //   (`_targetMotion` 1) — so the 第三期 ALWAYS row (engine SP_FULL) waits for one too, and a flyer alone opens it in no
@@ -45,6 +47,8 @@ import { absoluteRangeKeys, sortEnemyTargets } from '../../../targeting.js';
 
 const S1 = 'skchr_irene_1';
 const S2 = 'skchr_irene_2';
+/** S2's cast clip (header): the strike on frame 8 of a 30-frame clip. */
+export const S2_CAST = Object.freeze({ time: 30 / 30, hit: 8 / 30 });
 const S3 = 'skchr_irene_3';
 /** PRTS S3 备注: "技能动画为固定时长（3.5秒），不受攻击速度影响". */
 const S3_DURATION = 3.5;
@@ -93,7 +97,8 @@ export default {
           allyTargets: false,
           // the prefab's SkillTrigger (`_minTargetNum` 1, ground selector): a ground enemy she can strike in the 3-12
           castIf: ({ battle, unit }) => battle.enemiesInKeys(keysOf(unit, grid2), unit, GROUND).length > 0,
-          onStart({ battle, unit }) {
+          cast: S2_CAST,
+          onCast({ battle, unit }) {   // the hit frame: its targets picked then
             const list = battle.enemiesInKeys(keysOf(unit, grid2), unit, GROUND);
             sortEnemyTargets(battle, unit, list, null);
             const v = list.slice(0, Math.max(1, Math.floor(num(b2.max_target, 1))));

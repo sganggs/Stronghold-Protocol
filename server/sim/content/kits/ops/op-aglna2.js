@@ -34,9 +34,12 @@
 //   (吟唱: no attack, 无敌, the control statuses refused — 备注 "持有无敌、不可阻挡、晕眩/冻结/小睡/沉睡免疫，一减状态抵抗率×0")
 //   while a sweep released from her tile along her direction (备注 "宽3.0×厚1.3、飞行速度6.0的弹道…终点位于前方至多4.0格"; it
 //   goes through walls) hits each selectable enemy once: an air unit 缚地 buff_duration_ground_bound s, any other 浮空
-//   buff_duration_levitate s (aglna2_s_2[enemy]: CheckMotionMode FLY; halved on weight > 3 by both terms). The 22 s,
-//   ATK +atk and the attack interval change (a flat base_attack_time s) run from the cast (the client's
-//   `_buffsWhenStartChant` carries them); range 3-10, attacks turn arts and hit attack@max_target targets. `mass_level`
+//   buff_duration_levitate s (aglna2_s_2[enemy]: CheckMotionMode FLY; halved on weight > 3 by both terms). ATK +atk and the
+//   attack interval change (a flat base_attack_time s) are on from the cast (the client's `_buffsWhenStartChant`); the 22 s
+//   start on frame 93 — 方舟测评#74 (BV1iCu46cEQR) 8:01's chart 「按技能 0 / 进白条改变面板 1 / 使最近敌人起飞 11 / 白条结束 75 /
+//   进黄条 93 / a第1下 104 / 期间每21帧a一下 / 第31下 733，技能总流程25.166s」 (§37.520): a 前摇 (skills.js SkillSpec `windup`)
+//   holding the chant and the 18 frames after it — no attack, no SP until the 黄条 (until round 115 the 22 s ran from the
+//   cast, the chant inside them); range 3-10, attacks turn arts and hit attack@max_target targets. `mass_level`
 //   (10) has no text and no node uses it here [unused — open question].
 // - S3 酸橙的心事 (MANUAL, 30 / 31 bullets, data ACTIVE_RANGE on its 3-9): she takes off; ATK +atk; 对空庇护
 //   (damage_resistance: physical / arts damage whose source is an air unit ×(1 − ratio) — aglna2_s_3[damage_reduce]);
@@ -84,6 +87,9 @@ const MOVE_CHECK = 0.1;
 /** T2's refresh (the client ability `_interval` 0.2). */
 const DANCE_IV = 0.2;
 const CHANT_KEY = 'aglna2:chant';
+/** S2's 黄条 (方舟测评#74, header): frame 93 of the cast; the panel and the 起飞 meanwhile. */
+export const S2_YELLOW = 93 / 30;
+const S2_PRE_KEY = 'skill:aglna2:s2pre';
 const MOVE_KEY = 'aglna2:move';
 const TAG_EXTRA = 'aglna2:extra';
 
@@ -204,6 +210,7 @@ export default {
       return true;
     }
 
+    const s2Mods = { atkPct: num(b2.atk), batPct: batMod(b2.base_attack_time, chess) };
     return {
       trait: { blockFly: false },   // the profession's permanent air block: only while airborne here
       skills: {
@@ -216,15 +223,20 @@ export default {
         },
         [S2]: {
           kind: 'duration',
-          mods: { atkPct: num(b2.atk), batPct: batMod(b2.base_attack_time, chess) }, flags: LIFTOFF,
+          mods: s2Mods, flags: LIFTOFF,
           targeting: { rangeGrid: r2?.rangeGrid ?? null, maxTargets: Math.max(1, Math.floor(num(b2['attack@max_target'], 1))) },
           attack: { dmgType: 'arts' },
-          onStart({ battle, unit }) {
+          // the cast (header): she takes off, the panel changes, the chant and the sweep — the 黄条 on frame 93
+          windup({ battle, unit }) {
             takeOff(battle, unit);
+            // one tick past the windup, removed in onStart (the enemies of the 黄条 tick act before it begins)
+            battle.addBuff(unit, { key: S2_PRE_KEY, duration: S2_YELLOW + battle.dt, mods: s2Mods, flags: LIFTOFF, tags: ['skill'] });
             const chant = num(b2.chant_duration);
             if (chant > 0) battle.addBuff(unit, { key: CHANT_KEY, duration: chant, flags: { disarm: true, invulnerable: true }, tags: ['skill'] });
             glide(battle, unit, num(b2.buff_duration_levitate), num(b2.buff_duration_ground_bound));
+            return S2_YELLOW;
           },
+          onStart({ battle, unit }) { battle.removeBuff(unit, S2_PRE_KEY); },   // the skill's own mods from here
           onEnd({ battle, unit }) { battle.removeBuff(unit, CHANT_KEY); land(battle, unit); },
         },
         [S3]: {

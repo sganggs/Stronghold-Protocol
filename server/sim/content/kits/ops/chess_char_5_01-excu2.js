@@ -22,8 +22,10 @@ export default {
     const sid = selectedId(chess, def);
     const prob = num(bb.prob), refill = num(bb.recover_cnt, 1);
     // S2 近身铳斗, also by id: on 第一期 S3 is the record's default, so `skill` alone left a selected S2 on the generic spec
+    // every skill of his is an ammo skill that stays on for the rest of its last attack's cycle (skills.js `ammoTail`,
+    // §37.520: 方舟测评#25 (BV1zu411Y7mk) 4:18 「子弹打完还有个关技能的延迟」, the rule 方舟测评#70 measured on 凯尔希·思衡托)
     const s2 = () => ({
-      kind: 'ammo', ammo: num(bb['attack@trigger_time'], 12),
+      kind: 'ammo', ammo: num(bb['attack@trigger_time'], 12), ammoTail: 'cycle',
       mods: mods({ atkPct: num(bb.atk), defPct: num(bb.def), blockCnt: num(bb.block_cnt) }),
       onStart({ battle, unit }) {
         // PRTS: +2000, enemy-source melee-route damage; all four HP damage types can be dodged.
@@ -38,12 +40,12 @@ export default {
       skills: lazySkills({
         skchr_excu2_2: s2,
         skchr_excu2_1: () => ({
-          kind: 'ammo', ammo: num(bb['attack@trigger_time'], 8),
+          kind: 'ammo', ammo: num(bb['attack@trigger_time'], 8), ammoTail: 'cycle',
           mods: mods({ atkPct: num(bb.atk), defIgnoreFlat: num(bb.def_penetrate_fixed) }),
           targeting: skillRange(chess, def),
         }),
         skchr_excu2_3: () => ({
-          kind: 'ammo', ammo: num(bb['attack@trigger_time'], 16),
+          kind: 'ammo', ammo: num(bb['attack@trigger_time'], 16), ammoTail: 'cycle',
           mods: mods({ atkPct: num(bb.atk), batPct: batPct(bb.base_attack_time, chess) }),
           targeting: skillRange(chess, def),
           attack: { onEachHit({ unit, target }) { if (target && target.side === 'enemy') unit.mem.verdict?.add(target); } },

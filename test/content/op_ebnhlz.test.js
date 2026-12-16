@@ -303,6 +303,10 @@ test('S2 荒芜回响 (AUTO: full SP and one free placeable tile in his range, n
       let before = stored(u);
       for (let i = 0; i < (sk.spCost + 1) * 30 && u.skill.activations === 0; i++) { before = stored(u); h.step(); }
       assert.equal(u.skill.activations, 1, 'cast at full SP with no enemy anywhere');
+      const t0 = u.skill.lastStart;
+      assert.equal(h.b.allyUnits.filter((t) => t.kind === 'token' && t.defId === REMNANT && t.alive).length, 0, 'a cast clip (§37.520): nothing at the cast');
+      for (let i = 0; i < 30 && u.skill.cast && u.skill.cast.next === 0; i++) h.step();
+      assert.equal(Math.round((h.b.time - t0) * 30) - 1, 11, 'the remnants on frame 11');
       approx(h.b.time, sk.spCost, `T${tier}: at ${sk.spCost} s`, 0.2);
       assert.equal(h.b.allyUnits.filter((t) => t.kind === 'token' && t.defId === REMNANT && t.alive).length, before.n + before.e + 1, 'the energies stored meanwhile + 1 remnants');
       assert.deepEqual(stored(u), { n: 0, e: 0 }, 'every energy spent');
@@ -314,7 +318,7 @@ test('S2 荒芜回响 (AUTO: full SP and one free placeable tile in his range, n
     storeUp(h, u, N, 1);
     const e = h.spawn('enemy_dummy', { pos: [10, 7] });
     u.skill.gainSp(999);
-    assert.ok(h.runUntil(() => u.skill.activations === 1, 5), 'cast');
+    assert.ok(h.runUntil(() => u.skill.activations === 1 && !(u.skill.cast && u.skill.cast.next === 0), 5), 'cast');
     const rem = h.b.allyUnits.filter((t) => t.kind === 'token' && t.defId === REMNANT);
     assert.equal(rem.length, N + 2, `${N} + 1 energies + 1 remnants`);
     assert.deepEqual([rem[0].tileR, rem[0].tileC], [10, 7], 'the enemy\'s tile first');
@@ -347,9 +351,10 @@ test('S2 荒芜回响 (AUTO: full SP and one free placeable tile in his range, n
     h.b.on('skillEnd', (c) => { if (c.unit === u) atEnd = stored(u); });
     h.spawn('enemy_dummy', { pos: [10, 2] });
     u.skill.gainSp(999);
-    assert.ok(h.runUntil(() => u.skill.activations === 1, 5));
+    assert.ok(h.runUntil(() => u.skill.activations === 1 && !(u.skill.cast && u.skill.cast.next === 0), 5));
     const rem = h.b.allyUnits.filter((t) => t.kind === 'token' && t.defId === REMNANT);
     assert.deepEqual(rem.map((t) => [t.tileR, t.tileC]), [[10, 2], [11, 2]], 'the enemy\'s tile, then the other free one');
+    assert.ok(h.runUntil(() => atEnd !== null, 2), 'the clip ends (frame 30)');
     assert.deepEqual(atEnd, { n: 3, e: 0 }, 'one energy spent — the elite one first');
     assert.ok(h.runUntil(() => energyHits(h, u).length === 3, 4), 'his next attack (3 s interval) releases the three left');
     done(h);
@@ -362,7 +367,7 @@ test('旧日残影: a selectable ground enemy within 1.35 activates it; 0.93 s l
     const { h, u } = field({ tier, elite, skill: 1 });
     u.skill.gainSp(999);
     const e = h.spawn('enemy_dummy', { pos: [10, 7] });
-    assert.ok(h.runUntil(() => u.skill.activations === 1, 5));
+    assert.ok(h.runUntil(() => u.skill.activations === 1 && !(u.skill.cast && u.skill.cast.next === 0), 5));
     const r = h.b.allyUnits.find((t) => t.kind === 'token' && t.defId === REMNANT && t.tileR === 10 && t.tileC === 7);
     assert.ok(r && r.alive, 'a remnant on the enemy');
     const near = h.spawn('enemy_dummy', { pos: [11, 8] });   // 1.41 away: outside
@@ -382,7 +387,7 @@ test('旧日残影: a selectable ground enemy within 1.35 activates it; 0.93 s l
     const { h, u } = field({ tier: 6, elite: true, skill: 1 });
     u.skill.gainSp(999);
     const e = h.spawn('enemy_dummy', { pos: [10, 7] });
-    assert.ok(h.runUntil(() => u.skill.activations === 1, 5));
+    assert.ok(h.runUntil(() => u.skill.activations === 1 && !(u.skill.cast && u.skill.cast.next === 0), 5));
     const r = h.b.allyUnits.find((t) => t.kind === 'token' && t.tileR === 10 && t.tileC === 7);
     const side = h.spawn('enemy_dummy', { pos: [11, 7] });
     const d0 = Math.hypot(side.x - r.x, side.y - r.y);
@@ -397,7 +402,7 @@ test('旧日残影: a selectable ground enemy within 1.35 activates it; 0.93 s l
     storeUp(h, u, 3, 1);
     u.skill.gainSp(999);
     const e = h.spawn('enemy_dummy', { pos: [10, 7] });
-    assert.ok(h.runUntil(() => u.skill.activations === 1, 5));
+    assert.ok(h.runUntil(() => u.skill.activations === 1 && !(u.skill.cast && u.skill.cast.next === 0), 5));
     const quiet = h.b.allyUnits.filter((t) => t.kind === 'token' && t.alive && Math.hypot(t.x - e.x, t.y - e.y) > 1.35);
     assert.ok(quiet.length >= 1, 'a remnant out of reach');
     assert.equal(h.b.tokenDef(REMNANT, u).talents[0].bb.duration, 30);
@@ -412,7 +417,7 @@ test('旧日残影: a selectable ground enemy within 1.35 activates it; 0.93 s l
     const { h, u } = field({ tier: 5, skill: 1 });
     u.skill.gainSp(999);
     const e = h.spawn('enemy_dummy', { pos: [10, 7] });
-    assert.ok(h.runUntil(() => u.skill.activations === 1, 5));
+    assert.ok(h.runUntil(() => u.skill.activations === 1 && !(u.skill.cast && u.skill.cast.next === 0), 5));
     h.b.kill(e, null);
     assert.ok(h.b.allyUnits.some((t) => t.kind === 'token' && t.alive));
     h.b.retreat(u);

@@ -45,6 +45,7 @@ test('余 S2 leaves 械 and 茧 (自缚) where they stand and teleports 鳍 and 
   yu.skill.gainSp(yu.skill.spCost, 'init', true);
   h.step(1);
   assert.ok(yu.skill.active && yu.skill.id === 'skchr_yu_2');
+  h.step(20);   // the burst on frame 16, the pull on frame 20 (§37.520)
   assert.deepEqual(at(mech), mechAt, '械: 自缚');
   assert.deepEqual(at(cocoon), cocoonAt, '茧: 自缚');
   for (const e of [eel, beast]) assert.deepEqual([e.y, e.x], [yu.tileR, yu.tileC], `${e.name}: no 自缚, teleported (PRTS 余 S2)`);
@@ -60,7 +61,7 @@ test('克莱门莎 S2 on the 规程 leaders: a 失重 械 / 茧 never rides; a �
     if (light) weightless(h, e);
     const before = [e.x, e.y];
     u.skill.gainSp(999, 'init'); assert.ok(u.skill.activate('test'));
-    h.run(0.7);
+    h.run(0.7 + 18 / 30);   // the cabin from the 黄条 on frame 18 (§37.520)
     const c = u.mem.clemntCabin;
     assert.equal(c.passengers.includes(e), rides, `${key} 失重 ${light}: weight ${e.weight}`);
     if (!rides) assert.deepEqual([e.x, e.y], before, `${key} stays`);

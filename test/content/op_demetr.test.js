@@ -181,10 +181,14 @@ test('S1 家主的余裕 (AUTO, attack SP 4, data DEFAULT): the next attack stri
     const { h, u } = field({ tier, elite, mod, skill: 0 });
     assert.deepEqual([u.skill.rule, u.skill.spType, u.skill.spCost, sk.skillType, sk.bb.atk_scale], ['DEFAULT', 'attack', 4, 'AUTO', elite ? 2.1 : 1.8], `T${tier}`);
     const e = h.spawn('enemy_dummy', { pos: [10, 6] });
-    assert.ok(h.runUntil(() => atkHits(h, u).some((c) => c.dmg.isSkill), 20), `T${tier}: cast`);
+    assert.ok(h.runUntil(() => u.skill.cast, 20), `T${tier}: cast`);
+    const t0 = u.skill.lastStart;
+    assert.ok(h.runUntil(() => !u.skill.cast, 2), `T${tier}: the clip ends`);
+    assert.equal(Math.round((h.b.time - t0) * 30) - 1, 21, `T${tier}: a 21-frame clip (方舟测评#68 「一技能阻回21帧」, §37.520)`);
     const sk1 = atkHits(h, u).filter((c) => c.dmg.isSkill);
     assert.equal(sk1.length, 2, `T${tier}: two strikes`);
-    assert.equal(atkHits(h, u).filter((c) => !c.dmg.isSkill).length, 4, `T${tier}: on the 5th attack`);
+    assert.deepEqual(sk1.map((c) => Math.round((c.t - t0) * 30)), [7, 12], `T${tier}: on frames 7 and 12`);
+    assert.equal(atkHits(h, u).filter((c) => !c.dmg.isSkill && c.t < t0).length, 4, `T${tier}: cast before the 5th attack`);
     // (×1.0000x: the target's HP is not quite full any more — 家族手段's HP bonus)
     for (const c of sk1) approx(c.amount, u.s.atk * sk.bb.atk_scale, `T${tier}: ${sk.bb.atk_scale * 100} %`, 1e-4);
     assert.equal(meansOf(e), 5, `T${tier}: 4 plain + 2 strikes ⇒ capped at 5`);
@@ -202,7 +206,10 @@ test('S2 军师的手段 (MANUAL, data ACTIVE_RANGE on its 3-13): 15 / 18 s, ran
     assert.deepEqual(sk.trigger.customRangeGrid, sk.rangeGrid);
     u.skill.gainSp(999);
     const far = h.spawn('enemy_dummy', { pos: [10, 8] });   // [0, 3]: only in the 3-13
-    assert.ok(h.runUntil(() => u.skill.active, 2), `T${tier}: cast with an enemy in the 3-13 only`);
+    assert.ok(h.runUntil(() => u.skill.cast, 2), `T${tier}: cast with an enemy in the 3-13 only`);
+    const tCast = u.skill.lastStart;
+    assert.ok(h.runUntil(() => u.skill.active, 1), `T${tier}: 黄条`);
+    assert.equal(Math.round((u.skill.lastStart - tCast) * 30), 5, `T${tier}: the 黄条 on frame 5 (方舟测评#68, §37.520)`);
     approx(u.skill.timeLeft, sk.duration, `T${tier}: ${sk.duration} s`, 0.05);
     assert.deepEqual([...u.liveRangeGrid].sort(), [...sk.rangeGrid].sort(), `T${tier}: 3-13 while it runs`);
     assert.equal(u.s.aspd, 100 + b.attack_speed + (mod ? 10 : 0), `T${tier}: ASPD`);

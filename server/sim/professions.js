@@ -84,10 +84,13 @@ const installMushaHeal = (battle, unit) => {
 
 /**
  * Reaper native ON_OUTPUT_DAMAGE: accept at most the initial block count in a 0.05 s window,
- * then deliver individual heals at 0.12 s intervals. Native heal_fake / heal buffs own this queue.
+ * then deliver individual heals REAPER_HEAL_GAP apart. Native heal_fake / heal buffs own this queue. The gap is 0.1 s
+ * (§37.520: 方舟测评#51 隐德来希 2:22 — a 0.1 s gap: hitting two enemies, the first heal on frame 1 and the second on frame 4 —
+ * frames 1 and 4; the 0.12 s read before round 115 landed the second heal on frame 5).
  * [ASSUMED] Native waitFirstTriggerInterval=false uses the next sim scheduler phase; later deadlines use 30 Hz ticks.
  * A kit may restrict its eligible damage classes (Entlechia excludes BUFF); the profession does not.
  */
+export const REAPER_HEAL_GAP = 0.1;
 const installReaperHeal = (battle, unit) => {
   let windowEnd = -Infinity, accepted = 0, limit = 0, nextHealAt = -Infinity, delivery = null;
   const queue = [];
@@ -105,7 +108,7 @@ const installReaperHeal = (battle, unit) => {
       if (!unit.alive || !unit.deployed) { reset(); return; }
       const amount = queue.shift();
       // Reserve the next deadline before healing can trigger nested output callbacks.
-      nextHealAt = battle.time + 0.12;
+      nextHealAt = battle.time + REAPER_HEAL_GAP;
       battle.heal(unit, unit, amount, { self: true, ignoreHealFree: true });
       schedule();
     }, { owner: unit });

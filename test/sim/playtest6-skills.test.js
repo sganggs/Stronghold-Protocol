@@ -308,6 +308,7 @@ test('#8 新约能天使 S2 开火成瘾症: the ally is the highest-仇恨值 o
     if (taunt) h.b.addBuff(h.unit('t_back'), { key: 'test:taunt', mods: { taunt: 1 }, persist: true });
     fill(u);
     assert.ok(h.runUntil(() => u.skill.active, 3));
+    h.step(2);   // her own shield two frames after the 黄条 (方舟测评#54, §37.520)
     return h;
   };
   let h = setup(false);

@@ -4,6 +4,10 @@
 import { sortEnemyTargets } from '../../../targeting.js';
 import { num, tbb, moduleBb, live, enemiesIn, onDefaultSkill, aura } from '../shared/tier6.js';
 
+/** S2's fireballs (§37.520, the S2 comment): the first 0.2 s after the cast, then every `cooldown` + 2 frames (47 for 1.5 s). */
+export const S2_FIRST = 6 / 30;
+export const S2_EXTRA = 2 / 30;
+
 // ------------------------------------------------------------------------------------------------------------------
 // 焰影苇草 chess_char_6_08 (咒愈师) — S3 生命火种; 灼痕; 映耀
 
@@ -27,8 +31,10 @@ function reed2(bb, chess, def) {
     // S1 迅捷打击·γ型
     'skcom_quickattack[3]': { kind: 'duration', mods: { atkPct: num(bb.atk), aspd: num(bb.attack_speed) } },
     // S2 枯荣共息: up to max_target operators of her range (ground ones first) carry three fireballs for
-    // projectile_life_time s: every `cooldown` s one enemy in the carrier's range (else hers) takes atk_scale × her ATK
-    // arts, and her trait heals only that carrier (trait scale × the damage)
+    // projectile_life_time s: one enemy in the carrier's range (else hers) takes atk_scale × her ATK arts, and her trait
+    // heals only that carrier (trait scale × the damage) — the first S2_FIRST after the cast, then every `cooldown` +
+    // S2_EXTRA s (§37.520: 方舟测评#17 (BV1Le411A7jA) 3:41 — the first fireball 0.2 s after the cast, then one every 47
+    // frames rather than every 1.5 s — 47 frames, not the 45 of 1.5 s; until round 115 the first came one `cooldown` after the cast)
     skchr_reed2_2: {
       kind: 'duration',
       duration: num(bb.projectile_life_time) > 0 ? num(bb.projectile_life_time) : undefined,
@@ -36,14 +42,15 @@ function reed2(bb, chess, def) {
         const n = Math.max(1, Math.floor(num(bb.max_target, 1)));
         const cands = battle.alliesInGrid(unit).filter((a) => a.kind === 'op' && live(a));
         cands.sort((a, b) => (a === unit) - (b === unit) || (b.ground ? 1 : 0) - (a.ground ? 1 : 0) || a.hpRatio - b.hpRatio || a.deploySeq - b.deploySeq);
-        unit.mem.reedFire = cands.slice(0, n).map((a) => ({ a, acc: 0 }));
+        const cd = Math.max(0.1, num(bb.cooldown, 1.5)) + S2_EXTRA;
+        unit.mem.reedFire = cands.slice(0, n).map((a) => ({ a, acc: cd - S2_FIRST }));
         for (const F of unit.mem.reedFire) {
           battle.addBuff(F.a, { key: `reed2:fireball:${unit.id}`, duration: skill.timeLeft, visible: true, source: unit });
           battle.fx('ember', { x: F.a.x, y: F.a.y, id: F.a.id, src: unit.id, n: 3 });
         }
       },
       onTick({ battle, unit, dt }) {
-        const cd = Math.max(0.1, num(bb.cooldown, 1.5));
+        const cd = Math.max(0.1, num(bb.cooldown, 1.5)) + S2_EXTRA;
         for (const F of unit.mem.reedFire || []) {
           if (!live(F.a)) continue;
           F.acc += dt;

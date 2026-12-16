@@ -12,6 +12,8 @@ test('Clementia S3 ignores allied erosion bursts but still marks enemy bursts', 
   h.step();
   const u = h.unit(1), ally = h.unit(2);
   u.skill.gainSp(999, 'test'); assert.ok(u.skill.activate('test'));
+  // S3 has a 6-frame 前摇: its bullets (and the bombardment marks) come with the 黄条 (方舟测评#77, §37.520)
+  assert.ok(h.runUntil(() => u.skill.active, 1), 'S3 starts after its 前摇');
   h.b.dealDamage(null, ally, { type: 'element', element: 'erosion', amount: 2000 });
   assert.equal(h.hooksOf('elementBurst').filter(c => c.target === ally).length, 1, 'a real allied burst occurred');
   assert.equal(u.mem.clemntBombs.marks.size, 0, 'friendly injury must not schedule a shot');

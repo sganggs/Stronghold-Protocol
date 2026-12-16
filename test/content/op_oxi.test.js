@@ -14,6 +14,7 @@ import { holdProtect } from '../../server/sim/content/kits/shared/tier1.js';
 import { diyPool, validateDiyPicks } from '../../shared/diy.js';
 import { atPotential } from '../../shared/potential.js';
 import { COLS } from '../../server/sim/constants.js';
+import { S1_CAST, S2_CAST, S3_FIRST } from '../../server/sim/content/kits/ops/op-oxi.js';
 
 const load = (f) => JSON.parse(readFileSync(new URL(`../../data/${f}.json`, import.meta.url), 'utf8'));
 const CHESS = load('chess');
@@ -58,6 +59,14 @@ function inTick(h, fn) {
   return out;
 }
 const tagged = (h, tag) => h.hooksOf('damaged').filter((c) => c.dmg?.tags?.includes(tag));
+/** S1 / S2 are cast clips (§37.520): run to the clip's hit frame (nothing to wait once past). */
+function hitLanded(h, u) {
+  assert.ok(h.runUntil(() => !u.skill.cast || u.skill.cast.next > 0, 3), 'the hit frame');
+}
+/** Run to the end of her clip. */
+function clipOver(h, u) {
+  assert.ok(h.runUntil(() => !u.skill.cast, 3), 'the clip ends');
+}
 const rageOf = (u) => u.mem.oxiRage?.n ?? 0;
 
 test('塔露拉 in every 自选 form: her operator kit (all three skills authored), the form\'s stats, 1-1, blocks 2, melee ground-only arts, the triggers and SP of the data', () => {
@@ -291,7 +300,11 @@ test('S1 照霎白夜 (AUTO, DEFAULT): her next attack hits every ground enemy o
     const main = h.spawn('enemy_dummy', { pos: [10, 6] }), mate = h.spawn('enemy_dummy', { pos: [10, 6.3] });
     const fly = h.spawn('enemy_fly', { pos: [10, 5.8] }), next = h.spawn('enemy_dummy', { pos: [10, 7] });
     assert.ok(h.runUntil(() => u.skill.activations === 1, 2), `${label(f)}: cast on her attack`);
+    const t0 = u.skill.lastStart;
+    assert.equal(h.hooksOf('damaged').filter((c) => c.source === u).length, 0, `${label(f)}: the cast replaces the attack: nothing yet`);
+    hitLanded(h, u);
     const hits = h.hooksOf('damaged').filter((c) => c.source === u && c.dmg?.isAttack);
+    for (const c of hits) assert.equal(Math.round((c.t - t0) * 30), 10, `${label(f)}: the hit on frame 10 (方舟测评#78)`);
     assert.deepEqual(hits.map((c) => c.target.id).sort(), [main.id, mate.id].sort(), `${label(f)}: the ground enemies of that tile`);
     for (const c of hits) {
       approx(c.amount, u.s.atk * sk.bb.atk_scale, `${label(f)}: ${sk.bb.atk_scale * 100} % ATK`);
@@ -301,6 +314,13 @@ test('S1 照霎白夜 (AUTO, DEFAULT): her next attack hits every ground enemy o
     assert.deepEqual(fears.map((c) => c.target.id).sort(), [main.id, mate.id].sort(), `${label(f)}: 恐惧`);
     for (const c of fears) approx(c.duration, sk.bb.fear, `${label(f)}: ${sk.bb.fear} s`);
     assert.ok(![fly, next].some((e) => hits.some((c) => c.target === e)), `${label(f)}: no flyer, no other tile`);
+    const sp = u.skill.sp, sps = [];
+    h.b.on('tick', () => { if (u.skill.cast) sps.push(u.skill.sp); });
+    clipOver(h, u);
+    assert.equal(Math.round((h.b.time - t0) * 30) - 1, 37, `${label(f)}: the clip ends on frame 37`);
+    assert.equal(h.hooksOf('attack').filter((c) => c.attacker === u && c.t < t0 + S1_CAST.time - 1e-9).length, 1, `${label(f)}: no other attack in the clip`);
+    assert.ok(sps.length > 20 && sps.every((v) => v === sp), `${label(f)}: no SP in the clip`);
+    assert.deepEqual([S1_CAST.time * 30, S1_CAST.hit * 30].map(Math.round), [37, 10]);
     done(h);
   }
 });
@@ -320,8 +340,16 @@ test('S2 阂断骤雪: never cast by the strategy; an enemy\'s hit casts it — 
     const air = h.spawn('enemy_fly', { pos: [10.6, 7.5] }), out = h.spawn('enemy_dummy', { pos: [10, 8] });
     const def0 = u.s.def, hp0 = u.hp, atk = u.base.atk;
     const got = inTick(h, () => h.b.dealDamage(src, u, { amount: 2000, type: 'phys' }));
+    const t0 = u.skill.lastStart;
     approx(got, (2000 - def0) * b.damage_remaining_scale, `${label(f)}: the hit that cast it, ×${b.damage_remaining_scale}`);
     assert.deepEqual([u.skill.activations, u.skill.charges], [1, 4], `${label(f)}: one charge`);
+    // inside the guard window (skill_duration s) no second cast; the 庇护 holds (shelter_hold_duration: before the hit frame)
+    const got2 = inTick(h, () => h.b.dealDamage(src, u, { amount: 2000, type: 'phys' }));
+    approx(got2, (2000 - u.s.def) * (1 - b.damage_resistance), `${label(f)}: 90 % 庇护`);
+    assert.equal(u.skill.activations, 1, `${label(f)}: the window`);
+    assert.equal(tagged(h, 'oxi:retaliate').length, 0, `${label(f)}: the retaliation waits for frame 5`);
+    hitLanded(h, u);
+    assert.ok(tagged(h, 'oxi:retaliate').every((c) => Math.round((c.t - t0) * 30) === 5), `${label(f)}: on frame 5 (方舟测评#78)`);
     assert.equal(u.findBuff('skill:oxi:stack')?.stacks, 1);
     approx(u.s.atk, atk * (1 + b.atk), `${label(f)}: ATK +${b.atk}`);
     approx(u.s.def, u.base.def * (1 + b.def), `${label(f)}: DEF +${b.def}`);
@@ -332,11 +360,7 @@ test('S2 阂断骤雪: never cast by the strategy; an enemy\'s hit casts it — 
     const heals = h.hooksOf('heal').filter((c) => c.target === u && c.source === u);
     assert.equal(heals.length, 4, `${label(f)}: one heal per instance`);
     for (const c of heals) approx(c.amount, u.s.atk * b.retaliate_atk_scale * b.heal_ratio, `${label(f)}: ${b.heal_ratio} × the HP removed`);
-    approx(u.hp, Math.min(u.s.maxHp, hp0 - got + heals.reduce((s, c) => s + c.amount, 0)), `${label(f)}: healed`);
-    // inside the guard window (skill_duration s) no second cast; the 庇护 holds
-    h.run(0.1);
-    approx(inTick(h, () => h.b.dealDamage(src, u, { amount: 2000, type: 'phys' })), (2000 - u.s.def) * (1 - b.damage_resistance), `${label(f)}: 90 % 庇护`);
-    assert.equal(u.skill.activations, 1, `${label(f)}: the window`);
+    approx(u.hp, Math.min(u.s.maxHp, hp0 - got - got2 + heals.reduce((s, c) => s + c.amount, 0)), `${label(f)}: healed`);
     h.run(b.skill_duration);
     inTick(h, () => h.b.dealDamage(src, u, { amount: 100, type: 'true' }));
     assert.deepEqual([u.skill.activations, u.findBuff('skill:oxi:stack')?.stacks], [2, 2], `${label(f)}: true damage casts it too, a second layer`);
@@ -375,6 +399,7 @@ test('S2: 持续伤害, 环境伤害, 无来源 damage from her side and an ally
   const e2 = h2.spawn('enemy_dummy', { pos: [10, 7] });
   approx(inTick(h2, () => h2.b.dealDamage(e2, u2, { amount: 500, type: 'elemental', element: 'burn' })), 500, '元素伤害 keeps its amount');
   assert.equal(u2.skill.activations, 1, '元素伤害 casts it');
+  hitLanded(h2, u2);
   assert.ok(tagged(h2, 'oxi:retaliate').some((c) => c.type === 'arts'), '元素伤害 still retaliates');
   done(h2);
   // PRTS 备注 「来源非我方单位（可为无来源伤害）」: an enemy's 无来源 hit casts it and, being arts, is lowered.
@@ -488,16 +513,18 @@ test('S2 centre: without a source an enemy she blocks, else a ground enemy of he
   const fly = h.spawn('enemy_fly', { pos: [10, 6] });
   u.skill.gainSp(999);
   inTick(h, () => u.skill.activate('test'));
+  hitLanded(h, u);
   assert.deepEqual([u.skill.activations, tagged(h, 'oxi:retaliate').length, u.findBuff('skill:oxi:stack')?.stacks], [1, 0, 1], 'a flyer is no centre');
   assert.ok(u.findBuff('protect'), '庇护');
   const g = h.spawn('enemy_dummy', { pos: [10, 6] });
   h.run(1.5);
   inTick(h, () => u.skill.activate('test'));
+  hitLanded(h, u);
   assert.deepEqual(tagged(h, 'oxi:retaliate').filter((c) => c.type === 'arts').map((c) => c.target.id).sort(), [fly.id, g.id].sort(), 'the ground enemy of her 1-1, the flyer by it');
   done(h);
 });
 
-test('S3 日冕重烈 (MANUAL, DEFAULT, 36 s): ATK +atk, no attack; a volley at once and every 80 frames, 过载 from half its duration (a volley at once, then every 60 frames); it runs its full duration', () => {
+test('S3 日冕重烈 (MANUAL, DEFAULT, 36 s): ATK +atk, no attack; the volleys of 方舟测评#78\'s chart — frame 2 and every 80 frames, 过载 on frame 542 (half its duration + 2) with a volley on 543, then 602 and every 60 frames; it runs its full duration', () => {
   for (const f of FORMS_ALL) {
     const [tier, elite] = f;
     const sk = skillOf(tier, elite, 2), b = sk.bb;
@@ -518,8 +545,9 @@ test('S3 日冕重烈 (MANUAL, DEFAULT, 36 s): ATK +atk, no attack; a volley at 
     approx(to.t - from, sk.duration, `${label(f)}: ${sk.duration} s`, 1e-6);
     assert.equal(h.hooksOf('attack').filter((c) => c.attacker === u && c.t > from + 1e-9 && c.t < to.t - 1e-9).length, 0, `${label(f)}: no attack while it runs`);
     const rel = volleys.map(([k]) => k - k0);
-    const want = [0, 80, 160, 240, 320, 400, 480, 540, 600, 660, 720, 780, 840, 900, 960, 1020];
-    assert.deepEqual(rel, want, `${label(f)}: 80 frames (2.67 s), from 18 s 60 frames`);
+    const want = [2, 82, 162, 242, 322, 402, 482, 543, 602, 662, 722, 782, 842, 902, 962, 1022];
+    assert.deepEqual(rel, want, `${label(f)}: 7 volleys from frame 2 every 80, 9 from frame 543 / 602 every 60`);
+    assert.equal(S3_FIRST, 2);
     assert.ok(volleys.every(([, n]) => n === 4), `${label(f)}: every row of the field (4 < 5)`);
     done(h);
   }
@@ -528,26 +556,33 @@ test('S3 日冕重烈 (MANUAL, DEFAULT, 36 s): ATK +atk, no attack; a volley at 
 test('S3 lanes: across her facing within normal_half_width (overload_half_width under 过载) of her own, shifted inside the field; from up to 11 tiles behind her to wave_exit_distance past the far edge', () => {
   const b = skillOf(6, true, 2).bb;
   const lanes = (u) => u.mem.oxiShots.map((s) => [s.x, s.y, s.dx, s.dy, s.left]);
+  /** The 簇火 of `u`'s first volley as it is fired (frame 2: they move on in that same tick). */
+  const firstVolley = (h, u) => {
+    let got = null;
+    const fx = h.b.fx.bind(h.b);
+    h.b.fx = (kind, p) => { if (kind === 'heatwave' && !got) got = lanes(u); return fx(kind, p); };
+    inTick(h, () => { u.skill.gainSp(999); u.skill.activate('test'); });
+    h.step(S3_FIRST);
+    return got;
+  };
   {
     const { h, u } = field({ skill: 2, dir: 'UP', col: 5 });
-    inTick(h, () => { u.skill.gainSp(999); u.skill.activate('test'); });
     // facing up: the lanes are columns; from row max(9, 10 − 11) = 9 up to 12 + wave_exit_distance
-    assert.deepEqual(lanes(u), [3, 4, 5, 6, 7].map((c) => [c, 9, 0, 1, 12 + b.wave_exit_distance - 9]), 'five columns around hers');
+    assert.deepEqual(firstVolley(h, u), [3, 4, 5, 6, 7].map((c) => [c, 9, 0, 1, 12 + b.wave_exit_distance - 9]), 'five columns around hers');
     h.runUntil(() => u.mem.oxiRain?.over, 20);
+    h.step();   // the 过载 volley one frame later (543)
     const wave = u.mem.oxiShots[u.mem.oxiShots.length - 1].wave;   // the 过载 volley, just fired
     assert.deepEqual(u.mem.oxiShots.filter((s) => s.wave === wave).map((s) => s.x), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], '过载: every column of the field (11 < 13)');
     done(h);
   }
   {
     const { h, u } = field({ skill: 2, dir: 'UP', col: 1 });
-    inTick(h, () => { u.skill.gainSp(999); u.skill.activate('test'); });
-    assert.deepEqual(lanes(u).map((s) => s[0]), [0, 1, 2, 3, 4], 'shifted inside the field at its edge');
+    assert.deepEqual(firstVolley(h, u).map((s) => s[0]), [0, 1, 2, 3, 4], 'shifted inside the field at its edge');
     done(h);
   }
   {
     const { h, u } = field({ skill: 2, dir: 'LEFT', col: 5 });
-    inTick(h, () => { u.skill.gainSp(999); u.skill.activate('test'); });
-    assert.deepEqual(lanes(u), [9, 10, 11, 12].map((r) => [10, r, -1, 0, 10 + b.wave_exit_distance]), 'facing left: from col min(10, 5 + 11) to 0 − 5');
+    assert.deepEqual(firstVolley(h, u), [9, 10, 11, 12].map((r) => [10, r, -1, 0, 10 + b.wave_exit_distance]), 'facing left: from col min(10, 5 + 11) to 0 − 5');
     done(h);
   }
 });
@@ -566,6 +601,7 @@ test('S3 簇火: the first enemy it touches (air too) makes it explode — heatw
     h.b.dealDamage(u, e2, { amount: 5000, type: 'element', element: 'burn' });   // e2 in its 灼燃 burst
     u.skill.gainSp(999);
     inTick(h, () => u.skill.activate('test'));
+    h.step(S3_FIRST);   // the volley (frame 2) caches her ATK
     const cached = u.s.atk;
     approx(cached, u.base.atk * (1 + b.atk), 'the cached ATK');
     h.b.addBuff(u, { key: 'test:atk', mods: { atkPct: 1 } });   // later ATK changes do not reach the volley in flight
@@ -595,6 +631,7 @@ test('S3: a 簇火 in flight when she leaves the field still explodes (the cache
   assert.equal(rageOf(u), 6);
   const e = h.spawn('enemy_dummy', { pos: [10, 7] });
   inTick(h, () => { u.skill.gainSp(999); u.skill.activate('test'); });
+  h.step(S3_FIRST);   // the first volley is out (frame 2)
   const cached = u.s.atk;
   h.b.retreat(u);
   assert.ok(h.runUntil(() => tagged(h, 'oxi:heatwave').length > 0, 6), 'it still lands');

@@ -214,7 +214,11 @@ test('S2 裂潮 (MANUAL, 2 charges, data SKILL_RANGE on 3-12): not opened with o
     const light = h.spawn('enemy_dummy', { pos: [10, 8] }), heavy = h.spawn('enemy_heavy', { pos: [9, 6] });
     const out = h.spawn('enemy_dummy', { pos: [10, 9] });
     assert.ok(h.runUntil(() => u.skill.activations === 1, 1), `${lb}: opened`);
+    const t0 = u.skill.lastStart;
+    assert.equal(hitsBy(h, u).length, 0, `${lb}: a 1 s cast clip (方舟测评#6, §37.520): nothing at the cast`);
+    assert.ok(h.runUntil(() => !u.skill.cast || u.skill.cast.next > 0, 1));
     const hit = hitsBy(h, u);
+    assert.ok(hit.every((c) => Math.round((c.t - t0) * 30) === 8), `${lb}: the strike on frame 8`);
     assert.deepEqual([...new Set(hit.map((c) => c.target))].sort((a, b) => a.id - b.id), [light, heavy].sort((a, b) => a.id - b.id), `${lb}: the ground enemies of 3-12`);
     for (const c of hit) { approx(c.amount, u.s.atk * sk.bb.atk_scale * mul, `${lb}: ${sk.bb.atk_scale * 100} %`); assert.deepEqual([c.type, c.dmg.isSkill], ['phys', true]); }
     assert.ok(!hit.some((c) => c.target === fly || c.target === out), `${lb}: no flyer, nothing outside`);
@@ -231,7 +235,7 @@ test('S2 裂潮 (MANUAL, 2 charges, data SKILL_RANGE on 3-12): not opened with o
   const { h, u } = field({ tier: 5, skill: 1 });
   u.skill.gainSp(999);
   for (const pos of [[11, 5], [11, 6], [10, 6], [10, 7], [10, 8], [9, 5], [9, 6]]) h.spawn('enemy_dummy', { pos });
-  assert.ok(h.runUntil(() => u.skill.activations === 1, 1));
+  assert.ok(h.runUntil(() => u.skill.activations === 1 && !(u.skill.cast && u.skill.cast.next === 0), 1));
   assert.equal(new Set(hitsBy(h, u).filter((c) => c.dmg.isSkill).map((c) => c.target)).size, sk.bb.max_target, `${sk.bb.max_target} of 7`);
   done(h);
 });
@@ -318,7 +322,7 @@ test('modules: SWO-X skill damage ×1.1, normal attacks unchanged; SWO-Y ignores
     approx(hitsBy(h, u)[0].amount, u.s.atk, `${label(f)}: a normal hit (DEF 0)`);
     u.skill.gainSp(999);
     const n0 = hitsBy(h, u).length;
-    assert.ok(h.runUntil(() => u.skill.activations === 1, 4));
+    assert.ok(h.runUntil(() => u.skill.activations === 1 && !(u.skill.cast && u.skill.cast.next === 0), 4));
     const cut = hitsBy(h, u).slice(n0).find((c) => c.dmg.isSkill && c.target === e);
     approx(cut.amount, u.s.atk * skillOf(tier, elite, S2).bb.atk_scale * skillMulOf(elite, mod), `${label(f)}: S2`);
     done(h);

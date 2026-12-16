@@ -2251,9 +2251,13 @@ describe('规程·序列Ⅰ bonds', { concurrency: 1 }, () => {
       const allyBeforeS2 = ally.hp;
       const summonBeforeS2 = summon.hp;
       agoat.skill.setSpTotal(999);
+      const directHeals = [];
+      h.b.on('heal', (c) => { if (c.source === agoat && c.target === summon) directHeals.push(c.amount); });
       assert.equal(agoat.skill.activate('manual'), true, '纯烬艾雅法拉 activates S2');
+      h.step(9);   // S2 is a 1 s cast clip: the heal on frame 8 (方舟测评#27, §37.520) — the summon regenerates meanwhile
       assert.ok(ally.hp > allyBeforeS2, 'S2 still heals ordinary allies in range');
-      assert.equal(summon.hp, summonBeforeS2, `S2 AoE direct heal does not heal ${expectedId}`);
+      assert.deepEqual(directHeals.filter((a) => a > 0), [], `S2 AoE direct heal does not heal ${expectedId}`);
+      assert.ok(summon.hp - summonBeforeS2 < 0.01 * summon.s.maxHp, `${expectedId}: no more than its own regeneration`);
 
       // HP regeneration (生命回复速度), including 聚合 aura, still applies to both NOTE and CHORUS
       const hpBeforeRegen = summon.hp;

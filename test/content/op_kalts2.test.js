@@ -50,8 +50,8 @@ function field({ tier = 5, elite = false, skill = 0, anchor = null, others = [],
     hooks: ['damaged', 'heal', 'skillStart', 'skillEnd', 'statusApplied', 'death', 'deploy', 'blocked'], captureNoisy: true,
     units: [...units, ...others],
     setup: (b) => {
-      b.on('heal', (c) => { if (!c.opts?.regen) log.push({ name: 'heal', ...c }); }, { priority: -1000 });
-      b.on('damaged', (c) => log.push({ name: 'damaged', ...c }), { priority: -1000 });
+      b.on('heal', (c) => { if (!c.opts?.regen) log.push({ name: 'heal', ...c, t: b.time }); }, { priority: -1000 });
+      b.on('damaged', (c) => log.push({ name: 'damaged', ...c, t: b.time }), { priority: -1000 });
     },
   });
   h.step();
@@ -234,11 +234,16 @@ test('S2 保护性拒止 (MANUAL, data ACTIVE_RANGE on its y-11: an injured ally
     const e = h.spawn('enemy_dummy', { pos: [11, 8] });   // √2 from 角峰, outside the y-11 (col +4)
     const n0 = log.length;
     yak.hp = yak.s.maxHp * 0.3;
-    assert.ok(h.runUntil(() => u.skill.active, 0.5), `${label(f)}: cast for the y-11`);
+    assert.ok(h.runUntil(() => u.skill.cast || u.skill.active, 0.5), `${label(f)}: cast for the y-11`);
+    const tCast = u.skill.lastStart;
+    assert.ok(h.runUntil(() => u.skill.active, 1), `${label(f)}: the bullets`);
+    assert.equal(Math.round((u.skill.lastStart - tCast) * 30), 22, `${label(f)}: the bullets on frame 22 (方舟测评#70, §37.520)`);
     assert.deepEqual([u.liveRangeGrid, u.skill.ammoMax], [sk.rangeGrid, 10], `${label(f)}: y-11, 10 shots`);
     approx(u.s.atk, u.base.atk * (1 + sk.bb.atk), `${label(f)}: ATK`);
     assert.ok(h.runUntil(() => u.skill.ammoLeft === 9, 3), `${label(f)}: one shot (the cast's attack)`);
+    h.step(14);   // the other half of the burst 13 frames later (方舟测评#70)
     const shot = mine(n0);
+    assert.equal(Math.round((shot[1].t - shot[0].t) * 30), 13, `${label(f)}: the halves 13 frames apart`);
     assert.deepEqual(shot.slice(0, 2).map((c) => [c.name, c.target]), [['heal', yak], ['damaged', e]], `${label(f)}: at an ally — heal first, then the enemy within 1.5`);
     approx(shot[0].amount, u.s.atk * sk.bb['attack@heal_scale'], `${label(f)}: heal ${sk.bb['attack@heal_scale'] * 100} % ATK`);
     approx(shot[1].amount, u.s.atk * sk.bb['attack@atk_scale'], `${label(f)}: ${sk.bb['attack@atk_scale'] * 100} % ATK true`);
@@ -247,6 +252,7 @@ test('S2 保护性拒止 (MANUAL, data ACTIVE_RANGE on its y-11: an injured ally
     const fly = h.spawn('enemy_fly', { pos: [9, 7] });   // 1.0 from 角峰
     const n1 = log.length;
     assert.ok(h.runUntil(() => mine(n1).some((c) => c.name === 'damaged'), 4), `${label(f)}: another shot lands (a 医疗单元 in flight)`);
+    h.step(14);
     const burst = mine(n1);
     assert.equal(burst[0].name, 'damaged', `${label(f)}: at an enemy — damage first`);
     assert.equal(burst[0].target, fly, `${label(f)}: the flyer (可对空)`);
@@ -255,7 +261,11 @@ test('S2 保护性拒止 (MANUAL, data ACTIVE_RANGE on its y-11: an injured ally
     assert.ok(!burst.some((c) => c.target === e), `${label(f)}: the dummy (2.2 from the flyer) untouched`);
     const slugs = h.hooksOf('statusApplied').filter((c) => c.source === u && c.status === 'sluggish');
     assert.ok(slugs.length >= 1 && slugs.every((c) => c.duration === 5 && c.target === fly), `${label(f)}: 停顿 5 s on the enemy struck`);
-    h.runUntil(() => !u.skill.active, 40);
+    assert.ok(h.runUntil(() => u.skill.ammoLeft === 0, 40), `${label(f)}: the tenth shot`);
+    const tLast = h.b.time - 1 / 30;
+    assert.ok(u.skill.active && u.skill.cast?.tail, `${label(f)}: still on after the tenth shot (「再过71帧结束」)`);
+    h.runUntil(() => !u.skill.active, 5);
+    assert.equal(Math.round((h.b.time - 1 / 30 - tLast) * 30), Math.round(u.s.interval * 30), `${label(f)}: for the rest of that attack's cycle`);
     assert.deepEqual(u.liveRangeGrid, formOf(tier, elite).rangeGrid, `${label(f)}: back to y-6 after 10 shots`);
     done(h);
   }

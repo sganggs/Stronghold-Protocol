@@ -41,7 +41,11 @@
 //   most attack@max_spawn_cnt on the field; each later return counts as one too [ASSUMED]. The battle start deploys one
 //   piece after another (Battle.start), so a 跟子 may land on the tile of a piece still to come: "跟子所在格进行部署（或进行类似
 //   部署的行为）时，该跟子会随之消失" (PRTS 铸子 备注) — any deployment on its tile removes it. When 望 leaves the field her 棋子
-//   and 跟子 vanish (PRTS 分支特性信息); the 棋子 come back with her.
+//   and 跟子 vanish (PRTS 分支特性信息); the 棋子 come back with her. Timeline from 方舟测评#66 (BV1wJZEBvEHM) 4:01 (§37.520): 「衍生
+//   棋子在本体棋子部署后七帧时出现，11帧连线，42帧可爆炸」 (chart: 部署 0 / 出现 7 / 连线 11 / 爆炸（场上已有相邻棋子时）30 / 爆炸 42) —
+//   a 棋子's 跟子 comes FOLLOW_DELAY after its deployment, a 跟子 links LINK_DELAY after it appears, and a piece can go off
+//   ARM after it became active (so 30 frames for a 棋子 next to a piece already there, 41 [the chart: 42] for one that links
+//   through its own 跟子) [ASSUMED: one arming time for both cases].
 // - T2 料敌机先 (attack@per_atk_scale / attack@per_magic_resist_penetrate_fixed / attack@max_trigger_cnt): an active 棋子 / 跟子
 //   gets one stack per piece of the unbroken line it is part of (itself included; the longer of its lines; ≤ the cap),
 //   kept once reached [ASSUMED]; its damage ×(1 + n × per) and n × pen RES ignored. TRP-X stage 3: 15 % / 13.
@@ -83,6 +87,8 @@ const SIDES = Object.freeze([[1, 0], [0, 1], [-1, 0], [0, -1]]);
 const SIDES_MIRRORED = Object.freeze([[1, 0], [0, -1], [-1, 0], [0, 1]]);
 /** "额外至多部署3枚棋子" (S3, no blackboard key). */
 const S3_EXTRA = 3;
+/** 方舟测评#66 (header): a 跟子 7 frames after its 棋子's deployment, linking 4 frames after it appears; a piece armed 30 frames after it became active. */
+export const FOLLOW_DELAY = 7 / 30, LINK_DELAY = 4 / 30, ARM = 30 / 30;
 /** Seconds between two tries of a spent 棋子 to come back. */
 const RETRY = 0.25;
 const SLOW_KEY = 'wang:slow';
@@ -162,7 +168,7 @@ export default {
     /** Place a 跟子 on (r, c) (the caller checked the tile). */
     const addFollower = (battle, unit, r, c) => {
       const w = unit.mem.wang;
-      const f = { r, c, seq: ++w.seq, act: false, h: false, v: false, stacks: 0, follower: true };
+      const f = { r, c, seq: ++w.seq, act: false, h: false, v: false, stacks: 0, follower: true, linkAt: battle.time + LINK_DELAY, actAt: null };
       w.followers.push(f);
       battle.fx('summon', { x: c, y: r, id: unit.id, src: unit.id, token: STONE, follower: true });
       return f;
@@ -218,8 +224,12 @@ export default {
         w.followers = w.followers.filter((f) => f.r !== r || f.c !== c);
         if (!b.redeploy(stone, { free: false })) { if (w.followers.length !== before) b.fx('disappear', { x: c, y: r, id: unit.id }); return; }
         sched.cancel();
-        if (s3on) spendAmmo(b, unit, dropFollowers(b, unit, r, c, Math.min(S3_EXTRA, w.ammo)));
-        else dropFollowers(b, unit, r, c, 1);
+        const seq = stone.deploySeq;
+        b.after(FOLLOW_DELAY, () => {   // its 跟子 come FOLLOW_DELAY after it (header)
+          if (!up(unit) || !stone.alive || stone.deploySeq !== seq) return;
+          if (s3on) spendAmmo(b, unit, dropFollowers(b, unit, r, c, Math.min(S3_EXTRA, w.ammo)));
+          else dropFollowers(b, unit, r, c, 1);
+        }, { owner: unit });
       }, { owner: unit });
     };
 
@@ -236,11 +246,14 @@ export default {
         battle.on('deploy', (ctx) => {
           if (ctx.unit !== unit) return;
           const w = owner.mem.wang;
-          unit.mem.wangNode = { seq: ++w.seq, act: false, h: false, v: false, stacks: 0 };
+          unit.mem.wangNode = { seq: ++w.seq, act: false, h: false, v: false, stacks: 0, linkAt: battle.time, actAt: null };
           w.stock = Math.max(0, w.stock - 1);   // it occupies her stock (the owner's decision of 2026-10-06)
           // 铸子: the battle-start deployment of a placed 棋子 is its 手动部署 — one 跟子 next to it (a return drops its own in
           // scheduleReturn)
-          if (ctx.initial && up(owner)) dropFollowers(battle, owner, unit.tileR, unit.tileC, 1);
+          if (ctx.initial && up(owner)) {
+            const r = unit.tileR, c = unit.tileC, seq = unit.deploySeq;
+            battle.after(FOLLOW_DELAY, () => { if (up(owner) && unit.alive && unit.deploySeq === seq) dropFollowers(battle, owner, r, c, 1); }, { owner });
+          }
         }, { owner: unit });
         battle.on('death', (ctx) => {
           if (ctx.unit !== unit || battle.finished) return;
@@ -378,10 +391,13 @@ export default {
           const nodes = piecesOf(battle, unit);
           if (!nodes.length) return;
           const at = new Map(nodes.map((n) => [keyOf(n.r, n.c), n]));
-          for (const n of nodes) {    // 棋子相连时相互激活 (kept once active)
+          for (const n of nodes) {    // 棋子相连时相互激活 (kept once active; a 跟子 links LINK_DELAY after it appears)
+            if (battle.time + 1e-9 < (n.linkAt ?? -Infinity)) continue;
             for (const [dr, dc] of SIDES) {
               const k = keyOf(n.r + dr, n.c + dc);
-              if (k < 0 || !at.has(k)) continue;
+              const m = k < 0 ? null : at.get(k);
+              if (!m || battle.time + 1e-9 < (m.linkAt ?? -Infinity)) continue;
+              if (!n.act) n.actAt = battle.time;
               n.act = true;
               if (dr) n.v = true; else n.h = true;
             }
@@ -398,7 +414,7 @@ export default {
             }
           }
           for (const n of nodes) {
-            if (!n.act || n.gone) continue;
+            if (!n.act || n.gone || battle.time + 1e-9 < (n.actAt ?? -Infinity) + ARM) continue;   // armed ARM after it linked
             const src = n.stone ?? unit;
             const foes = battle.enemiesOnTiles(trigKeys(n), src, ANY);
             if (!foes.length) continue;

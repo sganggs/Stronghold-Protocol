@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
 import { KITTED_CHARS, OPERATOR_KITS, KITS } from '../../server/sim/content/kits/index.js';
 import { diyPool, validateDiyPicks } from '../../shared/diy.js';
-import { BASE, SHIELD_KEY, S2_KEY, RHODES_KEY, SLOWDOWN } from '../../server/sim/content/kits/ops/op-closur.js';
+import { BASE, SHIELD_KEY, S2_KEY, RHODES_KEY, SLOWDOWN, S2_WINDUP, S3_WINDUP } from '../../server/sim/content/kits/ops/op-closur.js';
 import { COLS } from '../../server/sim/constants.js';
 
 const load = (f) => JSON.parse(readFileSync(new URL(`../../data/${f}.json`, import.meta.url), 'utf8'));
@@ -312,6 +312,31 @@ test('S3 Q.E.D.: 18 DP one per 1.66 s; attack interval (1.0 − 0.5 s) / ASPD 1.
   assert.ok(h.runUntil(() => hitsOn(h, u, far).length > 0, 3), 'hit while S3 runs');
   assert.ok(u.extraRangeKeys.includes(tk(10, 8)) && u.extraRangeKeys.includes(tk(8, 6)), 'the x-6 in her range');
   done(h);
+});
+
+test('S2 / S3 前摇 (方舟测评#71 frame charts, §37.520): the cast spends her SP; the 黄条 — the 30 s, the mods, S2\'s +cost DP — on frame 10 / 13; no attack, no DP before', () => {
+  for (const [skill, frames, w] of [[1, 10, S2_WINDUP], [2, 13, S3_WINDUP]]) {
+    assert.equal(Math.round(w * 30), frames);
+    const { h, u } = field({ skill });
+    h.spawn('enemy_dummy', { pos: [10, 5] });
+    u.skill.gainSp(999, 'init');
+    assert.ok(h.runUntil(() => u.skill.cast, 2), `S${skill + 1}: cast`);
+    const t0 = u.skill.lastStart;
+    const atk = () => h.hooksOf('attack').filter((c) => c.attacker === u).length;
+    const a0 = atk(), dp0 = dpOf(h);
+    assert.equal(u.skill.sp, 0, 'the SP spent at the cast');
+    h.run((frames - 1) / 30);
+    assert.ok(!u.skill.active && dpOf(h) === dp0, `S${skill + 1}: no 黄条, no DP before frame ${frames}`);
+    assert.ok(h.runUntil(() => u.skill.active, 1), `S${skill + 1}: 黄条`);
+    const t1 = u.skill.lastStart;
+    assert.equal(Math.round((t1 - t0) * 30), frames, `S${skill + 1}: the 黄条 on frame ${frames}`);
+    assert.equal(h.hooksOf('attack').filter((c) => c.attacker === u && c.t < t1 - 1e-9).length, a0, `S${skill + 1}: no attack in the 前摇`);
+    assert.equal(h.hooksOf('skillStart').filter((c) => c.unit === u).length, 1);
+    if (skill === 1) assert.equal(dpOf(h) - dp0, skillOf(5, false, 'skchr_closur_2').bb.cost, 'S2: +cost DP at the 黄条');
+    assert.ok(h.runUntil(() => !u.skill.active, 31));
+    assert.equal(Math.round((h.b.time - t1) * 30) - 1, 900, `S${skill + 1}: 30 s from the 黄条`);
+    done(h);
+  }
 });
 
 test('T2 极限调度: from the battle start the 【罗德岛】 operators of her player (herself too) ATK +4 % (TAC-X stage 3 +8 %) for the whole battle; others not', () => {

@@ -140,6 +140,10 @@ test('6_01 蕾缪安 S2 归乡邀约: ASPD/ATK +; a wanted enemy is aimed at for
     assert.equal(snipe[0].dmg.canDodge, false);
     const wanted = u.def.bonds.includes('lateranoShip') ? tal(id).damage_scale : 1;
     approx(snipe[0].amount, aimingAtk * bb['attack@fin_atk_scale'] * wanted, `${id} fin × wanted`);
+    // 35 frames of forced 后摇 after the shot: no attack, no new aim (方舟测评#55 「之后进入35帧强制后摇，再次进行锁敌」, §37.520)
+    assert.ok(h.runUntil(() => !!u.mem.lemAim, 3), 'the next aim');
+    assert.equal(Math.round((h.b.time - 1 / 30 - snipe[0].t) * 30), 35, 'the next lock 35 frames after the shot');
+    assert.equal(h.hooksOf('attack').filter((c) => c.attacker === u && c.t > snipe[0].t).length, 0, 'no normal attack in the 后摇');
     done(h);
   }
 });
@@ -299,7 +303,9 @@ test('6_03 余 S2 厚礼上宾: cast with an enemy on its x-1 (SKILL_RANGE — a
     assert.ok(h.runUntil(() => u.skill.active, 10));
     assert.equal(started(h, u)[0].reason, 'SKILL_RANGE');
     const t0 = started(h, u)[0].t;
-    const burst = dealt(h, u, (c) => c.t === t0 && c.dmg.isSkill && !c.dmg.isAttack);
+    h.step(20);   // the burst on frame 16, the teleport on frame 20 (方舟测评#50, §37.520)
+    const burst = dealt(h, u, (c) => c.dmg.isSkill && !c.dmg.isAttack && c.dmg.tags?.includes('yu:s2'));
+    assert.ok(burst.every((c) => Math.round((c.t - t0) * 30) === 16), 'the burst on frame 16');
     assert.equal(burst.length, 3);
     for (const x of burst) { assert.equal(x.type, 'arts'); approx(x.amount, u.s.atk * bb.atk_scale, 'atk_scale × ATK'); }
     for (const e of h.enemies()) assert.deepEqual([Math.round(e.y), Math.round(e.x)], [10, 4], 'teleported');
@@ -575,11 +581,13 @@ test('6_08 焰影苇草 S2 枯荣共息: fireballs on ground operators of her ra
     assert.ok(h.runUntil(() => u.skill.active, 5));
     const carriers = u.mem.reedFire.map((f) => f.a);
     assert.equal(carriers.length, bb.max_target, `${bb.max_target} carrier(s)`);
-    const t0 = h.b.time;
-    h.run(bb.cooldown * 2 + 0.05);
+    const t0 = u.skill.lastStart;
+    // 方舟测评#17 (§37.520): the first fireball shot 0.2 s after the cast, then every cooldown + 2 frames (47 for 1.5 s)
+    h.run(0.2 + bb.cooldown + 2 / 30 + 0.05);
     const fb = dealt(h, u, (c) => (c.dmg.tags || []).includes('fireball'));
-    assert.equal(fb.length, 2 * carriers.length, 'one shot per carrier every cooldown');
-    approx(fb[0].t - t0, bb.cooldown, 'cooldown', 0.05);
+    assert.equal(fb.length, 2 * carriers.length, 'one shot per carrier at 0.2 s, then one every cooldown + 2 frames');
+    assert.equal(Math.round((fb[0].t - t0) * 30), 6, 'the first on frame 6 (0.2 s)');
+    assert.equal(Math.round((fb.at(-1).t - fb[0].t) * 30), Math.round(bb.cooldown * 30) + 2, 'then 47 frames (1.5 s + 2)');
     for (const x of fb) {
       const r = x.amount / (u.s.atk * bb.atk_scale);
       assert.ok(Math.abs(r - 1) < 1e-6 || Math.abs(r - tal(id).damage_scale) < 1e-6, `atk_scale × ATK (灼痕 fragile allowed): ${r}`);
@@ -1229,8 +1237,10 @@ test('6_20 纯烬艾雅法拉 S2 云霭荫佑: one heal on every ally of her ran
     a1.hp = a1.s.maxHp * 0.3; a2.hp = a2.s.maxHp * 0.4;
     assert.ok(h.runUntil(() => started(h, u).length > 0, 5));
     const t0 = started(h, u)[0].t;
-    const hh = heals(h, u, (c) => c.t === t0);
-    assert.equal(new Set(hh.map((c) => c.target)).size, 2, 'every ally of her range');
+    assert.equal(heals(h, u).length, 0, 'a 1 s cast clip (方舟测评#27, §37.520): nothing at the cast');
+    h.step(8);
+    const hh = heals(h, u, (c) => Math.round((c.t - t0) * 30) === 8);
+    assert.equal(new Set(hh.map((c) => c.target)).size, 2, 'every ally of her range, on frame 8');
     const pool = u.s.atk * bb['agoat2_s_2[shield].atk_scale'];
     h.b.dealDamage(null, a1, { type: 'element', element: 'burn', amount: pool * 0.6 });
     assert.equal(a1.elem.burn, 0, 'absorbed');

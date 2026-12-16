@@ -174,6 +174,9 @@ export default {
         const bomb = battle.spawnToken(unit, tokenId, (key / COLS) | 0, key % COLS, { untargetable: true, kit: bombKit(unit, switchT) });
         if (!bomb) { unit.mem.bombHold = battle.time + unit.s.interval; return; }
         unit.mem.coins -= coinCost;
+        // the throw took her attack's turn: her next attack / throw one attack interval later (§37.520 — until round 115 a
+        // second throw could follow on the next tick; 方舟测评#28 4:29 charts the throw as one release of hers)
+        unit.atkCd = Math.max(unit.atkCd, unit.s.interval);
         fx(battle, 'summon', bomb, { src: unit.id, token: tokenId, coins: unit.mem.coins });
       }, { owner: unit });
     };

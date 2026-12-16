@@ -26,7 +26,9 @@ function cast({ kind = 'unite', stageId = 'act1autochess_escaped_single', tile =
   if (enemy) { h.spawn('enemy_anchor_dummy', { pos: enemy }); h.step(); }   // (one tick: the enemy joins the tile index)
   u.skill.gainSp(999, 'test');
   // (its CUSTOM_RANGE trigger waits for an enemy on the line: with none the cast is made by hand, as a player's would be)
-  if (!u.skill.active) assert.ok(u.skill.activate('test'), 'S3 cast');
+  if (!u.skill.active && !u.skill.cast) assert.ok(u.skill.activate('test'), 'S3 cast');
+  // the throw and the anchor's flight are S3's 前摇 (方舟测评#41, §37.520): the blast and the 【移动】 on arrival
+  assert.ok(h.runUntil(() => u.skill.active || !u.alive, 3), 'the anchor arrives');
   h.run(0.2);
   const at = [u.tileR, u.tileC];
   checkInvariants(h.b);

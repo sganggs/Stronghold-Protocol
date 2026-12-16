@@ -14,6 +14,13 @@ const isKjerag = (u) => inFaction(u, 'kjeragShip', ['kjerag']);
 /** The enemy profile the skill's range selection uses: his own, lifted to air (PRTS 备注 可对空) — canHitFly false is a melee PIONEER's. */
 const AIR = Object.freeze({ canHitFly: true });
 
+/**
+ * 凛御银灰 S1's release (§37.520): 方舟测评#62 (BV1pA2KBBErT) 7:01 — a 1 s release 黄条 「期间可以回复技力，即没有阻回」 — a
+ * 30-frame clip (her skeleton's Skill_1_A, 1 s) with the DP and the cost cut at the cast [ASSUMED: the line gives no frame for
+ * them]: no attack and no other cast meanwhile, her SP recovering (skills.js `cast.keepSp`).
+ */
+export const S1_CAST = Object.freeze({ time: 30 / 30, keepSp: true });
+
 export default {
   // ---------------------------------------------------------------------------------------------------------------
   // 凛御银灰 — S2 御敌的锋锐 (2 charges; PRTS 备注 "可对空"): the 6 front-most enemies in the skill range take 260 % ATK
@@ -78,6 +85,7 @@ export default {
         skchr_svash2_1: () => ({
           kind: instantKind(chess, def),
           trigger: 'SP_FULL',
+          cast: S1_CAST,   // a 1 s release that holds her attacks and casts but not her SP (`S1_CAST`)
           onStart({ battle, unit }) {
             battle.addDp(unit.ownerId, num(bb.cost));
             const { pick } = waitingArea(battle, unit);

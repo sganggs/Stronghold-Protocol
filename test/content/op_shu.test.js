@@ -181,7 +181,10 @@ test('S3 离离枯荣 (SKILL_RANGE + an injured ally of x-2 — no enemy needed,
     h.run(3);
     assert.equal(u.skill.activations, 0, `T${tier}: an enemy and an injured ally outside x-2 do not cast it`);
     a.hp = a.s.maxHp * 0.6;
-    assert.ok(h.runUntil(() => u.skill.active, 1), `T${tier}: cast for the injured ally of x-2`);
+    assert.ok(h.runUntil(() => u.skill.cast || u.skill.active, 1), `T${tier}: cast for the injured ally of x-2`);
+    const tCast = u.skill.lastStart;
+    assert.ok(h.runUntil(() => u.skill.active, 1), `T${tier}: 黄条`);
+    assert.equal(Math.round((u.skill.lastStart - tCast) * 30), 5, `T${tier}: the 黄条 on frame 5 (方舟测评#35 「三技能的前摇是五帧」, §37.520)`);
     assert.deepEqual(u.liveRangeGrid, sk.rangeGrid, `T${tier}: x-2 while it runs`);
     approx(u.s.atk, u.base.atk * (1 + sk.bb.atk), `T${tier}: ATK`);
     const t0 = h.hooksOf('skillStart').find((x) => x.unit === u).t;

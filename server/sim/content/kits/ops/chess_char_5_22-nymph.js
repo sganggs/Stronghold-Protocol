@@ -7,6 +7,22 @@ import {
   burstDamageUp,
 } from '../shared/tier5.js';
 
+/**
+ * 妮芙 S2's splash (§37.520): 方舟测评#42 (BV15S411w73e) 4:52 — the 恐惧 and the damage to the main target first, the 1.5
+ * radius part 0.33 s later — the radius part 10 frames after the impact, around the impact point, with the impact's ATK [ASSUMED].
+ */
+export const SPLASH_DELAY = 10 / 30;
+/** The delayed splash of her S2 impact at (x, y): every other enemy within `r` (not untargetable; flyers only if she hits air). */
+export function delayedSplash(battle, unit, main, x, y, r, amount) {
+  battle.after(SPLASH_DELAY, () => {
+    battle.fx('aoe', { x, y, id: unit.id, r, skill: 'nymph' });
+    for (const e of battle.foesInRadius(x, y, r, true)) {
+      if (e === main || e.s.flags.untargetable || (e.isFlying && !unit.profile?.canHitFly)) continue;
+      battle.dealDamage(unit, e, { amount, type: unit.profile?.dmgType ?? 'arts', isAttack: true, isSplash: true, isSkill: true, tags: ['skill', 'nymph:splash'] });
+    }
+  }, { owner: unit });
+}
+
 export default {
   // ---------------------------------------------------------------------------------------------------------------
   // 妮芙 — S2 怵然震爆 (1/2 charges): next attack 270/300 % ATK arts + 4/5 s fear on the target and an equal arts splash
@@ -48,10 +64,10 @@ export default {
       skill: {
         kind: maxCharges(chess, def) > 1 ? 'charges' : 'instant',
         attack: {
-          atkScale: num(bb.atk_scale, 1), splashRadius: num(bb.projectile_range, 1.5),
-          onHit({ battle, unit, target, x, y }) {
+          atkScale: num(bb.atk_scale, 1),
+          onHit({ battle, unit, target, x, y }) {   // fear and the main hit at the impact, the radius SPLASH_DELAY later
             if (target && target.alive) battle.applyStatus(target, 'fear', { duration: num(bb.fear), source: unit });
-            battle.fx('aoe', { x, y, id: unit.id, r: num(bb.projectile_range, 1.5), skill: 'nymph' });
+            delayedSplash(battle, unit, target, x, y, num(bb.projectile_range, 1.5), unit.s.atk * num(bb.atk_scale, 1));
           },
         },
       },

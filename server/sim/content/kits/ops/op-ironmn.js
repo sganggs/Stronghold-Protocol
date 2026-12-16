@@ -64,6 +64,9 @@
 //   its 3-13): it loses hp_ratio of its max HP (流失), and a projectile (10 tiles/s) to the first enemy of its range deals
 //   白铁's ATK (at the cast) × atk_scale physical to it and × atk_scale_2 to the other enemies within 1.1 of it (中点判定;
 //   not that one: `_exceptTraceTarget`), 普通伤害, air units too. Immune to the control statuses PRTS lists, never displaced.
+//   A 10-frame cast clip (skills.js SkillSpec `cast`, §37.520: 方舟测评#14 (BV1FP411E7MB) 6:07 — 2.5 % of its HP lost at the cast, a 10-frame
+//   阻回, the loss not raised by 脆弱): its loss and its shot at the cast, then no SP (受击回复 included) and
+//   no other cast until frame 10 [ASSUMED: the effects at the cast — the line gives none of their frames; it has no clip].
 // - S1 极致火力 (MANUAL, data DEFAULT): 16 / 17 s, every attack attack@atk_scale × ATK; +1 stock at the start; at its end every
 //   device of his on the field is destroyed (KillTokens — T2 may recover them).
 // - S2 高效补给 (MANUAL, DEFAULT): 30 s, ATK +atk, DEF +def, every enemy he blocks at once (hitAllBlocked); +1 stock at its end.
@@ -92,6 +95,8 @@ const FRONT1 = Object.freeze([[0, 0], [0, 1]]);
 /** 铁钳号·原型机's skill: PRTS 备注 "伤害半径1.1"; projectile_chr_ironmn_pile3 `_speed` 10. */
 const CRAB_SPLASH = 1.1;
 const CRAB_SPEED = 10;
+/** The device's skill: a 10-frame 阻回 (header, §37.520) — its effects at the cast. */
+export const CRAB_CAST = Object.freeze({ time: 10 / 30, hit: 0 });
 /** Statuses 铁钳号·原型机 is immune to (PRTS 备注: 晕眩 寒冷 冻结 浮空 束缚 沉默 沉睡免疫). */
 const CRAB_IMMUNE = new Set(['stun', 'cold', 'freeze', 'levitate', 'bind', 'silence', 'sleep']);
 /** Seconds between two tries of a device waiting to come back (timer, stock, DP, tile). */
@@ -287,6 +292,7 @@ export default {
       return {
         skill: {
           kind: 'instant',
+          cast: CRAB_CAST,
           onStart({ battle, unit }) {
             // 技能开启时自身流失2.5%的生命 (PURE DamageViaMaxHpRatio, `_skipModifierEvent`: a 流失 its trait does not cancel)
             const atk = up(owner) ? owner.s.atk : 0;

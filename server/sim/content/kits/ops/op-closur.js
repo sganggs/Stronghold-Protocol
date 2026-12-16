@@ -57,6 +57,11 @@
 //   范围") + the tiles of the enemies her 援军 block; every hit attack@atk_scale × ATK physical and one 迟钝 stack of
 //   attack@slow_down on an enemy (≤ attack@max_stack_cnt, cap attack@slow_down_max), the stacks sharing one
 //   attack@slow_down_time timer; every attack_trigger_cnt attacks one more target (max_trigger_cnt times).
+// - S2 / S3 前摇 (skills.js SkillSpec `windup`, §37.520), 方舟测评#71 (BV1ju5r6EEDN) frame charts: S2 「开技能 0帧 / 进黄条并获得
+//   10费 10帧（后续每过2s获得一费）/ 第1刀 26帧 / 第2刀 54帧 / 第32刀 894帧 / 结束 911帧」 (7:07), S3 「开技能 0帧 / 进黄条 13帧（13帧
+//   前摇）/ 第1刀 20帧 / 第2刀 34帧 / 第64刀 902帧 / 结束 916帧」 (9:46): the SP is spent at the cast, the 30 s, the mods and the
+//   start effects (S2's +cost DP, the DP tickers) come on frame 10 / 13; no attack and no SP before. The first attacks come
+//   as the engine makes them (ally attacks have no wind-up here); 「在技能第13帧前下的干员在第13帧返费」 is not modelled.
 // - 迟钝 (ba.slowdown "移动速度、攻击速度…降低相应比例（同名效果取最高）"; PRTS "移动速度、攻击速度、迟钝乘数均降低相应数值（直接乘算）",
 //   "同名同源效果叠加并刷新时间（不超过上限）；不同名/不同源迟钝效果间取当前数值最高"): one 'slowdown' effect per enemy
 //   (Battle.applyStrongest) of value v: move speed ×(1 − v) and attack interval ×1 / (1 − v) (ASPD ×(1 − v); the engine has
@@ -72,6 +77,9 @@ const S1 = 'skchr_closur_1';
 const S2 = 'skchr_closur_2';
 const S3 = 'skchr_closur_3';
 export const BASE = 'token_10066_closur_ourbase';
+/** S2 / S3 前摇 (header): the 黄条 on frame 10 / 13 of the cast. */
+export const S2_WINDUP = 10 / 30;
+export const S3_WINDUP = 13 / 30;
 /** 精准投放 "其被击败后会在15秒后自动刷新" when the token def carries no interval. */
 const REFRESH_FALLBACK = 15;
 /** Seconds between two tries of a 指挥中心 whose 战术点形态 is over but whose tile is taken. */
@@ -240,6 +248,7 @@ export default {
         },
         [S2]: {
           kind: 'duration',
+          windup: S2_WINDUP,
           mods: { atkPct: num(b2.atk) },
           targeting: { maxTargets: Math.max(1, Math.floor(num(b2['attack@max_target'], 2))) },
           onStart({ battle, unit }) {
@@ -269,6 +278,7 @@ export default {
         },
         [S3]: {
           kind: 'duration',
+          windup: S3_WINDUP,
           mods: { batPct: batMod(b3.base_attack_time, chess) },
           attack: {
             atkScale: num(b3['attack@atk_scale'], 1),

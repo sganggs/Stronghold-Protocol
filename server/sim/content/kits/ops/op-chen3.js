@@ -34,14 +34,16 @@
 //   (castIf) — the client's skill prefab (battle/prefabs/[uc]skills, skchr_chen3_2) sets `_useTriggerInManualMode` 1 with a
 //   SkillTrigger of `_minTargetNum` 1 on a ground-or-air selector (`_targetMotion` 3), so the 第三期 ALWAYS row (engine
 //   SP_FULL) waits for a target too. She slashes the nearest enemy she can select in the x-1 (air units
-//   too) `times` (10) times, 0.4 s apart, for atk_scale × ATK arts each (the first at the cast [ASSUMED], so the slashing lasts
-//   0.4 s × its slashes); a target that leaves the field (or hides [ASSUMED]) hands the slashes to the selectable enemy
+//   too) `times` (10) times, 0.4 s apart, for atk_scale × ATK arts each — the first on frame 17 of the cast (方舟测评#67
+//   BV129P5z7EBJ 7:39 「二技能17帧出第一次伤害」, her skeleton's Skill_2_Begin / Start_2 hit, §37.520; until round 115 at the
+//   cast), so the slashing lasts 17 frames + 0.4 s × its slashes; a target that leaves the field (or hides [ASSUMED]) hands the slashes to the selectable enemy
 //   nearest it within 1.7 of it, else in her x-1, and adds one slash (+0.4 s); with nobody to select the slashing ends.
 //   Meanwhile (PRTS): 无敌, 不可阻挡 (she blocks nothing), 阻回, 静默, stun / freeze immunity, no normal attack. Then always a
 //   【移动】 (Battle.moveRedeploy): onto the tile its last target stood on at its last slash (record_position) when that target
 //   still stands and the tile takes a melee operator, else back onto her own tile (PRTS "否则返回原位置"); the move's own
-//   travel and deploy clip (Start_2, 1 s) are not modelled [ASSUMED: instant, as every deployment of the engine]. From
-//   then the `duration` (6 s, "不包括斩击所耗时间"): ATK +respawn_buff.atk and respawn_buff.prob physical and arts dodge.
+//   travel is not modelled [ASSUMED: instant, as every deployment of the engine]; its deploy clip is: 方舟测评#67 7:24 「此次移动的
+//   部署动画播放完毕前持有阻回静默」 — 阻回 and 静默 for LAND_LOCK (Start_2, 1 s) after the move [ASSUMED: the skeleton's clip].
+//   From then the `duration` (6 s, "不包括斩击所耗时间"): ATK +respawn_buff.atk and respawn_buff.prob physical and arts dodge.
 // - S3 赤霄·天喟 (MANUAL, data ACTIVE_RANGE on its 3-12): range 3-12, every attack hits up to attack@max_target ground enemies
 //   three times (`_additionalTimes` 2) for attack@atk_scale × ATK arts, `duration` s. At the cast a sword wave leaves her
 //   tile in her direction at 1.5 tiles/s and roams until the skill ends (FinishManagedProjectiles) or she leaves: when its
@@ -54,7 +56,9 @@
 //   WAVE_FX_EVERY s (its position, the previous point and its direction). The client snaps one copy of
 //   projectile_chr_chen3_s3's trail to those samples when the prefab is installed, and falls back to render/fx 'qi'
 //   (a procedural blade) when it is not; before the events the 龙剑气 had no visual at all (PR #382). Her
-//   begin clips (S1 0.2 s, S3 0.433 s) are not modelled [ASSUMED: the engine starts skills at once].
+//   S1 has a 前摇 of 6 frames (skills.js SkillSpec `windup`, §37.520: 方舟测评#67 6:20 「一技能前摇6帧」, her Skill_1_Begin 0.2 s):
+//   the SP spent at the cast, the 黄条 and its ATK from frame 6, no attack before [ASSUMED: as a clip]. S3's begin clip
+//   (0.433 s) is not modelled [ASSUMED: no chart; the engine starts it at once].
 
 import { num, talentBb, traitBb, skillRec, statBuff, toggleBuff, up } from '../shared/tier1.js';
 import { absoluteRangeKeys, canTargetEnemy } from '../../../targeting.js';
@@ -69,6 +73,10 @@ const X_1 = Object.freeze([[2, 0], [1, -1], [1, 0], [1, 1], [0, -2], [0, -1], [0
 const R3_12 = Object.freeze([[1, 0], [1, 1], [0, 0], [0, 1], [0, 2], [0, 3], [-1, 0], [-1, 1]]);
 /** skchr_chen3_2 S2MultiMeleeAttack `_triggerDelta` / dead_listener `s2_extend_time`: the time per slash. */
 const SLASH_IV = 0.4;
+/** 方舟测评#67 (header, §37.520): S1's 前摇, S2's first slash (frame 17), and the 阻回 / 静默 of S2's landing clip (Start_2). */
+export const S1_WINDUP = 6 / 30;
+export const S2_FIRST = 17 / 30;
+export const LAND_LOCK = 1;
 /** PRTS S2 备注: a lost target hands over to "该目标半径1.7范围内的另一个目标". */
 const RETARGET_RADIUS = 1.7;
 /** projectile_chr_chen3_s3: speed; its terrain probe (`_hitDistance`); Terra wiki: its enemy hitbox. */
@@ -88,6 +96,7 @@ const SILENCE_SLACK = 0.1;
 const AIR = Object.freeze({ canHitFly: true });
 const DASH_KEY = 'skill:chen3:dash';
 const AFTER_KEY = 'skill:chen3:respawn';
+const LAND_KEY = 'skill:chen3:land';
 const EVADE_KEY = 'talent:chen3:evade';
 
 const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
@@ -145,6 +154,8 @@ export default {
       battle.moveRedeploy(unit, r, c);
       battle.fx('blink', { x: unit.x, y: unit.y, id: unit.id, skill: 'chen3:respawn' });
       if (!unit.alive || !skill.active) return;
+      // the move's deploy clip: 阻回 and 静默 until it ends (header)
+      battle.addBuff(unit, { key: LAND_KEY, duration: LAND_LOCK, flags: { noSp: true, silence: true }, tags: ['skill'] });
       const p = num(b2['chen3_s2[respawn_buff].prob']);
       battle.addBuff(unit, { key: AFTER_KEY, mods: { atkPct: num(b2['chen3_s2[respawn_buff].atk']), dodgePhys: p, dodgeArts: p }, tags: ['skill'] });
       skill.timeLeft = Math.max(0.01, skill.duration);
@@ -174,6 +185,7 @@ export default {
       skills: {
         [S1]: {
           kind: 'duration',
+          windup: S1_WINDUP,
           mods: { atkPct: num(b1.atk) },
           attack: {
             hits: 2,                                         // 二连击
@@ -213,12 +225,12 @@ export default {
             skill.timeLeft = Math.max(0.01, skill.duration) + dt;   // the 6 s start after the move
             m.t += dt;
             if (gone(m.target) && !handOver(m, battle, unit)) { landS2(battle, unit, skill, m); return; }
-            while (m.n < m.hits && m.t + 1e-9 >= SLASH_IV * m.n) { // loop-cap: constant SLASH_IV and a hit count
+            while (m.n < m.hits && m.t + 1e-9 >= S2_FIRST + SLASH_IV * m.n) { // loop-cap: constant SLASH_IV and a hit count
               slash(battle, unit, m);
               if (!unit.alive || !skill.active) return;
               if (gone(m.target) && !handOver(m, battle, unit)) { landS2(battle, unit, skill, m); return; }
             }
-            if (m.n >= m.hits && m.t + 1e-9 >= SLASH_IV * m.hits) landS2(battle, unit, skill, m);
+            if (m.n >= m.hits && m.t + 1e-9 >= S2_FIRST + SLASH_IV * m.hits) landS2(battle, unit, skill, m);
           },
           onEnd({ battle, unit }) {
             battle.removeBuff(unit, DASH_KEY);

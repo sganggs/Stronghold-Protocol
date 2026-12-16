@@ -337,15 +337,22 @@ test('S3 冠死以冕: the next 悲叹的仆役 is the special form (+200 % HP /
     u.skill.gainSp(999);
     assert.ok(h.runUntil(() => u.skill.active, 2), `T${tier}: SKILL_RANGE — an enemy in the 3-3`);
     assert.deepEqual(u.liveRangeGrid, sk.rangeGrid, `T${tier}: 3-3 while it runs`);
-    const tCast = h.b.time;
+    const t0 = u.skill.lastStart;
+    const ups = [];
+    h.b.on('tick', () => { if ((d.mem.necrasUps ?? 0) !== (ups.at(-1)?.[1] ?? d.mem.necrasUps ?? 0)) ups.push([h.b.time, d.mem.necrasUps]); });
+    const ups0 = d.mem.necrasUps ?? 0;
+    ups.push([t0, ups0]);
     assert.ok(h.runUntil(() => !u.skill.active, 5), `T${tier}: ends after its 2 strikes`);
     const strikes = h.hooksOf('damaged').filter((x) => x.source === u && x.target === foe && x.dmg.tags?.includes('necras:s3'));
     assert.equal(strikes.length, 2, `T${tier}: 2 strikes`);
     approx(strikes[0].amount, u0atk * sk.bb['attack@atk_scale'] * (1 - foe.s.res / 100), `T${tier}: ${sk.bb['attack@atk_scale'] * 100} % arts`, 1e-3);
     approx(strikes[1].t - strikes[0].t, u.s.interval, `T${tier}: at her attack interval`, 0.05);
-    void tCast;
-    h.run(0.3);
+    assert.equal(Math.round((strikes[0].t - t0) * 30), 42, `T${tier}: the first strike on frame 42 (方舟测评#52, §37.520)`);
+    h.run(1.2);   // the last strike's devour 30 frames after its damage, its upgrade one frame later
     assert.ok(!n1.alive && !n2.alive, `T${tier}: both normal summons consumed`);
+    // (a tick hook sees the state after the scheduler of its tick: the upgrade frame is the hook's time)
+    const firstUp = ups.find(([, n]) => n > ups0);
+    assert.ok(firstUp && Math.round((firstUp[0] - strikes[0].t) * 30) === 31, `T${tier}: the first upgrade 31 frames after the first strike (frame 73): ${firstUp && Math.round((firstUp[0] - strikes[0].t) * 30)}`);
     void up1;
     assert.equal(d.mem.necrasUps, 3, `T${tier}: 2 (the upgraded one) + 1 upgrades`);
     assert.deepEqual(d.findBuff('necras:dragonUp').mods, { hpPct: 0.8 * 3, atkPct: 0.8 * 3, defPct: 0.4 * 3, blockCnt: 1, rangeExtend: 1 }, `T${tier}: 3 upgrades — block +1, 攻击距离 +1`);

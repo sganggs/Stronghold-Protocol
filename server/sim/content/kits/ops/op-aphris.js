@@ -75,8 +75,17 @@ const RELAY_REACH = 2;
 /** Talent-2 aura refresh period and buff length (the non-stacking aura convention of the kits). */
 const AURA_IV = 0.25;
 const AURA_DUR = 0.4;
-/** S2 临界瞬爆: the first beam hit (skchr_aphris_2 `_preDelay`, the Skill_2_Begin clip's length), then every `interval` s. */
-const BEAM_FIRST = 0.167;
+/**
+ * 方舟测评#73 (BV1ekKL6HEEG) frame charts (§37.520): S1 「技力满自动开 0帧 / 进黄条 4帧 / 变面板 5帧」 (4:47 — 「随后有3帧前摇」):
+ * a 前摇 (skills.js SkillSpec `windup`) — the toggle's 黄条 and ATK from frame 4; S2 「开技能 0 / 第一下 5 / 第二下 20 / 最后一下 230 /
+ * 开始回技力 241」: the first beam hit on frame 5 (it was 0.167 s — the Skill_2_Begin clip — which lands on frame 6), then every
+ * `interval` s; S3 — the last attack on frame 1125, the effect gone, the summons recalled and the skill over on 1174: the skill, its effect and the 中继器 stay for the
+ * rest of the last attack's cycle (`ammoTail`). Not modelled: S3's first attack on frame 99 (ally attacks have no wind-up
+ * here: it comes as her 3 s 缴械 ends) and 「召唤物每拐弯一次攻击会增加2帧攻击延迟」.
+ */
+export const S1_WINDUP = 4 / 30;
+/** S2 临界瞬爆: the first beam hit (the chart's frame 5), then every `interval` s. */
+export const BEAM_FIRST = 5 / 30;
 /** How often a withdrawn 中继器 tries to come back once ready (her on the field, its tile free, DP paid). */
 const RELAY_RETRY = 0.1;
 const LINK_KEY = 'aphris:link';
@@ -223,7 +232,7 @@ export default {
       trait: { rangeTiles: true },
       skills: {
         [S1]: {
-          kind: 'toggle', trigger: 'SP_FULL', mods: { atkPct: num(b1.atk) },
+          kind: 'toggle', trigger: 'SP_FULL', windup: S1_WINDUP, mods: { atkPct: num(b1.atk) },
           onStart({ battle, unit }) { for (const t of relaysOf(battle, unit)) if (t.alive) t.mem.relayKept = true; }, // aphris_sk1 → aphris_sk1_token
         },
         [S2]: {
@@ -257,7 +266,7 @@ export default {
           },
         },
         [S3]: {
-          kind: 'ammo', ammo: num(b3['attack@trigger_time'], 20),
+          kind: 'ammo', ammo: num(b3['attack@trigger_time'], 20), ammoTail: 'cycle',
           mods: { atkPct: num(b3.atk), batPct: batMod(b3.base_attack_time, chess) },
           attack: {
             atkScale: num(b3['attack@atk_scale'], 1),

@@ -9,9 +9,20 @@ import {
   permBuff, enemiesInGrid,
 } from '../shared/tier5.js';
 
+/**
+ * S3's throw (方舟测评#41 BV1kn4y197hi, §37.520): 9:59 — the throw's 前摇 15–17 frames, the anchor flying 15 tiles/s, the blast
+ * (stun and damage) on the frame it reaches its tile; 10:41 — the timeline depends only on the flight and the throw; 6:46 —
+ * 无敌 and 不可阻挡 in the 前摇; 7:29 — the target tile is locked at the cast (an enemy moved on meanwhile) — a 前摇 (skills.js SkillSpec `windup`) of the throw (16 frames [ASSUMED:
+ * the middle of 15–17, his attack's hit]) + the flight (its stop tiles / 15 s): the stop locked at the cast, 无敌 and
+ * 不可阻挡 meanwhile (he lets go of the enemies he blocks), the blast, the 【移动】 and the 25 s on arrival.
+ */
+export const S3_THROW = 16 / 30;
+export const ANCHOR_SPEED = 15;
+const THROW_KEY = 'ulpia:s3:throw';
+
 export default {
   // ---------------------------------------------------------------------------------------------------------------
-  // 乌尔比安 — S3 必须开辟的通路 (25 s, CUSTOM_RANGE row ahead): max HP/ATK +, throws an anchor forward that stops on the
+  // 乌尔比安 — S3 必须开辟的通路 (25 s, CUSTOM_RANGE row ahead; a throw + flight 前摇 — S3_THROW above): max HP/ATK +, throws an anchor forward that stops on the
   // first enemy or at max distance — on his own tile while he blocks: 135 % ATK phys + 6 s stun around it
   // (projectile_range); moves onto the anchor tile when deployable (a tile of his own board) and not his own (a 从不混淆的方向
   // marker keeps his tile)
@@ -68,7 +79,8 @@ export default {
       skill: {
         kind: 'duration',
         mods: mods({ hpPct: num(bb.max_hp), atkPct: num(bb.atk) }),
-        onStart({ battle, unit }) {
+        // the throw and the flight (S3_THROW): the anchor's stop is locked at the cast
+        windup({ battle, unit }) {
           // PRTS 备注 ② — the anchor's target: his own tile while he blocks an enemy (e.g. just after a 突袭 landing),
           // else the nearest tile ahead in the skill range (straight along his direction) with an enemy on it, else the
           // farthest one. His own tile is a candidate only while he blocks ("自身所在地块（仅阻挡敌人时）"); not taken: the
@@ -85,7 +97,21 @@ export default {
           }
           const [sr, sc] = frontOf(unit.tileR, unit.tileC, unit.dir, stop);
           const fromX = unit.x, fromY = unit.y;
-          battle.fx('anchor', { x: sc, y: sr, id: unit.id, fromX, fromY, r: radius });
+          const w = S3_THROW + stop / ANCHOR_SPEED;
+          unit.mem.ulpiaAnchor = { stop, sr, sc, fromX, fromY };
+          // one tick past the windup, removed in onStart: buffs tick before the enemies act and the 黄条 begins in the allies
+          // phase, so a buff of exactly `w` would be gone for the enemy phase of the arrival tick (Grok review, round 115)
+          battle.addBuff(unit, { key: THROW_KEY, duration: w + battle.dt, flags: { invulnerable: true, noBlock: true }, tags: ['skill'] });
+          battle.releaseBlocked(unit);
+          battle.after(S3_THROW, () => { if (unit.alive) battle.fx('anchor', { x: sc, y: sr, id: unit.id, fromX, fromY, r: radius, dur: stop / ANCHOR_SPEED }); }, { owner: unit });
+          return w;
+        },
+        onStart({ battle, unit }) {
+          battle.removeBuff(unit, THROW_KEY);
+          const a = unit.mem.ulpiaAnchor;
+          unit.mem.ulpiaAnchor = null;
+          if (!a) return;
+          const { stop, sr, sc, fromX, fromY } = a;
           for (const e of battle.foesInRadius(sc, sr, radius)) {
             battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale), type: 'phys', isSkill: true, tags: ['skill', 'anchor'] });
             if (e.alive) battle.applyStatus(e, 'stun', { duration: num(bb.stun), source: unit });

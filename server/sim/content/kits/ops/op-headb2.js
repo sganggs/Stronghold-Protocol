@@ -39,9 +39,11 @@
 //   the second cast of a deployment [ASSUMED: counted per deployment, as 提丰's S2] the doubled values until she leaves (a
 //   toggle the kit ends after `duration` s on its first cast, as op-typhon.js).
 // - S3 无可抵挡 (MANUAL, data CUSTOM_RANGE on its trigger grid; the ability headb2_s3: `_additionalTimes` 4, each hit on its
-//   clip's attack event, not affected by ASPD — PRTS 备注 "锤击间隔1.8s…不受攻击速度影响"): ATK +atk_base; five hammers at the
-//   Skill_3 clip's OnAttack events (HAMMER_FRAMES at 30 fps: 1.1 … 7.77 s after the cast) and the skill over with the clip
-//   (SKILL3_FRAMES, 9.23 s); she makes no normal attack meanwhile. headb2_s_3: spell_times from −1, +1 at each hammer's spell
+//   clip's attack event, not affected by ASPD — PRTS 备注 "锤击间隔1.8s…不受攻击速度影响"): ATK +atk_base; five hammers on the
+//   frames of 方舟测评#69 (BV1HndbBoEUJ) 8:39's chart 「开技能 0 / 第1刀 34 / 第2刀 85 / 第3刀 134 / 第4刀 183 / 第5刀 234 / 结束 278」 (§37.520;
+//   HAMMER_FRAMES — one frame after the Skill_3 clip's OnAttack events, as 莫菲丝 S1 / 冻河 S1 / 左乐 S3) and the skill over with
+//   the clip (SKILL3_FRAMES, 「持续9.233秒」: 「剩下44帧的后摇」 after frame 234); she makes no normal attack meanwhile, and a 晕眩
+//   or 睡眠 ends it (「三技能不吃缴械，会因为眩晕和睡眠效果导致技能结束」; other statuses that stop her lose the hammer due [ASSUMED]). headb2_s_3: spell_times from −1, +1 at each hammer's spell
 //   ⇒ hammer k at ATK +atk_base + atk_step × (k − 1). Each hammer is centred 1.0 ahead (备注 "每次锤击以正前方1.0距离位置为中心"):
 //   an enemy on the tile ahead is its main target (her order; usually none), atk_scale × ATK physical; every other ground enemy
 //   within HAMMER_SPLASH ("主攻击拥有1.5的溅射半径") takes the trait's splash share (`_splashAtkScaleKey` atk_scale_2 — × atk_scale
@@ -67,8 +69,8 @@ const X5 = Object.freeze([[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]);
 /** 汹涌怒火's 高台 AoE: `_intervalTime` 0.1 (PRTS "高台溅射效果从触发/被扩散到生效具有0.1秒内置延迟"); S3's own AoE: `_firstIntervalTime`
  *  0.1, then `_intervalTime` 0.125 per spread step. */
 const HIGHLAND_DELAY = 0.1, S3_SPREAD_STEP = 0.125;
-/** The battle skeleton's Skill_3 clip (30 fps): 277 frames, OnAttack at frames 33, 84, 133, 182 and 233 (PRTS "锤击间隔1.8s"). */
-const FPS = 30, SKILL3_FRAMES = 277, HAMMER_FRAMES = Object.freeze([33, 84, 133, 182, 233]);
+/** S3's clip (30 fps): 277 frames, the hammers on frames 34, 85, 134, 183 and 234 (方舟测评#69; the skeleton's OnAttack 33 … 233). */
+export const FPS = 30, SKILL3_FRAMES = 277, HAMMER_FRAMES = Object.freeze([34, 85, 134, 183, 234]);
 /** PRTS 无可抵挡 备注: "每次锤击以正前方1.0距离位置为中心" / "主攻击拥有1.5的溅射半径". */
 const HAMMER_REACH = 1.0, HAMMER_SPLASH = 1.5;
 /** 【乌萨斯学生自治团】: character_table teamId `student` (古米, 凛冬, 烈夏, 苦艾, 真理, 早露, 怒潮凛冬; as op-poca.js). */
@@ -261,6 +263,13 @@ export default {
       install(battle, unit) {
         // S2: the cast count of a deployment [ASSUMED per deployment]
         battle.on('deploy', (c) => { if (c.unit === unit) unit.mem.headb2S2Casts = 0; }, { owner: unit });
+        // S3: a 晕眩 or 睡眠 ends it (header)
+        if (unit.skill?.id === S3) {
+          battle.on('statusApplied', (c) => {
+            if (c.target !== unit || (c.status !== 'stun' && c.status !== 'sleep')) return;
+            if (unit.skill?.active && unit.skill.id === S3) unit.skill.end('interrupted');
+          }, { owner: unit });
+        }
         // HAM-X: ≥ cnt ground enemies in the splash range of the attack's target ⇒ ×atk_scale_e on each of its instances
         if (hxScale === 1) return;
         battle.on('hit', (c) => {

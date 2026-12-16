@@ -960,8 +960,11 @@ test('妮芙 S2: 270 % ATK + equal splash, fear, apoptosis = 18 % of damage; T1 
   u.skill.gainSp(1000);
   assert.ok(h.runUntil(() => h.hooksOf('damaged').some((c) => c.source === u && c.dmg.isSkill && c.type === 'arts'), 5));
   h.step();
+  assert.ok(!h.hooksOf('damaged').some((c) => c.source === u && c.dmg.isSplash), 'the splash waits 10 frames (方舟测评#42, §37.520)');
+  h.step(10);
   const sk = h.hooksOf('damaged').filter((c) => c.source === u && c.dmg.isSkill && c.type === 'arts');
   const main = sk.find((c) => !c.dmg.isSplash), splash = sk.find((c) => c.dmg.isSplash);
+  assert.equal(Math.round((splash.t - main.t) * 30), 10, 'the splash 10 frames after the impact');
   approx(main.amount, u.s.atk * bb.atk_scale, 1e-6);
   approx(splash.amount, main.amount, 1e-6, 'equal splash');
   assert.ok(main.target.findBuff('fear'));

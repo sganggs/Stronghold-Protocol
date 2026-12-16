@@ -248,7 +248,11 @@ test('S1 赤霄·奔夜 (MANUAL, data DEFAULT): ATK +65 % / +80 % for 18 s, ever
     assert.deepEqual([u.skill.rule, sk.duration, sk.bb.atk], ['DEFAULT', 18, elite ? 0.8 : 0.65], `T${tier}`);
     u.skill.gainSp(999);
     const e = h.spawn('enemy_dummy', { pos: [10, 6] });
-    assert.ok(h.runUntil(() => u.skill.active, 3), `T${tier}: cast`);
+    assert.ok(h.runUntil(() => u.skill.cast || u.skill.active, 3), `T${tier}: cast`);
+    const tCast = u.skill.lastStart;
+    approx(u.s.atk, u.base.atk * 1.16, `T${tier}: no ATK in the 前摇`);
+    assert.ok(h.runUntil(() => u.skill.active, 1), `T${tier}: 黄条`);
+    assert.equal(Math.round((u.skill.lastStart - tCast) * 30), 6, `T${tier}: the 黄条 on frame 6 (方舟测评#67 「一技能前摇6帧」, §37.520)`);
     approx(u.s.atk, u.base.atk * (1 + 0.16 + sk.bb.atk), `T${tier}: ATK`);
     const n0 = from(h, u).length;
     h.runUntil(() => from(h, u).length >= n0 + 2, 3);
@@ -286,7 +290,7 @@ test('S2 赤霄·绝影-驰 (MANUAL, 技能范围 x-1, data SKILL_RANGE): 10 sla
     const far = h.spawn('enemy_dummy', { pos: [10, 7] });       // 2 away
     const shooter = h.spawn('enemy_shooter', { pos: [12, 7] });
     assert.ok(h.runUntil(() => u.skill.active, 2), `T${tier}: cast`);
-    const t0 = h.b.time;
+    const t0 = u.skill.lastStart;
     h.step();
     assert.ok(u.s.flags.invulnerable && u.s.flags.noBlock, `T${tier}: 无敌, 不可阻挡`);
     assert.equal(h.b.applyStatus(u, 'stun', { duration: 2, source: shooter }), false, `T${tier}: stun immune`);
@@ -298,7 +302,7 @@ test('S2 赤霄·绝影-驰 (MANUAL, 技能范围 x-1, data SKILL_RANGE): 10 sla
     assert.equal(cuts.length, 10, `T${tier}: 10 slashes`);
     assert.ok(cuts.every((c) => c.target === near), `T${tier}: on the nearest`);
     cuts.forEach((c, i) => approx(c.t - cuts[0].t, 0.4 * i, `T${tier}: slash ${i + 1}`, 0.04));
-    approx(cuts[0].t, t0, `T${tier}: the first at the cast`, 0.05);
+    assert.equal(Math.round((cuts[0].t - t0) * 30), 17, `T${tier}: the first on frame 17 (方舟测评#67, §37.520)`);
     for (const c of cuts) { approx(c.amount, u.base.atk * 1.16 * sk.bb.atk_scale, `T${tier}: ${sk.bb.atk_scale * 100} % ATK`); assert.deepEqual([c.type, c.dmg.isSkill], ['arts', true]); }
     // the move onto the target's tile, the 6 s state
     const moves = h.hooksOf('deploy').filter((c) => c.unit === u && c.move);
@@ -307,10 +311,13 @@ test('S2 赤霄·绝影-驰 (MANUAL, 技能范围 x-1, data SKILL_RANGE): 10 sla
     assert.equal(from(h, u, (c) => c.dmg.isAttack && c.t < moves[0].t).length, 0, `T${tier}: no attack while slashing`);
     assert.deepEqual([u.tileR, u.tileC], [11, 6], `T${tier}: moved onto its tile`);
     assert.ok(!u.s.flags.invulnerable && !u.s.flags.noBlock, `T${tier}: the slashing is over`);
+    assert.ok(u.s.flags.noSp && u.s.flags.silence, `T${tier}: 阻回 and 静默 through the landing clip`);
     approx(u.s.atk, u.base.atk * (1 + 0.16 + sk.bb['chen3_s2[respawn_buff].atk']), `T${tier}: ATK`);
     approx(u.s.dodgePhys, sk.bb['chen3_s2[respawn_buff].prob'], `T${tier}: physical dodge`);
     approx(u.s.dodgeArts, sk.bb['chen3_s2[respawn_buff].prob'], `T${tier}: arts dodge`);
     approx(u.skill.timeLeft, 6, `T${tier}: 6 s from the move`, 0.05);
+    h.run(1.05);
+    assert.ok(!u.s.flags.noSp && !u.s.flags.silence, `T${tier}: the landing clip (1 s) is over`);
     h.runUntil(() => !u.skill.active, 7);
     approx(u.s.atk, u.base.atk * 1.16, `T${tier}: back`);
     assert.equal(from(h, u, (c) => tagged(c, 'chen3:slash') && c.target === far).length, 0, `T${tier}: the farther one is never slashed`);

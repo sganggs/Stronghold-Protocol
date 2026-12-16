@@ -1546,7 +1546,12 @@ test('号角 S1 / 塞雷娅 S1 (自动触发, elite: 2 charges): hits never arm 
     for (let i = 0; i < 3; i++) h.b.dealDamage(e, u, { amount: 10, type: 'phys' });
     assert.equal(starts().length, 0, 'hits do not arm it');
     assert.ok(h.runUntil(() => starts().length >= 2, 15), 'both charges are cast');
+    // (a 1.2 s cast clip each — 方舟测评#4, §37.520: its shot on frame 11; the next cast waits for her next attack)
+    const t1 = u.skill.lastStart;
+    assert.ok(h.runUntil(() => h.hooksOf('attack').filter((c) => c.attacker === u && c.isSkill).length >= 2, 2), 'the second shot');
     const shots = h.hooksOf('attack').filter((c) => c.attacker === u && c.isSkill);
+    assert.equal(Math.round((shots[1].t - t1) * 30), 11, 'the shot on frame 11 of its cast');
+    assert.ok(Math.round((t1 - starts()[0].t) * 30) >= Math.round(u.s.interval * 30), 'the casts one attack interval apart (her cycle counts from the cast)');
     assert.equal(new Set(shots.slice(0, 2).map((c) => c.t)).size, 2, 'one charge per attack');
     done(h);
   }

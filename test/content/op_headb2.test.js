@@ -23,7 +23,8 @@ const HAMX = 'uniequip_002_headb2';
 const S1 = 'skchr_headb2_1', S2 = 'skchr_headb2_2', S3 = 'skchr_headb2_3';
 const TIDE = 'talent:headb2:tide';
 /** The Skill_3 clip of the battle skeleton (30 fps): OnAttack at frames 33 / 84 / 133 / 182 / 233, 277 frames long. */
-const HAMMER_T = [33, 84, 133, 182, 233].map((f) => f / 30), SKILL3_T = 277 / 30;
+// 方舟测评#69 (§37.520): the hammers on frames 34, 85, 134, 183, 234 of the cast, the clip 277 frames
+const HAMMER_T = [34, 85, 134, 183, 234].map((f) => f / 30), SKILL3_T = 277 / 30;
 /** Row 11 of the flat stage with one 高台 at (11, 7) — diagonal to the tile ahead of her (10, 6) — or a row of four. */
 const ONE_HIGH = { 11: '##hrrrr#rrfrrrrrrrf##' };
 const FOUR_HIGH = { 11: '##hrrrr####rrrrrrrf##' };
@@ -256,7 +257,7 @@ test('S2 绝不罢休 (AUTO, SP_FULL — a self buff): at full SP with no enemy,
   }
 });
 
-test('S3 无可抵挡 (MANUAL, data CUSTOM_RANGE): five hammers on the Skill_3 clip\'s attack events (1.1 … 7.77 s), no normal attack, 9.23 s; the target ahead atk_scale × ATK, the others within 1.5 the splash; ATK +atk_base, +30 % per hammer; 高台 ×3.5 with 束缚, spreading k − 1 steps (0.1 s, then 0.125 s a step)', () => {
+test('S3 无可抵挡 (MANUAL, data CUSTOM_RANGE): five hammers on the chart\'s frames 34 … 234 (1.13 … 7.8 s), no normal attack, 9.23 s; the target ahead atk_scale × ATK, the others within 1.5 the splash; ATK +atk_base, +30 % per hammer; 高台 ×3.5 with 束缚, spreading k − 1 steps (0.1 s, then 0.125 s a step)', () => {
   for (const [tier, elite, mod] of [[5, false, null], [6, true, HAMX]]) {
     const sk = skillOf(tier, elite, S3);
     const { h, u } = field({ tier, elite, mod, skill: 2, rows: FOUR_HIGH, seed: 17 });
@@ -298,7 +299,7 @@ test('S3 无可抵挡 (MANUAL, data CUSTOM_RANGE): five hammers on the Skill_3 c
   }
 });
 
-test('S3: leaving the field stops the 高台 spread at once; a hammer due while she is stunned is lost', () => {
+test('S3: leaving the field stops the 高台 spread at once; a 晕眩 or 睡眠 ends it (方舟测评#69 「会因为眩晕和睡眠效果导致技能结束」), a 冻结 only loses the hammer due', () => {
   const { h, u } = field({ tier: 6, elite: true, skill: 2, rows: FOUR_HIGH, seed: 17 });
   const under = [7, 8, 9, 10].map((c) => h.spawn('enemy_dummy', { pos: [12, c] }));
   h.spawn('enemy_dummy', { pos: [10, 6] });
@@ -311,14 +312,27 @@ test('S3: leaving the field stops the 高台 spread at once; a hammer due while 
   const counts = under.map((e) => dmgOn(h, e, (c) => c.t >= t0 && highland(c)).length);
   assert.deepEqual(counts, [4, 2, 1, 0], 'the 4th round stopped after its first step: (11, 8) / (11, 9) / (11, 10) keep the earlier rounds only');
   done(h);
-  // stunned through the 1st hammer (1.1 s)
+  // stunned or asleep before the 1st hammer (1.13 s): the skill ends, no hammer
+  for (const status of ['stun', 'sleep']) {
+    const s = field({ tier: 5, skill: 2, seed: 17 });
+    const main = s.h.spawn('enemy_dummy', { pos: [10, 6] });
+    s.u.skill.gainSp(999);
+    assert.ok(s.h.runUntil(() => s.u.skill.active, 1));
+    s.h.run(1.0);
+    s.h.b.applyStatus(s.u, status, { duration: 1.5, source: null, force: true });
+    assert.ok(!s.u.skill.active, `${status}: the skill ends`);
+    s.h.run(9);
+    assert.equal(dmgOn(s.h, main, hammerHit).length, 0, `${status}: no hammer`);
+    done(s.h);
+  }
+  // frozen through the 1st hammer: that one is lost, the others land
   const s = field({ tier: 5, skill: 2, seed: 17 });
   const main = s.h.spawn('enemy_dummy', { pos: [10, 6] });
   s.u.skill.gainSp(999);
   assert.ok(s.h.runUntil(() => s.u.skill.active, 1));
   s.h.run(1.0);
-  s.h.b.applyStatus(s.u, 'stun', { duration: 1.5, source: null });
+  s.h.b.applyStatus(s.u, 'freeze', { duration: 1.5, source: null, force: true });
   s.h.runUntil(() => !s.u.skill.active, 12);
-  assert.equal(dmgOn(s.h, main, hammerHit).length, 4, 'four hammers landed');
+  assert.equal(dmgOn(s.h, main, hammerHit).length, 4, '冻结: four hammers landed');
   done(s.h);
 });

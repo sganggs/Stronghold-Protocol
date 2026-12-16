@@ -97,8 +97,15 @@ const RING_DELAY_S1 = 0.07;
 /** projectile_char_leizi2_s3: speed, lifetime, one hit per enemy per this long; the S3 attack's `_triggerDelta`. */
 const CURRENT_SPEED = 1;
 const CURRENT_LIFE = 3.1;
-const CURRENT_REHIT = 0.6;
-const CURRENT_GAP = 0.28;
+/**
+ * 方舟测评#57 (BV19Ju5zMEUo) 9:26's chart (§37.520): 「普攻伤害 0 / 上电流伤害 1 / 右电流 9 / 下电流 17 / 左电流 25」 — the currents
+ * (up, right, down, left) one frame after the hit and 8 frames apart, and each judging every 19 frames rather than the
+ * described 0.6 s (five judgements in 3.1 s): the first current one frame after the hit, the next three 8 frames apart, one judgement per enemy every 19
+ * frames (until round 115: at the hit, 0.28 s apart, every 0.6 s).
+ */
+export const CURRENT_REHIT = 19 / 30;
+export const CURRENT_FIRST = 1 / 30;
+export const CURRENT_GAP = 8 / 30;
 /** PRTS: "依次生成向上/向右/向下/向左移动的电流" — screen directions as [dRow, dCol] (row 0 is the bottom). */
 const CURRENT_DIRS = Object.freeze([[1, 0], [0, 1], [-1, 0], [0, -1]]);
 const FOUR = Object.freeze([[1, 0], [0, 1], [-1, 0], [0, -1]]);
@@ -225,8 +232,7 @@ export default {
                   if (!up(unit) || unit.deploySeq !== seq) return;
                   (unit.mem.leiziCurrents ??= []).push({ x, y, dr, dc, life: CURRENT_LIFE, seq, hitAt: new Map() });
                 };
-                if (i === 0) spawn();
-                else battle.after(CURRENT_GAP * i, spawn, { owner: unit });
+                battle.after(CURRENT_FIRST + CURRENT_GAP * i, spawn, { owner: unit });
               });
               battle.fx('pulse', { x, y, id: unit.id, skill: 'leizi2:current' });
             },

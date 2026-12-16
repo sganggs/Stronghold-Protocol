@@ -8,6 +8,10 @@ import {
 } from '../shared/tier6.js';
 import { holdProtect, byEnemyDamage } from '../shared/tier1.js';
 
+/** S2's timeline (方舟测评#50, §37.520): the burst on frame 16 of the cast, the teleport on frame 20. */
+export const S2_BURST = 16 / 30;
+export const S2_PULL = 20 / 30;
+
 /**
  * "传送至自身位置": a ground enemy that can reach `unit`'s tile on the ground grid is moved onto it (unblocked, its
  * route re-planned from there — the engine then blocks it on that tile when capacity allows). Flyers stay, and so does a
@@ -59,20 +63,31 @@ function yu(bb, chess, def) {
     // + the ground-reachable ones teleported onto his tile (leaders too, unless 自缚: teleportEnemy); block +block_cnt, HP /
     // ATK +, normal attacks deal arts damage. The burst hits air units too [ASSUMED: no 对空 note on PRTS]; the teleport
     // takes ground units only ("地面可达目标"). The 'pull' fx only when someone was teleported (each one also gets its own
-    // 'teleport' fx). PRTS's 0.13 s between the damage and the teleport is not modelled (same tick).
+    // 'teleport' fx). 方舟测评#50 (BV18JF9efE1R) 4:42 「二技能时间轴：开启技能 0 / 造成伤害 16 / 触发传送 20 / 第一次触发一天赋 36」
+    // (§37.520; PRTS: 0.13 s between the damage and the teleport): the burst on frame 16 of the cast — its victims picked
+    // then — and the teleport of those still there on frame 20; the 黄条 and its stats from the cast [ASSUMED: no 前摇 is
+    // charted], the two steps still resolve if he is stunned meanwhile [ASSUMED: the skill's opening, not an attack].
     skchr_yu_2: {
       kind: 'duration',
       // [ASSUMED] its burst and teleport pick enemies; 白铁's 铁钳号 alone does not open it (skills.js allyTargetsOk)
       allyTargets: false,
       mods: { hpPct: num(bb.max_hp), atkPct: num(bb.atk), blockCnt: num(bb.block_cnt) },
       attack: { dmgType: 'arts' },
-      onStart({ battle, unit }) {
-        const grid = skillGridOf(def) || AROUND8;
-        const foes = battle.unitsInGrid(unit, grid, { side: 'enemy' }).filter((e) => canTargetEnemy(unit, e, ANY));
-        for (const e of foes) battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 1), type: 'arts', isSkill: true, tags: ['skill'] });
-        let n = 0;
-        for (const e of foes) if (teleportEnemy(battle, unit, e)) n++;
-        if (n > 0) battle.fx('pull', { x: unit.x, y: unit.y, id: unit.id, n });
+      onStart({ battle, unit, skill }) {
+        const cast = skill.activations;
+        const on = () => unit.alive && skill.active && skill.activations === cast;
+        battle.after(S2_BURST, () => {
+          if (!on()) return;
+          const grid = skillGridOf(def) || AROUND8;
+          const foes = battle.unitsInGrid(unit, grid, { side: 'enemy' }).filter((e) => canTargetEnemy(unit, e, ANY));
+          for (const e of foes) battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 1), type: 'arts', isSkill: true, tags: ['skill', 'yu:s2'] });
+          battle.after(S2_PULL - S2_BURST, () => {
+            if (!on()) return;
+            let n = 0;
+            for (const e of foes) if (e.alive && teleportEnemy(battle, unit, e)) n++;
+            if (n > 0) battle.fx('pull', { x: unit.x, y: unit.y, id: unit.id, n });
+          }, { owner: unit });
+        }, { owner: unit });
       },
     },
   };

@@ -75,6 +75,12 @@ const S2_RADIUS = 1.2;
 const X6 = Object.freeze([[2, 0], [1, 0], [0, -2], [0, -1], [0, 0], [0, 1], [0, 2], [-1, 0], [-2, 0]]);
 /** S3's delayed trigger when the blackboard carries none (PRTS 备注 "延迟触发时长为2s"). */
 const S3_DELAY = 2;
+/**
+ * A trap explodes TRAP_WINDUP after it is set off (§37.520): 方舟测评#8 (BV1gS4y1H7Y5) 4:06 — a trap's explosion has a 0.4 s 前摇; 5:14 — so
+ * S3's chain delay, 2 s on PRTS, is 2.4 s in fact — a chained trap waits S3_DELAY and then its own 前摇. The enemy
+ * that stepped on a 单体 trap is its victim wherever it stands then; an area trap takes whoever is in its area then.
+ */
+export const TRAP_WINDUP = 0.4;
 /** How often a used-up piece checks its redeploy conditions. */
 const WATCH = 0.25;
 const GROUND = Object.freeze({ canHitFly: false, groundOnly: true });
@@ -174,6 +180,12 @@ export default {
     function fire(battle, unit, t, e) {
       if (!t.alive || t.mem.dorFired) return;
       t.mem.dorFired = true;
+      const seq = t.deploySeq;
+      battle.after(TRAP_WINDUP, () => { if (t.alive && t.deploySeq === seq) explode(battle, unit, t, e); }, { owner: t });
+    }
+
+    /** The trap's explosion (TRAP_WINDUP after `fire`). */
+    function explode(battle, unit, t, e) {
       const sk = t.def?.skill ?? null;
       const tb2 = sk?.bb ?? {};
       const id = sk?.id ?? TS1;

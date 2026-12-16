@@ -7,6 +7,12 @@ import {
 } from '../shared/tier3.js';
 import { damageAttackType } from '../../../attack.js';
 
+/**
+ * 忍冬 S2's cast clip (§37.520): 方舟测评#48 (BV1hYmSYnEE7) 4:52 — a 0.2 s 前摇, 1.2 s of 阻回 in all, 1.4 s for two casts in
+ * a row (the stun) — the hit 6 frames into a 36-frame clip (her skeleton: Skill_2 36 frames, OnAttack at 3; only 0.2 s makes the 1.4 s
+ * double cast true) [ASSUMED: the hit on 6]. No attack, no other cast and no SP in the clip (skills.js SkillSpec `cast`).
+ */
+export const S2_CAST = Object.freeze({ time: 36 / 30, hit: 6 / 30 });
 /** 忍冬 S3's 迷彩 (until her next cast): its own buff key, never merged with another unit status. */
 const CAMOU_KEY = 'vulpis:camou';
 
@@ -21,7 +27,8 @@ export default {
   //      regen; 精锐 module SOL-X: ATK/DEF + while blocking
   //      S1 小施惩戒 (charges): next attack + extra_damage_ratio × ATK arts and +cost DP; S2 坠刃拷问 (charges, the data rule
   //      SKILL_RANGE: fires once an enemy is inside its own range 3-12, charges 3 s apart): +cost DP, ≤ max_target enemies of that range take atk_scale arts and
-  //      停顿 — the ones already 停顿 are also stunned; its targets come from the 3-12 only (PRTS S2 备注 "可对空；无法选中被自身
+  //      停顿 — the ones already 停顿 are also stunned (a 36-frame cast clip: +cost DP at the cast, the hit on frame 6 —
+  //      `S2_CAST`); its targets come from the 3-12 only (PRTS S2 备注 "可对空；无法选中被自身
   //      阻挡而没有位于技能范围内的敌人" — an S2 note, not S3's: S3 隐狐之艺 has none, its client selector is the standard
   //      「同时攻击阻挡的所有敌人」 one). (SOL-Y "首次部署时部署费用-4": the initial deployment is free.)
   chess_char_3_18_a: (bb, chess, def) => {
@@ -70,9 +77,12 @@ export default {
           const n = Math.max(1, Math.floor(num(s.bb.max_target, 6)));
           return {
             kind: instantKindOf(s),
+            cast: S2_CAST,
             onStart({ battle, unit }) {
               const dp = num(s.bb.cost, 0);
               if (dp > 0) { battle.addDp(unit.ownerId, dp, unit); fx(battle, 'dp', unit, { n: dp }); }
+            },
+            onCast({ battle, unit }) {   // the hit frame: its targets picked then
               const list = enemiesOn(battle, unit, gridKeys(grid ?? unit.rangeGrid, unit), n);
               for (const e of list) {
                 const was = !!e.findBuff('sluggish'); // "若敌人已经处于停顿状态" (before this cast)

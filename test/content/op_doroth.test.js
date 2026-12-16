@@ -11,6 +11,7 @@ import { readFileSync } from 'node:fs';
 import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
 import { KITTED_CHARS, OPERATOR_KITS, KITS } from '../../server/sim/content/kits/index.js';
 import { diyPool, validateDiyPicks } from '../../shared/diy.js';
+import { TRAP_WINDUP } from '../../server/sim/content/kits/ops/op-doroth.js';
 
 const load = (f) => JSON.parse(readFileSync(new URL(`../../data/${f}.json`, import.meta.url), 'utf8'));
 const CHESS = load('chess');
@@ -41,6 +42,8 @@ const FORMS_ALL = [[5, false, null], [6, false, null], ...[5, 6].flatMap((t) => 
 const label = ([tier, elite, mod]) => `T${tier} ${elite ? 'elite' : 'normal'} ${mod ?? 'none'}`;
 
 /** 多萝西 as uid 1 at (10, 4) facing RIGHT; `pieces` = the tiles of her placed traps (uids 2…). */
+/** A trap set off in this tick explodes TRAP_WINDUP later (方舟测评#8 「夹子爆炸也有0.4秒的前摇」, §37.520): step through both. */
+function goOff(h) { h.step(); h.run(TRAP_WINDUP); }
 function field({ tier = 5, elite = false, mod = null, skill = 0, pieces = [], dp = 0, seed = 5, others = [] } = {}) {
   const units = [{ uid: 1, diy: { slot: SLOT[tier], charId: DOR, skillIndex: skill, uniEquipId: mod }, elite, row: 10, col: 4 }];
   pieces.forEach(([r, c], i) => units.push({ uid: 2 + i, kind: 'token', tokenId: TRAP, ownerUid: 1, row: r, col: c }));
@@ -175,6 +178,8 @@ test('the trap goes off under the first selectable ground enemy on its tile (fly
     const e = h.spawn('enemy_dummy', { pos: [9, 6] });
     const near = h.spawn('enemy_dummy', { pos: [9, 7] });
     h.step();
+    assert.ok(t.alive && trapHits(h).length === 0, `${label(f)}: set off — the explosion 0.4 s later`);
+    h.run(TRAP_WINDUP);
     assert.ok(!t.alive, `${label(f)}: used up`);
     const hits = trapHits(h);
     assert.deepEqual(hits.map((c) => c.target), [e], `${label(f)}: only the enemy on it`);
@@ -202,7 +207,7 @@ test('S2 流沙区域生成: every selectable ground enemy within 1.2 takes atk_
       const b = h.spawn('enemy_dummy', { pos: [10, 6] });   // 1.0 away
       const c = h.spawn('enemy_dummy', { pos: [10, 7] });   // 1.41 away: outside
       const fl = h.spawn('enemy_fly', { pos: [9, 7] });
-      h.step();
+      goOff(h);
       const hits = trapHits(h);
       assert.deepEqual(hits.map((x) => x.target).sort((p, q) => p.id - q.id), [a, b], `${label(f)}: within 1.2, ground only`);
       const dbl = t.mem.dorDouble ? 2 : 1;
@@ -214,7 +219,7 @@ test('S2 流沙区域生成: every selectable ground enemy within 1.2 takes atk_
     {
       const { h } = field({ tier, elite, mod, skill: 1, pieces: [[9, 6]] });
       const a = h.spawn('enemy_dummy', { pos: [9, 6] });
-      h.step();
+      goOff(h);
       approx(h.hooksOf('statusApplied').find((x) => x.target === a && x.status === 'bind').duration, tb.duration_2, `${label(f)}: one enemy ⇒ duration_2`);
       done(h);
     }
@@ -233,7 +238,7 @@ test('S3 高速共振排障: every selectable ground enemy on its x-6 takes atk_
     const e = h.spawn('enemy_dummy', { pos: [9, 5] });
     const side = h.spawn('enemy_dummy', { pos: [11, 5] });   // A's x-6 ([2, 0] … facing RIGHT: (11, 5))
     const off = h.spawn('enemy_dummy', { pos: [10, 6] });    // diagonal: not on A's x-6
-    h.step();
+    goOff(h);
     const t0 = h.b.time;
     assert.ok(!A.alive && B.alive && C.alive, `${label(f)}: A went off`);
     const hitsA = trapHits(h).filter((x) => x.source === A);
@@ -244,9 +249,9 @@ test('S3 高速共振排障: every selectable ground enemy on its x-6 takes atk_
     approx(h.hooksOf('statusApplied').find((x) => x.target === e && x.status === 'sluggish').duration, tv.bb.sluggish, `${label(f)}: 停顿`);
     assert.ok(!off.findBuff('sluggish'));
     assert.ok(h.runUntil(() => !B.alive, 3), `${label(f)}: B goes off`);
-    approx(h.b.time - t0, 2, `${label(f)}: 2 s later`, 0.05);
+    approx(h.b.time - t0, 2 + TRAP_WINDUP, `${label(f)}: 2.4 s later (「实际上这个延迟时间为2.4秒」)`, 0.05);
     assert.ok(h.runUntil(() => !C.alive, 3), `${label(f)}: C after B`);
-    approx(h.b.time - t0, 4, `${label(f)}: 2 s after B`, 0.05);
+    approx(h.b.time - t0, 2 * (2 + TRAP_WINDUP), `${label(f)}: 2.4 s after B`, 0.05);
     done(h);
   }
 });
@@ -262,7 +267,7 @@ test('T2 梦想家: every trap that goes off gives her ATK +2 % (TRP-Y stage 3: 
       const t = piece(h, 2);
       const atk0 = u.s.atk;
       h.spawn('enemy_dummy', { pos: [9, 6] });
-      h.step();
+      goOff(h);
       const b = u.findBuff('talent:doroth:dream');
       assert.deepEqual([b?.stacks, b?.mods], [1, { atkPct: t1.atk }], `${label(f)} S${skill + 1}: one stack`);
       const hit = trapHits(h).find((x) => x.source === t);
@@ -277,7 +282,7 @@ test('T2 梦想家: every trap that goes off gives her ATK +2 % (TRP-Y stage 3: 
   const trap = piece(h, 2);
   for (let i = 0; i < 14; i++) {
     const e = h.spawn('enemy_dummy', { pos: [9, 6] });
-    h.step();
+    goOff(h);
     h.b.kill(e, null);
     trap.mem.dorFired = false;
     if (!trap.alive) h.b.redeploy(trap, { free: true });
@@ -296,7 +301,7 @@ test('a used-up piece comes back on its tile once the card is ready (5 s after t
     for (const t of alive(h)) if (t.uid == null) h.b.retreat(t, { reason: 'expired', permanent: true });
     const p = piece(h, 2);
     const e = h.spawn('enemy_dummy', { pos: [9, 6] });
-    h.step();
+    goOff(h);
     assert.ok(!p.alive && !p.removed, `${label(f)}: used up, still its tile's piece`);
     h.run(6);
     assert.ok(!p.alive, `${label(f)}: not on a ground enemy (and no DP)`);
@@ -312,9 +317,9 @@ test('a used-up piece comes back on its tile once the card is ready (5 s after t
     // the card's redeploy time: a second used-up piece waits 5 s from that deployment
     const q = piece(h, 3);
     const e2 = h.spawn('enemy_dummy', { pos: [9, 8] });
-    h.step();
-    h.b.kill(e2, null);
     const back = h.b.time;
+    goOff(h);
+    h.b.kill(e2, null);
     h.runUntil(() => q.alive, 10);
     assert.ok(h.b.time - back >= 5 - 0.35 - 1e-9 && q.alive, `${label(f)}: after the card's 5 s`);
     // her traps leave with her; the pieces come back after her redeploy
@@ -350,7 +355,7 @@ test('TRP-Y 童话书: each trap deployment has a 20 % chance to be a ×2 trap (
     if (y) {
       const t = alive(h).find((x) => x.mem.dorDouble) ?? alive(h)[0];
       const e = h.spawn('enemy_dummy', { pos: [t.tileR, t.tileC] });
-      h.step();
+      goOff(h);
       const hit = trapHits(h).find((x) => x.source === t && x.target === e);
       approx(hit.amount, u.base.atk * (1 + talentOf(tier, elite, mod, 1).atk) * tokOf(tier, elite, 0, mod).skill.bb.atk_scale * (t.mem.dorDouble ? 2 : 1), `${label(f)}: ×2`, 1e-6);
       assert.ok(h.eventsOf('fx').some((x) => x[1] === 'mark' && x[4]?.kind === 'doroth:double'));
@@ -380,7 +385,7 @@ test('TRP-X 梦中人: traps cost 2, limit / stock 13; stage 3: 3 traps at her d
       for (let i = 0; i < 11; i++) h0.b.addBuff(u0, { key: 'talent:doroth:dream', refresh: 'stack', stacks: 1, maxStacks: 12, mods: { atkPct: 0.02 } });
       const spare = alive(h0).find((t) => t.uid == null);
       h0.spawn('enemy_dummy', { pos: [spare.tileR, spare.tileC] });
-      h0.step();
+      goOff(h0);
       assert.equal(u0.findBuff('talent:doroth:dream').stacks, 12);
       const after = alive(h0).filter((t) => t.uid == null).length;
       assert.equal(after, Math.min(13 - 3, before - 1 + 3), 'one more per placed piece standing (inside the limit)');

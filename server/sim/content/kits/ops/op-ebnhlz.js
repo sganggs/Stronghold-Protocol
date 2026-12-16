@@ -39,7 +39,10 @@
 //   (PRTS "大幅度缩短(*0.2)": batMod's ratio reading), every attack attack@atk_scale × ATK; the energies released meanwhile
 //   use that scale too (备注 "该技能的“每次攻击的攻击倍率”会实时应用在特性积攒的“攻击能量”抛射物上") × the energy scale.
 //   `attack@cnt` (1) has no text [unused].
-// - S2 荒芜回响 (AUTO, instant): cast at full SP as soon as one placeable tile of his attack range is free — no enemy needed
+// - S2 荒芜回响 (AUTO, instant; a 1 s cast clip — skills.js SkillSpec `cast`, §37.520: 方舟测评#7 (BV1z3411g7Eh) 3:15 「该技能阻回
+//   时间只有一秒，前摇0.5秒」, his skeleton's Skill_2 30 frames with OnAttack at 11 — the remnants placed on frame 11 [ASSUMED:
+//   the skeleton's hit; the video gives seconds only], no attack and no SP until frame 30; no free tile then ⇒ none placed,
+//   the cast spent [ASSUMED]): cast at full SP as soon as one placeable tile of his attack range is free — no enemy needed
 //   (PRTS 备注 "攻击范围内不存在可部署位时，技能不会被触发"; the skill prefab's `_trigger._minTileNum` 1 — O20's report; 0.2.0 WE2:
 //   until then the data's DEFAULT waited for an enemy in his range; `trigger: 'NEVER'` + this kit's cast, the pattern of
 //   伺夜's conditional casts): spends every
@@ -71,6 +74,8 @@ import { hypot } from '../../../detmath.js';
 
 const S1 = 'skchr_ebnhlz_1';
 const S2 = 'skchr_ebnhlz_2';
+/** S2's cast clip (header): the remnants on frame 11 of a 30-frame clip. */
+export const S2_CAST = Object.freeze({ time: 30 / 30, hit: 11 / 30 });
 const S3 = 'skchr_ebnhlz_3';
 /** 旧日残影, his S2 summon. */
 export const REMNANT = 'token_10024_ebnhlz_rcube';
@@ -241,9 +246,12 @@ export default {
         [S2]: {
           kind: 'instant',
           trigger: 'NEVER',   // the kit's cast (install): full SP and one free placeable tile in his range
-          onStart({ battle, unit, skill }) {
+          // "攻击范围内不存在可部署位时，技能不会被触发"
+          castIf: ({ battle, unit }) => remnantTiles(battle, unit).length > 0,
+          cast: S2_CAST,
+          onCast({ battle, unit }) {   // the hit frame (S2_CAST): the remnants on the tiles free then [ASSUMED: none ⇒ spent]
             const tiles = remnantTiles(battle, unit);
-            if (!tiles.length) { skill.addCharge(1); return; }   // "攻击范围内不存在可部署位时，技能不会被触发"
+            if (!tiles.length) return;
             const v = stateOf(unit);
             const count = Math.min(v.n + v.e + 1, tiles.length);
             let spend = count - 1;

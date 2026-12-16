@@ -325,11 +325,17 @@ test('Eyjafjalla alter S2 refreshes its source pool; element barriers absorb bef
   const pool = u.s.atk * scale;
   assert.ok(pool > 0);
   assert.ok(u.skill.activate('test', { free: true }));
+  h.step(9);   // S2 is a 1 s cast clip: the barrier on frame 8 (方舟测评#27, §37.520)
   h.b.dealElementDamage({ target: t, amount: pool * 0.2, element: 'burn' });
   assert.equal(t.elem.burn, 0);
+  assert.ok(h.runUntil(() => !u.skill.cast, 2));
   assert.ok(u.skill.activate('test', { free: true }));
+  h.step(9);
   const intake = t.s.elemTakenMul * 0.5;
-  const applied = h.b.dealElementDamage({ target: t, amount: pool * 1.1, element: 'burn' });
-  assert.ok(Math.abs(applied - pool * 0.1 * intake) < 1e-8);
+  // (the clips took long enough for her 火山灰疗愈 aura to reach the patient: its cut comes before the barrier)
+  const cut = t.findBuff('agoat2:ash')?.data?.epCut ?? 0;
+  const applied = h.b.dealElementDamage({ target: t, amount: pool * 1.5, element: 'burn' });
+  const want = (pool * 1.5 * (1 - cut) - pool) * intake;
+  assert.ok(want > 0 && Math.abs(applied - want) < 1e-8, `${applied} vs ${want}`);
   assert.ok(Math.abs(t.elem.burn - applied) < 1e-8);
 });

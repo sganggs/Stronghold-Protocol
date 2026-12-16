@@ -27,10 +27,12 @@
 // - S2 拂尘 (MANUAL, 可充能 2 次; data SKILL_RANGE on its x-4): at once up to max_target enemies around him (PRTS 备注
 //   "可对空，优先选择自身第一天赋生效中的>自身阻挡的>仇恨值最高的敌人") take atk_scale × ATK physical, and those he marked are
 //   浮空 for 2 s (chyue_s_2_levitate: ground enemies only — the engine refuses data flyers); then the second segment
-//   (SecAttack, outside the skill — 0.5 s later: his skeleton's Skill_2_Begin hits at 0.367 s of its 0.833 s, Skill_2_End
-//   at 0.033 s): every 浮空 enemy around him loses every 浮空 buff (chyue_s_2_finish_levitate), takes atk_scale_down × ATK
-//   physical and gets his mark (100 %, after that damage). The first segment lands at the cast [ASSUMED: the kits'
-//   instant convention — the clip's 0.367 s wind-up is not modelled].
+//   (SecAttack): every 浮空 enemy around him loses every 浮空 buff (chyue_s_2_finish_levitate), takes atk_scale_down × ATK
+//   physical and gets his mark (100 %, after that damage). A 2 s cast clip (skills.js SkillSpec `cast`, §37.520: 方舟测评#18
+//   (BV1uR4y1Y7Nq) 3:14 「该技能的阻回时间长达两秒」; his skeleton's Skill_2_Begin 0.833 s with OnAttack at 0.367 s +
+//   Skill_2_End 1.167 s with OnAttack at 0.033 s = 60 frames): the first segment on frame 11 (its victims picked then), the
+//   second on frame 26, no attack and no SP until frame 60 (万象为宾's ModifySp ignores 阻回: each segment's SP comes as it
+//   lands). Until round 115 the first segment came at the cast and the second 0.5 s later, with no lock.
 // - S3 我无 (MANUAL, attack SP; data DEFAULT): the next attack strikes its target and the ground enemies within 0.8 of it
 //   (PRTS 备注 "溅射半径0.8"; the skill cannot hit air) for atk_scale × ATK. Its cast_cnt-th cast of a deployment turns him
 //   (【变身】, chyue_s_3_end_check — "第五次开启本技能时【变身】（每次部署单独计算）"; that cast keeps its single strike, the
@@ -54,8 +56,8 @@ const X6 = Object.freeze([[2, 0], [1, 0], [0, -2], [0, -1], [0, 0], [0, 1], [0, 
 const S3_SPLASH = 0.8;
 /** S2 浮空 "持续2s" (PRTS 备注; chyue_s_2_levitate lifeTime 2). */
 const S2_LEVITATE = 2;
-/** S2's second segment after the first: the skeleton's OnAttack events (Skill_2_Begin 0.367 / 0.833 s, Skill_2_End 0.033 s). */
-const S2_SECOND_DELAY = 0.833 + 0.033 - 0.367;
+/** S2's cast clip (header): the segments on frames 11 and 26 of a 60-frame clip (the skeleton's OnAttack events). */
+export const S2_CAST = Object.freeze({ time: 60 / 30, hits: Object.freeze([11 / 30, 26 / 30]) });
 
 const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 const markKey = (unit) => `talent:chyue:mark#${unit.id}`;
@@ -118,7 +120,9 @@ export default {
         },
         [S2]: {
           kind: num(s2?.maxChargeTime, 1) > 1 ? 'charges' : 'instant',
-          onStart({ battle, unit }) {
+          cast: S2_CAST,
+          onCast({ battle, unit, hit }) {
+            if (hit === 1) { secondSegment(battle, unit, unit.deploySeq); return; }
             unit.mem.chyueKilled = false;
             const foes = battle.enemiesInKeys(s2Keys(unit), unit, { canHitFly: true });
             sortEnemyTargets(battle, unit, foes, null);   // the ones he blocks first, then aggro
@@ -131,10 +135,8 @@ export default {
               battle.dealDamage(unit, e, { amount: atk * num(b2.atk_scale, 1), type: 'phys', isSkill: true, tags: ['skill'] });
               if (lift && e.alive) battle.applyStatus(e, 'levitate', { duration: S2_LEVITATE, source: unit });
             }
-            const seq = unit.deploySeq;
-            battle.after(S2_SECOND_DELAY, () => secondSegment(battle, unit, seq), { owner: unit });
+            settle(unit);   // the first segment's 万象为宾
           },
-          onEnd({ unit }) { settle(unit); },
         },
         [S3]: {
           kind: 'instant',

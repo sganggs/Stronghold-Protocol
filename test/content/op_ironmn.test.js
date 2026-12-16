@@ -367,6 +367,12 @@ test('铁钳号·原型机\'s skill (5 SP, an enemy in its 3-13, flyers too): �
     const hp0 = c.hp;
     assert.ok(h.runUntil(() => c.skill.activations === 1, 1), `T${tier}: cast at full SP with an enemy in range`);
     approx(hp0 - c.hp, c.s.maxHp * 0.025, `T${tier}: −2.5 % max HP`);
+    // 「技能具有十帧阻回」 (方舟测评#14, §37.520): no SP — its 受击回复 included — until frame 10
+    const t0 = c.skill.lastStart, sp0 = c.skill.sp;
+    h.b.dealDamage(main, c, { amount: 10, type: 'phys' });
+    assert.equal(c.skill.sp, sp0, `T${tier}: a hit inside the 10 frames gives no SP`);
+    assert.ok(h.runUntil(() => !c.skill.cast, 1));
+    assert.equal(Math.round((h.b.time - t0) * 30) - 1, 10, `T${tier}: the lock ends on frame 10`);
     h.run(1);
     const by = (t) => h.hooksOf('damaged').filter((x) => x.source === c && x.target === t);
     assert.equal(by(main).length, 1, `T${tier}: the flyer is the first target (可对空)`);

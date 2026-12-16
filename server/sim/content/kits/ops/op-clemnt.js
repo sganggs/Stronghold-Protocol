@@ -5,9 +5,17 @@
 // 自缚, no 放逐 immunity, not a 巨型单位, current weight ≤ the load left — 8 at launch, lowered by each rider's weight),
 // 放逐 = 无法行动 + 无敌 + 不可阻挡 (PRTS 异常效果 ISOLATE), only a rider "behind" the cabin is moved onto it, and the stop
 // 0.4 tiles before an impassable edge. Still [ASSUMED]: the carriage updates once per sim tick, the vortex ends with the
-// skill, a released rider gives back exactly the load it took; S3 first bombardment at 0.5 s, then twice at 1 s
-// intervals, launched shots survive skill end.
+// skill, a released rider gives back exactly the load it took, launched shots survive skill end.
 // These pending confirmations are listed in DESIGN §28.1; keep each assumption local to this kit.
+// 方舟测评#77 (BV1CcWA6kEk2) frame charts (§37.520): S2 (5:41) — a 17-frame 前摇, the 黄条 on frame 18, the cabin out on 19 and
+// at its farthest on 65, the 放逐 over on 67, the skill hits from 73 every 18 frames, the vortex first on 105 then every 30:
+// a 前摇 (skills.js SkillSpec `windup`) of 18 frames — the SP spent at the cast, the 黄条, the cabin and the ASPD from frame
+// 18 — and the vortex's first damage 40 frames after the cabin stops (65 → 105), then every 30 frames. S3 (8:38) — a 5-frame
+// 前摇, the bullets on frame 6, the first hit on 22, a bombardment every 31 frames after the burst: the bullets from frame 6 (`windup` 6
+// frames) and a bombardment's three blasts 31 frames apart, the first 31 frames after the lock [ASSUMED: "爆条后每31帧" read
+// from the burst; until round 115 it was 0.5 s, then two more 1 s apart, with no evidence]. The rider moves from the 黄条
+// (frame 18, the chart's cabin one frame later) and the first attacks come as the engine makes them (ally attacks have no
+// wind-up here).
 
 import { num, talentBb, skillRec, up } from '../shared/tier1.js';
 import { absoluteRangeKeys, canTargetEnemy } from '../../../targeting.js';
@@ -21,7 +29,13 @@ const GROUND = Object.freeze({ canHitFly: false, groundOnly: true });
 const AIR = Object.freeze({ canHitFly: true });
 const SPEED = 2, DISTANCE = 3, CATCH_HALF = 0.55, VORTEX_RADIUS = 1.5;
 const SPLASH_RADIUS = 1.1; // PRTS 2026-10-10: collision test (foesInColliderRadius); four secondary targets take 100% ATK.
-const FIRST_BOMB = 0.5; // [ASSUMED] Neither PRTS nor the edited official demo settles the first landing offset.
+/** S2 / S3 前摇 (header): the 黄条 on frame 18 / 6 of the cast. */
+export const S2_WINDUP = 18 / 30;
+export const S3_WINDUP = 6 / 30;
+/** S2's vortex: its first damage 40 frames after the cabin stops (方舟测评#77: 65 → 105), then every 1 s. */
+export const VORTEX_FIRST = 40 / 30;
+/** S3: a bombardment's blasts 31 frames apart, the first 31 frames after the lock (header). */
+export const BOMB_EVERY = 31 / 30;
 const CAST = 'clemnt:cast', CARRY = 'clemnt:carry:';
 const skillBb = (raw, id) => skillRec(raw, id)?.bb ?? {};
 const tile = (u) => [Math.round(u.y), Math.round(u.x)];
@@ -56,8 +70,8 @@ export default {
       if (c.stopped) return;
       c.stopped = true;
       freePassengers(battle, unit);
-      // PRTS: vortex at the cabin's actual stopping position, radius 1.5, can hit air.
-      c.tick = 0;
+      // PRTS: vortex at the cabin's actual stopping position, radius 1.5, can hit air; its first damage VORTEX_FIRST later
+      c.tick = 1 - VORTEX_FIRST;
       battle.fx('tide', { x: c.x, y: c.y, r: VORTEX_RADIUS, dur: unit.skill.timeLeft, id: unit.id });
     };
     const startCabin = (battle, unit) => {
@@ -146,8 +160,8 @@ export default {
       m.tiles.set(key, battle.time + num(b3.projectile_life_time, 5));
       const keys = new Set([[r, c], [r + 1, c], [r - 1, c], [r, c + 1], [r, c - 1]].map(([rr, cc]) => rr * COLS + cc));
       const atk = unit.s.atk;
-      battle.fx('lock', { x: c, y: r, id: e.id, src: unit.id, dur: FIRST_BOMB });
-      for (let n = 0; n < 3; n++) battle.after(FIRST_BOMB + n, () => {
+      battle.fx('lock', { x: c, y: r, id: e.id, src: unit.id, dur: BOMB_EVERY });
+      for (let n = 0; n < 3; n++) battle.after(BOMB_EVERY * (n + 1), () => {
         battle.fx('blast', { x: c, y: r, r: 1.5, id: unit.id });
         for (const t of battle.enemies) {
           if (!canTargetEnemy(unit, t, GROUND) || !bodyInKeys(t, keys)) continue;
@@ -166,7 +180,7 @@ export default {
         [S1]: { kind: 'instant', attack: { atkScale: num(b1.atk_scale, 1),
           onHit(c) { rider(c, num(b1.ep_damage_ratio)); } } },
         [S2]: {
-          kind: 'duration', mods: { aspd: num(b2.attack_speed) },
+          kind: 'duration', windup: S2_WINDUP, mods: { aspd: num(b2.attack_speed) },
           targeting: { rangeGrid: skillRec(raw, S2)?.rangeGrid },
           attack: { atkScale: num(b2['attack@aoe_atk_scale'], 1), groundOnly: true,
             onEachHit({ battle, unit, target, kind, attackId }) {
@@ -186,7 +200,7 @@ export default {
           onEnd({ battle, unit }) { freePassengers(battle, unit); unit.mem.clemntCabin = null; },
         },
         [S3]: {
-          kind: 'ammo', ammo: num(b3.trigger_time, 10),
+          kind: 'ammo', windup: S3_WINDUP, ammo: num(b3.trigger_time, 10),
           targeting: { rangeGrid: skillRec(raw, S3)?.rangeGrid, maxTargets: num(b3['attack@max_target'], 3) },
           attack: { atkScale: num(b3['attack@atk_scale'], 1), onHit(c) { rider(c, num(b3['attack@ep_damage_ratio'])); } },
           onAttack(c) { c.noAmmo = true; },

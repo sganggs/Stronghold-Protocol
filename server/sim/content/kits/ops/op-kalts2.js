@@ -87,6 +87,13 @@ export const ANCHOR = 'token_10068_kalts2_mtship';
 const KALTS_MON3TR = 'token_10002_kalts_mon3tr';
 /** S2's damage / heal radius around the struck unit (PRTS S2 备注 "伤害与治疗溅射半径均为1.5"). */
 const S2_RADIUS = 1.5;
+/**
+ * S2's timeline from 方舟测评#70 (BV1MURRB6Enu) 8:16 (§37.520): a 20-frame 前摇, the bullets on frame 22, the first shot
+ * on 38 and then every 86 frames, the tenth on 812 and the end 71 frames later — the bullets (the 黄条) on frame 22 of the cast (skills.js SkillSpec `windup`), the skill on
+ * after its tenth shot for the rest of that attack's cycle (`ammoTail`), the two halves of a burst 13 frames apart.
+ */
+export const S2_WINDUP = 22 / 30;
+export const S2_SPLIT = 13 / 30;
 /** S1's aura refresh (charpack mode s1 Aura `_interval`). */
 const S1_AURA_IV = 0.3;
 /** S3: the first transport check after the cast (kalts2_s3_trigger_transporting triggerInterval). */
@@ -163,7 +170,11 @@ function s2Burst(battle, unit, target, attackId, b2) {
   };
   battle.fx('aoe', { x, y, radius: S2_RADIUS, id: unit.id, skill: TAG_S2 });
   battle.fx('healAoe', { x, y, radius: S2_RADIUS, id: unit.id });
-  if (onEnemy) { hurt(); mend(); } else { mend(); hurt(); }
+  // the second half S2_SPLIT later (方舟测评#70: on an ally the heal first and the damage 13 frames later, on an
+  // enemy the other way round), at the landing point with the landing's amounts [ASSUMED]; none once she has left the field
+  const [first, second] = onEnemy ? [hurt, mend] : [mend, hurt];
+  first();
+  battle.after(S2_SPLIT, () => { if (unit.alive) second(); }, { owner: unit });
 }
 
 /**
@@ -268,6 +279,8 @@ export default {
         [S1]: { kind: 'duration', mods: { atkPct: num(b1.atk), aspd: num(b1.attack_speed) } },
         [S2]: {
           kind: 'ammo',
+          windup: S2_WINDUP,
+          ammoTail: 'cycle',
           // The larger active range contains attack targets as well as patients (#406).
           trigger: { rule: 'ACTIVE_RANGE', grid: s2?.rangeGrid, enemies: true },
           ammo: Math.max(1, Math.floor(num(b2['attack@trigger_time'], 10))),

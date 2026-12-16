@@ -274,6 +274,7 @@ test('余 S2 (deliberate deviation, DESIGN §22.10): it fires with a ground enem
     assert.ok(yu.skill.active, 'cast in the first tick');
     assert.equal(castOf(h, yu).reason, 'SKILL_RANGE');
     assert.equal(yu.stats.taken, 0, 'nothing hit him');
+    h.step(20);   // the pull on frame 20 of the cast (方舟测评#50, §37.520)
     assert.deepEqual([e.y, e.x], [yu.tileR, yu.tileC], 'pulled onto his tile');
     h.step(1);
     assert.equal(e.blockedBy, yu, 'and blocked there');
@@ -308,6 +309,7 @@ test('余 S2: a leader inside x-1 is teleported onto his tile like any ground en
     yu.skill.gainSp(yu.skill.spCost, 'init', true);
     h.step(1);
     assert.ok(yu.skill.active && yu.skill.id === 'skchr_yu_2' && castOf(h, yu).reason === 'SKILL_RANGE', 'S2 cast (SKILL_RANGE)');
+    h.step(20);   // the burst on frame 16, the pull on frame 20 (§37.520)
     for (const e of [lucien, gun]) assert.deepEqual([e.y, e.x], [yu.tileR, yu.tileC], `${e.name} teleported onto 余`);
     assert.deepEqual([sami.x, sami.y], samiAt, '自缚: not a reachable target (PRTS 余 S2 备注)');
     const fx = h.eventsOf('fx').slice(fx0);
@@ -325,6 +327,7 @@ test('余 S2 with nobody to pull (a flyer on x-1 sets it off): the burst hits it
   const yu = h.unit('chess_char_6_03_a');
   const fly = h.b.enemies[0];
   assert.ok(fly.isFlying && yu.skill.active, 'cast: SKILL_RANGE counts any enemy on x-1');
+  h.step(20);   // the burst on frame 16, the pull on frame 20 (§37.520)
   assert.ok(fly.hp < fly.s.maxHp, 'the burst hits air units [ASSUMED]');
   const fx = h.eventsOf('fx').filter((e) => e[1] === 'teleport' || e[1] === 'pull');
   assert.deepEqual(fx, [], 'a flyer is no 地面可达目标: no teleport, no pull fx');
@@ -352,11 +355,18 @@ test('余 S2 on the real leader rounds: 假想敌：铳 teleported onto 余 walk
     assert.ok(e.isBoss && !e.s.flags.selfBound && e.route.legs.length > 1, 'a patrolling leader');
     e.mem.yuTest = true;
     const leg0 = e.route.legIdx;
+    // S2's burst and pull come on frames 16 / 20 of the cast (方舟测评#50, §37.520): hold the leader in x-1 until then
+    h.b.addBuff(e, { key: 'test:hold', flags: { noMove: true }, duration: 21 / 30 });
+    let replanned = null;   // its route at the teleport (the walk of that same tick may plan the new one at once)
+    const fx = h.b.fx.bind(h.b);
+    h.b.fx = (kind, p) => { if (kind === 'teleport' && p.id === e.id && replanned === null) replanned = e.route.pts === null; return fx(kind, p); };
     yu.skill.gainSp(yu.skill.spCost, 'init', true);
     h.step(1);
     assert.ok(yu.skill.active, 'S2 (SKILL_RANGE)');
-    assert.deepEqual([e.y, e.x], [yu.tileR, yu.tileC], 'teleported onto 余');
-    assert.equal(e.route.pts, null, 'its path is re-planned from there');
+    h.step(20);
+    // (on frame 20; it may already have taken its first step of walking on in that tick)
+    assert.ok(Math.hypot(e.y - yu.tileR, e.x - yu.tileC) < 0.05, `teleported onto 余 (${e.y}, ${e.x})`);
+    assert.equal(replanned, true, 'its path is re-planned from there');
     if (key === 'enemy_9017_achunt') {
       assert.ok(h.runUntil(() => e.route.legIdx !== leg0, 25), '不可阻挡: walks on to its next patrol checkpoint');
     } else {

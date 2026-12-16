@@ -505,3 +505,90 @@ test('SkillSpec cast: a cast clip holds attacks, other casts and SP for its leng
   assert.ok(clip.h.hooksOf('attack').length >= 1, 'the attack comes once the clip has ended');
   assert.ok(clip.u.skill.sp > 0, 'SP again after the clip');
 });
+
+test('SkillSpec ammoTail \'cycle\': an ammo skill stays on after its last bullet\'s attack for the rest of that attack\'s cycle — no attack, no SP — then ends (§37.520)', () => {
+  const run = (ammoTail) => {
+    const h = makeBattle({
+      defs: { chess: { t_sn: sniperWith({ spCost: 5, initSp: 5, duration: 0, spType: 'INCREASE_WITH_TIME' }, { stats: { atk: 100, bat: 1 } }) },
+        enemies: { enemy_dummy: dummy() } },
+      units: [{ chessId: 't_sn', row: 10, col: 4 }], enemies: [{ key: 'enemy_dummy', pos: [10, 6] }],
+      flags: { startOpCooldown: 0 },
+      kits: { t_sn: () => ({ skill: { kind: 'ammo', ammo: 2, attack: { atkScale: 1.5 }, ...(ammoTail ? { ammoTail } : {}) } }) },
+      setup(b) {
+        b.on('attack', (c) => atk.push([b.time, !!c.isSkill]));
+        b.on('skillEnd', () => ends.push(b.time));
+      },
+    });
+    const atk = [], ends = [];
+    return { h, atk, ends, u: h.unit('t_sn') };
+  };
+  const plain = run(null);
+  assert.ok(plain.h.runUntil(() => plain.ends.length > 0, 5));
+  const lastPlain = plain.atk.filter(([, sk]) => sk).at(-1)[0];
+  approx(plain.ends[0], lastPlain, 1e-9);
+  const t = run('cycle');
+  assert.ok(t.h.runUntil(() => t.atk.filter(([, sk]) => sk).length === 2, 5), 'two skill attacks');
+  const last = t.atk.at(-1)[0];
+  assert.ok(t.u.skill.active && t.u.skill.cast?.tail, 'still on after the last bullet');
+  const sp = t.u.skill.sp, sps = [];
+  t.h.b.on('tick', () => { if (t.u.skill.cast?.tail) sps.push(t.u.skill.sp); });
+  assert.ok(t.h.runUntil(() => t.ends.length > 0, 3));
+  assert.equal(Math.round((t.ends[0] - last) * 30), 30, 'one attack interval (1 s) later');
+  assert.equal(t.atk.filter(([time]) => time > last + 1e-9 && time < t.ends[0] - 1e-9).length, 0, 'no attack in the tail');
+  assert.ok(sps.length > 20 && sps.every((v) => v === sp), 'no SP in the tail');
+  t.h.step(2);
+  assert.ok(t.atk.some(([time, sk]) => !sk && time >= t.ends[0] - 1e-9), 'a normal attack once it has ended');
+});
+
+test('SkillSpec windup: a timed skill with a 前摇 spends its SP at the cast and starts its 黄条 `windup` s later — no attack, cast or SP before it; the mods, onStart and the duration from the 黄条 (§37.520)', () => {
+  const run = (windup) => {
+    const log = [];
+    const h = makeBattle({
+      defs: { chess: { t_sn: sniperWith({ spCost: 5, initSp: 5, duration: 2, spType: 'INCREASE_WITH_TIME' }, { stats: { atk: 100, bat: 1 } }) },
+        enemies: { enemy_dummy: dummy() } },
+      units: [{ chessId: 't_sn', row: 10, col: 4 }], enemies: [{ key: 'enemy_dummy', pos: [10, 6] }],
+      flags: { startOpCooldown: 0 },
+      kits: { t_sn: () => ({ skill: {
+        kind: 'duration', duration: 2, mods: { atkPct: 1 }, ...(windup ? { windup } : {}),
+        onStart: (c) => log.push(['start', c.reason]),
+      } }) },
+      hooks: ['skillStart'],
+      setup(b) {
+        b.on('attack', () => atk.push(b.time));
+        b.on('skillEnd', () => ends.push(b.time));
+      },
+    });
+    const atk = [], ends = [];
+    return { h, log, atk, ends, u: h.unit('t_sn') };
+  };
+  // no windup: the 黄条 starts at the cast and the attack it was cast before follows in the same check
+  const plain = run(0);
+  assert.ok(plain.h.runUntil(() => plain.u.skill.active, 2));
+  const p0 = plain.u.skill.lastStart;
+  assert.equal(plain.atk.length, 1);
+  approx(plain.atk[0], p0);
+  assert.ok(plain.h.runUntil(() => plain.ends.length > 0, 3));
+  assert.equal(Math.round((plain.ends[0] - p0) * 30), 60);
+  // a 10-frame windup
+  const w = run(10 / 30);
+  const u = w.u, sk = u.skill;
+  assert.ok(w.h.runUntil(() => sk.cast, 2), 'cast');
+  const t0 = sk.lastStart;
+  assert.equal(sk.active, false, 'no 黄条 yet');
+  assert.equal(sk.sp, 0, 'the SP is spent at the cast');
+  assert.deepEqual(w.log, [], 'onStart waits for the 黄条');
+  assert.equal(w.h.hooksOf('skillStart').length, 0);
+  assert.deepEqual(w.h.eventsOf('skill').map((e) => e[2]), [1], 'the client plays the clip from the cast');
+  approx(u.s.atk, 100);
+  assert.ok(w.h.runUntil(() => sk.active, 1), '黄条');
+  const t1 = sk.lastStart;
+  assert.equal(Math.round((t1 - t0) * 30), 10, '黄条 on frame 10');
+  assert.deepEqual(w.log, [['start', 'DEFAULT']]);
+  assert.equal(w.h.hooksOf('skillStart').length, 1);
+  approx(u.s.atk, 200);
+  assert.equal(sk.sp, 0, 'no SP during the windup');
+  assert.equal(w.atk.length, 1, 'no attack during the windup; the first at the 黄条');
+  approx(w.atk[0], t1);
+  assert.ok(w.h.runUntil(() => w.ends.length > 0, 3));
+  assert.equal(Math.round((w.ends[0] - t1) * 30), 60, 'the duration counts from the 黄条');
+});

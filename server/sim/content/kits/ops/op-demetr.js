@@ -34,10 +34,14 @@
 //   stage 3: 8 % per stack, +50 % at most.
 // - T2 街头直觉 (bb init_prob / dec_prob / trig_cnt): from every deployment — a 【移动】 is one (demetr_s3_t[born_sync]) —
 //   physical and arts dodge init_prob, −dec_prob each second trig_cnt times (80 % → 40 %), then stays.
-// - S1 家主的余裕 (AUTO, attack SP 4; data DEFAULT): the next attack strikes its target twice for atk_scale × ATK physical
-//   (`_additionalTimes` 1 — both strikes land in the attack [ASSUMED: the skeleton's 0.2 s between them is not modelled]);
-//   each strike adds a 【手段】 stack.
-// - S2 军师的手段 (MANUAL, 15 / 18 s; data ACTIVE_RANGE on its 3-13): range 3-13, ASPD +attack_speed, every attack strikes
+// - S1 家主的余裕 (AUTO, attack SP 4; data DEFAULT): cast before an attack, it strikes twice for atk_scale × ATK physical
+//   (`_additionalTimes` 1), each strike adding a 【手段】 stack — a cast clip (skills.js SkillSpec `cast`, §37.520) from 方舟测评#68
+//   (BV1AuAVzvEE3) 5:53 「一技能阻回21帧，7帧第一下，12帧第二下，3s循环一次」: the strikes on frames 7 and 12 against the target his
+//   attack picks then, no attack and no SP until frame 21 (his skeleton: Skill_1 24 frames, OnAttack at 7 and 13); the attack
+//   it was cast before is not made.
+// - S2 军师的手段 (MANUAL, 15 / 18 s; data ACTIVE_RANGE on its 3-13; a 5-frame 前摇 — skills.js SkillSpec `windup`, §37.520:
+//   方舟测评#68 6:35 「二技能按下后，过5帧进黄条，第13帧第一下」 — the SP spent at the cast, the 黄条, the range and the ASPD from
+//   frame 5; the chart's 12-frame period is not his blackboard's ASPD +60 and is not taken): range 3-13, ASPD +attack_speed, every attack strikes
 //   attack@max_target targets for attack@atk_scale × ATK physical; 【手段】 up to s2_limited_stack_cnt and 停顿 at the cap. Its
 //   attack is a projectile in the client (projectile_chr_demetr_s2): the hits land at the attack [ASSUMED: flight not
 //   modelled]; ground targets only, as every attack of his (selector targetMotion 1).
@@ -63,7 +67,11 @@ import { num, talentBb, traitBb, skillRec, up, onHitBy, toggleBuff, once } from 
 import { stepOf, STEP_PER_TICK } from '../../../../../shared/plugins/steps.js';
 import { isElite } from '../shared/tier6.js';
 import { absoluteRangeKeys, sortEnemyTargets } from '../../../targeting.js';
+import { acquireTargets, performAttack } from '../../../ai.js';
 
+/** S1's cast clip and S2's 前摇 (方舟测评#68, header): strikes on frames 7 and 12 of a 21-frame clip; S2's 黄条 on frame 5. */
+export const S1_CAST = Object.freeze({ time: 21 / 30, hits: Object.freeze([7 / 30, 12 / 30]) });
+export const S2_WINDUP = 5 / 30;
 const S1 = 'skchr_demetr_1';
 const S2 = 'skchr_demetr_2';
 const S3 = 'skchr_demetr_3';
@@ -256,9 +264,23 @@ export default {
 
     return {
       skills: {
-        [S1]: { kind: 'instant', attack: { atkScale: num(b1.atk_scale, 1), hits: 2 } },
+        [S1]: {
+          kind: 'instant',
+          cast: S1_CAST,
+          // his attack cycle restarts at the cast [ASSUMED], as for an attack made then (its interval then; ai.js sets an
+          // attack's cooldown when it is made), whether or not the hit lands — a stun over the hit frame loses the hit only;
+          // +dt: the attack loop of this same tick counts the cooldown down once more
+          onStart({ battle, unit }) { unit.atkCd = Math.max(unit.atkCd, unit.s.interval + battle.dt); },
+          // one strike on each hit frame, at the target his attack picks then (header)
+          onCast({ battle, unit }) {
+            const prof = { ...unit.profile, isSkill: true, atkScale: num(b1.atk_scale, 1), hits: 1 };
+            const targets = acquireTargets(battle, unit, prof);
+            if (targets.length) performAttack(battle, unit, prof, targets);
+          },
+        },
         [S2]: {
           kind: 'duration',
+          windup: S2_WINDUP,
           mods: { aspd: num(b2.attack_speed) },
           targeting: { ...(s2?.rangeGrid?.length ? { rangeGrid: s2.rangeGrid } : {}), maxTargets: Math.max(1, num(b2['attack@max_target'], 3)) },
           attack: { atkScale: num(b2['attack@atk_scale'], 1) },

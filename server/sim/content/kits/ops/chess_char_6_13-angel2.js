@@ -22,8 +22,15 @@ function decayingShield(battle, u, key, total, dur) {
 // in; it used to be the highest ASPD, so the shield often went to a back-row shooter instead of the operator in front);
 // both barriers are shield_max_hp_ratio × the holder's OWN max HP ("获得的屏障均以自身生命上限为标准计算"), losing
 // initial/shield_max_duration per second ("屏障每秒衰减量为：初始屏障量/30"); a new one replaces the old one ("重复获得此
-// 屏障时，重置屏障量与衰减速度").
+// 屏障时，重置屏障量与衰减速度"). Timeline from 方舟测评#54 (BV1kPVXzqEyd) 5:19 (§37.520): after a 17-frame 前摇 the ally's barrier (frame
+// 17), her own on frame 19, her attacks on 22, 41, then every 11 frames — a 17-frame 前摇
+// (skills.js SkillSpec `windup`): the bullets, the ally's barrier and the ASPD steal on frame 17, her own barrier on frame 19;
+// her attacks as the engine makes them from the 黄条 (ally attacks have no wind-up here; the late second shot is not
+// modelled) [ASSUMED: the steal with the ally's barrier].
 
+/** S2's 前摇 and her own barrier (header): the 黄条 on frame 17 of the cast, her barrier on frame 19. */
+export const S2_WINDUP = 17 / 30;
+export const S2_SELF_SHIELD = 19 / 30;
 /** S3's 投递坐标 splash radius [ASSUMED: not in data]. */
 const AIRSTRIKE_RADIUS = 1;
 /** 火力电台's bombing: PRTS 新约能天使 天赋 备注 「轰炸半径1.3，单轮多次轰炸之间间隔0.1s」 (fx TalentBomb additionalTimes /
@@ -119,6 +126,7 @@ function angel2(bb, chess, def) {
     },
     skill: {
       kind: 'ammo',
+      windup: S2_WINDUP,
       ammo: Math.max(1, Math.floor(num(bb['attack@trigger_time'], 10))),
       mods: { batPct: batOf(bb.base_attack_time, def) },
       attack: { atkScale: num(bb['attack@atk_scale'], 1) },
@@ -127,7 +135,10 @@ function angel2(bb, chess, def) {
         cands.sort(aggroCmp);
         const victim = steal > 0 ? cands[0] ?? null : null;
         unit.mem.angelVictim = victim;
-        decayingShield(battle, unit, 'angel2:barrier', unit.s.maxHp * shieldRatio, shieldDur);
+        const cast = skill.activations;
+        battle.after(S2_SELF_SHIELD - S2_WINDUP, () => {   // her own barrier two frames after the 黄条 (header)
+          if (live(unit) && skill.active && skill.activations === cast) decayingShield(battle, unit, 'angel2:barrier', unit.s.maxHp * shieldRatio, shieldDur);
+        }, { owner: unit });
         if (victim) {
           battle.addBuff(victim, { key: 'angel2:stolen', mods: { aspd: -steal }, source: unit, visible: true });
           battle.addBuff(unit, { key: 'angel2:steal', mods: { aspd: steal } });

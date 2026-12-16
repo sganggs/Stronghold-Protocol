@@ -1,4 +1,5 @@
-// PRTS reaper / native *_trait[heal_fake] 0.05 s admission and *_trait[heal] 0.12 s delivery.
+// PRTS reaper / native *_trait[heal_fake] 0.05 s admission and the delivery 0.1 s apart (方舟测评#51 隐德来希: frames 1 and 4 —
+// the native 0.12 s read before round 115, §37.520).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBattle, chessRec, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
@@ -20,7 +21,7 @@ function field({ block = 2, chessId = null } = {}) {
 const output = (f, opts = {}) => f.b.dealDamage({ source: f.u, target: f.e, amount: 10, type: 'true', ...opts });
 const done = f => { checkInvariants(f.b); assert.deepEqual(f.b.errors, []); };
 
-for (const defense of ['none', 'dodge', 'shield']) test(`reaper source output queues healing before ${defense}, with separate 0.12 s deliveries`, () => {
+for (const defense of ['none', 'dodge', 'shield']) test(`reaper source output queues healing before ${defense}, with separate deliveries 3 frames apart (0.1 s)`, () => {
   const f = field(), { h, b, u, e, heals } = f, hp = u.hp;
   if (defense === 'dodge') b.addBuff(e, { key: 'defense', injury(c) { c.dodge(); } });
   if (defense === 'shield') b.addBuff(e, { key: 'defense', shieldHits: 9 });
@@ -29,8 +30,7 @@ for (const defense of ['none', 'dodge', 'shield']) test(`reaper source output qu
   assert.equal(u.hp, hp);
   h.run(0.4);
   assert.equal(heals.length, 2, 'initial block count caps the group');
-  assert.ok(heals[1].time - heals[0].time >= 0.12 - 1e-9);
-  assert.ok(heals[1].time - heals[0].time <= 0.12 + b.dt + 1e-9);
+  assert.equal(Math.round((heals[1].time - heals[0].time) * 30), 3, 'the second heal 3 frames after the first');
   assert.equal(u.hp, hp + 100);
   done(f);
 });
@@ -44,7 +44,7 @@ test('reaper 0.05 s admission window spans adjacent simulation ticks and is shar
   output(f, { isAttack: true }); output(f, { isSkill: true }); // Two steps open a new window.
   h.run(0.8);
   assert.equal(heals.length, 4);
-  for (let i = 1; i < heals.length; i++) assert.ok(heals[i].time - heals[i - 1].time >= 0.12 - 1e-9);
+  for (let i = 1; i < heals.length; i++) assert.ok(heals[i].time - heals[i - 1].time >= 0.1 - 1e-9);
   done(f);
 });
 

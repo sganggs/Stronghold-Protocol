@@ -329,7 +329,7 @@ test('S3 天地通明 (MANUAL, data CUSTOM_RANGE on 2-1): range 2-1, attack inte
   }
 });
 
-test('S3 currents: four from the target\'s spot (up, right, down, left; 0.28 s apart) at 1 tile/s for 3.1 s, bouncing off high ground and her own tile; 45 % / 56 % ATK × 1.11 arts on ground enemies of their tile, at most every 0.6 s per current; 战栗 7 % / 10 % for 3 s', () => {
+test('S3 currents: four from the target\'s spot (up, right, down, left — 方舟测评#57: one frame after the hit, then 8 frames apart) at 1 tile/s for 3.1 s, bouncing off high ground and her own tile; 45 % / 56 % ATK × 1.11 arts on ground enemies of their tile, at most every 19 frames per current; 战栗 7 % / 10 % for 3 s', () => {
   for (const [tier, elite] of [[5, false], [6, true]]) {
     const sk = skillOf(tier, elite, S3);
     const { h, u, log } = field({ tier, elite, skill: 2 });
@@ -342,9 +342,10 @@ test('S3 currents: four from the target\'s spot (up, right, down, left; 0.28 s a
     h.run(0.9);
     const cur = u.mem.leiziCurrents.slice(0, 4);
     assert.deepEqual(cur.map((c) => [c.dr, c.dc]), [[1, 0], [0, 1], [-1, 0], [0, -1]], `T${tier}: up, right, down, left`);
-    // spawned 0, 0.28, 0.56, 0.84 s after the hit, 1 tile/s: the up one has risen (now − t0), the left one (now − t0 − 0.84)
-    approx(cur[0].y, 10 + (h.b.time - t0), `T${tier}: the up current`, 0.03);
-    approx(cur[3].x, 7 - (h.b.time - t0 - 0.84), `T${tier}: the left current`, 0.05);
+    // spawned on frames 1, 9, 17, 25 after the hit (§37.520), 1 tile/s: the up one has risen (now − t0 − 1/30), the left one
+    // (now − t0 − 25/30) — each moves from the tick after the one it appeared in
+    approx(cur[0].y, 10 + (h.b.time - t0 - 2 / 30), `T${tier}: the up current`, 0.01);
+    approx(cur[3].x, 7 - (h.b.time - t0 - 26 / 30), `T${tier}: the left current`, 0.01);
     h.run(2.3);
     // the left one bounced before her tile (10,5): never past x 5.5; the up one bounced off row 13 (high)
     assert.ok(cur[3].x > 5.5 - 1e-9, `T${tier}: off her tile`);

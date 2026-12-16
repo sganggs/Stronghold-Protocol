@@ -3,6 +3,7 @@
 
 import { bodyInRange } from '../../../body.js';
 import { num, tbb, live, elementDmg } from '../shared/tier6.js';
+import { delayedSplash } from './chess_char_5_22-nymph.js';
 
 // ------------------------------------------------------------------------------------------------------------------
 // 妮芙 chess_char_6_10 (本源术师, hidden tier-6 entry) — S2 怵然震爆; 失魂; 窥心钥; module 心声
@@ -46,11 +47,10 @@ function nymph(bb, chess, def) {
     kind: 'charges',
     attack: {
       atkScale: num(bb.atk_scale, 1),
-      splashRadius: num(bb.projectile_range, 1.5),
-      splashScale: 1,
-      onHit({ battle, unit, target }) {
+      onHit({ battle, unit, target, x, y }) {   // fear and the main hit at the impact, the radius 10 frames later (§37.520)
         if (target && target.alive && num(bb.fear) > 0) battle.applyStatus(target, 'fear', { duration: num(bb.fear), source: unit });
         battle.fx('shockBlast', { x: target ? target.x : unit.x, y: target ? target.y : unit.y, id: unit.id });
+        delayedSplash(battle, unit, target, x, y, num(bb.projectile_range, 1.5), unit.s.atk * num(bb.atk_scale, 1));
       },
     },
   };

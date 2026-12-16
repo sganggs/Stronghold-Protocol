@@ -23,7 +23,13 @@ function field({ tier = 6, elite = true, skill = 0, potential = 6, dir = 'RIGHT'
   h.step(); return { h, u: h.unit(1) };
 }
 function done(h) { checkInvariants(h.b); assert.deepEqual(h.b.errors, []); }
-function start(u) { u.skill.gainSp(999, 'init'); assert.equal(u.skill.activate('test'), true); }
+/** Cast her skill and run through its 前摇 (§37.520): these tests start at the 黄条 (S2 frame 18, S3 frame 6). */
+function start(u) {
+  u.skill.gainSp(999, 'init');
+  assert.equal(u.skill.activate('test'), true);
+  for (let i = 0; i < 30 && u.skill.cast && u.skill.cast.windup; i++) u.skill.battle.step();
+  assert.ok(u.skill.active, 'the 黄条');
+}
 const hits = (h, tag) => h.hooksOf('damaged').filter((c) => c.dmg?.tags?.includes(tag));
 
 for (const tier of [5, 6]) for (const elite of [false, true]) test(`风暴潮 air-only automation retains ground-only normal attacks (${tier}/${elite})`, () => {
@@ -285,9 +291,48 @@ test('风暴潮 stops before a blocked tile; vortex keeps its continuous stop po
   const fly = h.spawn('fly', { pos: [10, 5.55] });
   fly.def = { ...fly.def, epResistance: 99 };
   start(u); h.run(0.7); assert.ok(u.mem.clemntCabin.stopped);
-  approx(u.mem.clemntCabin.x, 4.1); h.run(1.1);
+  approx(u.mem.clemntCabin.x, 4.1); h.run(1.3);   // the first vortex damage 40 frames after the stop (§37.520)
   approx(fly.findBuff(`clemnt:vortex:${u.id}`).mods.moveMul, 0.3); approx(fly.elem.erosion, 10); // damage formula's 5% floor at 99 resistance
   assert.ok(hits(h, 'clemnt:vortex').some((c) => c.target === fly)); done(h);
+});
+
+test('方舟测评#77 frame charts (§37.520): S2 — the 黄条 (cabin, ASPD) on frame 18 of the cast, the vortex\'s first damage 40 frames after the cabin stops, then every 30; S3 — the bullets on frame 6, a bombardment\'s three blasts 31 frames apart', () => {
+  {
+    const { h, u } = field({ skill: 1 });
+    const fly = h.spawn('fly', { pos: [10, 6] });   // the vortex hits air; the cabin takes no flyer
+    u.skill.gainSp(999, 'init');
+    assert.ok(u.skill.activate('test'));
+    const t0 = u.skill.lastStart;
+    assert.ok(!u.mem.clemntCabin && !u.skill.active && u.skill.sp === 0, 'the SP spent, nothing else before the 黄条');
+    assert.ok(h.runUntil(() => u.skill.active, 1));
+    assert.equal(Math.round((u.skill.lastStart - t0) * 30), 18, 'the 黄条 on frame 18');
+    assert.ok(u.mem.clemntCabin, 'the cabin from the 黄条');
+    assert.ok(h.runUntil(() => u.mem.clemntCabin.stopped, 3));
+    const stop = h.b.time - 1 / 30;
+    assert.ok(h.runUntil(() => hits(h, 'clemnt:vortex').length > 0, 3));
+    const ts = () => [...new Set(hits(h, 'clemnt:vortex').filter((c) => c.target === fly).map((c) => c.t))];
+    assert.equal(Math.round((ts()[0] - stop) * 30), 40, 'the first vortex damage 40 frames after the stop');
+    h.run(1.05);
+    assert.equal(Math.round((ts()[1] - ts()[0]) * 30), 30, 'then every 30 frames');
+    done(h);
+  }
+  {
+    const { h, u } = field({ skill: 2 });
+    u.skill.gainSp(999, 'init');
+    assert.ok(u.skill.activate('test'));
+    const t0 = u.skill.lastStart;
+    assert.equal(u.skill.ammoLeft, 0, 'no bullets before the 黄条');
+    assert.ok(h.runUntil(() => u.skill.active, 1));
+    assert.equal(Math.round((u.skill.lastStart - t0) * 30), 6, 'the bullets on frame 6');
+    const e = h.spawn('dummy', { pos: [9, 16] });
+    h.b.emit('elementBurst', { source: null, target: e, element: 'erosion' });
+    h.step();
+    const lock = h.b.time - 1 / 30;
+    h.run(3.2);
+    const ts = [...new Set(hits(h, 'clemnt:bomb').filter((c) => c.target === e).map((c) => c.t))];
+    assert.deepEqual(ts.map((t) => Math.round((t - lock) * 30)), [31, 62, 93], 'three blasts 31 frames apart');
+    done(h);
+  }
 });
 
 test('风暴潮 normal attack hits five ground enemies in total, never all neighbours or a flyer', () => {
@@ -327,7 +372,7 @@ test('与海为敌 normal attacks hit three and spend no ammunition; remote eros
   const remote = h.spawn('dummy', { pos: [11, 9] }), near = h.spawn('dummy', { pos: [12, 9] });
   const diagonal = h.spawn('dummy', { pos: [12, 8] }), fly = h.spawn('fly', { pos: [11, 9] });
   h.b.dealDamage(u, remote, { amount: 1000, type: 'element', element: 'erosion' }); h.step();
-  assert.equal(u.skill.ammoLeft, 9); u.skill.stop(); h.run(2.6);
+  assert.equal(u.skill.ammoLeft, 9); u.skill.stop(); h.run(3.2);
   const bombs = hits(h, 'clemnt:bomb');
   for (const e of [remote, near]) {
     assert.equal(bombs.filter((c) => c.target === e && c.type === 'phys').length, 3);

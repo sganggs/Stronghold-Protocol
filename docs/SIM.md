@@ -1236,8 +1236,28 @@ flag alters movement or 失衡.
   at each, its ctx `hit` = the index and `hits` = the count (DESIGN §37.519: 左乐 S3's 7 slashes). [ASSUMED] a unit that
   cannot act at a hit loses that hit (as an enemy swing cut before its damage frame); the clip runs on. Clips from frame
   data so far: 莫菲丝 S1, 冻河 S1 / S2, 左乐 S3 (§37.519 — the video frames are the skeleton's hit frames +1 for three of
-  them and +0 for 冻河 S2, so there is no general offset). The other such skills keep the moment until frame data says
-  otherwise.
+  them and +0 for 冻河 S2, so there is no general offset), and from round 115 (DESIGN §37.520) 塔露拉 S1 / S2, 贝洛内 S1,
+  号角 S1, 忍冬 S2, 黑键 S2, 艾丽妮 S2, 纯烬艾雅法拉 S2, 重岳 S2 (two hits), 白铁's device, 凛御银灰 S1 and 引星棘刺 S1 / S3.
+  The other such skills keep the moment until frame data says otherwise. `cast.keepSp` makes a clip that holds attacks
+  and casts but not SP (凛御银灰 S1 「期间可以回复技力，即没有阻回」); `cast.time` may be a function of the cast's ctx
+  (引星棘刺's throws last her attack interval). A clip whose hit is the unit's attack (塔露拉 / 贝洛内 / 号角 S1) restarts
+  its attack cycle at the cast in the kit's `onStart` [ASSUMED], as for an attack made then (the interval at the cast): the
+  next attack one interval after the cast (or at the clip's end if that is later), also when a stun over the hit frame
+  loses the hit.
+  A timed skill (duration / ammo / toggle) starts its 黄条 at the cast unless SkillSpec `windup` (s, or a function of the
+  cast's ctx) gives it a 前摇 (§37.520): the SP is spent at the cast and the clip plays, and the 黄条 starts `windup` s
+  later — the duration counts from there, the mods go on and `onStart` / `skillStart` run then (`lastStart` is that
+  time); meanwhile no attack, no other cast, no SP of any kind. It runs out under stun, silence or `stop()` [ASSUMED: as a
+  clip]; a unit that has left the field (dead, retreated) starts nothing, and its next deployment starts clean (`reset`);
+  `setSpTotal` leaves a winding-up skill alone. Buffs tick before the enemies act and the 黄条 begins in the allies
+  phase, so a kit that protects the unit for the windup holds its buff one tick longer and removes it in `onStart`
+  (乌尔比安's throw, 予愿安洁莉娜's take-off) — otherwise the enemies of the 黄条's tick would find it unprotected. Windups so far, as the frame the 黄条 starts on (the press = frame 0): 冻河 S3 (24 frames), 克莱门莎 S2 / S3 (18 / 6), 可露希尔 S2 / S3 (10 / 13), 凯尔希·思衡托 S2 (22),
+  贝洛内 S2 (5), 赤刃明霄陈 S1 (6), 新约能天使 S2 (17), 谬因 S1 (4), 黍 S3 (5), 予愿安洁莉娜 S2 (93: the chant and the 18
+  frames after it) and 乌尔比安 S3 (16 frames of throw + the anchor's flight at 15 tiles/s). An ammo skill ends with the
+  attack that spent its last bullet unless SkillSpec `ammoTail` ('cycle' or s) keeps it on after that attack — 'cycle'
+  for one attack interval, the rest of that attack's cycle (方舟测评#70 「第812帧射完十发子弹，再过71帧结束」: shots 86
+  frames apart that land 16 frames into their attack) — as a clip: no attack, no other cast, no SP, then the end
+  ('ammo'); a bullet added meanwhile resumes the skill. Tails so far: 凯尔希·思衡托 S2, 谬因 S3, 圣约送葬人's three.
   Silence blocks activation. The automatic operations cool down (`constants.js AUTO_OP_COOLDOWN` 3 s,
   "自动操作具有3s冷却，在完成一次操作或作战开始时部署的单位将进入冷却"): a MANUAL skill is auto-cast no sooner than 3 s
   after its previous cast (a charged skill spends its charges 3 s apart) or after its battle-start deployment
@@ -1249,7 +1269,10 @@ flag alters movement or 失衡.
   ranges) at most once per attack interval of its unit — `skill.nextCastAt`, set by such a cast, reset on deployment —:
   attack speed paces it, and an SP refund that refills the bar at once (迅捷) no longer recasts it every tick (GitHub #298,
   引星棘刺 S1; [ASSUMED] one attack interval: PRTS prints no 前后摇 for such casts). The cast is no attack: the unit's
-  attacks and heals keep their own rhythm, and its first cast comes as soon as it is ready (#124). A cast clip (SkillSpec
+  attacks and heals keep their own rhythm, and its first cast comes as soon as it is ready (#124). 引星棘刺's S1 / S3 throws
+  no longer are such casts: since DESIGN §37.520 each is a cast clip of her attack interval (方舟测评#49 「投掷阻回等于自身攻击
+  间隔」), so it takes her attack, and 迅捷 that refills S1 at once leaves her throwing every interval with no attack between
+  (the §27.18 test now checks that). A cast clip (SkillSpec
   `cast`, above) does not set `nextCastAt`: the clip itself holds the skill, and no SP comes in while it runs, so the next
   cast waits for the bar to fill after the clip. `gainSp` is ignored while a duration/ammo/toggle skill
   runs (its bar shows the skill), while a cast clip runs, and while the unit has `noSp` (阻回; the operators' 凋亡 burst,
@@ -1720,7 +1743,7 @@ header of professions.js).
 | craftsman | melee phys (support devices via kit) |
 | shotprotector | ranged phys, can hit FLY, blocks 3 |
 | fortress | melee single target while blocking, ranged 1.0 splash otherwise, ground only (never hits FLY) |
-| unyield / musha / reaper | cannot be healed by others. musha: one heal of 50 (bb value) per damage instance it deals to an enemy (PRTS 分支特性信息 武者 "特性治疗于干员每次输出伤害时触发（不局限于攻击）"; the official `utage_trait` / `helage_trait` / `zuole_trait` ON_OUTPUT_DAMAGE): every hit of a normal attack — a double strike heals twice, including hits later dodged or absorbed — and every skill / item / bond damage instance; not HP loss or element-gauge intake; source-less credit alone does not qualify. reaper: source output admits at most the block count of damage instances per 0.05 s window, with individual heals delivered 0.12 s apart. The profession accepts BUFF damage unless a kit filters it (隐德来希 does); HP loss, gauge intake and source-less credit do not qualify. Exact first delivery on the 30 Hz scheduler is [ASSUMED]. Both trait heals ignore 禁疗 (PRTS 分支特性信息 武者 / 收割者 "通过自身特性/天赋/技能产生的作用于自身的治疗效果会无视自身的禁疗") |
+| unyield / musha / reaper | cannot be healed by others. musha: one heal of 50 (bb value) per damage instance it deals to an enemy (PRTS 分支特性信息 武者 "特性治疗于干员每次输出伤害时触发（不局限于攻击）"; the official `utage_trait` / `helage_trait` / `zuole_trait` ON_OUTPUT_DAMAGE): every hit of a normal attack — a double strike heals twice, including hits later dodged or absorbed — and every skill / item / bond damage instance; not HP loss or element-gauge intake; source-less credit alone does not qualify. reaper: source output admits at most the block count of damage instances per 0.05 s window, with individual heals delivered 0.1 s apart (DESIGN §37.520: 方舟测评 隐德来希 「在第一帧触发第一次回血，在第四帧触发第二次回血」 — 0.12 s before, which landed the second on frame 5). The profession accepts BUFF damage unless a kit filters it (隐德来希 does); HP loss, gauge intake and source-less credit do not qualify. Exact first delivery on the 30 Hz scheduler is [ASSUMED]. Both trait heals ignore 禁疗 (PRTS 分支特性信息 武者 / 收割者 "通过自身特性/天赋/技能产生的作用于自身的治疗效果会无视自身的禁疗") |
 | centurion / crusher / pusher | "同时攻击阻挡的所有敌人" (`hitAllBlocked`): each attack takes up to the block count of targets (never fewer than 1) from the range and the enemies it blocks, the blocked ones first — PRTS 分支特性信息 "普通攻击最大目标数等于阻挡数（不会低于1）", PRTS 作战机制 §AOE伤害判定 (强攻手: a 锁定人数 AoE taking the targets of its range up to its cap); the client's selector flag `_limitedMaxTargetNumToBlockedCnt`, carried by every skill worded so too (忍冬 S3, 左乐 S2, Mon3tr S3, 凯尔希's Mon3tr under S2 … — kits set `attack.hitAllBlocked`). Until 0.2.0 it struck the blocked enemies only |
 | hammer | 50 % splash (bb atk_scale_2) to others within 1 tile |
 | instructor | ×1.2 (bb atk_scale) vs enemies it doesn't block |

@@ -19,6 +19,14 @@ const LEMUEN_SHELL_WINDOW = 10;
  */
 const LEMUEN_SHELL_FLIGHT = 0.3;
 
+/**
+ * S2's cycle (§37.520): 方舟测评#55 (BV15AEnz2EdG) 6:37 — the first lock 2 frames after the cast, the shot the frame after
+ * the aim, then 35 frames of forced 后摇 before the next lock, whatever her ASPD or attack interval (chart: 0 / 第一次索敌 2 / 第一次攻击 108 / 第二次索敌 143 / 第二次攻击 250) — the
+ * first lock 2 frames after the cast, and after each shot 35 frames of forced 后摇 (no attack, no new aim). Its aim stays the
+ * blackboard's aim_duration (the chart's 105 frames are the main game's). The shot on the frame after the aim is not modelled.
+ */
+export const S2_FIRST_LOCK = 2 / 30, S2_RECOVER = 35 / 30;
+
 // The DEA-X talent detects the Laterano faction (PRTS 跨境追缉许可); regulation has no Laterano bond.
 // The original talent uses the covenant's Laterano membership.
 const wantedAlly = (lem, ally) => hasBond(ally, 'lateranoShip')
@@ -159,12 +167,13 @@ function lemuen(bb, chess, def) {
       kind: 'ammo',
       ammo: Math.max(1, Math.floor(num(bb['attack@trigger_time'], 6))),
       mods: { aspd: num(bb.attack_speed), atkPct: num(bb.atk) },
-      onStart({ battle, unit }) { endAim(battle, unit); },
+      onStart({ battle, unit }) { endAim(battle, unit); unit.mem.lemNextAim = battle.time + S2_FIRST_LOCK; },
       onTick({ battle, unit, skill, dt }) {
         const m = unit.mem;
         let A = m.lemAim;
         if (A && (!A.e.alive || A.e.hidden || !A.e.findBuff('lemuen:wanted'))) { endAim(battle, unit); A = null; }
         if (!unit.canAct) return;
+        if (!A && battle.time + 1e-9 < (m.lemNextAim ?? -Infinity)) return;   // the first lock / the forced 后摇 (S2_RECOVER)
         if (!A) {
           const cands = battle.enemies.filter((e) => e.alive && !e.hidden && e.findBuff('lemuen:wanted') && canTargetEnemy(unit, e, ANY));
           if (!cands.length || skill.ammoLeft <= 0) return;
@@ -182,6 +191,9 @@ function lemuen(bb, chess, def) {
         endAim(battle, unit);
         battle.fx('crit', { x: e.x, y: e.y, id: e.id, src: unit.id });
         battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'phys', canDodge: false, isSkill: true, tags: ['skill', 'snipe'] });
+        // 35 frames of forced 后摇: no normal attack and no new aim (header)
+        m.lemNextAim = battle.time + S2_RECOVER;
+        battle.addBuff(unit, { key: 'lemuen:recover', duration: S2_RECOVER, flags: { disarm: true }, tags: ['skill'] });
         if (skill.active && skill.ammoLeft <= 0) skill.end('ammo');
       },
       onEnd({ battle, unit }) { endAim(battle, unit); },

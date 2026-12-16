@@ -27,7 +27,9 @@ function movedByS3({ items } = {}) {
   h.spawn('enemy_anchor_dummy', { pos: [10, 7] });
   h.step();
   u.skill.gainSp(999, 'test');
-  if (!u.skill.active) assert.ok(u.skill.activate('test'), 'S3 cast');
+  if (!u.skill.active && !u.skill.cast) assert.ok(u.skill.activate('test'), 'S3 cast');
+  // the throw and the anchor's flight are S3's 前摇 (方舟测评#41, §37.520): the blast and the 【移动】 on arrival
+  assert.ok(h.runUntil(() => u.skill.active || !u.alive, 3), 'the anchor arrives');
   h.run(0.2);
   assert.ok(u.alive && u.skill.active, 'S3 runs');
   const landed = [u.tileR, u.tileC];

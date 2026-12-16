@@ -526,7 +526,7 @@ test('妮芙 (tier 6): S2 = 270 % arts + equal splash, fear, apoptosis 18 % of t
   const u = h.unit('chess_char_6_10_a');
   const bb = u.def.skill.bb;
   assert.ok(h.runUntil(() => h.dmg.some((d) => d.src === u.id && d.skill && d.type === 'arts'), 10));
-  h.run(0.3);
+  h.run(0.4);   // the splash 10 frames after the impact (方舟测评#42, §37.520)
   const hits = h.dmg.filter((d) => d.src === u.id && d.skill && d.type === 'arts');
   assert.equal(hits.length, 2, 'main + splash');
   for (const d of hits) assert.ok(near(d.amount, u.s.atk * bb.atk_scale, 1e-3));
@@ -717,6 +717,8 @@ test('新约能天使: S2 steals 70 ASPD from an ally in range, shields both, 35
   assert.ok(h.runUntil(() => u.skill.active, 10));
   assert.equal(g.s.aspd, 100 - bb.steal);
   assert.equal(u.s.aspd, 100 + bb.steal);
+  assert.ok(g.s.shield > 0, 'the ally\'s barrier at the 黄条 (frame 17)');
+  h.step(2);   // hers two frames later (方舟测评#54, §37.520)
   assert.ok(u.s.shield > 0 && g.s.shield > 0, 'barriers');
   assert.equal(u.skill.ammoLeft + h.hooksOf('ammoUsed').filter((c) => c.unit === u).length, bb['attack@trigger_time'] + bb.addtional_ammo_each, '35 + 5 bullets');
   u.hp = u.s.maxHp * 0.5;
@@ -727,6 +729,28 @@ test('新约能天使: S2 steals 70 ASPD from an ally in range, shields both, 35
   const used = h.hooksOf('ammoUsed').filter((c) => c.unit === u);
   assert.equal(used.length, bb['attack@trigger_time'] + bb.addtional_ammo_each);
   assert.equal(g.s.aspd, 100, 'ASPD returned');
+  checkInvariants(h.b);
+});
+
+test('新约能天使 S2 前摇 (方舟测评#54 5:19, §37.520): the bullets, the ally\'s barrier and the steal on frame 17 of the cast, her own barrier on frame 19; no attack before the 黄条', () => {
+  const h = battle({
+    units: [{ chessId: 'chess_char_6_13_a', row: 10, col: 3, carryState: { sp: 29 } }, { chessId: 'test_guard_a', row: 10, col: 4 }],
+    enemies: [{ key: 'enemy_dummy', pos: [10, 6] }],
+    hooks: ['ammoUsed'],
+  });
+  const u = h.unit('chess_char_6_13_a'), g = h.unit('test_guard_a');
+  assert.ok(h.runUntil(() => u.skill.cast, 10), 'cast');
+  const t0 = u.skill.lastStart;
+  assert.ok(!u.skill.active && u.skill.ammoLeft === 0, 'no bullets in the 前摇');
+  assert.ok(!(u.s.shield > 0) && !(g.s.shield > 0), 'no barrier yet');
+  assert.ok(h.runUntil(() => u.skill.active, 1));
+  assert.equal(Math.round((u.skill.lastStart - t0) * 30), 17, 'the 黄条 on frame 17');
+  assert.ok(g.s.shield > 0 && g.findBuff('angel2:stolen'), 'the ally\'s barrier and the steal on frame 17');
+  assert.ok(!(u.s.shield > 0), 'hers not yet');
+  h.step();
+  assert.ok(!(u.s.shield > 0), 'frame 18: not yet');
+  h.step();
+  assert.ok(u.s.shield > 0, 'frame 19: her own barrier');
   checkInvariants(h.b);
 });
 
@@ -1337,6 +1361,7 @@ test('default skills: attack-interval rule of the AK calculator — a shortening
       const v = u.def.skill.bb.base_attack_time;
       assert.ok(Number.isFinite(v) && v !== 0, `${cid} has base_attack_time`);
       assert.ok(u.skill.activate('test', { free: true }), `${cid} activates`);
+      for (let i = 0; i < 30 && u.skill.cast && u.skill.cast.windup; i++) h.step();   // a 前摇 (§37.520): the mods at the 黄条
       const bat = rule === 'flat' ? u.base.bat + v : u.base.bat * (1 + v);
       assert.ok(near(u.s.interval, bat * 100 / u.s.aspd, 1e-9), `${cid} (${rule} ${v}): interval ${u.s.interval} ≠ ${bat * 100 / u.s.aspd}`);
       checkInvariants(h.b);

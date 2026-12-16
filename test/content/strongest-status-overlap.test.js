@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBattle, enemyRec } from '../helpers/battleHarness.js';
+import { TRAP_WINDUP } from '../../server/sim/content/kits/ops/op-doroth.js';
 
 test('Dorothy, Pozëmka, and Schwarz DEF reductions fall back to the strongest unexpired application', () => {
   const h = makeBattle({
@@ -22,6 +23,9 @@ test('Dorothy, Pozëmka, and Schwarz DEF reductions fall back to the strongest u
   const trap = h.unit(2), typewriter = h.unit(4), schwarz = h.unit(5);
   const enemy = h.spawn('enemy_dummy', { pos: [9, 6] });
   h.step();
+  // the trap goes off now and explodes TRAP_WINDUP (0.4 s) later (方舟测评#8, §37.520): its reduction lands then
+  assert.equal(enemy.s.def, 1000, 'nothing before the explosion');
+  h.run(TRAP_WINDUP);
   assert.equal(enemy.s.def, 700, 'Dorothy S1 applies the initial 30% reduction');
 
   h.run(0.9 - h.b.time);
@@ -40,12 +44,14 @@ test('Dorothy, Pozëmka, and Schwarz DEF reductions fall back to the strongest u
     [typewriter.id, 0.25, 5],
     [schwarz.id, 0.2, 5],
   ]);
-  for (const [index, expectedTime] of [[0, 0], [1, 1], [2, 2]]) {
+  for (const [index, expectedTime] of [[0, TRAP_WINDUP], [1, 1], [2, 2]]) {
     assert.ok(Math.abs(reductions[index].t - expectedTime) < 0.1, `reduction ${index + 1} lands near ${expectedTime}s`);
   }
   assert.equal(enemy.s.def, 700, 'weaker applications do not reduce the active strength');
 
   h.run(5.1 - h.b.time);
+  assert.equal(enemy.s.def, 700, 'Dorothy S1 lasts 5 s from its explosion');
+  h.run(5.6 - h.b.time);
   assert.equal(enemy.s.def, 750, 'the typewriter reduction survives Dorothy S1 expiring');
   h.run(6.1 - h.b.time);
   assert.equal(enemy.s.def, 800, 'Schwarz reduction survives the typewriter reduction expiring');

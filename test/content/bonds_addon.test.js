@@ -97,8 +97,10 @@ test('迅捷: member skill end +12 SP (p=1 at high L), ≥40 layers every operat
   assert.equal(off.s_x, 0);
 });
 
-test('迅捷 refills 引星棘刺 S1 at once: it is cast at most once per attack interval, and her attacks go on untouched (GitHub #298)', () => {
-  // S1 度算浪波: AUTO, no duration, no attack of its own, SP_FULL, cost 6; 迅捷 refunds 12 + 15 SP at ≥ 40 layers
+test('迅捷 refills 引星棘刺 S1 at once: one throw per attack interval, and each throw takes her attack (GitHub #298, §37.520)', () => {
+  // S1 度算浪波: AUTO, no duration, no attack of its own, SP_FULL, cost 6; 迅捷 refunds 12 + 15 SP at ≥ 40 layers. Each throw is
+  // a cast clip of her attack interval (方舟测评#49 「投掷阻回等于自身攻击间隔」: no attack, no SP), so refilled at once the throws
+  // follow each other and leave no attack — until §37.520 the throw took no attack (§27.18 [ASSUMED]: she attacked as silenced)
   const run = ({ aspd = 0, enemy = true, silence = false } = {}) => {
     const h = makeBattle({
       seed: 1, bonds: { swiftShip: bond(2, 229, 3) }, autoFinish: false, timeLimit: 30,
@@ -120,10 +122,10 @@ test('迅捷 refills 引星棘刺 S1 at once: it is cast at most once per attack
   const base = run(), muted = run({ silence: true });
   // the first at once, then one per interval (1.36 s): 5 in 6 s — every tick before (180)
   assert.ok(base.n >= 4 && base.n <= 5, `one cast per attack interval (${base.interval.toFixed(2)} s): ${base.n} in 6 s`);
-  assert.ok(base.attacks > 0 && base.attacks === muted.attacks, `the casts take no attack (${base.attacks} vs ${muted.attacks} silenced)`);
+  assert.ok(muted.attacks > 0 && base.attacks === 0, `the throws take her attacks (${base.attacks} vs ${muted.attacks} silenced)`);
   const fast = run({ aspd: 500 }), fastMuted = run({ aspd: 500, silence: true });
   assert.ok(fast.n >= 23 && fast.n <= 25, `ASPD +500 (interval ${fast.interval.toFixed(2)} s): ${fast.n} casts`);
-  assert.equal(fast.attacks, fastMuted.attacks, 'still no attack taken');
+  assert.ok(fast.attacks === 0 && fastMuted.attacks > 0, `ASPD shortens each throw with her interval, no attack between (${fastMuted.attacks} silenced)`);
   const alone = run({ enemy: false });
   assert.ok(alone.n >= 4 && alone.n <= 5 && alone.attacks === 0, `no enemy: still fires at full SP (#124), one per interval — ${alone.n}`);
 });

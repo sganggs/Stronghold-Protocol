@@ -59,9 +59,14 @@
 //   (AUTO, 15 SP over time, 8 s: every second its ATK × attack@atk_scale arts on every enemy of its 1-1, the first at the cast
 //   [ASSUMED]) and is upgraded only by this skill (≤ attack@max_stack_cnt): +attack@max_hp / atk / def (Σpct per upgrade), healed
 //   attack@hp_ratio of its max HP; the 3rd and 6th add block +attack@block_cnt and 攻击距离 +attack@ability_range_forward_extend.
-//   Active — her range is the 3-3 while it runs; two "attacks" at her attack interval (the first at the cast; no target needed):
-//   each strikes every enemy of the 3-3 for ATK × attack@atk_scale arts, then consumes her earliest normal 悲叹的仆役 (withdrawn)
-//   and upgrades the special form once — twice (0.1 s apart) when the consumed one was upgraded.
+//   Active — her range is the 3-3 while it runs; two "attacks" at her attack interval (no target needed): each strikes every
+//   enemy of the 3-3 for ATK × attack@atk_scale arts, then consumes her earliest normal 悲叹的仆役 (withdrawn) and upgrades the
+//   special form once — twice (0.1 s apart) when the consumed one was upgraded. Timeline from 方舟测评#52 (BV1AjXuYBEhc) 7:30
+//   (§37.520): the first damage 42 frames after the cast, then every 48, the devour 30 frames after each damage and the
+//   heal + upgrade one frame later (chart: 伤害 42 / 90 / 138, 升级 73 / 121 / 169) — the first strike on frame 42 of the cast, the next one her attack
+//   interval later (48 frames at 100 ASPD), each strike's devour 30 frames after its damage and the heal + upgrade one frame
+//   after that; a strike's devour and upgrade still come when the skill has ended with its last strike [ASSUMED: the end
+//   stays at the last strike]. 「被吞噬的小兵需要十帧才能完全消失，期间会占着一个召唤物数量」 is not modelled (withdrawn at once).
 // [ASSUMED] the earliest-made normal summon is the one consumed (PRTS: 实体栈 order, unpredictable); the special form's 攻击距离
 // widens its x-5 too (the attribute ABILITY_RANGE_FORWARD_EXTEND); the S3 strikes are skill damage (no normal-attack procs).
 
@@ -78,6 +83,10 @@ export const SKELETON = 'token_10043_necras_skeltn';
 const QUEUE_EVERY = 0.1;
 /** UpgradeDragon twice for an upgraded summon: the second 0.1 s later (necras_s_3[delay_upgrade]). */
 const DELAY_UPGRADE = 0.1;
+/** S3's timeline (header, §37.520): the first strike on frame 42; a strike's devour 30 frames after its damage, the upgrade 31. */
+export const S3_FIRST = 42 / 30;
+export const S3_DEVOUR = 30 / 30;
+export const S3_UPGRADE = 31 / 30;
 const UPGRADE_KEY = 'necras:upgrade';
 const DRAGON_KEY = 'necras:dragon';
 const DRAGON_UP_KEY = 'necras:dragonUp';
@@ -331,19 +340,25 @@ export default {
                 battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'arts', isSkill: true, tags: ['skill', 'necras:s3'] });
               }
               battle.fx('aoe', { x: unit.x, y: unit.y, radius: 3, id: unit.id, skill: 'necras:s3' });
-              // 消耗一个悲叹的仆役使特殊仆役升级 (twice for an upgraded one)
-              const prey = skelsUp(unit).filter((s) => !s.mem.necrasDragon).sort((a, b) => a.deploySeq - b.deploySeq)[0] ?? null;
-              if (prey) {
+              // 消耗一个悲叹的仆役使特殊仆役升级 (twice for an upgraded one): the devour S3_DEVOUR after the damage, the upgrade
+              // one frame later (header)
+              battle.after(S3_DEVOUR, () => {
+                if (!up(unit)) return;
+                const prey = skelsUp(unit).filter((s) => !s.mem.necrasDragon).sort((a, b) => a.deploySeq - b.deploySeq)[0] ?? null;
+                if (!prey) return;
                 const twice = !!prey.findBuff(UPGRADE_KEY);
                 battle.retreat(prey, { reason: 'expired', permanent: true });
-                upgradeDragon(battle, unit);
-                if (twice) battle.after(DELAY_UPGRADE, () => upgradeDragon(battle, unit), { owner: unit });
-              }
+                battle.after(S3_UPGRADE - S3_DEVOUR, () => {
+                  if (!up(unit)) return;
+                  upgradeDragon(battle, unit);
+                  if (twice) battle.after(DELAY_UPGRADE, () => upgradeDragon(battle, unit), { owner: unit });
+                }, { owner: unit });
+              }, { owner: unit });
               const reps = Math.max(1, Math.floor(num(b3['attack@necras_s_3[attack_cnt].max_stack_cnt'], 2)));
               if (k + 1 >= reps) { unit.skill.end('done'); return; }
               battle.after(unit.s.interval, () => strike(k + 1), { owner: unit });
             };
-            strike(0);
+            battle.after(S3_FIRST, () => strike(0), { owner: unit });
           },
         },
       },
