@@ -152,7 +152,11 @@ test('named operator, band, hammer, 黑云 and warden loops stop at the official
   };
   const unit = { alive: true, deployed: true, tileR: 8, tileC: 4, dir: 0, x: 4, y: 8, fwd: { x: 1, y: 0 }, s: { atk: 100 }, mem: {}, id: 'u' };
   const tZuole = Date.now();
-  zuole.char_4121_zuole({}, zuoleForm).skills.skchr_zuole_3.onStart({ battle: zuoleBattle, unit });
+  // S3 is a cast clip (§37.519): one slash per hit frame, the slashes beyond its 7 hits with the last one
+  const zuoleS3 = zuole.char_4121_zuole({}, zuoleForm).skills.skchr_zuole_3;
+  zuoleS3.onStart({ battle: zuoleBattle, unit });
+  const zuoleHits = zuoleS3.cast.hits.length;
+  for (let hit = 0; hit < zuoleHits; hit++) zuoleS3.onCast({ battle: zuoleBattle, unit, hit, hits: zuoleHits });
   assert.equal(slashes, timesCap);
   assert.ok(Date.now() - tZuole < 1000, `zuole ${Date.now() - tZuole}ms`);
 
