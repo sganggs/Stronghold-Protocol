@@ -141,6 +141,8 @@ piece's facing, research 09 §1.2; absent/junk ⇒ RIGHT; with `abs` / `coords:'
 A merge's elite is an ordinary board piece to the sim: when the merge consumed a deployed copy it stands on that copy's
 tile with its facing (PRTS 卫戍协议/帮助 "若消耗已部署至作战区的干员，则发送至作战区对应位置"; `PlayerState._mergeChess`), with
 its loadout's `skillIndex` / `moduleId` and no equipment (the copies' items went back to the hand).
+罗比菈塔's `token_10018_robrta_mach` uses `machineKit` for both board pieces and automatic placements. Bind board pieces to their owner before the opening deployments. `deviceReturn` handles their cooldown, stock and DP on return. `devicesLeaveWithOwner` withdraws them when their owner leaves. The device's own `invulnerable` and `noHeal` flags protect it without changing how terrain affects a 机动盾牌.
+
 Token pieces: `{ kind:'token', tokenId, ownerUid, row, col, dir? }` — the manually deployable summons the player placed
 (data `placeable`, PRTS 卫戍协议/帮助 §战斗部署; user playtest #6). A piece marks the tile its summon deploys on: a talent
 summon the owner holds from the start (狼群, 海嗣, 流形, 凯瑟琳's 爬行号·防护单元 — facing the operator it shields) deploys
