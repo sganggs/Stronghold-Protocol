@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadData } from '../../server/data.js';
 import { DataSource } from '../../server/sim/simdata.js';
+import { effectiveProfile } from '../../server/sim/ai.js';
 import { setGameData } from '../../server/sim/content/support/index.js';
 import { KITS } from '../../server/sim/content/index.js';
 import { makeBattle, checkInvariants } from '../helpers/battleHarness.js';
@@ -319,6 +320,105 @@ test('风絮: liftoff heal, extra airborne ally, splash', (t) => {
   near(primaryHeal.amount, w.s.atk);
   near(flyerHeal.amount, w.s.atk);
   near(splashHeal.amount, w.s.atk * 0.4);
+});
+
+test('罗比菈塔: board and automatic 造型仪 survive 活性源石, the 机动盾牌 still takes damage', (t) => {
+  use(t);
+  const tokenId = 'token_10018_robrta_mach';
+  const machine = (uid, row, col) => ({ kind: 'token', uid, ownerUid: 1, tokenId, row, col, dir: 'RIGHT' });
+  const op = { uid: 1, chessId: chessId('char_484_robrta', false), row: 10, col: 7, dir: 'RIGHT', skillIndex: 0 };
+  const start = (units) => began(makeBattle({
+    data: new DataSource(DATA), stageId: 'act3autochess_m04', autoFinish: false, units,
+  }));
+  // Board order can list a device before its owner. Both (10,6) and (11,6) have 活性源石.
+  const h = start([
+    machine(2, 10, 6), op, machine(3, 9, 4), machine(4, 12, 5),
+    { uid: 5, chessId: chessId('char_1034_jesca2', false), row: 11, col: 7, skillIndex: 0 },
+    { kind: 'token', uid: 6, ownerUid: 5, tokenId: 'token_10032_jesca2_jckshd', row: 11, col: 6 },
+  ]);
+  const owner = h.unit(1);
+  const devices = h.allies().filter((u) => u.defId === tokenId);
+  assert.equal(devices.length, 3);
+  assert.equal(owner.mem.craftsman.stock, 0);
+  assert.equal(owner.findBuff('robrta:shield').shieldHits, 2);
+  const shield = h.unit(6), before = shield.hp;
+  const auto = start([op]);
+  const check = (field, dev) => {
+    assert.ok(dev.findBuff('terrain:infection'));
+    assert.equal(dev.s.flags.noHeal, true);
+    const hp = dev.hp;
+    field.run(2.1);
+    assert.equal(dev.alive, true);
+    assert.equal(dev.hp, hp);
+    assert.equal(field.battle.errorCount, 0);
+  };
+  check(h, h.unit(2));
+  check(auto, auto.unit(tokenId));
+  assert.ok(shield.hp < before);
+  h.battle.retreat(owner);
+  assert.ok(devices.every((d) => !d.alive && d.removeReason === 'expired'));
+});
+
+test('罗比菈塔 S2: replenish stock without duplicating a board device, then return it on its own tile', (t) => {
+  use(t);
+  const tokenId = 'token_10018_robrta_mach';
+  const h = began(fight('char_484_robrta', {
+    skill: 1, enemies: false, col: 7,
+    allies: [{ uid: 2, kind: 'token', tokenId, ownerUid: 1, row: 10, col: 6, dir: 'RIGHT' }],
+  }));
+  const owner = h.unit(1), dev = h.unit(2), stock = owner.mem.craftsman;
+  const count = () => h.allies().filter((u) => u.defId === tokenId).length;
+  assert.equal(stock.stock, stock.cap - 1);
+  assert.equal(owner.skill.activate('manual'), true);
+  owner.skill.end('manual');
+  assert.equal(stock.stock, stock.cap);
+  assert.equal(count(), 1);
+  h.battle.retreat(owner);
+  assert.equal(count(), 0);
+  assert.equal(h.battle.redeploy(owner, { free: true }), true);
+  h.run(dev.base.respawnTime - 0.1);
+  assert.equal(count(), 0);
+  h.run(0.2);
+  assert.equal(count(), 1);
+  assert.ok(dev.alive && dev.s.flags.invulnerable);
+  assert.deepEqual([dev.tileR, dev.tileC], [10, 6]);
+  assert.equal(stock.stock, stock.cap - 1);
+  assert.equal(owner.findBuff('robrta:shield').shieldHits, 2);
+  assert.equal(h.battle.errorCount, 0);
+});
+
+test('罗比菈塔: a board device spends one stock with or without CRA-X and preserves both skill triggers', (t) => {
+  use(t);
+  for (const [elite, moduleId, cap] of [[false, null, 3], [true, 'none', 3], [true, 'uniequip_002_robrta', 4]]) {
+    for (const skillIndex of [0, 1]) {
+      const h = began(makeBattle({
+        data: new DataSource(DATA), autoFinish: false,
+        units: [
+          { uid: 1, chessId: chessId('char_484_robrta', elite), moduleId, skillIndex, row: 10, col: 7,
+            dir: 'RIGHT', carryState: { sp: 999 } },
+          // Face away so the machine's DEF bonus cannot mask the skill's own modifier.
+          { kind: 'token', uid: 2, ownerUid: 1, tokenId: 'token_10018_robrta_mach', row: 10, col: 6, dir: 'LEFT' },
+        ],
+      }));
+      const u = h.unit(1);
+      h.run(0.5);
+      assert.equal(u.mem.craftsman.cap, cap);
+      assert.equal(u.mem.craftsman.stock, cap - 1);
+      assert.equal(u.skill.active, false);
+      assert.equal(u.s.blockCnt, 2);
+      assert.deepEqual(u.def.rangeGrid, [[0, 0], [0, 1]]);
+      h.spawn(DOG, { pos: [10, 8] });
+      assert.ok(h.runUntil(() => u.skill.active, 1));
+      const attack = effectiveProfile(u);
+      assert.equal(attack.canHitFly, false);
+      assert.equal(attack.dmgType, 'phys');
+      assert.equal(attack.noAttack, skillIndex === 1);
+      assert.equal(u.s.blockCnt, 2 + skillIndex);
+      near(u.s.atk / u.base.atk, skillIndex ? 1 : (elite ? 1.35 : 1.22));
+      near(u.s.def / u.base.def, skillIndex ? (elite ? 1.5 : 1.35) : (elite ? 1.35 : 1.22));
+      assert.equal(h.battle.errorCount, 0);
+    }
+  }
 });
 
 test('罗比菈塔: the device buffs her, a second does not stack, and both leave with her', (t) => {
