@@ -1509,27 +1509,33 @@ test('赏金猎人“骑士” deals one extra arts hit per rush using current s
   h.step(1);
   const e = h.spawn('enemy_1413_mmstck', { pos: [9, 10], route: walkLeft(9, 10) });
   const hits = [];
-  h.b.on('damaged', c => { if (c.source === e && c.dmg.tags.includes('mmstckRush')) hits.push(c); });
+  let speedAtHit = null;
+  h.b.on('damaged', (c) => {
+    if (c.source === e && c.dmg.isAttack && speedAtHit === null) speedAtHit = e.s.moveSpeed;
+  }, { priority: 100 });
+  h.b.on('damaged', (c) => { if (c.source === e && c.dmg.tags.includes('mmstckRush')) hits.push(c); });
   assert.ok(h.runUntil(() => !!e.blockedBy, 10));
-  const speed = e.s.moveSpeed;
-  assert.ok(speed > e.base.moveSpeed);
+  const speedAtBlock = e.s.moveSpeed;
+  assert.ok(speedAtBlock > e.base.moveSpeed);
   h.b.applyStatus(e, 'silence', { duration: 5, force: true });
   h.b.addBuff(e, { key: 'test:slow', mods: { moveMul: 0.5 } });
   assert.ok(h.runUntil(() => hits.length > 0, 5));
+  assert.ok(speedAtHit != null && speedAtHit >= speedAtBlock * 0.5 - 1e-9);
   assert.deepEqual([hits[0].type, hits[0].dmg.noSp, hits[0].dmg.applyWay], ['arts', true, 'MELEE']);
   assert.equal(hits[0].dmg.attackType, 'NORMAL');
   assert.equal(hits[0].dmg.canDodge, false);
-  assert.ok(near(hits[0].amount, speed * 0.5 * 550), 'read current speed at impact');
+  assert.ok(near(hits[0].amount, speedAtHit * 550), 'read current speed at impact');
   h.b.removeBuff(e, 'test:slow');
   assert.ok(near(e.s.moveSpeed, e.base.moveSpeed));
   h.run(5);
   assert.equal(hits.length, 1);
+  assert.ok(near(e.s.moveSpeed, e.base.moveSpeed), 'no new rush while still blocked');
   h.b._unblock(e);
   assert.ok(h.runUntil(() => hits.length === 2, 6), 'non-lethal release re-arms even on immediate reblock');
   assert.equal(h.b.errors.length, 0);
 });
 
-test('赏金猎人“骑士” holds speed through the wait for a hit, but a bind cancels it on that tick', () => {
+test('赏金猎人“骑士” keeps accelerating while blocked until hit, and a bind cancels it without restarting while blocked', () => {
   const h = fight({ units: [{ chessId: 't_wall', row: 9, col: 5 }] });
   h.step();
   const e = h.spawn('enemy_1413_mmstck', { pos: [9, 10], route: walkLeft(9, 10) });
@@ -1537,12 +1543,15 @@ test('赏金猎人“骑士” holds speed through the wait for a hit, but a bin
   const hits = [];
   h.b.on('damaged', (c) => { if (c.source === e) hits.push(c); });
   assert.ok(h.runUntil(() => !!e.blockedBy, 8));
-  const speed = e.s.moveSpeed;
+  const speedAtBlock = e.s.moveSpeed;
   h.run(1);
-  assert.ok(speed > e.base.moveSpeed && near(e.s.moveSpeed, speed));
+  assert.ok(speedAtBlock > e.base.moveSpeed);
+  assert.ok(near(e.s.moveSpeed, speedAtBlock + e.base.moveSpeed), 'adds two 50% layers over 1 s while blocked');
   assert.equal(hits.length, 0);
   h.b.applyStatus(e, 'bind', { duration: 0.5 });
   assert.equal(e.findBuff('reg:mmstckRush'), null);
+  h.run(1.2);
+  assert.ok(near(e.s.moveSpeed, e.base.moveSpeed), 'still blocked after bind ends: rush does not restart');
   assert.ok(h.runUntil(() => hits.length > 0, 10));
   assert.equal(hits.length, 1);
   assert.ok(hits[0].dmg.isAttack);

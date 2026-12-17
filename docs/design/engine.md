@@ -516,14 +516,15 @@ assumptions.
 
 ### Regulation bounty 赏金猎人“骑士”
 
-In both halves, `enemy_1413_mmstck` gains +50% move speed every 0.5 s while unblocked, up to 25 additive
-stacks. The rush and first hit are immune to silence. The listener clears the rush on 晕眩 or 束缚 only
-(`STUNNED` / `UNMOVABLE`). Freezing, sleep and levitation alone keep the stacks. Losing the block can start
-another rush even if the blocker survived.
+In both halves, `enemy_1413_mmstck` starts a rush when unblocked (`listener[b]`) and then gains +50% move
+speed every 0.5 s, up to 25 additive stacks — including while blocked until the first normal hit, matching
+萨卡兹穿刺手's `kitRush` (§25.18.6). The rush and first hit are immune to silence. The listener clears the rush
+on 晕眩 or 束缚 only (`STUNNED` / `UNMOVABLE`). Freezing, sleep and levitation alone keep the stacks. Losing
+the block can start another rush even if the blocker survived.
 
-[ASSUMED] Check the listeners each tick and on status and block release. Blocking holds the stacks until the
-first normal hit on that blocker. The bonus is melee arts damage equal to 550 times the knight's move speed
-at impact, before the map movement factor. It gives no extra SP and gets no separate dodge roll.
+[ASSUMED] Check the listeners each tick and on status and block release. The bonus is melee arts damage equal
+to 550 times the knight's own move speed at impact, before the map movement factor. It gives no extra SP and
+gets no separate dodge roll.
 
 ### Regulation 引星棘刺 ALC-Y
 

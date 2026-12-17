@@ -1462,9 +1462,10 @@ function kitUcommd() {
 }
 
 /** 赏金猎人“骑士” (enemy_mmstck_t_listener[a/b], enemy_mmstck_t_atk). Neither talent is silenceable.
- * [ASSUMED] Check the listeners on status / release and each tick. Hold the layers while blocked until the
- * first normal hit. Use the knight's current MOVE_SPEED before map MOVE_SCALE, as for the lancer's rush.
- * DamageViaAttr: MAGICAL / MELEE, _ignoreForSp. [ASSUMED] No second dodge roll (isDamageMissable: 0). */
+ * Blocking gates starting a rush (`listener[b]`), not stacking once started (`trigger` has no block check,
+ * same structure as 萨卡兹穿刺手 `kitRush`). Only stun / bind clear the rush (`STUNNED` / `UNMOVABLE`).
+ * DamageViaAttr: MAGICAL / MELEE, _ignoreForSp. [ASSUMED] Check the listeners on status / release and each tick;
+ * sample the knight's own current MOVE_SPEED before map MOVE_SCALE; no second dodge roll (isDamageMissable: 0). */
 function kitMmstck(ab) {
   const interval = tv(ab, 'Rush.enemy_mmstck_t[trigger].interval', 0.5);
   const gain = tv(ab, 'Rush.enemy_mmstck_t[trigger].move_speed', 0.5);
@@ -1481,7 +1482,7 @@ function kitMmstck(ab) {
   return [{
     layers: 0, elapsed: 0,
     spawn(b, e, a) { a.rushing = !e.blockedBy && !held(e); },
-    unblocked(c, b, e, a) { a.rushing = !held(e); },
+    unblocked(c, b, e, a) { if (!a.rushing && !held(e) && !e.hidden) a.rushing = true; },
     status(c, b, e, a) {
       if (held(e)) reset(b, e, a);
     },
@@ -1490,8 +1491,11 @@ function kitMmstck(ab) {
         if (a.rushing) reset(b, e, a);
         return;
       }
-      if (e.blockedBy || e.hidden) return;
-      a.rushing = true;
+      if (e.hidden) return;
+      if (!a.rushing) {
+        if (e.blockedBy) return;
+        a.rushing = true;
+      }
       if (a.layers >= cap || !(interval > 0)) return;
       a.elapsed += dt;
       if (a.elapsed + 1e-9 < interval) return;
