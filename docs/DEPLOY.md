@@ -201,7 +201,19 @@ cloudflared tunnel --url http://localhost:3000
 
 ### 2.4 反向代理与 HTTPS（有域名时）
 
-必须部署在**域名根路径**（客户端使用 `/data/`、`/vendor/`、`/ws` 等绝对路径，不支持挂在子路径下）。代理需要转发 WebSocket 升级（路径 `/ws`）。建议让服务器只监听本机：`HOST=127.0.0.1`（Windows 自启：`-BindHost 127.0.0.1`）。
+必须部署在**域名根路径**（客户端使用 `/data/`、`/vendor/`、`/ws` 等绝对路径，不支持挂在子路径下）。
+
+**原生 HTTPS/WSS**：已有证书时，可在启动前同时设置以下两个环境变量，服务器在原来的 `PORT` 上直接提供 HTTPS 和 WSS。路径可用绝对路径，也可相对于项目根目录；填写文件路径，不要粘贴 PEM 内容。
+
+- `SP_TLS_CERT`：PEM 完整证书链，叶证书在前，后接中间证书，例如 Let's Encrypt 的 `fullchain.pem`。
+- `SP_TLS_KEY`：与叶证书匹配的未加密 PEM 私钥，例如 `privkey.pem`。请放在公开资源目录之外。
+
+两个变量都不设置时使用 HTTP/WS；只设置一个、值为空或证书与私钥无法加载时拒绝启动，不回退到 HTTP。
+原生 HTTPS 请使用 **Node.js 22.9.0 或更高版本**：启动器和 `doctor` 的证书探测依赖 `allowPartialTrustChain`，22.0–22.8 可能导致 CA 签发的证书探测失败、启动器等待超时。
+
+请用证书覆盖的域名访问。若证书不包含 `localhost` 或局域网 IP，用启动横幅中的这些地址打开时浏览器会提示证书错误。`cloudflared tunnel --url` 指向 HTTPS 源站时也会校验证书；若本机源站地址与证书不匹配，优先改用证书覆盖的名称。仅在可信的本机回环连接上，可用 `cloudflared tunnel --url https://localhost:3000 --no-tls-verify` 跳过源站证书验证。
+
+**反向代理**：原生 HTTPS 仍使用 HTTP/1.1。公网有大量资源请求时，仍建议用 Caddy / Nginx 提供 HTTP/2。下列示例由代理负责证书，后端不设上述两个变量。代理需要转发 WebSocket 升级（路径 `/ws`）。建议让服务器只监听本机：`HOST=127.0.0.1`（Windows 自启：`-BindHost 127.0.0.1`）。
 
 **Caddy**（自动申请 HTTPS 证书，WebSocket 无需额外配置）：
 
@@ -244,7 +256,7 @@ server {
 
 **Cloudflare 缓存**（命名隧道或自己的域名经过 Cloudflare 时）：Cloudflare 默认只缓存常见扩展名，`.skel`、`.atlas` 和没有扩展名的音频地址 `/media/…` 都不在其中，每个请求都会回到开服的电脑。在 Cloudflare 控制台的「缓存规则」里加一条：主机名是你的游戏域名、且 URI 路径以 `/assets/`、`/fonts/` 或 `/media/` 开头时「符合缓存条件」，边缘 TTL 选「使用源站的 Cache-Control」。0.2.6 起素材清单里的地址带内容哈希（`/assets/~<哈希>/…`），服务器给这类地址一年的 `immutable`，换了内容的文件会换地址，所以长期缓存是安全的；`/data/`、页面和脚本不要加进规则（它们要随服务器更新）。注意：边缘公开缓存官方素材会增加被投诉的风险，大量媒体文件也要留意 Cloudflare 的服务条款；只给自己人玩时不加这条规则也可以。
 
-https / wss 说明：页面通过 https 打开时客户端自动连接 `wss://同一域名/ws`；http 时用 `ws://`。服务器本身只提供 http，证书由代理 / 隧道负责。代理与服务器在同一台机器或内网时，`TRUST_PROXY=auto` 会信任它的 `X-Forwarded-For` / `X-Real-IP`；代理在公网另一台机器上时设 `TRUST_PROXY=1`（同时确保游戏端口只对代理开放）。
+https / wss 说明：页面通过 https 打开时客户端自动连接 `wss://同一域名/ws`；http 时用 `ws://`。代理与服务器在同一台机器或内网时，`TRUST_PROXY=auto` 会信任它的 `X-Forwarded-For` / `X-Real-IP`；代理在公网另一台机器上时设 `TRUST_PROXY=1`（同时确保游戏端口只对代理开放）。
 
 ### 2.5 玩家导入已有素材（需要 HTTPS）
 

@@ -21,7 +21,8 @@
 //      uses it. It is passed to server/index.js as an argument, not read from the environment and not persisted, so
 //      starting again without it is random again. A fixed key is easier to guess than a random one: keep it to a
 //      private / LAN server.
-//      then — once /healthz answers — prints the addresses to share and opens http://localhost:<port> (not with
+//      Set SP_TLS_CERT and SP_TLS_KEY to PEM file paths for native HTTPS/WSS.
+//      then — once /healthz answers — prints the addresses to share and opens the local URL (not with
 //      --no-open, SP_NO_BROWSER=1, or on a Linux box without a display).
 // Ctrl+C stops the server (it gets the signal from the terminal itself); the exit code is the server's.
 
@@ -105,11 +106,11 @@ export function warnTestMode(o, env, log = console, interfaces) {
   if (gate.warn && mode === 'local') log.warn?.(gate.warn);
 }
 
-function printShare(port) {
+function printShare(port, localUrl) {
   const addrs = classifyAddresses().filter((a) => a.kind === 'lan' || a.kind === 'vpn' || a.kind === 'public');
   const line = c.dim('─'.repeat(56));
   console.log(`\n${line}`);
-  console.log(`${mark.ok} ${c.bold('服务器已启动')}   本机打开：${c.cyan(`http://localhost:${port}`)}`);
+  console.log(`${mark.ok} ${c.bold('服务器已启动')}   本机打开：${c.cyan(localUrl)}`);
   if (addrs.length) {
     console.log('  发给朋友（需要能访问这台电脑的网络）：');
     for (const a of addrs.slice(0, 4)) console.log(`    ${c.cyan(hostUrl(a.address, port))}  ${c.dim(KIND_LABEL[a.kind])}`);
@@ -121,10 +122,11 @@ function printShare(port) {
   console.log(`${line}\n`);
 }
 
-async function waitHealthy(port, child, timeoutMs = 30000) {
+async function waitHealthy(port, host, child, timeoutMs = 30000) {
   const until = Date.now() + timeoutMs;
   while (Date.now() < until && child.exitCode === null) {
-    const p = await probePort(port);
+    const p = await probePort(port, host);
+    if (p.state === 'invalid') { console.error(`${mark.err} TLS: ${p.code}`); return false; }
     if (p.state === 'ours') return true;
     await new Promise((r) => setTimeout(r, 300));
   }
@@ -151,9 +153,10 @@ async function main() {
     console.error(`${mark.err} --room-code 只接受 ${ROOM_CODE_LEN} 位字母或数字（例如 ARK1），不传则随机（固定同盟密钥） · --room-code takes ${ROOM_CODE_LEN} letters or digits; omit it for a random key`);
     return 2;
   }
-  const localUrl = `http://localhost:${o.port}`;
+  const localUrl = hostUrl(o.host === '::' || o.host === '0.0.0.0' ? 'localhost' : o.host, o.port);
 
   const before = await probePort(o.port, o.host);
+  if (before.state === 'invalid') { console.error(`${mark.err} TLS: ${before.code}`); return 1; }
   if (before.state === 'ours') {
     console.log(`${mark.ok} 服务器已经在运行（端口 ${o.port}），直接打开浏览器。`);
     if (o.scripts !== undefined) console.log(c.warn(`  --scripts ${o.scripts} 不会改变正在运行的服务器：先停止它（关掉它的窗口），再重新启动。`));
@@ -162,7 +165,7 @@ async function main() {
     if (fs.existsSync(path.join(ROOT, UPDATE_FILE))) {
       console.log(c.warn(`  解压过的更新包还没有应用：正在运行的仍是旧版本。先停止它（关掉它的窗口；开机自启用 install-service-windows.ps1 -Restart），再重新启动即可。`));
     }
-    printShare(o.port);
+    printShare(o.port, localUrl);
     if (o.open) openBrowser(localUrl);
     return 0;
   }
@@ -193,8 +196,8 @@ async function main() {
   for (const sig of ['SIGTERM', 'SIGHUP', 'SIGBREAK']) { try { process.on(sig, () => forward(sig === 'SIGBREAK' ? 'SIGTERM' : sig)); } catch { /* unsupported here */ } }
 
   const exited = new Promise((resolve) => child.on('exit', (code, signal) => resolve(code ?? (signal ? 0 : 1))));
-  if (await waitHealthy(o.port, child)) {
-    printShare(o.port);
+  if (await waitHealthy(o.port, o.host, child)) {
+    printShare(o.port, localUrl);
     if (o.open && !openBrowser(localUrl)) console.log(c.dim(`（未能自动打开浏览器，请手动访问 ${localUrl}）`));
   }
   return exited;
