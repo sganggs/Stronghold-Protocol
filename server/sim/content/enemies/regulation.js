@@ -1461,6 +1461,44 @@ function kitUcommd() {
   return [blockWeight(UCOMMD_BLOCK)];
 }
 
+/**
+ * 遮天面包机 (enemy_10147_nsbomb): client prefab `enm_pfb_29` + `projectile_enemy_nsbomb`.
+ * FLY, MELEE (`Combat` only if ground-bound & blocked). `enemy_nsbomb[passive]` (not silenceable,
+ * `waitFirstTriggerInterval: 1`) triggers every `Passive.interval` (2.5 s) while unblocked, dropping
+ * `projectile_enemy_nsbomb` (`_lifeTime: 0.5`, `_stopWhenSourceInvalid: 0`, `CircleCollider2D(m_Radius: 1)`
+ * scaled by `Passive.range_radius`, `_targetMotion: 1` ground-only, `_ignoreCamouflage: 1`) for
+ * `Passive.atk_scale` (2.0) × ATK physical ability damage.
+ * [ASSUMED] The bomb snapshots position and ATK at release. A blocked interval skips that drop.
+ */
+const NSBOMB_DROP_DELAY = 0.5;
+function kitNsbomb(ab) {
+  const iv = tv(ab, 'Passive.interval', 2.5);
+  const r = tv(ab, 'Passive.range_radius', 1);
+  const scale = tv(ab, 'Passive.atk_scale', 2);
+  if (!(iv > 0) || !(r > 0) || !(scale > 0)) return [];
+  const reach = r + ALLY_COLLIDER_RADIUS;
+  return [{
+    iv: 0,
+    tick(b, e, a, dt) {
+      if (!canCast(e, false, b)) return;
+      a.acc = (a.acc ?? 0) + dt;
+      if (a.acc + 1e-9 < iv) return;
+      a.acc -= iv;
+      if (e.blockedBy) return;
+      const dropX = e.x;
+      const dropY = e.y;
+      const dmg = e.s.atk * scale;
+      b.after(NSBOMB_DROP_DELAY, () => {
+        b.fx('explode', { x: dropX, y: dropY, r, kind: 'bomb' });
+        for (const u of areaAllies(b, e, dropX, dropY, reach)) {
+          if (u.isFlying) continue;
+          hurt(b, e, u, dmg, 'phys', { isSkill: true, tags: ['splash'] });
+        }
+      });
+    },
+  }];
+}
+
 const same = (kit) => kit;
 
 export const REGULATION_KITS = Object.freeze({
@@ -1528,4 +1566,5 @@ export const REGULATION_KITS = Object.freeze({
   enemy_1111_ucommd_2: kitUcommd,
   enemy_10229_agactr_2: kitAgactr,
   enemy_1138_tumor: kitTumor,
+  enemy_10147_nsbomb: kitNsbomb,
 });

@@ -324,6 +324,10 @@ applicable multiplier, with the personal bonus belonging to its source.
 凯尔希·思衡托 S2 uses its mixed attack/heal target condition for automatic activation: either an injured, healable ally
 or a selectable enemy in its expanded running range; operation cooldown and other controls still apply (§28.10).
 
+### Regulation · 遮天面包机
+
+未被阻挡时每 2.5 秒投下一枚炸弹，0.5 秒后在投下的位置对地面目标造成攻击力 200% 的物理范围伤害。 [ASSUMED] The bomb snapshots position and ATK at release. A blocked interval skips that drop.
+
 ### Enemy passengers (§32.14.4, #564)
 
 伊利昂的木驮兽 / “越长尘” load up to 5 / 4 non-leader, non-machine ground enemy units within 0.5 tiles
