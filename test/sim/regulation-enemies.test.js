@@ -1462,3 +1462,116 @@ test('畸变恶性瘤: a block that ends without a kill (block count drop, push)
   assert.ok(near(wall.s.aspd, 168));
   assert.equal(h.b.errors.length, 0);
 });
+
+test('赏金猎人“骑士” gains additive speed up to 25 times, stun and bind reset in the same frame', () => {
+  for (const defs of [V, V11]) {
+    const h = fight({ defs: { enemies: defs.enemies, chess: CHESS } });
+    const e = put(h, 'enemy_1413_mmstck', [9, 9]);
+    const base = e.s.moveSpeed;
+    h.run(0.4);
+    assert.ok(near(e.s.moveSpeed, base));
+    h.run(0.2);
+    assert.ok(near(e.s.moveSpeed, base * 1.5));
+    h.run(13);
+    assert.ok(near(e.s.moveSpeed, base * 13.5));
+    for (const status of ['stun', 'bind']) {
+      h.b.applyStatus(e, status, { duration: 0.6 });
+      assert.equal(e.findBuff('reg:mmstckRush'), null);
+      h.run(0.4);
+      assert.equal(e.findBuff('reg:mmstckRush'), null);
+      h.run(0.8);
+      assert.ok(near(e.s.moveSpeed, base * 1.5));
+    }
+    assert.equal(h.b.errors.length, 0);
+  }
+});
+
+test('赏金猎人“骑士” keeps its rush through silence, freeze, sleep and levitation', () => {
+  for (const status of ['silence', 'freeze', 'sleep', 'levitate']) {
+    const h = fight();
+    const e = put(h, 'enemy_1413_mmstck', [9, 9]);
+    h.run(0.6);
+    const speed = e.s.moveSpeed;
+    if (status === 'silence') assert.equal(h.b.applyStatus(e, status, { duration: 1 }), false);
+    h.b.applyStatus(e, status, { duration: 1, force: status === 'silence' });
+    assert.ok(e.s.flags[status], status);
+    assert.ok(near(e.s.moveSpeed, speed), status);
+    h.run(0.5);
+    assert.ok(near(e.s.moveSpeed, e.base.moveSpeed * 2), status);
+    h.b.applyStatus(e, 'bind', { duration: 1 });
+    assert.equal(e.findBuff('reg:mmstckRush'), null, 'bind still resets an overlapping status');
+    assert.equal(h.b.errors.length, 0);
+  }
+});
+
+test('赏金猎人“骑士” deals one extra arts hit per rush using current speed and no extra SP', () => {
+  const h = fight({ units: [{ chessId: 't_wall', row: 9, col: 5 }] });
+  h.step(1);
+  const e = h.spawn('enemy_1413_mmstck', { pos: [9, 10], route: walkLeft(9, 10) });
+  const hits = [];
+  h.b.on('damaged', c => { if (c.source === e && c.dmg.tags.includes('mmstckRush')) hits.push(c); });
+  assert.ok(h.runUntil(() => !!e.blockedBy, 10));
+  const speed = e.s.moveSpeed;
+  assert.ok(speed > e.base.moveSpeed);
+  h.b.applyStatus(e, 'silence', { duration: 5, force: true });
+  h.b.addBuff(e, { key: 'test:slow', mods: { moveMul: 0.5 } });
+  assert.ok(h.runUntil(() => hits.length > 0, 5));
+  assert.deepEqual([hits[0].type, hits[0].dmg.noSp, hits[0].dmg.applyWay], ['arts', true, 'MELEE']);
+  assert.equal(hits[0].dmg.attackType, 'NORMAL');
+  assert.equal(hits[0].dmg.canDodge, false);
+  assert.ok(near(hits[0].amount, speed * 0.5 * 550), 'read current speed at impact');
+  h.b.removeBuff(e, 'test:slow');
+  assert.ok(near(e.s.moveSpeed, e.base.moveSpeed));
+  h.run(5);
+  assert.equal(hits.length, 1);
+  h.b._unblock(e);
+  assert.ok(h.runUntil(() => hits.length === 2, 6), 'non-lethal release re-arms even on immediate reblock');
+  assert.equal(h.b.errors.length, 0);
+});
+
+test('赏金猎人“骑士” holds speed through the wait for a hit, but a bind cancels it on that tick', () => {
+  const h = fight({ units: [{ chessId: 't_wall', row: 9, col: 5 }] });
+  h.step();
+  const e = h.spawn('enemy_1413_mmstck', { pos: [9, 10], route: walkLeft(9, 10) });
+  e.atkCd = 10;
+  const hits = [];
+  h.b.on('damaged', (c) => { if (c.source === e) hits.push(c); });
+  assert.ok(h.runUntil(() => !!e.blockedBy, 8));
+  const speed = e.s.moveSpeed;
+  h.run(1);
+  assert.ok(speed > e.base.moveSpeed && near(e.s.moveSpeed, speed));
+  assert.equal(hits.length, 0);
+  h.b.applyStatus(e, 'bind', { duration: 0.5 });
+  assert.equal(e.findBuff('reg:mmstckRush'), null);
+  assert.ok(h.runUntil(() => hits.length > 0, 10));
+  assert.equal(hits.length, 1);
+  assert.ok(hits[0].dmg.isAttack);
+  assert.equal(h.b.errors.length, 0);
+});
+
+test('赏金猎人“骑士” re-arms on lost block capacity, push and pull without a kill', () => {
+  for (const cause of ['capacity', 'push', 'pull']) {
+    const h = fight({ units: [{ chessId: 't_wall', row: 9, col: 5 }] });
+    h.step(1);
+    const e = h.spawn('enemy_1413_mmstck', { pos: [9, 10], route: walkLeft(9, 10) });
+    let hits = 0;
+    h.b.on('damaged', (c) => { if (c.source === e && c.dmg.tags.includes('mmstckRush')) hits++; });
+    assert.ok(h.runUntil(() => hits === 1, 12));
+    const wall = e.blockedBy;
+    if (cause === 'capacity') {
+      h.b.addBuff(wall, { key: 'test:release', mods: { blockCnt: -3 } });
+      h.step();
+    } else if (cause === 'push') {
+      h.b.push(e, 3, { dir: { x: 1, y: 0 }, fixed: true });
+    } else {
+      h.b.pull(e, 3, { to: { x: e.x + 3, y: e.y } });
+    }
+    assert.equal(e.blockedBy, null, cause);
+    h.run(0.6);
+    assert.ok(e.s.moveSpeed > e.base.moveSpeed, cause);
+    if (cause === 'capacity') h.b.removeBuff(wall, 'test:release');
+    assert.ok(h.runUntil(() => hits === 2, 10), cause);
+    assert.ok(wall.alive && e.alive);
+    assert.equal(h.b.errors.length, 0);
+  }
+});
