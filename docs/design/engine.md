@@ -330,6 +330,11 @@ While unblocked, 遮天面包机 drops a bomb every 2.5 s; 0.5 s later it deals 
 within 1.0 of the drop (plus their 0.25 collider), also after the bomber has fallen. Silence does not stop it; a stun
 pauses its clock. [ASSUMED] The bomb keeps the position and ATK of its release; a blocked interval skips its drop.
 
+### Regulation / act1 · 残党乐团圆号手 / 巫王乐团圆号手 (§37.524, PR #1104)
+
+Every third attack strikes two targets in its range (`attackTwoTarget`, spCost 2, +1 per normal attack); a full charge
+is kept through silence and fires after it. [ASSUMED] No 激昂变奏 signal in these modes: the attacks stay physical.
+
 ### Enemy passengers (§32.14.4, #564)
 
 伊利昂的木驮兽 / “越长尘” load up to 5 / 4 non-leader, non-machine ground enemy units within 0.5 tiles

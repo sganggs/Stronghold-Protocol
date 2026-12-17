@@ -232,6 +232,7 @@ replace the original body for that battle and are selected from the rightmost le
 ### 1.2 Enemies, routes, ownership
 
 Regulation (both halves), 遮天面包机 — enemy_10147_nsbomb (DESIGN §37.523, PR #1103). Default/Passive reads Passive.interval, range_radius and atk_scale. projectile_enemy_nsbomb has a 0.5 s lifetime and survives loss of its source. [ASSUMED] The bomb snapshots position and ATK at release. A blocked interval skips that drop.
+Regulation (both halves) & act1 (`_2`), 残党乐团圆号手与巫王乐团圆号手 — enemy_1373_ltnhor and its elite variant (DESIGN §37.524, PR #1104). The charge_sp effect gains one SP per normal attack. attackTwoTarget costs two SP and selects at most two targets. [ASSUMED] No concert variation signal in act1/act3, so switchMode stays in Default. Both targets use the attacker's range.
 
 `SpawnSpec = { time, enemyKey, routeIndex, count=1, interval=0, mods:{hpMul,atkMul,defMul,resMul,speedMul,aspdAdd?,supplyHpMul?}, sourcePlayerId?,
 bounty?:{coins, ownerPlayerId}, tag?:'boss'|'part'|'escort'|'bounty', ownerPlayerId?, pos?:[r,c], route?:RouteSpec, countInTotal? }`.
