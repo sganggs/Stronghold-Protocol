@@ -114,6 +114,7 @@ test('S1 化被草木 (AUTO, DEFAULT + an ally of x-4 at ≤ half HP): her attac
     assert.ok(h.hooksOf('damaged').some((x) => x.source === u && x.target === e), `T${tier}: she attacks meanwhile`);
     a.hp = a.s.maxHp * 0.3; b.hp = b.s.maxHp * 0.45;
     assert.ok(h.runUntil(() => u.skill.activations === 1, 3), `T${tier}: cast at her attack`);
+    assert.ok(h.runUntil(() => healsBy(h, u).length >= 1, 2), `T${tier}: the heal`); // §37.522: the heal is the strike
     const first = healsBy(h, u)[0];
     assert.equal(first.target, a, `T${tier}: the lowest`);
     approx(first.amount, u.s.atk * sk.bb.heal_scale * guax(u, 0.3), `T${tier}: ${sk.bb.heal_scale * 100} % ATK`, 1e-3);
@@ -123,6 +124,7 @@ test('S1 化被草木 (AUTO, DEFAULT + an ally of x-4 at ≤ half HP): her attac
     if (elite) {
       a.hp = a.s.maxHp;
       assert.ok(h.runUntil(() => u.skill.activations === 2, 5), 'the second charge on the next attack');
+      assert.ok(h.runUntil(() => healsBy(h, u).length >= 2, 2), 'the second heal'); // §37.522
       assert.equal(healsBy(h, u)[1].target, b, 'the ally still at ≤ half');
     }
     done(h);

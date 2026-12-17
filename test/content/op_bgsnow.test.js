@@ -11,6 +11,7 @@ import { readFileSync } from 'node:fs';
 import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
 import { KITTED_CHARS, OPERATOR_KITS, KITS } from '../../server/sim/content/kits/index.js';
 import { diyPool, validateDiyPicks } from '../../shared/diy.js';
+import { allyWindup } from '../../server/sim/ai.js';
 
 const load = (f) => JSON.parse(readFileSync(new URL(`../../data/${f}.json`, import.meta.url), 'utf8'));
 const CHESS = load('chess');
@@ -120,10 +121,12 @@ test('S2 点题 (MANUAL, 2 charges, data SKILL_RANGE on 3-1): an enemy 3 tiles a
     h.b.addBuff(e, { key: 'test:dodge', mods: { dodgePhys: 1 } });
     assert.ok(h.runUntil(() => u.skill.activations === 1, 1), `T${tier}: cast for the enemy on 3-1`);
     const tc = h.b.time;
+    const wind = allyWindup(h.b, u); // Skill_2, while that attack is still pending
     assert.deepEqual(u.liveRangeGrid, formOf(tier, elite).rangeGrid, `T${tier}: the card keeps 3-6`);
-    h.run(0.5);
+    // §37.522: +wind wind-up frames — "立即" starts the swing; the strike (then the arrow) is the wind-up later
+    assert.ok(h.runUntil(() => h.hooksOf('attack').some((c) => c.attacker === u) && from(h, u).length >= 2, 3));
     const atk = h.hooksOf('attack').filter((c) => c.attacker === u);
-    approx(atk[0].t, tc, `T${tier}: 立即`, 0.04);
+    approx(atk[0].t, tc + wind / 30, `T${tier}: 立即`, 0.04);
     assert.equal(atk[0].isSkill, true);
     const dodged = h.hooksOf('dodge').filter((c) => c.source === u);
     const hits = from(h, u);
@@ -192,7 +195,8 @@ test('ARC-Y 打字机色带 trait: ×105 % and no dodge on her straight line ahe
       h.b.removeBuff(u, 'test:noSp');
       u.skill.addCharge(1);
       const n0 = from(h, u).length;
-      h.run(0.5);
+      // §37.522: 点题's strike is the skill clip's wind-up (then the arrow) after the cast, not within 0.5 s of it
+      assert.ok(h.runUntil(() => from(h, u).slice(n0).filter((c) => c.dmg.isSkill).length >= 3, 4));
       const s2 = from(h, u).slice(n0).filter((c) => c.dmg.isSkill);
       assert.equal(s2.length, 3, `${label(f)}: 点题's three hits land`);
       for (const c of s2) approx(c.amount, u.s.atk * skillOf(tier, true, S2).bb.atk_scale * 1.05, `${label(f)}: 点题 ×1.05`);

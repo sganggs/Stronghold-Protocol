@@ -135,6 +135,9 @@ export function chessRec(o = {}) {
       spType: 'INCREASE_WITH_TIME', spCost: 10, initSp: 0, maxChargeTime: 1, bb: {}, trigger: { rule: 'DEFAULT' }, index: 1,
       ...(o.skill || {}),
     },
+    // the model's attack clips (data/chess.json `attackAnim` / `skillAnims`): absent = no wind-up (ai.js allyWindup)
+    ...(o.attackAnim ? { attackAnim: o.attackAnim } : {}),
+    ...(o.skillAnims ? { skillAnims: o.skillAnims } : {}),
   };
   return rec;
 }

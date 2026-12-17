@@ -164,7 +164,8 @@ test('3_02 断崖 S1 多导向散射弹丸: next attack hits max_target enemies 
       units: [U(id, 'skchr_ayer_1', 10, 4)], enemies: [{ key: 'enemy_e1', pos: [10, 5] }, { key: 'enemy_e2', pos: [9, 5] }, { key: 'enemy_e3', pos: [11, 5] }, { key: 'enemy_e4', pos: [10, 6] }] });
     const u = h.unit(id);
     assert.ok(h.runUntil(() => u.skill.activations === 1, 40));
-    h.run(0.5);
+    // §37.522: the cast is the swing start; the strike, its damage and 停顿 land after the wind-up (and the shot's flight)
+    assert.ok(h.runUntil(() => atkHits(h, u, true).length >= b.max_target, 5));
     const atk = h.hooksOf('attack').find((c) => c.attacker === u && c.isSkill);
     assert.equal(atk.targets.length, b.max_target);
     const sk = atkHits(h, u, true);
@@ -503,9 +504,13 @@ test('3_10 松果 S1 RMA长钉 (charges): an immediate extra shot ×atk_scale ig
     const n0 = h.hooksOf('attack').length;
     fill(u);
     assert.ok(h.runUntil(() => u.skill.activations === 1, 5));
+    // §37.522: the spike is forceAttack at the cast; the normal swing strikes swing.wind frames later
+    const wind = u.swing?.wind ?? 0;
+    if (wind) assert.ok(h.runUntil(() => h.hooksOf('attack').slice(n0).some((c) => c.attacker === u && !c.isSkill), 5));
     const at = h.hooksOf('attack').slice(n0).filter((c) => c.attacker === u);
     assert.ok(at.some((c) => c.isSkill) && at.some((c) => !c.isSkill), 'skill shot + the normal attack');
-    assert.equal(new Set(at.map((c) => c.t)).size, 1, 'at the same moment');
+    const gap = Math.abs(at.find((c) => !c.isSkill).t - at.find((c) => c.isSkill).t);
+    assert.ok(Math.abs(gap - wind * h.TICK) <= h.TICK, `normal strike follows the skill shot by the wind-up (${gap.toFixed(3)} ≈ ${(wind * h.TICK).toFixed(3)})`);
     h.run(0.5);
     const sk = atkHits(h, u, true);
     const main = sk.find((c) => c.target.defId === 'enemy_d');
@@ -695,7 +700,8 @@ test('3_17 流星 S1 碎甲击: next attack ×atk_scale and the target DEF − f
       units: [U(id, 'skchr_shotst_1', 10, 4)], enemies: [{ key: 'enemy_d', pos: [10, 6] }] });
     const u = h.unit(id);
     assert.ok(h.runUntil(() => u.skill.activations === 1, 30));
-    h.run(0.3);
+    // §37.522: the boosted shot and the DEF shred land on the strike, after the wind-up and the arrow's flight
+    assert.ok(h.runUntil(() => atkHits(h, u, true).length >= 1, 5));
     const e = h.enemy('enemy_d');
     const sk = atkHits(h, u, true);
     assert.equal(sk.length, 1);

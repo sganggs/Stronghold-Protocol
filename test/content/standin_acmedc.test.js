@@ -208,8 +208,16 @@ test('S2 宛如天启: cast with an injured ally inside the 3-10 only; 30 s on t
     close(tank.s.atk, tank.base.atk, `${id}: not a non-medic`);
     h.b.loseHp(tank2, tank2.hp * 0.3);
     const n0 = h.heals.length;
-    h.runUntil(() => h.heals.length > n0, 5);
-    assert.deepEqual(new Set(h.heals.slice(n0).map((x) => x.uid)), new Set([2, 4]), `${id}: 2 targets`);
+    // §37.522: a swing already locked heals only that ally. The next one, started with both hurt, heals both on its strike.
+    assert.ok(h.runUntil(() => {
+      const later = h.heals.slice(n0);
+      if (!later.length) return false;
+      const t = later[later.length - 1].t;
+      const ids = new Set(later.filter((x) => x.t === t).map((x) => x.uid));
+      return ids.has(2) && ids.has(4);
+    }, 12), `${id}: 2 targets`);
+    const tHit = h.heals[h.heals.length - 1].t;
+    assert.deepEqual(new Set(h.heals.filter((x) => x.t === tHit).map((x) => x.uid)), new Set([2, 4]), `${id}: 2 targets`);
     h.runUntil(() => !u.skill.active, 35);
     h.step();
     assert.equal(u.rangeKeys.length, 12);

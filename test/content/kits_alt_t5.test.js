@@ -1442,9 +1442,11 @@ test('妮芙 S3 心防溃决: skill range, ATK/ASPD +, 2 targets; attacks on a b
     approx(u.s.atk, u.base.atk * (1 + bb.atk + (u.findBuff('nymph:key')?.stacks ?? 0) * tal(u, 1).atk), 'ATK + (with the 窥心钥 stack of that burst)');
     assert.equal(u.s.aspd, aspd0 + bb.attack_speed);
     assert.ok(u.rangeKeySet.has(10 * COLS + 6), 'skill range');
-    assert.ok(h.runUntil(() => attacks(h, u, (c) => c.isSkill).length > 0, 5));
+    // §37.522: S3 opens (ACTIVE_RANGE) during a swing that already locked one enemy; that strike stays single.
+    // The next swing, started while the skill runs, takes both.
+    assert.ok(h.runUntil(() => attacks(h, u, (c) => c.isSkill && c.targets.length === bb['attack@max_target']).length > 0, 5));
     h.run(1);
-    assert.equal(attacks(h, u, (c) => c.isSkill)[0].targets.length, bb['attack@max_target']);
+    assert.equal(attacks(h, u, (c) => c.isSkill).find((c) => c.targets.length === bb['attack@max_target']).targets.length, bb['attack@max_target']);
     const b1 = dealt(h, u, (c) => c.target === e1 && c.dmg.isAttack && c.dmg.isSkill)[0];
     assert.equal(b1.type, 'elemental', 'burst target: elemental');
     const n2 = dealt(h, u, (c) => c.target === e2 && c.dmg.attackId === b1.dmg.attackId)[0];

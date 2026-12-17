@@ -3,6 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBattle, chessRec, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
+import { allyWindup } from '../../server/sim/ai.js';
+import { TICK } from '../../server/sim/constants.js';
 import { hitCount } from '../../server/sim/content/enemies/helpers.js';
 import { bodyInKeys } from '../../server/sim/body.js';
 import { DRONE_TAG } from '../../server/sim/content/kits/ops/chess_char_3_20-kjera.js';
@@ -36,9 +38,13 @@ function done(h) { checkInvariants(h.b); assert.deepEqual(h.b.errors, []); }
 test('all normal/elite funnel casters and eight Goldenglow forms: a body hit plus a separate ramped addition', () => {
   for (const unit of [...ordinary, ...glow]) {
     const { h, u, e } = field(unit);
-    h.run(2);
+    // §37.522: the strike is allyWindup frames after the swing, and the projectile still has to land.
+    // A fixed 2 s can close on the first impact only. Stop once two attacks have both components.
+    assert.ok(h.runUntil(() => {
+      const got = volleys(h, u);
+      return got.length >= 2 && got[0].length === 2 && got[1].length === 2;
+    }, 8), `${u.defId}: two attacks`);
     const vs = volleys(h, u);
-    assert.ok(vs.length >= 2, `${u.defId}: two attacks`);
     for (const [i, v] of vs.slice(0, 2).entries()) {
       assert.equal(v.length, 2, `${u.defId}: body and drone, attack ${i + 1}`);
       const [body, drone] = v;
@@ -59,7 +65,8 @@ test('Lolo ATK 283: each component passes through RES, hit-count HP and a one-hi
     near(u.s.atk, 283, 'unbuffed Lolo');
     if (mode === 'times') hitCount(h.b, e, true);
     if (mode === 'barrier') h.b.addBuff(e, { key: 'test:barrier', shieldHits: 1 });
-    h.run(0.7);
+    // §37.522: 洛洛's Attack strike is 16 frames after the swing. The old 0.7 s still covers the projectile, and not the next strike.
+    h.run(0.7 + allyWindup(h.b, u) * TICK);
     const loss = (mode === 'times' ? 100 : 1e8) - e.hp;
     near(loss, { plain: 339.6, res: 169.8, times: 2, barrier: 56.6 }[mode], mode);
     assert.equal(h.hooksOf('attack').filter((c) => c.attacker === u).length, 1, 'one attack action');
@@ -253,7 +260,8 @@ test('one attached volley: attack-SP, attack equipment and afterHit fire once wh
 test('damage equipment: Pegasus riders stay bounded and burn sees both arts components without recursive attack events', () => {
   for (const items of [['chess_item_6_01_e_a', 'chess_item_5_09_e_a'], ['chess_item_4_09_e_a']]) {
     const { h, u, e } = field({ chessId: 'chess_char_2_10_a', items });
-    h.run(0.7);
+    // §37.522: same one-attack window as the RES case, shifted by the wind-up (16 frames).
+    h.run(0.7 + allyWindup(h.b, u) * TICK);
     const main = mine(h, u).filter((c) => c.dmg.attackId > 0);
     assert.equal(main.length, 2, 'body plus drone');
     assert.equal(main[0].type, 'arts'); assert.equal(main[1].type, 'arts');
@@ -274,7 +282,8 @@ test('lethal body or addition: one death and no remaining instances redirected t
   for (const hp of [200, 320]) {
     const { h, u, e } = field({ chessId: 'chess_char_2_10_a' }, { hp }, { hooks: ['damaged', 'attack', 'death', 'kill'] });
     const other = h.spawn('enemy_dummy', { pos: [11, 6] });
-    h.run(0.7);
+    // §37.522: the lethal strike lands a wind-up later (16 frames); the window still ends before a second attack.
+    h.run(0.7 + allyWindup(h.b, u) * TICK);
     assert.equal(e.alive, false);
     const hits = mine(h, u);
     assert.equal(hits.length, hp === 200 ? 1 : 2);

@@ -278,7 +278,7 @@ test('T1 传承终焉: hits on air units × 1.23 and silence 3 s (CCR-X stage 3:
     h.b.kill(fly, null);
     const g = h.spawn('enemy_dummy', { pos: [10, 6] });
     const n1 = hitsBy(h, u).length, s1 = statusBy(h, u, 'silence').length;
-    h.run(1.7);
+    assert.ok(h.runUntil(() => hitsBy(h, u).slice(n1).some((x) => x.target === g && x.dmg.isAttack), 3), `${label(f)}: the ground hit`);
     const cg = hitsBy(h, u).slice(n1).find((x) => x.target === g && x.dmg.isAttack);
     approx(cg.amount, u.s.atk, `${label(f)}: × 1 on the ground`);
     assert.equal(statusBy(h, u, 'silence').length, s1, `${label(f)}: no silence on the ground`);

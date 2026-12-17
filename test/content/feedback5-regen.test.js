@@ -7,6 +7,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBattle, chessRec, checkInvariants } from '../helpers/battleHarness.js';
+import { allyWindup } from '../../server/sim/ai.js';
 
 const REAPER = 'chess_char_5_06_a', UNYIELD = 'chess_char_2_17_a';
 const DEFS = { chess: { t_plain: chessRec({ id: 't_plain', profession: 'TANK', skill: null, stats: { maxHp: 10000, atk: 0, def: 0 } }) } };
@@ -81,9 +82,13 @@ test('治疗加成 does not scale 生命回复速度: a healing-received multipl
   gv.hp = gv.s.maxHp * 0.3; // 医学背景: healing received ×1.4 below half HP
   h.run(0.6);
   const v = p.s.atk * p.def.talents[0].bb.atk_to_hp_recovery_ratio;
+  for (const x of [t, gv]) assert.ok(Math.abs(x.s.hpRegen - x.base.hpRecoveryPerSec - v) < 1e-6, `${x.defId}: 生命回复速度 +ATK × ratio, unscaled`);
+  // §37.522: her heal strike is a real heal. Sample regen after it, for less than the gap to the next strike.
+  const gapToStrike = () => (p.swing ? Math.max(0, (p.swing.at - h.b.tickCount) / 30) : p.atkCd + allyWindup(h.b, p) / 30);
   for (const x of [t, gv]) {
-    assert.ok(Math.abs(x.s.hpRegen - x.base.hpRecoveryPerSec - v) < 1e-6, `${x.defId}: 生命回复速度 +ATK × ratio, unscaled`);
-    const { gained, expected } = regenOver(h, x, 2);
+    if (!(gapToStrike() > 2)) assert.ok(h.runUntil(() => !p.swing && gapToStrike() > 2, p.s.interval + 2));
+    const secs = Math.min(2, gapToStrike() - 1 / 30);
+    const { gained, expected } = regenOver(h, x, secs);
     assert.ok(Math.abs(gained - expected) <= 1.5, `${x.defId}: +${gained} ≈ ${expected} (no ×1.5 / ×1.4)`);
   }
   assert.ok(Math.abs(h.b.heal(p, t, 100) - 150) < 1e-6, 'a heal: ×1.5 healing received');

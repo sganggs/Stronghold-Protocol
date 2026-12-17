@@ -162,6 +162,7 @@ test('2_05 哈洛德 S1 治疗强化·γ型: ATK +atk; the 重症优先 target o
     h.step();
     assert.ok(u.skill.active);
     approx(u.s.atk, u.base.atk * (1 + bb.atk));
+    assert.ok(h.runUntil(() => h.hooksOf('attack').some((c) => c.attacker === u), 3)); // strike is after the wind-up (§37.522)
     const first = h.hooksOf('attack').find((c) => c.attacker === u);
     assert.equal(first.targets[0], low, 'lowest HP ratio first, not the element-damaged ally');
     done(h);
@@ -207,7 +208,9 @@ test('2_06 莎草 S2 临考发挥: "无法可选单位时无法开启技能" —
     h.step();
     h.b.retreat(a, { reason: 'retreat', permanent: true });
     const hurt = () => { if (u.hp > u.s.maxHp * 0.6) u.hp = u.s.maxHp * 0.3; };
-    for (let i = 0; i < 30; i++) { hurt(); h.run(0.2); }
+    // §37.522: self-heals land at the strike, so three of them can take longer than the old 6 s
+    const limit = h.b.time + 15;
+    while (h.b.time < limit && heals(h, u, (c) => c.target === u).length < 3) { hurt(); h.run(0.2); }
     assert.ok(heals(h, u, (c) => c.target === u).length >= 3, `${id} heals herself`);
     assert.equal(started(h, u).length, 0, 'never started (a phantom start would fire 特质 / 萨尔贡 skillStart gains)');
     assert.equal(h.hooksOf('skillEnd').filter((c) => c.unit === u).length, 0);
@@ -273,7 +276,7 @@ test('2_09 休谟斯 S1 固废切割: next attack atk_scale × ATK on every enem
     const h = run({ defs: { enemies: { e: dummy('e') } }, units: [U(id, 9, 5, { carryState: READY })], enemies: [{ key: 'e', pos: [9, 6] }, { key: 'e', pos: [10, 6] }] });
     const u = h.unit(id);
     usesAlt(u, id);
-    h.step();
+    assert.ok(h.runUntil(() => h.hooksOf('attack').some((c) => c.attacker === u), 3)); // strike is after the wind-up (§37.522)
     const first = h.hooksOf('attack').find((c) => c.attacker === u);
     assert.ok(first && first.isSkill && first.targets.length === 2);
     const hits = dealt(h, u, (c) => c.t === first.t && c.dmg.isAttack);
@@ -284,6 +287,7 @@ test('2_09 休谟斯 S1 固废切割: next attack atk_scale × ATK on every enem
     assert.equal(sh[0].amount, bb.value);
     assert.ok(!u.findBuff('humus:peak'), 'no 精力充沛 (S2)');
     h.runUntil(() => started(h, u).length >= 2, 30);
+    assert.ok(h.runUntil(() => h.hooksOf('attack').filter((c) => c.attacker === u && c.isSkill).length >= 2, 5)); // the cast's strike (§37.522)
     const atks = h.hooksOf('attack').filter((c) => c.attacker === u);
     const i2 = atks.findIndex((c, i) => i > 0 && c.isSkill);
     assert.equal(i2, alt(id).spCost + 1, 'the next cast after spCost normal attacks');
@@ -316,7 +320,7 @@ test('2_11 风丸 S1 纸艺·迅击: next attack atk_scale × ATK, loses hp_rati
     const h = run({ defs: { enemies: { e: dummy('e') } }, units: [U(id, 9, 5, { carryState: READY })], enemies: [{ key: 'e', pos: [9, 6] }] });
     const u = h.unit(id);
     usesAlt(u, id);
-    h.step();
+    assert.ok(h.runUntil(() => h.hooksOf('attack').some((c) => c.attacker === u), 3)); // strike is after the wind-up (§37.522)
     const first = h.hooksOf('attack').find((c) => c.attacker === u);
     assert.ok(first && first.isSkill);
     approx(dealt(h, u, (c) => c.dmg.isAttack)[0].amount, u.s.atk * bb.atk_scale, `${id} ×${bb.atk_scale}`);
@@ -327,6 +331,7 @@ test('2_11 风丸 S1 纸艺·迅击: next attack atk_scale × ATK, loses hp_rati
     // a cast at low HP is fatal ⇒ the dollkeeper substitution
     u.hp = u.s.maxHp * bb.hp_ratio * 0.5;
     assert.ok(h.runUntil(() => started(h, u).length >= 2, 15));
+    assert.ok(h.runUntil(() => h.hooksOf('attack').filter((c) => c.attacker === u && c.isSkill).length >= 2, 3)); // the loss is on the strike (§37.522)
     h.step();
     assert.ok(u.alive && u.findBuff('trait:substitute'), 'switched to the <替身>');
     done(h);

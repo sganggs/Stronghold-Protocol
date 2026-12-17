@@ -314,6 +314,8 @@ test('S3 铁钳号·原型机: 30 s, ATK +25 / 40 %, ASPD +25 / 40, +1 stock at 
     // an enemy in an attacker's range comes first (one on the crab's tile, in 白铁's range)
     const e = h.spawn('enemy_dummy', { pos: [10, 6] });
     h.step();
+    // a swing already raised still strikes the crab after its wind-up (§37.522)
+    if (u.swing) h.runUntil(() => !u.swing, 2);
     const a0 = atkOn(u);
     h.run(3);
     assert.ok(h.events.filter((x) => x[0] === 'atk' && x[1] === u.id && x[2] === e.id).length >= 1, `T${tier}: 白铁 attacks the enemy`);

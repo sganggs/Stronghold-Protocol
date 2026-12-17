@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBattle, enemyRec, chessRec, checkInvariants } from '../helpers/battleHarness.js';
 import { TICK } from '../../server/sim/constants.js';
-import { attackWindup } from '../../server/sim/ai.js';
+import { attackWindup, strikeFrames } from '../../server/sim/ai.js';
 
 const HIT = 0.4;      // the clip's strike frame
 const BAT = 2;        // attack interval
@@ -33,11 +33,17 @@ const strikes = (h, e) => h.hooksOf('attack').filter((c) => c.attacker === e).ma
 const hits = (h, e) => h.hooksOf('damaged').filter((c) => c.source === e && c.dmg.isAttack).map((c) => c.t);
 const done = (h) => { checkInvariants(h.b); assert.equal(h.b.errors.length, 0, JSON.stringify(h.b.errors[0])); };
 
-test('attackWindup: the clip\'s strike frame, shortened with the clip when the attacks come quicker than it; 0 with no clip', () => {
+test('attackWindup: the first frame after the clip\'s strike frame (§37.522), shortened with the clip when the attacks come quicker than it; 0 with no clip', () => {
   const w = (anim, interval) => attackWindup({ def: { attackAnim: anim }, s: { interval } });
-  assert.equal(w({ dur: 1, hit: 0.4 }, 2), 0.4);
-  assert.equal(w({ dur: 2, hit: 1 }, 1), 0.5);
-  assert.equal(w({ dur: 1 }, 2), 0.5, 'no strike frame named: half the clip');
+  // 0.4 s hit → 12 frames, then one frame: 13 frames = 13/30
+  assert.equal(strikeFrames(0.4, 1, 2), 13);
+  assert.equal(w({ dur: 1, hit: 0.4 }, 2), 13 * TICK);
+  // shortened clip: 1 s hit of a 2 s clip played in a 1 s interval → floor(30 × 30/60) + 1 = 16 frames
+  assert.equal(strikeFrames(1, 2, 1), 16);
+  assert.equal(w({ dur: 2, hit: 1 }, 1), 16 * TICK);
+  // no strike frame named: half the clip (0.5 s = 15 frames) + 1 frame = 16 frames
+  assert.equal(strikeFrames(0.5, 1, 2), 16);
+  assert.equal(w({ dur: 1 }, 2), 16 * TICK, 'no strike frame named: half the clip, then one frame');
   assert.equal(w(undefined, 2), 0);
 });
 

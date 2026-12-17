@@ -192,7 +192,10 @@ function realRun(chessId, r, c, dir, round = 5) {
   const orig = b.push.bind(b);
   b.push = (e, force, o = {}) => {
     if (o.from !== u) return orig(e, force, o);
-    const x0 = e.x, y0 = e.y, behind = (x0 - u.x) * u.fwd[1] + (y0 - u.y) * u.fwd[0] < 0;
+    const x0 = e.x, y0 = e.y, vx = x0 - u.x, vy = y0 - u.y;
+    // §37.522: the strike lands a wind-up later, so a hand-over can sit on her centre. Under 1e-6 there is no
+    // direction and push() keeps the deployment facing (the coincident fallback). That is not a rear hit.
+    const behind = Math.hypot(vx, vy) > 1e-6 && vx * u.fwd[1] + vy * u.fwd[0] < 0;
     const moved = orig(e, force, o);
     if (moved > 1e-6) pushes.push({ dx: e.x - x0, dy: e.y - y0, vx: x0 - u.x, vy: y0 - u.y, moved, behind, massLevel: e.s.massLevel });
     return moved;

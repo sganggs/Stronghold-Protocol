@@ -977,7 +977,9 @@ test('6_16 溯光星源 S1 星图闪烁: ATK +; every attack bounces 3 more time
     const ch = dealt(h, u, tagged('chain')).slice(0, bb['attack@chain.max_target']);
     for (let i = 1; i < ch.length; i++) assert.notEqual(ch[i].target, ch[i - 1].target, 'never twice in a row');
     assert.equal(ch[0].target, ch[2].target, 'back and forth');
-    for (const x of ch) approx(x.amount, u.s.atk, 'full hits');
+    // §37.522: the strike is after 能源解析's 0.25 s aura, so an in-range bounce's settled amount includes 脆弱.
+    // The attack itself is still full ATK (dmg.amount, before dmgTakenMul).
+    for (const x of ch) approx(x.dmg.amount, u.s.atk, 'full hits');
     done(h);
   }
 });
@@ -996,11 +998,13 @@ test('6_16 溯光星源 S2 星束引力: the target farthest from its goal, atk_
     const x0 = 5;
     h.run(1);
     const hit = dealt(h, u, (c) => c.target === main && c.dmg.isAttack && c.dmg.isSkill)[0];
-    approx(hit.amount, u.s.atk * bb.atk_scale, 'atk_scale');
+    // §37.522: settled amount includes 能源解析 脆弱 (the strike now falls after the aura). The skill hit is still atk_scale × ATK.
+    approx(hit.dmg.amount, u.s.atk * bb.atk_scale, 'atk_scale');
     assert.ok(statuses(h, 'sluggish', (c) => c.source === u && c.target === main && Math.abs(c.duration - bb.sluggish) < 1e-9).length === 1, '3 s 停顿');
     const link = dealt(h, u, (c) => c.target === side && (c.dmg.tags || []).includes('link'));
     assert.equal(link.length, 1, 'linked neighbour hit');
-    approx(link[0].amount, u.s.atk * bb.atk_scale_link, 'link');
+    // §37.522: same aura — the link's stated damage is still atk_scale_link × ATK.
+    approx(link[0].dmg.amount, u.s.atk * bb.atk_scale_link, 'link');
     assert.ok(side.x > x0 + 0.05 || main.x < side.x, `pulled toward the target (${x0} → ${side.x})`);
     done(h);
   }

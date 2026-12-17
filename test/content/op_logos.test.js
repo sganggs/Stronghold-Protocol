@@ -261,6 +261,8 @@ test('S3 延异视阈 (MANUAL, data ACTIVE_RANGE on its 3-4): cast with an enemy
     assert.deepEqual(u.liveRangeGrid, sk.rangeGrid, `T${tier}: 3-4 while on`);
     approx(u.s.atk, u.base.atk * (1 + sk.bb.atk), `T${tier}: ATK`);
     const more = [h.spawn('enemy_dummy', { pos: [10, 6] }), h.spawn('enemy_fly', { pos: [9, 7] }), h.spawn('enemy_dummy', { pos: [11, 8] })];
+    // the swing that opened the 3-4 locked only the enemy already there; its strike is the wind-up later (§37.522)
+    if (u.swing) h.runUntil(() => !u.swing, 2);
     const a0 = h.hooksOf('attack').filter((c) => c.attacker === u).length;
     h.run(5);
     const atks = h.hooksOf('attack').filter((c) => c.attacker === u).slice(a0);
@@ -335,7 +337,7 @@ test('S3 延异视阈 slows a self-destructing 枯朽之种 as a bullet, which �
   const dummyTarget = h.spawn('enemy_dummy', { pos: [10, 8], routeIndex: 2 });
   h.step(); // the seed's tick hook launches after the skill tick; Logos slows it on the next frame
   approx(shot.speed, 10 * 0.05, 'Logos S3 slows the seed');
-  h.run(2);
+  assert.ok(h.runUntil(() => h.hooksOf('attack').slice(attacksAtLaunch).some((c) => c.attacker === u && c.targets.includes(dummyTarget)), 4), 'Logos keeps attacking another enemy');
   const attacks = h.hooksOf('attack').slice(attacksAtLaunch).filter((c) => c.attacker === u);
   assert.ok(attacks.length > 0 && attacks.some((c) => c.targets.includes(dummyTarget)), 'Logos keeps attacking another enemy');
   assert.ok(attacks.every((c) => !c.targets.includes(seed)), 'Logos never selects the flying seed');

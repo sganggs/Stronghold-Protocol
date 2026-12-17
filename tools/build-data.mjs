@@ -63,6 +63,7 @@ import { bandBondIds } from '../shared/bandBonds.js';
 import { statusKey, composeUnitRecord } from '../shared/standIn.js';
 import { FULL_RANK, atRank, stripPotential } from '../shared/potential.js';
 import { createOfficialUnitBuilders } from '../server/plugins/officialUnitBuilder.js';
+import { attackClipsOf } from '../server/plugins/officialUnitBuilder.js';
 import { DEFAULT_VERSION, VERSIONS } from '../shared/versions.js';
 import { itemTextForbidsDiy } from '../shared/itemRules.js';
 import { commitNote, commitShaError, gamedataReport, gamedataSummary, loadProfile, originOf, tableSpecError, TABLE_NAMES } from './versions/profiles.mjs';
@@ -730,6 +731,8 @@ function buildChess(ctx) {
       skillIcon: rec.skill?.iconId || null,
       subProfIcon: `sub_${char.subProfessionId}_icon`,
     };
+    // the model's attack clips: the sim's attack wind-ups (officialUnitBuilder.js attackClipsOf, §37.522)
+    Object.assign(rec, attackClipsOf(ctx.manifest?.chars?.[shop.charId]?.spine?.front));
     out[chessId] = rec;
   }
 
@@ -1120,8 +1123,12 @@ function summonRecord(ctx, tokenId, char, variants, produced, ownerTexts = []) {
     abnormal: TOKEN_ABNORMAL[tokenId] ? [...TOKEN_ABNORMAL[tokenId]] : [],
     variants,
     assets: { avatar: tokenId, spine: tokenId },
+    ...attackClipsOf(tokenModel(ctx, tokenId)),
   };
 }
+
+/** A summon's model in the asset manifest: its web skeleton, else the committed metadata of the local one. */
+const tokenModel = (ctx, id) => ctx.manifest?.tokens?.[id]?.spine ?? ctx.manifest?.tokens?.[id]?.spineLocal ?? null;
 
 /**
  * The summons of the 自选 owned picks (data/backups.json `tokens`, DATA.md §18): one summonRecord per token whose
@@ -1252,6 +1259,7 @@ function buildTokens(ctx, chess, tokenOwners, enemies) {
       skills: loon.skills, talents: loon.talents, deployLimit: 2, count: 1,
       abnormal: [...TOKEN_ABNORMAL.enemy_9012_acloon], variants: {},
       assets: { avatar: loon.iconId, spine: loon.spine, isEnemyModel: true },
+      ...attackClipsOf(ctx.manifest?.enemies?.[loon.spine]?.spine),
     };
   } else warn('炎佑 enemy_9012_acloon missing from enemies');
 
@@ -1283,6 +1291,7 @@ function buildTokens(ctx, chess, tokenOwners, enemies) {
       canHitFly: v.canHitFly, skill: v.skill, talents: v.talents, trait: v.trait, phase: v.phase, level: v.level,
       deployLimit: 1, count: 1, abnormal: [], positions: positions.sort((a, b) => naturalCmp(a.alias, b.alias)), variants: {},
       assets: { avatar: charId, spine: charId },
+      ...attackClipsOf(ctx.manifest?.chars?.[charId]?.spine?.front),
       source: 'band_amedic (aceffect_band_61 auto_chess_change_map)',
     };
   }

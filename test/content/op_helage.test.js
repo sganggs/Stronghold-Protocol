@@ -142,6 +142,8 @@ test('S2 弦月 (MANUAL, time SP 32 / 29 from 5 / 10, data DEFAULT): 11 / 12 s o
     h.runUntil(() => !u.skill.active, 20);
     approx(u.s.atk, u.base.atk, `${lb}: ATK back`);
     approx(u.s.dodgePhys, 0, `${lb}: no dodge after`);
+    // a swing started while the skill ran strikes as that skill attack after its end (§37.522): count from the next one
+    h.runUntil(() => !u.swing, 3);
     const n1 = hitsBy(h, u).length;
     h.run(3);
     const after = hitsBy(h, u).slice(n1);
@@ -166,6 +168,8 @@ test('S3 满月 (MANUAL, time SP 43 / 41 from 15, data ACTIVE_RANGE): cast with 
     approx(u.s.atk / u.base.atk, 1 + sk.bb.atk, `${lb}: ATK`);
     const near = h.spawn('enemy_dummy', { pos: [10, 6] }), third = h.spawn('enemy_dummy', { pos: [10, 6] }), fourth = h.spawn('enemy_dummy', { pos: [10, 7] });
     const fly = h.spawn('enemy_fly', { pos: [10, 7] });
+    // the swing that opened the range locked only the enemy already there; its strike is the wind-up later (§37.522)
+    if (u.swing) h.runUntil(() => !u.swing, 2);
     const n0 = hitsBy(h, u).length;
     h.run(2);
     const hits = hitsBy(h, u).slice(n0);

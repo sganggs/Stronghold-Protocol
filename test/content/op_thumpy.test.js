@@ -117,6 +117,8 @@ test('S1 “还不走？” (30 s): ATK / DEF +28 % / +37 %; she strikes every e
     // the cast comes as she is about to attack: that attack is the first skill attack (same tick)
     assert.ok(h.runUntil(() => u.skill.active, 3), `T${tier}: cast`);
     assert.deepEqual(skillBuff(u).mods, { atkPct: sk.bb.atk, defPct: sk.bb.def }, `T${tier}: the skill buff`);
+    // §37.522: that attack strikes every blocked enemy after the wind-up
+    assert.ok(h.runUntil(() => h.hooksOf('damaged').slice(n0).some((c) => c.source === u && c.dmg.isAttack && c.dmg.isSkill), 2), `T${tier}: the strike`);
     const hit = h.hooksOf('damaged').slice(n0).filter((c) => c.source === u && c.dmg.isAttack && c.dmg.isSkill);
     assert.equal(new Set(hit.map((c) => c.dmg.attackId)).size, 1, `T${tier}: one attack`);
     assert.deepEqual(sortN(hit.map((c) => c.target.id)), sortN([right.id, left.id, upE.id]), `T${tier}: every blocked enemy struck at once`);

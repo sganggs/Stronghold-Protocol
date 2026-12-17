@@ -193,7 +193,7 @@ test('S1 起风 (AUTO, attack SP 6 / 5, data DEFAULT): the next attack hits its 
   u.skill.gainSp(999);
   const heavy = h.spawn('enemy_heavy', { pos: [10, 6] });
   assert.ok(h.runUntil(() => u.skill.activations === 1, 3));
-  h.step();
+  assert.ok(h.runUntil(() => h.hooksOf('statusApplied').some((c) => c.source === u && c.status === 'levitate' && c.target === heavy), 2), 'the strike');
   const lev = h.hooksOf('statusApplied').find((c) => c.source === u && c.status === 'levitate');
   assert.ok(lev && lev.target === heavy && Math.abs(lev.duration - 0.5) < 1e-9, 'half on a heavy target');
   done(h);

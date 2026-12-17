@@ -207,7 +207,8 @@ for (const sameTarget of [false, true]) {
       units: [{ chessId: 'chess_char_2_10_a', row: 10, col: 4, carryState: { sp: 0 } }],
       enemies: [{ key: 'old', pos: [10, 6] }],
     });
-    h.step(); // launch an ordinary shot, which has not landed yet
+    // §37.522: the swing's first tick has not launched the shot. Wait until it is in flight, still short of impact.
+    assert.ok(h.runUntil(() => h.hooksOf('attack').length >= 1, 8), 'the pre-skill shot is launched');
     const u = h.unit('chess_char_2_10_a'), old = h.enemies()[0];
     assert.equal(h.hooksOf('attack').length, 1); assert.equal(h.hooksOf('damaged').length, 0);
     const target = sameTarget ? old : h.spawn('preferred', { pos: [10, 5] });

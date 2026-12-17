@@ -58,7 +58,7 @@
 //   阻回 (PRTS 备注 "获得技力效果无视阻回").
 
 import { num, talentBb, traitBb, skillRec, up } from '../shared/tier1.js';
-import { acquireTargets, effectiveProfile } from '../../../ai.js';
+import { acquireTargets, effectiveProfile, cutSwing } from '../../../ai.js';
 import { sortEnemyTargets } from '../../../targeting.js';
 import { bodyInRange } from '../../../body.js';
 import { PUSH_DIRECTIONAL_MIN_DIST } from '../../../constants.js';
@@ -191,7 +191,9 @@ export default {
             const m = unit.mem;
             m.rayFill = true;
             m.rayKilled = false;
-            // 立即停止攻击: the reload starts now (one under way is cut to the new interval)
+            // 立即停止攻击: a swing under way is cut (§37.522) and the reload starts now (one under way is cut to the new
+            // interval)
+            cutSwing(unit);
             unit.atkCd = m.rayReloading ? Math.min(unit.atkCd, reloadInterval(unit)) : 0;
           },
           onEnd({ unit, reason }) {

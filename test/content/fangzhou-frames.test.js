@@ -6,6 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
+import { allyWindup } from '../../server/sim/ai.js';
 import { S3_THROW, ANCHOR_SPEED } from '../../server/sim/content/kits/ops/chess_char_5_05-ulpia.js';
 
 const frames = (s) => Math.round(s * 30);
@@ -188,6 +189,8 @@ test('号角 / 塔露拉 / 贝洛内 S1: a stun over the hit frame loses the hit
       const t0 = u.skill.lastStart, iv = u.s.interval;
       if (stun) h.b.applyStatus(u, 'stun', { duration: (hitFrame + 2) / 30, force: true });
       const atk = [];
+      let wind = null;
+      h.b.on('tick', () => { if (wind == null && u.swing) wind = allyWindup(h.b, u); });
       h.b.on('attack', (c) => { if (c.attacker === u) atk.push({ f: frames(h.b.time - t0), skill: !!c.isSkill }); });
       h.runUntil(() => atk.some((a) => !a.skill), iv + 2);
       const next = atk.find((a) => !a.skill)?.f;
@@ -196,7 +199,8 @@ test('号角 / 塔露拉 / 贝洛内 S1: a stun over the hit frame loses the hit
       assert.ok(next >= due, `${label}${stun ? ' stunned' : ''}: the next attack on frame ${next}, not before frame ${frames(iv)} (one ${iv.toFixed(2)} s interval after the cast)`);
       // unstunned exactly then: the cast came in her attack check, after this tick's countdown — no extra tick (ai.js
       // restartAttackCycle; the fixed `+ dt` of §37.520 made it frame due + 1, Grok review of §37.521)
-      if (!stun) assert.equal(next, due, `${label}: the next attack on frame ${due}`);
+      // §37.522: +N wind-up frames
+      if (!stun) assert.equal(next, due + wind, `${label}: the next attack on frame ${due} + ${wind} wind-up`);
       checkInvariants(h.b);
     }
   }

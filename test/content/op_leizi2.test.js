@@ -9,6 +9,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
+import { allyWindup } from '../../server/sim/ai.js';
 import { KITTED_CHARS, OPERATOR_KITS, KITS } from '../../server/sim/content/kits/index.js';
 import { diyPool, validateDiyPicks } from '../../shared/diy.js';
 import { COLS } from '../../server/sim/constants.js';
@@ -131,7 +132,8 @@ test('T1 明断 起飞: while no skill runs ground enemies never target her (a g
     h.run(3);
     assert.ok(h.hooksOf('damaged').some((c) => c.target === u && c.source === g), `T${tier}: now the ground shooter hits her`);
     const first = h.hooksOf('attack').find((c) => c.attacker === u);
-    approx(first.t - cast, 0.5, `T${tier}: her first attack once the landing is over`, 0.05);
+    const wind = allyWindup(h.b, u) / 30; // she can attack again at 0.5 s; the strike is the wind-up later (§37.522)
+    approx(first.t - cast, 0.5 + wind, `T${tier}: her first attack once the landing is over`, 0.05);
     h.runUntil(() => !u.skill.active, 40);
     approx(h.b.time - cast, skillOf(tier, elite, S2).duration, `T${tier}: the landing counts in the 36 s`, 0.05);
     h.step();

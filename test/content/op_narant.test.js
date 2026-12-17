@@ -13,6 +13,7 @@ import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.
 import { KITTED_CHARS, OPERATOR_KITS, KITS } from '../../server/sim/content/kits/index.js';
 import { diyPool, validateDiyPicks } from '../../shared/diy.js';
 import { PROJECTILE_SPEEDS, BOOMERANG_RETURN_SPEED } from '../../server/sim/constants.js';
+import { allyWindup } from '../../server/sim/ai.js';
 
 const load = (f) => JSON.parse(readFileSync(new URL(`../../data/${f}.json`, import.meta.url), 'utf8'));
 const CHESS = load('chess');
@@ -99,7 +100,10 @@ test('trait 回环射手 (engine): one boomerang out at 15 and back at 3.75 tile
   const d = 3;
   const flight = d / PROJECTILE_SPEEDS.boomerang + d / BOOMERANG_RETURN_SPEED;
   approx(caught[0].t - hits[0].t, d / BOOMERANG_RETURN_SPEED, 'back at 3.75 tiles/s', 0.1);
-  approx(hits[1].t - hits[0].t, flight, 'she waits for it (longer than her 1 s interval)', 0.1);
+  // §37.522: the next throw is another wind-up after the catch, so the gap is the flight plus that wind-up
+  const gap = hits[1].t - hits[0].t;
+  approx(gap, flight + allyWindup(h.b, u) / 30, 'she waits for it (longer than her 1 s interval)', 0.1);
+  assert.ok(gap > u.s.interval, 'longer than her 1 s interval');
   assert.ok(h.eventsOf('atk').filter((e) => e[1] === u.id).every((e) => e[3] === 'boomerang'));
   done(h);
 });

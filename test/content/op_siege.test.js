@@ -153,6 +153,8 @@ test('S3 碎颅击 (MANUAL, data DEFAULT): 18 / 21 s, attack interval 1.05 + 1.0
     assert.ok(stuns.length / hits.length > 0.32 && stuns.length / hits.length < 0.48, `T${tier}: ${stuns.length} / ${hits.length} stuns ≈ 40 %`);
     for (const c of stuns) approx(c.duration, sk.bb['attack@stun'], `T${tier}: stun ${sk.bb['attack@stun']} s`);
     approx(u.s.intervalExact, 1.05, `T${tier}: interval back`);
+    // a swing started while the skill ran strikes as that skill attack after its end (§37.522): count from the next one
+    h.runUntil(() => !u.swing, 3);
     const n1 = atkHits(h, u).length;
     h.run(10);
     assert.ok(atkHits(h, u).slice(n1).every((c) => !c.dmg.isSkill && Math.abs(c.amount - u.s.atk) < 1e-6), `T${tier}: plain attacks once it ends`);

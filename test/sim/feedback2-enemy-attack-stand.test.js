@@ -15,7 +15,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeBattle, enemyRec, chessRec } from '../helpers/battleHarness.js';
 import { TICK, ATTACK_PAUSE } from '../../server/sim/constants.js';
-import { attackStand } from '../../server/sim/ai.js';
+import { attackStand, strikeFrames } from '../../server/sim/ai.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const readJson = (f) => JSON.parse(readFileSync(path.join(ROOT, f), 'utf8'));
@@ -82,8 +82,12 @@ test('隐形弩手 with an operator in range stands for its 1.0 s Attack clip at
 
 test('the stand shortens with the clip when the attacks come quicker than the clip: an enemy attacking every 1 s with a 2 s clip never walks while it has a target', () => {
   const quick = { ...enemyRec({ key: 'enemy_quick', hp: 1e9, atk: 1, range: 2.5, bat: 1, speed: 1 }), attackAnim: { clip: 'Attack', dur: 2, hit: 1 } };
+  // §37.522: 1 s hit (30 frames) of a 2 s clip, interval 1 s → floor(30 × 30/60) + 1 = 16 frames; the stand stays the sped
+  // clip (2 / (2/1) = 1 s): the rest after the strike 1 − 16/30 = 14/30. Wind-up + rest = the interval, so it never walks.
   const st = attackStand({ def: { attackAnim: { dur: 2, hit: 1 } }, s: { interval: 1 }, profile: {} });
-  assert.deepEqual(st, { wind: 0.5, rest: 0.5 });
+  assert.equal(strikeFrames(1, 2, 1), 16);
+  assert.equal(Math.round(st.wind * 30 * 1e6) / 1e6, 16);
+  assert.equal(Math.round(st.rest * 30 * 1e6) / 1e6, 14);
   const h = makeBattle({
     defs: { chess: { t_a: chessRec({ id: 't_a', stats: { maxHp: 1e9, atk: 0 } }) }, enemies: { enemy_quick: quick } },
     units: [{ chessId: 't_a', row: 10, col: 6 }], enemies: [{ key: 'enemy_quick', pos: [9, 8] }], content: 'none', autoFinish: false, timeLimit: 60, hooks: ['attack'],
@@ -126,7 +130,8 @@ test('no attack clip known: ATTACK_PAUSE after the strike and no wind-up stand; 
   h.runUntil(() => e.lastAttackAt >= 0, 2);
   assert.ok(Math.abs(e.lastAttackAt - (TICK + 0.5)) < TICK + 1e-6, `struck at the damage frame (${e.lastAttackAt.toFixed(3)})`);
   h.step();
-  assert.ok(Math.abs(e.atkStandUntil - (e.lastAttackAt + 2.5)) < 1e-6, 'stands the 2.5 s after the strike');
+  // the rest of the 3 s clip after the strike — the strike on frame 16 (the frame after the 0.5 s strike frame, §37.522)
+  assert.ok(Math.abs(e.atkStandUntil - (e.lastAttackAt + 3 - 16 * TICK)) < 1e-6, 'stands the rest of the clip after the strike');
   h.run(0.5);
   const x0 = e.x;
   h.b.applyStatus(e, 'stun', { duration: 0.5 });

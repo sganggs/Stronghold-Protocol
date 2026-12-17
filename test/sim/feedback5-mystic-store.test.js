@@ -9,6 +9,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
 import { getDefaultSource } from '../../server/sim/simdata.js';
+import { allyWindup } from '../../server/sim/ai.js';
 
 const ds = getDefaultSource();
 const ID = 'chess_char_1_17_a';      // 深靛 (normal: trait times 3)
@@ -53,11 +54,13 @@ test('no target: her first attack check stores at once (an attack action: the in
   }
 });
 
-test('a target in range while she holds energies: attacked at once, the energies leave with that attack and land with its main hit, one arts attack hit each', () => {
+test('a target in range while she holds energies: attacked one wind-up later, the energies leave with that attack and land with its main hit, one arts attack hit each', () => {
   const h = field({ enemies: [{ key: 'e', pos: [10, 6], time: 12 }] });
   const u = h.unit(ID);
   assert.ok(h.runUntil(() => attacksOf(h, u).length === 1, 15));
-  approx(h.b.time, 12, 'attacked in the tick the enemy appeared (the full store idled with the attack ready)', 2 * TICK);
+  // §37.522: the swing starts the tick the enemy appears; the strike is allyWindup frames later.
+  // Attack clip 0.833 s of 1.833 s, interval 3 s → 26 frames. The full store idled with the attack ready.
+  approx(h.b.time, 12 + allyWindup(h.b, u) * TICK, 'struck one wind-up after the enemy appeared', 2 * TICK);
   assert.equal(u.trait.stored, 0, 'released with the attack (before the bolt lands)');
   h.run(1);
   const hits = h.hooksOf('damaged').filter((c) => c.source === u && c.dmg.isAttack);
@@ -71,12 +74,14 @@ test('a bind on her only target is no valid target: her next attack check stores
   const h = field({ enemies: [{ key: 'e', pos: [10, 6] }] });
   const u = h.unit(ID);
   assert.ok(h.runUntil(() => attacksOf(h, u).length === 1, 2));
-  const t0 = h.b.time, iv = u.s.interval;
+  const t0 = h.b.time, iv = u.s.interval, wind = allyWindup(h.b, u) * TICK;
   assert.equal(u.trait.stored, 0);
   const [e] = h.enemies();
   h.b.applyStatus(e, 'bind', { duration: 4 });
   assert.ok(h.runUntil(() => u.trait.stored === 1, iv + 1));
-  approx(h.b.time - t0, iv, 'stored at her next attack check, during the bind');
+  // §37.522: the store is the attack check, not the strike. The check is one interval after the swing,
+  // and that swing struck `wind` earlier (26 frames), so the store is interval − wind-up after the strike.
+  approx(h.b.time - t0, iv - wind, 'stored at her next attack check, during the bind');
   assert.equal(attacksOf(h, u).length, 1, 'no attack at the bound enemy');
   assert.ok(h.runUntil(() => attacksOf(h, u).length === 2, iv + 1));
   approx(h.b.time - t0, 2 * iv, 'the bind ended at +4 s; her next check comes an interval after the store', 2 * TICK + 1e-6);

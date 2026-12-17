@@ -1180,7 +1180,9 @@ test('elite (精锐) kits read the Lv7 blackboard: skill magnitudes differ from 
     const [h, u, bb] = mk('chess_char_4_13_b');
     const e = h.spawn('enemy_dummy', { pos: [10, 4] });
     assert.ok(h.runUntil(() => u.skill.activations >= 1, 20));
-    approx(dmgBy(h, u, (c) => c.dmg?.tags?.includes('burst'))[0].amount, u.s.atk * bb.atk_scale);
+    // §37.522: the attack that applied 寒冷 strikes 0.5 s later, so 坚冰 is still up at this burst.
+    // The skill magnitude is the stated amount (before that dmgTakenMul): atk × Lv7 atk_scale.
+    approx(dmgBy(h, u, (c) => c.dmg?.tags?.includes('burst'))[0].dmg.amount, u.s.atk * bb.atk_scale);
     assert.ok(noisy(h, 'statusApplied').some((c) => c.target === e && c.status === 'cold' && c.duration === bb.cold));
   }
   // 莱恩哈特: 200 % and RES −12 %

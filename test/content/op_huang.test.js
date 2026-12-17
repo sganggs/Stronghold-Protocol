@@ -89,7 +89,7 @@ test('S1 强力击·γ型 (AUTO, attack SP 3, data DEFAULT): her 4th attack is t
     h.step();
     assert.equal(u.blocking.length, 3, `T${tier}: blocks all three`);
     assert.ok(h.runUntil(() => u.skill.activations === 1, 10), `T${tier}: cast`);
-    h.step();
+    assert.ok(h.runUntil(() => new Set(hitsBy(h, u).map((c) => c.dmg.attackId)).size >= 4, 2), `T${tier}: the 4th strike`);
     const attacks = [...new Set(hitsBy(h, u).map((c) => c.dmg.attackId))];
     assert.equal(attacks.length, 4, `T${tier}: the 4th attack (3 SP, then the skill attack)`);
     const last = hitsBy(h, u).filter((c) => c.dmg.attackId === attacks[3]);

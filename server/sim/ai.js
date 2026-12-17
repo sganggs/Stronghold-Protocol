@@ -1,8 +1,9 @@
 // server/sim/ai.js — operator attack loop and enemy AI (route following, blocking, attacks) (DESIGN §5.5).
 //
 // Operators/tokens: attack cooldown counts down while able to act; when ready and a valid target exists the
-// DEFAULT skill trigger is checked ("about to attack"), then the attack is performed with the effective profile
-// (profession profile + active skill overrides). Ranged profiles fire projectiles; damage applies on impact.
+// DEFAULT skill trigger is checked ("about to attack"), then the swing starts (its targets locked, the next cycle counted
+// from now) and strikes after its wind-up (allyWindup) with the effective profile (profession profile + active skill
+// overrides). Ranged profiles fire projectiles; damage applies on impact.
 // Enemies: follow compiled route legs (move / wait / disappear / appear). WALK legs follow the official flow field
 // of the leg's target (grid.js, research 08 §3.4): from the tile it stands on the enemy walks straight to the centre
 // of `next[tile]`, then on to `next[next[tile]]` … (tile centre to tile centre, so the Bresenham line-of-sight check
@@ -20,11 +21,13 @@
 // its unit blocks (PRTS 卫戍协议/帮助 "对于医疗干员（咒愈师分支除外），攻击目标为需要治疗的单位"). An ally target
 // (Battle.setAllyTarget: 白铁's 铁钳号·原型机, an enemy-camp summon our operators attack, 嘲讽等级 −2) on the range comes after
 // every enemy (acquireTargets) and a ranged attack flies to it like to an enemy.
-// Every enemy attack strikes at its clip's damage frame after its swing starts (attackWindup; a stun before the frame
-// cuts the swing — enemyAttack, GitHub #187). The allies locked when the swing starts are the ones it hits, even if
+// Every attack — an enemy's (attackWindup) and, since §37.522, an operator's or summon's (allyWindup) — strikes on the
+// first frame after its clip's strike frame, counted from its swing's start (strikeFrames; a stun before then cuts the
+// swing — enemyAttack, GitHub #187; cutSwing). The allies locked when the swing starts are the ones it hits, even if
 // they leave range before the frame (PRTS 作战机制 锁定人数; a melee hit settles on that ally, a ranged shot chases).
-// An operator whose cooldown reaches 0 on this tick keeps the target they had before enemies moved (noteAttackCommit);
-// a `rangeAoe` / `allInRange` attack and a heal still select at the strike. Unblocked ranged enemies attack allies within their radius and stand for
+// An operator whose cooldown reaches 0 on this tick keeps the target they had before enemies moved (noteAttackCommit;
+// a `rangeAoe` / `allInRange` attack and a heal are not snapshotted); a swing locks its targets, a heal's too, and a
+// `rangeAoe` / `allInRange` attack selects at the strike (strikeIfDue). Unblocked ranged enemies attack allies within their radius and stand for
 // each attack's clip — through its wind-up and until the clip ends — then walk on (attackStand, GitHub #58;
 // ATTACK_PAUSE after the strike when no clip is known; 「不停止移动」 attackers never stop); every enemy whose block ends
 // after its strike (its blocker stunned by that strike, knocked out, retreated) stands for the rest of the clip too
@@ -37,7 +40,7 @@
 // moveFeared; a self-inflicted fear flutters inside its own tile); an `attract` (诱导) status walks it to the status
 // point instead (moveAttracted); both re-plan the route when released (恐惧 outranks 诱导).
 
-import { ATTACK_PAUSE, ALLY_COLLIDER_RADIUS, MOVE_SCALE, PROJECTILE_SPEEDS, PROJECTILE_SPEED, BOOMERANG_RETURN_SPEED, COLS, CHAIN_RADIUS } from './constants.js';
+import { ATTACK_PAUSE, ALLY_COLLIDER_RADIUS, MOVE_SCALE, PROJECTILE_SPEEDS, PROJECTILE_SPEED, BOOMERANG_RETURN_SPEED, COLS, CHAIN_RADIUS, TICK } from './constants.js';
 import { sortEnemyTargets, sortAllyTargets, canTargetEnemy, canTargetAlly, tileKeyOf, birthLocalTargets } from './targeting.js';
 import { straightClear } from './grid.js';
 import { moveFeared, endFear } from './fear.js';
@@ -89,21 +92,110 @@ export function attackCountdown(cd, dt) {
   return left > 1e-9 ? left : 0;
 }
 
+/**
+ * Frames from the start of a swing to its strike (攻击前摇): the first frame after the clip's strike frame — its OnAttack
+ * event, `hit` s into a clip of `dur` s —, the clip played faster when the attacks come quicker than it and never slower
+ * (`interval` s, whole frames since §37.521): floor(hit × min(1, interval / dur) in frames) + 1, at most one interval.
+ * 方舟测评#44 娜仁图亚 (Attack: strike frame 16 of 30) 「以抬手那一帧为原点，前摇为17帧」, 「攻击间隔20帧时前摇被缩短至11帧」
+ * (16 × 20 / 30 = 10.7) and 「前摇吃加攻速，却不吃减攻速」; #34 莱伊 (Attack_Loop 11) 「有子弹时前摇为12帧」; #69 怒潮凛冬 S3's five
+ * strike frames 33 / 84 / 133 / 182 / 233 land on 34 / 85 / 134 / 183 / 234; #70 凯尔希·思衡托 S2 (Skill_2_Attack 16 of 90,
+ * 86-frame shots: 15.3) its first shot 16 frames into the 黄条 (§37.522).
+ */
+export function strikeFrames(hit, dur, interval) {
+  const hitF = Math.max(0, Math.round(hit / TICK));
+  const durF = Math.max(1, Math.round(dur / TICK));
+  const ivF = Math.max(1, Math.round(interval / TICK));
+  const at = ivF < durF ? (hitF * ivF) / durF : hitF;
+  return Math.min(ivF, Math.floor(at + 1e-6) + 1);
+}
+
+/**
+ * The clip `u` swings with now (data `attackAnim` / `skillAnims`, the model's clips the client plays): its skill's own
+ * clip while that skill runs — not a passive; an instant skill's "next attack" runs until that attack is made —, else its
+ * attack clip; null when that clip has no strike frame (a channelled beam's loop — 逻各斯 S2, whose hits come at the
+ * skill's own cadence) or none is known. Not the client's 0.5 s ANIM.SKILL window (`skillAnimUntil`: a passive's
+ * deployment, a moment skill's cast): the attacks after it are plain ones (Grok review of §37.522: 傀影 / 森蚺's first
+ * swing, 莱伊 / 松果 S1's follow-up took the skill clip).
+ */
+function allyClip(b, u) {
+  const d = u.def;
+  if (!d) return null;
+  const sk = u.skill;
+  if (sk && d.skillAnims && sk.active && sk.kind !== 'passive') {
+    const c = d.skillAnims[String(d.skill?.index ?? 0)];
+    if (c) return c.hit != null ? c : null;
+  }
+  const a = d.attackAnim;
+  return a && a.hit != null ? a : null;
+}
+
+/** An operator's / summon's wind-up for a swing starting now, in frames (strikeFrames); 0 = no clip known. */
+export function allyWindup(b, u) {
+  const c = allyClip(b, u);
+  return c ? strikeFrames(c.hit, c.dur, u.s.interval) : 0;
+}
+
+/**
+ * A swing short of its strike is cut (晕眩 / 冻结 / 沉睡 / 浮空 …, 缴械, a cast clip, an attack-free skill): no damage, and the
+ * next swing starts from its wind-up as soon as the unit may attack — its cooldown is ready again (the enemies' rule,
+ * enemyAttack: PRTS 状态机, 异常效果 "正在进行的普通攻击将被中断", GitHub #187).
+ */
+export function cutSwing(u) {
+  if (!u.swing) return;
+  u.swing = null;
+  u.atkCd = 0;
+}
+
+/**
+ * A target its swing locked that the strike still hits: alive and selectable, and of the kind the profile acts on now —
+ * a heal an ally on the field, an attack an enemy (or a registered ally target): a skill that turned the attacks into
+ * heals or back during the wind-up never heals an enemy nor strikes an ally.
+ */
+function stillLocked(b, u, prof, t) {
+  if (!t || !t.alive) return false;
+  if (prof.heal && prof.dmgType === 'heal') return t.side !== 'enemy' && t.deployed !== false && !b.isAllyTarget(t);
+  return t.side === 'enemy' ? canTargetEnemy(u, t, prof) : b.isAllyTarget(t);
+}
+
+/**
+ * The strike of `u`'s swing once its wind-up has run (updateAlly), with the attack the swing started — its profile then
+ * (a skill attack stays one when the skill ends during the wind-up; a "next attack" cast meanwhile waits for the next
+ * swing; the unit's stats are read at the hit as always — Grok review of §37.522): a 锁定攻击范围 attack (`rangeAoe` /
+ * `allInRange`) takes the targets in its range now, any other attack the ones its swing locked — out of reach is still a
+ * hit (a ranged shot chases) — less those that died or can no longer be selected (空A: the swing is spent, no damage).
+ * Returns true when the swing ended this tick (struck, missed or stale).
+ */
+function strikeIfDue(b, u) {
+  const sw = u.swing;
+  if (sw.seq !== u.deploySeq) { u.swing = null; return true; }
+  if (b.tickCount < sw.at) return false;
+  u.swing = null;
+  const prof = sw.prof;
+  if (prof.fortress) prof._fortressMelee = sw.melee;   // the mode its swing chose (acquireTargets)
+  const targets = prof.rangeAoe || prof.allInRange ? acquireTargets(b, u, prof) : sw.targets.filter((t) => stillLocked(b, u, prof, t));
+  if (targets.length) performAttack(b, u, prof, targets, { windup: sw.wind * TICK });
+  return true;
+}
+
 export function updateAlly(b, u, dt) {
   u._cdTick = b.tickCount;   // this tick's attack countdown is done (restartAttackCycle)
   if (u.atkCd > 0 && u.canAct) u.atkCd = attackCountdown(u.atkCd, dt);
   if (u.blocking.length) enforceBlockCapacity(b, u);
-  if (!u.canAct || !u.profile) return;
+  if (!u.canAct || !u.profile) { cutSwing(u); return; }
   // a rangeExtend change (buff added / expired) rebuilds the range — also for units that never attack (auras)
   if (b.rangeChanged(u)) b._refreshRange(u);
   const sk = u.skill;
   let prof = effectiveProfile(u);
-  if (prof.noAttack) return;
-  if (prof.noAttackUnlessSkill && !(sk && sk.active)) return;
-  if (u.s.flags.disarm) return;
+  // no attack now — nor the rest of a swing under way (cutSwing). A skill's cast clip (SkillSpec `cast`, skills.js
+  // header): no attack until it ends; the cooldown stays ready for then
+  if (prof.noAttack || (prof.noAttackUnlessSkill && !(sk && sk.active)) || u.s.flags.disarm || (sk && sk.cast)) { cutSwing(u); return; }
+  if (u.swing) {
+    if (!strikeIfDue(b, u) || u.atkCd > 0 || !u.alive || !u.canAct) return;
+    // a wind-up as long as the interval: the strike ends the cycle, the next swing starts in this tick (Grok review)
+    prof = effectiveProfile(u);
+    if (prof.noAttack || (prof.noAttackUnlessSkill && !(sk && sk.active)) || u.s.flags.disarm || (sk && sk.cast)) return;
+  }
   if (u.atkCd > 0) return;
-  // a skill's cast clip (SkillSpec `cast`, skills.js header): no attack until it ends; the cooldown stays ready for then
-  if (sk && sk.cast) return;
   // (a 秘术师's `canAttack` is its own target rule: false = no valid target — 深靛's bound enemies, 维伊's marked ones)
   if (prof.canAttack && !prof.canAttack(b, u)) { if (prof.storeEnergy) { u.trait.hadTarget = false; storeEnergy(b, u, prof); } return; }
   let targets = acquireTargets(b, u, prof);
@@ -129,8 +221,17 @@ export function updateAlly(b, u, dt) {
     targets = acquireTargets(b, u, prof);
     if (!targets.length) { storeEnergy(b, u, prof); return; }   // the cast left none (a range change): still this check
   }
-  performAttack(b, u, prof, targets);
+  const wind = allyWindup(b, u);
+  if (!wind) {
+    // no attack clip known: the strike as the swing starts (the rule before §37.522)
+    performAttack(b, u, prof, targets);
+    u.atkCd = Math.max(u.atkCd, u.s.interval);
+    return;
+  }
+  // the swing starts (抬手): its attack cycle starts now, and it strikes `wind` frames later at the targets locked now
+  // (strikeIfDue) — PRTS 作战机制 §AOE伤害判定 「在抬手时选取…目标」; a stun before then cuts it (cutSwing)
   u.atkCd = Math.max(u.atkCd, u.s.interval);
+  u.swing = { at: b.tickCount + wind, wind, targets: targets.slice(), seq: u.deploySeq, melee: !!prof._fortressMelee, prof };
 }
 
 /**
@@ -181,6 +282,7 @@ export function noteAttackCommit(b, dt) {
     const u = allies[i];
     if (!u.alive || !u.deployed || !u.canAct || !u.profile) continue;
     if (u.s.flags.disarm) continue;
+    if (u.swing) continue;   // its swing locked its targets already
     if (u.atkCd > dt + 1e-9) continue;
     // ready since an earlier tick and its last search (after that tick's enemy moves, the positions seen now) found
     // nobody: nothing to keep, and no second search per idle ally per tick
@@ -298,11 +400,16 @@ function targetCount(u, prof) {
   return Math.max(1, Math.floor(base + u.s.maxTargets));
 }
 
-/** Perform an attack/heal with profile `prof` against `targets`. opts: { noAmmo } (Battle.forceAttack). */
+/**
+ * Perform an attack/heal with profile `prof` against `targets`. opts: { noAmmo } (Battle.forceAttack), { windup } (s: the
+ * strike of a swing that started that long ago — skills.js onAttackPerformed counts an ammo skill's tail from its start).
+ */
 export function performAttack(b, u, prof, targets, opts = null) {
   const isSkill = !!prof.isSkill;
   if (b._hooks.beforeAttack) {
-    const ctx = { attacker: u, targets, isSkill, profile: prof };
+    // `startedAt`: when this attack's swing started (its strike less its wind-up, §37.522) — a skill cast "about to attack"
+    // in the same moment knows the attack it was cast for by it (菲亚梅塔 S2, W S2 / S3)
+    const ctx = { attacker: u, targets, isSkill, profile: prof, startedAt: b.time - (+(opts && opts.windup) || 0) };
     b.emit('beforeAttack', ctx);
     targets = (ctx.targets || []).filter((t) => t && t.alive);
     if (!targets.length || !u.alive) return;
@@ -340,7 +447,7 @@ export function performAttack(b, u, prof, targets, opts = null) {
     }
   }
   if (b._hooks.attack) b.emit('attack', { attacker: u, targets, isSkill });
-  if (u.skill) u.skill.onAttackPerformed(targets, isSkill, !!(opts && opts.noAmmo));
+  if (u.skill) u.skill.onAttackPerformed(targets, isSkill, !!(opts && opts.noAmmo), +(opts && opts.windup) || 0);
   if (prof.afterAttack) b._safe(() => prof.afterAttack(b, u, targets), 'profile.afterAttack', u);
 }
 
@@ -886,8 +993,8 @@ function portalPickup(b, e) {
  * 「不停止移动的四向攻击」), and any enemy for the rest of it after the strike once its block ends meanwhile (enemyAttack;
  * PRTS 状态机 ATTACK / COMBAT "攻击结束后回退到MOVE状态", 0.2.0).
  * [ASSUMED] the stand lasts exactly its attack clip — data/enemies.json `attackAnim` { dur, hit }: the clip the client
- * plays for its attacks and its strike frame (tools/build-data.mjs, from the asset manifest) —, `hit` of it before
- * the strike (the wind-up, while a target is in range) and the rest after it, both shortened when the attacks come
+ * plays for its attacks and its strike frame (tools/build-data.mjs, from the asset manifest) —, the wind-up before the
+ * strike (attackWindup, while a target is in range) and the rest of the clip after its strike frame, both shortened when the attacks come
  * quicker than the clip (it then plays faster: render/spine.js, the same rule) — no source gives a length. An enemy in
  * another form (掠海漂移体's crawl, 转译基底's forms, 杰斯顿's second form) stands for its base clip [ASSUMED]; known
  * mismatches: 扎罗's second form stands 1.433 s (A_Attack) though its B_Attack lasts 2.0 s (2.5 s interval: ~0.4 s of
@@ -903,8 +1010,9 @@ export function attackStand(e, out = { wind: 0, rest: 0 }) {
   if (!a || !(a.dur > 0)) { out.rest = ATTACK_PAUSE; return out; }
   const speed = clipSpeed(e, a);
   const hit = clipHit(a);
-  out.wind = hit / speed;
-  out.rest = (a.dur - hit) / speed;
+  out.wind = strikeFrames(hit, a.dur, e.s.interval) * TICK;
+  // the rest of the (sped) clip after the strike — the strike a frame after the strike frame, the stand still the clip
+  out.rest = Math.max(0, a.dur / speed - out.wind);
   return out;
 }
 const STAND = { wind: 0, rest: 0 };
@@ -914,14 +1022,15 @@ const clipHit = (a) => (Number.isFinite(a.hit) ? Math.min(a.dur, Math.max(0, a.h
 const clipSpeed = (e, a) => { const iv = e.s.interval; return iv > 0 && iv < a.dur ? a.dur / iv : 1; };
 
 /**
- * The damage frame of an enemy's normal attack: seconds from the start of its swing to the strike — its attack clip's
- * strike frame (data/enemies.json `attackAnim.hit`, half the clip when the manifest names none), shortened with the clip
- * when the attacks come quicker than it (as attackStand; a 「不停止移动」 attacker swings on the move); 0 with no clip known
- * (the strike as the swing starts — the rule before 0.2.0).
+ * The damage frame of an enemy's normal attack: seconds from the start of its swing to the strike — the first frame
+ * after its attack clip's strike frame (data/enemies.json `attackAnim.hit`, half the clip when the manifest names none;
+ * strikeFrames, the operators' rule since §37.522 — until then the strike frame itself), shortened with the clip when the
+ * attacks come quicker than it (as attackStand; a 「不停止移动」 attacker swings on the move); 0 with no clip known (the
+ * strike as the swing starts — the rule before 0.2.0).
  */
 export function attackWindup(e) {
   const a = e.def?.attackAnim;
-  return a && a.dur > 0 ? clipHit(a) / clipSpeed(e, a) : 0;
+  return a && a.dur > 0 ? strikeFrames(clipHit(a), a.dur, e.s.interval) * TICK : 0;
 }
 
 /**

@@ -9,6 +9,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
+import { allyWindup } from '../../server/sim/ai.js';
 import { KITTED_CHARS, OPERATOR_KITS, KITS } from '../../server/sim/content/kits/index.js';
 import { diyPool, validateDiyPicks } from '../../shared/diy.js';
 
@@ -157,8 +158,11 @@ test('S2 无始无明 (AUTO, attack SP 9 / 7): the cast\'s attack throws the shi
     const a = h.spawn('enemy_dummy', { pos: [10, 5] }), b = h.spawn('enemy_dummy', { pos: [10, 5] });
     assert.ok(h.runUntil(() => u.blocking.length === 2, 1), `T${tier}: both blocked`);
     u.skill.gainSp(999);
+    // a swing already raised still strikes as a plain attack; the cast's throw lands its wind-up later (§37.522)
+    if (u.swing) h.runUntil(() => !u.swing, 2);
     const n0 = h.hooksOf('damaged').length;
     assert.ok(h.runUntil(() => u.skill.active, 3), `T${tier}: cast`);
+    assert.ok(h.runUntil(() => mine(h, u, n0).some((c) => c.dmg.isAttack), 2), `T${tier}: the throw`);
     const t0 = h.b.time;
     const throwHits = mine(h, u, n0).filter((c) => c.dmg.isAttack);
     assert.equal(new Set(throwHits.map((c) => c.dmg.attackId)).size, 1, `T${tier}: one attack`);
@@ -192,6 +196,7 @@ test('S2 shield: within 1.0 of it a targetable ground enemy slows it to 18°/s; 
     h.b.addBuff(u, { key: 'test:healFree', flags: { healFree: true, noHeal: true } }); // her 禁疗 (as in 我执)
     u.skill.gainSp(999);
     assert.ok(h.runUntil(() => u.skill.active, 3), `T${tier}: cast`);
+    const wind = (u.swing?.wind ?? allyWindup(h.b, u)) / 30; // the throw strikes this long after the cast (§37.522)
     const t0 = h.b.time;
     const atk = u.s.atk; // at full HP (no 坚忍): the hits and heals below use it
     h.runUntil(() => h.hooksOf('damaged').some((c) => c.source === u && c.dmg.tags?.includes('hsgma2:shield')), 1);
@@ -201,7 +206,7 @@ test('S2 shield: within 1.0 of it a targetable ground enemy slows it to 18°/s; 
     const slow = (2 * Math.acos(0.6) * 180) / Math.PI - 0;
     const startArc = (Math.acos(0.6) * 180) / Math.PI, endArc = 365 - (360 - startArc);
     const want = startArc / 18 + endArc / 18 + (365 - startArc - endArc) / 90;
-    approx(h.b.time - t0, want, `T${tier}: ${want.toFixed(2)} s with the slowed arcs (${slow.toFixed(1)}°)`, 0.02);
+    approx(h.b.time - t0, want + wind, `T${tier}: ${want.toFixed(2)} s with the slowed arcs (${slow.toFixed(1)}°), plus the throw's wind-up (§37.522)`, 0.02);
     const shield = h.hooksOf('damaged').filter((c) => c.source === u && c.dmg.tags?.includes('hsgma2:shield'));
     assert.ok(shield.length >= 10 && shield.every((c) => c.target === front && c.type === 'arts'), `T${tier}: ${shield.length} shield hits, the front enemy only`);
     approx(shield[0].amount, atk * sk.bb.shield_atk_scale, `T${tier}: ${sk.bb.shield_atk_scale * 100} % ATK`);

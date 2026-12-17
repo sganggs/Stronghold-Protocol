@@ -58,7 +58,7 @@
 import { num, talentBb, traitBb, moduleOn, skillRec, batMod, giveSp, up } from '../shared/tier1.js';
 import { summonDeck, holdBuff, tokenStat, summonTriggerArea } from '../shared/summoner.js';
 import { absoluteRangeKeys } from '../../../targeting.js';
-import { acquireTargets } from '../../../ai.js';
+import { acquireTargets, cutSwing } from '../../../ai.js';
 import { COLS, PROJECTILE_SPEEDS } from '../../../constants.js';
 
 const S1 = 'skchr_ling_1';
@@ -162,7 +162,8 @@ function syncedStrike(battle, t, { b2 }) {
   const dur = num(tb['2.duration'], num(b2['ling_s2_unmovable.duration']));
   const n = Math.max(1, Math.floor(num(b2.value, 2)));
   const targets = acquireTargets(battle, t, { ...t.profile, maxTargets: n, allInRange: false });
-  t.atkCd = t.s.interval;   // InterruptCharacterAttack (resetCD): its attack starts over
+  cutSwing(t);               // InterruptCharacterAttack: a swing under way is cut (§37.522) …
+  t.atkCd = t.s.interval;   // … and (resetCD) its attack starts over
   const strike = (e) => {
     if (!e || !e.alive) return;
     battle.dealDamage(t, e, { amount: t.s.atk * scale, type: 'arts', isSkill: true, tags: ['skill', TAG_S2] });

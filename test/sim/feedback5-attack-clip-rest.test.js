@@ -16,7 +16,7 @@ import { readFileSync } from 'node:fs';
 import { makeBattle, chessRec, checkInvariants } from '../helpers/battleHarness.js';
 import * as enemiesMod from '../../server/sim/content/enemies.js';
 import { TICK } from '../../server/sim/constants.js';
-import { attackStand, attackWindup } from '../../server/sim/ai.js';
+import { attackStand, attackWindup, strikeFrames } from '../../server/sim/ai.js';
 import { enemyStealthed } from '../../server/sim/targeting.js';
 
 const E = JSON.parse(readFileSync(new URL('../../data/enemies.json', import.meta.url), 'utf8'));
@@ -48,12 +48,15 @@ test('流泪小子 numbers (enemy_database / its Spine clip): 0.8 move speed, 2.
   const h = arena([]);
   h.step();
   const e = h.spawn(DOG, { routeIndex: 0 });
-  assert.ok(Math.abs(attackWindup(e) - 0.767) < 1e-9);
-  assert.ok(Math.abs(attackStand(e).rest - 0.8) < 1e-9);
+  // §37.522: the clip's OnAttack stays at 0.767 s (23 frames). The strike is the next frame: 24 frames = 24/30; the stand
+  // stays the 1.567 s clip (47 frames), so the rest after the strike is 23 frames.
+  assert.equal(strikeFrames(0.767, 1.567, 2), 24);
+  assert.ok(Math.abs(attackWindup(e) - 24 * TICK) < 1e-9);
+  assert.ok(Math.abs(attackStand(e).rest - (1.567 - 24 * TICK)) < 1e-9);
   assert.equal(e.findBuff('ab:stealth').data.stealthRestore, 0);
 });
 
-test('流泪小子: its strike stuns the blocker, which lets it go at once (晕眩 blocks nothing) and its 隐匿 is back at once — then it stands for the rest of its clip (0.8 s) before it walks on', () => {
+test('流泪小子: its strike stuns the blocker, which lets it go at once (晕眩 blocks nothing) and its 隐匿 is back at once — then it stands for the rest of its clip (23 frames after the strike, §37.522) before it walks on', () => {
   const h = arena([{ chessId: 'w1', row: 9, col: 6 }]);
   h.step();
   const wall = h.unit('w1');
@@ -62,7 +65,8 @@ test('流泪小子: its strike stuns the blocker, which lets it go at once (晕�
   assert.equal(enemyStealthed(e), false, 'revealed while blocked');
   const t0 = h.b.time;
   const ts = untilStrike(h, e);
-  // its cooldown was ready: the swing starts on contact and strikes after the 0.767 s wind-up
+  // its cooldown was ready: the swing starts on contact and strikes one wind-up later
+  // (§37.522: the first frame after the 0.767 s OnAttack, not the OnAttack itself)
   assert.ok(Math.abs(ts - t0 - attackWindup(e)) < 2 * TICK + 1e-9, `strike ${ts - t0} s after the contact`);
   const stun = h.hooksOf('statusApplied').find((c) => c.status === 'stun' && c.target === wall);
   assert.ok(stun && Math.abs(stun.duration - 3.5) < 1e-9, 'the wall is stunned for 3.5 s');
@@ -101,7 +105,8 @@ test('a plain melee enemy whose strike knocks out its blocker stands for the res
   h.step();
   const e = h.spawn(ENVOY, { routeIndex: 0 });
   const rest = attackStand(e).rest;
-  assert.ok(Math.abs(rest - (2.133 - 0.733)) < 1e-9);
+  // the rest of the 2.133 s clip after the strike, which is the frame after the 0.733 s strike frame (§37.522)
+  assert.ok(Math.abs(rest - (2.133 - attackWindup(e))) < 1e-9);
   untilStrike(h, e);
   assert.ok(!h.unit('weak').alive && !e.blockedBy, 'the blocker is knocked out');
   const x0 = e.x;

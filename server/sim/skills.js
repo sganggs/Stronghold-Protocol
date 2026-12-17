@@ -59,8 +59,9 @@
 //   out whatever happens to the unit meanwhile [ASSUMED: like a clip], and a unit that left the field starts nothing.
 //   `windup` may be a function of the cast's ctx returning the seconds (run once at the cast: 乌尔比安 S3 locks its anchor's
 //   stop there and flies it that far). An ammo skill whose last bullet is spent by an attack stays on after that attack
-//   for the rest of the attack's cycle (SkillSpec `ammoTail`, default 'cycle' = one attack interval; s, or 0 = it ends with
-//   that attack) — as a clip: no attack, no other cast, no SP, then the end ('ammo'). 方舟测评#70: 凯尔希·思衡托 S2 ends
+//   for the rest of the attack's cycle (SkillSpec `ammoTail`, default 'cycle' = one attack interval from that attack's
+//   swing, less its wind-up since §37.522; s from the strike, or 0 = it ends with that attack) — as a clip: no attack, no
+//   other cast, no SP, then the end ('ammo'). 方舟测评#70: 凯尔希·思衡托 S2 ends
 //   71 frames after its tenth shot, its shots 86 frames apart and landing 16 frames into their attack; every ammo skill
 //   can be closed by hand once its bullets are gone to cut that 后摇 short (§37.520) — no manual close here, so it plays
 //   out (§37.521; before, only the three skills with the frame data had it).
@@ -77,6 +78,7 @@
 //   still applied (`active` is already false); they are removed right after it (unless onEnd re-activated the skill).
 
 import { absoluteRangeKeys, canTargetEnemy } from './targeting.js';
+import { cutSwing } from './ai.js';
 import { AUTO_OP_COOLDOWN, COLS, ROWS } from './constants.js';
 import { boundedCount } from '../../shared/plugins/limits.js';
 import { fieldCap } from '../../shared/plugins/officialBounds.js';
@@ -431,8 +433,14 @@ export class SkillRuntime {
   /** A running clip / windup / tail stops SP — not a clip with `keepSp` (凛御银灰 S1: 「期间可以回复技力，即没有阻回」). */
   _castLocksSp() { return !!this.cast && !this.cast.keepSp; }
 
-  /** A timed skill's state at the start of its 黄条: the duration / ammo / toggle runs and its mods are on. */
+  /**
+   * A timed skill's state at the start of its 黄条: the duration / ammo / toggle runs and its mods are on. A swing of the
+   * unit's already under way is cut (ai.js cutSwing: no strike, the attack ready again — the next swing is the skill's):
+   * 方舟测评#44 「二三技能开启时都会重置攻击动画和投掷物」 (§37.522). A cast made as the unit is about to attack (DEFAULT)
+   * comes before its swing and cuts nothing.
+   */
   _beginTimed() {
+    cutSwing(this.unit);
     this.active = true;
     this.timeLeft = this.kind === 'duration' ? Math.max(0.01, this.duration) : (this.kind === 'ammo' && this.duration > 0 ? this.duration : Infinity);
     this.ammoLeft = this.kind === 'ammo' ? Math.max(1, this.ammo) : 0;
@@ -699,7 +707,7 @@ export class SkillRuntime {
    * Called after each attack/heal performed by the unit. `noAmmo` (Battle.forceAttack opts, or `ctx.noAmmo = true`
    * set by the spec's onAttack) = this attack spends no ammo of a running ammo skill (no `ammoUsed`).
    */
-  onAttackPerformed(targets, usedOverride, noAmmo = false) {
+  onAttackPerformed(targets, usedOverride, noAmmo = false, windup = 0) {
     if (this.noSkill) return;
     const b = this.battle;
     // AK: attacks made by the skill (the "next attack" of an instant/charge skill, every attack of a running timed
@@ -719,9 +727,9 @@ export class SkillRuntime {
       if (b._hooks.ammoUsed) b.emit('ammoUsed', { unit: this.unit, left: this.ammoLeft, skill: this });
       if (this.ammoLeft <= 0) {
         // SkillSpec `ammoTail` (header Kinds; 'cycle' unless the spec says otherwise): the skill stays on for the rest of
-        // its last attack's cycle
+        // its last attack's cycle — the cycle started with that attack's swing, `windup` s before this strike (§37.522)
         const ts = this.spec.ammoTail ?? 'cycle';
-        const tail = ts === 'cycle' ? +this.unit.s.interval : +ts;
+        const tail = ts === 'cycle' ? Math.max(0, this.unit.s.interval - windup) : +ts;
         if (tail > 0 && !this.cast) this.cast = { hitsAt: [], next: 0, until: b.time + tail, tail: true };
         else this.end('ammo');
       }

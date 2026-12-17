@@ -71,6 +71,7 @@ export class BattleDeploy {
     u.aggroSeq = preBattleAggroSeq ?? u.deploySeq;
     u.deployedAt = this.time;
     u.atkCd = 0;
+    u.swing = null;
     u.lastAttackAt = -Infinity;
     u.elem.burn = u.elem.neural = u.elem.necrosis = u.elem.apoptosis = u.elem.anger = u.elem.erosion = 0;
     u.ground = this.grid.isLow(R0, C0) && !this._elevated?.has(k);
@@ -137,6 +138,7 @@ export class BattleDeploy {
 
   _remove(unit, reason, killer = null, permanent = false, dying = false) {
     this._cutAttackStand(unit);
+    if (unit.side === 'ally') unit.swing = null;   // an operator's swing under way (ai.js updateAlly) goes with it
     unit.alive = false;
     unit.removeReason = reason;
     unit.deployed = false;

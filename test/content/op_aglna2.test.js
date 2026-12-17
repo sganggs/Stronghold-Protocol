@@ -12,6 +12,7 @@ import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.
 import { KITTED_CHARS, OPERATOR_KITS, KITS } from '../../server/sim/content/kits/index.js';
 import { diyPool, validateDiyPicks } from '../../shared/diy.js';
 import { canTargetAlly } from '../../server/sim/targeting.js';
+import { allyWindup } from '../../server/sim/ai.js';
 
 const load = (f) => JSON.parse(readFileSync(new URL(`../../data/${f}.json`, import.meta.url), 'utf8'));
 const CHESS = load('chess');
@@ -255,14 +256,15 @@ test('S2 重力自定义 (MANUAL, data ACTIVE_RANGE on 3-10): takes off; 2.5 s �
     h.run(1.6);
     assert.ok(!u.s.flags.disarm && !u.s.flags.invulnerable, `${label(f)}: the 吟唱 over at 2.5 s`);
     assert.ok(!u.skill.active && ANY_ATK(h, u).length === 0, `${label(f)}: no 黄条, no attack yet (白条结束 75 → 进黄条 93)`);
+    // §37.522: the 黄条 swing locks its targets as it starts and strikes allyWindup frames later — they must already be there
+    for (const p of [[9, 7], [11, 5], [9, 8], [11, 8]]) h.spawn('enemy_dummy', { pos: p });
     assert.ok(h.runUntil(() => u.skill.active, 1));
     assert.equal(Math.round((u.skill.lastStart - tCast) * 30), 93, `${label(f)}: the 黄条 on frame 93 (方舟测评#74, §37.520)`);
     assert.deepEqual(u.liveRangeGrid, sk.rangeGrid, `${label(f)}: 3-10`);
     approx(u.s.atk, u.base.atk * (1 + sk.bb.atk + 0.18), `${label(f)}: ATK (+18 % of her T2)`);
     approx(u.s.interval, (1.5 + sk.bb.base_attack_time) * 100 / u.s.aspd, `${label(f)}: interval`);
-    for (const p of [[9, 7], [11, 5], [9, 8], [11, 8]]) h.spawn('enemy_dummy', { pos: p });
     const n0 = ANY_ATK(h, u).length;
-    assert.ok(h.runUntil(() => ANY_ATK(h, u).length > n0, 3));
+    assert.ok(h.runUntil(() => ANY_ATK(h, u).length > n0, allyWindup(h.b, u) / 30 + u.s.interval + 0.05));
     const a1 = ANY_ATK(h, u)[n0];
     const one = ANY_ATK(h, u).filter((c) => c.dmg.attackId === a1.dmg.attackId);
     assert.equal(one.length, sk.bb['attack@max_target'], `${label(f)}: ${sk.bb['attack@max_target']} targets`);

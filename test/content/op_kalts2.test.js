@@ -9,6 +9,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
+import { allyWindup } from '../../server/sim/ai.js';
 import { KITTED_CHARS, OPERATOR_KITS, KITS } from '../../server/sim/content/kits/index.js';
 import { diyPool, validateDiyPicks } from '../../shared/diy.js';
 import { COLS } from '../../server/sim/constants.js';
@@ -264,8 +265,9 @@ test('S2 保护性拒止 (MANUAL, data ACTIVE_RANGE on its y-11: an injured ally
     assert.ok(h.runUntil(() => u.skill.ammoLeft === 0, 40), `${label(f)}: the tenth shot`);
     const tLast = h.b.time - 1 / 30;
     assert.ok(u.skill.active && u.skill.cast?.tail, `${label(f)}: still on after the tenth shot (「再过71帧结束」)`);
+    const wind = allyWindup(h.b, u); // the tail is that attack's interval less its wind-up (§37.522)
     h.runUntil(() => !u.skill.active, 5);
-    assert.equal(Math.round((h.b.time - 1 / 30 - tLast) * 30), Math.round(u.s.interval * 30), `${label(f)}: for the rest of that attack's cycle`);
+    assert.equal(Math.round((h.b.time - 1 / 30 - tLast) * 30), Math.round(u.s.interval * 30) - wind, `${label(f)}: for the rest of that attack's cycle`);
     assert.deepEqual(u.liveRangeGrid, formOf(tier, elite).rangeGrid, `${label(f)}: back to y-6 after 10 shots`);
     done(h);
   }

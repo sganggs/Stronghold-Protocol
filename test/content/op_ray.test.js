@@ -13,6 +13,7 @@ import { KITTED_CHARS, OPERATOR_KITS, KITS } from '../../server/sim/content/kits
 import { diyPool, validateDiyPicks } from '../../shared/diy.js';
 import { SANDBEAST, SPECIAL_TAG } from '../../server/sim/content/kits/ops/op-ray.js';
 import { PUSH_TILES } from '../../server/sim/constants.js';
+import { allyWindup } from '../../server/sim/ai.js';
 
 const load = (f) => JSON.parse(readFileSync(new URL(`../../data/${f}.json`, import.meta.url), 'utf8'));
 const CHESS = load('chess');
@@ -186,6 +187,8 @@ test('S1 脱身矢 (MANUAL, 2 charges, data DEFAULT): a special bullet at once (
       const e = h.spawn('enemy_dummy', { pos: [11, 5] });
       u.skill.gainSp(999);
       assert.ok(h.runUntil(() => u.skill.activations === 1, 3), `T${tier}: cast`);
+      // §37.522: the normal attack spends its bullet at the strike; the special bullet spends none
+      assert.ok(h.runUntil(() => u.trait.ammo === 7, 2), `T${tier}: the normal strike`);
       const ammo0 = u.trait.ammo;
       h.run(0.6);
       const special = atkAt.filter(([c]) => c.dmg.tags?.includes(SPECIAL_TAG));
@@ -265,11 +268,11 @@ test('S3 “得见光芒” (MANUAL, 16 s, data ACTIVE_RANGE on 3-8): an enemy o
     const tCast = h.b.time;
     const attacksAfter = () => h.hooksOf('attack').filter((c) => c.attacker === u && c.t > tCast - 1e-9);
     assert.ok(h.runUntil(() => attacksAfter().length > 0, 5), 'attacks once full');
-    // 2 → 8 one bullet every 0.4 s, the first attack on the reload that fills it (the log sees 3 … 7, then 7 after that shot)
+    // 2 → 8 one bullet every 0.4 s. §37.522: the fill to 8 is logged, then the strike a wind-up later spends one (the old same-tick shot hid the 8)
     const fills = log.filter((x) => x[0] > tCast - 1e-9);
-    assert.deepEqual(fills.map((x) => x[1]), [3, 4, 5, 6, 7], `T${tier}: one at a time`);
-    for (let i = 1; i < fills.length; i++) approx(fills[i][0] - fills[i - 1][0], 0.4, `T${tier}: a reload every 0.4 s`, 0.05);
-    approx(attacksAfter()[0].t - fills[fills.length - 1][0], 0.4, `T${tier}: the 8th bullet, then the shot`, 0.05);
+    assert.deepEqual(fills.map((x) => x[1]), [3, 4, 5, 6, 7, 8, 7], `T${tier}: one at a time`);
+    for (let i = 1; i < fills.length - 1; i++) approx(fills[i][0] - fills[i - 1][0], 0.4, `T${tier}: a reload every 0.4 s`, 0.05);
+    approx(attacksAfter()[0].t - fills[fills.length - 2][0], allyWindup(h.b, u) / 30, `T${tier}: the 8th bullet, then the shot`, 0.05);
     assert.equal(u.trait.ammo, 7, `T${tier}: full when it shot`);
     const atkAt = [];
     h.b.on('damaged', (c) => { if (c.source === u && c.dmg.isAttack) atkAt.push([c, u.s.atk]); }, { priority: -100 });

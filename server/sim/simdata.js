@@ -212,6 +212,9 @@ export function normalizeChess(rec) {
     skill,
     talents,
     tokens: rec.tokens ?? [],
+    // the model's attack clips (data `attackAnim` / `skillAnims`, tools/build-data.mjs): the attack wind-ups (ai.js allyWindup)
+    attackAnim: normAttackAnim(rec.attackAnim),
+    skillAnims: normSkillAnims(rec.skillAnims),
     spine: rec.assets?.spine ?? rec.spine ?? rec.charId ?? null,
     ...(rec.assets?.voice ? { voice: rec.assets.voice } : {}),
     avatar: rec.assets?.avatar ?? rec.avatar ?? rec.charId ?? null,
@@ -257,6 +260,20 @@ function normAttackAnim(a) {
   if (!(Number.isFinite(dur) && dur > 0)) return null;
   const hit = Number(a.hit);
   return { dur, hit: a.hit != null && Number.isFinite(hit) ? Math.min(dur, Math.max(0, hit)) : null };
+}
+
+/**
+ * data `skillAnims` { [skill index]: { clip, dur, hit? } } → { dur, hit } clips (normAttackAnim; hit null = the clip has no
+ * strike frame: no wind-up while that skill runs), or null when none is valid.
+ */
+function normSkillAnims(m) {
+  if (!m || typeof m !== 'object') return null;
+  let out = null;
+  for (const [k, a] of Object.entries(m)) {
+    const c = normAttackAnim(a);
+    if (c) (out ??= {})[k] = c;
+  }
+  return out;
 }
 
 /** Normalise an enemy record (research 05 shape or data/enemies.json shape) into an EnemyDef. */
@@ -353,6 +370,8 @@ export function normalizeToken(id, t0, ownerChessId = null, variantOverride = nu
     // how the owner (with its loadout) produces this token: ⊆ ['talent','skill','display'] (data variant / bySkill);
     // [] or ['display'] = the owner does not produce it; null = unknown (no owner variant)
     sources: variant && Array.isArray(t.sources) ? [...t.sources] : null,
+    attackAnim: normAttackAnim(t.attackAnim),
+    skillAnims: normSkillAnims(t.skillAnims),
     spine: t.spine ?? t.assets?.spine ?? id,
     avatar: t.avatar ?? t.assets?.avatar ?? id,
     raw: t0,

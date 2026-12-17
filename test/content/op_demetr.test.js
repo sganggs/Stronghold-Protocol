@@ -208,12 +208,13 @@ test('S2 军师的手段 (MANUAL, data ACTIVE_RANGE on its 3-13): 15 / 18 s, ran
     const far = h.spawn('enemy_dummy', { pos: [10, 8] });   // [0, 3]: only in the 3-13
     assert.ok(h.runUntil(() => u.skill.cast, 2), `T${tier}: cast with an enemy in the 3-13 only`);
     const tCast = u.skill.lastStart;
+    // §37.522: the attack swing starts as the 黄条 begins and locks the targets already in range
+    const es = [far, h.spawn('enemy_dummy', { pos: [11, 6] }), h.spawn('enemy_dummy', { pos: [9, 7] }), h.spawn('enemy_dummy', { pos: [10, 7] })];
     assert.ok(h.runUntil(() => u.skill.active, 1), `T${tier}: 黄条`);
     assert.equal(Math.round((u.skill.lastStart - tCast) * 30), 5, `T${tier}: the 黄条 on frame 5 (方舟测评#68, §37.520)`);
     approx(u.skill.timeLeft, sk.duration, `T${tier}: ${sk.duration} s`, 0.05);
     assert.deepEqual([...u.liveRangeGrid].sort(), [...sk.rangeGrid].sort(), `T${tier}: 3-13 while it runs`);
     assert.equal(u.s.aspd, 100 + b.attack_speed + (mod ? 10 : 0), `T${tier}: ASPD`);
-    const es = [far, h.spawn('enemy_dummy', { pos: [11, 6] }), h.spawn('enemy_dummy', { pos: [9, 7] }), h.spawn('enemy_dummy', { pos: [10, 7] })];
     const t0 = h.b.time;
     h.run(6);
     const per = new Map();

@@ -93,6 +93,8 @@ export class Unit {
     this.skill = null;          // SkillRuntime
     this.kit = null;
     this.atkCd = 0;
+    // an operator's / summon's swing under way (ai.js updateAlly, §37.522): { at: strike tick, wind, targets, seq, melee, prof }
+    this.swing = null;
     this.lastAttackAt = -Infinity;
     this.lastHitAt = -Infinity;
     this.deployedAt = -Infinity;

@@ -40,6 +40,11 @@ function close(actual, expected, eps, what) {
   assert.ok(Number.isFinite(actual) && Math.abs(actual - expected) <= eps, `${what}: got ${actual}, expected ${expected}`);
 }
 
+/** Stop on the tick `pred` becomes true. One step only starts the swing (§37.522). */
+function struck(h, pred, maxSeconds = 8) {
+  assert.ok(h.runUntil(pred, maxSeconds));
+}
+
 function use(t) {
   setGameData(DATA);
   t.after(() => setGameData(null));
@@ -107,7 +112,7 @@ describe('regulation batch 1 kits', { concurrency: 1 }, () => {
     cast(u);
     assert.equal(u.skill.pending, true);
     u.atkCd = 0;
-    h.step();
+    struck(h, () => e.hp < hp0 - 0.5);
     close(hp0 - e.hp, u.s.atk * s1.atk_scale, 0.05, 'jaksel s1');
 
     const s2 = skillBb('char_347_jaksel', 'skchr_jaksel_2');
@@ -471,7 +476,7 @@ describe('regulation batch 1 kits', { concurrency: 1 }, () => {
       if (ctx.source === u && !ctx.opts?.regen && !ctx.opts?.turdusHoT) heals.push(ctx.target.id);
     }, { priority: -100 });
     u.atkCd = 0;
-    h.step();
+    struck(h, () => heals.length >= 4);
     assert.equal(heals.length, 4, `talent chain ${heals.length}`);
     const base = u.s.atk * (u.profile.atkScale ?? 1) * (u.profile.healScale ?? 1) * u.s.atkScaleMul;
     close(u.hp - u.s.maxHp * 0.1, base * scale, 0.5, 'turdus self heal');
@@ -493,7 +498,7 @@ describe('regulation batch 1 kits', { concurrency: 1 }, () => {
       if (ctx.source === t1 && !ctx.opts?.regen && !ctx.opts?.turdusHoT) n.push(ctx.target.id);
     }, { priority: -100 });
     t1.atkCd = 0;
-    h2.step();
+    struck(h2, () => n.length >= 5);
     assert.equal(n.length, 5, `s1 chain ${n.length}`);
 
     const s2 = skillBb('char_4224_turdus', 'skchr_turdus_2');
@@ -534,7 +539,7 @@ describe('regulation batch 1 kits', { concurrency: 1 }, () => {
     const hp0 = e.hp;
     cast(u);
     u.atkCd = 0;
-    h.step();
+    struck(h, () => e.hp < hp0 - 0.5);
     const mul = e.blockedBy === u ? 1 : (u.profile.unblockedScale ?? 1);
     close(hp0 - e.hp, u.s.atk * s1.atk_scale * mul * 2, 0.05, 'alga s1');
 
@@ -557,7 +562,7 @@ describe('regulation batch 1 kits', { concurrency: 1 }, () => {
     const lowHp = low.hp;
     const highHp = high.hp;
     a.atkCd = 0;
-    h2.step();
+    struck(h2, () => high.hp < highHp - 0.5);
     assert.ok(high.hp < highHp - 0.5, 'hit the higher-ATK elite');
     assert.equal(low.hp, lowHp);
     assert.ok(high.findBuff('sluggish'));

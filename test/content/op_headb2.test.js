@@ -98,7 +98,8 @@ test('trait + T1 汹涌怒火 + HAM-X: the target takes ATK, the others within 1
     const a = h.spawn('enemy_dummy', { pos: [10, 6] });
     const c = h.spawn('enemy_dummy', { pos: [9, 6] });
     const fly = h.spawn('enemy_fly', { pos: [11, 6] });
-    h.run(0.1);
+    // §37.522: the melee strike is the attack clip's wind-up after the swing, not within 0.1 s
+    assert.ok(h.runUntil(() => dmgOn(h, a).length >= 1, 3));
     const ma = dmgOn(h, a), mc = dmgOn(h, c);
     assert.ok(ma.length === 1 && mc.length === 1, `${label(f)}: one attack (${ma.length} / ${mc.length})`);
     approx(ma[0].amount, u.s.atk, `${label(f)}: the target 100 % (no ×${ds})`);
@@ -107,7 +108,7 @@ test('trait + T1 汹涌怒火 + HAM-X: the target takes ATK, the others within 1
     assert.equal(dmgOn(h, fly).length, 0, `${label(f)}: no flyer`);
     // a third enemy in the splash range: HAM-X ×1.15 on the attack
     h.spawn('enemy_dummy', { pos: [10, 7] });
-    h.run(u.s.interval);
+    assert.ok(h.runUntil(() => dmgOn(h, a).length >= 2, u.s.interval + 1));
     const hx = elite && mod === HAMX ? 1.15 : 1;
     const ma2 = dmgOn(h, a).slice(1), mc2 = dmgOn(h, c).slice(1);
     assert.ok(ma2.length >= 1 && mc2.length >= 1, `${label(f)}: the next attack`);
@@ -128,8 +129,9 @@ test('T1 汹涌怒火 高台: every 高台 the 1.0 circle around her target touc
     const b = h.spawn('enemy_dummy', { pos: [12, 7] });        // only on (11, 7)'s x-5
     const far = h.spawn('enemy_dummy', { pos: [12, 9] });      // on no 高台's x-5
     const fly = h.spawn('enemy_fly', { pos: [11, 8] });         // an air unit on the x-5
-    h.step();
-    const atkT = h.b.time, atk = u.s.atk;
+    // §37.522: her attack lands after the wind-up; the 高台 splash's 0.1 s is its own timer from that strike
+    assert.ok(h.runUntil(() => dmgOn(h, a).length === 1, 3));
+    const atkT = dmgOn(h, a)[0].t, atk = u.s.atk;
     assert.equal(dmgOn(h, a).length, 1, `${label(f)}: her attack`);
     h.run(0.05);
     assert.equal(dmgOn(h, b).length, 0, `${label(f)}: not before 0.1 s`);
@@ -148,7 +150,7 @@ test('T1 汹涌怒火 高台: every 高台 the 1.0 circle around her target touc
     h.spawn('enemy_dummy', { pos: [11, 6] });
     h.spawn('enemy_dummy', { pos: [11, 8] });
     const n0 = dmgOn(h, b, highland).length;
-    h.run(u.s.interval + 0.2);
+    assert.ok(h.runUntil(() => dmgOn(h, b, highland).length > n0, u.s.interval + 1));
     const next = dmgOn(h, b, highland).slice(n0);
     assert.ok(next.length >= 1, `${label(f)}: the next attack's 高台 splash`);
     approx(next[0].amount, u.s.atk * 0.27 * (elite && mod === HAMX ? 1.15 : 1), `${label(f)}: ×${elite && mod === HAMX ? 1.15 : 1} with 3 on the x-5`);

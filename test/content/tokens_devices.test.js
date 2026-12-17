@@ -1251,6 +1251,8 @@ test('狼群 (generic 伺夜): 伺夜\'s own attacks on pack-blocked enemies ign
   // tactician trait ×1.5 vs enemies its 援军 blocks; DEF 300 − 200
   approx(hit.amount, vigil.s.atk * 1.5 - (300 - 200), 1e-6, 'DEF ignore on 伺夜\'s attack');
   approx(bonus.find((x) => x.src === 'chess_char_3_19_a').amount, vigil.s.atk * 0.2 * 0.05, 1e-6, 'S3 bonus: 20 % ATK arts vs RES 100 (5 % floor)');
+  // §37.522: 伺夜's strike can land before the pack's own bite. Wait for that bite, and stop on it.
+  assert.ok(h.runUntil(() => bonus.some((x) => x.src === TOKEN_IDS.wolfPack), 30), 'the pack\'s bites carry the bonus too');
   assert.ok(bonus.some((x) => x.src === TOKEN_IDS.wolfPack), 'the pack\'s bites carry the bonus too');
   // the 援军 leaves with its tactician (no respawn afterwards)
   h.b.dealDamage(null, vigil, { amount: 1e7, type: 'true' });

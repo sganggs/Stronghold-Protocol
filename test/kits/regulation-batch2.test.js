@@ -55,6 +55,11 @@ function approx(actual, expected, eps = 1e-4, msg = '') {
     `${msg} expected ${expected} got ${actual} (eps ${eps})`);
 }
 
+/** Stop on the tick `pred` becomes true. One step only starts the swing (§37.522). */
+function struck(h, pred, maxSeconds = 8) {
+  assert.ok(h.runUntil(pred, maxSeconds));
+}
+
 function open(u) {
   u.skill.gainSp(9999, 'test');
   return u.skill.activate('test');
@@ -111,6 +116,7 @@ test('varkis minos multiplies a full-HP hit and skips a low-HP one', () => {
   const full = battle([op(1, ID.varkis, 5, 0)]);
   const fullFoe = foe(full.battle, 9, 6, { hp: 10000 });
   full.step();
+  struck(full, () => fullFoe.hp < 10000);
   approx(lost(10000, fullFoe), 544 * 1.09, 1e-4, 'both full');
 
   const even = battle([op(1, ID.varkis, 5, 0)]);
@@ -120,12 +126,14 @@ test('varkis minos multiplies a full-HP hit and skips a low-HP one', () => {
     evenFoe.hp = evenFoe.s.maxHp * 0.5;
   });
   even.step();
+  struck(even, () => evenFoe.hp < 5000);
   approx(lost(5000, evenFoe), 544 * 1.09, 1e-4, 'equal ratio still multiplies');
 
   const low = battle([op(1, ID.varkis, 5, 0)]);
   const lowFoe = foe(low.battle, 9, 6, { hp: 10000 });
   low.battle.on('battleStart', () => { low.unit(1).hp = 100; });
   low.step();
+  struck(low, () => lowFoe.hp < 10000);
   approx(lost(10000, lowFoe), 544, 1e-6, 'low self HP');
 });
 
@@ -138,6 +146,7 @@ test('varkis S1 hits three times', () => {
     assert.ok(open(u));
   });
   h.step();
+  struck(h, () => e.hp < 10000);
   approx(lost(10000, e), 544 * 1.09 * 1.1 * 3, 1e-4, 'S1');
 });
 
@@ -152,6 +161,7 @@ test('varkis S2 barrier is one pour per attack and then decays', () => {
     assert.ok(open(u));
   });
   h.step();
+  struck(h, () => h.unit(1).findBuff('varkis:barrier'));
   const shield = h.unit(1).findBuff('varkis:barrier');
   assert.ok(shield, 'barrier');
   approx(shield.shield, 1872 * 0.06, 1e-4, 'one pour, not two');
@@ -165,6 +175,8 @@ test('varkis S2 barrier is one pour per attack and then decays', () => {
   assert.ok(full, 'capped barrier');
   approx(full.shield, 1872, 1e-4, 'cap');
   cap.unit(1).skill.stop();
+  // a swing started under the skill still pours when it strikes (§37.522): measure the decay once it has
+  for (let i = 0; i < 90 && cap.unit(1).swing; i++) cap.step();
   const before = cap.unit(1).findBuff('varkis:barrier').shield;
   cap.run(1);
   const after = cap.unit(1).findBuff('varkis:barrier');
@@ -201,7 +213,7 @@ test('quercu idle bolt is arts and S1 heals', () => {
   const e = foe(idle.battle, 9, 8);
   idle.step();
   assert.equal(idle.unit(1).profile.dmgType, 'arts');
-  idle.run(0.5);
+  struck(idle, () => e.hp < 10000);
   approx(lost(10000, e), 366, 1e-4, 'idle arts');
 
   const h = battle([
@@ -216,6 +228,7 @@ test('quercu idle bolt is arts and S1 heals', () => {
   });
   h.step();
   approx(h.unit(1).s.atk, 366 * 1.2, 1e-4, 'S1 atk');
+  struck(h, () => h.unit(2).hp > 500);
   approx(h.unit(2).hp - 500, 366 * 1.2 * 0.75, 1e-4, 'S1 heal');
 });
 
@@ -254,6 +267,7 @@ test('quercu S2 gives the patient 1 SP', () => {
     assert.ok(open(h.unit(1)));
   });
   h.step();
+  struck(h, () => h.unit(2).skill.sp >= 1);
   assert.equal(h.unit(2).skill.sp, 1);
 });
 
@@ -293,6 +307,7 @@ test('chnut S2 boosts the second heal of the same patient', () => {
     assert.ok(open(u));
   });
   h.step();
+  struck(h, () => h.unit(2).hp > 100);
   const u = h.unit(1);
   const p = h.unit(2);
   approx(u.s.interval, 2.85 * 100 / 190, 1e-6, 'S2 interval');
@@ -301,7 +316,7 @@ test('chnut S2 boosts the second heal of the same patient', () => {
   const hp = p.hp;
   const burn = p.elem.burn;
   u.atkCd = 0;
-  h.step();
+  struck(h, () => p.hp > hp);
   approx(p.hp - hp, 319 * 1.2, 1e-4, 'second HP');
   approx(burn - p.elem.burn, 319 * 0.5 * 1.13 * 1.2, 1e-4, 'second element');
 });
@@ -314,6 +329,7 @@ test('chnut S2 range does not reach the idle [2,1] tile', () => {
   ]);
   idle.battle.on('battleStart', () => { idle.unit(2).hp = 400; });
   idle.step();
+  struck(idle, () => idle.unit(2).hp > 400);
   approx(idle.unit(2).hp - 400, 319, 1e-4, 'idle range heals [2,1]');
 
   const h = battle([
@@ -325,6 +341,8 @@ test('chnut S2 range does not reach the idle [2,1] tile', () => {
     assert.ok(open(h.unit(1)));
   });
   h.step();
+  // A swing that could reach would have struck inside one interval (§37.522). It must not.
+  assert.equal(h.runUntil(() => h.unit(1).stats.attacks > 0, 5), false);
   assert.equal(h.unit(1).stats.attacks, 0);
   assert.equal(h.unit(2).hp, 400);
 });
@@ -361,7 +379,7 @@ test('meteo S1 splash hits a second enemy two tiles away', () => {
     pin(h.battle, 0.99);
     assert.ok(open(h.unit(1)));
   });
-  h.run(0.5);
+  struck(h, () => nearE.hp < 10000);
   approx(lost(10000, nearE), 680 * 1.5, 1e-4, 'primary');
   approx(lost(10000, far), 680 * 1.5, 1e-4, 'splash');
 });
@@ -405,7 +423,7 @@ test('ju attacks the heaviest enemy', () => {
   const heavy = foe(h.battle, 9, 9, { mass: 5 });
   h.step();
   assert.equal(h.unit(1).profile.priority, 'heaviest');
-  h.run(0.5);
+  struck(h, () => heavy.hp < 10000);
   assert.equal(light.hp, 10000);
   approx(lost(10000, heavy), 817, 1e-4, 'heavy');
 });
@@ -421,7 +439,7 @@ test('ju S1 hits an enemy at half HP and not a full one', () => {
       h.battle._buildEnemyIndex(); // castIf reads the tile index, rebuilt at the start of the ally phase
       opened = open(h.unit(1));
     });
-    h.run(0.5);
+    struck(h, () => e.hp < e.s.maxHp * ratio - 1e-9);
     return { dealt: lost(e.s.maxHp * ratio, e), opened, skill: h.unit(1).skill };
   }
   const half = cast(0.4);
@@ -617,6 +635,7 @@ test('pianst S1 attack is arts, so DEF does not floor it', () => {
   const e = foe(h.battle, 9, 5, { def: 1000, atk: 0, hp: 20000 });
   h.battle.on('battleStart', () => { assert.ok(open(h.unit(1))); });
   h.step();
+  struck(h, () => e.hp < 20000);
   approx(lost(20000, e), 500 * 1.35, 1e-4, 'arts');
 });
 
@@ -764,12 +783,14 @@ test('fang2 S1 strikes twice and a kill during it refunds both DP grants', () =>
     assert.ok(open(hits.unit(1)));
   });
   hits.step();
+  struck(hits, () => e.hp < 20000);
   approx(lost(20000, e), 503 * 1.35 * 2, 1e-4, 'two hits');
 
   const kill = battle([op(1, ID.fang2, 5, 0)]);
   foe(kill.battle, 9, 6, { hp: 30 });
   kill.battle.on('battleStart', () => { assert.ok(open(kill.unit(1))); });
   kill.step();
+  struck(kill, () => kill.battle.getPlayer('p1').dp >= 2);
   assert.equal(kill.battle.getPlayer('p1').dp, 2);
 });
 
@@ -795,6 +816,7 @@ test('fang2 S2 opens on deploy and hits both blocked enemies', () => {
   assert.equal(u.skill.active, true);
   assert.equal(u.s.blockCnt, 2);
   assert.equal(u.blocking.length, 2);
+  struck(h, () => a.hp < 10000);
   approx(lost(10000, a), 503 * 1.85, 1e-4, 'a');
   approx(lost(10000, b), 503 * 1.85, 1e-4, 'b');
 });
@@ -841,6 +863,7 @@ test('acrbot takes up to her block count of targets: enemies normally, enemies t
   const b = foe(plain.battle, 9, 7, { hp: 50000, atk: 0 });
   const far = foe(plain.battle, 9, 8, { hp: 50000, atk: 0 });
   plain.step();
+  struck(plain, () => plain.unit(1).stats.attacks >= 1);
   assert.equal(plain.unit(1).stats.attacks, 1);
   approx(lost(50000, a), 691 * 1.6, 1e-4, 'normal: first enemy');
   approx(lost(50000, b), 691 * 1.6, 1e-4, 'normal: second enemy in range');
@@ -858,6 +881,7 @@ test('acrbot takes up to her block count of targets: enemies normally, enemies t
     assert.ok(open(h.unit(1)));
   });
   h.step();
+  struck(h, () => h.unit(1).stats.attacks >= 1);
   const swing = 691 * 1.6 * 2.6;
   assert.equal(h.unit(1).stats.attacks, 1);
   approx(lost(50000, e1), swing, 1e-4, 'S1 e1');
@@ -872,6 +896,7 @@ test('acrbot takes up to her block count of targets: enemies normally, enemies t
     assert.ok(open(full.unit(1)));
   });
   full.step();
+  struck(full, () => four.some((e) => e.hp < 50000));
   for (const e of four) approx(lost(50000, e), swing, 1e-4, 'S1 four enemies');
   assert.equal(full.unit(2).hp, full.unit(2).s.maxHp, 'no room left for the ally');
 });

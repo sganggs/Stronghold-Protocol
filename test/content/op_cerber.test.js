@@ -196,14 +196,15 @@ test('T1 剥壳: each hit of her attacks adds DEF × 44 % arts (none on DEF 0); 
     h.b.kill(a, null);
     const b = h.spawn('enemy_d200', { pos: [10, 6] });
     const n1 = hitsBy(h, u).length;
-    h.run(1.7);
+    // §37.522: the next strike is the wind-up after its swing, past the old 1.7 s window
+    assert.ok(h.runUntil(() => hitsBy(h, u).slice(n1).some((c) => shellOf(c) && c.target === b), 4));
     const sb = hitsBy(h, u).slice(n1).filter((c) => shellOf(c) && c.target === b);
     assert.ok(sb.length >= 1);
     approx(sb[0].amount, 200 * (x3 ? 0.54 : 0.44), `${label(f)}: a new target — the base ratio`);
     h.b.kill(b, null);
     const z = h.spawn('enemy_dummy', { pos: [10, 6] });
     const n2 = hitsBy(h, u).length;
-    h.run(1.7);
+    assert.ok(h.runUntil(() => hitsBy(h, u).slice(n2).some((c) => c.target === z && c.dmg.isAttack), 4));
     assert.ok(hitsBy(h, u).slice(n2).some((c) => c.target === z && c.dmg.isAttack), label(f));
     assert.ok(!hitsBy(h, u).slice(n2).some((c) => c.target === z && shellOf(c)), `${label(f)}: no 剥壳 on DEF 0`);
     done(h);

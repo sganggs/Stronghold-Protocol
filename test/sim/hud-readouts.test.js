@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
 import { unitInfo, unitTuple, mysticView } from '../../server/sim/snapshot.js';
 import { getDefaultSource } from '../../server/sim/simdata.js';
+import { allyWindup } from '../../server/sim/ai.js';
 
 const DUMMY = { enemies: { enemy_dummy: enemyRec({ key: 'enemy_dummy', hp: 1e7, speed: 0 }) } };
 const INSIDE = 'chess_char_1_01_a';   // 隐现: the chess skill index 1 is skchr_inside_2 (AMMO, attack@trigger_time 14)
@@ -30,7 +31,11 @@ test('隐现 S2: b.snap `ammo` carries the whole rounds left and the 14-round ma
   assert.ok(h.runUntil(() => u.skill.active, 80));
   assert.equal(u.skill.kind, 'ammo');
   assert.equal(u.skill.ammoMax, 14, 'skill_table skchr_inside_2 attack@trigger_time at the chess skill level');
-  // the activation tick already fired the first round
+  // §37.522: the skill starts as the swing starts. The first round is spent at the strike, allyWindup frames later
+  // (Skill_2_Loop hit 0.367 s of 1 s, interval 0.7 s → 8 frames), so the activation tick still shows the full 14.
+  assert.equal(allyWindup(h.b, u), 8);
+  assert.deepEqual(row(), [u.id, 14, 14]);
+  assert.ok(h.runUntil(() => u.skill.ammoLeft === 13, 2));
   assert.deepEqual(row(), [u.id, 13, 14]);
   const [, , , , , sp, spMax] = unitTuple(u, h.b.time);
   assert.ok(Math.abs(sp / spMax - 13 / 14) < 0.01, 'the 9-field tuple still runs the SP bar on the same fraction');

@@ -419,7 +419,7 @@ normal attack, so until 0.4.0 it walked its route while casting (an in-game obse
 states the immobility, nor the 恐惧 / route-wait side of it; DESIGN §37.56). Any enemy whose block ends after
 its strike — its blocker stunned by that strike (流泪小子), knocked out or retreated — stands for the rest of that clip
 before it walks on (PRTS 状态机: an enemy's ATTACK / COMBAT state "攻击结束后回退到MOVE状态"; only a character's COMBAT
-drops when its blocker is gone; 0.2.0 — until then it walked on at once). Every normal attack strikes at its clip's damage frame (`attackWindup`: `attackAnim.hit`, shortened like the clip; 0 with no clip known — the strike as the swing starts): the cooldown runs down to the frame and the swing (`enemy.swing`) starts when it reaches the wind-up with a target in reach — the whole wind-up from that tick when the cooldown ran out before (it walked ready, its swing was cut); a stun / freeze / sleep / 浮空, hiding, 缴械, 恐惧, 战栗 while blocked or losing every target before the frame cuts the swing — no strike, the next one starts from its wind-up (PRTS 状态机 ATTACK / COMBAT "每帧检查异常状态", 异常效果 STUNNED / DISARMED "正在进行的普通攻击将被中断"; GitHub #187 / #170, 0.2.0) —, a strike already made stays made (its shot lands); the targets are taken at the frame [ASSUMED]; an attack-class content skill (`atk`: 盐风主教昆图斯's 大潮 / 崩坍; since §35.29 also 卢西恩 / 不祥幻影's aoe, 假想敌：胄's 灭顶之灾, 阿利斯泰尔's 王权号令 (SP full) and 斥退 — and 假想敌：管 / 弦's 裂管之奏 / 断弦之奏 and “萨米的意志”'s 自然涌动 / Doom in their kits' own attack loops, `enemies.js attackTurnSkill`; since §35.52 the bounty
+drops when its blocker is gone; 0.2.0 — until then it walked on at once). Every normal attack strikes at its clip's damage frame (`attackWindup`: `attackAnim.hit`, shortened like the clip — since DESIGN §37.522 on the first frame after it, `strikeFrames`, the operators' rule; 0 with no clip known — the strike as the swing starts): the cooldown runs down to the frame and the swing (`enemy.swing`) starts when it reaches the wind-up with a target in reach — the whole wind-up from that tick when the cooldown ran out before (it walked ready, its swing was cut); a stun / freeze / sleep / 浮空, hiding, 缴械, 恐惧, 战栗 while blocked or losing every target before the frame cuts the swing — no strike, the next one starts from its wind-up (PRTS 状态机 ATTACK / COMBAT "每帧检查异常状态", 异常效果 STUNNED / DISARMED "正在进行的普通攻击将被中断"; GitHub #187 / #170, 0.2.0) —, a strike already made stays made (its shot lands); the targets are taken at the frame [ASSUMED]; an attack-class content skill (`atk`: 盐风主教昆图斯's 大潮 / 崩坍; since §35.29 also 卢西恩 / 不祥幻影's aoe, 假想敌：胄's 灭顶之灾, 阿利斯泰尔's 王权号令 (SP full) and 斥退 — and 假想敌：管 / 弦's 裂管之奏 / 断弦之奏 and “萨米的意志”'s 自然涌动 / Doom in their kits' own attack loops, `enemies.js attackTurnSkill`; since §35.52 the bounty
 leaders' and normal enemies' attack-class skills, `enemies/helpers.js ENEMY_ATTACK_SKILL_CLIP`) ready at the frame (not checked at the swing's start [ASSUMED]) is cast instead of the strike and the cooldown restarts as after one — several ready: the highest data priority, equal ones at random (`b.rng`); a skill whose kit gives its clip (`clip`) is ready again its cooldown after the clip's end, the clip kept at its length under an attack-speed cut like the attack clip [ASSUMED] (so 昆图斯's third-form tide takes every turn once the interval passes 5.167 s: 寒冷 plus any further cut) (PRTS 「大多数技能自动触发会占用攻击间隔」, 「同一技能的冷却时间于该技能结束时开始计时」; `content/enemies.js attackSlotSkill` / `castNow`, DESIGN §35.19); a skill with a trigger selector of its own (`own`: 卢西恩 /
 不祥幻影's radius-2 aoe, most of §35.52's) also takes the turn of an attack that is ready with no swing started — no attack
 target, e.g. an unblocked melee enemy — the effect at once and the cooldown restarting as after a strike (`enemies.js`
@@ -712,6 +712,31 @@ one) — for operators, summons and enemies alike — so the countdown runs whol
 Everything that reads `s.interval` — a cast clip of one attack interval (引星棘刺's throws), the ammo tail, `nextCastAt`,
 the renderer's pacing — gets the rounded value; the detail card shows the stat before the rounding (`s.intervalExact`,
 shared/protocol.js `statView`), so the rounding alone never shows as a change against the unit's own bat × 100 / aspd.
+
+**Attack wind-ups (攻击前摇, DESIGN §37.522).** An operator's or summon's attack is a swing: when `atkCd` is over and a
+target is there (the DEFAULT skill trigger checked as before — "about to attack"), the swing starts (`unit.swing`): its
+targets are locked, `atkCd` restarts at `interval` (the cycle counts from the swing: 方舟测评#44 「投掷物回到手上的那一帧即刻
+开始下一轮攻击」), and the strike — damage, a projectile's launch, attack SP, an ammo bullet, the `attack` hook — comes on
+the first frame after the clip's strike frame (`ai.js strikeFrames`: floor(hit × min(1, interval / clip) in frames) + 1, at
+most one interval; the clip plays faster when the attacks come quicker and never slower — 「前摇吃加攻速，却不吃减攻速」).
+The clip is the model's (data `attackAnim`, or `skillAnims[index]` while that skill runs — an instant skill's "next attack" until
+that attack is made; not a passive, not the client's 0.5 s skill window: tools/build-data.mjs
+from the Spine skeletons, server/plugins/officialUnitBuilder.js attackClipsOf); a skill clip with no strike frame (a beam,
+a stance: 逻各斯 S2, 伊芙利特 S2) and a model with no attack clip known strike as the swing starts (the rule before). The
+strike is the attack the swing started — its profile then: a skill attack stays one if the skill ends during the
+wind-up, a "next attack" cast meanwhile waits for the next swing; the unit's stats are read at the hit — and takes the
+locked targets still alive and selectable — out of reach is still a hit, a dead one a miss (空A: no attack, the cycle
+spent) —; a 锁定攻击范围 attack (`rangeAoe` / `allInRange`) takes the targets in range at the strike. A wind-up as long as
+the interval strikes on the tick the next cycle starts, and the next swing starts in that tick. A
+stun / freeze / sleep / 浮空, 缴械, a cast clip, an attack-free skill (`noAttack`) or content (`ai.js cutSwing`: 令's
+InterruptCharacterAttack, 莱伊 S3's 立即停止攻击) cuts a swing short of its strike: no damage, `atkCd` ready again, the next
+swing from its wind-up as soon as the unit may attack (the enemies' rule, GitHub #187). So does the 黄条 of a timed skill
+(duration / ammo / toggle, skills.js `_beginTimed`) that starts during a swing — a tick-rule cast, a kit's, the end of a
+SkillSpec `windup` —: the attack is reset and the next swing, the skill's, starts at once (方舟测评#44 「二三技能开启时都会
+重置攻击动画和投掷物」); a DEFAULT cast made as the unit is about to attack comes before its swing. An ammo skill's `ammoTail` 'cycle'
+ends at its last attack's next swing (interval − wind-up after the strike). Kit-made attacks (`forceAttack`, a kit's own
+loop) strike at once as before. Enemies strike on the same frame rule since §37.522 (`attackWindup`; their clip's strike
+frame itself before); an enemy's stand stays its (sped) clip — the rest after the strike is the clip less the wind-up.
 
 **Which bucket (PRTS 游戏数据基础 属性基本公式 / 作战机制, DESIGN §20.10).** `Σpct` is the official **直接乘算** class — its
 values are summed (`A = (A₀ + D_p)(1 + D_t)`, D_t = t₁ + … + tₙ): a skill's or talent's "攻击力+X%" **and** every "+X%"
@@ -1060,7 +1085,7 @@ registration order. `battle.off(handle)` / `battle.off(name, fn)` / `battle.offO
 | `battleStart` | `{}` | after the initial deployment |
 | `deploy` | `{ unit, initial, move? }` | ops/tokens (initial & redeploy), enemies (`initial:false`), devices; `move: true` = a 【移动】 (`moveRedeploy`: 乌尔比安 S3 — no exit before it, the unit keeps its buffs) |
 | `tick` | `{ dt }` | end of every tick |
-| `beforeAttack` | `{ attacker, targets, isSkill, profile }` | allies **and** enemies; replace/filter `ctx.targets` |
+| `beforeAttack` | `{ attacker, targets, isSkill, profile, startedAt }` | allies **and** enemies; replace/filter `ctx.targets`. `startedAt`: when the attack's swing started (its strike less its wind-up, DESIGN §37.522; the strike time for an attack with none) |
 | `enemyAttackStart` | `{ enemy, targets }` | an enemy starts a normal attack (it has targets), **before** 麻痹 may interrupt it (ai.js enemyAttack; the client's ON_BEFORE_ABILITY_SPELL_ON): a burst a handler causes interrupts that very attack (酒神 堕梦, PRTS 备注 "触发的元素爆发可打断当次普攻"); a handler that kills or stuns the enemy ends it |
 | `attack` | `{ attacker, targets, isSkill, targetDeployments? }` | an attack/heal was performed (projectiles may still be in flight). Normal enemy attacks provide a `Map<Unit, deploySeq>` captured before their damage; post-attack control effects must not cross a target redeployment. |
 | `damageCalculate` | `{ source, credit, target, dmg }` | source calculation; omitted for precomputed/resolved damage |

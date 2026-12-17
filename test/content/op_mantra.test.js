@@ -179,8 +179,11 @@ test('S3 无言为真 (MANUAL, data ACTIVE_RANGE on its 3-17): cast for an enemy
     h.step();
     assert.ok(sneak.s.flags.reveal, `T${tier}: revealed on her range`);
     const a0 = h.hooksOf('attack').filter((c) => c.attacker === u).length;
+    // §37.522: the swing already raised, when only the far enemy existed, keeps the targets it locked
+    if (u.swing) assert.ok(h.runUntil(() => h.hooksOf('attack').filter((c) => c.attacker === u).length > a0, 2), `T${tier}: the swing locked before the second enemy`);
+    const a1 = h.hooksOf('attack').filter((c) => c.attacker === u).length;
     h.run(4);
-    const atks = h.hooksOf('attack').filter((c) => c.attacker === u).slice(a0);
+    const atks = h.hooksOf('attack').filter((c) => c.attacker === u).slice(a1);
     assert.ok(atks.length >= 2 && atks.every((c) => c.targets.length === 2), `T${tier}: 2 targets`);
     h.runUntil(() => !u.skill.active, 45);
     h.run(0.3);

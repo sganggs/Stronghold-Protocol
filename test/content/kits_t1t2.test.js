@@ -7,6 +7,7 @@ import { makeBattle, enemyRec, chessRec, checkInvariants } from '../helpers/batt
 import { getDefaultSource } from '../../server/sim/simdata.js';
 import { ELEMENT_GAUGE_MAX, PROJECTILE_SPEEDS, BOOMERANG_RETURN_SPEED } from '../../server/sim/constants.js';
 import { sortEnemyTargets, canTargetEnemy } from '../../server/sim/targeting.js';
+import { allyWindup } from '../../server/sim/ai.js';
 import { DRONE_TAG as ROCKROCK_DRONE } from '../../server/sim/content/kits/ops/chess_char_2_10-rockr.js';
 
 const ds = getDefaultSource();
@@ -338,9 +339,11 @@ test('1_09 跃跃 回环射手: each attack is a boomerang (out 15, back 3.75 ti
   const u = h.unit(id);
   h.run(6);
   assert.ok(u.s.interval < flight(3) / 2);
+  // §37.522: the throw is the strike, one wind-up after the swing. The ASPD buff is in the stats only once the battle has ticked, so the wind-up is read here. She still waits for the catch: throws are the flight plus that wind-up apart.
+  const wind = allyWindup(h.b, u) * h.TICK;
   const at = h.hooksOf('attack').filter((c) => c.attacker === u).map((c) => c.t);
   assert.ok(at.length >= 4 && at.length <= 7, `${at.length} attacks in 6 s`);
-  for (let i = 1; i < at.length; i++) assert.ok(Math.abs(at[i] - at[i - 1] - flight(3)) <= 2 * h.TICK, `gap ${(at[i] - at[i - 1]).toFixed(3)} ≈ ${flight(3)}`);
+  for (let i = 1; i < at.length; i++) assert.ok(Math.abs(at[i] - at[i - 1] - (flight(3) + wind)) <= 2 * h.TICK, `gap ${(at[i] - at[i - 1]).toFixed(3)} ≈ ${flight(3) + wind}`);
   assert.ok(h.eventsOf('atk').filter((e) => e[1] === u.id).every((e) => e[3] === 'boomerang'));
   done(h);
   // 乐趣加倍: cnt boomerangs on the same path — cnt hits at the same moment, then one catch
@@ -786,7 +789,8 @@ test('2_05 哈洛德: 重症优先 heals the heaviest element load first with ×
   h.step();
   low.hp = low.s.maxHp * 0.3;
   elem.elem.neural = 900;
-  h.step();
+  // §37.522: the heal strikes after its wind-up
+  assert.ok(h.runUntil(() => h.hooksOf('attack').some((c) => c.attacker === u), 10));
   const first = h.hooksOf('attack').find((c) => c.attacker === u);
   assert.equal(first.targets[0], elem, 'element-damaged ally first');
   approx(elem.elem.neural, 900 - u.s.atk * tbOf(id).ep_heal_ratio * bb.trait_scale, 'recovery ×1.6');
@@ -811,7 +815,8 @@ for (const element of ['erosion', 'anger']) test('Harold counts ' + element + ' 
   h.step();
   low.hp = low.s.maxHp * 0.3;
   eroded.elem[element] = 900;
-  h.step();
+  // §37.522: the heal strikes after its wind-up
+  assert.ok(h.runUntil(() => h.hooksOf('attack').some((c) => c.attacker === u), 10));
   const first = h.hooksOf('attack').find((c) => c.attacker === u);
   assert.equal(first.targets[0], eroded, 'the eroded ally is the heaviest element load');
   const e0 = eroded.elem[element];
@@ -826,7 +831,8 @@ test('2_06 莎草: 巧思乍现 next heal heal_scale × ATK; 博览古卷 barrie
   const u = h.unit(id), yak = h.unit('chess_char_1_02_a');
   h.step();
   yak.hp = yak.s.maxHp * 0.2;
-  h.step();
+  // §37.522: the heal strikes after its wind-up
+  assert.ok(h.runUntil(() => heals(h, u).length > 0, 10));
   const hh = heals(h, u)[0];
   approx(hh.amount, u.s.atk * bb.heal_scale, 'skill heal');
   approx(yak.findBuff('papyrs:shield').shield, u.s.atk * t['attack@scale'] * bb.shield_scale_skill, 'skill barrier');
@@ -835,7 +841,8 @@ test('2_06 莎草: 巧思乍现 next heal heal_scale × ATK; 博览古卷 barrie
   const u2 = h2.unit(id), y2 = h2.unit('chess_char_1_02_a');
   h2.step();
   y2.hp = y2.s.maxHp * 0.2;
-  h2.step();
+  // §37.522: the heal strikes after its wind-up
+  assert.ok(h2.runUntil(() => heals(h2, u2).length > 0, 10));
   approx(heals(h2, u2)[0].amount, u2.s.atk);
   approx(y2.findBuff('papyrs:shield').shield, u2.s.atk * t['attack@scale'], 'talent barrier');
   assert.equal(y2.findBuff('papyrs:shield').timeLeft <= t['attack@shield_duration'], true);
@@ -1386,8 +1393,10 @@ test('2_10 洛洛: 自负此轭 drones stay locked on their target while the ski
   sortEnemyTargets(h.b, u, normal, u.profile.priority);
   assert.equal(normal[0], other, 'without the lock the newcomer would be the target');
   const t0 = h.b.time;
+  // §37.522: a swing already raised before the taunt still strikes its locked target; later swings retarget
+  const pending = u.swing?.at ?? null;
   h.run(4);
-  const atks = h.hooksOf('attack').filter((c) => c.attacker === u && c.t > t0);
+  const atks = h.hooksOf('attack').filter((c) => c.attacker === u && c.t > t0 && (pending == null || Math.abs(c.t - pending * h.TICK) > h.TICK / 2));
   assert.ok(atks.length > 0 && atks.every((c) => c.targets.length === 1 && c.targets[0] === other), 'body keeps normal targeting');
   const drones = h.hooksOf('damaged').filter((c) => c.source === u && c.t > t0 && c.dmg.tags?.includes(ROCKROCK_DRONE));
   assert.ok(drones.length > 0 && drones.every((c) => c.target === first && c.dmg.isSkill && !c.dmg.isAttack), 'drone stays locked');

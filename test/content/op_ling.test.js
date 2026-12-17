@@ -207,7 +207,7 @@ test('S2 笑鸣瑟 (2 charges): her cast-attack strikes 2 enemies for 310 % / 37
     const sp0 = u.skill.sp;
     assert.ok(h.runUntil(() => u.skill.activations === 1, 3), 'cast on her attack');
     const castAt = h.b.time;
-    h.run(0.6);
+    assert.ok(h.runUntil(() => from(h, u).filter((x) => x.dmg.isSkill).length >= 2, 1.15), 'her cast-attack struck');
     const mine = from(h, u).filter((x) => x.dmg.isSkill);
     assert.equal(mine.length, 2, 'her two targets');
     for (const x of mine) approx(x.amount, u.s.atk * sk.bb.atk_scale, 'her scale');

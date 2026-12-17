@@ -17,6 +17,7 @@ import { renderInfo } from '../../public/js/render/app/info.js';
 import { UF } from '../../shared/constants.js';
 import { makeBattle, enemyRec } from '../helpers/battleHarness.js';
 import { unitInfo } from '../../server/sim/snapshot.js';
+import { allyWindup } from '../../server/sim/ai.js';
 
 let fake, FX, UnitView, COLORS, AMMO_BAR, WOLF_PIPS;
 before(async () => {
@@ -489,7 +490,15 @@ describe('the chain: sim → snapshot → SnapshotBuffer → UnitView', () => {
     };
     show();
     const bw = barWidth(v);
-    assert.equal(u.skill.ammoLeft, 13, 'the activation tick already fired the first round');
+    // §37.522: the skill starts as the swing starts. 14 cells are still full; the first round goes at the strike
+    // (Skill_2_Loop hit 0.367 s of 1 s, interval 0.7 s → 8 frames).
+    assert.equal(allyWindup(h.b, u), 8);
+    assert.equal(u.skill.ammoLeft, 14, 'the activation tick has not struck yet: the magazine is still full');
+    assert.ok(Math.abs(v.spFill.width - bw * 14 / 14) < 1e-9);
+    assert.equal(v.ammoCuts.filter((c) => c.visible).length, 13, '14 cells: one cut per boundary');
+    assert.ok(h.runUntil(() => u.skill.ammoLeft === 13, 2));
+    show();
+    assert.equal(u.skill.ammoLeft, 13, 'the first strike spends one round');
     assert.ok(Math.abs(v.spFill.width - bw * 13 / 14) < 1e-9);
     assert.equal(v.ammoCuts.filter((c) => c.visible).length, 13);
     const left = u.skill.ammoLeft;

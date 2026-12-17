@@ -122,7 +122,8 @@ test('S1 红桃K (MANUAL, data DEFAULT, 22 / 19 SP): cast like an attack — tha
     u.skill.gainSp(999);
     const n0 = from(h, u).length;
     assert.ok(h.runUntil(() => u.skill.activations === 1, 4), `T${tier}: cast on her next attack`);
-    h.run(0.6);
+    // §37.522: the grenade's strike, then its flight, is after the swing's wind-up
+    assert.ok(h.runUntil(() => from(h, u).length > n0, 3), `T${tier}: the grenade`);
     const shot = from(h, u).slice(n0);
     const id = shot[0].dmg.attackId;
     assert.ok(shot.every((c) => c.dmg.attackId === id), `T${tier}: one attack — the grenade, nothing else`);
@@ -157,13 +158,18 @@ test('S2 惊吓盒子 (AUTO, data DEFAULT, 11 / 10 SP): the next attack plants a
     u.skill.gainSp(999);
     const n0 = from(h, u).length;
     assert.ok(h.runUntil(() => u.skill.activations === 1, 4), `T${tier}: cast`);
+    const tCast = h.b.time;   // the mine is armed now
     assert.equal(from(h, u).length, n0, `T${tier}: that attack made no hit`);
+    // its swing strikes after the wind-up (§37.522): the cast's attack is cancelled then, not only in the cast's tick
+    const atks0 = u.stats.attacks;
+    assert.ok(h.runUntil(() => !u.swing, 1));
+    assert.deepEqual([from(h, u).length, u.stats.attacks], [n0, atks0], `T${tier}: the swing the cast started struck nothing`);
     const [m] = minesOf(h, u);
     assert.ok(m && m.alive, `T${tier}: a mine`);
     assert.deepEqual([m.tileR, m.tileC], [10, 7], `T${tier}: under the targetable ground enemy (of the four, by her order)`);
     assert.deepEqual([!!m.s.flags.untargetable, m.profile.noAttack, m.s.blockCnt, m.base.maxHp], [true, true, 0, mv.stats.maxHp], `T${tier}: untargetable trap, no attack, blocks nothing`);
     const atk = u.s.atk;
-    const t0 = h.b.time;
+    const t0 = tCast;
     assert.ok(h.runUntil(() => !m.alive, 3), `T${tier}: goes off`);
     assert.ok(Math.abs(h.b.time - t0 - 1.5) < 0.07, `T${tier}: 1.5 s after it was armed (at once: an enemy on it) — ${h.b.time - t0}`);
     const blast = from(h, m);
@@ -235,6 +241,9 @@ test('S3 D12 (MANUAL, data DEFAULT, 42 / 39 SP from 14 / 17): bombs on the 3 ene
     h.b.addBuff(u, { key: 'test:atk', mods: { atkPct: 1 } });
     h.run(0.1);
     assert.equal(from(h, u).length, n0, `T${tier}: that attack made no hit`);
+    const atks0 = u.stats.attacks;
+    assert.ok(h.runUntil(() => !u.swing, 1));
+    assert.equal(u.stats.attacks, atks0, `T${tier}: the swing the cast started struck nothing (its strike comes after the wind-up, §37.522)`);
     h.run(1);
     assert.ok(h.hooksOf('damaged').every((c) => !c.dmg.tags?.includes('cqbw:d12')), `T${tier}: nothing before 3 s`);
     h.run(2.6);

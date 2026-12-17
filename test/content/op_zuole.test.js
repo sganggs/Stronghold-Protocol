@@ -109,7 +109,8 @@ test('S1 破虏 (AUTO, 2 charges, data DEFAULT): the next attack at 145 % / 160 
       u.hp = u.s.maxHp * ratio;
       const e = h.spawn('enemy_dummy', { pos: [10, 6] });
       assert.ok(h.runUntil(() => u.skill.activations === 1, 2), `T${tier}: cast`);
-      h.step();
+      // §37.522: the extra strikes are the same attack, and they land with its strike
+      assert.ok(h.runUntil(() => hitsBy(h, u).filter((c) => c.dmg.isSkill).length >= strikes, 2), `T${tier}: the strike`);
       const sk1 = hitsBy(h, u).filter((c) => c.dmg.isSkill);
       assert.equal(sk1.length, strikes, `T${tier} at ${ratio * 100} % HP: ${strikes} strike(s)`);
       for (const c of sk1) {
@@ -159,6 +160,8 @@ test('S2 行险 (MANUAL, 12 s, data DEFAULT): −50 % current HP (never below 1)
     h.run(3.05);
     approx(bar().shield, left - 600, `T${tier}: −200 per second once over`, 1e-3);
     // a second cast stacks onto what is left, capped at 2× max HP; the 流失 never goes below 1 HP
+    // §37.522: a swing already raised would strike after this assignment and its trait heal (+70) would land before the next cast
+    assert.ok(h.runUntil(() => !u.swing, 3), `T${tier}: the swing in flight lands`);
     u.hp = 1;
     const before = bar().shield;
     u.skill.charges = 1;

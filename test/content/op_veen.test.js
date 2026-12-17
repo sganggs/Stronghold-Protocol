@@ -242,6 +242,8 @@ test('S3 “用赤铁铭记” (MANUAL, data DEFAULT): 18 / 21 bullets, ASPD +11
     const far = h.spawn('enemy_dummy', { pos: [10, 12] });   // out of her range and 3.8 from the target
     assert.ok(h.runUntil(() => u.skill.active, 4), `T${tier}: cast as she attacks`);
     assert.deepEqual([u.skill.kind, u.skill.ammoMax], ['ammo', b['attack@trigger_time']], `T${tier}`);
+    // §37.522: 转置能量 is spent when the volley strikes; T1's +15 ASPD returns on that tick
+    assert.ok(h.runUntil(() => atkHits(h, u).length >= 1, 3), `T${tier}: the strike`);
     approx(u.s.aspd, 100 + b.attack_speed + 15, `T${tier}: ASPD (+ T1's 15: the volley spent the 转置能量)`, 1e-9);
     h.run(2.2);
     // the first attack: 1 + 3 = 4 bullets, the main hit then 4 bounces (e ↔ near: a new enemy first, then back)

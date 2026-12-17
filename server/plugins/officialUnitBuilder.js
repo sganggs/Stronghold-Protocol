@@ -12,6 +12,49 @@ export function cleanNum(v) {
   return Math.round(v * 1e6) / 1e6;
 }
 
+/**
+ * One clip of a manifest model → { clip, dur, hit } (s, its first OnAttack event); { clip, dur } when it has no strike
+ * frame and `bare` allows it; null when the model has no such clip.
+ */
+function strikeClip(model, clip, bare = false) {
+  if (typeof clip !== 'string' || !clip) return null;
+  const dur = model.animations?.[clip];
+  if (!(typeof dur === 'number' && dur > 0)) return null;
+  const h = model.hits?.[clip];
+  if (!Array.isArray(h) || !Number.isFinite(h[0])) return bare ? { clip, dur } : null;
+  return { clip, dur, hit: Math.min(dur, Math.max(0, h[0])) };
+}
+
+/**
+ * The attack clips of an operator's or a summon's model in the committed asset manifest (data/assets.json, written by
+ * tools/fetch-assets.mjs from the Spine skeletons; docs/ASSETS.md): `model` is its Front skeleton entry (chars[id].spine
+ * .front, a summon's tokens[id].spine or spineLocal). `attackAnim` { clip, dur, hit } — the clip the client plays for its
+ * normal attacks (`anims.attack.loop`), its length and first strike frame (s, the clip's OnAttack event) — and
+ * `skillAnims` { [skill index]: { clip, dur, hit } } for each skill that plays a clip of its own while it runs
+ * (`anims.skills[i].loop`, not `via: 'attack'`) — `hit` absent when that clip has no strike frame (a channelled beam, a
+ * stance: 逻各斯 S2, 伊芙利特 S2, 88 of 528 such skills). `attackAnim` is absent when the attack clip has no strike frame.
+ * Without a strike frame the sim strikes as the swing starts (server/sim/ai.js allyWindup, §37.522). The Back skeleton and
+ * the Attack_Down clips are not read (3 of 272 operators differ from the Front one); a clip's later OnAttack events
+ * neither (the sim resolves one attack at once).
+ * @param {any} model
+ * @returns {{ attackAnim?: {clip: string, dur: number, hit: number}, skillAnims?: Record<string, {clip: string, dur: number, hit: number}> }}
+ */
+export function attackClipsOf(model) {
+  const out = {};
+  if (!model || typeof model !== 'object') return out;
+  const a = model.anims?.attack;
+  const base = a && a.via !== 'idle' ? strikeClip(model, a.loop) : null;
+  if (base) out.attackAnim = base;
+  const skills = {};
+  for (const [i, s] of Object.entries(model.anims?.skills ?? {})) {
+    if (!s || s.via === 'attack' || s.via === 'idle') continue;
+    const c = strikeClip(model, s.loop, true);
+    if (c && !(base && c.clip === base.clip)) skills[i] = c;
+  }
+  if (Object.keys(skills).length) out.skillAnims = skills;
+  return out;
+}
+
 export function createOfficialUnitBuilders(warn = () => {}) {
 // ===== text & blackboard helpers ================================================================
 
@@ -749,6 +792,8 @@ function buildUnitHead(ctx, charId) {
       spine: charId, subProfIcon: `sub_${char.subProfessionId}_icon`,
     },
     moduleNames,
+    // the attack clips the sim's attack wind-ups read (attackClipsOf; a composed record copies them, shared/standIn.js)
+    ...attackClipsOf(ctx.manifest?.chars?.[charId]?.spine?.front),
   };
 }
 

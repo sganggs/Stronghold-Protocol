@@ -327,7 +327,8 @@ export default {
         // 惊吓盒子 / D12 are cast like an attack: the attack they are cast for makes no hit of its own
         if (sid === S2 || sid === S3) {
           battle.on('beforeAttack', (ctx) => {
-            if (ctx.attacker !== unit || unit.mem.cqbwCastAt !== battle.time) return;
+            // the attack whose swing the cast started — struck after its wind-up (ai.js performAttack `startedAt`, §37.522)
+            if (ctx.attacker !== unit || unit.mem.cqbwCastAt == null || Math.abs(ctx.startedAt - unit.mem.cqbwCastAt) > 1e-6) return;
             unit.mem.cqbwCastAt = null;
             ctx.targets = [];
           }, { owner: unit, priority: 100 });

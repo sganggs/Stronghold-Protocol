@@ -103,7 +103,8 @@ test('S1 冲盈 (MANUAL, attack SP 5 / 4, 3 charges, data DEFAULT): 250 % / 290 
     const e = h.spawn('enemy_dummy', { pos: [10, 6] });
     const fly = h.spawn('enemy_fly', { pos: [10, 6] });
     assert.ok(h.runUntil(() => u.skill.activations === 1, 3), `T${tier}: cast`);
-    h.step();
+    // §37.522: the three strikes land together after the swing's wind-up
+    assert.ok(h.runUntil(() => hitsBy(h, u).filter((c) => c.dmg.isSkill).length >= 3, 2), `T${tier}: the strike`);
     const strike = hitsBy(h, u).filter((c) => c.dmg.isSkill);
     assert.equal(strike.length, 3, `T${tier}: three strikes`);
     for (const c of strike) {
@@ -119,7 +120,7 @@ test('S1 冲盈 (MANUAL, attack SP 5 / 4, 3 charges, data DEFAULT): 250 % / 290 
     assert.equal(u.skill.charges, 1);
     const n0 = hitsBy(h, u).filter((c) => c.dmg.isSkill).length;
     assert.ok(h.runUntil(() => u.skill.activations === 2, 4), `T${tier}: second cast`);
-    h.step();
+    assert.ok(h.runUntil(() => hitsBy(h, u).filter((c) => c.dmg.isSkill).length > n0, 2));
     assert.equal(hitsBy(h, u).filter((c) => c.dmg.isSkill).length - n0, 1, `T${tier}: one strike`);
     done(h);
   }
@@ -131,7 +132,8 @@ test('S1 冲盈: exact damage — 290 % ATK per strike, ×1.7 on a 止戈-marked
   const e = h.spawn('enemy_dummy', { pos: [10, 6] });
   u.skill.gainSp(u.skill.spCost);
   assert.ok(h.runUntil(() => u.skill.activations === 1, 3));
-  h.step();
+  // §37.522: the strike lands after the swing's wind-up
+  assert.ok(h.runUntil(() => hitsBy(h, u).some((x) => x.dmg.isSkill), 2));
   const c = hitsBy(h, u).find((x) => x.dmg.isSkill);
   approx(c.amount, u.s.atk * sk.bb.atk_scale, '290 % (no mark yet)');
   assert.equal(markOf(u, e), null, 'the skill strike marks nothing');
@@ -139,7 +141,7 @@ test('S1 冲盈: exact damage — 290 % ATK per strike, ×1.7 on a 止戈-marked
   h.b.addBuff(e, { key: `talent:chyue:mark#${u.id}`, duration: 2.5 });
   u.skill.gainSp(u.skill.spCost);
   assert.ok(h.runUntil(() => u.skill.activations === 2, 4));
-  h.step();
+  assert.ok(h.runUntil(() => hitsBy(h, u).filter((x) => x.dmg.isSkill).length >= 2, 2));
   const c2 = hitsBy(h, u).filter((x) => x.dmg.isSkill)[1];
   approx(c2.amount, u.s.atk * sk.bb.atk_scale * 1.7, '×1.7 on the marked target');
   done(h);
@@ -208,8 +210,10 @@ test('S3 我无 (MANUAL, attack SP 11 / 10, data DEFAULT): its strike hits the t
     const strikes = () => hitsBy(h, u).filter((c) => c.dmg.isSkill);
     for (let n = 1; n <= 5; n++) {
       u.skill.gainSp(999);
+      const before = strikes().length;
       assert.ok(h.runUntil(() => u.skill.activations === n, 5), `T${tier}: cast ${n} (3 s apart: the automatic-operation cooldown)`);
-      h.step();
+      // §37.522: onEnd (the 5th cast's 【变身】) runs when the strike lands, a wind-up after the cast
+      assert.ok(h.runUntil(() => strikes().length > before, 2), `T${tier}: cast ${n} strikes`);
       assert.equal(u.mem.chyueAwake, n === 5, `T${tier}: transformed after the 5th cast only`);
     }
     const pre = strikes();

@@ -176,17 +176,23 @@ function arena(key, wallRow = 10) {
 }
 
 test('真实隐形弩手：Battle → b.snap → SnapshotBuffer 在后摇结束前不滑动', () => {
-  const h = arena('enemy_1019_jshoot');
-  let prev, pair;
-  for (let i = 0; i < 1200 && !pair; i++) {
-    h.step();
-    if (i % 3 !== 2) continue;
-    const next = h.b.snapshot();
-    const e = h.enemy('enemy_1019_jshoot');
-    const a = prev?.units.find((u) => u[0] === e.id), z = next.units.find((u) => u[0] === e.id);
-    const until = prev?.stand?.find((v) => v[0] === e.id)?.[1];
-    if (a && z && until > prev.t && until < next.t && (a[1] !== z[1] || a[2] !== z[2])) pair = { a, z, until, prev, next };
-    prev = next;
+  // the snapshot every third tick, at whichever phase the stand's end falls strictly between two snapshots (its strike
+  // frame moved by a frame in §37.522: one phase may land the end on a snapshot)
+  let h, pair;
+  for (const phase of [2, 1, 0]) {
+    if (pair) break;
+    h = arena('enemy_1019_jshoot');
+    let prev;
+    for (let i = 0; i < 1200 && !pair; i++) {
+      h.step();
+      if (i % 3 !== phase) continue;
+      const next = h.b.snapshot();
+      const e = h.enemy('enemy_1019_jshoot');
+      const a = prev?.units.find((u) => u[0] === e.id), z = next.units.find((u) => u[0] === e.id);
+      const until = prev?.stand?.find((v) => v[0] === e.id)?.[1];
+      if (a && z && until > prev.t && until < next.t && (a[1] !== z[1] || a[2] !== z[2])) pair = { a, z, until, prev, next };
+      prev = next;
+    }
   }
   assert.ok(pair, '真实攻击后摇跨越两帧且随后恢复移动');
   const { a, z, until, prev: A, next: B } = pair;

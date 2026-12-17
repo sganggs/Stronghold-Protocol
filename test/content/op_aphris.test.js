@@ -297,7 +297,8 @@ test('方舟测评#73 frame charts (§37.520): S1 — the toggle\'s 黄条 and A
     const last = h.b.time - 1 / 30, iv = u.s.interval;
     assert.ok(u.skill.active && u.skill.cast?.tail, 'still on (「第1174帧特效消失，召唤物回收，技能结束」)');
     assert.ok(h.runUntil(() => !u.skill.active, 3));
-    assert.equal(Math.round((h.b.time - 1 / 30 - last) * 30), Math.round(iv * 30), 'one attack interval (54 frames) after the last attack');
+    // §37.522: +7 wind-up frames — the ammo tail is one interval from the swing, so the skill ends 47 frames after the strike, not 54
+    assert.equal(Math.round((h.b.time - 1 / 30 - last) * 30), Math.round(iv * 30) - 7, 'one attack interval (54 frames) less the wind-up after the last attack');
     done(h);
   }
 });

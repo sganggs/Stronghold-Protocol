@@ -99,6 +99,9 @@ export function composeUnitRecord(identity, unit, form, { skillIndex, moduleId =
       ...(a.voice || a.voiceGolden ? { voice: golden ? a.voiceGolden ?? a.voice : a.voice } : {}),
     },
     skills: skills.map((s) => ({ ...s, isDefault: s.index === skillIndex })),
+    // the model's attack clips (server/plugins/officialUnitBuilder.js attackClipsOf): the sim's attack wind-ups
+    ...(unit.attackAnim ? { attackAnim: unit.attackAnim } : {}),
+    ...(unit.skillAnims ? { skillAnims: unit.skillAnims } : {}),
   });
   if (golden && equipLevel > 0) {
     out.statsBase = form.stats;

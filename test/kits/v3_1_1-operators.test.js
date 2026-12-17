@@ -58,6 +58,11 @@ function approx(actual, expected, eps = 1e-4, msg = '') {
     `${msg} expected ${expected} got ${actual} (eps ${eps})`);
 }
 
+/** Stop on the tick `pred` becomes true. One step only starts the swing (§37.522). */
+function struck(h, pred, maxSeconds = 8) {
+  assert.ok(h.runUntil(pred, maxSeconds));
+}
+
 function open(u) {
   u.skill.gainSp(9999, 'test');
   return u.skill.activate('test');
@@ -172,7 +177,7 @@ test('caledo S2 autos on HP damage and then hits every blocked ground enemy', ()
   const ha = a.hp;
   const hb = b.hp;
   const hf = fly.hp;
-  h.step();
+  struck(h, () => a.hp < ha);
   approx(lost(ha, a), atk, 1e-3, 'first blocked');
   approx(lost(hb, b), atk, 1e-3, 'second blocked');
   assert.equal(fly.hp, hf, 'a ground-only attack leaves the flyer');
@@ -186,7 +191,7 @@ test('caledo without the skill hits one enemy and deals no anger', () => {
   const a = foe(h.battle, 9, 5);
   const b = foe(h.battle, 9, 5);
   h.battle.on('battleStart', () => { h.unit(1).atkCd = 0; });
-  h.step();
+  struck(h, () => a.hp < 20000 || b.hp < 20000);
   const hits = [a, b].filter((e) => e.hp < 20000);
   assert.equal(hits.length, 1, 'one target');
   approx(lost(20000, hits[0]), h.unit(1).s.atk, 1e-3, 'unskilled attack');
@@ -217,7 +222,7 @@ test('caledo S1 is the next attack on every blocked enemy and does not open when
   assert.equal(u.skill.pending, false, 'S1 is not TAKE_DAMAGE');
   const atk = u.s.atk;
   u.atkCd = 0;
-  h.step();
+  struck(h, () => a.hp < 20000);
   approx(lost(20000, a), atk * 2.2, 1e-3, 'S1 scale');
   approx(lost(20000, b), atk * 2.2, 1e-3, 'S1 second target');
   approx(a.elem.anger, atk * 0.5 * elementIntake(a), 1e-3, 'S1 anger');

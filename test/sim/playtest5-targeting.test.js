@@ -79,12 +79,17 @@ test('#220 (the owner\'s decision of 2026-10-08): a 速射手 blocking a ground 
     h.b.addBuff(u, { key: 'test:mute', flags: { silence: true } });
     const walker = h.spawn('e_walker', { pos: [10, 7], routeIndex: 0, route: { motion: 'WALK', start: [10, 7], end: [10, 0], checkpoints: [] } });
     assert.ok(h.runUntil(() => walker.blockedBy === u, 10), `${u.name} on a melee tile blocks the walker`);
+    // §37.522: a swing locks its target when it starts. One already going was aimed at the walker, before the other
+    // enemy existed, and can still strike that walker. The choice under test is the next swing, once both are present.
+    const locked = u.swing;
     const o = h.spawn(other, { pos: [10, 6], routeIndex: 0, route: { motion: other === 'e_bat' ? 'FLY' : 'WALK', start: [10, 6], end: [10, 6], checkpoints: [] } });
     h.step();
     assert.ok(h.b.enemiesInKeys(u.rangeKeys, u, u.profile).includes(o), `${other} in range`);
-    const n0 = h.hooksOf('damaged').length;
+    if (locked) assert.ok(h.runUntil(() => u.swing !== locked, 3), 'the swing that started earlier has struck');
+    assert.ok(h.runUntil(() => u.swing != null, u.s.interval + 1), `${u.name}: the next swing, with both targets present`);
+    const fromId = h.b._attackSeq;
     h.run(4);
-    const hits = (t) => h.hooksOf('damaged').slice(n0).filter((c) => c.source === u && c.target === t).length;
+    const hits = (t) => h.hooksOf('damaged').filter((c) => c.source === u && c.target === t && c.dmg?.attackId > fromId).length;
     checkInvariants(h.b);
     return { blocked: hits(walker), other: hits(o) };
   };

@@ -235,7 +235,8 @@ export default {
         // “你须愧悔”: the attack it is cast for makes no hit of its own
         if (unit.skill?.id === S2) {
           battle.on('beforeAttack', (ctx) => {
-            if (ctx.attacker !== unit || unit.mem.phenxiCastAt !== battle.time) return;
+            // the attack whose swing the cast started — struck after its wind-up (ai.js performAttack `startedAt`, §37.522)
+            if (ctx.attacker !== unit || unit.mem.phenxiCastAt == null || Math.abs(ctx.startedAt - unit.mem.phenxiCastAt) > 1e-6) return;
             unit.mem.phenxiCastAt = null;
             ctx.targets = [];
           }, { owner: unit, priority: 100 });
