@@ -231,6 +231,8 @@ replace the original body for that battle and are selected from the rightmost le
 
 ### 1.2 Enemies, routes, ownership
 
+Regulation (both halves) & act1 (`_2`), 残党乐团圆号手与巫王乐团圆号手 — enemy_1373_ltnhor and its elite variant. The charge_sp effect gains one SP per normal attack. attackTwoTarget costs two SP and selects at most two targets. [ASSUMED] No concert variation signal in act1/act3, so switchMode stays in Default. Both targets use the attacker’s range.
+
 `SpawnSpec = { time, enemyKey, routeIndex, count=1, interval=0, mods:{hpMul,atkMul,defMul,resMul,speedMul,aspdAdd?,supplyHpMul?}, sourcePlayerId?,
 bounty?:{coins, ownerPlayerId}, tag?:'boss'|'part'|'escort'|'bounty', ownerPlayerId?, pos?:[r,c], route?:RouteSpec, countInTotal? }`.
 规程 co-op writes those mods from the folded per-round `aceffect_enemy_*` list. 同盟终极 is the 2026-11-25 recording (§37.353). [ASSUMED] 同盟标准 / 险境 / 绝境 use the 路标档案馆 spawn preview (https://www.lubiao.wiki/tools/garrison-spawn-preview, data script https://www.lubiao.wiki/_nuxt/DQTTtovG.js): those three add no attack speed and no move-speed effect. 第三期下半 solo 规程等级20 folds its own server list (20 CN solo matches, GitHub #1015, DESIGN §37.510: ATK as co-op 终极, lower HP, no move or attack speed). The other solo levels stay on the 下半 stack table — no list for them, and a shared `level_event_*` does not give one (绝境 and 终极 both use `level_event_2` and differ). `supplyHpMul` is the HP-only 补给线 share, taken back out of 频次 器物 and excluded leader tokens.

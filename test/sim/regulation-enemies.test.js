@@ -1462,3 +1462,51 @@ test('畸变恶性瘤: a block that ends without a kill (block count drop, push)
   assert.ok(near(wall.s.aspd, 168));
   assert.equal(h.b.errors.length, 0);
 });
+
+for (const [label, version] of [['act1', getVersionData('act1autochess')], ['act1 V1_1', getVersionData('act1autochess@V1_1')], ['V3_1', V], ['V3_1_1', V11]]) {
+  test(label + ' · 残党/巫王乐团圆号手 (enemy_1373_ltnhor/_2): every 3rd attack hits 2 targets in range, silence delays without losing SP', () => {
+    for (const key of label.startsWith('act1') ? ['enemy_1373_ltnhor_2'] : ['enemy_1373_ltnhor', 'enemy_1373_ltnhor_2']) {
+      const t1 = chessRec({ id: 't_hor_1', profession: 'GUARD', position: 'MELEE', projectile: 'none', stats: { atk: 0, maxHp: 1e6, def: 0, res: 0, blockCnt: 0 }, rangeGrid: [[0, 0]], skill: null });
+      const t2 = chessRec({ id: 't_hor_2', profession: 'GUARD', position: 'MELEE', projectile: 'none', stats: { atk: 0, maxHp: 1e6, def: 0, res: 0, blockCnt: 0 }, rangeGrid: [[0, 0]], skill: null });
+      const h = fight({
+        defs: { enemies: version.enemies, chess: { ...CHESS, t_hor_1: t1, t_hor_2: t2 } },
+        units: [
+          { chessId: 't_hor_1', row: 9, col: 9, uid: 1 }, // deployed earlier
+          { chessId: 't_hor_2', row: 9, col: 7, uid: 2 }, // deployed later → higher ranged aggro
+        ],
+        timeLimit: 40,
+      });
+      h.step(1);
+      const u1 = h.allies().find((u) => u.uid === 1);
+      const u2 = h.allies().find((u) => u.uid === 2);
+      assert.ok(u1 && u2, `${key}: both test units deployed`);
+      const e = put(h, key, [9, 8], 'WALK');
+      const atk = e.s.atk;
+      // First 2 attacks hit only the highest-aggro ally.
+      h.runUntil(() => e.stats.attacks >= 2, 15);
+      // Silence across the 3rd attack (bat=3s): blocks the extra target without losing charge.
+      h.b.applyStatus(e, 'silence', { duration: 4.0 });
+      h.run(0.5); // let 2nd ranged projectile land
+      const [pri, sec] = u1.hp < u1.s.maxHp ? [u1, u2] : [u2, u1];
+      assert.equal(sec.s.maxHp - sec.hp, 0, `${key}: secondary ally untouched on first 2 attacks`);
+      assert.ok(near(pri.s.maxHp - pri.hp, atk * 2), `${key}: primary ally took 2 normal hits`);
+      h.runUntil(() => e.stats.attacks >= 3, 10);
+      h.run(0.5);
+      assert.equal(sec.s.maxHp - sec.hp, 0, `${key}: silenced 3rd attack hits only 1 target`);
+      assert.ok(near(pri.s.maxHp - pri.hp, atk * 3), `${key}: primary took 3rd normal hit while silenced`);
+      // Once silence ends (4s total < 6s for 4th attack), the held charge fires 2 targets on the 4th attack.
+      h.runUntil(() => e.stats.attacks >= 4, 10);
+      h.run(0.5);
+      assert.ok(near(sec.s.maxHp - sec.hp, atk), `${key}: secondary ally hit once silence expires`);
+      assert.ok(near(pri.s.maxHp - pri.hp, atk * 4), `${key}: primary ally also hit on empowered attack`);
+      h.runUntil(() => e.stats.attacks >= 6, 10);
+      h.run(0.5);
+      assert.ok(near(sec.s.maxHp - sec.hp, atk), 'two single-target attacks recharge the skill');
+      h.runUntil(() => e.stats.attacks >= 7, 5);
+      h.run(0.5);
+      assert.ok(near(sec.s.maxHp - sec.hp, atk * 2), 'next unsilenced cycle hits both targets on its third attack');
+      assert.ok(near(pri.s.maxHp - pri.hp, atk * 7));
+      assert.equal(h.b.errors.length, 0, key);
+    }
+  });
+}
