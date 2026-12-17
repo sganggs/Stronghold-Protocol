@@ -78,7 +78,7 @@ English summary: [below](#english).
 3. **启动**
    - Windows：双击 **`scripts\start-windows.bat`**。如果弹出「安全警告」，点「运行」；Windows 防火墙弹窗请勾选「专用网络」并允许。
    - macOS / Linux：在解压出的文件夹里运行 `./scripts/start.sh`（或 `bash scripts/start.sh`）。
-4. 浏览器会自动打开 `http://localhost:3000`。窗口里列出的局域网地址可以直接发给同一网络的朋友。关闭窗口（或按 `Ctrl+C`）即停止服务器。
+4. 浏览器默认打开 `http://localhost:3000`。显式绑定具体 `HOST` 时，启动器会探测并打开该地址。默认 HTTP 模式下可将窗口里的局域网地址发给朋友；启用原生 HTTPS 后请分享证书覆盖的地址。关闭窗口（或按 `Ctrl+C`）即停止服务器。
 
 ### 方式二：从源码运行
 
@@ -113,6 +113,8 @@ npm start          # 启动服务器：http://localhost:3000
 | 环境变量 | 默认 | 说明 |
 |---|---|---|
 | `PORT` | `3000` | 监听端口 |
+| `SP_TLS_CERT` | 不设置 | PEM 完整证书链文件路径（叶证书在前）。与 `SP_TLS_KEY` 同时设置启用原生 HTTPS/WSS，需 Node.js ≥ 22.9.0，见 [部署说明 §2.4](docs/DEPLOY.md#24-反向代理与-https有域名时) |
+| `SP_TLS_KEY` | 不设置 | 匹配的未加密 PEM 私钥文件路径。两条路径可为绝对路径或相对于项目根目录；均不设使用 HTTP，只设一项拒绝启动 |
 | `HOST` | `::` | 监听地址。默认 `::` 是双栈：同一个端口同时接受 IPv6 和 IPv4；`0.0.0.0` = 只 IPv4；`127.0.0.1` = 只允许本机，放在反向代理后面时使用 |
 | `SP_COMBAT` | `client` | `client`：各玩家浏览器模拟自己的战斗（服务器负载极低）；`server`：由服务器模拟并推流 |
 | `SP_VERIFY` | `off` | 服务器复算客户端上报的战斗结果：`off` / `sample`（约 1/8 抽查）/ `all`（全部复算，更耗 CPU） |

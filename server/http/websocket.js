@@ -126,7 +126,7 @@ function applySendThreshold(ws) {
 
 /**
  * Serve the WebSocket endpoint /ws on `server` (its 'upgrade' event).
- * @param {import('node:http').Server} server
+ * @param {import('node:http').Server | import('node:https').Server} server
  * @param {{ network: Network, log: object, traffic?: ReturnType<typeof import('./traffic.js').createTrafficCounter> }} deps
  * @returns {WebSocketServer}
  */
