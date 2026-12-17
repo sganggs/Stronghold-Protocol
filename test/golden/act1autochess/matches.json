@@ -1015,12 +1015,12 @@
         },
         {
           "round": 12,
-          "h_0": [1,27,21,4,0,5,8,"d16bd54e",82,"indomShip 1/23, investShip 0/8, kjeragShip 0/8, miraShip 0/16, raidShip 1/0, sargonShip 2/28, skillfulShip 1/0, steadShip 0/3, victoriaShip 0/8, visiShip 1/31",27,27,0,130],
+          "h_0": [1,27,21,4,0,5,8,"d16bd54e",90,"indomShip 1/27, investShip 0/8, kjeragShip 0/8, miraShip 0/16, raidShip 1/0, sargonShip 2/28, skillfulShip 1/0, steadShip 0/3, victoriaShip 0/8, visiShip 1/35",27,27,0,130],
           "ai_0": [1,28,14,0,0,5,8,"6bc83169",59,"deputShip 1/4, indomShip 0/22, investShip 0/8, kjeragShip 2/55, miraShip 0/16, preciShip 0/12, victoriaShip 0/12, visiShip 0/26",27,27,0,125]
         },
         {
           "round": 13,
-          "h_0": [1,27,16,10,0,5,8,"ac4c8db7",71,"indomShip 1/35, investShip 0/8, kjeragShip 0/8, miraShip 0/16, raidShip 1/0, sargonShip 2/36, steadShip 0/3, victoriaShip 0/8, visiShip 0/31",56,56,0,143],
+          "h_0": [1,27,16,10,0,5,8,"ac4c8db7",75,"indomShip 1/39, investShip 0/8, kjeragShip 0/8, miraShip 0/16, raidShip 1/0, sargonShip 2/36, steadShip 0/3, victoriaShip 0/8, visiShip 0/35",56,56,0,143],
           "ai_0": [1,28,12,0,0,5,8,"ac0c3d9d",116,"deputShip 1/6, indomShip 1/32, investShip 0/8, kjeragShip 2/78, miraShip 0/16, preciShip 0/18, victoriaShip 0/12, visiShip 0/26",56,56,0,138]
         }
       ],
@@ -1035,9 +1035,9 @@
           "title": {"id":"comment_3","name":"坚若磐石","picId":"comment_icon_3","text":"目标生命值损失最少"},
           "trophies": 4,
           "reward": 400,
-          "stats": {"activatedLayers":71,"bossDamage":477952,"dmgDealt":1731026,"gold":163,"itemsEquipped":11,"kills":278,"leaks":0,"lpLost":0,"merges":8,"perfectRounds":13,"refreshes":56},
+          "stats": {"activatedLayers":75,"bossDamage":477952,"dmgDealt":1731026,"gold":163,"itemsEquipped":11,"kills":278,"leaks":0,"lpLost":0,"merges":8,"perfectRounds":13,"refreshes":56},
           "lineup": ["5_02_a@12,5","3_06_b@12,6[4_02_e_b+2_07_e_b]","6_06_a@12,7","6_05_a@11,6","4_07_b@11,8","1_12_b@10,3","3_13_b@10,7[3_04_e_b]","4_16_b@9,8"],
-          "bonds": ["indomShip 1/35","investShip 0/8","kjeragShip 0/8","miraShip 0/16","raidShip 1/0","sargonShip 2/36","skillfulShip 1/0","steadShip 0/3","victoriaShip 0/8","visiShip 0/31"]
+          "bonds": ["indomShip 1/39","investShip 0/8","kjeragShip 0/8","miraShip 0/16","raidShip 1/0","sargonShip 2/36","skillfulShip 1/0","steadShip 0/3","victoriaShip 0/8","visiShip 0/35"]
         },
         "ai_0": {
           "alive": true,

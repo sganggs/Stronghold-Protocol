@@ -456,7 +456,7 @@
       ],
       "enemies": {"enemy_1267_nhpbr_2":[11,11,0,2142,45375],"enemy_1373_ltnhor_2":[4,4,0,84,27000],"enemy_1376_ltndru":[3,3,0,350,22500]},
       "hooks": [1,27,1961,66,66,118,118,148,18,18,8,7,12,9197,13,10,18,0,1,18,0,0,0],
-      "events": {"atk":66,"deploy":9,"die":18,"dmg":118,"engage":3,"fx":24,"heal":12,"rate":14,"skill":15,"spawn":26,"status":14},
+      "events": {"atk":66,"cast":2,"deploy":9,"die":18,"dmg":118,"engage":3,"fx":24,"heal":12,"rate":14,"skill":15,"spawn":26,"status":14},
       "fx": {"anchor":1,"coldWind":2,"drone":4,"strike":3,"volley":3,"zone":11},
       "snaps": "1067a84a f29ad5c5 be834c3c efb2ccac 5307c4f0 6cec216d 2149b7b6"
     },
