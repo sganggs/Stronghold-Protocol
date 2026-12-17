@@ -1462,3 +1462,39 @@ test('畸变恶性瘤: a block that ends without a kill (block count drop, push)
   assert.ok(near(wall.s.aspd, 168));
   assert.equal(h.b.errors.length, 0);
 });
+
+for (const [label, version] of [['V3_1', V], ['V3_1_1', V11]]) {
+  test(label + ' · 遮天面包机 (enemy_10147_nsbomb): drops 200% ATK phys splash bombs every 2.5s onto ground allies within radius 1 (+collider) while unblocked', () => {
+    const groundNear = chessRec({ id: 't_ns_near', profession: 'DEFENDER', position: 'MELEE', projectile: 'none', stats: { atk: 0, maxHp: 1e6, def: 0, res: 0, blockCnt: 3 }, rangeGrid: [[0, 0]], skill: null });
+    const groundFar = chessRec({ id: 't_ns_far', profession: 'DEFENDER', position: 'MELEE', projectile: 'none', stats: { atk: 0, maxHp: 1e6, def: 0, res: 0, blockCnt: 0 }, rangeGrid: [[0, 0]], skill: null });
+    const h = fight({
+      defs: { enemies: version.enemies, chess: { ...CHESS, t_ns_near: groundNear, t_ns_far: groundFar } },
+      units: [
+        { chessId: 't_ns_near', row: 9, col: 9, uid: 1 }, // dist 1.0 from (9, 8) → inside 1.0 + 0.25
+        { chessId: 't_ns_far', row: 9, col: 5, uid: 2 },  // dist 3.0 → outside
+      ],
+    });
+    h.step(1);
+    const nearU = h.allies().find((u) => u.uid === 1);
+    const farU = h.allies().find((u) => u.uid === 2);
+    assert.ok(nearU && farU, 'both test units deployed');
+    // Stand still at (9, 8) so bomb lands deterministically at (9, 8).
+    const e = put(h, 'enemy_10147_nsbomb', [9, 8], 'FLY');
+    const expected = e.s.atk * 2;
+    // WaitFirstTriggerInterval: no damage before 2.5s + 0.5s drop delay.
+    h.run(2.4);
+    assert.equal(nearU.s.maxHp - nearU.hp, 0, 'no bomb before interval');
+    // Trigger at 2.5s, lands at 3.0s (even if silenced — not silenceable).
+    h.b.applyStatus(e, 'silence', { duration: 10 });
+    h.run(0.7);
+    assert.ok(near(nearU.s.maxHp - nearU.hp, expected), `expected ${expected}, got ${nearU.s.maxHp - nearU.hp}`);
+    assert.equal(farU.s.maxHp - farU.hp, 0, 'far ally not splashed');
+    // The second bomb was released at 5s. Its source can disappear before impact.
+    h.run(2.1);
+    assert.ok(near(nearU.s.maxHp - nearU.hp, expected), 'second bomb still in flight');
+    h.b.kill(e, null);
+    h.run(0.5);
+    assert.ok(near(nearU.s.maxHp - nearU.hp, 2 * expected), 'released bomb survives source death');
+    assert.equal(h.b.errors.length, 0);
+  });
+}
