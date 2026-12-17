@@ -234,6 +234,14 @@ replace the original body for that battle and are selected from the rightmost le
 `SpawnSpec = { time, enemyKey, routeIndex, count=1, interval=0, mods:{hpMul,atkMul,defMul,resMul,speedMul,aspdAdd?,supplyHpMul?}, sourcePlayerId?,
 bounty?:{coins, ownerPlayerId}, tag?:'boss'|'part'|'escort'|'bounty', ownerPlayerId?, pos?:[r,c], route?:RouteSpec, countInTotal? }`.
 规程 co-op writes those mods from the folded per-round `aceffect_enemy_*` list. 同盟终极 is the 2026-11-25 recording (§37.353). [ASSUMED] 同盟标准 / 险境 / 绝境 use the 路标档案馆 spawn preview (https://www.lubiao.wiki/tools/garrison-spawn-preview, data script https://www.lubiao.wiki/_nuxt/DQTTtovG.js): those three add no attack speed and no move-speed effect. 第三期下半 solo 规程等级20 folds its own server list (20 CN solo matches, GitHub #1015, DESIGN §37.510: ATK as co-op 终极, lower HP, no move or attack speed). The other solo levels stay on the 下半 stack table — no list for them, and a shared `level_event_*` does not give one (绝境 and 终极 both use `level_event_2` and differ). `supplyHpMul` is the HP-only 补给线 share, taken back out of 频次 器物 and excluded leader tokens.
+The regulation bounty 赏金猎人“骑士” (`enemy_1413_mmstck`, both halves) reads
+`Rush.enemy_mmstck_t[trigger].{interval,move_speed,trig_cnt}` and `FirstAttack.atk_scale`.
+Blocking gates starting a rush (`listener[b]`), not stacking once started (`trigger` keeps adding layers up to
+`trig_cnt` while blocked, as in `kitRush`). `statusApplied` clears the rush on stun or bind. `unblocked`
+re-arms it even on a same-tick reblock. [ASSUMED] The enemy's `dealt` hook samples the knight's own `s.moveSpeed`
+at impact before clearing the buff and submits one precomputed arts hit (`MELEE`, `NORMAL`, `noSp`, no second
+dodge roll). The bonus itself does not trigger another attack.
+
 A spec entry the battle queues (`_queueSpawn`) is `inTotal` when it counts (`countInTotal`, `tag`, data `notCountInTotal`):
 that is the HUD capsule's own set (§1.3); everything content spawns at runtime (a split, a summon — a boss's included —,
 a part) is not, even when it counts for LP (`counted`).
