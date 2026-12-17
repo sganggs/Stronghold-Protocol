@@ -20,7 +20,7 @@ globalThis.fetch = async (url) => {
 };
 
 const { regulationBriefingLayout, RegulationBriefing } = await import('../../public/js/ui/regulationBriefing.js');
-const { MatchBondGroups, MatchBondRow, BannedByBond, BannedThumb, BondLackTag, RegulationHead, matchInfoModel } = await import('../../public/js/ui/matchInfo.js');
+const { MatchBondGroups, MatchBondRow, BannedByBond, BannedThumb, BannedOperators, BondLackTag, RegulationHead, matchInfoModel } = await import('../../public/js/ui/matchInfo.js');
 const { MatchEnemies } = await import('../../public/js/ui/matchEnemies.js');
 const { StagePreview, StageMap, stagePreviewChoice, stagePreviewCells, stagePreviewKeys, STAGE_PREVIEW_CROP, STAGE_PREVIEW_ZOOM } = await import('../../public/js/ui/stagePreview.js');
 const { Img, RichText } = await import('../../public/js/ui/gameComponents.js');
@@ -242,6 +242,49 @@ test('the recorded co-op 终极 draw: 初雪 is banned and shown under grey 谢�
   const kjerag = groups.find((g) => g.props['data-bond'] === 'kjeragShip');
   assert.ok([...walk(kjerag)].some((v) => v.type === BannedThumb && v.props.id === 'chess_char_3_09_a'));
   assert.equal([...walk(view)].some((v) => v.props?.['data-testid'] === 'banned-rest'), false, 'every banned operator sits under a grey bond');
+});
+
+test('标准 / 极速 / 规程等级1–4: the operators of the mode\'s fixed inactive bonds are not in this mode — no untitled wall of grey portraits, no count, no in-game chip (player report 2026-12-17, §37.525)', () => {
+  // the report: co-op 标准模拟 on 第三期上半 listed ~35 banned operators, ~27 of them in the headerless last group — the members
+  // of the 8 bonds the mode never loads (egirShip, kazimierzShip …), which its briefing does not show either
+  for (const [version, modeId, solo] of [['act3autochess@V3_1', 'mode_multi_funny', false], ['act3autochess@V3_1_1', 'mode_single_1', true], ['act3autochess@V3_1', 'mode_single_funny', true]]) {
+    const data = getVersionData(version);
+    const gd = new GameData(data, modeId);
+    const mode = data.config.modes[modeId];
+    const staticOff = [...gd.modeInactiveBonds];
+    assert.equal(staticOff.length, 8, `${version} ${modeId}: the mode's fixed inactive bonds`);
+    const drawn = ['preciShip', 'auxShip'].filter((b) => data.bonds[b]);   // two grey add-ons, as the report's 迅捷 / 远见
+    const bannedChess = bannedChessForBonds(gd, drawn, staticOff);
+    const pub = { modeId, bondDraw: 'regulation', drawnDisabledBonds: drawn, disabledBonds: [...drawn, ...staticOff], bannedChess };
+    const model = matchInfoModel(pub, { bonds: Object.values(data.bonds), chess: (id) => data.chess[id] || null, mode });
+    const offSet = new Set(staticOff);
+    const onlyStatic = bannedChess.filter((id) => gd.bondsExclude(data.chess[id], offSet));
+    assert.ok(onlyStatic.length >= 20, `${modeId}: ${onlyStatic.length} operators of the inactive bonds`);
+    assert.deepEqual([...model.absent].sort(), [...onlyStatic].sort(), 'absent = left out by the inactive bonds alone (the server rule)');
+    assert.deepEqual(model.shownBanned, model.banned.filter((id) => !model.absent.has(id)));
+    assert.deepEqual(model.banned.length, bannedChess.length, 'the popups still mark every banned operator');
+    // the briefing: every shown ban sits under a grey (drawn) bond; no untitled rest; no inactive bond anywhere
+    const view = BannedByBond({ model, onBond() {} });
+    const groups = [...walk(view)].filter((v) => hasClass(v, 'reg-banned__group'));
+    assert.ok(groups.length > 0 && groups.every((g) => drawn.includes(g.props['data-bond'])), solo ? 'solo' : 'co-op');
+    assert.equal([...walk(view)].some((v) => v.props?.['data-testid'] === 'banned-rest'), false, 'no headerless wall');
+    const shownIds = new Set([...walk(view)].filter((v) => v.type === BannedThumb).map((v) => v.props.id));
+    assert.ok([...shownIds].every((id) => !model.absent.has(id)));
+    assert.ok([...model.perBond.keys()].every((id) => drawn.includes(id)), 'counts for the grey bonds the briefing shows');
+    for (const b of drawn) assert.equal(model.perBond.get(b), (data.bonds[b].visibleMembers || []).filter((id) => model.shownBanned.includes(id)).length);
+    // the strategy draft's 本局信息 dialog: its flat grid and count
+    const flat = BannedOperators({ model });
+    const flatIds = [...walk(flat)].filter((v) => v.props?.kind === 'chess').map((v) => v.props.id);
+    assert.deepEqual(flatIds, model.shownBanned);
+    assert.equal(textOf([...walk(flat)].find((v) => hasClass(v, 'brief-banned__n'))), String(model.shownBanned.length));
+  }
+  // a mode without fixed inactive bonds is unchanged: nothing absent
+  const data = getVersionData('act3autochess@V3_1');
+  const gd = new GameData(data, 'mode_multi_abyss');
+  const drawn = ['victoriaShip', 'preciShip'];
+  const pub = { modeId: 'mode_multi_abyss', bondDraw: 'regulation', drawnDisabledBonds: drawn, disabledBonds: drawn, bannedChess: bannedChessForBonds(gd, drawn, []) };
+  const model = matchInfoModel(pub, { bonds: Object.values(data.bonds), chess: (id) => data.chess[id] || null, mode: data.config.modes.mode_multi_abyss });
+  assert.deepEqual([model.absent.size, model.shownBanned], [0, model.banned]);
 });
 
 test('a banned operator is the official grey portrait with the 禁用 corner; a drawn bond keeps its 阵容不完整 corner (round 83)', () => {

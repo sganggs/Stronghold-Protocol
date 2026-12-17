@@ -376,6 +376,20 @@ export function bannedPerBond(bonds, bannedChess) {
 }
 
 /**
+ * 规程's exclusion rule (server/match/gamedata.js bondsExclude): an operator with core bonds leaves the pool when every one
+ * of its cores is in `off`, one without cores when every one of its bonds is; an operator with no bond never does.
+ * @param {any} rec the chess record (its `bonds`)
+ * @param {Set<string>} off
+ * @param {(bondId: string) => boolean} isCore
+ */
+export function regulationExcluded(rec, off, isCore) {
+  const bonds = Array.isArray(rec?.bonds) ? rec.bonds : [];
+  const core = bonds.filter((b) => isCore(b));
+  const relevant = core.length ? core : bonds;
+  return relevant.length > 0 && relevant.every((b) => off.has(b));
+}
+
+/**
  * The two kinds of greyed bonds of a match (research 01 A2, 06 addendum D):
  *   drawn  — the per-match drawn set D (m.public drawnDisabledBonds): only operators whose EVERY bond is in D leave
  *            the pool, so these bonds stay activatable (multi-bond members, 变形同构体, 调和) — "部分盟约所含干员阵容不完整";

@@ -68,7 +68,11 @@ function InfoTab({ pub, priv, onChess, onBond, bandId = null, bandOwner = null, 
     // the own 自选 pieces this match leaves out of the shop (m.private.diyBanned) — not while scouting a teammate
     priv: bandOwner ? null : priv, diyData: { chess: data.get('chess'), backups: data.get('backups') },
   });
-  const { bonds, banned, perBond, stateOf } = model;
+  const { perBond, stateOf } = model;
+  // 规程 shows the bonds its briefing shows and their bans: not the mode's fixed inactive bonds nor their operators, who
+  // are not in this mode (MatchInfoModel `absent`, §37.525)
+  const bonds = model.regulation ? [...model.core, ...model.addon] : model.bonds;
+  const banned = model.shownBanned ?? model.banned;
   const disabled = new Set(bonds.filter((b) => stateOf(b.bondId)).map((b) => b.bondId));
   // While watching a teammate's prep board or combat, the drawer shows their strategy and captured progress.
   const command = effects?.find(e => e.command === true);
