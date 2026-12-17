@@ -324,6 +324,10 @@ applicable multiplier, with the personal bonus belonging to its source.
 凯尔希·思衡托 S2 uses its mixed attack/heal target condition for automatic activation: either an injured, healable ally
 or a selectable enemy in its expanded running range; operation cooldown and other controls still apply (§28.10).
 
+### Regulation / act1 · 残党乐团圆号手与巫王乐团圆号手
+
+每第三次攻击可同时攻击两个目标。蓄满后遇到沉默会保留强化，沉默解除后再触发。 [ASSUMED] No concert variation signal in act1/act3, so switchMode stays in Default. Both targets use the attacker’s range.
+
 ### Enemy passengers (§32.14.4, #564)
 
 伊利昂的木驮兽 / “越长尘” load up to 5 / 4 non-leader, non-machine ground enemy units within 0.5 tiles
