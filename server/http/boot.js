@@ -20,7 +20,7 @@ import { applyPendingUpdate } from '../update.js';
 import { ROOT, tlsConfigured, TlsConfigError } from './config.js';
 
 /**
- * Non-internal addresses as http URLs — IPv4 first, then IPv6 (an IPv6 literal needs brackets: `http://[240e:…]:3000`).
+ * Non-internal addresses as HTTP(S) URLs — IPv4 first, then IPv6 (an IPv6 literal needs brackets: `http://[240e:…]:3000`).
  * Link-local (`fe80::`) is left out: a URL cannot carry the zone id. Several privacy addresses in one /64 collapse
  * to one URL (`limitKeyOf`).
  * @param {number} port

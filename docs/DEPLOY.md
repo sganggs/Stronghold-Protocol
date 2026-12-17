@@ -211,6 +211,10 @@ cloudflared tunnel --url http://localhost:3000
 两个变量都不设置时使用 HTTP/WS；只设置一个、值为空或证书与私钥无法加载时拒绝启动，不回退到 HTTP。
 原生 HTTPS 请使用 **Node.js 22.9.0 或更高版本**：启动器和 `doctor` 的证书探测依赖 `allowPartialTrustChain`，22.0–22.8 可能导致 CA 签发的证书探测失败、启动器等待超时。
 
+证书只在启动时加载，续期后请重启服务器。运行 `doctor` 时使用与服务器相同的 `HOST`、`PORT` 和 TLS 环境变量。启动器和 `doctor` 用配置的叶证书核对 `/healthz` 探测连接；探测成功不代表浏览器信任该证书或访问地址与证书匹配。指定具体 `HOST` 时，探测和自动打开页面都使用该地址；绑定 `::` 或 `0.0.0.0` 时，探测使用 `127.0.0.1`，浏览器打开 `localhost`。
+
+仓库的 Docker 健康检查和 Windows 服务安装脚本仍通过 HTTP 探测。使用这些默认检查时，请让后端保持 HTTP，由反向代理提供 HTTPS。
+
 请用证书覆盖的域名访问。若证书不包含 `localhost` 或局域网 IP，用启动横幅中的这些地址打开时浏览器会提示证书错误。`cloudflared tunnel --url` 指向 HTTPS 源站时也会校验证书；若本机源站地址与证书不匹配，优先改用证书覆盖的名称。仅在可信的本机回环连接上，可用 `cloudflared tunnel --url https://localhost:3000 --no-tls-verify` 跳过源站证书验证。
 
 **反向代理**：原生 HTTPS 仍使用 HTTP/1.1。公网有大量资源请求时，仍建议用 Caddy / Nginx 提供 HTTP/2。下列示例由代理负责证书，后端不设上述两个变量。代理需要转发 WebSocket 升级（路径 `/ws`）。建议让服务器只监听本机：`HOST=127.0.0.1`（Windows 自启：`-BindHost 127.0.0.1`）。

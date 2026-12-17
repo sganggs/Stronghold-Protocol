@@ -78,7 +78,7 @@ English summary: [below](#english).
 3. **启动**
    - Windows：双击 **`scripts\start-windows.bat`**。如果弹出「安全警告」，点「运行」；Windows 防火墙弹窗请勾选「专用网络」并允许。
    - macOS / Linux：在解压出的文件夹里运行 `./scripts/start.sh`（或 `bash scripts/start.sh`）。
-4. 浏览器会自动打开 `http://localhost:3000`。窗口里列出的局域网地址可以直接发给同一网络的朋友。关闭窗口（或按 `Ctrl+C`）即停止服务器。
+4. 浏览器默认打开 `http://localhost:3000`。显式绑定具体 `HOST` 时，启动器会探测并打开该地址。默认 HTTP 模式下可将窗口里的局域网地址发给朋友；启用原生 HTTPS 后请分享证书覆盖的地址。关闭窗口（或按 `Ctrl+C`）即停止服务器。
 
 ### 方式二：从源码运行
 

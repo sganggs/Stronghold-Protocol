@@ -28,8 +28,11 @@ the five hooks, `botStrategies.js` registers legacy/external/ioleta/adaptive/iol
  └──────────────────────────────────────┘        └─────────────────────────────────────────────────────┘
 ```
 
-- **The server** is one Node process: plain `node:http` plus `ws`, no framework (`server/index.js` wires
-  `server/http/`). It serves the static client, the generated data and the sim's source files, and runs every room and
+- **The server** uses `node:http` by default. With `SP_TLS_CERT` and `SP_TLS_KEY`, `server/index.js` starts
+  `node:https` instead, loading the operator's PEM files before workers start. A bad configuration stops startup.
+  Both modes use the same HTTP/1.1 handlers in `server/http/` and the same `ws` upgrade at `/ws` (WS or WSS on the
+  same port; see [DEPLOY.md §2.4](DEPLOY.md#24-反向代理与-https有域名时)).
+  It serves the static client, the generated data and the sim's source files, and runs every room and
   match in memory — rounds, shop, economy, bots, validation. Plugin authoring writes folders and locks to disk; the studio key persists too. Gameplay content sets use separate match children (§3).
 - **The browser** loads native ES modules with no bundler and no build step; the libraries are vendored into
   `public/vendor/` by `tools/vendor.mjs` on `npm install`.
