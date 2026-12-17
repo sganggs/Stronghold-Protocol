@@ -38,10 +38,11 @@ export function tlsConfigured() {
 export function tlsConfigIssue() {
   const { SP_TLS_CERT: cert, SP_TLS_KEY: key } = process.env;
   if (cert === undefined && key === undefined) return null;
-  if ([cert, key].some((v) => v && /-----BEGIN|[\r\n]/i.test(v))) {
-    return 'SP_TLS_CERT 和 SP_TLS_KEY 应填写 PEM 文件的路径，不要填写证书或私钥内容。';
+  // tested trimmed: a path with a trailing newline is still a path (tlsPaths trims it); only content is refused
+  if ([cert, key].some((v) => v && /-----BEGIN|[\r\n]/i.test(v.trim()))) {
+    return 'SP_TLS_CERT 和 SP_TLS_KEY 应填写 PEM 文件的路径，不要填写证书或私钥内容。'; // i18n-ignore: the operator's console (launcher / doctor / boot), not UI
   }
-  if (!tlsConfigured()) return '请同时设置 SP_TLS_CERT 和 SP_TLS_KEY，或同时取消设置以使用 HTTP。';
+  if (!tlsConfigured()) return '请同时设置 SP_TLS_CERT 和 SP_TLS_KEY，或同时取消设置以使用 HTTP。'; // i18n-ignore: the operator's console, not UI
   return null;
 }
 

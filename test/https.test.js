@@ -7,6 +7,7 @@ import WebSocket from 'ws';
 import { startServer } from '../server/index.js';
 import { lanUrls } from '../server/http/boot.js';
 import { hostUrl, probePort } from '../tools/doctor.mjs';
+import { tlsConfigIssue } from '../server/http/config.js';
 
 // Public, disposable test material only; never use this pair for a deployment.
 const cert = 'test/fixtures/tls/cert.pem';
@@ -90,3 +91,8 @@ test('trimmed PEM paths enable HTTPS health checks and WSS on one port', () => w
     await srv.close();
   }
 }));
+
+test('a path with a trailing newline is still a path (trimmed, as tlsPaths reads it); a newline inside a value is refused', async () => {
+  await withTls(`${cert}\n`, ` ${key}\r\n`, async () => assert.equal(tlsConfigIssue(), null));
+  await withTls(`${cert}\nmore`, key, async () => assert.match(tlsConfigIssue(), /PEM/));
+});

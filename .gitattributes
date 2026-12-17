@@ -17,6 +17,8 @@
 *.yml  text eol=lf
 # Spine atlases (the theme guide's example pack): the guide test reads the page and region lines
 *.atlas text eol=lf
+# PEM test material (test/fixtures/tls): byte-identical on every checkout
+*.pem text eol=lf
 # binary assets
 *.png binary
 *.jpg binary
