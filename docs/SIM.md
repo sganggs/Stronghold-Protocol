@@ -968,6 +968,10 @@ Within injury processing, priority precedes actual Buff acquisition order. Cance
 resource consumption but qualifying `observeInjury` callbacks can still run. HP loss bypasses ordinary damage
 stages; gauge intake has its own pipeline.
 
+For example, 搏命养家者 (`enemy_10196_ubba`, both regulation versions) scales physical and arts damage at
+`damageApplying` by 0.75 per nearby source, before injury effects. [ASSUMED] Check centre distance ≤ 1.7
+at application, including the source itself. Hidden or carried sources give no reduction.
+
 Final HP handling includes special-HP mapping, `fatal` prevention, statistics, `hpChanged` for nonzero HP loss,
 `modifierApplied`/`damageApplied` for positive ordinary damage, legacy `damaged`, hurt-SP and death handling.
 `amount` and `hpRemoved` are different quantities: a positive damage instance can remove zero HP under special

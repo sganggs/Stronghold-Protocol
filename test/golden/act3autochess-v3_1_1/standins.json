@@ -388,35 +388,35 @@
       "bossHpLeft": null,
       "rngDraws": 333,
       "errors": {"count":0,"kinds":[]},
-      "players": {"p1":{"killed":0,"total":104,"perfect":false,"leaks":104,"leaksUncounted":0,"coins":0,"dmg":425102,"bossDmg":0,"heal":0,"deaths":13,"layerGains":{}}},
+      "players": {"p1":{"killed":0,"total":104,"perfect":false,"leaks":104,"leaksUncounted":0,"coins":0,"dmg":423496,"bossDmg":0,"heal":0,"deaths":13,"layerGains":{}}},
       "units": [
         ["p1",1,"op","chess_char_6_20_a",2,null,0,0,121,0,3869,12499,0,52,0],
         ["p1",2,"op","chess_char_6_19_a",2,null,2140.6,1,122,0,9345,4281,0,16,2],
-        ["p1",3,"op","chess_char_6_13_a",2,null,0,0,102,0,42171,5276,0,37,2],
+        ["p1",3,"op","chess_char_6_13_a",2,null,0,0,102,0,42062,5276,0,37,2],
         ["p1",4,"op","chess_char_6_14_a",2,null,0,0,88,0,55357,5276,0,39,2],
         ["p1",5,"op","chess_char_6_16_a",2,null,2638,1,123,0,72809,5276,0,35,2],
-        ["p1",6,"op","chess_char_6_17_a",2,null,1372,1,86,0,207208,1372,0,47,2],
+        ["p1",6,"op","chess_char_6_17_a",2,null,1372,1,86,0,205711,1372,0,47,2],
         ["p1",7,"op","chess_char_6_18_a",2,null,1272,1,70,0,34343,1272,0,121,1],
         ["-","~1","device","trap_1105_accrate",null,null,100,1,1,0,0,0,0,0,null],
         ["-","~2","device","trap_1105_accrate",null,null,100,1,2,0,0,0,0,0,null]
       ],
       "enemies": {
         "enemy_10156_mncrer": [1,0,1,0,0],
-        "enemy_10159_mntrjn": [1,0,1,0,3992],
+        "enemy_10159_mntrjn": [1,0,1,0,3742],
         "enemy_10162_mnctpt": [1,0,1,6338,0],
         "enemy_10196_ubba": [1,0,1,0,0],
         "enemy_1019_jshoot": [1,0,1,588,0],
         "enemy_1019_jshoot_2": [1,0,1,0,0],
         "enemy_1021_bslime": [1,0,1,0,0],
         "enemy_10229_agactr_2": [1,0,1,0,0],
-        "enemy_1116_liprr_2": [27,0,27,9088,143683],
-        "enemy_1119_vofsd": [39,0,37,12916,206400],
-        "enemy_1121_lifbos_2": [30,0,30,6323,71027]
+        "enemy_1116_liprr_2": [27,0,27,9088,143434],
+        "enemy_1119_vofsd": [39,0,37,12916,205792],
+        "enemy_1121_lifbos_2": [30,0,30,6323,70528]
       },
       "hooks": [1,123,6900,431,431,1211,1196,2284,13,115,11,11,0,15053,0,18,104,102,1,24,0,0,15],
       "events": {"atk":513,"deploy":17,"die":13,"dmg":1196,"engage":7,"fx":75,"leak":102,"rate":166,"skill":22,"spawn":113,"status":157},
       "fx": {"aoe":10,"appear":5,"disappear":5,"dodge":15,"dp":2,"liberate":8,"phase":14,"slash":16},
-      "snaps": "74683f92 41153e21 1bd10e38 c081573f ea4b9437 98906da7 4fcb0762 f4f272c3 d0fe7e96 613ed3ec 1ba5a8dc 9c349ad5 c2dadc5d 40d83ebe 8d657646 9ee496c7 cdce991f 80035a6c 15c689c1 04955660 641db7b0 1ba7d0ca 3a35d965"
+      "snaps": "74683f92 41153e21 1bd10e38 c081573f 585e1175 48be3592 1930a4aa 41eb93e6 c9dad962 b1498ca6 e2652795 c4499333 e1b474eb ce9b3f0f 4f570851 760f4464 041f70ec 7590bf8f e0b42856 28777ae3 eb1b46e3 7ad7f1b9 f5df60ea"
     },
     "standin-07": {
       "about": "elite band 5 as stand-ins: chess_char_3_12_b→char_602_cdfend chess_char_4_07_b→char_610_acfend chess_char_3_13_b→char_608_acpion chess_char_3_11_b→char_609_acguad chess_char_4_03_b→char_601_cguard chess_char_4_05_b→char_615_acspec chess_char_4_08_b→char_609_acguad chess_char_3_02_b→char_612_accast chess_char_3_16_b→char_611_acnipe chess_char_4_01_b→char_612_accast chess_char_4_02_b→char_604_ccast chess_char_4_09_b→char_614_acsupo",
