@@ -1461,9 +1461,30 @@ function kitUcommd() {
   return [blockWeight(UCOMMD_BLOCK)];
 }
 
+/** 搏命养家者: Talent1 (enm_pfb_30, CircleCollider2D 1.7, both motions, not silenceable).
+ * PRTS: all enemies, multiplicative physical / arts reduction before injury effects.
+ * [ASSUMED] Include self and check centres at damage application. Suspend while hidden or carried.
+ * [ASSUMED] No source of ubtower_warning_mask[target] found in regulation. Leave pursuit inactive. */
+const UBBA_RADIUS = 1.7;
+function kitUbba(ab) {
+  const factor = 1 - tv(ab, 'Talent1.damage_resistance', 0.25);
+  return [{
+    spawn(b, e) {
+      // Read membership at damage time, including movement and non-death removal earlier in this frame.
+      b.on('damageApplying', (c) => {
+        if (!e.alive || !e.deployed || e.hidden || e.removed || e.mem.carrier) return;
+        const t = c.target;
+        if (t.side !== 'enemy' || (c.dmg.type !== 'phys' && c.dmg.type !== 'arts')) return;
+        if (hypot(t.x - e.x, t.y - e.y) <= UBBA_RADIUS + 1e-9) c.amount *= factor;
+      }, { owner: e });
+    },
+  }];
+}
+
 const same = (kit) => kit;
 
 export const REGULATION_KITS = Object.freeze({
+  enemy_10196_ubba: kitUbba,
   enemy_1406_chghmr: kitChghmr,
   enemy_1375_ltnclr: kitLtnclr,
   enemy_1375_ltnclr_2: same(kitLtnclr),
