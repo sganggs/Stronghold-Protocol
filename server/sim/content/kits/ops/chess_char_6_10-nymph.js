@@ -84,8 +84,9 @@ function nymph(bb, chess, def) {
           c.dmg.canDodge = false;
         }, { owner: unit, priority: -10 });
       } },
-      { install(battle, unit) { // 窥心钥 (elite module: field-wide, +ASPD at max stacks)
+      { install(battle, unit) { // 窥心钥 (elite module: field-wide, 心声: potential raises the ATK cap only)
         const atk = num(t1.atk), max = Math.max(1, Math.floor(num(t1.max_stack_cnt, 10)));
+        const threshold = num(t1.stack_cnt_check, max); // nymph_e_002_t_2: FilterByBuffStackCount GE
         const fieldWide = t1.stack_cnt_check != null, as = num(t1.attack_speed);
         battle.on('deploy', ({ unit: u }) => { if (u === unit) unit.mem.nymphKey = 0; }, { owner: unit });
         battle.on('elementBurst', ({ target, element }) => {
@@ -93,7 +94,7 @@ function nymph(bb, chess, def) {
           if (!fieldWide && !bodyInRange(target, unit.rangeKeySet)) return;
           unit.mem.nymphKey = Math.min(max, (unit.mem.nymphKey || 0) + 1);
           const n = unit.mem.nymphKey;
-          battle.addBuff(unit, { key: 'nymph:key', mods: { atkPct: atk * n, aspd: fieldWide && n >= max ? as : 0 } });
+          battle.addBuff(unit, { key: 'nymph:key', mods: { atkPct: atk * n, aspd: fieldWide && n >= threshold ? as : 0 } });
         }, { owner: unit });
       } },
       { install(battle, unit) { // elite module: ×1.1 vs targets in an element burst

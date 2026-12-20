@@ -553,6 +553,11 @@ A caster facing out of the field lands the unit on his own tile (tested in-game)
 redeployment, a special unit retained by the previous cast counts for 视界 until that cast expires.
 [PRTS skill and module notes](https://m.prts.wiki/w/引星棘刺)
 
+### Nymph — 窥心钥 (tier 6, every version; §37.529, PR #1108)
+
+With 心声, enemy apoptosis bursts count across the field. `stack_cnt_check` gates the ASPD bonus independently
+of `max_stack_cnt`. At module stage 3, potential can raise the ATK cap from 10 to 12 without delaying +12 ASPD.
+
 ### Regulation Nymph fear garrison
 
 The enemy-status garrison event reads `check_ab_flag`: 16 means freeze, 33 means fear. Regulation Nymph's

@@ -931,6 +931,9 @@ the source's side):
 | `erosion` 侵蚀 | permanent DEF −100 (stacking `erosionDown`) then 800 phys, 10 s lock | permanent DEF −120 then 5000 元素伤害, 8 s lock |
 | `necrosis` (legacy spare gauge) | 12 s: 100 true/s, ATK −20 % | same |
 
+Tier-6 妮芙 with 心声 counts enemy `elementBurst` events for 凋亡. 窥心钥 grants `attack_speed` from
+`stack_cnt_check` stacks onward, while the ATK bonus continues up to `max_stack_cnt`.
+
 The per-second effects of an 凋亡 burst (both sides) come on the frame after the burst and then every second — fifteen in
 its 15 s (方舟测评#42 妮芙: the first 凋亡 damage the frame after the burst, then one each second; buff `firstTick`,
 DESIGN §37.521 — they were 1 s after the burst).
