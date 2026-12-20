@@ -1499,6 +1499,60 @@ function kitNsbomb(ab) {
   }];
 }
 
+/** 赏金猎人“骑士” (enemy_mmstck_t_listener[a/b], enemy_mmstck_t_atk). Neither talent is silenceable.
+ * Blocking gates starting a rush (`listener[b]`), not stacking once started (`trigger` has no block check,
+ * same structure as 萨卡兹穿刺手 `kitRush`). Only stun / bind clear the rush (`STUNNED` / `UNMOVABLE`).
+ * DamageViaAttr: MAGICAL / MELEE, _ignoreForSp. [ASSUMED] Check the listeners on status / release and each tick;
+ * sample the knight's own current MOVE_SPEED before map MOVE_SCALE; no second dodge roll (isDamageMissable: 0). */
+function kitMmstck(ab) {
+  const interval = tv(ab, 'Rush.enemy_mmstck_t[trigger].interval', 0.5);
+  const gain = tv(ab, 'Rush.enemy_mmstck_t[trigger].move_speed', 0.5);
+  const cap = tv(ab, 'Rush.enemy_mmstck_t[trigger].trig_cnt', 25);
+  const scale = tv(ab, 'FirstAttack.atk_scale', 550);
+  // STUNNED / UNMOVABLE only. The engine's flags.stun also includes freeze, sleep and levitation.
+  const held = (e) => e.buffs.some((x) => x.status === 'stun' || x.status === 'bind');
+  const reset = (b, e, a) => {
+    a.rushing = false;
+    a.layers = 0;
+    a.elapsed = 0;
+    b.removeBuff(e, 'reg:mmstckRush');
+  };
+  return [{
+    layers: 0, elapsed: 0,
+    spawn(b, e, a) { a.rushing = !e.blockedBy && !held(e); },
+    unblocked(c, b, e, a) { if (!a.rushing && !held(e) && !e.hidden) a.rushing = true; },
+    status(c, b, e, a) {
+      if (held(e)) reset(b, e, a);
+    },
+    tick(b, e, a, dt) {
+      if (held(e)) {
+        if (a.rushing) reset(b, e, a);
+        return;
+      }
+      if (e.hidden) return;
+      if (!a.rushing) {
+        if (e.blockedBy) return;
+        a.rushing = true;
+      }
+      if (a.layers >= cap || !(interval > 0)) return;
+      a.elapsed += dt;
+      if (a.elapsed + 1e-9 < interval) return;
+      a.elapsed -= interval;
+      a.layers++;
+      b.addBuff(e, { key: 'reg:mmstckRush', persist: true, mods: { moveMul: 1 + a.layers * gain } });
+    },
+    dealt(c, b, e, a) {
+      if (!a.rushing || !e.blockedBy || c.target !== e.blockedBy || c.dmg.isSkill) return;
+      const amount = e.s.moveSpeed * scale;
+      reset(b, e, a);
+      if (c.target.alive && c.target.hp > 0 && amount > 0) b.dealDamage({
+        source: e, target: c.target, amount, type: 'arts', calculation: 'precomputed', applyWay: 'MELEE',
+        attackType: 'NORMAL', noSp: true, canDodge: false, tags: ['enemyAbility', 'mmstckRush'],
+      });
+    },
+  }];
+}
+
 /**
  * 残党乐团圆号手 / 巫王乐团圆号手 (enemy_1373_ltnhor / _2): client prefab `enm_pfb_15`.
  * Normal attacks attach `enemy_ltnhor[charge_sp]` (+1 SP, not silenceable). Skill `attackTwoTarget`
@@ -1608,4 +1662,5 @@ export const REGULATION_KITS = Object.freeze({
   enemy_10147_nsbomb: kitNsbomb,
   enemy_1373_ltnhor: kitLtnhor,
   enemy_1373_ltnhor_2: same(kitLtnhor),
+  enemy_1413_mmstck: kitMmstck,
 });

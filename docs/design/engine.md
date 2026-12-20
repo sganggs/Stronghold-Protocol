@@ -335,6 +335,18 @@ pauses its clock. [ASSUMED] The bomb keeps the position and ATK of its release; 
 Every third attack strikes two targets in its range (`attackTwoTarget`, spCost 2, +1 per normal attack); a full charge
 is kept through silence and fires after it. [ASSUMED] No 激昂变奏 signal in these modes: the attacks stay physical.
 
+### Regulation · 赏金猎人“骑士” (§37.526, PR #1105)
+
+In both halves, `enemy_1413_mmstck` starts a rush when unblocked (`listener[b]`) and then gains +50% move
+speed every 0.5 s, up to 25 additive stacks — including while blocked until the first normal hit, matching
+萨卡兹穿刺手's `kitRush` (§25.18.6). The rush and first hit are immune to silence. The listener clears the rush
+on 晕眩 or 束缚 only (`STUNNED` / `UNMOVABLE`). Freezing, sleep and levitation alone keep the stacks. Losing
+the block can start another rush even if the blocker survived.
+
+[ASSUMED] Check the listeners each tick and on status and block release. The bonus is melee arts damage equal
+to 550 times the knight's own move speed at impact, before the map movement factor. It gives no extra SP and
+gets no separate dodge roll.
+
 ### Enemy passengers (§32.14.4, #564)
 
 伊利昂的木驮兽 / “越长尘” load up to 5 / 4 non-leader, non-machine ground enemy units within 0.5 tiles
