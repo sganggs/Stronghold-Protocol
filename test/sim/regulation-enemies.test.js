@@ -1668,3 +1668,70 @@ test('赏金猎人“骑士” re-arms on lost block capacity, push and pull wit
     assert.equal(h.b.errors.length, 0);
   }
 });
+
+test('搏命养家者 cuts physical and arts hits after defence, itself included, once however many sources cover the target', () => {
+  for (const defs of [V, V11]) {
+    const h = fight({ defs: { enemies: defs.enemies, chess: CHESS } });
+    const e = put(h, 'enemy_10196_ubba', [9, 9]);
+    const hit = type => h.b.dealDamage({ source: null, target: e, amount: type === 'phys' ? 1400 : 400, type });
+    let atInjury;
+    h.b.addBuff(e, { key: 'test:observe', injury(c) { atInjury = c.amount; } });
+    assert.ok(near(hit('phys'), (1400 - e.s.def) * 0.75));
+    assert.ok(near(atInjury, (1400 - e.s.def) * 0.75));
+    assert.ok(near(hit('arts'), 400 * (1 - e.s.res / 100) * 0.75));
+    assert.ok(near(hit('true'), 400));
+    assert.ok(near(hit('elemental'), 400));
+    assert.ok(near(h.b.dealHPLose({ target: e, amount: 1400, type: 'phys' }), 1400 - e.s.def));
+    assert.ok(near(e.s.moveSpeed, e.base.moveSpeed));
+    // one official buff per target (independentCharacterSource false, DamageScale _isStackable false): a second
+    // source in range does not cut again (DESIGN §37.528)
+    put(h, 'enemy_10196_ubba', [9, 8]);
+    assert.ok(near(hit('arts'), 400 * (1 - e.s.res / 100) * 0.75));
+    assert.equal(h.b.errors.length, 0);
+  }
+});
+
+test('搏命养家者 aura tracks position, hiding, status immunity and source death before the next tick', () => {
+  const h = fight();
+  const e = put(h, 'enemy_10196_ubba', [9, 9]);
+  const t = put(h, 'enemy_1005_yokai', [9, 8], 'FLY');
+  const hit = () => h.b.dealDamage({ source: null, target: t, amount: 40, type: 'arts' });
+  const full = 40 * (1 - t.s.res / 100);
+  for (const sign of [-1, 1]) {
+    t.x = e.x + sign * 1.7;
+    assert.ok(near(hit(), full * 0.75), 'inclusive radius on both sides');
+    t.x = e.x + sign * 1.700001;
+    assert.ok(near(hit(), full), 'outside the radius');
+  }
+  t.x = e.x;
+  h.b._setHidden(e, true);
+  assert.ok(near(hit(), full));
+  h.b._setHidden(e, false);
+  h.b.applyStatus(e, 'stun', { duration: 1 });
+  h.b.applyStatus(e, 'silence', { duration: 1 });
+  assert.ok(!e.s.flags.stun && !e.s.flags.silence);
+  assert.ok(near(hit(), full * 0.75));
+  h.b.kill(e, null);
+  assert.ok(near(hit(), full));
+  assert.equal(h.b.errors.length, 0);
+});
+
+test('搏命养家者 stops protecting while carried, resumes on unload and ends on leak in the same frame', () => {
+  const h = fight({ units: [{ chessId: 't_wall', row: 9, col: 8 }] });
+  const e = put(h, 'enemy_10196_ubba', [9, 9]);
+  const t = put(h, 'enemy_1005_yokai', [9, 8], 'FLY');
+  const hit = () => h.b.dealDamage({ source: h.unit('t_wall'), target: t, amount: 40, type: 'arts' });
+  const full = 40 * (1 - t.s.res / 100);
+  assert.ok(near(hit(), full * 0.75));
+  const bus = put(h, 'enemy_1302_ymtro_2', [9, 9]);
+  h.step(1);
+  assert.ok(e.mem.carrier === bus && e.hidden);
+  assert.ok(near(hit(), full));
+  h.b.kill(bus, null);
+  assert.ok(!e.mem.carrier && !e.hidden);
+  assert.ok(near(hit(), full * 0.75));
+  assert.ok(near(h.b.dealDamage({ source: e, target: h.unit('t_wall'), amount: 40, type: 'arts' }), 40));
+  h.b.leak(e);
+  assert.ok(near(hit(), full));
+  assert.equal(h.b.errors.length, 0);
+});
