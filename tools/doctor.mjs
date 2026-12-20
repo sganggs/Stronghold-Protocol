@@ -51,7 +51,7 @@ function ipv6Head(ip) {
   return [h1, Number.isInteger(h2) ? h2 : 0];
 }
 
-/** An http URL for one address. An IPv6 literal needs brackets (`http://[240e:…]:3000`). Also used by scripts/launch.mjs. */
+/** An HTTP(S) URL for one address. An IPv6 literal needs brackets (`http://[240e:…]:3000`). Also used by scripts/launch.mjs. */
 export function hostUrl(address, port) {
   const scheme = tlsConfigured() ? 'https' : 'http';
   return `${scheme}://${String(address).includes(':') ? `[${address}]` : address}:${port}`;
@@ -297,8 +297,13 @@ async function main() {
   } else if (port.state === 'free') row('ok', `端口 ${opts.port}`, '空闲（服务器未运行；npm start 启动）');
   else if (port.state === 'denied') row('err', `端口 ${opts.port}`, '没有权限监听（Linux 上 < 1024 的端口需要 root）→ 换一个 PORT');
   else row('err', `端口 ${opts.port}`, `被其他程序占用（${port.code}）→ 关闭它或换端口：${IS_WIN ? '$env:PORT=3001; npm start' : 'PORT=3001 npm start'}`);
-  const env = ['PORT', 'HOST', 'SP_COMBAT', 'SP_VERIFY', 'TRUST_PROXY', 'DEBUG'].filter((k) => process.env[k] != null && process.env[k] !== '');
-  row('skip', '环境变量', env.length ? env.map((k) => `${k}=${process.env[k]}`).join(' ') : '全部默认（PORT=3000 HOST=:: SP_COMBAT=client SP_VERIFY=off）');
+  const env = ['PORT', 'HOST', 'SP_COMBAT', 'SP_VERIFY', 'TRUST_PROXY', 'DEBUG']
+    .filter((k) => process.env[k] != null && process.env[k] !== '').map((k) => `${k}=${process.env[k]}`);
+  // Show presence only: a misconfigured variable may contain the private key itself.
+  for (const k of ['SP_TLS_CERT', 'SP_TLS_KEY']) {
+    if (process.env[k] !== undefined) env.push(`${k}=${process.env[k].trim() ? '已设置' : '空值'}`);
+  }
+  row('skip', '环境变量', env.length ? env.join(' ') : '全部默认（PORT=3000 HOST=:: SP_COMBAT=client SP_VERIFY=off）');
 
   section('朋友如何访问');
   const addrs = classifyAddresses();
@@ -319,7 +324,8 @@ async function main() {
   const cf = tool('cloudflared', ['--version']);
   row(ts ? 'ok' : 'skip', 'Tailscale', ts || '未安装（推荐：https://tailscale.com/download ）');
   row(zt ? 'ok' : 'skip', 'ZeroTier', zt || '未安装');
-  row(cf ? 'ok' : 'skip', 'cloudflared', cf || `未安装（临时公网链接：cloudflared tunnel --url ${hostUrl('localhost', opts.port)}）`);
+  const originHost = opts.host === '::' || opts.host === '0.0.0.0' ? 'localhost' : opts.host;
+  row(cf ? 'ok' : 'skip', 'cloudflared', cf || `未安装（临时公网链接：cloudflared tunnel --url ${hostUrl(originHost, opts.port)}）`);
 
   // print
   const width = Math.max(...rows.filter((r) => r[0] && r[0] !== 'raw' && r[0] !== 'mark').map((r) => displayWidth(r[1]))) + 2;

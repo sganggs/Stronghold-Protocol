@@ -39,9 +39,9 @@ Run: `npm install && npm run assets && npm start` → `http://localhost:3000`. F
 
 ```
 server/
-  index.js                 process entry: startServer() wires server/http/ (plain node:http + ws; node:https with SP_TLS_CERT + SP_TLS_KEY); boots when run directly
+  index.js                 process entry: startServer() wires server/http/ (node:http or node:https + ws); boots when run directly
   http/
-    config.js              ROOT, served dirs, env (PORT, HOST, TRUST_PROXY, DEBUG), options handed to net.js / lobby.js
+    config.js              ROOT, served dirs, env (PORT, HOST, SP_TLS_CERT, SP_TLS_KEY, TRUST_PROXY, DEBUG), options handed to net.js / lobby.js
     websocket.js           session wiring (SessionRegistry → Lobby → Network), WebSocket upgrade at /ws (64 KB frames,
                            permessage-deflate from 1 KB)
     static.js              mounts / → public, /data/, /shared/, /sim/ (.js only), the /data.js browser stand-in, path guards,
