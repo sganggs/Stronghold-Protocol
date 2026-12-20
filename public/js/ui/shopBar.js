@@ -124,11 +124,12 @@ export { mergeHint };
 
 /**
  * Whether a shop card shows its frost: its own slot's `frozen` (m.private shop.slots[i].frozen) — the 冻结 toggle copies onto
- * every unsold slot, and 梓兰's 猎头顾问 freezes ONE copied card with every active refresh while the toggle stays off
- * (GitHub #354: the bar drew only the toggle, so the frozen card showed no frost) — or the toggle itself (a frame without
- * per-slot flags). The 冻结 button and the bar's frame keep following the toggle alone.
+ * every unsold slot, 梓兰's 猎头顾问 freezes ONE copied card with every active refresh while the toggle stays off
+ * (GitHub #354: the bar drew only the toggle, so the frozen card showed no frost), and 风丸's 纸片替身 puts an unfrozen card
+ * into a frozen shop (GitHub #1107: the toggle drew frost on a card the round start then cleared) — or, only for a frame
+ * without per-slot flags, the toggle. The 冻结 button and the bar's frame keep following the toggle alone.
  */
-export const slotFrozen = (slot, toggle = false) => !!slot?.frozen || !!toggle;
+export const slotFrozen = (slot, toggle = false) => (typeof slot?.frozen === 'boolean' ? slot.frozen : !!slot && !!toggle);
 
 /** The armed (first-tapped) card's confirm strip: 确认购买, or 无法购买 + why. A free reward pick reads the same
  * 确认购买: the official client's first tap says so for every shop card (docs/research/09-ux-official.md "Buy"),

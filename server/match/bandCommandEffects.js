@@ -31,7 +31,11 @@ export function commandPlan(ps, skill, target, ctx) {
         return { apply: () => { (ps.commandDiscounts ||= []).push({ remaining: p.times, amount: p.count }); } };
       case 'skill_transform_char_same_tier': {
         const id = ctx.rollChess({ tier: ps.gd.tierOf(slot.id) });
-        return id ? { apply: () => replace(ps, ctx, target.slot, id) } : null;
+        // 风丸 纸片替身: the new card is not frozen while the rest of a frozen shop stays frozen, so an unbought
+        // replacement refreshes next round (a player's official play, GitHub #1107; the official card prefab draws frost per
+        // card, autochess_shop_card_item state_fx_frozen). [ASSUMED] The roll may repeat the old operator: the text says only
+        // 「相同等阶的随机干员」, and exclusions follow the text (§37.205).
+        return id ? { apply: () => ctx.setShopSlot(target.slot, { kind: 'chess', id, frozen: false }) } : null;
       }
       case 'skill_copy_char_with_equip': {
         const id = piece.id, items = (piece.items || []).map(i => i.id);
