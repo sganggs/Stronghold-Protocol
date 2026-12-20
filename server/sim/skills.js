@@ -49,8 +49,8 @@
 //   hits gives `hits` [s, …] instead of `hit` (左乐 S3's 7 slashes, §37.519): `onCast` runs at each, its ctx `hit` = the
 //   hit's index and `hits` = their count. The attack it was cast before is not made (its cooldown stays ready for the
 //   clip's end). A unit that cannot act at a hit (晕眩 / 冻结 …) loses that hit [ASSUMED: as an enemy swing cut before
-//   its damage frame, GitHub #187]; the clip still runs out. `cast.time` may be a function of the cast's ctx (引星棘刺's
-//   throws: 「投掷阻回等于自身攻击间隔」). `cast.keepSp` makes a clip that holds attacks and casts but
+//   its damage frame, GitHub #187]; the clip still runs out. `cast.time`, `cast.hit` and `cast.hits` may be functions of
+//   the cast's ctx (引星棘刺's throws: 「投掷阻回等于自身攻击间隔」; 贝洛内 S1 scales with ASPD). `cast.keepSp` makes a clip that holds attacks and casts but
 //   not SP (方舟测评#62 凛御银灰 S1's 1 s release 「期间可以回复技力，即没有阻回」, §37.520).
 //   A timed skill (duration / ammo / toggle) starts its 黄条 at the cast by default. SkillSpec `windup` (s) gives it a
 //   前摇 instead (方舟测评 frame charts, §37.520): the cast spends the SP and plays the clip, and the 黄条 starts `windup` s
@@ -674,9 +674,13 @@ export class SkillRuntime {
       // a cast clip (SkillSpec `cast`): the skill stays on until the clip ends, its effect at the hit frame (_castTick)
       const c = this.spec.cast;
       if (c && !this.pending) {
-        const hits = (Array.isArray(c.hits) && c.hits.length ? c.hits : [c.hit]).map((h) => b.time + Math.max(0, h || 0));
-        // (`time` may be a function of the cast's ctx: 引星棘刺's throws last her attack interval)
-        const len = typeof c.time === 'function' ? +b._safe(() => c.time(this._ctx({ reason })), 'skill.cast.time', u) : +c.time;
+        const castCtx = (typeof c.hits === 'function' || typeof c.hit === 'function' || typeof c.time === 'function')
+          ? this._ctx({ reason }) : null;
+        const rawHits = typeof c.hits === 'function' ? b._safe(() => c.hits(castCtx), 'skill.cast.hits', u) : c.hits;
+        const rawHit = typeof c.hit === 'function' ? +b._safe(() => c.hit(castCtx), 'skill.cast.hit', u) : c.hit;
+        const hits = (Array.isArray(rawHits) && rawHits.length ? rawHits : [rawHit]).map((h) => b.time + Math.max(0, h || 0));
+        // (`time` / `hit` / `hits` may be functions of the cast's ctx: 引星棘刺's throws, 贝洛内 S1's ASPD-scaled clip)
+        const len = typeof c.time === 'function' ? +b._safe(() => c.time(castCtx), 'skill.cast.time', u) : +c.time;
         this.cast = { hitsAt: hits.sort((x, y) => x - y), next: 0, until: b.time + Math.max(0, len || 0), keepSp: !!c.keepSp };
       }
     }

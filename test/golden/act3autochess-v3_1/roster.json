@@ -2854,7 +2854,7 @@
       "hooks": [1,126,5700,803,803,1194,3832,328,107,112,88,86,0,21105,1928,64,102,2,1,107,20,17,4],
       "events": {"atk":1063,"bounty":4,"cast":3,"deploy":24,"die":110,"dmg":3787,"engage":10,"fx":148,"heal":110,"layer":20,"leak":2,"rate":111,"skill":178,"spawn":117,"status":451},
       "fx": {"aoe":12,"beam":2,"buff":20,"burst":17,"counter":2,"crit":15,"disappear":2,"dodge":4,"dp":18,"explode":1,"healAoe":6,"shield":37,"sp":3,"summon":4,"teleport":2,"zone":3},
-      "snaps": "59884267 a63575d4 783d7e5e 29345986 fef5a761 e6610102 c89f4083 eb7a96ca cfef6796 84bf1bf2 1a48616d a48dd22b 77b5f351 388d1b5c 7b0722ed c230e1af 4ba9687a a8910332 767805b6"
+      "snaps": "59884267 a63575d4 783d7e5e 29345986 fef5a761 e6610102 10f9fbb6 73d112db c36349c7 6d97b69b 04d9fe20 5026804f fc5ec1b5 985e11a8 9bb14cf9 85bcdf53 670c2d2e e2a79a46 e061d5da"
     },
     "roster-043": {
       "about": "pass 1 band 6: chess_char_5_17_b chess_char_5_08_b chess_char_5_10_b chess_char_5_16_b chess_char_5_11_b chess_char_5_13_b chess_char_5_14_b chess_char_5_26_a chess_char_5_07_b chess_char_5_09_b chess_char_5_12_b chess_char_5_15_b",
@@ -2911,7 +2911,7 @@
       "hooks": [1,115,6900,1095,1081,3220,3188,10767,68,99,238,238,0,27869,1799,93,87,31,1,90,0,0,8],
       "events": {"atk":1291,"bounty":1,"cast":14,"deploy":25,"die":68,"dmg":3161,"engage":10,"fx":755,"heal":566,"leak":31,"rate":362,"skill":476,"spawn":102,"status":779},
       "fx": {"amiyaHeal":71,"anchor":12,"aoe":29,"displace":79,"dodge":8,"explode":182,"frostNova":34,"healAoe":17,"link":2,"palsy":3,"reborn":2,"revive":1,"shield":28,"shieldBreak":28,"snow":41,"stone":1,"summon":33,"telegraph":184},
-      "snaps": "cb248dc8 9375cf7e 09e13b27 00487d89 8ff33817 ae3edabf 2e703a97 d5c04a5a a3a227ce 3200fb51 329d3d40 5b281023 ad3d2956 1e7065b5 91c547f1 0faa0f7d 6a41b6eb 19840399 ab991db5 769b3f4c f84ce4d9 919ffe82 1ce83885"
+      "snaps": "cb248dc8 9375cf7e 09e13b27 00487d89 8ff33817 ae3edabf 2e703a97 d5c04a5a a3a227ce 3200fb51 329d3d40 5b281023 ad3d2956 1e7065b5 91c547f1 0faa0f7d 484ce97d 420fe02f f3a21e48 83d2f46d 10dddfa8 44a33bc7 c9727240"
     },
     "roster-044": {
       "about": "pass 1 band 6: chess_char_5_24_b chess_char_6_04_a chess_char_5_19_b chess_char_5_18_b chess_char_5_20_b chess_char_5_21_b chess_char_5_23_b chess_char_5_25_b chess_char_5_26_b chess_char_6_01_a chess_char_6_02_a chess_char_6_03_a token_10066_closur_ourbase token_10026_bgsnow_subbow token_10017_skadi2_dedant",

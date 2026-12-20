@@ -1277,8 +1277,8 @@ flag alters movement or 失衡.
   them and +0 for 冻河 S2, so there is no general offset), and from round 115 (DESIGN §37.520) 塔露拉 S1 / S2, 贝洛内 S1,
   号角 S1, 忍冬 S2, 黑键 S2, 艾丽妮 S2, 纯烬艾雅法拉 S2, 重岳 S2 (two hits), 白铁's device, 凛御银灰 S1 and 引星棘刺 S1 / S3.
   The other such skills keep the moment until frame data says otherwise. `cast.keepSp` makes a clip that holds attacks
-  and casts but not SP (凛御银灰 S1 「期间可以回复技力，即没有阻回」); `cast.time` may be a function of the cast's ctx
-  (引星棘刺's throws last her attack interval). A clip whose hit is the unit's attack (塔露拉 / 贝洛内 / 号角 S1) restarts
+  and casts but not SP (凛御银灰 S1 「期间可以回复技力，即没有阻回」); `cast.time`, `cast.hit` and `cast.hits` may be functions of the cast's ctx
+  (引星棘刺's throws last her attack interval; 贝洛内 S1 scales its Skill_1 clip and strike frames with ASPD). A clip whose hit is the unit's attack (塔露拉 / 贝洛内 / 号角 S1) restarts
   its attack cycle at the cast in the kit's `onStart` [ASSUMED], as for an attack made then (the interval at the cast): the
   next attack one interval after the cast (or at the clip's end if that is later), also when a stun over the hit frame
   loses the hit. `ai.js restartAttackCycle` sets it, with one more tick when the unit's attack countdown has not run yet in

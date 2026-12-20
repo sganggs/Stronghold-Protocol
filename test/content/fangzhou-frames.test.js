@@ -177,7 +177,7 @@ test('号角 / 塔露拉 / 贝洛内 S1: a stun over the hit frame loses the hit
   for (const [label, unit, hitFrame] of [
     ['号角', { uid: 1, chessId: 'chess_char_5_08_a', skillIndex: 0, row: 10, col: 2 }, 11],
     ['塔露拉', { uid: 1, diy: { slot: 6, charId: 'char_4247_oxi', skillIndex: 0 }, row: 10, col: 5 }, 10],
-    ['贝洛内', { uid: 1, diy: { slot: 6, charId: 'char_4037_demetr', skillIndex: 0 }, row: 10, col: 5 }, 12],
+    ['贝洛内', { uid: 1, diy: { slot: 6, charId: 'char_4037_demetr', skillIndex: 0 }, row: 10, col: 5 }, 13],
   ]) {
     for (const stun of [false, true]) {
       const h = makeBattle({ stageId: 'flat', seed: 5, autoFinish: false, timeLimit: 60, captureNoisy: true, defs: { enemies: { e: dummy } }, units: [unit] });
@@ -195,7 +195,9 @@ test('号角 / 塔露拉 / 贝洛内 S1: a stun over the hit frame loses the hit
       h.runUntil(() => atk.some((a) => !a.skill), iv + 2);
       const next = atk.find((a) => !a.skill)?.f;
       assert.ok(stun ? !atk.some((a) => a.skill) : atk.some((a) => a.skill), `${label}${stun ? ' stunned' : ''}: the hit ${stun ? 'lost' : 'made'} (${JSON.stringify(atk)})`);
-      const due = Math.max(frames(iv), frames(u.skill.spec?.cast?.time ?? 0));
+      const rawCastTime = u.skill.spec?.cast?.time ?? 0;
+      const castTime = typeof rawCastTime === 'function' ? rawCastTime({ battle: h.b, unit: u, skill: u.skill, bb: u.skill.bb }) : rawCastTime;
+      const due = Math.max(frames(iv), frames(castTime));
       assert.ok(next >= due, `${label}${stun ? ' stunned' : ''}: the next attack on frame ${next}, not before frame ${frames(iv)} (one ${iv.toFixed(2)} s interval after the cast)`);
       // unstunned exactly then: the cast came in her attack check, after this tick's countdown — no extra tick (ai.js
       // restartAttackCycle; the fixed `+ dt` of §37.520 made it frame due + 1, Grok review of §37.521)
