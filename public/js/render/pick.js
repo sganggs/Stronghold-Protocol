@@ -108,6 +108,9 @@ function bodyDist(b, px, py) {
  *   `depth`: draw order (larger = in front)
  */
 
+/** Half-width in tiles of a prep unit's drawn body fallback box (matches UnitView.bounds' 0.7-tile width, +0.03 margin) [ASSUMED]. */
+export const UNIT_BODY_HW = 0.38;
+
 /**
  * The unit standing on the tile under the pointer (several → the nearest to the pointer's point, ties → the front-most).
  * @param {Array<PickUnit|null>} units
@@ -121,6 +124,38 @@ export function pickOnTile(units, ground) {
     if (!u || !onTile(u, ground)) continue;
     const d = groundDist(u, ground);
     if (d < bd - EPS || (Math.abs(d - bd) <= EPS && depthOf(u) > depthOf(best))) { best = u; bd = d; }
+  }
+  return best;
+}
+
+/**
+ * Prep-phase piece pick (GitHub #138): tile-first (`pickOnTile`), falling back to a unit's drawn body on screen
+ * (`body`: feet up to head, `UNIT_BODY_HW` tiles either side of `body.x`) when the pressed tile holds no piece
+ * (empty tile, enemy half, or off-grid above the top row). Overlapping bodies prefer the front-most (`depth`),
+ * ties broken by horizontal closeness to `body.x` (in tiles). Drop targets stay on the pointer's tile (render/drag.js).
+ * @param {Array<PickUnit|null>} units
+ * @param {PickGround|null} ground
+ * @param {number} px pointer x on canvas (CSS px)
+ * @param {number} py pointer y on canvas (CSS px)
+ * @returns {PickUnit|null} one of `units`
+ */
+export function pickPrep(units, ground, px, py) {
+  const hit = pickOnTile(units, ground);
+  if (hit) return hit;
+  if (!Array.isArray(units) || !Number.isFinite(px) || !Number.isFinite(py)) return null;
+  let best = null, bestDepth = -Infinity, bestDx = Infinity;
+  for (const u of units) {
+    const b = u && u.body;
+    if (!b || !(b.s > 0) || ![b.x, b.top, b.feet].every(Number.isFinite)) continue;
+    const yMin = Math.min(b.top, b.feet), yMax = Math.max(b.top, b.feet);
+    if (py < yMin || py > yMax) continue;
+    const hw = Number.isFinite(b.hw) && b.hw > 0 ? b.hw : UNIT_BODY_HW;
+    const dx = Math.abs(px - b.x) / b.s;
+    if (dx > hw) continue;
+    const depth = depthOf(u);
+    if (depth > bestDepth + EPS || (Math.abs(depth - bestDepth) <= EPS && dx < bestDx - EPS)) {
+      best = u; bestDepth = depth; bestDx = dx;
+    }
   }
   return best;
 }

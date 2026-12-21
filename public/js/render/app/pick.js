@@ -12,13 +12,14 @@ const pieceDirOf = (piece) => (typeof piece?.dir === 'string' && PIECE_DIRS.has(
  * tile it is drawn on, or — `walks` (battle enemies) — by its ground position and its drawn body (feet to head, on
  * screen; a flying one by its body alone).
  */
-function pickUnitOf(v, walks = false, hitArea = null) {
+function pickUnitOf(v, walks = false, hitArea = null, withBody = false) {
   // a knocked-out operator lying on its tile waiting to redeploy (b.snap `down`, user playtest #4 item 9) is on that tile
   // too: a press there selects it; other dead / dying views are gone
   if (!v || v.destroyed || (v.alive === false && !v.down)) return null;
   if (Number.isFinite(v.alpha) && v.alpha < 0.05) return null;
   const sc = v.screen;
-  const body = walks && sc && sc.s > 0 && !v.culled ? { x: sc.x, top: Number.isFinite(sc.top) ? sc.top : sc.y, feet: sc.y, s: sc.s } : null;
+  const body = (walks || withBody) && sc && sc.s > 0 && !v.culled && v.placed !== false
+    ? { x: sc.x, top: Number.isFinite(sc.top) ? sc.top : sc.y, feet: sc.y, s: sc.s } : null;
   const tile = walks ? null : { row: Math.round(v.y), col: Math.round(v.x) };
   // a huge boss (data `hitArea`): its hit area on the ground and a body box as wide as it are pickable (render/pick.js)
   const area = walks && !v.flying ? hitRectAt(v.x, v.y, hitArea) : null;

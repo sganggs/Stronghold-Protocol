@@ -168,7 +168,7 @@ import { setRenderSource, clearRenderSource } from '../diag.js';
 import { layoutPen, penSignature, parsePenRect } from './pen.js';
 import { arenaField, arenaViewOf } from './arenaView.js';
 import { IDENTITY, bossPrepField, tilesToDisp, leaderStand } from './prepfield.js';
-import { pickOnTile, pickBattle, hitTiles } from './pick.js';
+import { pickOnTile, pickPrep, pickBattle, hitTiles } from './pick.js';
 import { promotionsOf } from './promote.js';
 import { ensurePixi } from './app/pixi.js';
 import { advanceEffectClock } from './app/playback.js';
@@ -1369,15 +1369,22 @@ export async function createFieldView(host, options = {}) {
     return t ? { row: t.row, col: t.col, x: t.x, y: t.y } : null;
   }
 
-  /** The prep piece under a canvas point: the one on the tile under it (render/pick.js; board, bench and temp rows). */
+  /**
+   * The prep piece under a canvas point: the one on the tile under it (`pickOnTile`), falling back to a unit's drawn
+   * body (`pickPrep`, GitHub #138) when that tile holds no piece, map character, pen enemy or leader.
+   */
   function pieceAt(x, y) {
     if (mode !== 'prep') return null;
+    const ground = groundTile(x, y);
     const units = [];
     for (const e of prepPieces) {
-      const u = pickUnitOf(views.get(e.key));
+      const u = pickUnitOf(views.get(e.key), false, null, e.piece.kind !== 'item');
       if (u) { u.entry = e; units.push(u); }
     }
-    const best = pickOnTile(units, groundTile(x, y))?.entry;
+    let best = pickOnTile(units, ground)?.entry;
+    if (!best && !mapCharAt(x, y) && !leaderAt(x, y) && !(penViews.size && penUnitAt(x, y))) {
+      best = pickPrep(units, null, x, y)?.entry;
+    }
     if (!best) return null;
     return { uid: best.uid, kind: best.piece.kind, id: best.piece.id, area: best.area, idx: best.idx, row: best.row, col: best.col, piece: best.piece, draggable: true };
   }

@@ -254,12 +254,12 @@ describe('user playtest #3 items 1 and 7 (mock match, headless Chrome)', { skip 
         assert.deepEqual(got.slice(-1), [p.uid], `click on (${p.row},${p.col}) at (${u}, ${v})`);
       }
     }
-    // a press on a unit's head, drawn over the tile behind it: the unit on that tile — or nothing when it is empty
+    // a press on a unit's head, drawn over the tile behind it: the unit on that tile wins — or falls back to the front unit's body when empty (GitHub #138)
     const head = (uid) => page.evaluate((u) => window.__t.at('p:' + u, 1.0), uid);
     assert.equal(await pickAt(page, await head(on(9, 4))), on(10, 4), 'the head of (9,4) is drawn over (10,4)');
     assert.equal(on(10, 3), null, 'premise: (10,3) is a forbidden block');
-    assert.equal(await pickAt(page, await head(on(9, 3))), null, 'the head of (9,3) over the empty (10,3)');
-    assert.deepEqual(await clickAt(page, await head(on(9, 3))), [], 'no pieceClick');
+    assert.equal(await pickAt(page, await head(on(9, 3))), on(9, 3), 'the head of (9,3) over the empty (10,3) falls back to (9,3)');
+    assert.deepEqual((await clickAt(page, await head(on(9, 3)))).slice(-1), [on(9, 3)], 'pieceClick on (9,3) via body fallback');
     // the nearest strip of (9,3) is hidden by the forbidden block (8,3) in front of it: a press there is on that block
     const hidden = await tileSpot(page, 9, 3, 0, -0.9);
     assert.deepEqual(await page.evaluate((x, y) => { const R = globalThis.__SP_VIEW__.raw, cv = R.debug.app.view.getBoundingClientRect(), g = R.debug.pick.groundTile(x - cv.left, y - cv.top); return g && [g.row, g.col]; }, hidden.x, hidden.y), [8, 3]);
