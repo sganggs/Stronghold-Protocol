@@ -2634,7 +2634,7 @@ describe('规程·序列Ⅰ bonds', { concurrency: 1 }, () => {
     const tnk = tank(h, [9, 4]);
     const hp0 = tnk.hp;
     h.b.dealDamage({ source: u, target: tnk, amount: 100, type: 'phys' });
-    close(hp0 - tnk.hp, 201, 'arts sees res −1');
+    close(hp0 - tnk.hp, 200, 'the rider arts sees RES 0, not −1');
     const res = tnk.findBuff('bond:arcane:res');
     assert.ok(res);
     close(res.mods.resFlat, -2, 'the phys hit and the rider each drop RES');
@@ -2713,6 +2713,34 @@ describe('规程·序列Ⅰ bonds', { concurrency: 1 }, () => {
     const quiet = tank(low, [9, 2]);
     low.b.dealDamage({ source: low.unit('reg_ar_no'), target: quiet, amount: 50, type: 'phys' });
     assert.equal(quiet.findBuff('bond:arcane:res'), null, 'two players at 2 do not sum to 3');
+  });
+
+  test('奥术 RES cut lowers RES to 0 and adds no arts damage below it', (t) => {
+    const h = fight(t, {
+      bonds: { arcaneShip: bond(3, 0, 2) },
+      pieces: [piece('reg_ar_zero', ['arcaneShip'], { skill: null })],
+    });
+    h.step();
+    // Sourceless hits still cut RES once someone has 3, and they carry no rider.
+    const arts = (e) => {
+      const hp = e.hp;
+      h.b.dealDamage({ source: null, target: e, amount: 1000, type: 'arts' });
+      return hp - e.hp;
+    };
+    const bare = tank(h, [9, 2]);
+    for (let i = 1; i <= 4; i++) close(arts(bare), 1000, `RES 0 hit ${i}`);
+    close(bare.findBuff('bond:arcane:res').mods.resFlat, -4, 'every hit still cuts RES');
+    close(bare.s.res, 0, 'RES stays at its floor of 0');
+    const armored = h.spawn('reg_tank_res', {
+      pos: [8, 2],
+      def: enemyRec({ key: 'reg_tank_res', hp: 1e7, def: 0, res: 20, atk: 0, speed: 0 }),
+    });
+    const losses = [];
+    for (let i = 0; i < 22; i++) losses.push(arts(armored));
+    close(losses[0], 800, 'RES 20');
+    close(losses[10], 900, 'RES 10 after ten cuts');
+    close(losses[20], 1000, 'RES 0 after twenty cuts');
+    close(losses[21], 1000, 'RES −21 deals no more than RES 0');
   });
 
   test('奥术 隐匿 already on an enemy fails inside the range and returns outside it', (t) => {
