@@ -5,6 +5,7 @@
 //   detects dead sockets (a ping left unanswered — no inbound frame at all — for DEAD_AFTER_MS ⇒
 //   close ⇒ reconnect). Measured from the oldest unanswered ping, not from the last inbound frame,
 //   so a background tab whose timers the browser throttles to ~1/min is not mistaken for dead.
+//   Broadcasts can mask a stalled return path: separately watch unanswered pings AND request timeouts.
 // - On every (re)connect, once a player name is known, sends `hello {name, token, version}`;
 //   the session is "online" after `welcome`.
 // - `request(t, fields)` adds a `rid` and resolves on the matching `ok` (or any reply carrying the
@@ -39,6 +40,10 @@ export const REQUEST_TIMEOUT_MS = 8000;
 export const HELLO_TIMEOUT_MS = 8000;
 export const PING_INTERVAL_MS = 4000;
 export const DEAD_AFTER_MS = 15000;
+// [ASSUMED] Allow slow replies five heartbeat periods; require multiple scheduled probes and separate sends.
+const ROUND_TRIP_STALL_MS = 5 * PING_INTERVAL_MS;
+const MIN_MISSED_PINGS = 3;
+const MAX_SAMPLE_GAP_MS = 2 * PING_INTERVAL_MS;
 /** Minimum gap between two `state.resync` requests: a gap in one channel is answered by the full frame of the next one. */
 export const RESYNC_GAP_MS = 1000;
 export const BACKOFF = Object.freeze({ base: 500, factor: 2, max: 10000, jitter: 0.2 });
@@ -132,6 +137,7 @@ export class Net {
     this.getToken = typeof opts.getToken === 'function' ? opts.getToken : () => null;
     this.getTokenClaim = typeof opts.getTokenClaim === 'function' ? opts.getTokenClaim : () => null;
     this.now = opts.now || (() => Date.now());
+    this._elapsed = opts.now || (() => performance.now()); // monotonic; wire timestamps still use this.now()
     this.random = opts.random || Math.random;
     this.timers = opts.timers || {
       setTimeout: (fn, ms) => globalThis.setTimeout(fn, ms),
@@ -155,8 +161,8 @@ export class Net {
     this.clockSynced = false;
 
     this._rid = 0;
-    this._pending = new Map(); // rid -> { msg, resolve, reject, timer, sent }
-    this._expired = new Set(); // rids that timed out locally (their late error was already reported)
+    this._pending = new Map(); // rid -> request, callbacks, deadline and observation at send time
+    this._expired = new Map(); // rid -> observation at send time; late errors were already reported
     this._listeners = new Map();
     this._manualClose = false;
     this._quietSwap = false;   // next connect() keeps the current status (see CLOSE_HELLO_TIMEOUT)
@@ -169,6 +175,8 @@ export class Net {
     this._helloToken = null;
     this._lastRx = 0;
     this._unansweredSince = null; // time of the oldest ping sent since the last inbound frame
+    this._roundTrip = null;
+    this._awaitingReply = false; // after a stall, require a request reply before replacing another socket
     this._clockSamples = [];   // [{ offset, rtt }]
     // State-delta decoding (shared/stateDelta.js): only ever fed frames a server chose to send this client after its
     // hello named STATE_DELTA_VERSION. A missed frame blocks that channel, and one resync request per RESYNC_GAP_MS
@@ -362,6 +370,7 @@ export class Net {
     }
     this.ws = null;
     this._unansweredSince = null;
+    this._roundTrip = null;
     this._clearTimer('_pingTimer', 'clearInterval');
     this._clearTimer('_helloTimer', 'clearTimeout');
     this._helloRid = null;
@@ -424,6 +433,7 @@ export class Net {
     this.attempt = 0;
     this.lastError = null;
     if (Number.isFinite(msg.serverNow)) this._addClockSample(msg.serverNow + (this.ping ?? 0) / 2 - this.now(), Infinity);
+    this._resetRoundTrip();
     this._setStatus('online');
     this._flushQueue();
     this._sendPing();
@@ -473,18 +483,25 @@ export class Net {
         return;
       }
       const timeout = Number.isFinite(opts.timeout) && opts.timeout > 0 ? opts.timeout : REQUEST_TIMEOUT_MS;
-      const entry = { msg, resolve, reject, sent: false, timer: null };
+      const now = this._elapsed();
+      const entry = { msg, resolve, reject, sent: false, timer: null, deadline: now + timeout };
       entry.timer = this.timers.setTimeout(() => {
         if (this._pending.get(rid) !== entry) return;
         this._pending.delete(rid);
         if (entry.sent) {
-          this._expired.add(rid);
-          if (this._expired.size > 64) this._expired.delete(this._expired.values().next().value);
+          this._expired.set(rid, entry.watch);
+          if (this._expired.size > 64) this._expired.delete(this._expired.keys().next().value);
+          const watch = this._roundTrip;
+          if (watch && entry.watch === watch && entry.sentAt != null) {
+            // Compare send times, not callback order: mixed timeouts can expire in either order.
+            watch.first = Math.min(watch.first, entry.sentAt);
+            watch.last = Math.max(watch.last, entry.sentAt);
+          }
         }
         reject(new NetError('TIMEOUT'));
       }, timeout);
       this._pending.set(rid, entry);
-      if (this.status === 'online') entry.sent = this._sendRaw(msg);
+      if (this.status === 'online') this._sendRequest(entry, now);
     });
   }
 
@@ -515,9 +532,17 @@ export class Net {
     }
   }
 
+  _sendRequest(entry, now = this._elapsed()) {
+    if (!this._sendRaw(entry.msg)) return;
+    entry.sent = true;
+    entry.watch = this._roundTrip;
+    // Queue time and short caller deadlines must not count as a full wait on the wire.
+    if (entry.deadline >= now + REQUEST_TIMEOUT_MS) entry.sentAt = now;
+  }
+
   _flushQueue() {
     for (const entry of this._pending.values()) {
-      if (!entry.sent) entry.sent = this._sendRaw(entry.msg);
+      if (!entry.sent) this._sendRequest(entry);
     }
   }
 
@@ -607,6 +632,13 @@ export class Net {
       this._addClockSample(msg.serverNow + (this.ping ?? 0) / 2 - this.now(), Infinity);
     }
 
+    if (rid != null && (t === 'ok' || t === 'error') && this._roundTrip) {
+      const sent = this._pending.get(rid)?.watch;
+      const current = (sent ?? this._expired.get(rid)) === this._roundTrip;
+      // A live request can straddle a pong. Its reply re-arms recovery but must not erase newer evidence.
+      if (sent || current) this._awaitingReply = false;
+      if (current) this._resetRoundTrip();
+    }
     let handled = false;
     if (rid != null && t !== 'welcome' && this._pending.has(rid)) {
       const entry = this._pending.get(rid);
@@ -646,30 +678,60 @@ export class Net {
     this._pingTimer = this.timers.setInterval(() => this._heartbeat(), PING_INTERVAL_MS);
   }
 
-  _heartbeat() {
+  // The object itself identifies a continuous observation. Replies, phone sleep and socket swaps
+  // invalidate older evidence, including requests whose timeout callbacks have not fired yet.
+  _resetRoundTrip() {
+    const now = this._elapsed();
+    this._roundTrip = { since: now, sampled: now, pings: [], missed: 0, first: Infinity, last: -Infinity };
+  }
+
+  _roundTripStalled() {
+    const watch = this._roundTrip;
+    if (!watch || this.status !== 'online') return false;
+    const now = this._elapsed();
+    if (globalThis.document?.hidden || now - watch.sampled > MAX_SAMPLE_GAP_MS) {
+      this._resetRoundTrip();
+      return false;
+    }
+    watch.sampled = now;
+    return !this._awaitingReply && now - watch.since >= ROUND_TRIP_STALL_MS
+      && watch.missed >= MIN_MISSED_PINGS && watch.last - watch.first >= PING_INTERVAL_MS;
+  }
+
+  _heartbeat(periodic = true) {
     const ws = this.ws;
     if (!ws || ws.readyState !== WS_OPEN) return;
     const live = this.status === 'online' || this.status === 'connected';
-    if (live && this._unansweredSince != null && this.now() - this._unansweredSince > DEAD_AFTER_MS) {
-      console.warn('[net] connection silent; reconnecting');
+    const silent = live && this._unansweredSince != null && this.now() - this._unansweredSince > DEAD_AFTER_MS;
+    if (silent || (periodic && this._roundTripStalled())) {
+      if (!silent) this._awaitingReply = true;
+      const reason = silent ? 'heartbeat timeout' : 'roundtrip timeout';
+      console.warn(`[net] ${reason}; reconnecting`);
       this._teardownSocket();
-      try { ws.close(4000, 'heartbeat timeout'); } catch { /* ignore */ }
+      try { ws.close(4000, reason); } catch { /* ignore */ }
       this._failPending('DISCONNECTED', false);
       this._scheduleReconnect();
       return;
     }
-    this._sendPing();
+    this._sendPing(periodic);
   }
 
-  _sendPing() {
+  _sendPing(periodic = false) {
     if (this.status !== 'online' && this.status !== 'connected') return;
     const now = this.now();
-    if (this._sendRaw({ t: 'ping', c: now }) && this._unansweredSince == null) this._unansweredSince = now;
+    if (!this._sendRaw({ t: 'ping', c: now })) return;
+    if (this._unansweredSince == null) this._unansweredSince = now;
+    const watch = this._roundTrip;
+    if (watch) {
+      if (periodic) watch.missed++;
+      watch.pings.push(now);
+      if (watch.pings.length > 16) watch.pings.shift(); // one minute of regular probes
+    }
   }
 
   /** Force an immediate latency probe (e.g. when the tab regains focus). */
   probe() {
-    this._heartbeat();
+    this._heartbeat(false);
   }
 
   _onPong(msg) {
@@ -678,6 +740,7 @@ export class Net {
     if (!Number.isFinite(c)) return;
     const rtt = now - c;
     if (!(rtt >= 0 && rtt < 60000)) return;
+    if (this._roundTrip?.pings.includes(msg.c) && Number.isFinite(msg.s)) this._resetRoundTrip();
     this.ping = Math.round(rtt);
     if (Number.isFinite(msg.s)) this._addClockSample(msg.s + rtt / 2 - now, rtt);
     this._emit('ping', this.ping);
@@ -713,6 +776,7 @@ export class Net {
     this._hooked = true;
     window.addEventListener('online', () => this.retryNow());
     document.addEventListener('visibilitychange', () => {
+      if (this._roundTrip) this._resetRoundTrip();
       if (document.visibilityState !== 'visible') return;
       if (this.status === 'reconnecting') this.retryNow();
       else if (this.status === 'online' || this.status === 'connected') this.probe();
