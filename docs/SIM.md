@@ -1592,6 +1592,11 @@ mods/targeting but no attack override apply them to the next attack (the skill r
 
 ### 7.5 Worked examples (real operators, numbers from blackboards)
 
+**Cast and projectile lifetimes.** 波登可 S2 in V3.1.1 multiplayer 终极模拟 normal rounds uses `castIf` to require
+a target, `onStart` to retain it and `onCast` to release a speed-10 projectile. Interrupting the cast before
+release prevents the throw. Once released, the projectile outlives the cast and the operator. On arrival,
+each enemy's first contact starts its own hit timer. See `test/kits/podenco-s2.test.js`.
+
 **1. Ammo sniper — 隐现 `chess_char_1_01_a` “解决麻烦”** (bb `atk 0.8, base_attack_time −0.3, attack@trigger_time 14`;
 text: prefers ranged enemies, less likely to be targeted; talent: +2 ammo after 20 s on field):
 ```js

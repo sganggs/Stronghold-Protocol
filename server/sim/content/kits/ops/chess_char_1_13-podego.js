@@ -11,6 +11,70 @@ import {
 /** Radius (tiles) of 波登可's spore cloud. No blackboard key; PRTS 波登可 备注 "孢子群范围半径为0.9，可对空". */
 const SPORE_RADIUS = 0.9;
 
+// V3.1.1 multiplayer waves. The Skill clip throws at OnAttack, then finishes independently of the bottle.
+// The projectile's MultiHitBehaviour starts on arrival. _keepAlreadyHitTime is per enemy, not one pulse
+// timer for the whole field. [ASSUMED] Sample contacts at the next scheduled phase, before enemy movement.
+function sporeCloud(battle, unit, x, y, duration, amount) {
+  const end = battle.time + duration;
+  const contacts = new Map();
+  battle.fx('zone', { x, y, radius: SPORE_RADIUS, dur: duration, id: unit.id, skill: 'spores' });
+  battle.every(battle.dt, (b, timer) => {
+    // [ASSUMED] Map the prefab's local circle offset directly to the two battle axes.
+    for (const e of b.foesInColliderRadius(x - 0.03, y + 0.02, SPORE_RADIUS)) {
+      if (!e.alive) continue;
+      const old = contacts.get(e);
+      if (old && b.time < old.next - 1e-9) {
+        // The projectile detaches its buffs on exit or stop. Bridge just this tick and the upcoming buff
+        // phase, without removing a longer silence / slow from another source, or reviving a cleansed one.
+        // Re-entry still checks the projectile's hit record before attaching buffs again.
+        if (old.tick === b.tickCount - 1) {
+          old.tick = b.tickCount;
+          for (const buff of old.buffs) if (e.buffs.includes(buff)) buff.timeLeft = Math.max(buff.timeLeft, 2 * b.dt);
+        }
+        continue;
+      }
+      const buffs = [];
+      for (const key of ['sluggish', 'silence']) {
+        // [ASSUMED] Resistance does not shorten the contact itself. Keep immunity checks.
+        if (b.applyStatus(e, key, { duration: 2 * b.dt, source: unit, resistApplied: true })) buffs.push(e.findBuff(key));
+      }
+      contacts.set(e, { next: b.time + 1, tick: b.tickCount, buffs });
+      b.dealDamage(unit, e, { amount, type: 'arts', isSkill: true, canDodge: false, tags: ['dot', 'zone'] });
+    }
+    if (b.time >= end - 1e-9) timer.cancel();
+  });
+}
+
+function throwSporeSkill(unit, duration, scale) {
+  const clip = unit.def.skillAnims?.[unit.def.skill.index];
+  const pick = (battle) => enemiesInGrid(battle, unit, null, { n: 1 })[0];
+  let lock;
+  return {
+    kind: 'instant',
+    cast: { time: clip?.dur ?? 1.1, hit: clip?.hit ?? 0.7 },
+    castIf({ battle }) { return !!pick(battle); },
+    onStart({ battle }) {
+      // RangedAttack selects at the beginning. Invalid targets still allow emission at the input position.
+      const target = pick(battle);
+      lock = { target, x: target.x, y: target.y };
+    },
+    onEnd() { lock = null; },
+    onCast({ battle }) {
+      if (!lock) return;
+      const { target, x, y } = lock;
+      // ParacurveMovement tracks the target at speed 10. [ASSUMED] Use tile centres in the simulation,
+      // the cast-start position if lost before release, and the last known point if lost during flight.
+      const live = target.alive && !target.hidden;
+      const amount = unit.s.atk * scale; // [ASSUMED] snapshot at release
+      battle.addProjectile({
+        from: unit, target: live ? target : null, to: live ? null : { x, y }, hitDead: true,
+        visual: 'bomb', speed: 10, source: unit,
+        onHit(p) { sporeCloud(battle, unit, p.x, p.y, duration, amount); },
+      });
+    },
+  };
+}
+
 export default {
   // ---------------------------------------------------------------------------------------------------------------
   // 1_13 波登可 孢子扩散: a vial bursts on the current target into a projectile_delay_time s spore cloud (radius 0.9,
@@ -29,6 +93,12 @@ export default {
         [S1]: { kind: 'duration', heal: true, mods: { atkPct: num(skillBbOf(chess, S1).atk) }, attack: { dmgType: 'heal', heal: { mode: 'single' } } },
       },
       install(battle, unit) {
+        if (unit.skill?.id === 'skchr_podego_2' && battle.kind === 'normal' && battle.modeId === 'mode_multi_abyss'
+            && battle.data.raw?.config?.version?.id === 'act3autochess@V3_1_1'
+            && Number.isInteger(battle.round) && battle.round >= 1 && battle.round <= 13) {
+          unit.skill.spec = throwSporeSkill(unit, dur, num(bb.atk_scale));
+          return;
+        }
         if (unit.skill?.id !== S1) return;
         battle.on('tick', () => {
           const sk = unit.skill;

@@ -187,6 +187,10 @@ rear-only effect classification. Other weights and unrecorded rear angles use th
 
 SP: `spType` `INCREASE_WITH_TIME` (+`spRecovery`/s), `INCREASE_WHEN_ATTACK` (+1 per attack), `INCREASE_WHEN_TAKEN_DAMAGE` (+1 per hit taken); starts at `initSp`; no SP gain while a duration skill is active. `maxChargeTime > 1` ⇒ charges.
 
+In V3.1.1 multiplayer 终极模拟 normal waves (R1–13), 波登可 S2 selects on activation. The cast holds SP for
+the 1.1 s clip and throws at 0.7 s. Only the bottle's arrival creates the 5 s cloud. Each enemy has its own
+one-second hit interval. Leaving the cloud ends its silence and slow without resetting that interval.
+
 Timed deployment skills use `kind: 'duration'`, `activateOnDeploy: true`, `spCost: 0`, `spType: 'none'`, `trigger: 'NEVER'`.
 Deployment sets landing state, then `reset()` consumes one charge through `activate('deploy')`, then emits `deploy`;
 `skillStart` fires before deploy hooks. In 联防 this is a fresh deployment activation; no previous active skill state is restored.
