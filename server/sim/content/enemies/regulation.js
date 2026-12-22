@@ -1594,9 +1594,10 @@ function kitLtnhor(ab) {
 
 /** 搏命养家者 (enemy_10196_ubba): Talent1 (enm_pfb_30 CircleCollider2D 1.7, ground and air, not silenceable) puts
  * `enemy_ubba_damage_resistance` on every enemy in range: DamageScale ×(1 − damage_resistance) on physical / arts damage at
- * ON_APPLYING_MODIFIER (after DEF / RES, before injury effects). One cut per hit however many sources cover the target:
- * the official buff is one per target (`independentCharacterSource` false) and its DamageScale is not stackable
- * (`_isStackable` false; PRTS's 「可叠加」 disagrees — the template wins, DESIGN §37.528).
+ * ON_APPLYING_MODIFIER (after DEF / RES, before injury effects). [ASSUMED] One cut per hit however many sources cover the
+ * target: buffs of this key override each other (`overrideType` DEFAULT, `disableOverride` false), the way 庇护 「同名效果
+ * 取最高」 is built (`damage_resistance[bonus]`, also an event DamageScale); 极速闪避's `charge_atk_speed_on_evade` has the
+ * same flags and its text says 「不可叠加」. PRTS's 「可叠加」 disagrees — the template wins, DESIGN §37.528.
  * [ASSUMED] Include self and check centres at damage application. Suspend while hidden or carried. The template's
  * FinishBuffsById (`_checkBuffSource` false) would also lift the cut when one of two overlapping sources ends; not
  * modelled — the cut holds while any source covers the target.

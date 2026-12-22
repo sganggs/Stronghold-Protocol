@@ -1002,9 +1002,9 @@ resource consumption but qualifying `observeInjury` callbacks can still run. HP 
 stages; gauge intake has its own pipeline.
 
 For example, 搏命养家者 (`enemy_10196_ubba`, both regulation versions, DESIGN §37.528, PR #1106) scales physical and
-arts damage to enemies at `damageApplying` by 0.75 once per hit however many sources cover the target (the official
-buff is one per target and not stackable), before injury effects; true / elemental damage, HP loss and hits on
-operators are untouched. [ASSUMED] Check centre distance ≤ 1.7 at application, including the source itself. Hidden
+arts damage to enemies at `damageApplying` by 0.75, before injury effects; true / elemental damage, HP loss and hits
+on operators are untouched. [ASSUMED] Once per hit however many sources cover the target: the official buffs of one
+key override each other (`disableOverride` false, as 庇护), though PRTS says 可叠加. [ASSUMED] Check centre distance ≤ 1.7 at application, including the source itself. Hidden
 or carried sources give no reduction.
 
 Final HP handling includes special-HP mapping, `fatal` prevention, statistics, `hpChanged` for nonzero HP loss,
