@@ -648,7 +648,7 @@
         "tide": 3,
         "wanted": 8
       },
-      "snaps": "17226ac3 51b69e45 b2bae6fa 891f20cc 319901ad c7f34535 99270ff7 fc6b7fe2 52c90f16 167ec8da 70abd1af 37ad93cc"
+      "snaps": "17226ac3 51b69e45 b2bae6fa 891f20cc 319901ad c7f34535 99270ff7 fc6b7fe2 52c90f16 167ec8da 475c5589 fb3bc972"
     },
     "boss-boss_5-solo": {
       "about": "卢西恩，“猩红血钻” solo pool 780000: chess_char_5_08_b chess_char_5_11_b chess_char_5_05_b chess_char_5_06_b chess_char_5_13_b chess_char_5_07_b chess_char_5_02_b chess_char_5_03_b chess_char_5_10_b chess_char_5_12_b",
@@ -1210,7 +1210,7 @@
         "wanted": 6,
         "zone": 6
       },
-      "snaps": "94761845 9513eb0d d6fbf3d5 7eaca6f8 804f9c08 3d3408da 30d51381 c916ff42 59b601f4 fbfef08e b54c3a41 615c4d87 37abfa66 82e59500 9305b8e1 1329fa6e 95b2a8b3 c79e2c0b ccab40f3 4641996e"
+      "snaps": "94761845 9513eb0d d6fbf3d5 7eaca6f8 804f9c08 3d3408da 30d51381 c916ff42 19b47739 5a54efd2 8a0105bc cd006ca8 570313bd 2857d88b b3aafa1e 4d3018a1 abcdeaa4 dd6465d0 8d9d72dc 6a8aca3d"
     },
     "hidden-boss_9-solo": {
       "about": "假想敌：铳 solo pool 2800000: chess_char_5_08_b chess_char_5_11_b chess_char_5_05_b chess_char_5_06_b chess_char_5_13_b chess_char_5_07_b chess_char_5_02_b chess_char_5_03_b chess_char_5_10_b chess_char_5_12_b",
