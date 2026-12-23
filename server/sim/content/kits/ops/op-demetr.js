@@ -35,10 +35,13 @@
 // - T2 街头直觉 (bb init_prob / dec_prob / trig_cnt): from every deployment — a 【移动】 is one (demetr_s3_t[born_sync]) —
 //   physical and arts dodge init_prob, −dec_prob each second trig_cnt times (80 % → 40 %), then stays.
 // - S1 家主的余裕 (AUTO, attack SP 4; data DEFAULT): cast before an attack, it strikes twice for atk_scale × ATK physical
-//   (`_additionalTimes` 1), each strike adding a 【手段】 stack — a cast clip (skills.js SkillSpec `cast`, §37.520) from 方舟测评#68
-//   (BV1AuAVzvEE3) 5:53 「一技能阻回21帧，7帧第一下，12帧第二下，3s循环一次」: the strikes on frames 7 and 12 against the target his
-//   attack picks then, no attack and no SP until frame 21 (his skeleton: Skill_1 24 frames, OnAttack at 7 and 13); the attack
-//   it was cast before is not made.
+//   (`_additionalTimes` 1), each strike adding a 【手段】 stack — a cast clip (skills.js SkillSpec `cast`, §37.520) on his
+//   Skill_1 animation (skeleton: 24 frames, OnAttack at 7 and 13; client skchr_demetr_1 `_timeMode` 0, `_maxAnimScale` −1,
+//   `_affectedBySlowDown` 0): the clip scales up with ASPD to `min(24/30, interval)` and its two strikes follow
+//   `strikeFrames` (at 110 ASPD with FGT-Y: 21 frames, strikes on frames 7 and 12 — matching 方舟测评#68 (BV1AuAVzvEE3)
+//   5:53 「一技能阻回21帧，7帧第一下，12帧第二下」; at 600 ASPD: 4 frames, strikes on frames 2 and 3; slowed down: 24-frame
+//   clip while `restartAttackCycle` still holds the next attack until `interval`); no attack and no SP until the clip ends,
+//   and the attack it was cast before is not made.
 // - S2 军师的手段 (MANUAL, 15 / 18 s; data ACTIVE_RANGE on its 3-13; a 5-frame 前摇 — skills.js SkillSpec `windup`, §37.520:
 //   方舟测评#68 6:35 「二技能按下后，过5帧进黄条，第13帧第一下」 — the SP spent at the cast, the 黄条, the range and the ASPD from
 //   frame 5; the chart's 12-frame period is not his blackboard's ASPD +60 and is not taken): range 3-13, ASPD +attack_speed, every attack strikes
@@ -66,11 +69,18 @@
 import { num, talentBb, traitBb, skillRec, up, onHitBy, toggleBuff, once } from '../shared/tier1.js';
 import { stepOf, STEP_PER_TICK } from '../../../../../shared/plugins/steps.js';
 import { isElite } from '../shared/tier6.js';
+import { TICK } from '../../../constants.js';
 import { absoluteRangeKeys, sortEnemyTargets } from '../../../targeting.js';
-import { acquireTargets, performAttack, restartAttackCycle } from '../../../ai.js';
+import { acquireTargets, performAttack, restartAttackCycle, strikeFrames } from '../../../ai.js';
 
-/** S1's cast clip and S2's 前摇 (方舟测评#68, header): strikes on frames 7 and 12 of a 21-frame clip; S2's 黄条 on frame 5. */
-export const S1_CAST = Object.freeze({ time: 21 / 30, hits: Object.freeze([7 / 30, 12 / 30]) });
+/** S1's Skill_1 skeleton clip (24 frames, OnAttack at 7 and 13): speeds up with ASPD (`_timeMode` 0, `_maxAnimScale` −1, `_affectedBySlowDown` 0). */
+const S1_CLIP_DUR = 24 / 30;
+const S1_CLIP_HITS = Object.freeze([7 / 30, 13 / 30]);
+/** S1's ASPD-scaled cast clip (at 110 ASPD / FGT-Y: 21 frames, hits on 7 and 12 — 方舟测评#68) and S2's 前摇 (黄条 on frame 5). */
+export const S1_CAST = Object.freeze({
+  time: ({ unit }) => Math.min(S1_CLIP_DUR, unit.s.interval),
+  hits: ({ unit }) => S1_CLIP_HITS.map((h) => strikeFrames(h, S1_CLIP_DUR, unit.s.interval) * TICK),
+});
 export const S2_WINDUP = 5 / 30;
 const S1 = 'skchr_demetr_1';
 const S2 = 'skchr_demetr_2';

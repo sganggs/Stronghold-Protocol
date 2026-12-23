@@ -175,8 +175,11 @@ test('T2 街头直觉: 80 % physical and arts dodge from every deployment, −2 
   }
 });
 
-test('S1 家主的余裕 (AUTO, attack SP 4, data DEFAULT): the next attack strikes twice for 180 % / 210 % ATK — two 【手段】 stacks', () => {
-  for (const [tier, elite, mod] of [[5, false, null], [6, true, FGTY]]) {
+test('S1 家主的余裕 (AUTO, attack SP 4, data DEFAULT): the next attack strikes twice for 180 % / 210 % ATK — two 【手段】 stacks, clip scaled by ASPD', () => {
+  for (const [tier, elite, mod, wantClip, wantHits] of [
+    [5, false, null, 23, [7, 13]],   // 100 ASPD ⇒ 23-frame interval; Skill_1 (24f, hits 7/13) scales to 23f, strikes 7 & 13
+    [6, true, FGTY, 21, [7, 12]],    // 110 ASPD (FGT-Y) ⇒ 21-frame interval; strikes 7 & 12 (方舟测评#68)
+  ]) {
     const sk = skillOf(tier, elite, S1);
     const { h, u } = field({ tier, elite, mod, skill: 0 });
     assert.deepEqual([u.skill.rule, u.skill.spType, u.skill.spCost, sk.skillType, sk.bb.atk_scale], ['DEFAULT', 'attack', 4, 'AUTO', elite ? 2.1 : 1.8], `T${tier}`);
@@ -184,14 +187,45 @@ test('S1 家主的余裕 (AUTO, attack SP 4, data DEFAULT): the next attack stri
     assert.ok(h.runUntil(() => u.skill.cast, 20), `T${tier}: cast`);
     const t0 = u.skill.lastStart;
     assert.ok(h.runUntil(() => !u.skill.cast, 2), `T${tier}: the clip ends`);
-    assert.equal(Math.round((h.b.time - t0) * 30) - 1, 21, `T${tier}: a 21-frame clip (方舟测评#68 「一技能阻回21帧」, §37.520)`);
+    assert.equal(Math.round((h.b.time - t0) * 30) - 1, wantClip, `T${tier}: ${wantClip}-frame ASPD-scaled clip`);
     const sk1 = atkHits(h, u).filter((c) => c.dmg.isSkill);
     assert.equal(sk1.length, 2, `T${tier}: two strikes`);
-    assert.deepEqual(sk1.map((c) => Math.round((c.t - t0) * 30)), [7, 12], `T${tier}: on frames 7 and 12`);
+    assert.deepEqual(sk1.map((c) => Math.round((c.t - t0) * 30)), wantHits, `T${tier}: on frames ${wantHits.join(' and ')}`);
     assert.equal(atkHits(h, u).filter((c) => !c.dmg.isSkill && c.t < t0).length, 4, `T${tier}: cast before the 5th attack`);
     // (×1.0000x: the target's HP is not quite full any more — 家族手段's HP bonus)
     for (const c of sk1) approx(c.amount, u.s.atk * sk.bb.atk_scale, `T${tier}: ${sk.bb.atk_scale * 100} %`, 1e-4);
     assert.equal(meansOf(e), 5, `T${tier}: 4 plain + 2 strikes ⇒ capped at 5`);
+    done(h);
+  }
+  // High ASPD (600 ASPD ⇒ 4-frame interval): Skill_1 speeds up to 4 frames (hits on 2 & 3), supporting high-ASPD SP-refund loops
+  {
+    const { h, u } = field({ tier: 6, elite: true, mod: FGTY, skill: 0 });
+    h.b.addBuff(u, { key: 'test:aspd', mods: { aspd: 490 } });
+    assert.equal(u.s.aspd, 600);
+    h.spawn('enemy_dummy', { pos: [10, 6] });
+    u.skill.gainSp(999, 'test');
+    assert.ok(h.runUntil(() => u.skill.cast, 5), '600 ASPD: cast');
+    const t0 = u.skill.lastStart;
+    assert.ok(h.runUntil(() => !u.skill.cast, 2), '600 ASPD: clip ends');
+    assert.equal(Math.round((h.b.time - t0) * 30) - 1, 4, '600 ASPD: 4-frame clip');
+    const sk1 = atkHits(h, u).filter((c) => c.dmg.isSkill);
+    assert.deepEqual(sk1.map((c) => Math.round((c.t - t0) * 30)), [2, 3], '600 ASPD: strikes on frames 2 and 3');
+    done(h);
+  }
+  // Low ASPD (50 ASPD ⇒ 47-frame interval): _affectedBySlowDown 0 caps clip at 24 frames (hits 8 & 14), while next attack still waits full 47-frame cycle
+  {
+    const { h, u } = field({ tier: 5, elite: false, mod: null, skill: 0 });
+    h.b.addBuff(u, { key: 'test:slow', mods: { aspd: -50 } });
+    assert.equal(u.s.aspd, 50);
+    h.spawn('enemy_dummy', { pos: [10, 6] });
+    u.skill.gainSp(999, 'test');
+    assert.ok(h.runUntil(() => u.skill.cast, 5), '50 ASPD: cast');
+    const t0 = u.skill.lastStart;
+    assert.ok(h.runUntil(() => !u.skill.cast, 2), '50 ASPD: clip ends');
+    assert.equal(Math.round((h.b.time - t0) * 30) - 1, 24, '50 ASPD: clip capped at 24 frames (not slowed)');
+    const sk1 = atkHits(h, u).filter((c) => c.dmg.isSkill);
+    assert.deepEqual(sk1.map((c) => Math.round((c.t - t0) * 30)), [8, 14], '50 ASPD: strikes on frames 8 and 14');
+    assert.ok(u.atkCd > 20 / 30, '50 ASPD: attack cooldown still holds until the 47-frame interval');
     done(h);
   }
 });
