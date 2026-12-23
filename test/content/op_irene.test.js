@@ -240,6 +240,25 @@ test('S2 裂潮 (MANUAL, 2 charges, data SKILL_RANGE on 3-12): not opened with o
   done(h);
 });
 
+test('S2 裂潮: the cast clip speeds up with ASPD once an attack interval is shorter than its 30 frames, and is never slowed (client _timeMode 0, _maxAnimScale −1; §37.531)', () => {
+  // [ASPD on top, clip frames, strike frame]: 1.3 s attacks — 100 ASPD 39 frames, 260 ASPD 15, 400 ASPD 10 (9.75), 50 ASPD 78
+  for (const [extra, clip, strike] of [[0, 30, 8], [160, 15, 4], [300, 10, 3], [-50, 30, 8]]) {
+    const { h, u } = field({ tier: 5, skill: 1 });
+    const base = u.s.aspd;
+    h.b.addBuff(u, { key: 'test:aspd', mods: { aspd: 100 + extra - base } });
+    assert.equal(u.s.aspd, 100 + extra);
+    h.spawn('enemy_heavy', { pos: [10, 6] });
+    u.skill.gainSp(999);
+    assert.ok(h.runUntil(() => u.skill.cast, 2), `${100 + extra} ASPD: cast`);
+    const t0 = u.skill.lastStart;
+    assert.ok(h.runUntil(() => !u.skill.cast, 2), `${100 + extra} ASPD: the clip ends`);
+    assert.equal(Math.round((h.b.time - t0) * 30) - 1, clip, `${100 + extra} ASPD: a ${clip}-frame clip`);
+    const hit = hitsBy(h, u).filter((c) => c.dmg.isSkill && c.t >= t0 - 1e-9);
+    assert.deepEqual(hit.map((c) => Math.round((c.t - t0) * 30)), [strike], `${100 + extra} ASPD: one strike on frame ${strike}`);
+    done(h);
+  }
+});
+
 test('S3 判决 (MANUAL, data SKILL_RANGE on x-1): every ground enemy of x-1 takes 250 % ATK and floats 2 / 3 s, then 10 bombardments every 0.3 s on a random enemy of x-1, radius 1.1 (air too) at 200 % / 230 %; 3.5 s, no normal attack', () => {
   for (const [tier, elite, mod] of [[5, false, null], [6, true, null], [6, true, SWOX]]) {
     const sk = skillOf(tier, elite, S3), mul = skillMulOf(elite, mod), lb = `T${tier} ${elite ? 'elite' : 'normal'} ${mod ?? 'none'}`;
