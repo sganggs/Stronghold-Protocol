@@ -5,8 +5,10 @@
 // and long-press detail / drag start / hover (app.js pieceAt), battle clicks and hover (battleUnitAt), the enemy preview
 // pen (penUnitAt); a dragged piece (an item too) drops on the tile under the pointer (render/drag.js):
 //   * prep pieces (board tiles, bench row 7, temp row 8), battle allies and the figures of the enemy pen stand on
-//     tiles: the unit on the tile under the pointer. An empty tile selects nothing — a press on a unit's head where it is
-//     drawn over the tile behind it is a press on that tile. Several on one tile (the pen's clusters of up to 3, a piece
+//     tiles: the unit on the tile under the pointer. A press on a unit's head where it is drawn over the tile behind it is a
+//     press on that tile. In prep, when that tile is empty — no piece, map character, leader, pen figure or standing prop
+//     (propOnTile) —, the drawn body in front is picked instead (pickPrep, GitHub #138: an operator is dragged by its body
+//     too; the drop stays on the pointer's tile); elsewhere an empty tile selects nothing. Several on one tile (the pen's clusters of up to 3, a piece
 //     held for a moment on an occupied tile) → the one nearest to the pointer's point on the tile, ties → the front-most.
 //   * battle enemies walk between tiles: the one within ENEMY_REACH tile of the pointer — its ground position from the
 //     pointer's point on the ground, or its drawn body (on screen: the upright line from its feet to its head, in its px
@@ -109,6 +111,26 @@ function bodyDist(b, px, py) {
  */
 
 /**
+ * Stage props (tiles.js DEVICE_BOX roles) that stand on their tile like a unit: a press on that tile is theirs (its card,
+ * GitHub #228), not the body drawn over it. Platforms are floors one deploys on — their empty tiles fall back like any other
+ * (else a map paved with 水上平台 would have no body picks at all).
+ */
+export const STANDING_PROPS = Object.freeze(['crate', 'turret', 'blower', 'cannon']);
+
+/**
+ * Whether a visible standing prop is on the tile under the pointer.
+ * @param {Array<{ role: string, row: number, col: number, visible?: boolean }>} props tiles.js `devBoxes`
+ * @param {PickGround|null} ground
+ */
+export function propOnTile(props, ground) {
+  return !!ground && Array.isArray(props)
+    && props.some((d) => d && d.visible !== false && STANDING_PROPS.includes(d.role) && d.row === ground.row && d.col === ground.col);
+}
+
+/** Half-width in tiles of a prep unit's drawn body fallback box (matches UnitView.bounds' 0.7-tile width, +0.03 margin) [ASSUMED]. */
+export const UNIT_BODY_HW = 0.38;
+
+/**
  * The unit standing on the tile under the pointer (several → the nearest to the pointer's point, ties → the front-most).
  * @param {Array<PickUnit|null>} units
  * @param {PickGround|null} ground
@@ -121,6 +143,38 @@ export function pickOnTile(units, ground) {
     if (!u || !onTile(u, ground)) continue;
     const d = groundDist(u, ground);
     if (d < bd - EPS || (Math.abs(d - bd) <= EPS && depthOf(u) > depthOf(best))) { best = u; bd = d; }
+  }
+  return best;
+}
+
+/**
+ * Prep-phase piece pick (GitHub #138): tile-first (`pickOnTile`), falling back to a unit's drawn body on screen
+ * (`body`: feet up to head, `UNIT_BODY_HW` tiles either side of `body.x`) when the pressed tile holds no piece
+ * (empty tile, enemy half, or off-grid above the top row). Overlapping bodies prefer the front-most (`depth`),
+ * ties broken by horizontal closeness to `body.x` (in tiles). Drop targets stay on the pointer's tile (render/drag.js).
+ * @param {Array<PickUnit|null>} units
+ * @param {PickGround|null} ground
+ * @param {number} px pointer x on canvas (CSS px)
+ * @param {number} py pointer y on canvas (CSS px)
+ * @returns {PickUnit|null} one of `units`
+ */
+export function pickPrep(units, ground, px, py) {
+  const hit = pickOnTile(units, ground);
+  if (hit) return hit;
+  if (!Array.isArray(units) || !Number.isFinite(px) || !Number.isFinite(py)) return null;
+  let best = null, bestDepth = -Infinity, bestDx = Infinity;
+  for (const u of units) {
+    const b = u && u.body;
+    if (!b || !(b.s > 0) || ![b.x, b.top, b.feet].every(Number.isFinite)) continue;
+    const yMin = Math.min(b.top, b.feet), yMax = Math.max(b.top, b.feet);
+    if (py < yMin || py > yMax) continue;
+    const hw = Number.isFinite(b.hw) && b.hw > 0 ? b.hw : UNIT_BODY_HW;
+    const dx = Math.abs(px - b.x) / b.s;
+    if (dx > hw) continue;
+    const depth = depthOf(u);
+    if (depth > bestDepth + EPS || (Math.abs(depth - bestDepth) <= EPS && dx < bestDx - EPS)) {
+      best = u; bestDepth = depth; bestDx = dx;
+    }
   }
   return best;
 }

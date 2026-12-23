@@ -8,7 +8,8 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { presetCamera, pickTile } from '../../public/js/render/projection.js';
-import { pickOnTile, pickBattle, ENEMY_REACH, AREA_PICK, hitRectAt, pickPropBox } from '../../public/js/render/pick.js';
+import { pickOnTile, pickPrep, pickBattle, propOnTile, STANDING_PROPS, ENEMY_REACH, AREA_PICK, UNIT_BODY_HW, hitRectAt, pickPropBox } from '../../public/js/render/pick.js';
+import { pickUnitOf } from '../../public/js/render/app/pick.js';
 import { DEVICE_BOX } from '../../public/js/render/tiles.js';
 import { hitRect } from '../../server/sim/body.js';
 import { unitDepthKey } from '../../public/js/render/units.js';
@@ -109,6 +110,89 @@ describe('pickOnTile: a press on a tile selects the unit on that tile (official 
     assert.equal(pickOnTile(null, { row: 1, col: 1 }), null);
     assert.equal(pickOnTile([null, { x: 1, y: 1 }, { tile: null, x: 1, y: 1 }], { row: 1, col: 1 }), null);
     assert.equal(pickOnTile([u], { row: 1, col: 2 }), null);
+  });
+});
+
+describe('pickPrep (GitHub #138): tile-first, falling back to drawn body when the tile is empty or off-grid', () => {
+  const unitWithBody = (B, key, row, col, headTiles = 1.25) => {
+    const feet = B.spot(row, col);
+    return {
+      ...B.unit(key, row, col),
+      body: { x: feet.x, top: feet.y - headTiles * feet.s, feet: feet.y, s: feet.s },
+    };
+  };
+
+  for (const [W, H] of [[1920, 1080], [1280, 720], [844, 390]]) {
+    test(`prep ${W}×${H}: occupied tile behind head still wins; empty tile behind head falls back to front unit body`, () => {
+      const B = board('prep', W, H);
+      const front = unitWithBody(B, 'front', 9, 4);
+      const behind = unitWithBody(B, 'behind', 10, 4);
+      const head = { x: front.body.x, y: front.body.feet - 1.0 * front.body.s };
+      const g = B.ground(head.x, head.y);
+      assert.deepEqual([g.row, g.col], [10, 4], 'premise: head projects onto row 10');
+      assert.equal(pickPrep([front, behind], g, head.x, head.y)?.key, 'behind', 'tile occupant wins over front body');
+      assert.equal(pickPrep([front], g, head.x, head.y)?.key, 'front', 'empty tile falls back to front body');
+    });
+
+    test(`prep ${W}×${H}: top-row operator head reaching into enemy half or off-grid picks the top-row operator`, () => {
+      const B = board('prep', W, H);
+      const top = unitWithBody(B, 'top', GEO.FIELD.r1, 5);
+      const head = { x: top.body.x, y: top.body.feet - 1.1 * top.body.s };
+      const g = B.ground(head.x, head.y);
+      assert.ok(!g || g.row > GEO.FIELD.r1, 'premise: head is above the player deploy rows');
+      assert.equal(pickPrep([top], g, head.x, head.y)?.key, 'top', 'picks top-row operator by body');
+      assert.equal(pickPrep([top], null, head.x, head.y)?.key, 'top', 'picks top-row operator even when off-grid');
+    });
+  }
+
+  test('body bounds: below feet, above head, and laterally beyond UNIT_BODY_HW do not pick; items without body stay tile-only', () => {
+    const u = { key: 'u', tile: { row: 10, col: 5 }, x: 5, y: 10, depth: 1, body: { x: 400, top: 275, feet: 400, s: 100 } };
+    const item = { key: 'it', tile: { row: 7, col: 2 }, x: 2, y: 7, depth: 2, body: null };
+    assert.equal(pickPrep([u], null, 400, 340)?.key, 'u', 'torso centre');
+    assert.equal(pickPrep([u], null, 400 + (UNIT_BODY_HW - 0.01) * 100, 340)?.key, 'u', 'inside horizontal half-width');
+    assert.equal(pickPrep([u], null, 400 + (UNIT_BODY_HW + 0.01) * 100, 340), null, 'outside horizontal half-width');
+    assert.equal(pickPrep([u], null, 400, 401), null, 'below feet');
+    assert.equal(pickPrep([u], null, 400, 274), null, 'above head');
+    assert.equal(pickPrep([item], null, 400, 340), null, 'item without body does not match off-tile');
+    assert.equal(pickPrep([item], { row: 7, col: 2, x: 2, y: 7 }, 0, 0)?.key, 'it', 'item matches on its own tile');
+  });
+
+  test('overlapping bodies prefer the front-most (depth), breaking ties by horizontal closeness', () => {
+    const back = { key: 'back', tile: { row: 11, col: 4 }, x: 4, y: 11, depth: 10, body: { x: 500, top: 260, feet: 380, s: 100 } };
+    const front = { key: 'front', tile: { row: 10, col: 4 }, x: 4, y: 10, depth: 20, body: { x: 515, top: 300, feet: 420, s: 100 } };
+    assert.equal(pickPrep([back, front], null, 505, 340)?.key, 'front', 'front-most depth wins even if slightly further from x');
+    const left = { key: 'left', tile: { row: 10, col: 4 }, x: 4, y: 10, depth: 10, body: { x: 480, top: 300, feet: 420, s: 100 } };
+    const right = { key: 'right', tile: { row: 10, col: 5 }, x: 5, y: 10, depth: 10, body: { x: 520, top: 300, feet: 420, s: 100 } };
+    assert.equal(pickPrep([left, right], null, 495, 360)?.key, 'left', 'same depth: horizontally nearer wins');
+    assert.equal(pickPrep([left, right], null, 505, 360)?.key, 'right', 'same depth: horizontally nearer wins');
+  });
+
+  test('a standing stage prop keeps the press on its tile (its card, GitHub #228); a platform, a hidden prop and other tiles fall back', () => {
+    const ground = { row: 11, col: 4, x: 4, y: 11 };
+    const at = (role, over = {}) => [{ role, row: 11, col: 4, visible: true, ...over }];
+    assert.deepEqual([...STANDING_PROPS].sort(), ['blower', 'cannon', 'crate', 'turret']);
+    for (const role of STANDING_PROPS) assert.equal(propOnTile(at(role), ground), true, role);
+    for (const role of ['platform', 'waterPlatform', 'sealedFloor']) assert.equal(propOnTile(at(role), ground), false, `${role}: a floor one deploys on`);
+    assert.equal(propOnTile(at('crate', { visible: false }), ground), false, 'a hidden prop');
+    assert.equal(propOnTile(at('crate', { col: 5 }), ground), false, 'another tile');
+    for (const [props, g] of [[null, ground], [[null], ground], [at('crate'), null]]) assert.equal(propOnTile(props, g), false);
+    // every role is one the board draws as a box (tiles.js devBoxes are built from DEVICE_BOX)
+    for (const role of STANDING_PROPS) assert.ok(DEVICE_BOX[role], role);
+  });
+
+  test('pickUnitOf exposes body for prep units only when withBody is true and the view is placed & unculled', () => {
+    const base = { x: 4, y: 10, alpha: 1, culled: false, placed: true, screen: { x: 500, y: 400, top: 280, s: 90 }, root: { zIndex: 5 } };
+    assert.equal(pickUnitOf(base, false, null, false).body, null);
+    assert.deepEqual(pickUnitOf(base, false, null, true).body, { x: 500, top: 280, feet: 400, s: 90 });
+    assert.equal(pickUnitOf({ ...base, placed: false }, false, null, true).body, null);
+    assert.equal(pickUnitOf({ ...base, culled: true }, false, null, true).body, null);
+  });
+
+  test('bad input: nothing', () => {
+    const u = { key: 'u', tile: { row: 1, col: 1 }, x: 1, y: 1, body: { x: 100, top: 0, feet: 100, s: 50 } };
+    assert.equal(pickPrep(null, null, 100, 50), null);
+    assert.equal(pickPrep([u], null, NaN, 50), null);
+    assert.equal(pickPrep([{ ...u, body: { x: 100, top: 0, feet: 100, s: 0 } }], null, 100, 50), null);
   });
 });
 

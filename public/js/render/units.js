@@ -81,7 +81,8 @@
 // neighbouring slots); its skeleton's clips are measured once, a few frames after the model loads (spine.js clipBounds) —
 // until then the unit is drawn directly —, and a clip too large for the box is drawn directly while it plays.
 //
-// Picking is by tile (render/pick.js, user playtest #4 item 1): views carry no hit shapes; `bounds()` is the drawn body's
+// Picking is by tile (render/pick.js, user playtest #4 item 1), in prep with the drawn body — `screen`, feet to head line — as
+// the fallback on an empty tile (GitHub #138): views carry no hit shapes; `bounds()` is the drawn body's
 // screen rect for tooltips and overlays (view.pieceScreenRect). A dragged (lifted) item icon is drawn centred on its
 // ground point, i.e. on the pointer (render/app.js).
 
