@@ -2511,8 +2511,21 @@ export class SkillFx {
   _coverStealth(view, key, h) {
     const mark = { view, key, h, live: true };
     coverStealth(view, key);
-    (this.stealthCovers ||= []).push(mark);
+    this.stealthCovers = (this.stealthCovers || []).filter((m) => m.live);
+    this.stealthCovers.push(mark);
     return mark;
+  }
+
+  /**
+   * Status `key` of `view` is over: the own loops that stood for it stop with it. A 迷彩 that is off while its holder
+   * blocks goes and comes back within its duration (DESIGN §37.541); the kit sends the loop's fx again each time.
+   */
+  uncover(view, key) {
+    for (const m of this.stealthCovers || []) {
+      if (!m.live || m.view !== view || m.key !== key) continue;
+      m.h?.stop?.();
+      this._dropCover(m);
+    }
   }
 
   _dropCover(mark) {

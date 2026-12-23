@@ -198,6 +198,35 @@ describe('round 87 lane h1', () => {
     ally.statuses.delete('stealth');
     for (let i = 0; i < 40; i++) frame();
     assert.equal(stealthIconCovered(ally), false, 'the loop ended, the icon is back');
+  });
+
+  test('暴雨 S1\'s loop stops when the ally\'s 迷彩 goes off (it blocks) and plays again with the next one, no other ally\'s with it (§37.541)', async () => {
+    const { w, her, frame, handles, add } = await setup({ skillId: 'skchr_zebra_1', spine: 'char_304_zebra', duration: 0 });
+    const camouAlly = () => {
+      const v = add({ x: 5, y: 6, flags: UF.STEALTH, statuses: new Set(['camou']), info: { spine: 'char_x', defId: 'char_x', side: 'ally', kind: 'op' } });
+      v.info.id = v.id;
+      return v;
+    };
+    const one = camouAlly(), two = camouAlly();
+    const show = (v, duration) => w.simFx('zebraCamou', v.x, v.y, { id: her.id, target: v.id, skill: 'zebra:camou', duration });
+    const live = () => handles.filter((h) => h.key === ZEBRA && h.alive).length;
+    const status = (v, on) => { v.statuses[on ? 'add' : 'delete']('camou'); w.status(v, 'camou', on); };
+    show(one, 4); show(two, 4);
+    assert.equal(live(), 2);
+    status(one, false);
+    assert.equal(live(), 1, 'the blocker\'s loop stops with its 迷彩');
+    assert.deepEqual([stealthIconCovered(one), stealthIconCovered(two)], [false, true]);
+    status(one, true);
+    show(one, 1);
+    assert.equal(live(), 2, 'back with the next one');
+    status(two, false);
+    for (let i = 0; i < 40; i++) frame();
+    assert.equal(live(), 0, 'over with the remaining second');
+    status(one, false);
+    assert.equal(stealthIconCovered(one), false);
+  });
+
+  test('暴雨 S1\'s loop: 官方特效 off keeps the icon', async () => {
     const off = await setup({ skillId: 'skchr_zebra_1', spine: 'char_304_zebra', active: false });
     const a2 = off.add({ flags: UF.STEALTH, statuses: new Set(['camou']), info: { spine: 'char_x', defId: 'char_x', side: 'ally', kind: 'op' } });
     a2.info.id = a2.id;

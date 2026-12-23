@@ -8,7 +8,8 @@
 //
 //   精准 preciShip     members ATK +(base_atk + atk_per_stack·L); tier 2 (3 distinct): members + 远程干员 (isRangedOp: RANGED,
 //                      or a melee operator that may stand on a ranged tile, §37.515), which also ignore power_def_penetrate
-//                      DEF / power_magic_resist_penetrate RES (defIgnorePct / resIgnorePct); 第一期: every RANGED operator
+//                      DEF / power_magic_resist_penetrate RES (defIgnorePct / resIgnorePct); 第一期: both tiers for every
+//                      高台干员 (isRangedOp too, §37.540), members or not
 //   迅捷 swiftShip     member skill end → p = min(1, base_prob + prob_per_stack·L): +normal_sp SP; L ≥ power_bond_stack_cnt:
 //                      every operator's skill end rolls p again for +power_sp (members roll both, research [ASSUMED])
 //   灵巧 skillfulShip  aura: members + operators on their 4 (L ≥ 40: 8) adjacent tiles ASPD +(base + per·L), once per unit;
@@ -141,9 +142,10 @@ function applyPassives(battle, st) {
     const mods = directMods({ atk: num(bb.base_atk) + num(bb.atk_per_stack) * L(battle, st, ID.preci) });
     if (wide) { mods.defIgnorePct = num(bb.power_def_penetrate); mods.resIgnorePct = num(bb.power_magic_resist_penetrate); }
     for (const u of st.ops) {
-      // 第一期's 「高台干员」 stays the ranged deploy class (§23.28); the later 「远程干员」 also takes a melee operator that
-      // may stand on a ranged tile, wherever it stands (live V3_1_1 panel, PR #1093, §37.515)
-      if (isFirstPeriod() ? u.def?.position === 'RANGED' : st.members[ID.preci].has(u) || (wide && isRangedOp(u))) passiveBuff(battle, u, KEY.preci, mods);
+      // 第一期's 「高台干员」 and the later 「远程干员」 are the same official test (CheckBuildableType RANGED, the actual deploy
+      // type: 第一期's own template of 2025-12-05 for both of its sentences, DESIGN §37.540; live V3_1_1 panel, PR #1093,
+      // §37.515): a melee operator that may stand on a ranged tile is one, wherever it stands
+      if (isFirstPeriod() ? isRangedOp(u) : st.members[ID.preci].has(u) || (wide && isRangedOp(u))) passiveBuff(battle, u, KEY.preci, mods);
     }
   }
   if (t[ID.stead]) {
@@ -502,7 +504,7 @@ export function install(battle) {
   if (states.some((st) => st.tiers[ID.preci] >= 2 && num(st.bb[ID.preci]?.silence) > 0)) {
     battle.on('attack', ({ attacker, targets }) => {
       const st = attacker && byPid[attacker.ownerId];
-      if (!st || st.tiers[ID.preci] < 2 || attacker.def?.position !== 'RANGED') return;
+      if (!st || st.tiers[ID.preci] < 2 || !isRangedOp(attacker)) return;
       const duration = num(st.bb[ID.preci]?.silence);
       if (duration > 0) for (const target of targets) if (target?.side === 'enemy' && target.alive) battle.applyStatus(target, 'silence', { duration, source: attacker });
     });

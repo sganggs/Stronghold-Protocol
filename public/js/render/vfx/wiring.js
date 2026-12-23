@@ -1576,7 +1576,7 @@ export class FxWiring {
     const id = v.id ?? v.info?.id;
     const slot = `${id}|${name}`;
     const prev = this.loops.get(slot);
-    if (!on) { if (prev) { prev.stop(); this.loops.delete(slot); } return !!prev; }
+    if (!on) { this.skills.uncover(v, name); if (prev) { prev.stop(); this.loops.delete(slot); } return !!prev; }
     if (!this.ofx.active) return false;
     if (prev && prev.alive) return true;
     const key = this.idx.generic?.status?.[name];

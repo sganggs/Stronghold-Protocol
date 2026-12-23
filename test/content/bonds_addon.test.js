@@ -1033,9 +1033,10 @@ test('调和 (match side): +1 to core bonds that already have a real member', ()
 });
 
 // 精准's tier-2 「远程干员」 on real records (PR #1093, DESIGN §37.515): 第三期下半's 温蒂 (MELEE, 可以放置于远程位, not a
-// member) gets it on a road tile, her cannon token does not; 第一期's 「高台干员」 stays the ranged class (§23.28): 见行者 /
-// 歌蕾蒂娅 (MELEE, 可以放置于远程位) get nothing at either tier, a RANGED non-member gets the ATK.
-test('精准 real records: 第三期下半 温蒂 on the ground is a 远程干员 at tier 2; 第一期 高台干员 stays the ranged class', (t) => {
+// member) gets it on a road tile, her cannon token does not; 第一期's 「高台干员」 is the same official test (its own
+// template of 2025-12-05, DESIGN §37.540): 见行者 / 歌蕾蒂娅 (MELEE, 可以放置于远程位) get it at both tiers with every RANGED
+// operator, and at tier 2 their attacks silence too; a melee operator gets nothing.
+test('精准 real records: 第三期下半 温蒂 on the ground is a 远程干员 at tier 2; 第一期 高台干员 takes the same operators', (t) => {
   const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
   const quiet = { log: { warn() {}, error() {}, info() {} } };
   t.after(() => setGameData(null));
@@ -1058,12 +1059,18 @@ test('精准 real records: 第三期下半 温蒂 on the ground is a 远程干�
   for (const tier of [1, 2]) {
     const g = makeBattle({
       data: new DataSource(V1),
-      units: [{ uid: 1, chessId: 'chess_char_3_07_a', row: 10, col: 4 }, { uid: 2, chessId: 'chess_char_5_06_a', row: 11, col: 4 }, { uid: 3, chessId: 'chess_char_1_11_a', row: 12, col: 4 }],
-      bonds: { preciShip: bond(tier, 10, tier + 1) },
+      units: [{ uid: 1, chessId: 'chess_char_3_07_a', row: 10, col: 4 }, { uid: 2, chessId: 'chess_char_5_06_a', row: 11, col: 4 }, { uid: 3, chessId: 'chess_char_1_11_a', row: 12, col: 4 },
+        { uid: 4, chessId: 'chess_char_1_13_a', row: 9, col: 4 }],
+      enemies: [10, 11, 9].map((r) => ({ key: 'enemy_1000_gopro_2', time: 0, pos: [r, 5], mods: { hpMul: 1e5, atkMul: 0, speedMul: 0 } })), timeLimit: 30, autoFinish: false,
+      hooks: ['statusApplied'], bonds: { preciShip: bond(tier, 10, tier + 1) },
     });
     g.step();
-    assert.ok(!g.unit(1).findBuff('bond:preciShip'), `第一期 tier ${tier}: 见行者 is no 高台干员`);
-    assert.ok(!g.unit(2).findBuff('bond:preciShip'), `第一期 tier ${tier}: 歌蕾蒂娅 is no 高台干员`);
-    assert.ok(g.unit(3).findBuff('bond:preciShip'), `第一期 tier ${tier}: a RANGED non-member is`);
+    const bb1 = V1.bonds.preciShip.bb, held = [1, 2, 3, 4].map((id) => g.unit(id).findBuff('bond:preciShip'));
+    assert.deepEqual(held.map((b) => !!b), [true, true, true, false], `第一期 tier ${tier}: 见行者, 歌蕾蒂娅 and a RANGED non-member are 高台干员, 暴行 is not`);
+    close(held[0].mods.atkPct, bb1.base_atk + bb1.atk_per_stack * 10);
+    assert.deepEqual([1, 2, 3, 4].map((id) => g.unit(id).s.defIgnorePct ?? 0), (tier === 2 ? [1, 1, 1, 0] : [0, 0, 0, 0]).map((k) => k * bb1.power_def_penetrate));
+    g.run(8);
+    const mute = new Set(g.hooksOf('statusApplied').filter((c) => c.status === 'silence').map((c) => c.source.uid));
+    assert.deepEqual([...mute].filter((id) => id !== 3).sort(), tier === 2 ? [1, 2] : [], `第一期 tier ${tier}: who silences`);
   }
 });

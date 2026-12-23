@@ -6,6 +6,7 @@ import {
   isLeader,
 } from '../shared/tier3.js';
 import { damageAttackType } from '../../../attack.js';
+import { camouUnlessBlocking } from '../shared/camou.js';
 
 /**
  * 忍冬 S2's cast clip (§37.520): 方舟测评#48 (BV1hYmSYnEE7) 4:52 — a 0.2 s 前摇, 1.2 s of 阻回 in all, 1.4 s for two casts in
@@ -13,16 +14,18 @@ import { damageAttackType } from '../../../attack.js';
  * double cast true) [ASSUMED: the hit on 6]. No attack, no other cast and no SP in the clip (skills.js SkillSpec `cast`).
  */
 export const S2_CAST = Object.freeze({ time: 36 / 30, hit: 6 / 30 });
-/** 忍冬 S3's 迷彩 (until her next cast): its own buff key, never merged with another unit status. */
+/** 忍冬 S3's 迷彩 (until her next cast): its own check buff (shared/camou.js), never merged with another unit status. */
 const CAMOU_KEY = 'vulpis:camou';
+/** Its check of whether she blocks: vulpis_s_3[cam], triggerInterval 0.5 (PRTS on her module's: 「每0.5秒检测一次阻挡来生效/失效，初始为失效状态」). */
+const CAMOU_CHECK_S = 0.5;
 
 export default {
   // ---- 3_18 忍冬 · 尖兵 — S3 隐狐之艺: +DP, range +1, ATK +, decaying ASPD, hits all blocked, 0.2 s stun per hit,
   //      after a kill during the skill 迷彩 from its end until the next cast ("进入迷彩状态，直至下一次开启技能") — the
-  //      `camou` status under its own key (ba.camou "不阻挡时不成为敌方普通攻击的目标": only the enemy she blocks attacks
-  //      her, as with 隐匿; it used to be the generic `stealth` = 隐匿 under the key `stealth`, shared with 伪装服's timed
+  //      `camou` status under its own key, off while she blocks an enemy (vulpis_s_3[cam], §37.541: anybody may shoot at
+  //      her then); it used to be the generic `stealth` = 隐匿 under the key `stealth`, shared with 伪装服's timed
   //      隐匿, which the unending one then made permanent, and it counted as 隐匿 for 叙拉古 / 家族徽章 — user playtest #6
-  //      "叙拉古阵营隐身不会结束": the bond's 隐匿 ends on time, this 迷彩 officially lasts); 追凶: bonus arts on marked
+  //      "叙拉古阵营隐身不会结束": the bond's 隐匿 ends on time, this 迷彩 officially lasts; 追凶: bonus arts on marked
   //      enemies; 蓄势: DP regen + out-of-combat
   //      regen; 精锐 module SOL-X: ATK/DEF + while blocking
   //      S1 小施惩戒 (charges): next attack + extra_damage_ratio × ATK arts and +cost DP; S2 坠刃拷问 (charges, the data rule
@@ -58,8 +61,7 @@ export default {
         onEnd({ battle, unit, reason }) {
           battle.removeBuff(unit, 'skill:vulpis_aspd');
           if (reason !== 'death' && unit.alive && unit.mem.vulpisKill) {
-            battle.addBuff(unit, { key: CAMOU_KEY, flags: { camou: true }, status: 'camou', source: unit });
-            fx(battle, 'camouflage', unit);
+            camouUnlessBlocking(battle, unit, { key: CAMOU_KEY, source: unit }, { every: CAMOU_CHECK_S, onShow: () => fx(battle, 'camouflage', unit) });
           }
         },
       },

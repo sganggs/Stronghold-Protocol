@@ -102,7 +102,7 @@ export function flagsOf(u) {
   if (f.stun && !f.freeze && !f.sleep && !f.exile && !f.nightmare) bits |= UF.STUNNED;
   if (f.freeze) bits |= UF.FROZEN;
   // 隐匿 or 迷彩 (buffs.js camou), shown the see-through way. An ally keeps it while blocking (targeting.js
-  // canTargetAlly); an enemy's 隐匿 is off while it is blocked or revealed and until it hides again after a block (PRTS
+  // canTargetAlly) unless its source checks for that (kits/shared/camou.js); an enemy's 隐匿 is off while it is blocked or revealed and until it hides again after a block (PRTS
   // 作战机制 §隐匿 "在被阻挡时开关会被关掉从而失去隐匿，阻挡状态解除后3s开关重新被开启"; targeting.js enemyStealthed): a
   // blocked 逐火 余烬 is drawn solid while the team beats it, and for 3 s after it slips away
   if (u.side === 'enemy' ? (f.stealth && enemyStealthed(u)) || f.camou : f.stealth || f.camou) bits |= UF.STEALTH;

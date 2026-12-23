@@ -20,12 +20,14 @@
 import { getData } from '../../../data.js';
 import { grantedBondsByMorph } from '../../../../shared/plugins/rules.js';
 import { RECORD_MAPS } from '../../../../shared/plugins/dataUtils.js';
-import { meleeOnHighGround } from '../../../../shared/highGround.js';
+import { isOp, isGroundOp, isRangedOp } from './operators.js';
 import { COLS, DIRECT_BONUS_STACKING } from '../../constants.js';
 import { frontOf, offsetTile } from '../../dir.js';
 import { bodyInKeys, bodyDist, bodyInRadius, bodyOnTile, bodyTileReach, bodyInRange, bodyInRangeTile } from '../../body.js';
 
 export { COLS };
+/** Which unit is a 干员 / 地面干员 / 高台干员 (its own pure module: kit files import it). */
+export { isOp, isGroundOp, isRangedOp };
 /** Where an enemy can be hit (a huge enemy's whole hit rectangle, sim/body.js) — for every range test on enemies. */
 export { bodyInKeys, bodyDist, bodyInRadius, bodyOnTile, bodyTileReach, bodyInRangeTile };
 
@@ -230,7 +232,6 @@ export function matchBands(battle, pid) {
 // battle: units, membership, items
 
 const EMPTY = Object.freeze([]);
-export const isOp = (u) => !!u && u.kind === 'op';
 export const onField = (u) => !!u && u.alive && u.deployed;
 /** Elite (精锐) chess. */
 export const isElite = (u) => !!(u && u.def && (u.def.golden || isGoldenId(u.def.id)));
@@ -241,24 +242,6 @@ export function tierOf(u) {
   if (u.ownerUnit) return tierOf(u.ownerUnit);
   return 1;
 }
-/**
- * "地面干员": a melee-position (地面位, deploy class MELEE) operator, whatever tile it stands on — the official vocabulary
- * names the deploy class, not the tile (game data: this mode's map card 「可以部署高台干员和地面干员的地面」, 「可将高台干员
- * 部署于其上」, 「所有地面干员阻挡数+2」; PRTS corrected 琴柳's 地面干员 to 地面位干员). Read by 不屈, the 战栗维式重锤 proc and
- * 休谟斯 回收利用 (community report 「不屈盟约效果高台干员也错误的吃到了」, 0.1.3). The tile (`unit.ground`) stays what the
- * enemies' 地面单位 targeting reads.
- */
-export const isGroundOp = (u) => isOp(u) && u.def?.position === 'MELEE';
-/**
- * "远程干员" (第二期 / 第三期 精准 tier 2): a ranged-position (deploy class RANGED) operator, or a MELEE operator whose
- * branch trait lets it stand on a ranged tile (`placeOnRanged` / `meleeOnHighGround`: 推击手 / 钩索师 — 温蒂, 崖心,
- * 歌蕾蒂娅, 见行者), wherever it stands: a live V3_1_1 panel showed 温蒂 on a road tile of act3autochess_m10 with the
- * tier-2 buff (PR #1093, DESIGN §37.515). Not 第一期's 「高台干员」, which stays position RANGED (§23.28), and not
- * `isGroundOp`'s 「地面干员」 (such an operator is both). Operators only (tokens and devices are not 干员).
- */
-export const isRangedOp = (u) => isOp(u) && (
-  u.def?.position === 'RANGED' || u.def?.placeOnRanged === true || meleeOnHighGround(u.def?.raw)
-);
 /** Base (normal) chess id of an operator (normal and elite share it). */
 export const baseChessId = (u) => u?.def?.baseId ?? String(u?.defId ?? '').replace(/_b$/, '_a');
 

@@ -99,7 +99,8 @@ export const STATUS = Object.freeze({
   stealth: { flags: { stealth: true } },
   // 迷彩 (ba.camou): "不阻挡时不成为敌方普通攻击的目标（无法躲避溅射类攻击）" — an ally's camouflage keeps the enemies off
   // it like 隐匿 (only the enemy it blocks attacks it: targeting.js canTargetAlly; shown the same way, snapshot.js), but
-  // it is not 隐匿 (叙拉古 / 家族徽章 read `stealth` only) and has its own buff keys
+  // it is not 隐匿 (叙拉古 / 家族徽章 read `stealth` only) and has its own buff keys. Blocking does not end it by itself: the
+  // sources that do that check for it (content/kits/shared/camou.js, DESIGN §37.541)
   camou: { flags: { camou: true } },
   reveal: { flags: { reveal: true } },
   invulnerable: { flags: { invulnerable: true } },

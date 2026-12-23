@@ -124,8 +124,8 @@ test('注意安全: 12 % 庇护 on her; once a 远程 enemy is on the field (unt
   for (const [tier, elite] of [[5, false], [6, true]]) {
     const t1 = formOf(tier, elite).talents.find((t) => t.index === 1).bb;
     assert.deepEqual([t1['nasti_t2[res].damage_resistance'], t1['nasti_t2[res_plus].damage_resistance'], t1['nasti_t2[add_sp].interval']], [0.12, 0.18, 6]);
-    const { h, u } = field({ tier, elite, skill: 0, others: [{ uid: 3, chessId: 'chess_char_1_14_a', row: 9, col: 3 }, { uid: 4, chessId: 'chess_char_1_08_a', row: 12, col: 3 }] });
-    const prov = h.unit(3), tx = h.unit(4);
+    const { h, u } = field({ tier, elite, skill: 0, others: [{ uid: 3, chessId: 'chess_char_1_14_a', row: 9, col: 3 }, { uid: 4, chessId: 'chess_char_1_08_a', row: 12, col: 3 }, { uid: 5, chessId: 'chess_char_2_03_a', row: 11, col: 3 }] });
+    const prov = h.unit(3), tx = h.unit(4), cliff = h.unit(5);
     h.run(0.5);
     assert.deepEqual([protectOf(u), protectOf(prov), protectOf(tx)], [{ physTakenMul: 1 - 0.12, artsTakenMul: 1 - 0.12 }, null, null], `T${tier}: 12 % on her only`);
     h.spawn('enemy_dummy', { pos: [11, 9] });
@@ -134,6 +134,7 @@ test('注意安全: 12 % 庇护 on her; once a 远程 enemy is on the field (unt
     const rng = h.spawn('enemy_rng', { pos: [12, 9] });
     h.run(0.5);
     assert.deepEqual([protectOf(u), protectOf(prov), protectOf(tx)], [{ physTakenMul: 1 - 0.18, artsTakenMul: 1 - 0.18 }, { physTakenMul: 1 - 0.18, artsTakenMul: 1 - 0.18 }, null], `T${tier}: 18 % on her and 格雷伊 (远程), not 德克萨斯`);
+    assert.deepEqual(protectOf(cliff), { physTakenMul: 1 - 0.18, artsTakenMul: 1 - 0.18 }, `T${tier}: 崖心 too, a 近战 operator that may stand on a 远程位 (§37.540)`);
     const gifts = (a) => h.hooksOf('spGain').filter((c) => c.unit === a && c.reason === 'talent').map((c) => c.t);
     prov.skill.sp = 0;
     u.skill.sp = 0;

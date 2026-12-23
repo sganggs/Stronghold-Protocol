@@ -660,6 +660,7 @@ test('3_18 忍冬: 隐狐之艺 DP, decaying ASPD, all blocked + stun, camouflag
   c.spawn('enemy_f', { pos: [10, 5] });
   assert.ok(c.runUntil(() => z.skill.active, 5));
   c.runUntil(() => !z.skill.active, 20);
+  c.run(0.6);   // the check buff looks every 0.5 s, first 0.5 s after it began (§37.541, test/kits/camou-blocking.test.js)
   assert.ok(z.s.flags.camou && !z.s.flags.stealth, 'camouflage (迷彩, not 隐匿) after a kill during the skill');
   fill(z);
   c.spawn('enemy_f', { pos: [10, 5] });
@@ -1243,6 +1244,7 @@ test('忍冬 迷彩: after a kill during 隐狐之艺 ranged enemies stop target
   h.spawn('enemy_f', { pos: [10, 5] });
   assert.ok(h.runUntil(() => u.skill.active, 5));
   h.runUntil(() => !u.skill.active, 20);
+  h.run(0.6);
   assert.ok(u.s.flags.camou);
   h.spawn('enemy_r', { pos: [11, 6] });
   h.run(4);

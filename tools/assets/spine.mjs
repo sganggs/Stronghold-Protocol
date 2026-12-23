@@ -136,6 +136,14 @@ const PRISONER_GREY_3 = Object.freeze({
 const UTAGE_S1 = Object.freeze({ begin: 'Skill_Start', loop: 'Skill_Loop', end: 'Skill_End', index: 0, idle: null });
 const UTAGE_S2 = Object.freeze({ ...clipOf('Attack', 'attack'), index: 1, idle: null });
 /**
+ * 暴雨 (char_304_zebra): the names run the other way round. S1 (skchr_zebra_1, its ability's `_animKey` "Skill") throws the
+ * camouflage with the clip "Skill"; the numbered set Skill_1_Begin / _Loop / _End is the prefab's keys Skill_Begin / _Loop /
+ * _End — S2's stance behind the shield (DESIGN §37.540). Read from the local client: battle/prefabs skchr_zebra_1 and the
+ * animation table of chararts/char_304_zebra (DefaultSkin `_animations`).
+ */
+const ZEBRA_S1 = Object.freeze({ ...clipOf('Skill'), index: 0, idle: null });
+const ZEBRA_S2 = Object.freeze({ begin: 'Skill_1_Begin', loop: 'Skill_1_Loop', end: 'Skill_1_End', index: 1, idle: null });
+/**
  * An enemy's skill slots (`anims.skills`: the slot = the skill's index in data/enemies.json `skills[]`, what a sim
  * ['cast', id, slot] event names) → the clip of that skill's official ability: the prefab's EnemySkill ability
  * `_animKey` (fx/index.json `units.<key>.skills.<prefabKey>.abilities[].animKey`, read from the same battle prefab). The
@@ -204,6 +212,7 @@ export const PREFAB_SPINE_ROLES = Object.freeze({
   enemy_2123_dyjsww: { skill: TAIL_SKILLS[0], skills: TAIL_SKILLS },
   // operators by character id: both the front and the back model
   char_337_utage: { skill: UTAGE_S2, skills: { 0: UTAGE_S1, 1: UTAGE_S2 } },
+  char_304_zebra: { skill: ZEBRA_S1, skills: { 0: ZEBRA_S1, 1: ZEBRA_S2 } },
 });
 
 /**

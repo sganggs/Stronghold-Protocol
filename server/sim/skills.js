@@ -14,7 +14,8 @@
 //   不可选中）时释放技能": any living enemy on the trigger grid (the skill range; stealthed / untargetable / flying ones
 //   too), checked every tick, no attack needed. Kit option `trigger.allies` (+ `hpAtMost`, default 1): a healable,
 //   injured ally of the grid whose HP ratio is at most that instead (an AUTO heal skill's own rule — 古米 S1 waits in
-//   its heal mode until it has healed);
+//   its heal mode until it has healed) — or a function (battle, unit) → boolean, the kit's own test of the allies
+//   (暴雨 S1, whose patients 禁疗 does not exclude);
 //   ACTIVE_RANGE — the owner's rule (2026-10-05, a deliberate deviation): a MANUAL skill on the basic strategy (深巡 S2's
 //   DEFAULT deviation included) or on the SEARCH row (薄绿 S1, 玛恩纳 S2, 安洁莉娜 S3 …) whose attack range while it runs
 //   strictly contains the unit's own range checks the DEFAULT condition on that larger range (trigger grid = the running
@@ -131,6 +132,7 @@ export class SkillRuntime {
     // kit options: an injured, healable ally of the trigger grid with an HP ratio of at most `hpAtMost` (SKILL_RANGE:
     // instead of an enemy; DEFAULT: a heal target at the normal attack cadence)
     this.triggerAllies = !!trig.allies;
+    this.triggerAllyTest = typeof trig.allies === 'function' ? trig.allies : null;   // the kit's own condition instead
     this.triggerEnemies = !!trig.enemies; // mixed attack/heal skills may also open for a selectable enemy
     this.triggerHpAtMost = Number.isFinite(+trig.hpAtMost) && +trig.hpAtMost > 0 ? +trig.hpAtMost : 1;
     this.healSkill = s.heal ?? (unit.profile && unit.profile.dmgType === 'heal' && !!unit.profile.heal);
@@ -551,10 +553,11 @@ export class SkillRuntime {
     return this._trigKeys;
   }
 
-  /** `trigger.allies`: an injured, healable ally on the trigger grid (the unit's own range without one) ≤ hpAtMost. */
+  /** `trigger.allies`: an injured, healable ally on the trigger grid (the unit's own range without one) ≤ hpAtMost, or the kit's own test. */
   _allyTriggerSatisfied() {
     const b = this.battle;
     const u = this.unit;
+    if (this.triggerAllyTest) return !!b._safe(() => this.triggerAllyTest(b, u), 'skill.trigger.allies', u);
     let keys;
     if (this.triggerGrid) { this._triggerKeys(); keys = this._trigSet; } else keys = u.baseRangeKeys || u.rangeKeys;
     const lim = this.triggerHpAtMost + 1e-9;

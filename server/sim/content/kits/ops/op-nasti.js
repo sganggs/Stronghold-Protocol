@@ -40,9 +40,10 @@
 // - T2 注意安全 "获得10%庇护；远程敌人出现后，改为使自身和场上的高台干员获得15%庇护，且每6秒获得1点技力" (full potential: 12 % /
 //   18 %): 庇护 (ba.protect, the shared applyStrongest key 'protect': physical and arts damage taken ×(1 − v), the strongest
 //   wins) nasti_t2[res] on her; once a 远程 enemy (applyWay RANGED — ALL too [ASSUMED: the 2 bit]) is on the field,
-//   untargetable or stealthed too, until she leaves: [res_plus] on her and on every operator of our side whose position is
-//   远程 (RANGED / ALL — "实际可部署于远程位"), 孤立 ones too, and each of them +1 SP every interval s it holds it (the first
-//   one interval after; none at full SP or during a skill).
+//   untargetable or stealthed too, until she leaves: [res_plus] on her and on every operator of our side that may stand
+//   on a ranged tile (PRTS 「“高台干员”指实际可部署于远程位的干员」, _deployPositionFromData 3: isRangedOp — a 推击手 / 钩索师 too,
+//   §37.540), 孤立 ones too, and each of them +1 SP every interval s it holds it (the first one interval after; none at
+//   full SP or during a skill).
 // - Module CRA-X “工程师们” "<支援装置>的持有上限+1且部署费用减少": stock +1, the data costs (2 / 2 / 3).
 // - “质检专员” (S1): "使前方干员的防御力+25%" (Σpct); while her S1 runs: DEF +talent@def instead, block +talent@block_cnt, and
 //   it loses talent@hp_ratio of its max HP each second (流失; the first one 1 s into the skill).
@@ -76,6 +77,7 @@ import { burstLimit, stepOf } from '../../../../../shared/plugins/steps.js';
 import { absoluteRangeKeys } from '../../../targeting.js';
 import { COLS } from '../../../constants.js';
 import { frontOf } from '../../../dir.js';
+import { isRangedOp } from '../../support/operators.js';
 import { deviceState, devicesUp, rechargeDevices, deviceAura, opsOn, deviceReturn, devicesLeaveWithOwner } from './op-ironmn.js';
 
 const S1 = 'skchr_nasti_1';
@@ -97,7 +99,6 @@ const BLD_EVERY = 1;
 /** Enemies that count as 远程 (AuraTriggerCore `_applyWay` 2). */
 const RANGED_WAYS = new Set(['RANGED', 'ALL']);
 /** Operators "实际可部署于远程位" (`_buildableType` 2). */
-const RANGED_POS = new Set(['RANGED', 'ALL']);
 
 const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 const tokBb = (def, key) => (def?.talents ?? []).find((t) => t && t.bb && t.bb[key] != null)?.bb ?? {};
@@ -396,7 +397,7 @@ export default {
           }, { owner: unit });
         } },
         { install(battle, unit) {
-          // 注意安全: 庇护 res; once a 远程 enemy is on the field (until she leaves): res_plus on her and our 远程 operators, +1 SP
+          // 注意安全: 庇护 res; once a 远程 enemy is on the field (until she leaves): res_plus on her and our 高台 operators, +1 SP
           // every interval s
           let triggered = false;
           const timers = new Map();
@@ -408,7 +409,7 @@ export default {
               holdProtect(battle, unit, resBase, PROTECT_HOLD, unit);   // 庇护: the shared effect (同名效果取最高)
               return;
             }
-            const who = [unit, ...battle.allyUnits.filter((a) => a !== unit && up(a) && !a.hidden && a.kind === 'op' && RANGED_POS.has(String(a.def?.position ?? '').toUpperCase()))];
+            const who = [unit, ...battle.allyUnits.filter((a) => a !== unit && up(a) && !a.hidden && isRangedOp(a))];
             for (const a of [...timers.keys()]) if (!who.includes(a)) timers.delete(a);
             for (const a of who) {
               holdProtect(battle, a, resPlus, PROTECT_HOLD, unit);
