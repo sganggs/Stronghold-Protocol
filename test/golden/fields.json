@@ -284,16 +284,16 @@
         ["p1",9,"op","chess_char_6_09_b",0,"uniequip_002_cello",1454.2,1,15,1,41,0,0,10,10],
         ["p1",10,"op","chess_char_6_11_b",2,"uniequip_002_mlyss",2082.3,1,23,0,117771,0,0,204,5],
         ["p1",11,"token","token_10017_skadi2_dedant",null,null,138,0,26,0,0,0,0,0,null],
-        ["p2",12,"op","chess_char_6_15_b",2,"uniequip_002_qiubai",4181.76,1,31,5,577531,1350,138,201,3],
+        ["p2",12,"op","chess_char_6_15_b",2,"uniequip_002_qiubai",4181.76,1,31,5,577531,1350,0,201,3],
         ["p2",13,"op","chess_char_6_19_b",2,"uniequip_002_blkkgt",3043.7,1,12,1,26,1093,0,6,2],
         ["p2",14,"op","chess_char_5_01_b",1,"uniequip_002_excu2",2545.4,1,56,0,13,3756,780,13,1],
         ["p2",15,"op","chess_char_6_17_b",2,"uniequip_002_nearl2",6916.53,1,32,0,320678,2551,0,87,4],
         ["p2",16,"op","chess_char_6_12_b",1,"uniequip_002_rosmon",3493.03,1,16,4,246015,3881,522,73,4],
-        ["p2",17,"op","chess_char_6_13_b",1,"uniequip_002_angel2",2653.35,1,20,3,1468364,6568,1768,359,6],
-        ["p2",18,"op","chess_char_6_14_b",2,"uniequip_002_lumen",2297.79,1,22,0,0,3550,7329,53,1],
+        ["p2",17,"op","chess_char_6_13_b",1,"uniequip_002_angel2",2653.35,1,20,3,1468364,6568,1921,359,6],
+        ["p2",18,"op","chess_char_6_14_b",2,"uniequip_002_lumen",2297.79,1,22,0,0,3550,7001,56,1],
         ["p2",19,"op","chess_char_6_16_b",2,"uniequip_002_halo2",1741.19,1,25,0,85711,1414,0,144,4],
         ["p2",20,"op","chess_char_6_18_b",2,"uniequip_002_whitw2",1695.1,1,57,1,119475,1695,0,21,2],
-        ["p2",21,"op","chess_char_6_20_b",2,"uniequip_002_agoat2",1828.31,1,18,0,0,3588,29712,57,2],
+        ["p2",21,"op","chess_char_6_20_b",2,"uniequip_002_agoat2",1828.31,1,18,0,0,3588,30024,57,2],
         ["-","~1","device","trap_1105_accrate",null,null,100,1,1,0,0,0,0,0,null],
         ["-","~2","device","trap_1105_accrate",null,null,100,1,2,0,0,0,0,0,null],
         ["-","~3","device","trap_1105_accrate",null,null,100,1,3,0,0,0,0,0,null],
@@ -321,8 +321,8 @@
         "enemy_9021_acduml": [1,1,0,0,4000000],
         "enemy_9023_acdums": [10,8,0,45978,374]
       },
-      "hooks": [1,69,5943,1523,1523,4184,4764,2439,26,40,65,58,351,41946,2076,3,23,0,1,25,0,12,137],
-      "events": {"atk":1755,"cast":43,"deploy":42,"die":40,"dmg":4454,"engage":19,"fx":1298,"heal":379,"rate":294,"skill":123,"spawn":62,"status":832},
+      "hooks": [1,69,5943,1526,1526,4184,4764,2388,26,40,65,58,351,41946,2079,3,23,0,1,25,0,12,137],
+      "events": {"atk":1758,"cast":43,"deploy":42,"die":40,"dmg":4454,"engage":19,"fx":1298,"heal":382,"rate":294,"skill":123,"spawn":62,"status":834},
       "fx": {
         "airstrike": 116,
         "appear": 1,
@@ -365,7 +365,7 @@
         "tide": 4,
         "wanted": 1
       },
-      "snaps": "70138fcd e36842e6 3a362405 0cad87ad 3c3cde52 1f64ee37 9ad8cc24 147ee4b5 cc62b10a 47270325 8bc18b5d 37d1a5b4 0235bf44 c23533b6 03b3ee23 dc33dc9a e2da2d21 b089209b b0de1e2d 0bff0cae"
+      "snaps": "70138fcd 7355b7ce 1b3d84eb 36b4f11b 32e6cc1e cc51d274 71f37e1b 9bc99c4e 72ed2f2d a4f522de 99840c86 d962a4d3 0e0bd48f b8b14a95 9633038c 6fd2760d cc6ff9ba 6fbc72cc 604a6ff6 14f63859"
     },
     "boss-boss_3-solo": {
       "about": "假想敌：管 solo pool 2000000: chess_char_5_08_b chess_char_5_11_b chess_char_5_05_b chess_char_5_06_b chess_char_5_13_b chess_char_5_07_b chess_char_5_02_b chess_char_5_03_b chess_char_5_10_b chess_char_5_12_b",
@@ -1126,7 +1126,7 @@
         "enemy_9019_actrpb": [1,0,0,23630,1338323],
         "enemy_9020_actrpc": [1,0,0,28406,2092311]
       },
-      "hooks": [1,65,6000,1666,1666,9285,19187,2810,26,40,94,89,311,45610,3667,2,13,0,1,26,0,17,0],
+      "hooks": [1,65,6000,1666,1666,9285,19187,2811,26,40,94,89,311,45610,3667,2,13,0,1,26,0,17,0],
       "events": {"atk":2294,"cast":14,"deploy":46,"die":40,"dmg":18344,"engage":20,"fx":3608,"heal":854,"rate":290,"skill":183,"spawn":51,"status":888},
       "fx": {
         "achuntHit": 1415,
@@ -1171,7 +1171,7 @@
         "wanted": 6,
         "zone": 6
       },
-      "snaps": "a572d23c bef2ec2b 4b554e30 38df490b 43c2ea9c 074618eb ebaeb045 6857ec4b e916e85d 4fc2419c 97b02669 363da57a 26eeeab3 73280f54 cffef10e 52630a1e 072d4eac 736682dc bf52f6be a51da1f2"
+      "snaps": "a572d23c bef2ec2b 4b554e30 38df490b 43c2ea9c 074618eb ebaeb045 6857ec4b e916e85d 4fc2419c 97b02669 9bf5f7b7 d1280177 54006ca0 bc0ebdba 899c1888 ef61dcea 8ca9aaf2 7a41f6b4 952c78b4"
     },
     "hidden-boss_9-solo": {
       "about": "假想敌：铳 solo pool 2800000: chess_char_5_08_b chess_char_5_11_b chess_char_5_05_b chess_char_5_06_b chess_char_5_13_b chess_char_5_07_b chess_char_5_02_b chess_char_5_03_b chess_char_5_10_b chess_char_5_12_b",

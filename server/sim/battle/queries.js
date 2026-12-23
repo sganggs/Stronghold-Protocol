@@ -7,6 +7,7 @@ import { ROWS, COLS, ENEMY_COLLIDER_RADIUS } from '../constants.js';
 import { absoluteRangeKeys, canTargetEnemy, extendedGrid, enemyStealthed } from '../targeting.js';
 import { bodyKeys, bodyInKeys, bodyInRadius, bodyInRange } from '../body.js';
 import { roundHalfEven } from '../detmath.js';
+import { burstLocked } from '../attack.js';
 
 export class BattleQueries {
   /**
@@ -174,10 +175,20 @@ export class BattleQueries {
       if (!set.has(a.tileR * COLS + a.tileC)) continue;
       if (a !== healer && ((a.s.flags.noHeal && !(through && through(healer, a))) || (a.profile && a.profile.noHeal))) continue;
       const injured = a.hp < a.s.maxHp - 1e-6;
-      const elem = includeElement && (a.elem.burn + a.elem.neural + a.elem.necrosis + a.elem.apoptosis + a.elem.erosion) > 0;
+      // During an element burst cooldown every gauge is locked at its shown value (usually full) and healElement removes
+      // nothing, so a locked ally needs ordinary HP healing only — not an element-heal candidate or sort key.
+      const elem = includeElement && !burstLocked(a)
+        && (a.elem.burn + a.elem.neural + a.elem.necrosis + a.elem.apoptosis + a.elem.erosion) > 0;
       if (injured || elem) out.push(a);
     }
-    out.sort((a, b) => a.hpRatio - b.hpRatio || a.deploySeq - b.deploySeq);
+    const elementLoad = (a) => {
+      if (!includeElement || burstLocked(a)) return 0;
+      const e = a.elem;
+      return Math.max(e.burn || 0, e.neural || 0, e.necrosis || 0, e.apoptosis || 0, e.erosion || 0);
+    };
+    out.sort((a, b) => a.hpRatio - b.hpRatio
+      || elementLoad(b) - elementLoad(a)
+      || a.deploySeq - b.deploySeq);
     return out;
   }
 
