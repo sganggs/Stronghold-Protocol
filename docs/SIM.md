@@ -141,7 +141,12 @@ piece's facing, research 09 §1.2; absent/junk ⇒ RIGHT; with `abs` / `coords:'
 A merge's elite is an ordinary board piece to the sim: when the merge consumed a deployed copy it stands on that copy's
 tile with its facing (PRTS 卫戍协议/帮助 "若消耗已部署至作战区的干员，则发送至作战区对应位置"; `PlayerState._mergeChess`), with
 its loadout's `skillIndex` / `moduleId` and no equipment (the copies' items went back to the hand).
-罗比菈塔's `token_10018_robrta_mach` uses `machineKit` for both board pieces and automatic placements. Bind board pieces to their owner before the opening deployments. `deviceReturn` handles their cooldown, stock and DP on return. `devicesLeaveWithOwner` withdraws them when their owner leaves. The device's own `invulnerable` and `noHeal` flags protect it without changing how terrain affects a 机动盾牌.
+罗比菈塔's `token_10018_robrta_mach` (`kits/ops/ver-robrta.js`, §37.536): only the pieces the player put on the board, each set up with `machineKit`
+before the opening deployments, as 白铁's; none on the board, none in the battle. A device stands for its talent's `duration`, then withdraws
+(`expired`); `deviceReturn` brings it back on its tile after its redeploy time for its cost and one of the stock, `devicesLeaveWithOwner` takes it
+along with her. While it stands, the operator or summon on a 近战位 tile of its 1-1 holds the DEF bonus (`deviceAura`, one key for all devices: one
+bonus) and its 护盾 (`deviceShield`: the layers left are the device's, `injuryPriority` 1000). Its own `invulnerable` and `noHeal` flags protect
+it without changing how terrain affects a 机动盾牌.
 
 Token pieces: `{ kind:'token', tokenId, ownerUid, row, col, dir? }` — the manually deployable summons the player placed
 (data `placeable`, PRTS 卫戍协议/帮助 §战斗部署; user playtest #6). A piece marks the tile its summon deploys on: a talent
@@ -1610,7 +1615,8 @@ mods/targeting but no attack override apply them to the next attack (the skill r
 **Cast and projectile lifetimes.** 波登可 S2 (`chess_char_1_13-podego.js`, §37.535) uses `castIf` to require a target,
 `onStart` to retain it and `onCast` to release a speed-10 projectile on frame 21 of its 33-frame `cast` clip. Interrupting
 the cast before release prevents the throw. Once released, the projectile outlives the cast and the operator. On arrival,
-each enemy's first contact starts its own hit timer. See `test/kits/podenco-s2.test.js`.
+each enemy's first contact starts its own hit timer. Every hit reads her ATK of the moment, and the ATK cached at the throw
+once that deployment of hers is over (the client's `_useCachedAtkOnly` 0). See `test/kits/podenco-s2.test.js`.
 
 **1. Ammo sniper — 隐现 `chess_char_1_01_a` “解决麻烦”** (bb `atk 0.8, base_attack_time −0.3, attack@trigger_time 14`;
 text: prefers ranged enemies, less likely to be targeted; talent: +2 ammo after 20 s on field):
