@@ -28,6 +28,10 @@ const HELP = [[1, 1], [0, -1], [-1, 0]];
 const helpers = Object.fromEntries(HELP.map((_, i) => [`t_help${i}`, chessRec({ id: `t_help${i}`, profession: 'SNIPER', rangeGrid: [[0, 0]], skill: null, stats: { maxHp: 4000 + 500 * i, atk: 0, blockCnt: 0 } })]));
 // 凯瑟琳 hands out her devices front-most operator first by board column — a board position (DESIGN), not a facing
 const BOARD_POSITION_RULES = new Set(['chess_char_4_11_a', 'chess_char_4_11_b']);
+// 波登可 S2's spore cloud is the client's hit circle, 0.03 / 0.02 off its centre along the MAP axes (the bottle never turns, §37.535):
+// an enemy exactly one tile from the landing sits on its edge and is touched on two sides only. Her enemies stand 1.125 tiles
+// apart, clear of that edge — everything else about her still has to turn with the facing.
+const MAP_AXIS_EDGE = new Map([['chess_char_1_13_a', 1.125], ['chess_char_1_13_b', 1.125]]);
 const walkRoute = (pos) => ({ motion: 'WALK', start: pos, checkpoints: [{ type: 'WAIT', time: 1e4 }], end: pos });
 
 function scenario(chessId, dir, secs) {
@@ -55,6 +59,12 @@ function scenario(chessId, dir, secs) {
       b.onOwnBoard = () => true;
     },
   });
+  const gap = MAP_AXIS_EDGE.get(chessId) ?? 1;
+  if (gap !== 1) {
+    // spread once they stand (their routes stay on whole tiles: the same distance to go from every mirrored place)
+    h.step(1);
+    OFFS.forEach(([dr, dc], i) => { const [ar, ac] = rotateOffset(dr, dc, dir), e = h.b.enemies[i]; e.y = R0 + ar * gap; e.x = C0 + ac * gap; });
+  }
   h.run(secs);
   checkInvariants(h.b);
   const local = (u) => toLocal(u.y - R0, u.x - C0, dir).map((v) => Math.round(v * 10) / 10);
