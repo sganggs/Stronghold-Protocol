@@ -289,6 +289,8 @@ test('chnut S1 heals HP by ATK and element by trait scale times the ground talen
   });
   h.step();
   assert.ok(open(h.unit(1)));
+  assert.equal(h.unit(2).hp, 1000, 'nothing at the cast: the heal comes on the clip\'s OnAttack frame (§37.537)');
+  h.step(15);
   assert.equal(h.unit(2).hp, 1319);
   approx(h.unit(2).elem.burn, 1000 - 319 * 0.5 * 2 * 1.13, 1e-4, 'S1 element');
 });
@@ -345,36 +347,6 @@ test('chnut S2 range does not reach the idle [2,1] tile', () => {
   assert.equal(h.runUntil(() => h.unit(1).stats.attacks > 0, 5), false);
   assert.equal(h.unit(1).stats.attacks, 0);
   assert.equal(h.unit(2).hp, 400);
-});
-
-test('chnut S1 replaces the attack: it heals once and starts the next attack cooldown', () => {
-  const h = battle([
-    op(1, ID.chnut, 5, 0),
-    op(2, ID.varkis, 6, 0),
-    op(3, ID.varkis, 7, 0),
-  ]);
-  h.step();
-  const u = h.unit(1), a = h.unit(2), b = h.unit(3);
-  a.hp = 1000;
-  b.hp = 1000;
-  u.skill.gainSp(9999, 'test');
-  u.atkCd = 0;
-  h.step();
-  assert.equal([a.hp, b.hp].filter((hp) => hp > 1000).length, 1,
-    'the charged heal replaces the normal heal — not two heals in one tick');
-  approx(u.atkCd, u.s.interval, 1e-6, 'the replaced attack consumes the cooldown even with another patient left');
-});
-
-test('chnut S1 cooldown starts even when the only patient is healed to full', () => {
-  const h = battle([op(1, ID.chnut, 5, 0), op(2, ID.varkis, 6, 0)]);
-  h.step();
-  const u = h.unit(1), a = h.unit(2);
-  a.hp = a.s.maxHp - u.s.atk;
-  u.skill.gainSp(9999, 'test');
-  u.atkCd = 0;
-  h.step();
-  approx(a.hp, a.s.maxHp, 1e-4, 'S1 heals the only patient to full');
-  approx(u.atkCd, u.s.interval, 1e-6, 'the whiffed reacquisition must not leave atkCd at zero');
 });
 
 // ---------------------------------------------------------------------------------------------------------------

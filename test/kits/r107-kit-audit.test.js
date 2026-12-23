@@ -171,7 +171,7 @@ test('矩 S1 (第三期上半): pending, she picks an enemy in range at or below
   assert.equal(!!u.skill.pending, false, 'the charge is spent, not stuck');
 });
 
-test('褐果 S1 (第三期上半): the patient is her normal heal\'s — herself when she is the most injured, not a full-HP ally', () => {
+test('褐果 S1 (第三期上半): the patient is an ally that needs healing — herself when she is the most injured, not a full-HP ally', () => {
   const h = onVersion(V31, {
     units: [{ uid: 1, chessId: chessOf(V31, 'char_4041_chnut'), skillIndex: 0, row: 9, col: 5 }, { uid: 2, chessId: chessOf(V31, 'char_4166_varkis'), row: 9, col: 6 }],
   });
@@ -183,5 +183,6 @@ test('褐果 S1 (第三期上半): the patient is her normal heal\'s — herself
   const hp0 = u.hp;
   u.skill.gainSp(9999, 'test');
   assert.equal(u.skill.activate('test'), true);
+  h.step(15);   // the clip's OnAttack frame (§37.537)
   assert.ok(u.hp > hp0, `S1 heals her: ${hp0} → ${u.hp}`);
 });

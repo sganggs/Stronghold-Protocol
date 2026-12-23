@@ -206,10 +206,6 @@ export function updateAlly(b, u, dt) {
     prof = effectiveProfile(u);
     if (prof.noAttack || !u.alive) return;
     targets = acquireTargets(b, u, prof);
-    if (sk.consumesAttack) {
-      u.atkCd = Math.max(u.atkCd, u.s.interval);
-      return;
-    }
   } else if (!targets.length) {
     // The enemy phase already ran. A target that was in range when this cooldown reached 0 (noteAttackCommit,
     // before that phase) is still this attack: the projectile chases them. A cast that found nobody is not one.
@@ -223,12 +219,6 @@ export function updateAlly(b, u, dt) {
     prof = effectiveProfile(u);
     if (prof.noAttack || !u.alive) return;
     targets = acquireTargets(b, u, prof);
-    if (sk.consumesAttack) {
-      // An instant skill without an attack override replaced this attack: spend the cycle without making a normal
-      // heal/attack or storing energy in the same tick.
-      u.atkCd = Math.max(u.atkCd, u.s.interval);
-      return;
-    }
     if (!targets.length) { storeEnergy(b, u, prof); return; }   // the cast left none (a range change): still this check
   }
   const wind = allyWindup(b, u);
