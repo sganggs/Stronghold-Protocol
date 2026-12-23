@@ -27,7 +27,9 @@ const sporeTarget = (battle, unit) => enemiesInGrid(battle, unit, null, { n: 1 }
  * The landed bottle: for `duration` s it hits every enemy touching the cloud on contact and then once a second, each on its
  * own timer (`_keepAlreadyHitTime` 1 — leaving and coming back does not reset it), and keeps 停顿 and 沉默 on it from a hit
  * until it leaves (both buffs INFINITY, `_detachBuffsWhenTargetLeave` 1: no duration, so 抵抗 has nothing to shorten).
- * It outlives the caster. [ASSUMED] The first contact is checked on the tick after the landing, before enemies move.
+ * It outlives the caster. `amount()` is read at every hit: the projectile's `_useCachedAtkOnly` is 0, so the damage follows
+ * her ATK of the moment, and the ATK cached at the throw only once she has left the field (PRTS 特殊机制 缓存攻击力).
+ * [ASSUMED] The first contact is checked on the tick after the landing, before enemies move.
  */
 function sporeCloud(battle, unit, x, y, duration, amount) {
   const end = battle.time + duration;
@@ -52,7 +54,7 @@ function sporeCloud(battle, unit, x, y, duration, amount) {
         if (b.applyStatus(e, key, { duration: 2 * b.dt, source: unit, resistApplied: true })) buffs.push(e.findBuff(key));
       }
       contacts.set(e, { next: b.time + 1, tick: b.tickCount, buffs });
-      b.dealDamage(unit, e, { amount, type: 'arts', isSkill: true, canDodge: false, tags: ['dot', 'zone'] });
+      b.dealDamage(unit, e, { amount: amount(), type: 'arts', isSkill: true, canDodge: false, tags: ['dot', 'zone'] });
     }
     if (b.time >= end - 1e-9) timer.cancel();
   });
@@ -100,7 +102,9 @@ export default {
           const aim = unit.mem.podegoAim;
           if (!aim) return;
           const live = aim.target.alive && !aim.target.hidden;
-          const amount = unit.s.atk * num(bb.atk_scale); // [ASSUMED] her ATK at the throw
+          // her ATK as it is at each hit; the ATK cached at the throw once she is gone (sporeCloud)
+          const seq = unit.deploySeq, cached = unit.s.atk;
+          const amount = () => (up(unit) && unit.deploySeq === seq ? unit.s.atk : cached) * num(bb.atk_scale);
           battle.addProjectile({
             from: unit, target: live ? aim.target : null, to: live ? null : { x: aim.x, y: aim.y }, hitDead: true,
             visual: 'bomb', speed: BOTTLE_SPEED, source: unit,

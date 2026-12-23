@@ -201,6 +201,25 @@ test('normal and elite use the selected blackboard and a collider contact', () =
   }
 });
 
+test('each hit follows her ATK of the moment; once she has left, the ATK cached at the throw', () => {
+  const h = wave();
+  assert.ok(h.runUntil(() => h.shots.length === 1, 2));
+  const thrown = h.u.s.atk;
+  assert.ok(h.runUntil(() => h.hits.length === 1, 2));
+  const double = () => h.b.addBuff(h.u, { key: 'test:atk', mods: { atkPct: 1 } });
+  double();
+  const live = h.u.s.atk;
+  assert.ok(live > 1.5 * thrown);
+  h.step(30);
+  h.b.retreat(h.u);
+  h.step(30);
+  assert.equal(h.b.redeploy(h.u, { free: true }), true);
+  double();   // back on the field: another deployment, not the one that threw the bottle
+  h.step(30);
+  assert.deepEqual(h.hits.map((x) => Math.round(2 * x[2])), [thrown, live, thrown, thrown].map(Math.round));
+  checkInvariants(h.b);
+});
+
 test('S2 plays the same in every version, mode, round and battle kind; S1 has no cast clip', () => {
   const a = wave({ skillIndex: 0 });
   assert.equal(a.sk.id, 'skchr_podego_1');
