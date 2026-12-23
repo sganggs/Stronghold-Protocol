@@ -20,7 +20,7 @@ test('attack API exposes five operations and public helpers while keeping pipeli
   assert.deepEqual(Object.keys(api).sort(), [
     'dealDamage', 'dealElementDamage', 'dealHPLose', 'heal', 'healElement',
     'hasHp', 'isHpLoss', 'makeDamageInfo', 'periodicDamage', 'damageAttackType', 'damageApplyWay',
-    'damageDodgeMode', 'cancelDamage', 'mitigate', 'attackInput', 'burstLocked', 'elementView', 'palsyBuff', 'reserveTransfer',
+    'damageDodgeMode', 'cancelDamage', 'mitigate', 'attackInput', 'burstLocked', 'elementLoad', 'elementView', 'palsyBuff', 'reserveTransfer',
   ].sort());
 });
 
