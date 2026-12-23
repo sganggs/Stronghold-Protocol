@@ -1546,3 +1546,192 @@ for (const [label, version] of [['act1', getVersionData('act1autochess')], ['act
     }
   });
 }
+
+test('赏金猎人“骑士” gains additive speed up to 25 times, stun and bind reset in the same frame', () => {
+  for (const defs of [V, V11]) {
+    const h = fight({ defs: { enemies: defs.enemies, chess: CHESS } });
+    const e = put(h, 'enemy_1413_mmstck', [9, 9]);
+    const base = e.s.moveSpeed;
+    h.run(0.4);
+    assert.ok(near(e.s.moveSpeed, base));
+    h.run(0.2);
+    assert.ok(near(e.s.moveSpeed, base * 1.5));
+    h.run(13);
+    assert.ok(near(e.s.moveSpeed, base * 13.5));
+    for (const status of ['stun', 'bind']) {
+      h.b.applyStatus(e, status, { duration: 0.6 });
+      assert.equal(e.findBuff('reg:mmstckRush'), null);
+      h.run(0.4);
+      assert.equal(e.findBuff('reg:mmstckRush'), null);
+      h.run(0.8);
+      assert.ok(near(e.s.moveSpeed, base * 1.5));
+    }
+    assert.equal(h.b.errors.length, 0);
+  }
+});
+
+test('赏金猎人“骑士” keeps its rush through silence, freeze, sleep and levitation', () => {
+  for (const status of ['silence', 'freeze', 'sleep', 'levitate']) {
+    const h = fight();
+    const e = put(h, 'enemy_1413_mmstck', [9, 9]);
+    h.run(0.6);
+    const speed = e.s.moveSpeed;
+    if (status === 'silence') assert.equal(h.b.applyStatus(e, status, { duration: 1 }), false);
+    h.b.applyStatus(e, status, { duration: 1, force: status === 'silence' });
+    assert.ok(e.s.flags[status], status);
+    assert.ok(near(e.s.moveSpeed, speed), status);
+    h.run(0.5);
+    assert.ok(near(e.s.moveSpeed, e.base.moveSpeed * 2), status);
+    h.b.applyStatus(e, 'bind', { duration: 1 });
+    assert.equal(e.findBuff('reg:mmstckRush'), null, 'bind still resets an overlapping status');
+    assert.equal(h.b.errors.length, 0);
+  }
+});
+
+test('赏金猎人“骑士” deals one extra arts hit per rush using current speed and no extra SP', () => {
+  const h = fight({ units: [{ chessId: 't_wall', row: 9, col: 5 }] });
+  h.step(1);
+  const e = h.spawn('enemy_1413_mmstck', { pos: [9, 10], route: walkLeft(9, 10) });
+  const hits = [];
+  let speedAtHit = null;
+  h.b.on('damaged', (c) => {
+    if (c.source === e && c.dmg.isAttack && speedAtHit === null) speedAtHit = e.s.moveSpeed;
+  }, { priority: 100 });
+  h.b.on('damaged', (c) => { if (c.source === e && c.dmg.tags.includes('mmstckRush')) hits.push(c); });
+  assert.ok(h.runUntil(() => !!e.blockedBy, 10));
+  const speedAtBlock = e.s.moveSpeed;
+  assert.ok(speedAtBlock > e.base.moveSpeed);
+  h.b.applyStatus(e, 'silence', { duration: 5, force: true });
+  h.b.addBuff(e, { key: 'test:slow', mods: { moveMul: 0.5 } });
+  assert.ok(h.runUntil(() => hits.length > 0, 5));
+  assert.ok(speedAtHit != null && speedAtHit >= speedAtBlock * 0.5 - 1e-9);
+  assert.deepEqual([hits[0].type, hits[0].dmg.noSp, hits[0].dmg.applyWay], ['arts', true, 'MELEE']);
+  assert.equal(hits[0].dmg.attackType, 'NORMAL');
+  assert.equal(hits[0].dmg.canDodge, false);
+  assert.ok(near(hits[0].amount, speedAtHit * 550), 'read current speed at impact');
+  h.b.removeBuff(e, 'test:slow');
+  assert.ok(near(e.s.moveSpeed, e.base.moveSpeed));
+  h.run(5);
+  assert.equal(hits.length, 1);
+  assert.ok(near(e.s.moveSpeed, e.base.moveSpeed), 'no new rush while still blocked');
+  h.b._unblock(e);
+  assert.ok(h.runUntil(() => hits.length === 2, 6), 'non-lethal release re-arms even on immediate reblock');
+  assert.equal(h.b.errors.length, 0);
+});
+
+test('赏金猎人“骑士” keeps accelerating while blocked until hit, and a bind cancels it without restarting while blocked', () => {
+  const h = fight({ units: [{ chessId: 't_wall', row: 9, col: 5 }] });
+  h.step();
+  const e = h.spawn('enemy_1413_mmstck', { pos: [9, 10], route: walkLeft(9, 10) });
+  e.atkCd = 10;
+  const hits = [];
+  h.b.on('damaged', (c) => { if (c.source === e) hits.push(c); });
+  assert.ok(h.runUntil(() => !!e.blockedBy, 8));
+  const speedAtBlock = e.s.moveSpeed;
+  h.run(1);
+  assert.ok(speedAtBlock > e.base.moveSpeed);
+  assert.ok(near(e.s.moveSpeed, speedAtBlock + e.base.moveSpeed), 'adds two 50% layers over 1 s while blocked');
+  assert.equal(hits.length, 0);
+  h.b.applyStatus(e, 'bind', { duration: 0.5 });
+  assert.equal(e.findBuff('reg:mmstckRush'), null);
+  h.run(1.2);
+  assert.ok(near(e.s.moveSpeed, e.base.moveSpeed), 'still blocked after bind ends: rush does not restart');
+  assert.ok(h.runUntil(() => hits.length > 0, 10));
+  assert.equal(hits.length, 1);
+  assert.ok(hits[0].dmg.isAttack);
+  assert.equal(h.b.errors.length, 0);
+});
+
+test('赏金猎人“骑士” re-arms on lost block capacity, push and pull without a kill', () => {
+  for (const cause of ['capacity', 'push', 'pull']) {
+    const h = fight({ units: [{ chessId: 't_wall', row: 9, col: 5 }] });
+    h.step(1);
+    const e = h.spawn('enemy_1413_mmstck', { pos: [9, 10], route: walkLeft(9, 10) });
+    let hits = 0;
+    h.b.on('damaged', (c) => { if (c.source === e && c.dmg.tags.includes('mmstckRush')) hits++; });
+    assert.ok(h.runUntil(() => hits === 1, 12));
+    const wall = e.blockedBy;
+    if (cause === 'capacity') {
+      h.b.addBuff(wall, { key: 'test:release', mods: { blockCnt: -3 } });
+      h.step();
+    } else if (cause === 'push') {
+      h.b.push(e, 3, { dir: { x: 1, y: 0 }, fixed: true });
+    } else {
+      h.b.pull(e, 3, { to: { x: e.x + 3, y: e.y } });
+    }
+    assert.equal(e.blockedBy, null, cause);
+    h.run(0.6);
+    assert.ok(e.s.moveSpeed > e.base.moveSpeed, cause);
+    if (cause === 'capacity') h.b.removeBuff(wall, 'test:release');
+    assert.ok(h.runUntil(() => hits === 2, 10), cause);
+    assert.ok(wall.alive && e.alive);
+    assert.equal(h.b.errors.length, 0);
+  }
+});
+
+test('搏命养家者 cuts physical and arts hits after defence, itself included, once however many sources cover the target', () => {
+  for (const defs of [V, V11]) {
+    const h = fight({ defs: { enemies: defs.enemies, chess: CHESS } });
+    const e = put(h, 'enemy_10196_ubba', [9, 9]);
+    const hit = type => h.b.dealDamage({ source: null, target: e, amount: type === 'phys' ? 1400 : 400, type });
+    let atInjury;
+    h.b.addBuff(e, { key: 'test:observe', injury(c) { atInjury = c.amount; } });
+    assert.ok(near(hit('phys'), (1400 - e.s.def) * 0.75));
+    assert.ok(near(atInjury, (1400 - e.s.def) * 0.75));
+    assert.ok(near(hit('arts'), 400 * (1 - e.s.res / 100) * 0.75));
+    assert.ok(near(hit('true'), 400));
+    assert.ok(near(hit('elemental'), 400));
+    assert.ok(near(h.b.dealHPLose({ target: e, amount: 1400, type: 'phys' }), 1400 - e.s.def));
+    assert.ok(near(e.s.moveSpeed, e.base.moveSpeed));
+    // same-key official buffs override each other (overrideType DEFAULT, disableOverride false, as 庇护): a second
+    // source in range does not cut again (DESIGN §37.528)
+    put(h, 'enemy_10196_ubba', [9, 8]);
+    assert.ok(near(hit('arts'), 400 * (1 - e.s.res / 100) * 0.75));
+    assert.equal(h.b.errors.length, 0);
+  }
+});
+
+test('搏命养家者 aura tracks position, hiding, status immunity and source death before the next tick', () => {
+  const h = fight();
+  const e = put(h, 'enemy_10196_ubba', [9, 9]);
+  const t = put(h, 'enemy_1005_yokai', [9, 8], 'FLY');
+  const hit = () => h.b.dealDamage({ source: null, target: t, amount: 40, type: 'arts' });
+  const full = 40 * (1 - t.s.res / 100);
+  for (const sign of [-1, 1]) {
+    t.x = e.x + sign * 1.7;
+    assert.ok(near(hit(), full * 0.75), 'inclusive radius on both sides');
+    t.x = e.x + sign * 1.700001;
+    assert.ok(near(hit(), full), 'outside the radius');
+  }
+  t.x = e.x;
+  h.b._setHidden(e, true);
+  assert.ok(near(hit(), full));
+  h.b._setHidden(e, false);
+  h.b.applyStatus(e, 'stun', { duration: 1 });
+  h.b.applyStatus(e, 'silence', { duration: 1 });
+  assert.ok(!e.s.flags.stun && !e.s.flags.silence);
+  assert.ok(near(hit(), full * 0.75));
+  h.b.kill(e, null);
+  assert.ok(near(hit(), full));
+  assert.equal(h.b.errors.length, 0);
+});
+
+test('搏命养家者 stops protecting while carried, resumes on unload and ends on leak in the same frame', () => {
+  const h = fight({ units: [{ chessId: 't_wall', row: 9, col: 8 }] });
+  const e = put(h, 'enemy_10196_ubba', [9, 9]);
+  const t = put(h, 'enemy_1005_yokai', [9, 8], 'FLY');
+  const hit = () => h.b.dealDamage({ source: h.unit('t_wall'), target: t, amount: 40, type: 'arts' });
+  const full = 40 * (1 - t.s.res / 100);
+  assert.ok(near(hit(), full * 0.75));
+  const bus = put(h, 'enemy_1302_ymtro_2', [9, 9]);
+  h.step(1);
+  assert.ok(e.mem.carrier === bus && e.hidden);
+  assert.ok(near(hit(), full));
+  h.b.kill(bus, null);
+  assert.ok(!e.mem.carrier && !e.hidden);
+  assert.ok(near(hit(), full * 0.75));
+  assert.ok(near(h.b.dealDamage({ source: e, target: h.unit('t_wall'), amount: 40, type: 'arts' }), 40));
+  h.b.leak(e);
+  assert.ok(near(hit(), full));
+  assert.equal(h.b.errors.length, 0);
+});

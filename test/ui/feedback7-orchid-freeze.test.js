@@ -74,8 +74,9 @@ describe('#354: the card the 猎头顾问 freezes shows its frost', () => {
     assert.equal(priv.shop.frozen, true);
     assert.ok(priv.shop.slots.filter(Boolean).every((s) => s.frozen), 'every slot copies the toggle');
     assert.equal(slotFrozen(priv.shop.slots[0], priv.shop.frozen), true);
-    assert.equal(slotFrozen({ frozen: false }, true), true, 'a frame without per-slot flags: the toggle');
+    assert.equal(slotFrozen({ kind: 'chess', id: 'x' }, true), true, 'a frame without per-slot flags: the toggle');
     assert.equal(slotFrozen({ frozen: true }, false), true, 'a slot of its own: its flag');
+    assert.equal(slotFrozen({ frozen: false }, true), false, 'an unfrozen card in a frozen shop (风丸 纸片替身, GitHub #1107): its flag');
     assert.equal(slotFrozen({ frozen: false }, false), false);
     assert.equal(slotFrozen(null), false);
     h.m.dispose();
@@ -105,5 +106,28 @@ describe('#354: the card the 猎头顾问 freezes shows its frost', () => {
     assert.match(src, /cx\('shopbar', frozen && 'is-frozen'/, 'the bar\'s frame is the toggle');
     assert.match(src, /cx\('toolbtn', 'toolbtn--ice', frozen && 'is-on'\)/, 'the button is the toggle');
     assert.ok(DATA.bands.band_orchid, 'the band exists in the data');
+  });
+});
+
+describe('#1107: a 纸片替身 card in a frozen shop shows no frost', () => {
+  test('the DOM card and the canvas card model read the slot, not the toggle', async () => {
+    const { cardModelFromSlot } = await import('../../public/js/ui/shop/adapter/model.js');
+    const { h, ps } = orchid(14);
+    h.m.handle('p_0', { t: 'g.freeze' });
+    const priv = ps.privateView();
+    const i = priv.shop.slots.findIndex((s) => s && s.kind === 'chess');
+    // what 风丸's 纸片替身 leaves (server/match/bandCommandEffects.js): the toggle on, the new card unfrozen
+    priv.shop.slots[i] = { ...priv.shop.slots[i], frozen: false };
+    assert.equal(priv.shop.frozen, true);
+    for (const [k, s] of priv.shop.slots.entries()) {
+      if (!s) continue;
+      const props = { slot: s, idx: k, priv, frozen: slotFrozen(s, priv.shop.frozen), onBuy() {}, onDetail() {} };
+      const card = s.kind === 'item' ? ItemCard(props) : ChessCard(props);
+      assert.equal(k === i ? bare(card) : iced(card), true, `${s.id}: ${k === i ? 'no frost' : 'frost'}`);
+      assert.equal(cardModelFromSlot(s, k, priv).isFrozen, k !== i, `canvas ${s.id}`);
+    }
+    const { frozen: _drop, ...noFlag } = priv.shop.slots[i];
+    assert.equal(cardModelFromSlot(noFlag, i, priv).isFrozen, true, 'a frame without per-slot flags: the toggle');
+    h.m.dispose();
   });
 });

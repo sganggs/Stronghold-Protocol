@@ -119,7 +119,7 @@ function field(t, specs, extra = {}) {
       chessId: s.chessId ?? chessId(s.charId, !!s.elite),
       row: s.row, col: s.col,
       skillIndex: s.skillIndex ?? null,
-      moduleId: s.moduleId ?? null,
+      moduleId: s.moduleId ?? null, potential: s.potential,
     })),
   });
   h.heals = heals;
@@ -300,6 +300,21 @@ describe('regulation K4 shared kits', { concurrency: 1 }, () => {
     b.hp = b.s.maxHp;
     assert.ok(h3.runUntil(() => b.mem.downed === false, 2), 'revived');
     close(b.skill.sp - sp0, 8, 0.5, 'rally sp');
+  });
+
+  test('妮芙 心声: ASPD starts at ten bursts even when potential raises the ATK cap to twelve', (t) => {
+    for (const [potential, cap] of [[1, 10], [6, 12]]) {
+      const h = field(t, [{ charId: 'char_4146_nymph', row: 10, col: 5, elite: true, moduleId: 'uniequip_002_nymph', potential }]);
+      const u = h.unit(1);
+      const target = foe(h, [10, 8]);
+      const aspd = u.s.aspd;
+      for (let n = 1; n <= 13; n++) {
+        h.b.emit('elementBurst', { element: 'apoptosis', target });
+        h.step();
+        assert.equal(u.s.aspd - aspd, n >= 10 ? 12 : 0);
+        close(u.findBuff('nymph:key').mods.atkPct, 0.03 * Math.min(n, cap), 1e-9, 'ATK stacks');
+      }
+    }
   });
 
   test('妮芙 module 003 shortens the soul interval to the blackboard', (t) => {

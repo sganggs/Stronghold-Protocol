@@ -291,6 +291,25 @@ test('owned and shop transforms obey tier/bond constraints, while marks affect o
   function matchesYan(p) { return data.chess[p.id].bonds.includes('yanShip') && data.chess[p.id].tier <= 3; }
 });
 
+test('风丸 纸片替身 unfreezes only its target: the frozen neighbours stay, the new card is cleared at the prep end (GitHub #1107)', t => {
+  const { h, ps, use } = setup(t, 'band_transfer');
+  assert.ok(ps.freeze().ok);
+  const kept = ps.shop.slots.map((s, i) => (i > 0 && s && !s.sold ? { i, id: s.id, kind: s.kind } : null)).filter(Boolean);
+  assert.ok(kept.length >= 2, 'a frozen neighbour of each kind to keep');
+  assert.ok(use({ slot: 0 }).ok);
+  assert.equal(ps.shop.frozen, true, 'the 冻结 toggle stays on');
+  assert.equal(ps.shop.slots[0].frozen, false, 'the replaced card is not frozen');
+  assert.equal(ps.privateView().shop.slots[0].frozen, false, 'the wire carries the slot flag');
+  for (const k of kept) assert.equal(ps.shop.slots[k.i].frozen, true, `slot ${k.i} still frozen`);
+  h.drive(() => h.m.phase !== 'PREP');
+  assert.equal(ps.shop.slots[0], null, 'the unbought replacement is cleared with the prep');
+  for (const k of kept) assert.equal(ps.shop.slots[k.i]?.id, k.id, `slot ${k.i} kept`);
+  h.toPrep(2);
+  for (const k of kept) assert.equal(ps.shop.slots[k.i]?.id, k.id, `slot ${k.i} still there next round`);
+  assert.equal(ps.shop.slots[0]?.kind, 'chess', 'the first slot is refilled');
+  assert.ok(ps.shop.slots.every((s) => !s?.frozen) && !ps.shop.frozen, 'the round start unfreezes the shop');
+});
+
 test('copy preserves equipment, temporary elite/equipment and the layer cap alter only battle inputs', t => {
   const { ps, use } = setup(t, 'band_copy');
   const p = grant(ps, 4), itemId = Object.values(data.items).find(i => i.itemType === 'EQUIP' && i.isGolden && !/装备时销毁/.test(i.desc)).id;

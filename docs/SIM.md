@@ -233,6 +233,8 @@ replace the original body for that battle and are selected from the rightmost le
 
 Regulation (both halves), 遮天面包机 — enemy_10147_nsbomb (DESIGN §37.523, PR #1103). Default/Passive reads Passive.interval, range_radius and atk_scale. projectile_enemy_nsbomb has a 0.5 s lifetime and survives loss of its source. [ASSUMED] The bomb snapshots position and ATK at release. A blocked interval skips that drop.
 Regulation (both halves) & act1 (`_2`), 残党乐团圆号手与巫王乐团圆号手 — enemy_1373_ltnhor and its elite variant (DESIGN §37.524, PR #1104). The charge_sp effect gains one SP per normal attack. attackTwoTarget costs two SP and selects at most two targets. [ASSUMED] No concert variation signal in act1/act3, so switchMode stays in Default. Both targets use the attacker's range.
+Regulation (both halves), 赏金猎人“骑士” — enemy_1413_mmstck (DESIGN §37.526, PR #1105). Rush reads `Rush.enemy_mmstck_t[trigger].{interval,move_speed,trig_cnt}`, the first hit `FirstAttack.atk_scale`. Blocking gates starting a rush (`listener[b]`), not stacking once started (`trigger` keeps adding layers up to `trig_cnt` while blocked, as in `kitRush`). `statusApplied` clears the rush on stun or bind; `unblocked` re-arms it even on a same-tick reblock. [ASSUMED] The `dealt` hook samples the knight's own `s.moveSpeed` at impact before clearing the buff and submits one precomputed arts hit (`MELEE`, `NORMAL`, `noSp`, no second dodge roll); the bonus does not trigger another attack.
+Regulation (both halves), 搏命养家者 — enemy_10196_ubba (DESIGN §37.528, PR #1106). Talent1 cuts physical / arts damage to enemies within 1.7 (itself included) to 75 % at `damageApplying`, once per hit whatever the number of sources — see the damage-application note in §4.
 
 `SpawnSpec = { time, enemyKey, routeIndex, count=1, interval=0, mods:{hpMul,atkMul,defMul,resMul,speedMul,aspdAdd?,supplyHpMul?}, sourcePlayerId?,
 bounty?:{coins, ownerPlayerId}, tag?:'boss'|'part'|'escort'|'bounty', ownerPlayerId?, pos?:[r,c], route?:RouteSpec, countInTotal? }`.
@@ -929,6 +931,9 @@ the source's side):
 | `erosion` 侵蚀 | permanent DEF −100 (stacking `erosionDown`) then 800 phys, 10 s lock | permanent DEF −120 then 5000 元素伤害, 8 s lock |
 | `necrosis` (legacy spare gauge) | 12 s: 100 true/s, ATK −20 % | same |
 
+Tier-6 妮芙 with 心声 counts enemy `elementBurst` events for 凋亡. 窥心钥 grants `attack_speed` from
+`stack_cnt_check` stacks onward, while the ATK bonus continues up to `max_stack_cnt`.
+
 The per-second effects of an 凋亡 burst (both sides) come on the frame after the burst and then every second — fifteen in
 its 15 s (方舟测评#42 妮芙: the first 凋亡 damage the frame after the burst, then one each second; buff `firstTick`,
 DESIGN §37.521 — they were 1 s after the burst).
@@ -995,6 +1000,12 @@ A `hit` listener may still cancel or mutate the descriptor; an early cancellatio
 Within injury processing, priority precedes actual Buff acquisition order. Cancellation stops later defense
 resource consumption but qualifying `observeInjury` callbacks can still run. HP loss bypasses ordinary damage
 stages; gauge intake has its own pipeline.
+
+For example, 搏命养家者 (`enemy_10196_ubba`, both regulation versions, DESIGN §37.528, PR #1106) scales physical and
+arts damage to enemies at `damageApplying` by 0.75, before injury effects; true / elemental damage, HP loss and hits
+on operators are untouched. [ASSUMED] Once per hit however many sources cover the target: the official buffs of one
+key override each other (`disableOverride` false, as 庇护), though PRTS says 可叠加. [ASSUMED] Check centre distance ≤ 1.7 at application, including the source itself. Hidden
+or carried sources give no reduction.
 
 Final HP handling includes special-HP mapping, `fatal` prevention, statistics, `hpChanged` for nonzero HP loss,
 `modifierApplied`/`damageApplied` for positive ordinary damage, legacy `damaged`, hurt-SP and death handling.

@@ -1499,6 +1499,60 @@ function kitNsbomb(ab) {
   }];
 }
 
+/** 赏金猎人“骑士” (enemy_mmstck_t_listener[a/b], enemy_mmstck_t_atk). Neither talent is silenceable.
+ * Blocking gates starting a rush (`listener[b]`), not stacking once started (`trigger` has no block check,
+ * same structure as 萨卡兹穿刺手 `kitRush`). Only stun / bind clear the rush (`STUNNED` / `UNMOVABLE`).
+ * DamageViaAttr: MAGICAL / MELEE, _ignoreForSp. [ASSUMED] Check the listeners on status / release and each tick;
+ * sample the knight's own current MOVE_SPEED before map MOVE_SCALE; no second dodge roll (isDamageMissable: 0). */
+function kitMmstck(ab) {
+  const interval = tv(ab, 'Rush.enemy_mmstck_t[trigger].interval', 0.5);
+  const gain = tv(ab, 'Rush.enemy_mmstck_t[trigger].move_speed', 0.5);
+  const cap = tv(ab, 'Rush.enemy_mmstck_t[trigger].trig_cnt', 25);
+  const scale = tv(ab, 'FirstAttack.atk_scale', 550);
+  // STUNNED / UNMOVABLE only. The engine's flags.stun also includes freeze, sleep and levitation.
+  const held = (e) => e.buffs.some((x) => x.status === 'stun' || x.status === 'bind');
+  const reset = (b, e, a) => {
+    a.rushing = false;
+    a.layers = 0;
+    a.elapsed = 0;
+    b.removeBuff(e, 'reg:mmstckRush');
+  };
+  return [{
+    layers: 0, elapsed: 0,
+    spawn(b, e, a) { a.rushing = !e.blockedBy && !held(e); },
+    unblocked(c, b, e, a) { if (!a.rushing && !held(e) && !e.hidden) a.rushing = true; },
+    status(c, b, e, a) {
+      if (held(e)) reset(b, e, a);
+    },
+    tick(b, e, a, dt) {
+      if (held(e)) {
+        if (a.rushing) reset(b, e, a);
+        return;
+      }
+      if (e.hidden) return;
+      if (!a.rushing) {
+        if (e.blockedBy) return;
+        a.rushing = true;
+      }
+      if (a.layers >= cap || !(interval > 0)) return;
+      a.elapsed += dt;
+      if (a.elapsed + 1e-9 < interval) return;
+      a.elapsed -= interval;
+      a.layers++;
+      b.addBuff(e, { key: 'reg:mmstckRush', persist: true, mods: { moveMul: 1 + a.layers * gain } });
+    },
+    dealt(c, b, e, a) {
+      if (!a.rushing || !e.blockedBy || c.target !== e.blockedBy || c.dmg.isSkill) return;
+      const amount = e.s.moveSpeed * scale;
+      reset(b, e, a);
+      if (c.target.alive && c.target.hp > 0 && amount > 0) b.dealDamage({
+        source: e, target: c.target, amount, type: 'arts', calculation: 'precomputed', applyWay: 'MELEE',
+        attackType: 'NORMAL', noSp: true, canDodge: false, tags: ['enemyAbility', 'mmstckRush'],
+      });
+    },
+  }];
+}
+
 /**
  * 残党乐团圆号手 / 巫王乐团圆号手 (enemy_1373_ltnhor / _2): client prefab `enm_pfb_15`.
  * Normal attacks attach `enemy_ltnhor[charge_sp]` (+1 SP, not silenceable). Skill `attackTwoTarget`
@@ -1534,6 +1588,34 @@ function kitLtnhor(ab) {
         a.n = 0;
       }
       sync(e, a);
+    },
+  }];
+}
+
+/** 搏命养家者 (enemy_10196_ubba): Talent1 (enm_pfb_30 CircleCollider2D 1.7, ground and air, not silenceable) puts
+ * `enemy_ubba_damage_resistance` on every enemy in range: DamageScale ×(1 − damage_resistance) on physical / arts damage at
+ * ON_APPLYING_MODIFIER (after DEF / RES, before injury effects). [ASSUMED] One cut per hit however many sources cover the
+ * target: buffs of this key override each other (`overrideType` DEFAULT, `disableOverride` false), the way 庇护 「同名效果
+ * 取最高」 is built (`damage_resistance[bonus]`, also an event DamageScale); 极速闪避's `charge_atk_speed_on_evade` has the
+ * same flags and its text says 「不可叠加」. PRTS's 「可叠加」 disagrees — the template wins, DESIGN §37.528.
+ * [ASSUMED] Include self and check centres at damage application. Suspend while hidden or carried. The template's
+ * FinishBuffsById (`_checkBuffSource` false) would also lift the cut when one of two overlapping sources ends; not
+ * modelled — the cut holds while any source covers the target.
+ * [ASSUMED] No source of ubtower_warning_mask[target] found in regulation. Leave pursuit inactive. */
+const UBBA_RADIUS = 1.7;
+function kitUbba(ab) {
+  const factor = 1 - tv(ab, 'Talent1.damage_resistance', 0.25);
+  return [{
+    spawn(b, e) {
+      // Read membership at damage time, including movement and non-death removal earlier in this frame.
+      b.on('damageApplying', (c) => {
+        if (c.ubbaCut || !e.alive || !e.deployed || e.hidden || e.removed || e.mem.carrier) return;
+        const t = c.target;
+        if (t.side !== 'enemy' || (c.dmg.type !== 'phys' && c.dmg.type !== 'arts')) return;
+        if (hypot(t.x - e.x, t.y - e.y) > UBBA_RADIUS + 1e-9) return;
+        c.ubbaCut = true;
+        c.amount *= factor;
+      }, { owner: e });
     },
   }];
 }
@@ -1608,4 +1690,6 @@ export const REGULATION_KITS = Object.freeze({
   enemy_10147_nsbomb: kitNsbomb,
   enemy_1373_ltnhor: kitLtnhor,
   enemy_1373_ltnhor_2: same(kitLtnhor),
+  enemy_1413_mmstck: kitMmstck,
+  enemy_10196_ubba: kitUbba,
 });

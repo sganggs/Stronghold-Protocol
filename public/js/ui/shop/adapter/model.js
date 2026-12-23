@@ -103,9 +103,10 @@ export function cardModelFromSlot(slot, index, priv, opts = {}) {
     currCoin: Number(priv && priv.funds) || 0,
     isChar: kind !== 'item',
     isEmpty: !slot || !!slot.sold,
-    // Per-slot frozen OR the toggle, the same precedence as the DOM bar slotFrozen (shopBar.js, GitHub #354): a
-    // 猎头顾问 copy stays frozen while the toggle is off.
-    isFrozen: !!(slot && (slot.frozen || shop.frozen)),
+    // The slot's own frozen flag, the toggle only for a frame without one — the same rule as the DOM bar slotFrozen
+    // (shopBar.js): a 猎头顾问 copy stays frozen while the toggle is off (GitHub #354), a 纸片替身 card is not frozen while
+    // it is on (GitHub #1107).
+    isFrozen: !!slot && (typeof slot.frozen === 'boolean' ? slot.frozen : !!shop.frozen),
     isHandFull: !!(flags && flags.isHandFull),
     // The seat may not buy at all (not editable): the card draws the prefab's unbuyable matte, and host.js folds it
     // into aria-disabled — without changing the panel state (avalid stays true; see ShopCanvas.viewOf).
