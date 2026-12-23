@@ -11,6 +11,7 @@ import { ERR, PHASE } from '../../shared/constants.js';
 import { checkLoadout } from '../../shared/protocol.js';
 import { DATA, makeMatch, give, giveItem, checkInvariants, legalTileFor } from './harness.js';
 import { botPrep } from '../../server/match/bot.js';
+import { getVersionData } from '../../server/data.js';
 
 const SILENCE = 'chess_char_2_02_a';
 const CATHY = 'chess_char_4_11_a';
@@ -190,6 +191,38 @@ test('bots re-aim placed devices with every layout: a device left facing an oper
     h.m.dispose();
   }
   assert.ok(devices >= 12, `devices checked: ${devices}`);
+});
+
+test('bots stand 罗比菈塔\'s 造型仪 beside an operator on a ground tile, facing it (§37.536)', () => {
+  // on the best attack tiles, as other summons, 30 of 36 faced nobody; it gives nothing to an operator on a 高台
+  const data = getVersionData('act3autochess@V3_1_1'), MACHINE = 'token_10018_robrta_mach';
+  const D = { RIGHT: [0, 1], LEFT: [0, -1], UP: [1, 0], DOWN: [-1, 0] };
+  const ranged = Object.keys(data.chess).filter((id) => id.endsWith('_a') && data.chess[id].position === 'RANGED' && !data.chess[id].hidden);
+  let devices = 0, high = 0;
+  for (const seed of [1, 2, 3, 4]) {
+    const h = makeMatch({ data, mode: 'coop', modeId: 'mode_multi_normal', humans: 1, bots: 1, seed }).start();
+    h.toPrep(4, { band: 'band_amiya' });
+    h.setStage('act3autochess_m11');   // (10, 4) is a 高台
+    const bp = h.ps('ai_0');
+    for (const p of [...bp.board.values(), ...bp.hand.filter(Boolean)]) if (p.kind === 'chess') bp.returnCopies(p);
+    bp.board.clear();
+    bp.hand.fill(null);
+    bp.recompute();
+    for (const id of ['chess_char_3_19_a', ...ranged.slice(4 * seed, 4 * seed + 2)]) give(h.m, bp, id);
+    botPrep(h.m, bp);
+    const map = bp.deployMap();
+    for (const [k, p] of bp.board) {
+      if (p.kind === 'chess' && map.get(k) === 'ranged') high++;
+      if (p.kind !== 'token' || p.id !== MACHINE) continue;
+      devices++;
+      const [r, c] = k.split(',').map(Number), d = D[p.dir ?? 'RIGHT'], front = `${r + d[0]},${c + d[1]}`;
+      assert.equal(bp.board.get(front)?.kind, 'chess', `seed ${seed}: the device at ${k} (${p.dir}) faces an operator`);
+      assert.equal(map.get(front), 'melee', `seed ${seed}: the operator at ${front} stands on the ground`);
+    }
+    h.m.dispose();
+  }
+  assert.ok(devices >= 6, `devices checked: ${devices}`);
+  assert.ok(high >= 1, `operators on the 高台, which the third device leaves alone: ${high}`);
 });
 
 test('a summon card needs its owner on the board; the owner withdrawn takes its summons along', () => {

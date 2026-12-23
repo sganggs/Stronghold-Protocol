@@ -61,7 +61,7 @@
 //      The summon cards of the placed operators (赫默's 医疗探机, 伺夜's 狼群 …; user playtest #6) are placed after
 //      them on the best remaining tiles — a tactician's 援军 (狼群 / 流形) only on a tile of its owner's attack range
 //      (its tactical point: PlayerState.summonRange, the server's legality; player report #9 after 0.1.0) —, 凯瑟琳's
-//      支援装置 next to the best operator no device faces yet, facing it. Legality is the server's: the bot plans on the deploy map (board.js legalTiles) and
+//      支援装置 and 罗比菈塔's 造型仪 next to the best operator no device faces yet, facing it. Legality is the server's: the bot plans on the deploy map (board.js legalTiles) and
 //      a tile g.move refuses is skipped for the next best one.
 //   5. items by what they do (itemTarget): equipment on the strongest deployed damage dealers (survival items on
 //      blockers, bond signature items on a member), 信标 on a bench single, 拟态物质 on a pair, 博士投影 (both
@@ -4019,9 +4019,11 @@ function liftTokens(ps) {
 
 /**
  * Summons that help the operator on the tile they face (range 1-1: their own tile + the one in front) instead of
- * covering the enemy path: 凯瑟琳's 爬行号·防护单元 (a hand piece since user playtest #6).
+ * covering the enemy path: 凯瑟琳's 爬行号·防护单元 (a hand piece since user playtest #6), 罗比菈塔's 全自动造型仪 (§37.536).
  */
-const FRONT_SUPPORT_TOKENS = new Set(['token_10041_cathy_catsld']);
+const FRONT_SUPPORT_TOKENS = new Set(['token_10041_cathy_catsld', 'token_10018_robrta_mach']);
+/** Those that only reach a unit on a 近战位 tile: the 造型仪 gives nothing to an operator on a 高台. */
+const MELEE_SUPPORT_TOKENS = new Set(['token_10018_robrta_mach']);
 /** Device tile offsets around an operator (behind it — enemies come from the gates on the right —, above, below, in front) and the facing that points back at it. */
 const SUPPORT_SPOTS = Object.freeze([[0, -1, 'RIGHT'], [1, 0, 'DOWN'], [-1, 0, 'UP'], [0, 1, 'LEFT']]);
 
@@ -4041,7 +4043,8 @@ function supportSpot(m, ps, p) {
     const [dr, dc] = rotateOffset(0, 1, pieceDir(q));
     faced.add(tileKey(r + dr, c + dc));
   }
-  const ops = [...ps.board.entries()].filter(([k, q]) => q.kind === 'chess' && !faced.has(k)).map(([k, q]) => [k, (ps.gd || m.gd).chess(q.id)]).filter(([, c]) => c)
+  const reaches = (k) => !faced.has(k) && (!MELEE_SUPPORT_TOKENS.has(p.id) || map.get(k) === 'melee');
+  const ops = [...ps.board.entries()].filter(([k, q]) => q.kind === 'chess' && reaches(k)).map(([k, q]) => [k, (ps.gd || m.gd).chess(q.id)]).filter(([, c]) => c)
     .sort((a, b) => Number(isBlocker(b[1])) - Number(isBlocker(a[1])) || dpsOf(b[1]) - dpsOf(a[1]) || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
   for (const [k] of ops) {
     const [r, c] = parseKey(k);
