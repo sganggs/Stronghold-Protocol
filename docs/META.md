@@ -662,7 +662,7 @@ Every handler method is `(ctx, ev)`; `ev` is shared by all handlers of one dispa
 | hook | when | `ev` |
 |---|---|---|
 | `onIncome` | ROUND_START, before the income is credited | `{ round, income, pending }` — write `ev.income` / `ev.pending` (e.g. 老鲤 withholds R1–R2 income until R3) |
-| `onRoundStart` | ROUND_START, after income / shop roll | `{ round }` |
+| `onRoundStart` | ROUND_START, after income / shop roll | `{ round, restocked }` — `restocked` is false when the shop was frozen |
 | `onPrepStart` | PREP opens (after 机变) | `{ round }` — the strategies' 「进入休整期时」 / 「休整期开始时」 grants (老鲤, 松桐, 杜宾, 娜仁图亚, the `preparation_start_*` keys; GitHub #851, DESIGN §35.24) and the operators' 「<进入休整期时>」 traits (SERVER_PREP_START, §2.3; DESIGN §35.53) |
 | `onPrepEnd` | prep end, before funds are cleared | `{ round }` |
 | `onGain` | a chess / item was acquired (buy, reward, grant, merge result) | `{ piece, kind:'chess'|'item', source }` |
