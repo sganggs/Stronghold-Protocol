@@ -618,7 +618,7 @@ export class FunnelFx {
   skill(v, on) {
     const U = this.of(v);
     if (!U) return false;
-    const was = U.skillOn;
+    const was = U.skillOn ?? U.out.size > 0;   // (a view built while the skill ran saw no 'on')
     U.skillOn = !!on;
     if (!this.active()) return false;
     if (on && !was) {

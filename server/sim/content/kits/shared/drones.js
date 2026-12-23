@@ -81,8 +81,10 @@ export function releasedDrones({ n = 1, tag, onHit = null, shotless = false }) {
         strike(battle, unit, d);
         if (unit.mem.released !== rel) return;   // (the hit ended the skill: she fell to a reflected blow)
       }
-      // the skill ticks before the attack countdown of its step: this tick is what is left of a cycle that ends now
+      // the skill ticks before the attack countdown of its step: this tick is what is left of a cycle that ends now. On the
+      // skill's last tick the attack that is due is her ordinary one again (the skill is over by the attack check)
       if (!shotless || !unit.canAct || unit.s.flags.disarm || unit.atkCd > dt + 1e-9) return;
+      if (unit.skill.kind === 'duration' && unit.skill.timeLeft <= dt + 1e-9) return;
       const t = acquireTargets(battle, unit, unit.profile)[0];
       if (!t) return;
       restartAttackCycle(battle, unit);

@@ -419,6 +419,17 @@ describe('the floating units in a battle (funnelfx.js)', () => {
     assert.equal(live('u_body'), 2, 'her S2 shots fly');
   });
 
+  test('a view built while the skill runs (it saw no skill event): the units still come home as the skill ends', async () => {
+    const { w, view, frame, live } = await setup();
+    const u = view(1, 'char_902_uav', { skill: 1, v: { flags: SKILL } });
+    view(9, 'enemy_905_dummy', { x: 7, y: 5 });
+    frame();
+    w.simFx('drone', 7, 5, { id: 1 }); frame();
+    assert.deepEqual([live('u_hit_l'), live('u_tok')], [1, 0], 'out on its target');
+    w.skill(u, false); u.flags = 0; frame();
+    assert.deepEqual([live('u_hit_l'), live('u_tok')], [0, 1], 'home at once');
+  });
+
   test('two remote units: an fx names its unit, else the k-th of a frame is unit k, each its own groups; the skill start shows the added unit with its appear', async () => {
     const { w, view, frame, live, count } = await setup();
     const i = view(1, 'char_903_ice', { skill: 1 });

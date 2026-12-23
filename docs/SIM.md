@@ -1304,7 +1304,10 @@ flag alters movement or 失衡.
   ASPD, their hits with it — client `_timeMode` 0 with `_maxAnimScale` −1, §37.530 / §37.531; `_maxAnimScale` 1 is a fixed clip). A clip whose hit is the unit's attack (塔露拉 / 贝洛内 / 号角 S1) restarts
   its attack cycle at the cast in the kit's `onStart` [ASSUMED], as for an attack made then (the interval at the cast): the
   next attack one interval after the cast (or at the clip's end if that is later), also when a stun over the hit frame
-  loses the hit. `ai.js restartAttackCycle` sets it, with one more tick when the unit's attack countdown has not run yet in
+  loses the hit. The client's skill class tells the two apart (§37.542): a `ReplacementSkill` / `ReplacementSkillFixed` takes the
+  place of the attack and its interval (号角 / 贝洛内 / 暴雨 S1); a `CastSkill` is a cast of its own and leaves the attack's
+  cooldown alone — one that has run out is an attack as the clip ends (褐果 S1, 乌啾 S2; 塔露拉 S1 is one too and still
+  restarts here [ASSUMED]). `ai.js restartAttackCycle` sets it, with one more tick when the unit's attack countdown has not run yet in
   this tick (a cast from the skill tick or between steps) and none for a cast in the attack check (DEFAULT, right before
   an attack): §37.520's fixed `+ dt` put that next attack a frame late (Grok review of §37.521).
   A timed skill (duration / ammo / toggle) starts its 黄条 at the cast unless SkillSpec `windup` (s, or a function of the
@@ -1727,7 +1730,8 @@ export function install(battle) {
     for (const p of battle.players) {
       const bond = p.bonds.preciShip;
       if (!bond?.active || bond.tier < 2) continue;
-      for (const u of p.units) if (u.def.bonds?.includes('preciShip') || isRangedOp(u))   // 远程位 or 可以放置于远程位 (§37.515); 第一期: isRangedOp only (§37.540)
+      // 远程位 or 可以放置于远程位 (§37.515); 第一期 has no clause for the members (§37.540)
+      for (const u of p.units) if (isRangedOp(u) || (!isFirstPeriod() && u.def.bonds?.includes('preciShip')))
         battle.addBuff(u, { key: 'bond:preci', persist: true, allowDead: true, mods: { defIgnorePct: 0.3, resIgnorePct: 0.3 } });
     }
   });

@@ -147,7 +147,7 @@ for (const c of MOVING) {
     if (!u.skill.active) u.skill.activate('test');
     const s0 = strikes(h, u).length;
     assert.ok(h.runUntil(() => hits(h, u, e).length >= 2 * c.n, 6));
-    near(hits(h, u, e)[0].t, strikes(h, u)[s0].t + TICK, 'the swing under way sends them');
+    near(hits(h, u, e)[0].t, strikes(h, u)[s0].t + TICK, 'her first attack from the start on sends them');
     assert.equal(additions(h, u).length, seen, 'and no attack from the start on has the addition');
     const full = u.s.atk * u.s.atkScaleMul, v = volleys(hits(h, u, e));
     for (const k of [0, 1]) {
@@ -163,6 +163,19 @@ for (const c of MOVING) {
     done(h);
   });
 }
+
+test("澄闪 S3: an attack due on the skill's last tick is her ordinary one again: no drone is sent for nothing and she waits no further interval", (t) => {
+  const { h, u } = field(t, CASES.find((c) => c.shotless));
+  open(h, u);
+  assert.ok(h.runUntil(() => u.skill.timeLeft <= TICK + 1e-9, 40));
+  const n = h.eventsOf('fx').filter((e) => e[1] === 'droneLock').length;
+  u.atkCd = TICK / 2;
+  h.step();
+  assert.equal(u.skill.active, false, 'the last tick');
+  assert.equal(h.eventsOf('fx').filter((e) => e[1] === 'droneLock').length, n);
+  assert.ok(u.swing, 'her attack starts as the skill ends');
+  done(h);
+});
 
 test('澄闪: a drone that self-destructs comes back and leaves with her next attack — one hit per interval, never two in a tick —, its ramp going on against the same enemy', (t) => {
   for (const c of CASES.filter((x) => x.name.startsWith('澄闪'))) {

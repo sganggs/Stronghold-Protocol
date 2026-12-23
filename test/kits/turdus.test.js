@@ -98,5 +98,6 @@ test('S2 is a cast of 1.5 s: the HP is paid at its start, the heal leaves on 0.6
   while (u.skill.active && n < 60) { h.step(); n++; }   // loop-cap: test guard
   assert.equal(n, 45, 'frames of the clip');
   assert.equal(heals.length, chain, 'no attack in the clip');
-  assert.ok(h.runUntil(() => heals.length > chain, 3), 'then she heals as before');
+  assert.ok(u.swing, 'her heal starts as the clip ends: a cast of its own (`CastSkill`) leaves her attack interval alone');
+  assert.ok(h.runUntil(() => heals.length > chain, 1), 'then she heals as before');
 });

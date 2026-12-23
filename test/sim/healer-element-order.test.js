@@ -41,6 +41,8 @@ test('行医: allies of the same HP ratio go by their heaviest element damage, �
   c.elem.anger = 0;
   b.elem.neural = 300;
   assert.deepEqual(patients(), [a, b], 'equal: the earlier deployed');
+  a.deploySeq = c.deploySeq + 1;   // (redeployed since)
+  assert.deepEqual(patients(), [b, a], 'by the deployment, not the order in the list');
 });
 
 test('行医: the HP ratio comes before the element damage', () => {
@@ -50,6 +52,8 @@ test('行医: the HP ratio comes before the element damage', () => {
   assert.deepEqual(patients(), [b, a]);
   a.hp = b.hp;
   assert.deepEqual(patients(), [a, b]);
+  [a.elem.burn, b.elem.burn] = [0, 900];
+  assert.deepEqual(patients(), [b, a], 'the element damage, not the deployment');
 });
 
 test('other healers neither heal element damage nor order by it', () => {
