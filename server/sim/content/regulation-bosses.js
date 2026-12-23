@@ -635,7 +635,8 @@ function kitBeast(ab) {
             key: 'reg:overload', persist: true, visible: true,
             mods: { moveMul: tv(ab, 'Overload.move_speed', 2), atkPct: tv(ab, 'Overload.atk', 0.5) },
           });
-          e.blockWeight = tv(ab, 'Overload.block_volume', 1);
+          // enemy_dyjsfg_t[overload] AddEnemyBlockVolume: added to the slots it already takes (2 in its 最终攻势 fields → 3)
+          e.blockWeight = (e.blockWeight ?? 1) + tv(ab, 'Overload.block_volume', 1);
           b.fx('phase', { x: e.x, y: e.y, id: e.id, kind: 'overload' });
         }
         a.tram = (a.tram ?? 0) + dt;
