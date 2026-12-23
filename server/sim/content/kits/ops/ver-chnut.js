@@ -24,6 +24,8 @@ function chnut(_bb, chess, def) {
   const { skills, skill } = kitSkills(chess, def, (id, rec, sbb) => {
     if (id === S1) return {
       id, kind: chargeKind(rec),
+      // S1 is a charged heal on the normal attack cadence: the cast replaces this attack and consumes its cycle.
+      consumesAttack: true,
       onStart({ battle, unit }) {
         const patient = pickPatient(battle, unit);
         if (!patient) return;
