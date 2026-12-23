@@ -30,7 +30,7 @@
 //   up to max_target ground enemies of the skill range (picked then) take atk_scale × ATK physical, and those of 重量 ≤ value
 //   (3) are levitated `levitate` s; no attack and no SP (attack SP included) until frame 30. The clip speeds up with ASPD
 //   like 贝洛内's S1 (client skchr_irene_2 `_timeMode` 0, `_maxAnimScale` −1, `_affectedBySlowDown` 0; §37.531): once her
-//   attack interval is under 30 frames (from 131 ASPD) it lasts one interval, its strike as far into it. It is never cast
+//   attack interval is under 30 frames (from 133 ASPD, whole frames) it lasts one interval, its strike as far into it. It is never cast
 //   without a ground enemy she can strike in the 3-12 (castIf): the client's skill prefab (battle/prefabs/[uc]skills,
 //   skchr_irene_2) sets `_useTriggerInManualMode` 1 with a SkillTrigger of `_minTargetNum` 1 on a ground selector
 //   (`_targetMotion` 1) — so the 第三期 ALWAYS row (engine SP_FULL) waits for one too, and a flyer alone opens it in no
