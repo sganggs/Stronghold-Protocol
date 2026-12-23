@@ -29,7 +29,7 @@ export function frontAlly(battle, unit) {
 }
 
 /** Largest element gauge: the heaviest element damage of a unit (「元素损伤最严重」). */
-export { elementLoad as elemLoad } from '../../../attack/element.js';
+export { elementLoad as elemLoad } from '../../../attack.js';
 
 /** Magazine written in a skill text ("装有9发子弹") when the flattened blackboard has no ammo key. 0 when the text has none. */
 export function ammoInText(desc) {

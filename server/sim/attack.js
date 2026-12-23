@@ -11,7 +11,7 @@ export { makeDamageInfo, mitigate };
 export { hasHp, isHpLoss, periodicDamage, damageAttackType, damageApplyWay,
   damageDodgeMode, cancelDamage } from './attack/helpers.js';
 export { attackInput } from './attack/calculation.js';
-export { burstLocked, elementView, palsyBuff } from './attack/element.js';
+export { burstLocked, elementLoad, elementView, palsyBuff } from './attack/element.js';
 export { reserveTransfer } from './attack/transfer.js';
 
 /** Build one mutable instance; attribution is never smuggled into its source. */
