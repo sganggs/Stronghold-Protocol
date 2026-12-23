@@ -127,10 +127,10 @@ function turdus(_bb, chess) {
           return true;
         };
         /** The hop a healed 乌啾 adds, without a falloff — again when it reaches another one. */
-        const freeJumps = () => { while (isTurdus(prev) && jump(k)); };
+        const freeJumps = () => { while (isTurdus(prev) && jump(k)); };   // loop-cap: every hop takes an ally not in `seen`
         if (isTurdus(primary)) base *= tScale;
         freeJumps();
-        while (k < count - 1 && jump(k + 1)) { k++; freeJumps(); }
+        while (k < count - 1 && jump(k + 1)) { k++; freeJumps(); }   // loop-cap: the hops of the trait, S1's too
         if (unit.mem.turdusReached) unit.mem.turdusReached.push(...reached);
       };
       battle.on('beforeAttack', (ctx) => {
