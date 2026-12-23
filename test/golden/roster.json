@@ -2247,10 +2247,10 @@
         "enemy_1415_mmkabi_2": [1,0,1,0,40456],
         "enemy_2003_rockman": [1,0,1,1517,9273]
       },
-      "hooks": [1,158,6222,621,620,1469,1716,5498,94,147,61,59,59,23072,2767,25,130,53,1,94,2,3,0],
-      "events": {"atk":659,"bounty":2,"cast":4,"deploy":25,"die":94,"dmg":1509,"engage":9,"fx":642,"heal":478,"layer":2,"leak":53,"rate":137,"skill":120,"spawn":145,"status":765},
+      "hooks": [1,158,6222,621,620,1469,1716,5498,94,147,61,59,59,23072,2768,25,130,53,1,94,2,3,0],
+      "events": {"atk":659,"bounty":2,"cast":4,"deploy":25,"die":94,"dmg":1509,"engage":9,"fx":642,"heal":478,"layer":2,"leak":53,"rate":137,"skill":120,"spawn":145,"status":767},
       "fx": {"airstrike":15,"aoe":4,"burst":3,"displace":2,"explode":11,"expose":464,"frostNova":17,"garrison":2,"healField":15,"link":1,"phase":1,"snow":37,"sunBurst":2,"talent":7,"telegraph":1,"wanted":60},
-      "snaps": "cd91ba93 dd4e4ae2 eebe83cb 81a8071e e24b5524 ed61eda0 85deb2d8 d2b12937 9bb6e915 90c6ae35 dc5472f6 3bf09bd3 da2521b3 2472f742 41fccfce 537ecac8 a6c3b2cd 9dd43e32 f6a1e6ac 82c05367 dddd948f"
+      "snaps": "cd91ba93 dd4e4ae2 eebe83cb 81a8071e e24b5524 ed61eda0 85deb2d8 a71129e9 9c8e3391 28485ca4 443347e7 15568868 bdb98930 8b497ae5 9d033c21 2c24af9b 721b0cfa 3bd1791d 4f9e4983 51079acc 82fe6648"
     },
     "roster-037": {
       "about": "pass 1 band 7: chess_char_6_06_b chess_char_6_15_b chess_char_6_07_b chess_char_6_04_b chess_char_6_05_b chess_char_6_08_b chess_char_6_09_b chess_char_6_11_b chess_char_6_12_b chess_char_6_13_b chess_char_6_14_b chess_char_6_16_b token_10017_skadi2_dedant token_10030_mlyss_wtrman",
