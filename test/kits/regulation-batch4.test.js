@@ -322,105 +322,146 @@ test('风絮: liftoff heal, extra airborne ally, splash', (t) => {
   near(splashHeal.amount, w.s.atk * 0.4);
 });
 
-test('罗比菈塔: board and automatic 造型仪 survive 活性源石, the 机动盾牌 still takes damage', (t) => {
-  use(t);
-  const tokenId = 'token_10018_robrta_mach';
-  const machine = (uid, row, col) => ({ kind: 'token', uid, ownerUid: 1, tokenId, row, col, dir: 'RIGHT' });
-  const op = { uid: 1, chessId: chessId('char_484_robrta', false), row: 10, col: 7, dir: 'RIGHT', skillIndex: 0 };
-  const start = (units) => began(makeBattle({
-    data: new DataSource(DATA), stageId: 'act3autochess_m04', autoFinish: false, units,
-  }));
-  // Board order can list a device before its owner. Both (10,6) and (11,6) have 活性源石.
-  const h = start([
-    machine(2, 10, 6), op, machine(3, 9, 4), machine(4, 12, 5),
-    { uid: 5, chessId: chessId('char_1034_jesca2', false), row: 11, col: 7, skillIndex: 0 },
-    { kind: 'token', uid: 6, ownerUid: 5, tokenId: 'token_10032_jesca2_jckshd', row: 11, col: 6 },
-  ]);
-  const owner = h.unit(1);
-  const devices = h.allies().filter((u) => u.defId === tokenId);
-  assert.equal(devices.length, 3);
-  assert.equal(owner.mem.craftsman.stock, owner.mem.craftsman.cap, 'the opening pieces are free, as 白铁\'s');
-  assert.equal(owner.findBuff('robrta:shield').shieldHits, 2);
-  const shield = h.unit(6), before = shield.hp;
-  const auto = start([op]);
-  const check = (field, dev) => {
-    assert.ok(dev.findBuff('terrain:infection'));
-    assert.equal(dev.s.flags.noHeal, true);
-    const hp = dev.hp;
-    field.run(2.1);
-    assert.equal(dev.alive, true);
-    assert.equal(dev.hp, hp);
-    assert.equal(field.battle.errorCount, 0);
-  };
-  check(h, h.unit(2));
-  check(auto, auto.unit(tokenId));
-  assert.ok(shield.hp < before);
-  h.battle.retreat(owner);
-  assert.ok(devices.every((d) => !d.alive && d.removeReason === 'expired'));
-});
-
-test('罗比菈塔 S2: the device it gives at its end is placed beside the board one; a board piece returns on its own tile for one stock', (t) => {
-  use(t);
-  const tokenId = 'token_10018_robrta_mach';
-  const h = began(fight('char_484_robrta', {
-    skill: 1, enemies: false, col: 7,
-    allies: [{ uid: 2, kind: 'token', tokenId, ownerUid: 1, row: 10, col: 6, dir: 'RIGHT' }],
-  }));
-  const owner = h.unit(1), dev = h.unit(2), stock = owner.mem.craftsman;
-  const count = () => h.allies().filter((u) => u.defId === tokenId).length;
-  assert.equal(stock.stock, stock.cap, 'full after her deployment');
-  assert.equal(owner.skill.activate('manual'), true);
-  owner.skill.end('manual');
-  assert.equal(count(), 2, '「技能结束时获得一个造型仪」: one more on the field');
-  assert.equal(stock.stock, stock.cap - 1);
-  for (let i = 0; i < 4; i++) {
-    h.run(3.1); // past the operation cooldown
-    owner.skill.gainSp(999, 'test');
-    assert.equal(owner.skill.activate('manual'), true, `cast ${i + 2}`);
-    owner.skill.end('manual');
-  }
-  assert.equal(count(), owner.mem.robrtaField, 'up to the field cap');
-  assert.equal(stock.stock, stock.cap, 'over it only the stock grows');
-  h.battle.retreat(owner);
-  assert.equal(count(), 0);
-  assert.equal(h.battle.redeploy(owner, { free: true }), true);
-  h.run(dev.base.respawnTime - 0.1);
-  assert.equal(count(), 0);
-  h.run(0.2);
-  assert.equal(count(), 1);
-  assert.ok(dev.alive && dev.s.flags.invulnerable);
-  assert.deepEqual([dev.tileR, dev.tileC], [10, 6]);
-  assert.equal(stock.stock, stock.cap - 1);
-  assert.equal(owner.findBuff('robrta:shield').shieldHits, 2);
-  assert.equal(h.battle.errorCount, 0);
-});
-
-test('罗比菈塔 S2: board pieces waiting to come back keep their places — with CRA-X (stock 4) never a fourth device on the field', (t) => {
-  use(t);
-  const tokenId = 'token_10018_robrta_mach';
+/** 罗比菈塔 at (10, 7) facing right, with 造型仪 on the board: [row, col, dir]. */
+const MACHINE = 'token_10018_robrta_mach';
+const machine = ([row, col, dir = 'RIGHT'], i) => ({ kind: 'token', uid: 21 + i, ownerUid: 1, tokenId: MACHINE, row, col, dir });
+function salon(devices, { elite = false, moduleId, skill = 1, allies = [], stageId, timeLimit = 200 } = {}) {
   const h = began(makeBattle({
-    data: new DataSource(DATA), autoFinish: false,
+    data: new DataSource(DATA), stageId, autoFinish: false, timeLimit,
     units: [
-      { uid: 1, chessId: chessId('char_484_robrta', true), moduleId: 'uniequip_002_robrta', skillIndex: 1, row: 10, col: 7, dir: 'RIGHT' },
-      ...[[10, 6], [9, 4], [12, 5]].map(([row, col], i) => ({ kind: 'token', uid: 2 + i, ownerUid: 1, tokenId, row, col, dir: 'RIGHT' })),
+      { uid: 1, chessId: chessId('char_484_robrta', elite), moduleId, row: 10, col: 7, dir: 'RIGHT', skillIndex: skill, carryState: { sp: 999 } },
+      ...allies, ...devices.map(machine),
     ],
   }));
-  const owner = h.unit(1), stock = owner.mem.craftsman;
-  const count = () => h.allies().filter((u) => u.defId === tokenId).length;
-  assert.deepEqual([count(), stock.cap, owner.mem.robrtaField], [3, 4, 3]);
-  h.battle.retreat(owner);
-  assert.equal(h.battle.redeploy(owner, { free: true }), true);
-  assert.equal(count(), 0, 'the pieces wait out their redeploy time');
-  owner.skill.gainSp(999, 'test');
-  assert.equal(owner.skill.activate('manual'), true);
-  owner.skill.end('manual');
-  assert.equal(count(), 0, 'three pieces are on their way back: no room for another');
-  h.battle.getPlayer(owner.ownerId).dp = 99;
-  assert.ok(h.runUntil(() => count() === 3, 20), 'all three are back');
-  h.run(2);
-  assert.equal(count(), 3);
-  assert.equal(stock.stock, 1);
-  assert.equal(h.battle.errorCount, 0);
+  const owner = h.unit(1);
+  const shield = (u) => u.buffs.filter((b) => b.key.startsWith('robrta:shield')).map((b) => b.shieldHits);
+  const up = () => h.allies().filter((u) => u.defId === MACHINE);
+  const hit = (u, type = 'true') => { const hp = u.hp; h.battle.dealDamage({ source: null, target: u, amount: 10, type }); return hp - u.hp; };
+  return { ...h, h, owner, stock: owner.mem.craftsman, ps: h.battle.getPlayer(owner.ownerId), shield, up, hit };
+}
+
+test('罗比菈塔: 造型仪 on 活性源石 take no damage and leave with her; the 机动盾牌 there is still hurt', (t) => {
+  use(t);
+  // Board order can list a device before its owner. Both (10,6) and (11,6) have 活性源石.
+  const s = salon([[10, 6], [9, 4], [12, 5]], {
+    skill: 0, stageId: 'act3autochess_m04',
+    allies: [
+      { uid: 5, chessId: chessId('char_1034_jesca2', false), row: 11, col: 7, skillIndex: 0 },
+      { kind: 'token', uid: 6, ownerUid: 5, tokenId: 'token_10032_jesca2_jckshd', row: 11, col: 6 },
+    ],
+  });
+  const devices = s.up();
+  assert.equal(devices.length, 3);
+  assert.equal(s.stock.stock, s.stock.cap, 'the opening pieces are free, as 白铁\'s');
+  const dev = s.unit(21), hp = dev.hp, jack = s.unit(6), before = jack.hp;
+  assert.ok(dev.findBuff('terrain:infection'));
+  assert.equal(dev.s.flags.noHeal, true);
+  s.run(2.1);
+  assert.equal(dev.alive, true);
+  assert.equal(dev.hp, hp);
+  assert.ok(jack.hp < before);
+  assert.deepEqual(s.shield(s.owner), [2], 'the one facing her');
+  s.battle.retreat(s.owner);
+  assert.ok(devices.every((d) => !d.alive && d.removeReason === 'expired'));
+  assert.equal(s.battle.errorCount, 0);
+});
+
+test('罗比菈塔: a 造型仪 stands 25 s and is back on its tile 15 s later, for its cost and one of the stock (§37.536)', (t) => {
+  use(t);
+  for (const [elite, moduleId, cap, cost] of [[false, undefined, 3, 5], [true, 'uniequip_002_robrta', 4, 3]]) {
+    const s = salon([[10, 6]], { elite, moduleId, skill: 0 });
+    const dev = s.unit(21);
+    assert.equal(s.stock.stock, cap);
+    s.run(24.9);
+    assert.equal(dev.alive, true);
+    near(s.owner.s.def, s.owner.base.def * 1.33, 1e-4);
+    s.run(0.2);
+    assert.equal(dev.alive, false);
+    assert.equal(dev.removeReason, 'expired');
+    near(s.owner.s.def, s.owner.base.def, 1e-4);
+    assert.deepEqual(s.shield(s.owner), []);
+    s.ps.dp = 0;
+    s.run(14.8);
+    assert.equal(dev.alive, false);
+    s.ps.dp = cost - 1;   // the time is over, the DP not there yet (it comes back 1 a second)
+    s.run(0.9);
+    assert.equal(dev.alive, false);
+    assert.equal(s.stock.stock, cap);
+    s.run(0.5);
+    assert.equal(dev.alive, true);
+    assert.deepEqual([dev.tileR, dev.tileC], [10, 6]);
+    assert.ok(s.ps.dp < 1, `${s.ps.dp} DP left`);
+    assert.equal(s.stock.stock, cap - 1);
+    s.run(0.1);
+    assert.deepEqual(s.shield(s.owner), [2], 'its layers are new');
+    // an empty stock keeps it away
+    s.stock.stock = 0;
+    s.ps.dp = 99;
+    s.run(45);
+    assert.equal(dev.alive, false);
+    s.stock.stock = 1;
+    s.run(0.5);
+    assert.equal(dev.alive, true);
+    assert.equal(s.battle.errorCount, 0);
+  }
+});
+
+test('罗比菈塔 S2: its end puts one in the stock and none on the field; her next deployment fills it', (t) => {
+  use(t);
+  const s = salon([[10, 6]]);
+  s.stock.stock = 1;
+  assert.equal(s.owner.skill.activate('manual'), true);
+  s.owner.skill.end('manual');
+  assert.equal(s.stock.stock, 2);
+  assert.equal(s.up().length, 1);
+  s.battle.retreat(s.owner);
+  assert.equal(s.up().length, 0);
+  assert.equal(s.battle.redeploy(s.owner, { free: true }), true);
+  assert.equal(s.stock.stock, 3);
+  s.ps.dp = 99;
+  s.run(14.9);
+  assert.equal(s.up().length, 0);
+  s.run(0.5);
+  assert.deepEqual(s.up().map((d) => [d.id, d.tileR, d.tileC]), [[s.unit(21).id, 10, 6]]);
+  assert.equal(s.stock.stock, 2);
+  assert.equal(s.battle.errorCount, 0);
+});
+
+test('罗比菈塔: no 造型仪 on the board, none in the battle — as 白铁 without his devices', (t) => {
+  use(t);
+  const s = salon([]);
+  s.run(1);
+  assert.equal(s.owner.skill.activate('manual'), true);
+  s.owner.skill.end('manual');
+  s.run(1);
+  assert.equal(s.battle.allyUnits.filter((d) => d.defId === MACHINE).length, 0);
+  assert.equal(s.stock.stock, 3);
+  assert.equal(s.battle.errorCount, 0);
+});
+
+test('造型仪: the layers are the device\'s — whoever stands on its tile spends them, the next one gets the rest', (t) => {
+  use(t);
+  const s = salon([[11, 7, 'DOWN']], { allies: [ally(2, 'char_328_cammou', 9, 4)] });
+  const other = s.unit(2);
+  s.run(0.1);
+  assert.deepEqual([s.shield(s.owner), s.shield(other)], [[2], []]);
+  assert.equal(s.hit(s.owner, 'arts'), 0, 'any type of damage');
+  assert.deepEqual(s.shield(s.owner), [1]);
+  assert.equal(s.battle.relocate(s.owner, 10, 5), true);
+  s.run(0.1);
+  assert.deepEqual(s.shield(s.owner), []);
+  near(s.owner.s.def, s.owner.base.def, 1e-4);
+  assert.equal(s.battle.relocate(other, 10, 7), true);
+  s.run(0.1);
+  assert.deepEqual(s.shield(other), [1], 'what she left');
+  near(other.s.def, other.base.def * 1.33, 1e-4);
+  assert.equal(s.hit(other), 0);
+  assert.deepEqual(s.shield(other), []);
+  assert.equal(s.hit(other), 10);
+  s.run(1);
+  assert.deepEqual(s.shield(other), [], 'a spent device gives no more');
+  near(other.s.def, other.base.def * 1.33, 1e-4);
+  assert.equal(s.battle.errorCount, 0);
 });
 
 test('罗比菈塔: a board device leaves the stock full with or without CRA-X and preserves both skill triggers', (t) => {
@@ -457,50 +498,45 @@ test('罗比菈塔: a board device leaves the stock full with or without CRA-X a
   }
 });
 
-test('罗比菈塔: the device buffs her, a second does not stack, and both leave with her', (t) => {
+test('造型仪: two on one unit are one DEF bonus and two shields, spent one after the other and before her own', (t) => {
   use(t);
-  const h = fight('char_484_robrta', { skill: 0, col: 4, enemies: false });
-  began(h);
-  const u = h.unit(1);
-  const devs = () => h.battle.allyUnits.filter((d) => d.ownerUnit === u && d.defId === 'token_10018_robrta_mach');
-  const up = () => devs().filter((d) => d.alive);
-  assert.equal(up().length, 1);
-  const dev = up()[0];
-  assert.equal(dev.tileR, u.tileR);
-  assert.equal(dev.tileC, u.tileC - 1);
-  assert.equal(dev.dir, 'RIGHT');
-  assert.equal(u.findBuff('robrta:def').mods.defPct, 0.33);
-  near(u.s.def, u.base.def * 1.33, 1e-4);
-  assert.equal(u.findBuff('robrta:shield').shieldHits, 2);
-  assert.equal(u.mem.craftsman.stock, 2);
-  assert.equal(u.mem.craftsman.cap, 3);
-  // The device's two shield hits each cancel one instance, so the killing blow is the third.
-  for (let i = 0; i < 3 && u.alive; i++) h.battle.dealDamage({ source: null, target: u, amount: u.hp + 500, type: 'true' });
-  assert.equal(u.alive, false);
-  assert.equal(u.removeReason, 'killed');
-  assert.ok(devs().every((d) => !d.alive && d.removeReason === 'expired'));
+  const s = salon([[10, 6], [11, 7, 'DOWN']]);
+  s.battle.addBuff(s.owner, { key: 'test:own', shieldHits: 1 });
+  s.run(0.1);
+  near(s.owner.s.def, s.owner.base.def * 1.33, 1e-4);
+  assert.deepEqual(s.shield(s.owner), [2, 2]);
+  assert.deepEqual([s.hit(s.owner), s.hit(s.owner), s.hit(s.owner), s.hit(s.owner)], [0, 0, 0, 0]);
+  assert.deepEqual(s.shield(s.owner), []);
+  assert.equal(s.owner.findBuff('test:own').shieldHits, 1);
+  assert.equal(s.hit(s.owner), 0);
+  assert.equal(s.hit(s.owner), 10);
+  // one of them leaving takes its own bonus only: the other still reaches her
+  s.battle.retreat(s.unit(22), { reason: 'expired' });
+  s.run(0.1);
+  near(s.owner.s.def, s.owner.base.def * 1.33, 1e-4);
+  s.battle.retreat(s.unit(21), { reason: 'expired' });
+  s.run(0.1);
+  near(s.owner.s.def, s.owner.base.def, 1e-4);
+  assert.equal(s.battle.errorCount, 0);
+});
 
-  const r = fight('char_484_robrta', { skill: 0, col: 5, enemies: false });
-  began(r);
-  const o = r.unit(1);
-  const gone = () => r.battle.allyUnits.filter((d) => d.ownerUnit === o && d.defId === 'token_10018_robrta_mach');
-  assert.equal(gone().filter((d) => d.alive).length, 1);
-  r.battle.retreat(o);
-  assert.equal(o.removeReason, 'retreat');
-  assert.ok(gone().every((d) => !d.alive && d.removeReason === 'expired'));
-
-  const s2 = fight('char_484_robrta', { skill: 1, col: 4, enemies: false });
-  began(s2);
-  const b = s2.unit(1);
-  const machines = () => s2.battle.allyUnits.filter((d) => d.ownerUnit === b && d.defId === 'token_10018_robrta_mach' && d.alive);
-  assert.equal(machines().length, 1);
-  assert.equal(b.skill.activate('manual'), true);
-  assert.equal(b.skill.end('manual'), undefined);
-  assert.equal(b.skill.active, false);
-  assert.equal(machines().length, 2);
-  assert.equal(b.mem.craftsman.stock, 2);
-  assert.equal(b.mem.craftsman.cap, 3);
-  assert.equal(b.findBuff('robrta:shield').shieldHits, 2);
+test('造型仪: it reaches a ranged operator and a summon on a 近战位 tile, and nobody on a 高台', (t) => {
+  use(t);
+  const s = salon([[9, 4], [11, 4], [12, 3, 'LEFT']], {
+    allies: [
+      { uid: 2, chessId: chessId('char_1027_greyy2', false), row: 9, col: 5, skillIndex: 0 },
+      { uid: 5, chessId: chessId('char_1034_jesca2', false), row: 10, col: 9, skillIndex: 0 },
+      { kind: 'token', uid: 6, ownerUid: 5, tokenId: 'token_10032_jesca2_jckshd', row: 11, col: 5 },
+      { uid: 3, chessId: chessId('char_4222_taraxa', false), row: 12, col: 2, skillIndex: 0 },
+    ],
+  });
+  s.run(0.1);
+  const grid = s.battle.grid;
+  assert.equal(s.unit(2).def.position, 'RANGED');
+  assert.deepEqual([[9, 5], [11, 5], [12, 2]].map(([r, c]) => grid.blockable(r, c)), [true, true, false]);
+  assert.deepEqual([2, 6, 3].map((uid) => s.shield(s.unit(uid))), [[2], [2], []]);
+  assert.deepEqual([2, 6, 3].map((uid) => !!s.unit(uid).findBuff('robrta:def')), [true, true, false]);
+  assert.equal(s.battle.errorCount, 0);
 });
 
 test('乌有: S1 window, ambush, merchant retreat, S2 branches', (t) => {
@@ -627,9 +663,12 @@ test('a 60-second battle of all nine does not throw', (t) => {
   ];
   const h = makeBattle({
     data: new DataSource(DATA), seed: 4, timeLimit: 60, autoFinish: false,
-    units: lineup.map(([charId, row, col], i) => ({
-      uid: i + 1, chessId: chessId(charId, false), row, col, skillIndex: 0, carryState: { sp: 999 },
-    })),
+    units: [
+      ...lineup.map(([charId, row, col], i) => ({
+        uid: i + 1, chessId: chessId(charId, false), row, col, skillIndex: 0, carryState: { sp: 999 },
+      })),
+      { kind: 'token', uid: 21, ownerUid: 7, tokenId: MACHINE, row: 11, col: 2, dir: 'RIGHT' },
+    ],
     enemies: [{ key: DOG, time: 0, pos: [9, 10], mods: { hpMul: 30 } }],
   });
   h.run(60);
@@ -639,7 +678,7 @@ test('a 60-second battle of all nine does not throw', (t) => {
     assert.ok(u && u.deploySeq > 0, charId);
   }
   const robrta = h.unit(chessId('char_484_robrta', false));
-  const devs = h.battle.allyUnits.filter((d) => d.ownerUnit === robrta && d.defId === 'token_10018_robrta_mach');
-  assert.ok(devs.length >= 1);
-  if (!robrta.alive) assert.ok(devs.every((d) => !d.alive));
+  const dev = h.unit(21);
+  assert.equal(dev.ownerUnit, robrta);
+  if (!robrta.alive) assert.equal(dev.alive, false);
 });

@@ -1,93 +1,81 @@
-// server/sim/content/kits/ops/ver-robrta.js — 罗比菈塔 (char_484_robrta), 规程·序列Ⅰ.
-// Board 造型仪 follow the craftsman rules of 白铁 (op-ironmn.js): the placed pieces deploy with the board for free, her stock is
-// full after each of her deployments, and a piece that left comes back on its own tile for one of it. [ASSUMED] A lineup with no
-// device pieces gets one placed at each of her deployments instead. The device S2 gives at its end is placed at once either way.
-// Every device runs the same machine kit.
-// The def% / shield duration are the token talent; the chess talent blackboard is only the carried count.
+// server/sim/content/kits/ops/ver-robrta.js — 罗比菈塔 (char_484_robrta), 规程·序列Ⅰ (§37.536).
+// Her 全自动造型仪 are the pieces the player put on the board, under the craftsman rules of 白铁 (op-ironmn.js): they deploy with the
+// board for free, her stock is full after each of her deployments, a piece that left comes back on its own tile for its cost and
+// one of the stock, and all of them leave with her. No piece on the board: no device in the battle, as with 白铁. The end of S2 only
+// adds to the stock (client buff charge_token[refresh]).
+// A device (client prefab token_10018_robrta_mach, talent "1+"; PRTS 全自动造型仪, 罗比菈塔 备注) stands for its talent's `duration`,
+// then withdraws (withdraw_target_as_dead_when_buff_finish). While it stands, whoever is on a 近战位 tile of its 1-1 — an operator
+// of any class or a summon (selector `professionMask` 767, tile `buildableType` 1) — has the DEF bonus and the device's 护盾.
+// The DEF and the duration are the token's talent blackboard, the layers its sentence; the chess's own blackboard is the stock.
 
-import { offsetTile } from '../../../dir.js';
-import { num, summonTileFree, talentBb, traitBb, up } from '../shared/tier1.js';
+import { alliesInGridOf, num, talentBb, traitBb, up } from '../shared/tier1.js';
 import { kitSkills, posDur } from '../shared/version.js';
-import { deviceReturn, deviceState, devicesLeaveWithOwner, devicesUp, rechargeDevices } from './op-ironmn.js';
+import { deviceAura, deviceReturn, deviceState, devicesLeaveWithOwner, rechargeDevices } from './op-ironmn.js';
 
 const S1 = 'skchr_robrta_1';
 const S2 = 'skchr_robrta_2';
 const TOKEN = 'token_10018_robrta_mach';
+/** "防御加成不叠加": one buff however many devices reach the unit (client buff robrta_mach_t[def], `disableOverride` 0). */
+const DEF = 'robrta:def';
+/** PRTS 罗比菈塔 备注 "该护盾的优先级为+1000": its layers go before every other 护盾 / 屏障 of the unit. */
+const SHIELD_PRIORITY = 1000;
 
-function shieldLayers(desc) {
-  const m = /(\d+)层/.exec(String(desc || ''));
-  return m ? +m[1] : 0;
+/** The 护盾 layers of the talent sentence ("并获得2层护盾"): no blackboard key holds them. */
+function shieldLayers(chess) {
+  const m = /(\d+)层/.exec(String((chess?.talents ?? []).find((t) => t?.index === 0)?.desc ?? ''));
+  return m ? +m[1] : 2;
 }
 
-function faceOwner(r, c, owner) {
-  const tr = owner.tileR, tc = owner.tileC;
-  if (tr === r + 1 && tc === c) return 'UP';
-  if (tr === r - 1 && tc === c) return 'DOWN';
-  if (tc === c + 1 && tr === r) return 'RIGHT';
-  if (tc === c - 1 && tr === r) return 'LEFT';
-  return owner.dir;
+/**
+ * The device's 护盾 on the units `served` returns. The layers belong to the device (client buffs robrta_mach_t[count_1] /
+ * [count_2] on it): a unit leaving its tile hands what is left to the next one there, and a spent device has none to give until it is
+ * deployed again (PRTS "护盾来源基于装置，总次数可分别作用于先后部署于其作用格的多个单位"). Every type of damage; two devices on
+ * one unit are spent one after the other.
+ */
+function deviceShield(battle, dev, layers, served) {
+  let left = 0;
+  const held = new Map();   // unit → its buff
+  const sync = () => {
+    for (const b of held.values()) left = Math.min(left, b.shieldHits);
+    const want = up(dev) && left > 0 ? served() : [];
+    for (const [a, b] of held) if (!want.includes(a) || !a.buffs.includes(b)) { battle.removeBuff(a, b); held.delete(a); }
+    for (const a of want) {
+      const b = held.get(a);
+      if (b) { b.shieldHits = left; continue; }
+      held.set(a, battle.addBuff(a, { key: `robrta:shield:${dev.id}`, shieldHits: left, injuryPriority: SHIELD_PRIORITY, visible: true, source: dev, tags: ['talent', 'device'] }));
+    }
+  };
+  battle.on('deploy', (ctx) => { if (ctx.unit === dev) left = layers; }, { owner: dev });
+  battle.on('tick', sync, { owner: dev });
+  battle.on('block', (ctx) => { if (held.has(ctx.target)) sync(); }, { owner: dev });
+  battle.on('death', (ctx) => { if (ctx.unit === dev || held.has(ctx.unit)) sync(); }, { owner: dev, priority: 10 });
 }
 
-function deviceTile(battle, unit) {
-  for (const [dr, dc] of [[0, -1], [0, 1], [1, 0], [-1, 0]]) {
-    const [r, c] = offsetTile(unit.tileR, unit.tileC, dr, dc, unit.dir);
-    if (summonTileFree(battle, r, c)) return [r, c];
-  }
-  return null;
-}
-
-function tokenTalent(battle, owner) {
-  const td = battle.tokenDef(TOKEN, owner);
-  const list = td?.talents ?? [];
-  return list.find((t) => t?.bb && (t.bb.def != null || t.bb.duration != null)) ?? null;
-}
-
-function machineKit(owner) {
+function machineKit(dev, layers) {
+  const bb = (dev.def?.talents ?? []).find((t) => t?.bb?.duration != null)?.bb ?? {};
+  const defPct = num(bb.def), duration = num(bb.duration);
   return {
     trait: { noAttack: true },
-    install(battle, dev) {
-      // PRTS 全自动造型仪: 禁疗、无敌. Untargetable alone does not stop tile damage.
+    install(battle) {
+      // PRTS 备注 "持有禁疗、无敌": tile damage (活性源石) cannot hurt it either
       battle.addBuff(dev, { key: 'robrta:device', flags: { noHeal: true, invulnerable: true }, persist: true, allowDead: true });
+      const served = () => alliesInGridOf(battle, dev, dev.def?.rangeGrid ?? [[0, 0], [0, 1]])
+        .filter((a) => a !== dev && a.ground && battle.grid.blockable(a.tileR, a.tileC));
+      let life = 0;
       battle.on('deploy', (ctx) => {
-        if (ctx.unit !== dev) return;
-        const talent = tokenTalent(battle, owner);
-        const defPct = num(talent?.bb?.def);
-        const dur = num(talent?.bb?.duration);
-        let layers = shieldLayers(talent?.desc) || shieldLayers(talent?.descRaw);
-        // [ASSUMED] 2 only when the token sentence has no 层 count. The built sentence says 2层.
-        if (!(layers > 0)) layers = 2;
-        const [r, c] = offsetTile(dev.tileR, dev.tileC, 0, 1, dev.dir);
-        const a = battle.unitAt(r, c);
-        if (!a || a.kind !== 'op' || a.side !== 'ally') return;
-        if (a.def?.position !== 'MELEE' && a.profile?.attack !== 'melee') return;
-        if (!(dur > 0)) return;
-        if (defPct > 0) battle.addBuff(a, { key: 'robrta:def', mods: { defPct }, duration: dur, refresh: 'replace', source: dev, tags: ['talent'] });
-        if (layers > 0) battle.addBuff(a, { key: 'robrta:shield', shieldHits: layers, duration: dur, refresh: 'replace', visible: true, source: dev, tags: ['talent'] });
+        if (ctx.unit !== dev || !(duration > 0)) return;
+        const n = ++life;
+        battle.after(duration, () => { if (up(dev) && life === n) battle.retreat(dev, { reason: 'expired' }); }, { owner: dev });
       }, { owner: dev });
+      if (defPct > 0) deviceAura(battle, dev, { key: DEF, select: served, mods: () => ({ defPct }) });
+      deviceShield(battle, dev, layers, served);
     },
   };
 }
 
-function placeDevice(battle, unit) {
-  const st = deviceState(unit);
-  // the field cap counts the board pieces waiting to come back to their own tiles too: they return without asking it
-  const waiting = (unit.mem.robrtaBoard ?? []).filter((d) => !up(d)).length;
-  if (st.stock <= 0 || devicesUp(unit).length + waiting >= (unit.mem.robrtaField || 1)) return null;
-  const tile = deviceTile(battle, unit);
-  if (!tile) return null;
-  const [r, c] = tile;
-  st.stock -= 1;
-  const dev = battle.spawnToken(unit, TOKEN, r, c, {
-    dir: faceOwner(r, c, unit), untargetable: true, kit: machineKit(unit),
-  });
-  if (!dev) { st.stock += 1; return null; }
-  st.devices.add(dev);
-  battle.fx('summon', { x: dev.x, y: dev.y, id: dev.id, src: unit.id });
-  return dev;
-}
-
 function robrta(_bb, chess, def) {
   const stockCap = Math.max(1, Math.floor(num(talentBb(chess, 0).cnt, 3) + num(traitBb(chess).cnt)));
+  const layers = shieldLayers(chess);
   const { skills, skill } = kitSkills(chess, def, (id, rec, sbb) => {
     if (id === S1) return {
       kind: 'duration', duration: posDur(rec),
@@ -97,38 +85,25 @@ function robrta(_bb, chess, def) {
       kind: 'duration', duration: posDur(rec),
       mods: { blockCnt: num(sbb.block_cnt), defPct: num(sbb.def) },
       attack: { noAttack: true },
-      onEnd({ battle, unit }) {
-        if (!up(unit)) return;
-        rechargeDevices(unit, num(sbb['robrta_s_2[recharge].cnt']));
-        // 「技能结束时获得一个造型仪」. [ASSUMED] It is deployed at once with no separate DP payment — this battle has no placement
-        // phase for unplaced stock —, up to the field cap; over it the stock alone grows.
-        placeDevice(battle, unit);
-      },
+      // 「技能结束时获得一个造型仪」: into the stock, for a later return of a board piece
+      onEnd({ unit }) { if (up(unit)) rechargeDevices(unit, num(sbb['robrta_s_2[recharge].cnt'])); },
     };
     return { kind: 'instant' };
   });
   return {
     skills, skill,
     install(battle, unit) {
-      const td = battle.tokenDef(TOKEN, unit);
-      unit.mem.robrtaField = Math.max(1, Math.floor(num(td?.stats?.deployLimit ?? td?.deployLimit, 3)));
       const st = deviceState(unit);
       st.cap = stockCap;
-      // As for 白铁, bind the actual board pieces before the initial deployment (operators precede tokens).
+      // as 白铁's: her board pieces are set up before the initial deployment (operators precede tokens)
       for (const dev of battle.allyUnits) {
         if (dev.kind !== 'token' || dev.defId !== TOKEN || dev.ownerUnit !== unit || dev.alive || dev.deployed) continue;
         if (dev.kit) battle.offOwner(dev);
-        battle._setupUnit(dev, machineKit(unit));
+        battle._setupUnit(dev, machineKit(dev, layers));
         deviceReturn(battle, dev, unit);
         st.devices.add(dev);
       }
-      const board = unit.mem.robrtaBoard = [...st.devices];
-      battle.on('deploy', (ctx) => {
-        if (ctx.unit !== unit) return;
-        st.stock = stockCap; // as 白铁's: the opening pieces are free, each return spends one (deviceReturn)
-        // [ASSUMED] Without board pieces, place one behind her if possible, facing her.
-        if (!board.length) placeDevice(battle, unit);
-      }, { owner: unit });
+      battle.on('deploy', (ctx) => { if (ctx.unit === unit) st.stock = stockCap; }, { owner: unit });
       devicesLeaveWithOwner(battle, unit);
     },
   };

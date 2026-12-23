@@ -122,12 +122,13 @@ export function rechargeDevices(unit, n) {
 }
 
 /**
- * Keep buff `key` (one per device: `disableOverride`) on every operator `select` returns, exactly while it does; `mods(a)`
- * re-read whenever `sig()` changes (a skill switching the device's mode). Removed from everyone when the device leaves.
+ * Keep buff `key` (one per device: `disableOverride`; a key shared by several devices is one effect, 罗比菈塔's 造型仪) on every
+ * unit `select` returns, exactly while it does; `mods(a)` re-read whenever `sig()` changes (a skill switching the device's mode).
+ * Removed from everyone when the device leaves — a shared one comes back from another device still reaching the unit.
  */
 export function deviceAura(battle, dev, { key, select, mods, sig = () => 0 }) {
   const held = new Map(); // operator → signature it was given
-  const drop = (a) => { if (a.findBuff(key)) battle.removeBuff(a, key); held.delete(a); };
+  const drop = (a) => { const cur = a.findBuff(key); if (cur && cur.source === dev) battle.removeBuff(a, cur); held.delete(a); };
   battle.on('tick', () => {
     if (!up(dev)) { for (const a of [...held.keys()]) drop(a); return; }
     const want = select();
