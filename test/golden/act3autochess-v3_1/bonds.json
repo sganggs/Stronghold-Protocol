@@ -269,25 +269,24 @@
       "errors": {"count":0,"kinds":[]},
       "players": {"p1":{"killed":16,"total":16,"perfect":true,"leaks":0,"leaksUncounted":0,"coins":0,"dmg":99450,"bossDmg":0,"heal":0,"deaths":1,"layerGains":{"egirShip":7}}},
       "units": [
-        ["p1",1,"op","chess_char_3_10_a",1,null,4302.35,1,2,5,3861,11,0,6,1],
+        ["p1",1,"op","chess_char_3_10_a",1,null,4302.35,1,2,5,4461,11,0,6,1],
         ["p1",2,"op","chess_char_1_03_a",0,null,974.48,1,5,9,64800,2744,0,38,1],
         ["p1",3,"op","chess_char_3_19_a",1,null,0,0,7,0,0,2717,0,0,0],
-        ["p1",4,"op","chess_char_3_22_a",1,null,2334.22,1,9,2,9900,718,0,24,1],
+        ["p1",4,"op","chess_char_3_22_a",1,null,2334.22,1,8,2,9900,718,0,24,1],
         ["p1",5,"op","chess_char_3_24_a",1,null,2575.38,1,3,0,0,0,0,0,0],
         ["p1",6,"op","chess_char_3_20_a",1,null,2604.25,1,4,0,0,0,0,0,0],
         ["p1",7,"op","chess_char_3_21_a",1,null,2142.25,1,6,0,0,0,0,0,1],
         ["p1",8,"op","chess_char_2_24_a",0,null,2149.22,1,1,0,20289,0,0,18,1],
-        ["p1",9,"token","token_10018_robrta_mach",null,null,100,1,10,0,0,0,0,0,0],
-        ["p1",10,"token","token_10018_robrta_mach",null,null,100,1,11,0,600,0,0,15,0],
-        ["p1",11,"token","token_10041_cathy_catsld",null,null,100,1,12,0,0,0,0,0,null],
-        ["p1",12,"token","token_10041_cathy_catsld",null,null,100,1,13,0,0,0,0,0,null],
-        ["p1","~1","token","token_10018_robrta_mach",null,null,100,0,8,0,0,0,0,0,null]
+        ["p1",9,"token","token_10018_robrta_mach",null,null,100,0,9,0,0,0,0,0,null],
+        ["p1",10,"token","token_10018_robrta_mach",null,null,100,0,10,0,0,0,0,0,null],
+        ["p1",11,"token","token_10041_cathy_catsld",null,null,100,1,11,0,0,0,0,0,null],
+        ["p1",12,"token","token_10041_cathy_catsld",null,null,100,1,12,0,0,0,0,0,null]
       ],
       "enemies": {"enemy_1116_liprr":[11,11,0,772,54450],"enemy_1116_liprr_2":[4,4,0,118,27000],"enemy_1121_lifbos":[1,1,0,2582,18000]},
-      "hooks": [1,29,2238,166,166,197,199,0,17,18,5,5,0,6512,1,16,16,0,1,18,3,0,0],
-      "events": {"atk":197,"deploy":13,"die":18,"dmg":199,"engage":5,"fx":15,"layer":3,"rate":24,"skill":14,"spawn":29,"status":29},
-      "fx": {"aoe":1,"devour":2,"garrison":1,"liberate":4,"overclock":1,"phase":3,"substitute":1,"summon":1,"swap":1},
-      "snaps": "26f46332 9e05f221 72fa8aed d04509b0 03904ea2 6d8fb299 e4f79374 6432119f"
+      "hooks": [1,28,2238,151,151,182,184,0,17,19,5,5,0,6512,1,16,16,0,1,18,3,0,0],
+      "events": {"atk":182,"deploy":12,"die":19,"dmg":184,"engage":4,"fx":14,"layer":3,"rate":24,"skill":10,"spawn":28,"status":27},
+      "fx": {"aoe":1,"devour":2,"garrison":1,"liberate":4,"overclock":1,"phase":3,"substitute":1,"swap":1},
+      "snaps": "b1594ab9 08e2ff80 effb067a 85d85758 09b0ee30 4243e4e7 ad3ed12c a9b9bfa9"
     },
     "bond-egirShip-high": {
       "about": "阿戈尔 high: tier 2 layers 999; chess_char_1_03_b chess_char_3_10_b chess_char_4_16_b chess_char_4_10_b chess_char_3_11_b chess_char_4_11_b chess_char_2_24_b chess_char_4_17_b",
@@ -1091,8 +1090,8 @@
         ["p1",6,"op","chess_char_3_21_a",1,null,1516.02,1,10,2,18689,198,0,35,1],
         ["p1",7,"op","chess_char_3_18_a",1,null,1595,1,11,1,25098,0,0,12,1],
         ["p1",8,"op","chess_char_2_07_a",1,null,1291.4,1,6,0,13561,0,0,14,2],
-        ["p1",9,"token","token_10018_robrta_mach",null,null,100,1,14,0,0,0,0,0,0],
-        ["p1",10,"token","token_10018_robrta_mach",null,null,100,1,15,0,0,0,0,0,0],
+        ["p1",9,"token","token_10018_robrta_mach",null,null,100,0,14,0,0,0,0,0,null],
+        ["p1",10,"token","token_10018_robrta_mach",null,null,100,0,15,0,0,0,0,0,null],
         ["p1",11,"token","token_10041_cathy_catsld",null,null,100,1,12,0,0,0,0,0,null],
         ["p1",12,"token","token_10041_cathy_catsld",null,null,100,1,13,0,0,0,0,0,null],
         ["-","~1","device","trap_1105_accrate",null,null,100,1,1,0,0,0,0,0,null],
@@ -1101,10 +1100,10 @@
         ["p1","~1","token","token_10022_kazema_shadow",null,null,1873,0,29,1,10512,0,0,12,null]
       ],
       "enemies": {"enemy_1116_liprr":[11,8,3,136,67252],"enemy_1116_liprr_2":[4,4,0,204,37325],"enemy_1118_lidbox_2":[2,0,2,10384,18796]},
-      "hooks": [1,33,1699,187,187,240,241,0,16,22,9,9,0,5391,19,18,17,5,1,17,1,0,0],
-      "events": {"atk":218,"deploy":13,"die":17,"dmg":241,"engage":8,"fx":13,"layer":1,"leak":5,"rate":20,"skill":22,"spawn":33,"status":58},
+      "hooks": [1,33,1699,187,187,240,241,0,16,24,9,9,0,5391,19,18,17,5,1,17,1,0,0],
+      "events": {"atk":218,"deploy":13,"die":19,"dmg":241,"engage":8,"fx":13,"layer":1,"leak":5,"rate":20,"skill":18,"spawn":33,"status":58},
       "fx": {"aoe":2,"garrison":1,"liberate":2,"overclock":1,"phase":4,"substitute":1,"summon":1,"takeoff":1},
-      "snaps": "eac6b16d 63467df8 4dee0cf6 ca3ac626 6f39c86f eda3a304"
+      "snaps": "8058a2ff 790658df a20546dd c485a958 7fc8dd03 d6d04793"
     },
     "bond-miraShip-high": {
       "about": "奇迹 high: tier 1 layers 999; chess_char_2_11_b chess_char_5_24_b chess_char_4_03_b chess_char_2_07_b chess_char_5_25_b chess_char_4_01_b chess_char_4_02_b chess_char_4_04_b",
@@ -1804,8 +1803,8 @@
         ["p1",6,"op","chess_char_3_21_a",1,null,1713.8,1,6,0,0,0,0,0,1],
         ["p1",7,"op","chess_char_3_18_a",1,null,1595,1,7,0,0,0,0,0,0],
         ["p1",8,"op","chess_char_3_17_a",1,null,1905.2,1,4,0,102,0,0,2,1],
-        ["p1",9,"token","token_10018_robrta_mach",null,null,100,1,12,0,0,0,0,0,0],
-        ["p1",10,"token","token_10018_robrta_mach",null,null,100,1,14,0,0,0,0,0,0],
+        ["p1",9,"token","token_10018_robrta_mach",null,null,100,0,12,0,0,0,0,0,null],
+        ["p1",10,"token","token_10018_robrta_mach",null,null,100,0,14,0,0,0,0,0,null],
         ["p1",11,"token","token_10041_cathy_catsld",null,null,100,1,15,0,0,0,0,0,null],
         ["p1",12,"token","token_10041_cathy_catsld",null,null,100,1,13,0,0,0,0,0,null],
         ["-","~1","device","trap_1105_accrate",null,null,100,1,1,0,0,0,0,0,null],
@@ -1813,10 +1812,10 @@
         ["-","~3","device","trap_1105_accrate",null,null,100,1,3,0,0,0,0,0,null]
       ],
       "enemies": {"enemy_1043_zomsbr":[18,18,0,878,60967],"enemy_1045_hammer":[1,1,0,6186,12442],"enemy_1046_agent":[5,5,0,675,15552]},
-      "hooks": [1,39,2945,277,277,283,283,1880,26,26,7,4,0,7098,7,27,24,0,1,26,0,0,0],
-      "events": {"atk":283,"cast":4,"deploy":12,"die":26,"dmg":283,"engage":6,"fx":2,"heal":4,"rate":2,"skill":15,"spawn":39,"status":14},
+      "hooks": [1,39,2945,277,277,283,283,1880,26,28,7,4,0,7098,7,27,24,0,1,26,0,0,0],
+      "events": {"atk":283,"cast":4,"deploy":12,"die":28,"dmg":283,"engage":6,"fx":2,"heal":4,"rate":2,"skill":11,"spawn":39,"status":16},
       "fx": {"catShield":1,"overclock":1},
-      "snaps": "720f3172 814bae1b 120626a4 906e44aa e51821b0 8907b232 787465da 62d31bab 3156293f e5784469"
+      "snaps": "272cfb22 05d59f4e 9e579a23 40d88515 2e903c62 51c52aa3 eca4233e 704c74b6 d4da175c 78c47441"
     },
     "bond-suntShip-high": {
       "about": "绝技 high: tier 2 layers 0; chess_char_1_01_b chess_char_1_02_b chess_char_1_03_b chess_char_3_24_a chess_char_3_26_a chess_char_1_04_b chess_char_1_05_b chess_char_3_25_a",
