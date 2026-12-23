@@ -133,6 +133,31 @@ test('卡达: talent attack speed, S1 attack, S2 drone locks and stops', (t) => 
   assert.equal(tagged(h, 'cammou:drone').length, mid);
 });
 
+test('卡达 S2: an untargetable/stealth locked enemy is not hit and does not advance the drone ramp', (t) => {
+  use(t);
+  const h = fight('char_328_cammou', {
+    skill: 1, capture: true, hpMul: 40, seed: 2,
+    enemies: [
+      { key: DOG, time: 0, pos: [10, 5], mods: { hpMul: 40 } },
+      { key: DOG, time: 0, pos: [10, 6], mods: { hpMul: 40 } },
+    ],
+  });
+  const u = h.unit(1);
+  assert.ok(h.runUntil(() => u.skill.active, 3), 'S2 opens');
+  assert.ok(h.runUntil(() => tagged(h, 'cammou:drone').length >= 1, 8), 'first drone hit');
+  const lock = u.mem.cammou.lock;
+  assert.ok(lock?.alive, 'locked target');
+  const before = tagged(h, 'cammou:drone').length;
+  const scale = u.mem.cammou.scale;
+  h.b.addBuff(lock, { key: 'test:untargetable', flags: { untargetable: true }, duration: 10 });
+  h.run(2);
+  assert.equal(tagged(h, 'cammou:drone').length, before, 'no hits while the locked enemy is unselectable');
+  assert.equal(u.mem.cammou.scale, scale, 'no free ramp while the locked enemy is unselectable');
+  assert.equal(u.mem.cammou.lock, lock, 'the text’s until-death/skill-end lock is kept');
+  h.b.removeBuff(lock, 'test:untargetable');
+  assert.ok(h.runUntil(() => tagged(h, 'cammou:drone').length > before, 5), 'damage resumes after it is targetable again');
+});
+
 test('烈夏: S1 attack speed, S2 opens a ready student and the aura', (t) => {
   use(t);
   const s1 = fight('char_194_leto', { skill: 0, enemies: false });

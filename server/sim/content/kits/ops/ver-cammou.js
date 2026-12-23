@@ -4,6 +4,7 @@
 
 import { enemiesInGrid, num, skillBbOf, statBuff, talentBb, up } from '../shared/tier1.js';
 import { gridOf, kitSkills, posDur } from '../shared/version.js';
+import { canTargetEnemy } from '../../../targeting.js';
 
 const S1 = 'skcom_atk_up[2]';
 const S2 = 'skchr_cammou_2';
@@ -52,9 +53,15 @@ function cammou(_bb, chess, def) {
           }
           if (!rel.lock || rel.cd > 1e-9) return;
           rel.cd = unit.s.interval;
+          const tgt = rel.lock;
+          if (!canTargetEnemy(unit, tgt, unit.profile)) {
+            // [ASSUMED] the S2 wording keeps the lock until that enemy dies or the skill ends (only then is the drone
+            // returned), so a temporarily 隐匿/untargetable target is not dropped like 澄闪/洛洛's re-targeting drones.
+            // It cannot be hit while unselectable: do not advance the ramp or deal damage until it is targetable again.
+            return;
+          }
           const f = unit.profile.funnel || { init: 0.2, delta: 0.15, max: 1.1 };
           rel.scale = rel.scale == null ? f.init : Math.min(f.max, rel.scale + f.delta);
-          const tgt = rel.lock;
           battle.fx('drone', { x: tgt.x, y: tgt.y, id: unit.id });
           battle.dealDamage(unit, tgt, {
             amount: unit.s.atk * unit.s.atkScaleMul * rel.scale, type: 'arts',
