@@ -102,7 +102,8 @@ export default {
           const aim = unit.mem.podegoAim;
           if (!aim) return;
           const live = aim.target.alive && !aim.target.hidden;
-          // her ATK as it is at each hit; the ATK cached at the throw once she is gone (sporeCloud)
+          // her ATK as it is at each hit; the ATK cached at the throw once she is gone (sporeCloud) — a 【移动】 too, in essence
+          // a retreat and redeploy (PRTS 术语释义「移动」, §37.49): it starts another deployment, as a real one
           const seq = unit.deploySeq, cached = unit.s.atk;
           const amount = () => (up(unit) && unit.deploySeq === seq ? unit.s.atk : cached) * num(bb.atk_scale);
           battle.addProjectile({

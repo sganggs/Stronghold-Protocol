@@ -510,11 +510,15 @@ test('造型仪: two on one unit are one DEF bonus and two shields, spent one af
   assert.equal(s.owner.findBuff('test:own').shieldHits, 1);
   assert.equal(s.hit(s.owner), 0);
   assert.equal(s.hit(s.owner), 10);
-  // one of them leaving takes its own bonus only: the other still reaches her
-  s.battle.retreat(s.unit(22), { reason: 'expired' });
+  // the one whose bonus is not the one in effect leaves: nothing changes, not even for a tick
+  const bonus = s.owner.findBuff('robrta:def');
+  const [giver, other] = bonus.source === s.unit(21) ? [s.unit(21), s.unit(22)] : [s.unit(22), s.unit(21)];
+  assert.equal(bonus.source, giver);
+  s.battle.retreat(other, { reason: 'expired' });
+  assert.equal(s.owner.findBuff('robrta:def'), bonus);
   s.run(0.1);
   near(s.owner.s.def, s.owner.base.def * 1.33, 1e-4);
-  s.battle.retreat(s.unit(21), { reason: 'expired' });
+  s.battle.retreat(giver, { reason: 'expired' });
   s.run(0.1);
   near(s.owner.s.def, s.owner.base.def, 1e-4);
   assert.equal(s.battle.errorCount, 0);
