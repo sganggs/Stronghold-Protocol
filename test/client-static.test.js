@@ -567,6 +567,194 @@ describe('net.js', () => {
     assert.equal(net.status, 'reconnecting');
   });
 
+  // Keep the downlink busy independently of the request/response path, as in a live boss round.
+  function broadcasts({ timers, ws }) {
+    timers.setInterval(() => ws().recv({ t: 'b.pool', hp: 100 }), 250);
+  }
+
+  function timeout(net, timeout) {
+    return assert.rejects(net.request('g.refresh', {}, { timeout }), { code: 'TIMEOUT' });
+  }
+
+  test('broadcasts cannot hide a stalled round trip; resume once without replaying player actions', async () => {
+    const ctx = await onlineNet();
+    const { timers, net, ws, sockets } = ctx;
+    broadcasts(ctx);
+    const old = ws();
+    const stale = old.onmessage;
+    const first = timeout(net);
+    timers.advance(9000);
+    const second = timeout(net);
+    timers.advance(9000);
+    await Promise.all([first, second]);
+    old.recv({ t: 'pong', c: timers.now() - 1, s: timers.now() }); // never sent
+    old.recv({ t: 'ok', rid: 9999 });
+    const inFlight = assert.rejects(net.request('room.leave'), { code: 'DISCONNECTED' });
+    timers.advance(1999);
+    assert.equal(net.status, 'online');
+    await quiet(async () => timers.advance(1));
+    await inFlight;
+    assert.equal(old.closedWith, 4000);
+    assert.equal(net.status, 'reconnecting');
+    const queued = net.request('state.resync');
+    timers.advance(500);
+    assert.equal(sockets.length, 2);
+    ws().open();
+    const hello = ws().last('hello');
+    assert.equal(hello.token, 'tok-1');
+    ws().recv({ t: 'welcome', rid: hello.rid, playerId: 'p_1', resumed: true });
+    assert.equal(ws().last('room.leave'), undefined);
+    assert.equal(ws().last('g.refresh'), undefined);
+    const rid = ws().last('state.resync').rid;
+    stale({ data: JSON.stringify({ t: 'ok', rid }) });
+    assert.equal(net.pendingCount, 1);
+    ws().recv({ t: 'ok', rid });
+    await queued;
+    assert.equal(net.status, 'online');
+  });
+
+  test('one burst, short deadlines and idle broadcasts are insufficient even with frequent probes', async () => {
+    const ctx = await onlineNet();
+    const { net, timers, sockets } = ctx;
+    broadcasts(ctx);
+    timers.advance(30000);
+    const first = timeout(net);
+    timers.advance(200);
+    const burst = timeout(net);
+    timers.advance(5500);
+    const short = timeout(net, 100);
+    for (let i = 0; i < 30; i++) { net.probe(); timers.advance(1000); }
+    await Promise.all([first, burst, short]);
+    assert.equal(sockets.length, 1);
+    assert.equal(net.status, 'online');
+  });
+
+  test('a matching pong, reply or late business error cancels the stall, but only once', async () => {
+    for (const kind of ['pong', 'ok', 'error']) {
+      const ctx = await onlineNet();
+      const { net, timers, ws } = ctx;
+      broadcasts(ctx);
+      const a = timeout(net);
+      const rid = ws().last('g.refresh').rid;
+      timers.advance(9000);
+      const b = timeout(net);
+      timers.advance(9000);
+      await Promise.all([a, b]);
+      const reply = kind === 'pong' ? { t: 'pong', c: ws().last('ping').c, s: timers.now() }
+        : { t: kind, rid, code: 'RATE' };
+      ws().recv(reply);
+      timers.advance(8000);
+      assert.equal(net.status, 'online', kind);
+      const c = timeout(net, 15000);
+      timers.advance(5000);
+      const d = timeout(net);
+      timers.advance(11000);
+      await Promise.all([c, d]);
+      ws().recv(reply); // duplicate from the previous observation
+      await quiet(async () => timers.advance(2000));
+      assert.equal(net.status, 'reconnecting', kind);
+    }
+  });
+
+  test('timeouts from before a successful round trip or spent mostly in queue are not fresh failures', async () => {
+    const ctx = await makeNet();
+    const { net, ws, timers } = ctx;
+    net.setName('A');
+    const unsent = timeout(net);
+    timers.advance(8100);
+    await unsent;
+    const queued = timeout(net);
+    timers.advance(7000);
+    ws().open();
+    ws().recv({ t: 'welcome', rid: ws().last('hello').rid, playerId: 'p_1' });
+    broadcasts(ctx);
+    timers.advance(5500);
+    const old = timeout(net, 15000);
+    timers.advance(16000);
+    await Promise.all([queued, old]);
+    assert.equal(net.status, 'online');
+    const pending = timeout(net);
+    timers.advance(4000);
+    ws0Pong(ws());
+    timers.advance(1000);
+    const fresh = timeout(net);
+    timers.advance(25000);
+    await Promise.all([pending, fresh]);
+    assert.equal(net.status, 'online');
+  });
+
+  test('a long gap between heartbeats discards the observation even if request timers fired', async () => {
+    const timers = fakeTimers();
+    const throttled = { ...timers, setInterval: (fn) => timers.setInterval(fn, 30000) };
+    const ctx = await onlineNet({ timers: throttled, now: timers.now });
+    broadcasts({ ...ctx, timers });
+    const first = timeout(ctx.net);
+    timers.advance(9000);
+    const second = timeout(ctx.net);
+    for (let i = 0; i < 120; i++) { ctx.net.probe(); timers.advance(1000); }
+    await Promise.all([first, second]);
+    assert.equal(ctx.net.status, 'online');
+  });
+
+  test('probe calls cannot stand in for missed periodic pings', async () => {
+    const timers = fakeTimers();
+    const slower = { ...timers, setInterval: (fn) => timers.setInterval(fn, 8000) };
+    const { net, ws } = await onlineNet({ timers: slower, now: timers.now });
+    broadcasts({ timers, ws });
+    const first = timeout(net);
+    timers.advance(9000);
+    const second = timeout(net);
+    for (let i = 0; i < 16; i++) { timers.advance(1000); net.probe(); }
+    await Promise.all([first, second]);
+    assert.equal(net.status, 'online', 'only two scheduled probes before the 24 s check');
+    await quiet(async () => timers.advance(7000));
+    assert.equal(net.status, 'reconnecting');
+  });
+
+  test('manual close and session replacement cancel a nearly complete observation', async () => {
+    for (const replaced of [false, true]) {
+      const ctx = await onlineNet();
+      const { net, timers, ws, sockets } = ctx;
+      broadcasts(ctx);
+      const first = timeout(net);
+      timers.advance(9000);
+      const second = timeout(net);
+      timers.advance(10000);
+      await Promise.all([first, second]);
+      if (replaced) ws().drop(4001);
+      else net.close();
+      timers.advance(30000);
+      assert.equal(net.status, 'closed');
+      assert.equal(sockets.length, 1);
+    }
+  });
+
+  test('welcome alone cannot cause a reconnect loop; a new request reply re-arms recovery', async () => {
+    const ctx = await onlineNet();
+    const { net, timers, sockets, ws } = ctx;
+    broadcasts(ctx);
+    async function stall() {
+      const first = timeout(net);
+      timers.advance(9000);
+      const second = timeout(net);
+      await quiet(async () => timers.advance(11000));
+      await Promise.all([first, second]);
+    }
+    await stall();
+    timers.advance(500);
+    ws().open();
+    ws().recv({ t: 'welcome', rid: ws().last('hello').rid, playerId: 'p_1' });
+    await stall();
+    assert.equal(net.status, 'online');
+    assert.equal(sockets.length, 2);
+    const live = net.request('state.resync');
+    ws0Pong(ws());
+    ws().recv({ t: 'ok', rid: ws().last('state.resync').rid });
+    await live;
+    await stall();
+    assert.equal(net.status, 'reconnecting');
+  });
+
   test('throttled background timers (heartbeat ~1/min) do not look like a dead socket', async () => {
     const { timers, sockets, net, ws } = await (async () => {
       const t = fakeTimers();
