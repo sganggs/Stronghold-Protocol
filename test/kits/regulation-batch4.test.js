@@ -395,6 +395,34 @@ test('罗比菈塔 S2: the device it gives at its end is placed beside the board
   assert.equal(h.battle.errorCount, 0);
 });
 
+test('罗比菈塔 S2: board pieces waiting to come back keep their places — with CRA-X (stock 4) never a fourth device on the field', (t) => {
+  use(t);
+  const tokenId = 'token_10018_robrta_mach';
+  const h = began(makeBattle({
+    data: new DataSource(DATA), autoFinish: false,
+    units: [
+      { uid: 1, chessId: chessId('char_484_robrta', true), moduleId: 'uniequip_002_robrta', skillIndex: 1, row: 10, col: 7, dir: 'RIGHT' },
+      ...[[10, 6], [9, 4], [12, 5]].map(([row, col], i) => ({ kind: 'token', uid: 2 + i, ownerUid: 1, tokenId, row, col, dir: 'RIGHT' })),
+    ],
+  }));
+  const owner = h.unit(1), stock = owner.mem.craftsman;
+  const count = () => h.allies().filter((u) => u.defId === tokenId).length;
+  assert.deepEqual([count(), stock.cap, owner.mem.robrtaField], [3, 4, 3]);
+  h.battle.retreat(owner);
+  assert.equal(h.battle.redeploy(owner, { free: true }), true);
+  assert.equal(count(), 0, 'the pieces wait out their redeploy time');
+  owner.skill.gainSp(999, 'test');
+  assert.equal(owner.skill.activate('manual'), true);
+  owner.skill.end('manual');
+  assert.equal(count(), 0, 'three pieces are on their way back: no room for another');
+  h.battle.getPlayer(owner.ownerId).dp = 99;
+  assert.ok(h.runUntil(() => count() === 3, 20), 'all three are back');
+  h.run(2);
+  assert.equal(count(), 3);
+  assert.equal(stock.stock, 1);
+  assert.equal(h.battle.errorCount, 0);
+});
+
 test('罗比菈塔: a board device leaves the stock full with or without CRA-X and preserves both skill triggers', (t) => {
   use(t);
   for (const [elite, moduleId, cap] of [[false, null, 3], [true, 'none', 3], [true, 'uniequip_002_robrta', 4]]) {

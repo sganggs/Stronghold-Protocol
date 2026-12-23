@@ -70,7 +70,9 @@ function machineKit(owner) {
 
 function placeDevice(battle, unit) {
   const st = deviceState(unit);
-  if (st.stock <= 0 || devicesUp(unit).length >= (unit.mem.robrtaField || 1)) return null;
+  // the field cap counts the board pieces waiting to come back to their own tiles too: they return without asking it
+  const waiting = (unit.mem.robrtaBoard ?? []).filter((d) => !up(d)).length;
+  if (st.stock <= 0 || devicesUp(unit).length + waiting >= (unit.mem.robrtaField || 1)) return null;
   const tile = deviceTile(battle, unit);
   if (!tile) return null;
   const [r, c] = tile;
@@ -120,12 +122,12 @@ function robrta(_bb, chess, def) {
         deviceReturn(battle, dev, unit);
         st.devices.add(dev);
       }
-      const board = st.devices.size > 0;
+      const board = unit.mem.robrtaBoard = [...st.devices];
       battle.on('deploy', (ctx) => {
         if (ctx.unit !== unit) return;
         st.stock = stockCap; // as 白铁's: the opening pieces are free, each return spends one (deviceReturn)
         // [ASSUMED] Without board pieces, place one behind her if possible, facing her.
-        if (!board) placeDevice(battle, unit);
+        if (!board.length) placeDevice(battle, unit);
       }, { owner: unit });
       devicesLeaveWithOwner(battle, unit);
     },
