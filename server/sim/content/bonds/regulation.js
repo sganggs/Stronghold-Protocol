@@ -1165,13 +1165,8 @@ export function installArcaneExtra(battle) {
     if (!(prev > floor)) return;
     const acc = Math.max(floor, prev + num(enemy.magic_res_add, -1));
     t.mem.arcaneResAcc = acc;
-    const effective = num(t.base?.res) + acc;
-    const shown = Math.min(100, Math.max(0, effective));
-    const official = (100 - effective) / 100;
-    const engine = (100 - shown) / 100;
-    const mods = { resFlat: acc };
-    if (engine > 0 && Math.abs(official - engine) > 1e-9) mods.artsTakenMul = official / engine;
-    S.passiveBuff(battle, t, 'bond:arcane:res', mods);
+    // The last node only adds magic_resistance to MAGIC_RESISTANCE. RES keeps its 0–100 bound, so a cut below 0 adds no damage.
+    S.passiveBuff(battle, t, 'bond:arcane:res', { resFlat: acc });
   });
   battle.every(0.2, () => syncArcaneStealth(battle));
   battle.on('statusApplied', (c) => {
