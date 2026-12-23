@@ -24,7 +24,8 @@
 //                        time, and while hidden / end_duration s after, every 普通伤害 hit (siracusaRolls) procs (PRD,
 //                        nominal `prob`) base_damage + damage_per_stack·L true damage + fear `fear` s
 //   卡西米尔 kazimierzShip every deployment of one of the player's operators (initial ones included): members ATK
-//                        +atk_when_born, total ≤ base_max_atk_when_born + max_atk_when_born_per_stack·L; 6: blocking
+//                        +atk_when_born, total ≤ base_max_atk_when_born + max_atk_when_born_per_stack·L, a member
+//                        fielded during the battle (bench / garrison switch) included; 6: blocking
 //                        members pulse damage_atk_scale×ATK true damage + stun around them every damage_interval s,
 //                        non-blocking members' NORMAL damage carries source-less true ADDITION damage
 //
@@ -651,6 +652,7 @@ function installSiracusa(battle, pid, bb, members) {
 
 function installKazimierz(battle, pid, bb, members) {
   const st = { deploys: 0 };
+  let onDmg = null; // the 6-member non-blocking rider, once installed below
   const apply = () => {
     const cap = num(bb.base_max_atk_when_born, 0) + num(bb.max_atk_when_born_per_stack, 0) * S.bondLayers(battle, pid, 'kazimierzShip');
     const bonus = Math.max(0, Math.min(cap, st.deploys * num(bb.atk_when_born, 0)));
@@ -659,6 +661,11 @@ function installKazimierz(battle, pid, bb, members) {
   };
   battle.on('deploy', ({ unit }) => {
     if (!S.isOp(unit) || unit.ownerId !== pid) return;
+    // An operator fielded during the battle (规程 bench / garrison switch) is not on the opening roster.
+    if (!members.includes(unit) && S.isMember(battle, unit, 'kazimierzShip')) {
+      members.push(unit);
+      if (onDmg) onUnitDamaged(battle, unit, onDmg);
+    }
     st.deploys++;
     apply();
   });
@@ -684,7 +691,7 @@ function installKazimierz(battle, pid, bb, members) {
   }
   const pure = num(bb.pure_atk_scale, 0);
   if (!(pure > 0)) return;
-  const onDmg = (ctx) => {
+  onDmg = (ctx) => {
     const u = ctx.source, t = ctx.target, dmg = ctx.dmg;
     if (!dmg || isHpLoss(dmg) || damageAttackType(dmg) !== 'NORMAL' || dmg.type === 'element'
       || !isEnemyTarget(t) || ownTag(dmg, 'bond:kazimierz')) return;

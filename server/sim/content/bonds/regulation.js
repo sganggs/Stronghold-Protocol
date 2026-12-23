@@ -697,11 +697,11 @@ function installKazimierz2(battle, pid, effectId, members) {
     if (kazimierzRiderDefers(dmg)) battle.after(0, deal, { owner: u });
     else deal();
   });
-  const ops = new Set(members.filter((u) => S.isOp(u) && S.isGroundOp(u)));
   battle.on('death', (c) => {
     const u = c.unit;
-    if (!u || c.reason !== 'killed' || c.revivedBy || !ops.has(u) || u.alive || u.removed) return;
-    if (!S.isGroundOp(u)) return;
+    // member(), not the opening roster: an operator switched in from the bench is replaced in turn.
+    if (!u || c.reason !== 'killed' || c.revivedBy || !member(u) || u.alive || u.removed) return;
+    if (!S.isOp(u) || !S.isGroundOp(u)) return;
     // 不屈 (priority 10) and 阿戈尔's free redeploy (11) run first. A death 不屈 claimed (revivedBy, even while the unit
     // waits for its tile with a free deploy, §37.491) is not replaced; a unit still down otherwise is replaced from the bench.
     handSwitch(battle, u, 'kazimierzShip', { meleeOnly: true });

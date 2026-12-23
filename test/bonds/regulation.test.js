@@ -1050,12 +1050,71 @@ describe('规程·序列Ⅰ bonds', { concurrency: 1 }, () => {
     h.b.dealDamage({ source: null, target: u, amount: 1e9, type: 'true' });
     const next = living(h, 'reg_kz_in');
     assert.equal(next.length, 1);
-    close(next[0].s.atk, 500, 'the deploy ATK stack stays on the original members');
+    close(next[0].s.atk, 700, 'the arrival takes the bond ATK: two deployments, +40%');
     const e = tank(h, [9, 4]);
     close(physLoss(h, next[0], e), 100 + 0.65 * next[0].s.atk, 'ON_BUFF_START on the switched-in operator');
     h.run(31);
     close(physLoss(h, next[0], e), 100, 'the arrival window is also 30s');
     assert.equal(h.b.errorCount, 0, JSON.stringify(h.b.errors));
+  });
+
+  test('卡西米尔_2: a bench arrival takes the deploy ATK with its cap and is replaced in turn', (t) => {
+    const hand = (slot, id, uid, position = 'MELEE') => ({ slot, id, uid, bonds: ['kazimierzShip'], position });
+    const h = fight(t, {
+      bonds: { kazimierzShip: bond(6, 0) },
+      pieces: [
+        piece('reg_kz_c1', ['kazimierzShip'], { col: 4, skill: null, uid: 1 }),
+        piece('reg_kz_c2', ['kazimierzShip'], { col: 5, skill: null, uid: 2 }),
+        piece('reg_kz_c3', ['kazimierzShip'], { bench: true, skill: null }),
+        piece('reg_kz_c4', ['kazimierzShip'], { bench: true, skill: null }),
+      ],
+      contentInfo: { handPieces: [hand(7, 'reg_kz_c4', 41), hand(8, 'reg_kz_c3', 31)] },
+    });
+    h.step();
+    close(h.unit('reg_kz_c1').s.atk, 700, 'two opening deployments, +40%');
+    h.b.kill(h.unit('reg_kz_c1'));
+    const third = living(h, 'reg_kz_c3')[0];
+    close(third.s.atk, 750, 'the third deployment reaches the +50% cap');
+    close(h.unit('reg_kz_c2').s.atk, 750, 'the same as its teammate');
+    h.b.addLayers('p1', 'kazimierzShip', 10);
+    h.run(0.2);
+    close(third.s.atk, 800, 'a layer change raises the arrival\'s cap too: three deployments, +60%');
+    close(h.unit('reg_kz_c2').s.atk, 800, 'and its teammate\'s');
+    h.b.kill(third);
+    assert.equal(third.removed, true);
+    const fourth = living(h, 'reg_kz_c4');
+    assert.equal(fourth.length, 1, 'the next bench piece replaces the arrival');
+    assert.equal(fourth[0].tileC, 4);
+    close(fourth[0].s.atk, 800, 'four deployments, held at the +60% cap');
+    h.b.kill(fourth[0]);
+    assert.equal(fourth[0].removed, false, 'no piece left: it stays down');
+    assert.equal(h.b.errorCount, 0, JSON.stringify(h.b.errors));
+  });
+
+  test('卡西米尔 swapped to bondeffect_kazimierz: an operator fielded during the battle takes the 盟约 effects', (t) => {
+    const h = fight(t, {
+      bondId: 'kazimierzShip', effectId: 'bondeffect_kazimierz',
+      bonds: { kazimierzShip: bond(6, 0) },
+      pieces: [
+        piece('reg_kz_o1', ['kazimierzShip'], { skill: null }),
+        piece('reg_kz_o2', ['kazimierzShip'], { bench: true, skill: null }),
+        piece('reg_kz_o3', [], { bench: true, skill: null }),
+      ],
+    });
+    h.step();
+    const late = h.b.spawnOperator('p1', 'reg_kz_o2', 10, 6);
+    const other = h.b.spawnOperator('p1', 'reg_kz_o3', 10, 8);
+    close(late.s.atk, 750, 'the deploy ATK at its cap');
+    close(other.s.atk, 500, 'not a 卡西米尔 operator');
+    const e = tank(h, [9, 4]);
+    close(physLoss(h, late, e), 100 + 0.3 * late.s.atk, 'the non-blocking true damage');
+    close(physLoss(h, other, e), 100, 'no rider for a non-member');
+    const near = tank(h, [10, 6]);
+    h.step();
+    assert.ok(late.blocking.includes(near));
+    const hp = near.hp;
+    h.run(2.05);
+    close(hp - near.hp, 1.2 * late.s.atk, 'the blocking pulse');
   });
 
   test('卡西米尔_2: periodic output damage adds true damage; ADDITION does not', (t) => {
