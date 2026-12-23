@@ -7,7 +7,7 @@ import { ROWS, COLS, ENEMY_COLLIDER_RADIUS } from '../constants.js';
 import { absoluteRangeKeys, canTargetEnemy, extendedGrid, enemyStealthed } from '../targeting.js';
 import { bodyKeys, bodyInKeys, bodyInRadius, bodyInRange } from '../body.js';
 import { roundHalfEven } from '../detmath.js';
-import { burstLocked } from '../attack.js';
+import { elementLoad } from '../attack/element.js';
 
 export class BattleQueries {
   /**
@@ -161,9 +161,16 @@ export class BattleQueries {
   }
 
   /**
-   * Allies (not devices) within tiles `keys`, sorted by HP ratio (lowest first) that need healing. A `noHeal` (禁疗) ally
-   * is left out unless the healer's profile heals it through its 禁疗 (`healThrough(healer, ally)`: 凯尔希's Mon3tr —
-   * attack/heal.js heal).
+   * Allies (not devices) within tiles `keys` that need healing: the lowest HP ratio first, then the earliest deployed. A
+   * `noHeal` (禁疗) ally is left out unless the healer's profile heals it through its 禁疗 (`healThrough(healer, ally)`:
+   * 凯尔希's Mon3tr — attack/heal.js heal).
+   * `includeElement` (行医): an ally at full HP with element damage needs healing too, and between equal HP ratios the
+   * heaviest element damage goes first — the client's selector 37, which every 行医 heal uses (§37.538; PRTS 分支特性信息
+   * 行医 「优先治疗生命比例最低＞当前损伤元素的元素值最低的友方单位」, 纯烬艾雅法拉 S3 备注 「…＞更早部署」; the skills that say 「优先治疗元素损伤
+   * 最严重的目标」 use 38, element first: their kits sort again). An ally in 爆发冷却 stays a patient, though its gauges cannot
+   * recover then (healElement): they are full again only when the cooldown ends (PRTS 元素), and the client counts such a
+   * unit as damaged (template agoat2_e_003[tr_checkEp]: in the break recovery, OR 元素值 below its maximum) — [ASSUMED]
+   * for the selector itself.
    */
   injuredAlliesInKeys(keys, healer, includeElement = false) {
     const out = [];
@@ -175,19 +182,10 @@ export class BattleQueries {
       if (!set.has(a.tileR * COLS + a.tileC)) continue;
       if (a !== healer && ((a.s.flags.noHeal && !(through && through(healer, a))) || (a.profile && a.profile.noHeal))) continue;
       const injured = a.hp < a.s.maxHp - 1e-6;
-      // During an element burst cooldown every gauge is locked at its shown value (usually full) and healElement removes
-      // nothing, so a locked ally needs ordinary HP healing only — not an element-heal candidate or sort key.
-      const elem = includeElement && !burstLocked(a)
-        && (a.elem.burn + a.elem.neural + a.elem.necrosis + a.elem.apoptosis + (a.elem.anger ?? 0) + a.elem.erosion) > 0;
-      if (injured || elem) out.push(a);
+      if (injured || (includeElement && elementLoad(a) > 0)) out.push(a);
     }
-    const elementLoad = (a) => {
-      if (!includeElement || burstLocked(a)) return 0;
-      const e = a.elem;
-      return Math.max(e.burn || 0, e.neural || 0, e.necrosis || 0, e.apoptosis || 0, e.anger || 0, e.erosion || 0);
-    };
     out.sort((a, b) => a.hpRatio - b.hpRatio
-      || elementLoad(b) - elementLoad(a)
+      || (includeElement ? elementLoad(b) - elementLoad(a) : 0)
       || a.deploySeq - b.deploySeq);
     return out;
   }

@@ -60,6 +60,17 @@ export function burstLocked(target) {
   return !!target.s.flags.burstLock;
 }
 
+/**
+ * How far `target`'s 当前损伤元素 is gone: its fullest gauge (0 = no element damage). The official selectors that go by element
+ * damage compare this one value per unit (PRTS 元素 / 仇恨: 「当前损伤元素的元素值」), a gauge of a running 爆发冷却 included.
+ */
+export function elementLoad(target) {
+  const e = target?.elem;
+  let v = 0;
+  if (e) for (const k in e) if (e[k] > v) v = e[k];
+  return v;
+}
+
 /** The burst lock buff (爆发冷却) running on `u`, or null. */
 function burstLockOf(u) {
   let best = null;
