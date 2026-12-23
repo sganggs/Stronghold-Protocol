@@ -35,6 +35,8 @@ const setup = (id, { skillIndex = 1, moduleId, newcomer = false, staysOutside = 
 };
 const hits = (h, u, target, after) => h.hooksOf('damaged').filter(c => c.source === u && c.target === target && c.t >= after && c.amount > 0);
 const drone = c => c.dmg.tags?.includes(DRONE_TAG);
+/** The enemy her released drone is on, or null: with her, or no skill running (kits/shared/drones.js). */
+const lockOf = u => u.mem.released?.drones[0].lock ?? null;
 const approx = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-7, `${actual} vs ${expected}`);
 const done = h => { checkInvariants(h.b); assert.deepEqual(h.b.errors, []); };
 
@@ -67,7 +69,7 @@ for (const id of ['chess_char_2_10_a', 'chess_char_2_10_b']) {
     assert.ok(outHits.length > 0, 'the original target keeps receiving drone damage with another target in range');
     assert.ok(outHits.every(c => drone(c) && c.dmg.isSkill && !c.dmg.isAttack), 'the body cannot attack the out-of-range lock');
     const other = h.enemies().find(e => e !== target);
-    assert.equal(u.mem.rockLock, target);
+    assert.equal(lockOf(u), target);
     assert.equal(hits(h, u, other, t).filter(drone).length, 0, 'the drone ignores the newcomer');
     const body = hits(h, u, other, t).filter(c => c.dmg.isAttack);
     assert.ok(body.length > 0, 'the body still attacks the in-range newcomer');
@@ -84,7 +86,7 @@ for (const id of ['chess_char_2_10_a', 'chess_char_2_10_b']) {
     h.run(3);
     const ds = hits(h, u, target, 0).filter(drone);
     assert.ok(ds.some(c => c.t >= t));
-    assert.equal(u.mem.rockLock, target);
+    assert.equal(lockOf(u), target);
     ds.slice(1).forEach((c, i) => approx(c.t - ds[i].t, Math.ceil(u.s.interval * 30 - 1e-9) / 30));
     ds.slice(-3).forEach(c => approx(c.amount, u.s.atk * u.s.atkScaleMul * u.profile.funnel.max));
     done(h);
@@ -92,14 +94,15 @@ for (const id of ['chess_char_2_10_a', 'chess_char_2_10_b']) {
 
   test(`${id} S2: a target killed by combat releases the lock for another in-range enemy`, () => {
     const { h, u, target } = setup(id, { fragile: true, newcomer: true });
-    assert.equal(u.mem.rockLock, target);
+    assert.equal(lockOf(u), null, 'the drone is with her until her attack sends it');
+    assert.ok(h.runUntil(() => lockOf(u) === target, 3));
     assert.ok(h.runUntil(() => !target.alive, 7));
     assert.ok(h.runUntil(() => h.enemies().some(e => e !== target && e.alive), 10));
     const other = h.enemies().find(e => e !== target && e.alive);
     const t = h.b.time;
     h.run(3);
     assert.ok(u.alive && u.skill.active && other.alive);
-    assert.equal(u.mem.rockLock, other);
+    assert.equal(lockOf(u), other);
     assert.ok(hits(h, u, other, t).length > 0);
     done(h);
   });
@@ -109,7 +112,7 @@ for (const id of ['chess_char_2_10_a', 'chess_char_2_10_b']) {
     assert.ok(h.runUntil(() => !bodyInKeys(target, u.rangeKeySet), 10));
     assert.ok(h.runUntil(() => !u.skill.active, 45));
     assert.equal(h.hooksOf('skillEnd').find(c => c.unit === u)?.reason, 'duration');
-    assert.equal(u.mem.rockLock, null);
+    assert.equal(lockOf(u), null);
     h.run(2);
     const t = h.b.time;
     h.run(4);
@@ -136,24 +139,24 @@ for (const id of ['chess_char_2_10_a', 'chess_char_2_10_b']) {
     assert.ok(h.runUntil(() => !target.alive, 10));
     assert.ok(drone(hits(h, u, target, 0).at(-1)), 'the independent drone delivers the killing blow');
     if (!h.enemies().some(e => e !== target && e.alive)) {
-      h.step(); assert.equal(u.mem.rockLock, null, 'no out-of-range candidate is acquired');
+      h.step(); assert.equal(lockOf(u), null, 'no out-of-range candidate is acquired');
     }
     assert.ok(h.runUntil(() => h.enemies().some(e => e !== target && e.alive), 10));
     const other = h.enemies().find(e => e !== target && e.alive);
     assert.ok(h.runUntil(() => hits(h, u, other, 0).some(drone), 2));
     const first = hits(h, u, other, 0).find(drone);
     approx(first.amount, u.s.atk * u.s.atkScaleMul * u.profile.funnel.init);
-    assert.equal(u.mem.rockLock, other);
+    assert.equal(lockOf(u), other);
     done(h);
   });
 
   test(`${id} S2: explicit stop restores the normal multiplier and clears released state`, () => {
     const { h, u, target } = setup(id, { staysOutside: true });
-    const saved = u.mem.rockDrone.mul, key = u.mem.rockDrone.key;
+    const saved = u.mem.released.mul;
     assert.ok(h.runUntil(() => !bodyInKeys(target, u.rangeKeySet), 10));
     u.skill.stop();
-    assert.equal(u.profile[key], saved);
-    assert.equal(u.mem.rockDrone, null); assert.equal(u.mem.rockLock, null);
+    assert.equal(typeof saved, 'function'); assert.equal(u.profile.funnelMul, saved);
+    assert.equal(u.mem.released, null);
     h.run(2); const t = h.b.time; h.run(4);
     assert.equal(hits(h, u, target, t).length, 0);
     done(h);
@@ -162,7 +165,7 @@ for (const id of ['chess_char_2_10_a', 'chess_char_2_10_b']) {
   test(`${id} S2: caster combat death clears the released state`, () => {
     const { h, u, target } = setup(id, { killer: true, staysOutside: true });
     assert.ok(h.runUntil(() => !u.alive, 12));
-    assert.equal(u.skill.active, false); assert.equal(u.mem.rockDrone, null); assert.equal(u.mem.rockLock, null);
+    assert.equal(u.skill.active, false); assert.equal(u.mem.released, null);
     h.run(2); const t = h.b.time; h.run(3);
     assert.equal(hits(h, u, target, t).length, 0);
     done(h);
@@ -200,7 +203,7 @@ for (const moduleId of ['none', 'uniequip_002_rockr']) {
 }
 
 for (const sameTarget of [false, true]) {
-  test(`S2: a pre-skill projectile at ${sameTarget ? 'the same' : 'another'} target cannot change the released ramp`, () => {
+  test(`S2: a pre-skill projectile's addition at ${sameTarget ? 'the same' : 'another'} target is a step of the drone's own ramp`, () => {
     const h = makeBattle({ seed: 5, autoFinish: false, captureNoisy: true, hooks: ['damaged', 'attack'],
       defs: { enemies: { old: enemyRec({ key: 'old', hp: 1e7, speed: 0, motion: 'FLY' }),
         preferred: enemyRec({ key: 'preferred', hp: 1e7, speed: 0, motion: 'FLY', taunt: 5 }) } },
@@ -214,12 +217,13 @@ for (const sameTarget of [false, true]) {
     const target = sameTarget ? old : h.spawn('preferred', { pos: [10, 5] });
     h.step(); // update the spatial index for the second target
     u.skill.gainSp(999); u.skill.activate('test');
-    assert.equal(u.mem.rockLock, target);
-    h.run(2);
-    assert.ok(hits(h, u, old, 0).some(c => c.dmg.isAttack), 'the old shot really lands');
+    h.run(4);
+    const shot = hits(h, u, old, 0).filter(c => c.dmg.tags?.includes('funnel'));
+    assert.equal(shot.length, 1, 'the old shot lands with its addition, no attack of the skill has one');
     const ds = hits(h, u, target, 0).filter(drone);
-    assert.ok(ds.length >= 3);
-    ds.slice(0, 3).forEach((c, i) => approx(c.amount, u.s.atk * u.s.atkScaleMul * (u.profile.funnel.init + i * u.profile.funnel.delta)));
+    assert.ok(ds.length >= 3 && ds[0].t > shot[0].t);
+    ds.slice(0, 3).forEach((c, i) => approx(c.amount, u.s.atk * u.s.atkScaleMul
+      * (u.profile.funnel.init + (i + (sameTarget ? 1 : 0)) * u.profile.funnel.delta)));
     done(h);
   });
 }
@@ -231,7 +235,7 @@ test('S2: the shared targetability filter releases an unselectable lock and acqu
   h.b.addBuff(target, { key: 'test:untargetable', flags: { untargetable: true } });
   h.run(2); const t = h.b.time; h.run(2);
   assert.equal(hits(h, u, target, t).length, 0);
-  assert.equal(u.mem.rockLock, other);
+  assert.equal(lockOf(u), other);
   assert.ok(hits(h, u, other, t).some(drone));
   done(h);
 });

@@ -18,7 +18,7 @@ const ramp = (h, u) => {
   assert.ok(steps(h, u).length >= 8);
 };
 
-for (const id of ['chess_char_2_10_a', 'chess_char_2_10_b', 'chess_char_4_03_a', 'chess_char_4_03_b']) {
+for (const id of ['chess_char_2_10_a', 'chess_char_2_10_b', 'chess_char_3_20_a', 'chess_char_3_20_b', 'chess_char_4_03_a', 'chess_char_4_03_b']) {
   test(`${id}: same living target starts at the configured initial scale after automatic redeployment`, () => {
     const h = make(id), u = h.unit(id);
     ramp(h, u);
@@ -41,7 +41,7 @@ for (const id of ['chess_char_2_10_a', 'chess_char_2_10_b', 'chess_char_4_03_a',
   });
 }
 
-for (const id of ['chess_char_3_13_a', 'chess_char_3_13_b', 'chess_char_3_20_a', 'chess_char_3_20_b']) {
+for (const id of ['chess_char_3_13_a', 'chess_char_3_13_b']) {
   test(`${id}: per-target funnel map restarts on redeployment`, () => {
     const h = make(id), u = h.unit(id);
     ramp(h, u);

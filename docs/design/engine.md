@@ -259,9 +259,7 @@ raise `hits`, not the body count; 至简's charged S2 sets `funnelBodyHits` to t
 hook and SP / charge use; additions have `addition` and `funnel` tags and do not count as `isAttack`. [ASSUMED] Body
 instances precede additions at the existing projectile impact; consecutive hits keep one ramp per volley. A skill
 that only buffs or retargets the normal attack keeps the body; `isSkill` is not the switch. `funnelBodyHits === 0`
-is drone-only (荒芜拉普兰德 S2): the ramp stays inside those hits. 耶拉 S2 detaches `funnelMul` the way 洛洛 S2 does:
-one 100 % body inside her range, the unreleased addition off, and the released drones as separate skill hits that
-keep the lock until the enemy dies or the skill ends (§30.24). 澄闪's skills stay on their own `dealDamage` paths.
+is drone-only (荒芜拉普兰德 S2): the ramp stays inside those hits.
 
 Funnel ramps return to the initial scale on a normal deployment, including automatic revival against the same living
 target (§30.25). The reset clears the current target, the scale and any per-target ramp map, and leaves other trait
@@ -269,13 +267,14 @@ state alone. A free move (`moveRedeploy`, the same carry as a 秘术师's stored
 An in-flight shot recomputes the ramp when it lands, so a projectile launched before the reset can still step the new
 ramp.
 
-洛洛 S2 releases its trait drone into an independent skill tick (§30.26). Acquisition uses the body's normal target
-selection; a living selectable lock stays valid outside the body's range and returns only when that enemy dies or the
-skill ends. The body retains its own ranged ordinary attacks. The released ramp inherits the trait state but is
-isolated from older projectiles, and while it is out the unreleased addition is off. Ending the skill returns that
-ramp to the trait and restores the normal multiplier and the overload cap. S1 and other operators' funnel attacks keep
-their existing paths. [ASSUMED] There is no flight delay; an untargetable lock is dropped and retargeted; body control
-does not pause the released drone.
+Released drones (「释放浮游单元锁定敌人攻击」: 卡达 S2, 洛洛 S2, 耶拉 S2, 澄闪 S1–S3) follow one rule for the branch,
+`content/kits/shared/drones.js` (§37.539; PRTS 分支特性信息, the client's FunnelRemoteAttack modes). Her own attack goes
+on without the unreleased addition (澄闪 S3 attacks without a shot), and each time it strikes it sends every drone that
+is with her to lock its target. A released drone hits in the next tick and then once per attack interval of hers, in
+range or not, stunned or disarmed or not; one that cannot attack its lock any more comes back and leaves with her next
+attack. The first drone is the trait's own — its ramp goes on through the skill —, the extra ones have their own ramps
+from init and vanish at the end. (§30.24 and §30.26 had the drones pick their enemies themselves, one enemy each for
+耶拉, and 澄闪 standing still in every skill.)
 
 ---
 

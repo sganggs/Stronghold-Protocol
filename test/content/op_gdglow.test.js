@@ -102,7 +102,7 @@ test('her normal attack (no skill): a body hit and one drone addition — init, 
   }
 });
 
-test('S1 火花四溅 (DEFAULT: on her attack with an enemy in range): 25 s, ATK +atk, ASPD +aspd, no attack of her own; 2 drones lock her first target (in range or not afterwards) and hit it every attack interval — each its own ramp, arts 技能伤害 — and take her next first target once it falls; 缴械 stops nothing', () => {
+test('S1 火花四溅 (DEFAULT: on her attack with an enemy in range): 25 s, ATK +atk, ASPD +aspd; she goes on attacking, without the addition, and her attack sends 2 drones to her target (in range or not afterwards), which hit it every attack interval — each its own ramp, arts 技能伤害 — and leave for her next target once it falls; 缴械 stops no released one', () => {
   for (const f of [[5, false, null], [6, true, FX]]) {
     const [tier, elite, mod] = f;
     const sk = skillOf(tier, elite, S1);
@@ -115,7 +115,8 @@ test('S1 火花四溅 (DEFAULT: on her attack with an enemy in range): 25 s, ATK
     assert.ok(h.runUntil(() => u.skill.active, 3), `${label(f)}: cast as she is about to attack`);
     const t0 = h.b.time;
     approx(u.s.aspd, u.base.aspd + sk.bb.attack_speed, `${label(f)}: ASPD +${sk.bb.attack_speed}`);
-    h.b.applyStatus(u, 'disarm', { duration: 30, source: u, force: true });
+    assert.ok(h.runUntil(() => u.mem.released.drones.every((d) => d.lock === a), 1), `${label(f)}: her attack sends both`);
+    h.b.applyStatus(u, 'disarm', { duration: 3, source: u, force: true });
     h.run(3);
     const hits = droneHits(h, u, a);
     assert.ok(hits.length >= 4, `${label(f)}: drone hits while 缴械 (${hits.length})`);
@@ -125,20 +126,23 @@ test('S1 火花四溅 (DEFAULT: on her attack with an enemy in range): 25 s, ATK
     approx(hits[1].amount, u.s.atk * f0.init, `${label(f)}: the second drone too`);
     approx(hits[2].amount, u.s.atk * (f0.init + f0.delta), `${label(f)}: +delta`);
     approx(hits[2].t - hits[0].t, u.s.interval, `${label(f)}: one hit per attack interval each`, 0.05);
-    assert.equal(h.hooksOf('attack').filter((c) => c.attacker === u && c.t > t0).length, 0, `${label(f)}: no attack of her own`);
+    h.run(2);
+    const own = mine(h, u).filter((c) => c.dmg.isAttack && c.t > t0);
+    assert.ok(own.length >= 2, `${label(f)}: her own attacks go on (${own.length})`);
+    for (const c of own.slice(1)) approx(c.amount, u.s.atk, `${label(f)}: a body hit`);
+    assert.equal(mine(h, u).filter((c) => c.dmg.tags?.includes('funnel')).length, 0, `${label(f)}: no addition, her drone is out`);
     // locked: the enemy walks out of her range — still hit
     a.x = 12; a.y = 12;
     const n1 = droneHits(h, u, a).length;
     h.run(2);
     assert.ok(droneHits(h, u, a).length > n1, `${label(f)}: kept out of range`);
-    // it falls: the drones take her first target
+    // it falls: the drones leave with her next attack
     const b = h.spawn('enemy_dummy', { pos: [11, 5] });
     h.b.kill(a, null);
-    h.run(1.5);
-    assert.ok(droneHits(h, u, b).length >= 2, `${label(f)}: the next first target`);
+    assert.ok(h.runUntil(() => droneHits(h, u, b).length >= 2, 2 * u.s.interval + 0.1), `${label(f)}: her next target`);
     h.runUntil(() => !u.skill.active, 25);
     approx(h.b.time - t0, 25, `${label(f)}: 25 s`, 0.01);
-    assert.equal(u.mem.gdDrones, null, `${label(f)}: the drones back`);
+    assert.equal(u.mem.released, null, `${label(f)}: the drones back`);
     done(h);
   }
 });
@@ -178,7 +182,7 @@ test('S3 澄净闪耀 (GDGLOW_SKILL_2: an enemy anywhere): 30 s, no attack of he
     assert.ok(h.runUntil(() => u.skill.active, 1), `${label(f)}: cast with an enemy anywhere`);
     const t0 = h.b.time;
     h.run(0.2);
-    assert.equal(u.mem.gdDrones.length, 3, `${label(f)}: 3 drones`);
+    assert.equal(u.mem.released.drones.length, 3, `${label(f)}: 3 drones`);
     h.run(3);
     const hits = droneHits(h, u, e);
     assert.ok(hits.length >= 6, `${label(f)}: hit across the field (${hits.length})`);

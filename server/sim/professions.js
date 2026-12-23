@@ -399,7 +399,7 @@ const installTactician = (battle, unit) => {
 
 const installFunnel = (battle, unit) => {
   // PRTS 分支特性信息 驭械术师: changing the target, or redeploying, resets the drone ramp at once, even against the
-  // same living enemy. The per-target map (耶拉 / 至简) resets with it. A free move (moveRedeploy, the same carry as a
+  // same living enemy. The per-target map (至简) resets with it. A free move (moveRedeploy, the same carry as a
   // 秘术师's stored energy and 乌尔比安 S3) keeps the ramp. An in-flight drone still applies the ramp it computes on
   // impact, so a shot launched before the reset can step the new ramp.
   const reset = () => {

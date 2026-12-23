@@ -194,8 +194,8 @@ function giveSp(u, n, reason = 'talent') {
 }
 
 /**
- * Funnel ramp tracked per target (耶拉's 2 drones each ramp on their own lock; 1 drone = profession behaviour). Two
- * drones locked on the same enemy land in the same tick: they ramp in parallel (one step per volley, same scale).
+ * Funnel ramp tracked per target, one step per volley: the two additions of 至简 S2's double hit share a scale. One hit
+ * per attack = the profession's own ramp. (Drones a skill releases: ./drones.js.)
  */
 function funnelMap(battle, unit, target) {
   const f = unit.profile.funnel || { init: 0.2, delta: 0.15, max: 1.1 };

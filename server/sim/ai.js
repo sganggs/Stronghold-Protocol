@@ -149,9 +149,10 @@ export function cutSwing(u) {
 /**
  * A target its swing locked that the strike still hits: alive and selectable, and of the kind the profile acts on now —
  * a heal an ally on the field, an attack an enemy (or a registered ally target): a skill that turned the attacks into
- * heals or back during the wind-up never heals an enemy nor strikes an ally.
+ * heals or back during the wind-up never heals an enemy nor strikes an ally. The lock of a released drone too
+ * (kits/shared/drones.js, §37.539).
  */
-function stillLocked(b, u, prof, t) {
+export function stillLocked(b, u, prof, t) {
   if (!t || !t.alive) return false;
   if (prof.heal && prof.dmgType === 'heal') return t.side !== 'enemy' && t.deployed !== false && !b.isAllyTarget(t);
   return t.side === 'enemy' ? canTargetEnemy(u, t, prof) : b.isAllyTarget(t);

@@ -93,7 +93,7 @@ test('both forms author every selectable skill', (t) => {
   }
 });
 
-test('卡达: talent attack speed, S1 attack, S2 drone locks and stops', (t) => {
+test('卡达: talent attack speed, S1 attack, S2 drone locks, leaves for the next enemy with her next attack, and stops with her', (t) => {
   use(t);
   const s1 = fight('char_328_cammou', { skill: 0, enemies: false });
   began(s1);
@@ -116,15 +116,13 @@ test('卡达: talent attack speed, S1 attack, S2 drone locks and stops', (t) => 
   const first = tagged(h, 'cammou:drone')[0];
   const init = u.profile.funnel?.init ?? 0.2;
   near(first.dmg.amount, u.s.atk * u.s.atkScaleMul * init, 1e-4);
-  const lock = u.mem.cammou.lock;
+  const lock = first.target;
   const other = h.enemies().find((e) => e !== lock);
   assert.ok(lock?.alive && other?.alive, 'lock and a second enemy');
-  const otherHits = () => tagged(h, 'cammou:drone').filter((c) => c.target === other).length;
-  const beforeOther = otherHits();
+  const otherHits = () => tagged(h, 'cammou:drone').filter((c) => c.target === other);
   h.battle.dealDamage({ source: null, target: lock, amount: lock.hp + 500, type: 'true' });
-  h.run(2);
-  assert.equal(u.mem.cammou.done, true);
-  assert.equal(otherHits(), beforeOther);
+  assert.ok(h.runUntil(() => otherHits().length >= 2, 6), 'her next attack sends it to the next one');
+  near(otherHits()[0].dmg.amount, u.s.atk * u.s.atkScaleMul * init, 1e-4);
 
   const mid = tagged(h, 'cammou:drone').length;
   h.battle.dealDamage({ source: null, target: u, amount: u.hp + 500, type: 'true' });
@@ -145,17 +143,17 @@ test('卡达 S2: an untargetable/stealth locked enemy is not hit and does not ad
   const u = h.unit(1);
   assert.ok(h.runUntil(() => u.skill.active, 3), 'S2 opens');
   assert.ok(h.runUntil(() => tagged(h, 'cammou:drone').length >= 1, 8), 'first drone hit');
-  const lock = u.mem.cammou.lock;
-  assert.ok(lock?.alive, 'locked target');
-  const before = tagged(h, 'cammou:drone').length;
-  const scale = u.mem.cammou.scale;
+  const lock = tagged(h, 'cammou:drone')[0].target;
+  assert.ok(lock.alive, 'locked target');
+  const on = (e) => tagged(h, 'cammou:drone').filter((c) => c.target === e);
+  const before = on(lock).length, scale = u.trait.funnelScale;
   h.b.addBuff(lock, { key: 'test:untargetable', flags: { untargetable: true }, duration: 10 });
-  h.run(2);
-  assert.equal(tagged(h, 'cammou:drone').length, before, 'no hits while the locked enemy is unselectable');
-  assert.equal(u.mem.cammou.scale, scale, 'no free ramp while the locked enemy is unselectable');
-  assert.equal(u.mem.cammou.lock, lock, 'the text’s until-death/skill-end lock is kept');
-  h.b.removeBuff(lock, 'test:untargetable');
-  assert.ok(h.runUntil(() => tagged(h, 'cammou:drone').length > before, 5), 'damage resumes after it is targetable again');
+  h.step(2);
+  assert.equal(u.mem.released.drones[0].lock, null, 'it comes back (PRTS 「会在无法再攻击到锁定目标时取消锁定」)');
+  assert.equal(u.trait.funnelScale, scale, 'no free ramp while the locked enemy is unselectable');
+  const other = h.enemies().find((e) => e !== lock);
+  assert.ok(h.runUntil(() => on(other).length >= 2, 6), 'and leaves with her next attack for the one she can select');
+  assert.equal(on(lock).length, before, 'no hits while the locked enemy is unselectable');
 });
 
 test('烈夏: S1 attack speed, S2 opens a ready student and the aura', (t) => {

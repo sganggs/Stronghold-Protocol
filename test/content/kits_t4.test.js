@@ -126,7 +126,7 @@ test('莫斯提马 S3: ripple hits every enemy in range, ATK +90 %, knock-back; 
   checkInvariants(h.b);
 });
 
-test('耶拉 S2: two drones ramp independently on two targets, ATK up; 低眉 +16 % with ground tiles; cold procs', () => {
+test('耶拉 S2: both drones on her target, not one each; both leave for the next one when it falls; ATK up; 低眉 +16 % with ground tiles; cold procs', () => {
   const id = 'chess_char_4_03_a', bb = D(id).skill.bb, t0 = D(id).talents[0].bb, tr = D(id).traitBb;
   const h = makeBattle({ defs: { enemies: { enemy_dummy: dummy() } }, units: [{ chessId: id, row: 10, col: 3 }], timeLimit: 120, hooks: ['damaged', 'statusApplied'], captureNoisy: true, seed: 11 });
   h.step();
@@ -139,13 +139,16 @@ test('耶拉 S2: two drones ramp independently on two targets, ATK up; 低眉 +1
   h.run(8);
   const hits = dmgBy(h, u).slice(n0);
   const drones = hits.filter((c) => c.dmg?.tags?.includes('kjera:drone'));
-  const onA = drones.filter((c) => c.target === a).map((c) => c.amount), onB = drones.filter((c) => c.target === b).map((c) => c.amount);
-  assert.ok(onA.length >= 3 && onB.length >= 3, 'both locked targets attacked');
+  const t = drones[0].target, other = t === a ? b : a;
+  assert.ok(drones.length >= 12 && drones.length % 2 === 0 && drones.every((c) => c.target === t), 'two hits a volley, one enemy');
   const atk = u.s.atk;
-  approx(onA[0], atk * tr.init_atk_scale, 1e-6, 'ramp start');
-  approx(onA[1], atk * (tr.init_atk_scale + tr.delta_atk_scale), 1e-6, 'ramp +15 %');
-  approx(onB[0], atk * tr.init_atk_scale, 1e-6, 'second drone starts its own ramp');
-  approx(onB[1], atk * (tr.init_atk_scale + tr.delta_atk_scale), 1e-6, 'second drone ramps on its own');
+  const extra = drones.filter((c, i) => i % 2 === 1).map((c) => c.amount);   // (the second drone of each volley)
+  extra.slice(0, 4).forEach((x, i) => approx(x, atk * (tr.init_atk_scale + i * tr.delta_atk_scale), 1e-6, 'the extra drone ramps on its own, from init'));
+  h.b.kill(t, null);
+  h.run(3);
+  const next = dmgBy(h, u).slice(n0).filter((c) => c.dmg?.tags?.includes('kjera:drone') && c.target === other).map((c) => c.amount);
+  assert.ok(next.length >= 4, 'both on the other enemy now');
+  [0, 0, 1, 1].forEach((k, i) => approx(next[i], atk * (tr.init_atk_scale + k * tr.delta_atk_scale), 1e-6, 'another enemy: both ramps restart'));
   const body = hits.filter((c) => c.dmg?.isAttack && !c.dmg.isSkill);
   assert.ok(body.length >= 1 && body.some((c) => Math.abs(c.amount - atk) < 1e-4), 'her own hit stays at 100% ATK');
   h.run(15);
@@ -1026,14 +1029,15 @@ test('缄默德克萨斯: a kill by the deploy burst itself (redeploy) ⇒ full 
   checkInvariants(h.b);
 });
 
-test('耶拉 S2: against a lone enemy both drones lock it and ramp independently', () => {
+test('耶拉 S2: against a lone enemy both drones lock it, each with its own ramp', () => {
   const id = 'chess_char_4_03_a', tr = D(id).traitBb;
   const h = makeBattle({ defs: { enemies: { enemy_dummy: dummy() } }, units: [{ chessId: id, row: 10, col: 3 }], timeLimit: 120, hooks: ['damaged', 'attack'], captureNoisy: true, seed: 11 });
   h.step();
   const u = h.unit(id);
   h.spawn('enemy_dummy', { pos: [10, 4] });
   assert.ok(h.runUntil(() => u.skill.active, 60));
-  const n0 = dmgBy(h, u).length;
+  const n0 = dmgBy(h, u).length, before = u.trait.funnelScale;
+  assert.ok(before > tr.init_atk_scale, 'she attacked it before the skill');
   h.run(4);
   const hits = dmgBy(h, u).slice(n0);
   const drones = hits.filter((c) => c.dmg?.tags?.includes('kjera:drone'));
@@ -1042,8 +1046,8 @@ test('耶拉 S2: against a lone enemy both drones lock it and ramp independently
   const volleys = [...byT.values()];
   assert.ok(volleys.length >= 3);
   assert.ok(volleys.every((v) => v.length === 2), 'two drone hits per tick');
-  approx(volleys[0][0], tr.init_atk_scale, 1e-6);
-  approx(volleys[0][1], tr.init_atk_scale, 1e-6, 'second drone starts its own ramp');
+  approx(volleys[0][0], Math.min(tr.max_atk_scale, before + tr.delta_atk_scale), 1e-6, "her own drone's ramp goes on");
+  approx(volleys[0][1], tr.init_atk_scale, 1e-6, 'the extra drone starts its own');
   approx(volleys[1][1], tr.init_atk_scale + tr.delta_atk_scale, 1e-6);
   const full = u.s.atk * u.s.atkScaleMul;
   assert.ok(hits.some((c) => c.dmg?.isAttack && !c.dmg.isSkill && Math.abs(c.amount - full) < 1e-4), 'body at 100% ATK');

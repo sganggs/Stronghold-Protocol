@@ -306,7 +306,7 @@ test('2_10 洛洛 S1 战术咏唱·γ型: ASPD +attack_speed; no overload, no st
     approx(u.s.aspd - u.base.aspd, bb.attack_speed);
     h.run(alt(id).duration / 2 + 1);
     assert.ok(!u.findBuff('rockr:overload'));
-    assert.equal(u.mem.rockLock ?? null, null);
+    assert.equal(u.mem.released ?? null, null);
     h.runUntil(() => !u.skill.active, 40);
     h.run(1);
     assert.equal(statuses(h, 'stun', (c) => c.target === u).length, 0);

@@ -362,7 +362,7 @@ history and the open points: DESIGN §32.14.25.
   rotation (their FollowMountPoint, as the wiring places every one: `mounts.js`, DESIGN §32.14.36); with the owner's
   'atk' the attached units (荒芜拉普兰德) leave home and each lands with its 'dmg' after the body hit (the wolf's lunge),
   then comes back; a funnel shot flies from its mount (洛洛, 至简, 耶拉, 澄闪, 至简 S2's own);
-  the kit's 'drone' fx are the remote units' hits (洛洛 S2, 耶拉 S2, 澄闪's skills: the unit beside the enemy, its groups in
+  the kit's 'drone' fx are the remote units' hits (卡达 S2, 洛洛 S2, 耶拉 S2, 澄闪's skills: the unit beside the enemy, its groups in
   turn, the overload look; it returns after 2 s without a hit or at the skill's end); 荒芜拉普兰德 S3's 'drones' /
   'droneLock' / 'drone' drive her dispersed wolves (spread, chase, latch, hits, the trace and latched marks). Those kit
   fx (the light pillar, the reticle, the overload chevrons) are not drawn procedurally while the units' effects are

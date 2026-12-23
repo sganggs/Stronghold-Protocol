@@ -114,10 +114,12 @@ test('unreleased attribute skills keep a body hit; released Kjera drones and Lol
       const r = c.amount / full;
       assert.ok(r + 1e-6 >= u.profile.funnel.init && r <= u.profile.funnel.max + 1e-6, `${id} drone scale ${r}`);
     }
-    const first = drones[0].amount / full;
-    if (id.startsWith('chess_char_4_03')) near(first, u.profile.funnel.init, `${id} restarts at the initial scale`);
-    else assert.ok(first > u.profile.funnel.init + 1e-6 && first + 1e-6 >= Math.min(u.profile.funnel.max, preScale + u.profile.funnel.delta) - 1e-6,
-      `${id} continues the pre-skill ramp (${first} after ${preScale})`);
+    // both drones take her target (§37.539): the trait's own one goes on from its pre-skill ramp, the skill's extra one
+    // starts at the initial scale
+    const [own, extra] = drones.map((c) => c.amount / full);
+    assert.ok(own > u.profile.funnel.init + 1e-6 && own + 1e-6 >= Math.min(u.profile.funnel.max, preScale + u.profile.funnel.delta) - 1e-6,
+      `${id} continues the pre-skill ramp (${own} after ${preScale})`);
+    near(extra, u.profile.funnel.init, `${id}: the extra drone starts at the initial scale`);
     done(h);
   }
 });

@@ -1883,8 +1883,9 @@ SkillFx and TalentFx —, the wiring follows the bone as it follows every Follow
   耶拉 S2) takes the owner's attacks for her own shot only.
 * **The funnel shot** flies its projectile from its mount in the sim's flight time with its hit on arrival; its
   ON_CAST_START casts start with the owner's wind-up (`castStart`), at the strike without one.
-* **Remote units (the kit's 'drone').** 洛洛 S2, 耶拉 S2 and 澄闪's skills (the sim's drones hit on their own clock, one
-  'drone' fx per hit at the lock): the k-th of the owner's fx in a frame is unit k; it leaves home at its first hit and
+* **Remote units (the kit's 'drone').** 卡达 S2, 洛洛 S2, 耶拉 S2 and 澄闪's skills (the sim's drones hit on their own clock,
+  one 'drone' fx per hit at the lock): the fx names its unit (`i`, from 0; one without it is the k-th of the owner's fx in
+  a frame) — after a self-destruct or a stun of hers they need not hit in step; it leaves home at its first hit and
   plays its hit groups in turn on the enemy there (the nearest within 0.6 tiles; the prefab follows its HitPoint and
   the FunnelHitEffect offset), the previous hit stopping; units in step with the same groups (澄闪's) start one group
   apart; it comes back 2 s after its last hit or at the skill's end (`appearEffect` where the mode then shows a unit on

@@ -20,21 +20,18 @@
 //   max_atk_scale): the engine's funnel profile (professions.js: her normal attack = a body hit plus one drone addition at init → +delta per hit on
 //   the same target → max). FUN-X: init 0.35 ("单元初始伤害提高"); FUN-Y: max 1.2. Ranged arts, 3-1, hits air (PRTS "可对空"),
 //   blocks 1, ground enemies target her.
-// - Skill drones (the three skills "浮游单元+N，释放浮游单元锁定敌人攻击 … 锁敌后直至敌人被击杀、自爆或技能结束后返回干员身边"): while a
-//   skill runs she makes no attack of her own — every drone is out, 1 + attack@cnt of them — and each drone locks the target
-//   her targeting ranks first in her current range (the one her attack would take: the client's `_alwaysIncludeTarget`; so the
-//   drones mostly share one enemy), keeps it — in range or not — until it falls or turns unselectable, then takes her current
-//   first target again at once [ASSUMED: the client re-sends it with her next attack]. A drone attacks its enemy every attack
-//   interval of hers (her live ASPD), the first as it locks [ASSUMED: no flight time], for ATK × its own ramp (the trait's
-//   init, +delta per hit, ≤ max; every new lock starts at init [ASSUMED: a new funnel projectile]) — arts 技能直接伤害
-//   (isSkill, no normal attack: on-attack items skip it), and no 缴械 stops it (PRTS); [ASSUMED] nor do her stun / freeze /
-//   silence: the skill ticks on and so do the drones.
+// - Skill drones (the three skills "浮游单元+N，释放浮游单元锁定敌人攻击 … 锁敌后直至敌人被击杀、自爆或技能结束后返回干员身边"): 1 + attack@cnt
+//   of them by the branch's rule (../shared/drones.js, §37.539): each attack of hers sends the ones that are with her to
+//   its target, which they hit at once and then every attack interval of hers, each with its own ramp, in range or not. In S1
+//   and S2 she goes on attacking herself (the client's attacks fire projectile_chr_gdglow_s1 / _s2, her own shot; until
+//   §37.539 she stood still in every skill), without the trait's addition; S3 "停止攻击" is an attack without a shot.
 // - T1 信标的愤怒 "技能开启后浮游单元攻击时有10%概率自爆（回到干员身边）对小范围敌人造成澄闪300%攻击力的法术伤害" (full potential:
 //   315 %; bb attack@prob / attack@atk_scale_2 / attack@max_stack_cnt; FUN-X stage 3: 375 %): each skill drone (by its slot,
 //   S3's third one too) holds a stack count from 1: on each of its attacks it self-destructs with prob × stacks (sure past
 //   attack@max_stack_cnt), else +1 stack; the blast — after that attack's hit [ASSUMED: in addition to it] — deals
 //   atk_scale_2 × her ATK arts (isSkill, no ramp) to every enemy within 1.1 of its target (中点判定, air units too), the drone
-//   goes back to her (its lock is free) and its count restarts at 1; every deployment of hers resets the counts.
+//   goes back to her until her next attack — its ramp goes on if that is the same enemy (备注 "自爆时强制解除锁定状态，但可以
+//   保留攻击目标状态（存疑）") — and its count restarts at 1; every deployment of hers resets the counts.
 // - T2 精准导流 "自身与浮游单元无视敌人15点法术抗性" (full potential: 18; bb magic_resist_penetrate_fixed; FUN-Y stage 3: 23):
 //   resIgnoreFlat on her (her drones' damage is hers).
 // - S1 火花四溅 (MANUAL, data DEFAULT, 25 s): ATK +atk, ASPD +attack_speed, 2 drones.
@@ -44,9 +41,9 @@
 // - S3 澄净闪耀 (MANUAL, data GDGLOW_SKILL_2 — "全场存在可选目标时释放技能", the rule named after it; 30 s): "停止攻击", range the
 //   whole field, ATK +atk, 3 drones; every drone hit — and every blast (PRTS 备注) — 停顿 attack@sluggish s.
 
+import { releasedDrones } from '../shared/drones.js';
 import { num, talentBb, skillRec, statBuff } from '../shared/tier1.js';
 import { WHOLE_FIELD } from '../shared/tier6.js';
-import { canTargetEnemy, sortEnemyTargets } from '../../../targeting.js';
 
 const S1 = 'skchr_gdglow_1';
 const S2 = 'skchr_gdglow_2';
@@ -58,16 +55,6 @@ export const BLAST_TAG = 'gdglow:blast';
 
 const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 
-/** Her first-ranked target of her current range (and the enemies she blocks), or null. */
-function firstTarget(battle, unit) {
-  const prof = unit.profile;
-  const cands = battle.enemiesInKeys(unit.rangeKeys, unit, prof);
-  for (const e of battle.blockedTargets(unit, prof)) if (!cands.includes(e)) cands.push(e);
-  if (!cands.length) return null;
-  sortEnemyTargets(battle, unit, cands, prof?.priority ?? null);
-  return cands[0];
-}
-
 export default {
   char_377_gdglow: (bb, chess) => {
     const t0 = talentBb(chess, 0), t1 = talentBb(chess, 1);
@@ -75,18 +62,11 @@ export default {
     const maxStack = Math.max(1, Math.floor(num(t0['attack@max_stack_cnt'], 40)));
     const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2), b3 = bbOf(chess, S3);
     const s2 = skillRec(chess, S2);
-    const drones = (b) => 1 + Math.max(0, Math.floor(num(b['attack@cnt'])));
 
-    /** One drone of `unit` hits its enemy (and may self-destruct). */
-    const droneHit = (battle, unit, d, t, sluggish) => {
-      const f = unit.profile?.funnel || { init: 0.2, delta: 0.15, max: 1.1 };
-      d.ramp = d.rampId === t.id ? Math.min(f.max, d.ramp + f.delta) : f.init;
-      d.rampId = t.id;
-      battle.fx('drone', { x: t.x, y: t.y, id: unit.id });
-      battle.dealDamage(unit, t, { amount: unit.s.atk * unit.s.atkScaleMul * d.ramp, type: 'arts', isSkill: true, tags: ['skill', 'drone', DRONE_TAG] });
+    /** After a drone's hit: S3's 停顿 (`sluggish` s), then 信标的愤怒 — prob × stacks, sure past the cap; a miss adds a stack. */
+    const afterHit = (sluggish) => ({ battle, unit, target: t, drone: d }) => {
       if (sluggish > 0 && t.alive) battle.applyStatus(t, 'sluggish', { duration: sluggish, source: unit });
       if (!(prob > 0) || !(blastScale > 0) || !unit.alive) return;
-      // 信标的愤怒: prob × stacks, sure past the cap; a miss adds a stack
       const st = unit.mem.gdStacks || (unit.mem.gdStacks = []);
       const k = st[d.i] ?? 1;
       if (!(k > maxStack || battle.rng.chance(Math.min(1, prob * k)))) { st[d.i] = Math.min(maxStack + 1, k + 1); return; }
@@ -100,34 +80,9 @@ export default {
         if (sluggish > 0 && e.alive) battle.applyStatus(e, 'sluggish', { duration: sluggish, source: unit });
       }
     };
-
-    /** A skill's drones: `n` of them; S3's carry 停顿 `sluggish` s. */
-    const droneSpec = (n, sluggish) => ({
-      onStart({ battle, unit }) {
-        unit.mem.gdDrones = Array.from({ length: n }, (_, i) => ({ i, lock: null, cd: 0, rampId: null, ramp: 0 }));
-        battle.fx('drones', { x: unit.x, y: unit.y, id: unit.id, n });
-      },
-      onTick({ battle, unit, dt }) {
-        const D = unit.mem.gdDrones;
-        if (!D) return;
-        const ok = (e) => !!e && e.alive && !e.hidden && canTargetEnemy(unit, e, unit.profile);
-        for (const d of D) {
-          if (unit.mem.gdDrones !== D || !unit.alive) return;
-          d.cd = Math.max(0, d.cd - dt);
-          if (d.lock && !ok(d.lock)) d.lock = null;
-          if (!d.lock) {
-            const t = firstTarget(battle, unit);
-            if (!t) continue;
-            d.lock = t;
-            d.rampId = null;
-            battle.fx('droneLock', { x: t.x, y: t.y, id: t.id, src: unit.id });
-          }
-          if (d.cd > 1e-9) continue;
-          d.cd = unit.s.interval;
-          droneHit(battle, unit, d, d.lock, sluggish);
-        }
-      },
-      onEnd({ unit }) { unit.mem.gdDrones = null; },
+    /** The drones of a skill with blackboard `b`: 1 + attack@cnt. */
+    const drones = (b, opts) => releasedDrones({
+      n: 1 + Math.max(0, Math.floor(num(b['attack@cnt']))), tag: DRONE_TAG, onHit: afterHit(num(b['attack@sluggish'])), ...opts,
     });
 
     return {
@@ -135,27 +90,25 @@ export default {
         [S1]: {
           kind: 'duration',
           mods: { atkPct: num(b1.atk), aspd: num(b1.attack_speed) },
-          attack: { noAttack: true },
-          ...droneSpec(drones(b1), 0),
+          ...drones(b1),
         },
         [S2]: {
           kind: 'toggle',
           trigger: 'SP_FULL',
           mods: { atkPct: num(b2.atk) },
           ...(s2?.rangeGrid ? { targeting: { rangeGrid: s2.rangeGrid.map((p) => [p[0], p[1]]) } } : {}),
-          attack: { noAttack: true },
-          ...droneSpec(drones(b2), 0),
+          ...drones(b2),
         },
         [S3]: {
           kind: 'duration',
           mods: { atkPct: num(b3.atk) },
           targeting: { rangeGrid: WHOLE_FIELD },
           attack: { noAttack: true },
-          ...droneSpec(drones(b3), num(b3['attack@sluggish'])),
+          ...drones(b3, { shotless: true }),
         },
       },
       talents: [
-        { install(battle, unit) { // 信标的愤怒: the skill drones' self-destruct (droneHit); counts reset at every deployment
+        { install(battle, unit) { // 信标的愤怒: the skill drones' self-destruct (afterHit); counts reset at every deployment
           battle.on('deploy', (ctx) => { if (ctx.unit === unit) unit.mem.gdStacks = []; }, { owner: unit });
         } },
         { install(battle, unit) { // 精准导流: 无视敌人 N 点法术抗性 (her drones' damage is hers)

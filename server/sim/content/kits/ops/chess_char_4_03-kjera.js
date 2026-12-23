@@ -6,12 +6,11 @@ import { num, tbb, alt, withDefaults } from '../shared/tier4.js';
 import { kjeraRelease } from './chess_char_3_20-kjera.js';
 
 export default withDefaults({
-  // ===== 耶拉 (funnel, hidden) S2 心随意动 — +1 drone locking targets, ATK up, chance to chill; talent 低眉.
-  // Each released drone restarts at the trait's initial scale (it does not continue the pre-skill ramp) and those
-  // scales are not written back onto the single trait ramp. The body stays an ordinary in-range attack.
+  // ===== 耶拉 (funnel, hidden) S2 心随意动 — two drones on her target, ATK up, chance to chill (the tier-3 form's skill,
+  // chess_char_3_20-kjera.js); talent 低眉.
   chess_char_4_03_a: (bb, chess, def) => {
     const t0 = tbb(def, 0);
-    const rel = kjeraRelease(bb, { restart: true, announce: true });
+    const rel = kjeraRelease(bb);
     return {
       // S1 攻击力强化·γ型 (skcom_atk_up[3], selectable on 第二期上半): ATK +atk for its duration. S2 by id too.
       skills: alt(def, {
@@ -28,7 +27,7 @@ export default withDefaults({
           battle.addBuff(unit, { key: 'kjera:t1', mods: { atkPct: v } });
         }, { owner: unit });
       } }],
-      install(battle, unit) { rel.install(battle, unit); },
+      install: rel.install,
     };
   },
 });

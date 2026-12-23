@@ -419,7 +419,7 @@ describe('the floating units in a battle (funnelfx.js)', () => {
     assert.equal(live('u_body'), 2, 'her S2 shots fly');
   });
 
-  test('two remote units: the k-th fx of a frame is unit k, each its own groups; the skill start shows the added unit with its appear', async () => {
+  test('two remote units: an fx names its unit, else the k-th of a frame is unit k, each its own groups; the skill start shows the added unit with its appear', async () => {
     const { w, view, frame, live, count } = await setup();
     const i = view(1, 'char_903_ice', { skill: 1 });
     w.deploy(i); frame();
@@ -434,6 +434,8 @@ describe('the floating units in a battle (funnelfx.js)', () => {
     assert.equal(count('i_hide1') + count('i_hide2'), 2);
     w.simFx('drone', 7, 5, { id: 1 }); frame();
     assert.equal(count('i_hl2'), 1, 'its next group');
+    w.simFx('drone', 7, 6, { id: 1, i: 1 }); frame();
+    assert.deepEqual([count('i_hr1'), count('i_hl1')], [1, 1], 'an fx that names its unit (out of step): unit 1, though the first of the frame');
     w.skill(i, false); i.flags = 0; frame();
     assert.equal(live('i_def'), 1);
     assert.equal(count('i_show1'), 2, 'unit 0 back where the Default look floats');

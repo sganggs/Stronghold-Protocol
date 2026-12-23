@@ -27,8 +27,8 @@
 //     body shot flies at the attack's first target only. A mode a 'drone' fx shows to be remote: her own shot only.
 //   * A funnel shot (the general ability, a skill's own: 洛洛 / 至简 / 耶拉 / 澄闪's normal attack, 至简 S2) flies its projectile
 //     from its mount to the target in the sim's flight time (its hit on arrival), its casts on the unit with the wind-up.
-//   * A remote unit (a skill's units on their own clock: 洛洛 S2, 耶拉 S2, 澄闪's skills — the kit's 'drone' fx, one per hit
-//     at the lock): the unit of the fx (the k-th of the owner's fx in a frame is unit k) leaves home at its first hit
+//   * A remote unit (a skill's units on their own clock: 卡达 S2, 洛洛 S2, 耶拉 S2, 澄闪's skills — the kit's 'drone' fx, one
+//     per hit at the lock): the unit of the fx (its `i`; without one the k-th fx in a frame) leaves home at its first hit
 //     and plays its hit groups in turn on the enemy there (the overload groups after the kit's 'overload'; each prefab
 //     carries the unit beside the target, so the previous one stops); it comes back (appear) RETURN_S after its last
 //     hit, or at the skill's end.
@@ -379,8 +379,8 @@ export class FunnelFx {
     return best;
   }
 
-  /** A remote unit's hit at (x, y): the next of its groups on the enemy there (module header). */
-  _remoteHit(U, x, y) {
+  /** A remote unit's hit at (x, y) — unit `i`, or the next of this frame —: the next of its groups on the enemy there. */
+  _remoteHit(U, x, y, i) {
     const v = U.v;
     const mode = this._mode(U, v);
     const m = U.plan.modes[mode];
@@ -390,7 +390,8 @@ export class FunnelFx {
     const fr = this.w.skills.frame;
     if (U.fxFrame !== fr) { U.fxFrame = fr; U.fxK = 0; }
     const n = this._count(U, m);
-    const f = m.funnels[(U.fxK++) % Math.max(1, n)];
+    const k = U.fxK++;
+    const f = m.funnels[(Number.isInteger(i) && i >= 0 ? i : k) % Math.max(1, n)];
     if (!f) return false;
     const now = this.w.ofx.time;
     const fresh = !U.out.has(`${mode}|${f.i}`);
@@ -669,7 +670,7 @@ export class FunnelFx {
     }
     if (kind === 'drone') {
       if (U.s3) return this._pulse(U, Number(x), Number(y));
-      if (this._remoteMode(U)) return this._remoteHit(U, Number(x), Number(y));
+      if (this._remoteMode(U)) return this._remoteHit(U, Number(x), Number(y), extra.i);
       return false;
     }
     if (kind === 'overload') {
