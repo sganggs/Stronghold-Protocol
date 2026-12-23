@@ -1286,7 +1286,8 @@ flag alters movement or 失衡.
   cannot act at a hit loses that hit (as an enemy swing cut before its damage frame); the clip runs on. Clips from frame
   data so far: 莫菲丝 S1, 冻河 S1 / S2, 左乐 S3 (§37.519 — the video frames are the skeleton's hit frames +1 for three of
   them and +0 for 冻河 S2, so there is no general offset), and from round 115 (DESIGN §37.520) 塔露拉 S1 / S2, 贝洛内 S1,
-  号角 S1, 忍冬 S2, 黑键 S2, 艾丽妮 S2, 纯烬艾雅法拉 S2, 重岳 S2 (two hits), 白铁's device, 凛御银灰 S1 and 引星棘刺 S1 / S3.
+  号角 S1, 忍冬 S2, 黑键 S2, 艾丽妮 S2, 纯烬艾雅法拉 S2, 重岳 S2 (two hits), 白铁's device, 凛御银灰 S1 and 引星棘刺 S1 / S3,
+  and from round 120 (§37.535) 波登可 S2.
   The other such skills keep the moment until frame data says otherwise. `cast.keepSp` makes a clip that holds attacks
   and casts but not SP (凛御银灰 S1 「期间可以回复技力，即没有阻回」); `cast.time`, `cast.hit` and `cast.hits` may be functions of the cast's ctx
   (引星棘刺's throws last her attack interval; 贝洛内 S1 and 艾丽妮 S2 squeeze their clip into one attack interval at high
@@ -1603,6 +1604,11 @@ are the blackboard's) as a persistent `talent:generic:<i>` buff; any other talen
 mods/targeting but no attack override apply them to the next attack (the skill range is switched in for that attack).
 
 ### 7.5 Worked examples (real operators, numbers from blackboards)
+
+**Cast and projectile lifetimes.** 波登可 S2 (`chess_char_1_13-podego.js`, §37.535) uses `castIf` to require a target,
+`onStart` to retain it and `onCast` to release a speed-10 projectile on frame 21 of its 33-frame `cast` clip. Interrupting
+the cast before release prevents the throw. Once released, the projectile outlives the cast and the operator. On arrival,
+each enemy's first contact starts its own hit timer. See `test/kits/podenco-s2.test.js`.
 
 **1. Ammo sniper — 隐现 `chess_char_1_01_a` “解决麻烦”** (bb `atk 0.8, base_attack_time −0.3, attack@trigger_time 14`;
 text: prefers ranged enemies, less likely to be targeted; talent: +2 ammo after 20 s on field):

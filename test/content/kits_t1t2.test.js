@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBattle, enemyRec, chessRec, checkInvariants } from '../helpers/battleHarness.js';
 import { getDefaultSource } from '../../server/sim/simdata.js';
-import { ELEMENT_GAUGE_MAX, PROJECTILE_SPEEDS, BOOMERANG_RETURN_SPEED } from '../../server/sim/constants.js';
+import { ELEMENT_GAUGE_MAX, ENEMY_COLLIDER_RADIUS, PROJECTILE_SPEEDS, BOOMERANG_RETURN_SPEED } from '../../server/sim/constants.js';
 import { sortEnemyTargets, canTargetEnemy } from '../../server/sim/targeting.js';
 import { allyWindup } from '../../server/sim/ai.js';
 import { DRONE_TAG as ROCKROCK_DRONE } from '../../server/sim/content/kits/ops/chess_char_2_10-rockr.js';
@@ -437,21 +437,22 @@ test('1_13 波登可: 孢子扩散 cloud — projectile_delay_time pulses of atk
   approx(u.s.atk, u.base.atk * (1 + t.atk), 'self is SUPPORT');
   approx(goat.s.atk, goat.base.atk * (1 + t.atk), 'other SUPPORT');
   const [a, b, far] = h.enemies();
-  // PRTS 备注 "孢子群范围半径为0.9": the vial lands on one enemy; the next tile (centre distance 1) is outside 0.9 and inside the old 1.2
+  // the bottle's hit circle (client projectile_chr_podego_s2: radius 0.9, offset −0.03 / +0.02; PRTS 备注 "孢子群范围半径为0.9") takes
+  // every enemy whose own 0.1 circle touches it (§37.535): the one it lands on and the one a tile up (0.98 away), not one 3 tiles off
   const zone = h.eventsOf('fx').find((e) => e[1] === 'zone' && e[4]?.skill === 'spores');
   assert.equal(zone[4].radius, 0.9);
   let inside = 0;
   for (const e of [a, b, far]) {
     const d = Math.hypot(e.x - zone[2], e.y - zone[3]);
     const z = dealt(h, u, (c) => c.target === e && (c.dmg.tags || []).includes('zone'));
-    if (d <= 0.9) {
+    if (Math.hypot(e.x - (zone[2] - 0.03), e.y - (zone[3] + 0.02)) <= 0.9 + ENEMY_COLLIDER_RADIUS) {
       inside++;
       assert.equal(z.length, bb.projectile_delay_time, 'one pulse per second');
       for (const c of z) approx(c.amount, u.s.atk * bb.atk_scale);
       assert.ok(statuses(h, 'silence', (c) => c.target === e).length > 0 && statuses(h, 'sluggish', (c) => c.target === e).length > 0);
-    } else assert.equal(z.length, 0, `outside 0.9 (d=${d})`);
+    } else assert.equal(z.length, 0, `outside the cloud (d=${d})`);
   }
-  assert.equal(inside, 1, 'only the enemy the vial landed on');
+  assert.equal(inside, 2, 'the enemy the bottle landed on and the one a tile up');
   done(h);
 
   // elite module: +sp_recovery_per_sec SP/s while an enemy is in range
