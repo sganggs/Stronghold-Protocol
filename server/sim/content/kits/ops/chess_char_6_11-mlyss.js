@@ -365,6 +365,7 @@ function mlyss(bb, chess, def) {
           const rh = battle.allyUnits.filter((a) => a.kind === 'op' && a.ownerId === unit.ownerId && isRhine(a)).sort((a, b) => a.deploySeq - b.deploySeq);
           rh.forEach((a, i) => { a.base.cost = Math.max(0, a.base.cost + cut + (i === 0 ? first : 0)); });
         });
+        battle.onArrival((a) => { if (a.ownerId === unit.ownerId && isRhine(a)) a.base.cost = Math.max(0, a.base.cost + cut); });
       } },
     ],
   };

@@ -401,6 +401,7 @@ export default {
           };
           if (battle.started) give();
           else battle.on('battleStart', give, { owner: unit });
+          battle.onArrival(give);
         } },
       ],
     };

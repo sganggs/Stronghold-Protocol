@@ -834,7 +834,7 @@ describe('规程·序列Ⅰ bonds', { concurrency: 1 }, () => {
     const hp = e.hp;
     h.b.dealDamage({ source: u, target: e, amount: 100, type: 'phys' });
     close(hp - e.hp, 100 + 0.65 * u.s.atk, 'window true damage');
-    h.b.addBuff(u, { key: 'bond:egir:devour', persist: true, allowDead: true, mods: { atkFinal: 80, blockCnt: 2, hpFlat: 300 } });
+    h.b.addBuff(u, { key: 'bond:egir:devour', persist: true, allowDead: true, mods: { atkFinal: 80, blockCnt: 2, hpFinal: 300 } });
     h.b.dealDamage({ source: null, target: u, amount: 1e9, type: 'true' });
     assert.equal(u.alive, false);
     assert.equal(u.removed, true);
@@ -1152,19 +1152,31 @@ describe('规程·序列Ⅰ bonds', { concurrency: 1 }, () => {
     close(physLoss(h, other, e), 100, 'another player\'s operator is not this bond');
   });
 
-  test('卡西米尔 bench switch skips a ranged piece', (t) => {
-    const bench = piece('reg_kz_far', ['kazimierzShip'], { bench: true, position: 'RANGED', profession: 'SNIPER' });
+  test('卡西米尔: only a melee operator is replaced, but the rightmost 卡西米尔 comes in, a ranged one included', (t) => {
+    // the client marks melee owners only (CheckBuildableType MELEE), and the pick checks the bond alone (_checkBuildable false)
     const h = fight(t, {
       bonds: { kazimierzShip: bond(6, 0) },
-      pieces: [piece('reg_kz2', ['kazimierzShip']), bench],
-      contentInfo: { handPieces: [{ slot: 0, id: 'reg_kz_far', bonds: ['kazimierzShip'], position: 'RANGED' }] },
+      pieces: [
+        piece('reg_kz2', ['kazimierzShip']),
+        piece('reg_kz_shot', ['kazimierzShip'], { col: 6, position: 'RANGED', profession: 'SNIPER' }),
+        piece('reg_kz_near', ['kazimierzShip'], { bench: true }),
+        piece('reg_kz_far', ['kazimierzShip'], { bench: true, position: 'RANGED', profession: 'SNIPER' }),
+      ],
+      contentInfo: { handPieces: [
+        { slot: 0, id: 'reg_kz_near', bonds: ['kazimierzShip'], position: 'MELEE' },
+        { slot: 1, id: 'reg_kz_far', bonds: ['kazimierzShip'], position: 'RANGED' },
+      ] },
     });
     h.step();
+    const shot = h.unit('reg_kz_shot');
+    h.b.kill(shot);
+    assert.equal(shot.removed, false, 'a ranged operator is not replaced');
     const u = h.unit('reg_kz2');
     h.b.dealDamage({ source: null, target: u, amount: 1e9, type: 'true' });
-    assert.equal(u.alive, false);
-    assert.equal(u.removed, false);
-    assert.equal(living(h, 'reg_kz_far').length, 0);
+    assert.equal(u.removed, true);
+    assert.equal(living(h, 'reg_kz_far').length, 1, 'the rightmost');
+    assert.equal(living(h, 'reg_kz_near').length, 0);
+    assert.equal(h.b.errorCount, 0, JSON.stringify(h.b.errors));
   });
 
   test('卡西米尔 swapped to bondeffect_kazimierz has no bench switch', (t) => {
@@ -1274,7 +1286,7 @@ describe('规程·序列Ⅰ bonds', { concurrency: 1 }, () => {
     const host = h.unit('reg_eg_host');
     h.b.addBuff(host, {
       key: 'bond:egir:devour', persist: true, allowDead: true,
-      mods: { atkFinal: 80, blockCnt: 2, hpFlat: 300 },
+      mods: { atkFinal: 80, blockCnt: 2, hpFinal: 300 },
     });
     h.b.dealDamage({ source: null, target: host, amount: 1e9, type: 'true' });
     const next = living(h, 'reg_eg_copy');
@@ -1283,10 +1295,11 @@ describe('规程·序列Ⅰ bonds', { concurrency: 1 }, () => {
     assert.ok(buff, 'the switched-in operator receives the devour buff');
     assert.equal(buff.mods.atkFinal, 80);
     assert.equal(buff.mods.blockCnt, 2);
-    assert.equal(buff.mods.hpFlat, 300);
+    assert.equal(buff.mods.hpFinal, 300);
     close(next[0].s.atk, next[0].base.atk + 80, 'atk final addition');
     close(next[0].s.blockCnt, next[0].base.blockCnt + 2, 'block addition');
-    close(next[0].s.maxHp, next[0].base.maxHp + 300, 'hp final addition');
+    close(next[0].s.maxHp, next[0].base.maxHp * 1.35 + 300, 'the bond HP of its own, then the devoured HP as a 最终加算');
+    close(next[0].hp, next[0].s.maxHp, 'at full HP');
     assert.equal(h.b.errorCount, 0, JSON.stringify(h.b.errors));
   });
 

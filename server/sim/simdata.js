@@ -914,6 +914,15 @@ export function toDataSource(data) {
   return new DataSource(data, getDefaultSource());
 }
 
+/** The loadout a chess entry of a player's input selects (getChess's second argument; null fields = the default). */
+function entryLoadout(u) {
+  const lo = { skillIndex: u.skillIndex ?? null, moduleId: u.moduleId ?? null };
+  if (u.standIn === true) lo.standIn = true;
+  if (u.diy && typeof u.diy === 'object') lo.diy = u.diy;
+  if (u.standIn !== true && isPotential(u.potential)) lo.potential = u.potential;
+  return lo;
+}
+
 /**
  * Per-battle data view resolving operator loadouts from the battle's PlayerBattleInput units (DESIGN §16): `getChess(id)`
  * and `getToken(id, ownerChessId)` without an explicit loadout use the loadout the inputs give that chess id (an
@@ -934,21 +943,26 @@ export function withUnitLoadouts(ds, players) {
   const map = new Map();
   const conflicts = new Set();
   let any = false;
-  for (const p of Array.isArray(players) ? players : []) {
+  const list = Array.isArray(players) ? players : [];
+  for (const p of list) {
     for (const u of (p && Array.isArray(p.units) ? p.units : [])) {
       if (!u || u.kind === 'token' || typeof u.chessId !== 'string') continue;
-      const diy = u.diy && typeof u.diy === 'object' ? u.diy : null;
-      const pot = u.standIn !== true && isPotential(u.potential) ? u.potential : null;
-      if (u.skillIndex != null || u.moduleId != null || u.standIn === true || diy || pot != null) any = true;
-      const lo = { skillIndex: u.skillIndex ?? null, moduleId: u.moduleId ?? null };
-      if (u.standIn === true) lo.standIn = true;
-      if (diy) lo.diy = diy;
-      if (pot != null) lo.potential = pot;
+      const lo = entryLoadout(u);
+      if (Object.values(lo).some((v) => v != null)) any = true;
       const prev = map.get(u.chessId);
       if (!prev) map.set(u.chessId, lo);
       else if (prev.skillIndex !== lo.skillIndex || prev.moduleId !== lo.moduleId || !!prev.standIn !== !!lo.standIn
         || (prev.potential ?? null) !== (lo.potential ?? null)
         || JSON.stringify(prev.diy ?? null) !== JSON.stringify(lo.diy ?? null)) conflicts.add(u.chessId);
+    }
+  }
+  // the 整备区 pieces a 规程 switch may field (PlayerBattleInput.bench), after every board piece
+  for (const p of list) {
+    for (const u of (p && Array.isArray(p.bench) ? p.bench : [])) {
+      if (!u || typeof u.chessId !== 'string' || map.has(u.chessId)) continue;
+      const lo = entryLoadout(u);
+      if (Object.values(lo).some((v) => v != null)) any = true;
+      map.set(u.chessId, lo);
     }
   }
   if (!any) return ds;

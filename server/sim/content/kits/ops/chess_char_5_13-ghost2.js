@@ -73,12 +73,16 @@ export default {
             for (const e of battle.unitsInGrid(unit, aroundGrid, { side: 'enemy' })) if (!e.isFlying) battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'arts', tags: ['talent', 'embrace'] });
           });
         } },
-        { install(battle, unit) { // 阿戈尔的深邃
+        { install(battle, unit) { // 阿戈尔的深邃 (编入队伍时): every 深海猎人 of the player, one fielded during the battle (规程's bench) included
           const hp = num(t1.max_hp);
           if (!hp) return;
-          battle.on('battleStart', () => {
-            for (const a of battle.getPlayer(unit.ownerId)?.units ?? []) if (isOp(a) && isAbyssal(a)) battle.addBuff(a, { key: 'ghost2:abyss', mods: { hpPct: hp }, persist: true, allowDead: true });
-          }, { owner: unit });
+          const give = (a) => {
+            if (isOp(a) && a.ownerId === unit.ownerId && isAbyssal(a)) battle.addBuff(a, { key: 'ghost2:abyss', mods: { hpPct: hp }, persist: true, allowDead: true });
+          };
+          const all = () => battle.allyUnits.forEach(give);
+          if (battle.started) all();
+          else battle.on('battleStart', all, { owner: unit });
+          battle.onArrival(give);
         } },
       ],
       install(battle, unit) {

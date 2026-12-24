@@ -448,14 +448,16 @@ export function install(battle) {
   const wantsHeal = cards.some((c) => c.plan.heal > 0);
   const wantsFlawless = cards.some((c) => c.plan.flawless);
 
+  const giveCards = (u) => { for (const c of opCards) if (isOwnOp(u, c.pid)) passiveBuff(battle, u, c.plan.key, { ...c.plan.opMods }); };
   battle.on('battleStart', () => {
     for (const c of late) {
       c.rowOk = maxRowOps(battle, c.pid) >= c.plan.gate.count;
       if (c.rowOk) enable(c);
     }
-    for (const c of opCards) for (const u of battle.allyUnits) if (isOwnOp(u, c.pid)) passiveBuff(battle, u, c.plan.key, { ...c.plan.opMods });
+    for (const u of battle.allyUnits) giveCards(u);
     if (flawless.size) for (const u of battle.allyUnits) syncFlawless(u);
   }, { priority: -10 });
+  battle.onArrival(giveCards);
 
   // 无瑕: operators at full HP (checked on damage, and every tick for heals / redeploys / max-HP changes)
   function syncFlawless(u) {

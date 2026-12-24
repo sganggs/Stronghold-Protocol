@@ -446,7 +446,12 @@ describe('hub lobby (real server, headless Chrome)', { skip: !ENABLED && 'set SP
         start: document.querySelector('.rp-start__label')?.textContent.trim(),
       }));
       assert.deepEqual(st, { rows: ['ABYSS', 'HARD', 'NORMAL', 'FUNNY'], on: true, start: '确认' });
-      await page.click('.rp-row[data-mode="HARD"]');
+      // 绝境 lies half under the title plate while 标准 is chosen: 险境 first, which brings it into view
+      for (const mode of ['NORMAL', 'HARD']) {
+        await page.click(`.rp-row[data-mode="${mode}"]`);
+        await page.waitForFunction((m) => document.querySelector('.rp-row.is-on')?.dataset.mode === m, {}, mode);
+        await sleep(900); // the smooth scroll
+      }
       await press(page, '.modal__box.proto .rp-start');
       await page.waitForFunction(() => globalThis.__SP__.store.get().room?.difficulty === 'HARD', { timeout: 10000 });
       await page.waitForSelector('.modal__box.proto', { hidden: true });

@@ -726,24 +726,27 @@ export function specBounds(spec, gd = null) {
     const chess = new Map();
     const all = new Map();
     const names = new Map();
-    // unit types this player can field: its board's chess / tokens, their summons, and the ownerless summons of
-    // bonds / bands (炎佑, 预备干员) — the only names a statistic of a unit created in battle (no board uid) may carry
+    // unit types this player can field: its board's chess / tokens, their summons, the operators that may join during the
+    // battle (below), and the ownerless summons of bonds / bands (炎佑, 预备干员) — the only names a statistic of a unit
+    // created in battle (no board uid) may carry
     const defIds = new Set(gd ? ownerlessSummons(gd) : []);
-    for (const u of Array.isArray(p.units) ? p.units : []) {
-      if (!u || !Number.isInteger(u.uid)) continue;
-      const defId = u.kind === 'token' ? u.tokenId : u.chessId;
-      all.set(u.uid, defId);
+    const fieldable = (u, defId) => {
       if (gd) {
         const base = gd.chess?.(defId) || gd.token?.(defId);
         const rec = u.standIn === true ? gd.standIn?.(defId) : u.diy && base?.isDiy ? diyRecordOf(base, u.diy, gd.raw) : base;
         if (typeof rec?.name === 'string') names.set(u.uid, rec.name);
       }
       if (typeof defId === 'string') defIds.add(defId);
-      if (u.kind !== 'token') {
-        chess.set(u.uid, defId);
-        if (gd) for (const t of summonsOf(gd, defId)) defIds.add(t);
-        if (gd && u.diy) for (const t of diySummonsOf(gd, defId, u.diy)) defIds.add(t);
-      }
+      if (u.kind === 'token') return;
+      if (gd) for (const t of summonsOf(gd, defId)) defIds.add(t);
+      if (gd && u.diy) for (const t of diySummonsOf(gd, defId, u.diy)) defIds.add(t);
+    };
+    for (const u of Array.isArray(p.units) ? p.units : []) {
+      if (!u || !Number.isInteger(u.uid)) continue;
+      const defId = u.kind === 'token' ? u.tokenId : u.chessId;
+      all.set(u.uid, defId);
+      if (u.kind !== 'token') chess.set(u.uid, defId);
+      fieldable(u, defId);
     }
     // the layers each bond starts the battle with (PlayerBattleInput.bonds): a gain never passes BOND_LAYER_CAP
     const startLayers = new Map();
@@ -751,12 +754,11 @@ export function specBounds(spec, gd = null) {
       const v = Number(b && b.layers);
       if (Number.isFinite(v) && v > 0) startLayers.set(id, v);
     }
-    const withReserves = p.commandReserves?.length ? { ...p, units: [...(p.units || []), ...p.commandReserves] } : p;
-    const bonds = gd ? layerBondsOf(withReserves, gd) : null, layerAllow = gd ? layerAllowanceOf(withReserves, gd) : new Map();
-    for (const reserve of p.commandReserves || []) {
-      defIds.add(reserve.chessId);
-      if (gd) for (const id of summonsOf(gd, reserve.chessId)) defIds.add(id);
-    }
+    // operators that may join: 消解空间's reserves, and the 整备区 pieces a 规程 switch may field (§37.555)
+    const joining = [...(p.commandReserves || []), ...(Array.isArray(p.bench) ? p.bench : [])];
+    const lineup = joining.length ? { ...p, units: [...(p.units || []), ...joining] } : p;
+    const bonds = gd ? layerBondsOf(lineup, gd) : null, layerAllow = gd ? layerAllowanceOf(lineup, gd) : new Map();
+    for (const u of joining) fieldable(u, u.chessId);
     players.set(p.playerId, { chess, all, names, defIds, bonds, startLayers, layerAllow, commandChests });
   }
   const round = Number(spec && spec.round) || 0;
@@ -970,7 +972,7 @@ export function validateClientResult(spec, raw, { gd = null } = {}) {
         const rec = gd ? (gd.chess?.(defId) || gd.token?.(defId)) : null;
         if (gd && !rec) continue;
         unitStats.push({
-          uid: Number.isInteger(u.uid) ? u.uid : null, defId, name: (onBoard && own.names.get(u.uid)) || (typeof rec?.name === 'string' ? rec.name : defId), kind: u.kind === 'token' ? 'token' : 'op',
+          uid: Number.isInteger(u.uid) ? u.uid : null, defId, name: own.names.get(u.uid) || (typeof rec?.name === 'string' ? rec.name : defId), kind: u.kind === 'token' ? 'token' : 'op',
           dmg: Math.max(0, Number(u.dmg) || 0), kills: Math.max(0, Math.trunc(Number(u.kills) || 0)), heal: Math.max(0, Number(u.heal) || 0),
           taken: Math.max(0, Number(u.taken) || 0), attacks: Math.max(0, Math.trunc(Number(u.attacks) || 0)),
         });

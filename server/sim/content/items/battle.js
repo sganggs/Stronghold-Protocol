@@ -1462,8 +1462,9 @@ export function installItem(battle, u, itemId, { lent = false } = {}) {
   return grant;
 }
 
-/** Battle install: every operator's equipped items. Nearly free when nobody carries equipment. */
+/** Battle install: every operator's equipped items, an operator fielded later included. Nearly free when nobody carries equipment. */
 export function install(battle) {
+  battle.onArrival((u) => { for (const id of itemsOf(u)) installItem(battle, u, id); });
   let any = false;
   for (const u of battle.allyUnits) if (u.kind === 'op' && itemsOf(u).length) { any = true; break; }
   if (!any) return;

@@ -225,7 +225,20 @@ export class BattlePlayers {
   }
 
   /**
-   * Field an operator that was not on the board (规程 bench switch: 卡西米尔 melee piece, 阿戈尔 any piece).
+   * `fn(unit)` runs for every operator fielded during the battle (spawnOperator, a 整备区 piece: content/support/bench.js), once,
+   * after its kit is set up and before it is deployed. The client gives a global buff (the bonds, the strategies, the 机变 cards) and
+   * the equipment to each operator as it is born; the content that hands them to the line-up when the battle is built registers
+   * here what an arrival still needs (DESIGN §37.555).
+   */
+  onArrival(fn) { this._arrivals.push(fn); }
+
+  _arrive(u) {
+    for (const fn of this._arrivals) this._safe(() => fn(u), 'arrival', u);
+  }
+
+  /**
+   * Field an operator that was not on the board (规程 bench switch) as a bare chess; a 整备区
+   * piece with its loadout and equipment is fielded by content/support/bench.js.
    * Field tiles, like spawnToken. Does not spend the match hand. Refuses a tile outside the rect, a living unit
    * (`unitAt`, except a 卡尔顿 that `yieldsDeployTile`) or a knocked-out operator (`downOn`). `opts.loadout` is
    * getChess's loadout (null = the record's default); `opts.stats` overwrite base stats before setup. Returns the
@@ -244,6 +257,7 @@ export class BattlePlayers {
     if (opts.stats) for (const [k, v] of Object.entries(opts.stats)) if (Number.isFinite(v)) u.base[k] = v;
     if (Array.isArray(opts.items)) u.items = opts.items.slice();
     this._setupUnit(u, opts.kit ?? null);
+    this._arrive(u);
     if (!this._deploy(u, { initial: false })) {
       u.removed = true;
       this.offOwner(u);

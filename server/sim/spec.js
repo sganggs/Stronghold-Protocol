@@ -96,7 +96,7 @@ export function buildBattleSpec(o = {}) {
     ...(o.morphPairing === 'plus' ? { morphPairing: 'plus' } : {}),
   };
   const out = JSON.parse(JSON.stringify(spec, specReplacer));
-  for (const p of out.players) for (const u of (p && Array.isArray(p.units) ? p.units : [])) if (u && typeof u === 'object') sanitizeUnitLoadout(u);
+  for (const p of out.players) for (const list of [p?.units, p?.bench]) for (const u of (Array.isArray(list) ? list : [])) if (u && typeof u === 'object') sanitizeUnitLoadout(u);
   return out;
 }
 

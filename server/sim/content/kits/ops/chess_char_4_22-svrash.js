@@ -37,8 +37,9 @@ export default withDefaults({
       talents: [
         { install(battle, unit) { // 领袖: ATK +10 %; every unit of the team redeploys 10 % faster
           battle.addBuff(unit, { key: 'svrash:t1', mods: { atkPct: num(t0.atk, 0.1) }, persist: true, allowDead: true });
-          const p = battle.getPlayer(unit.ownerId);
-          for (const a of p ? p.units : []) if (a.kind === 'op') battle.addBuff(a, { key: 'svrash:leader', mods: { redeployMul: Math.max(0, 1 + num(t0.respawn_time, -0.1)) }, persist: true, allowDead: true });
+          const give = (a) => { if (a.kind === 'op' && a.ownerId === unit.ownerId) battle.addBuff(a, { key: 'svrash:leader', mods: { redeployMul: Math.max(0, 1 + num(t0.respawn_time, -0.1)) }, persist: true, allowDead: true }); };
+          battle.allyUnits.forEach(give);
+          battle.onArrival(give);
         } },
         { install(battle, unit) { whileDeployed(battle, unit, AURA, () => reveal(battle, enemiesOnRange(battle, unit))); } }, // 鹰眼视觉
       ],

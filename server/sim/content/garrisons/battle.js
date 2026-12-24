@@ -169,8 +169,8 @@ function installLate(battle, unit) {
 export function install(battle) {
   if (!battle._garOwned) battle._garOwned = new Map();
   if (!battle._garInstances) battle._garInstances = [];
-  // Set before the empty-board return: a later summon still installs (regulation.js summonFromBench).
-  battle._installGarrisonLate = (unit) => installLate(battle, unit);
+  // before the empty-board return: an operator fielded later still brings its 特质 (regulation.js summonFromBench)
+  battle.onArrival((unit) => installLate(battle, unit));
 
   const all = [];
   const add = (unit, g, grantedBy = null) => {

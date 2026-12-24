@@ -139,8 +139,10 @@ export default {
           }
         } },
         { install(battle, unit) { // 学生楷模: every student of her team ATK +atk; SIE-Y stage 3: +init_atk per student in skill
-          const team = battle.allyUnits.filter((a) => a.ownerId === unit.ownerId && isStudent(a));
-          for (const a of team) statBuff(battle, a, STUDENT_KEY, { atkPct: num(t1.atk) });
+          const team = [];
+          const join = (a) => { if (a.ownerId === unit.ownerId && isStudent(a)) { team.push(a); statBuff(battle, a, STUDENT_KEY, { atkPct: num(t1.atk) }); } };
+          battle.allyUnits.forEach(join);
+          battle.onArrival(join);
           const per = num(hidden.init_atk), cap = num(hidden.max_atk, Infinity);
           if (!(per > 0)) return;
           const update = () => {

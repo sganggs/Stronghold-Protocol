@@ -288,22 +288,15 @@ function inRadius(u, x, y, r) {
   return dx * dx + dy * dy <= r * r + 1e-9;
 }
 
-/**
- * Inventory uid of a hand piece, the same id summonFromBench reads on input.bench.
- * The prep snapshot stores it on the piece. A bench row at the same hand index is that chess when the
- * piece view has no uid (slot is the hand index, bench idx is the same index).
- */
-function handPieceUid(battle, pid, p) {
-  if (Number.isInteger(p.uid) && p.uid > 0) return p.uid;
-  const bench = battle.getPlayer(pid)?.input?.bench;
-  if (!Array.isArray(bench)) return null;
-  const slot = num(p.slot);
-  const hit = bench.find((e) => e && e.kind === 'chess' && e.chessId === p.id && num(e.idx) === slot);
-  const uid = hit && hit.uid;
-  return Number.isInteger(uid) && uid > 0 ? uid : null;
-}
+const goodUid = (uid) => (Number.isInteger(uid) && uid > 0 ? uid : null);
 
-function handSwitch(battle, dead, bondId, { meleeOnly = false, cap = Infinity, counter, onSwitched } = {}) {
+/**
+ * 「离场，并召唤整备区最右侧的【X】干员上场」 (AutoChessMarkSwitchWithHand, _selectType RIGHT, _putType ORIGINAL, _checkBond): the
+ * knocked-out operator leaves the battle and the rightmost member of the bench that can be deployed on its tile takes it, as the
+ * piece it is (support/bench.js). Only the bond is checked, not 近战 / 远程: _checkBuildable is false on both bonds (§37.555).
+ * `cap`: switches per player and battle (阿戈尔 switch_cnt_max), counted under `counter`.
+ */
+function handSwitch(battle, dead, bondId, { cap = Infinity, counter, onSwitched } = {}) {
   const st = S.battleStore(battle, 'bonds:reg:switch', () => ({ n: {}, taken: new Set() }));
   const pid = dead.ownerId;
   const key = counter || bondId;
@@ -314,18 +307,19 @@ function handSwitch(battle, dead, bondId, { meleeOnly = false, cap = Infinity, c
   for (const p of pieces) {
     const slotKey = `${pid}:${p.slot}`;
     if (st.taken.has(slotKey)) continue;
-    if (meleeOnly && String(p.position || '').toUpperCase() !== 'MELEE') continue;
+    if (!battle.grid.canStand(r, c, { ranged: String(p.position || '').toUpperCase() === 'RANGED' })) continue;
     // Same predicate as summonFromBench: any ally unit with this uid, removed included (a failed
     // spawn stays in allyUnits). Skip before dead.removed, so a later candidate that cannot stand
     // cannot clear a carrier a garrison switch already took off the field.
-    const uid = handPieceUid(battle, pid, p);
+    const entry = S.benchEntryOf(battle, pid, p);
+    const uid = goodUid(p.uid) ?? goodUid(entry?.uid);
     if (uid != null && battle.allyUnits.some((u) => u.uid === uid)) {
       st.taken.add(slotKey);
       continue;
     }
     dead.removed = true;
-    const spawned = typeof battle.spawnOperator === 'function'
-      ? battle.spawnOperator(pid, p.id, r, c, uid != null ? { uid } : {}) : null;
+    // the bare chess when the input does not carry the bench
+    const spawned = entry ? S.fieldBenchEntry(battle, dead, entry) : battle.spawnOperator(pid, p.id, r, c, { uid, dir: dead.dir });
     if (!spawned) { dead.removed = false; continue; }
     st.taken.add(slotKey);
     st.n[`${pid}|${key}`] = num(st.n[`${pid}|${key}`]) + 1;
@@ -334,10 +328,11 @@ function handSwitch(battle, dead, bondId, { meleeOnly = false, cap = Infinity, c
   }
   return false;
 }
+
 /**
  * 阿戈尔_2 attr_extend: the devoured ATK / block / HP on the dying operator (GT 0 only) are added onto
  * whoever was switched in. Hand pieces are 阿戈尔 members, so attr_other (non-members) is the same mods.
- * The bond HP% buff is not part of this copy. 卡西米尔 does not pass onSwitched.
+ * The bond HP% buff is not part of this copy: the arrival has its own (core.js installEgir). 卡西米尔 does not pass onSwitched.
  */
 function copyEgirDevour(battle, spawned, dead) {
   const buff = typeof dead.findBuff === 'function' ? dead.findBuff('bond:egir:devour') : null;
@@ -346,7 +341,7 @@ function copyEgirDevour(battle, spawned, dead) {
   const next = {};
   if (num(mods.atkFinal) > 0) next.atkFinal = num(mods.atkFinal);
   if (num(mods.blockCnt) > 0) next.blockCnt = num(mods.blockCnt);
-  if (num(mods.hpFlat) > 0) next.hpFlat = num(mods.hpFlat);
+  if (num(mods.hpFinal) > 0) next.hpFinal = num(mods.hpFinal);
   if (Object.keys(next).length) S.passiveBuff(battle, spawned, 'bond:egir:devour', next);
 }
 
@@ -363,6 +358,7 @@ function installYan2(battle, pid, effectId, members) {
   apply();
   onLayers(battle, pid, 'yanShip', apply);
   const set = new Set(members);
+  S.onLateMember(battle, pid, 'yanShip', members, (u) => { set.add(u); apply(); });
   battle.on('damaged', (c) => {
     const u = c.source, t = c.target, dmg = c.dmg;
     if (!set.has(u) || !t || t.side !== 'enemy' || !t.alive || rider(dmg) || tagged(dmg, 'bond:yan')) return;
@@ -406,6 +402,7 @@ function installSargon2(battle, pid, effectId, members) {
   const tile = bbOf('sargonShip', effectId, K.sargonTile);
   const power = reached(battle, pid, 'sargonShip', bbOf('sargonShip', effectId, K.sargonPower).power_bond_char_cnt);
   const set = new Set(members);
+  S.onLateMember(battle, pid, 'sargonShip', members, (u) => set.add(u));
   const maxStacks = Math.max(1, Math.floor(num(bb.max_buff_stack_cnt, 25)));
   battle.on('skillStart', ({ unit }) => {
     if (!set.has(unit)) return;
@@ -593,6 +590,7 @@ function installKjerag2(battle, pid, effectId, members) {
 function installSiracusa2(battle, pid, effectId, members) {
   const bb = bbOf('siracusaShip', effectId, K.siracusa);
   const set = new Set(members);
+  S.onLateMember(battle, pid, 'siracusaShip', members, (u) => set.add(u));
   const six = reached(battle, pid, 'siracusaShip', bb.power_bond_char_cnt);
   battle.on('deploy', ({ unit }) => {
     if (!set.has(unit)) return;
@@ -704,7 +702,7 @@ function installKazimierz2(battle, pid, effectId, members) {
     if (!S.isOp(u) || !S.isGroundOp(u)) return;
     // 不屈 (priority 10) and 阿戈尔's free redeploy (11) run first. A death 不屈 claimed (revivedBy, even while the unit
     // waits for its tile with a free deploy, §37.491) is not replaced; a unit still down otherwise is replaced from the bench.
-    handSwitch(battle, u, 'kazimierzShip', { meleeOnly: true });
+    handSwitch(battle, u, 'kazimierzShip');
   }, { priority: 0 });
 }
 
@@ -718,8 +716,9 @@ function installVictoria2(battle, pid, effectId, members) {
   };
   apply();
   onLayers(battle, pid, 'victoriaShip', apply);
-  if (!reached(battle, pid, 'victoriaShip', bb.power_bond_char_cnt)) return;
   const set = new Set(members);
+  S.onLateMember(battle, pid, 'victoriaShip', members, (u) => { set.add(u); apply(); });
+  if (!reached(battle, pid, 'victoriaShip', bb.power_bond_char_cnt)) return;
   battle.on('skillStart', ({ unit }) => {
     if (!set.has(unit) || !S.itemsOf(unit).length) return;
     const L = S.bondLayers(battle, pid, 'victoriaShip');
@@ -738,12 +737,16 @@ function installEgir2(battle, pid, effectId, members) {
   if (!reached(battle, pid, 'egirShip', bb.power_bond_char_cnt)) return;
   const cap = Math.max(0, Math.floor(num(bb.switch_cnt_max, 0)));
   if (!(cap > 0)) return;
-  const ops = new Set(members.filter(S.isOp));
+  // 「前3名【阿戈尔】干员首次被击倒时」: the template sits on every 阿戈尔 operator of the player, one switched in included
+  // (ON_OWNER_FINISH), and marks its first knock-out before it looks at the count or the bench (egir_first_finish_flag)
+  const knockedOut = new WeakSet();
   battle.on('death', (c) => {
     const u = c.unit;
-    if (!u || c.reason !== 'killed' || c.revivedBy || !ops.has(u) || u.alive || u.removed) return;
+    if (!u || c.reason !== 'killed' || c.revivedBy || u.alive || u.removed || u.ownerId !== pid) return;
+    if (!S.isOp(u) || !S.isMember(battle, u, 'egirShip') || knockedOut.has(u)) return;
+    knockedOut.add(u);
     handSwitch(battle, u, 'egirShip', {
-      meleeOnly: false, cap, counter: 'egir2',
+      cap, counter: 'egir2',
       onSwitched: (spawned, dead) => copyEgirDevour(battle, spawned, dead),
     });
   }, { priority: 0 });
@@ -765,6 +768,7 @@ function installUrsus(battle, pid, effectId, members) {
   apply();
   onLayers(battle, pid, 'ursusShip', apply);
   const set = new Set(members);
+  S.onLateMember(battle, pid, 'ursusShip', members, (u) => { set.add(u); apply(); });
   const six = reached(battle, pid, 'ursusShip', bb.power_bond_char_cnt);
   battle.on('death', (c) => {
     // act3autochess_bond_eff_ursus ON_TARGET_KILLED has no side, faction or unit-type filter.
@@ -819,6 +823,7 @@ function installUrsus(battle, pid, effectId, members) {
 function installIberia(battle, pid, effectId, members) {
   const bb = bbOf('iberiaShip', effectId, K.iberia);
   const set = new Set(members);
+  S.onLateMember(battle, pid, 'iberiaShip', members, (u) => set.add(u));
   const six = reached(battle, pid, 'iberiaShip', bb.power_bond_char_cnt);
   const speedKey = 'act3autochess_bond_eff_iberia[enemy][speed]';
   const dotCap = 10; // CreateBuff maxStackCnt on act3autochess_bond_eff_iberia[enemy][dot]
@@ -923,7 +928,9 @@ function installLethania(battle, pid, effectId, members) {
     }
   };
   apply();
-  onLayers(battle, pid, 'lethaniaShip', () => { apply(); chorusAura(); });
+  const refresh = () => { apply(); chorusAura(); };
+  onLayers(battle, pid, 'lethaniaShip', refresh);
+  S.onLateMember(battle, pid, 'lethaniaShip', members, refresh);
   const aliveNotes = () => battle.allyUnits.filter((u) => u.ownerId === pid && u.alive && u.kind === 'token'
     && (u.defId === NOTE || u.defId === CHORUS)).length;
   const summonOne = (anchor) => {
@@ -994,6 +1001,7 @@ function docRecoverTarget(u, pid) {
 
 function installDoc(battle, pid, effectId, members) {
   const bb = bbOf('docShip', effectId, K.doc);
+  S.onLateMember(battle, pid, 'docShip', members);
   const three = reached(battle, pid, 'docShip', bb.power_bond_char_cnt);
   const sheltered = new Set(); // this player's operators holding 庇护 from this installer
   // Official template act3autochess_bond_eff_doc writes HP_RECOVERY_PER_SEC from the member's current ATK.

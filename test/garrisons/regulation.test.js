@@ -1004,11 +1004,9 @@ test('H5 bondstackmax: a carrier installed after start does not raise caps', () 
   assert.equal(capOf('front', 'garrison_08_a'), 8);
   const parent = h.b.spawnOperator('p1', 'lateParent', 11, 4, { uid: 80 });
   assert.ok(parent && parent.deployed);
-  h.b._installGarrisonLate(parent);
   assert.equal(capOf('share', 'garrison_01_a'), 1, 'battlestart does not re-fire after the mode change');
   const child = h.b.spawnOperator('p1', 'lateChild', 10, 4, { uid: 82 });
   assert.ok(child && child.deployed);
-  h.b._installGarrisonLate(child);
   assert.equal(capOf('front', 'garrison_08_a'), 8, 'a late bondstackmax child does not apply');
 });
 
@@ -1021,7 +1019,6 @@ test('H5 bondstackmax: an operator who appears after start keeps the base cap', 
   });
   const late = h.b.spawnOperator('p1', 'late', 11, 6, { uid: 81 });
   assert.ok(late && late.deployed);
-  h.b._installGarrisonLate(late);
   const it = h.b._garInstances.find((x) => x.unit === late && x.gid === 'garrison_01_a');
   assert.equal(it.cap, 1);
   const share = h.b._garInstances.find((x) => x.unit === h.unit('share') && x.gid === 'garrison_01_a');

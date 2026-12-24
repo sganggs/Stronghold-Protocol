@@ -112,7 +112,7 @@ test('阿 爆发剂 1e16 攻击次数 with zero damage finishes', async () => {
     fx() {},
   };
   const t0 = Date.now();
-  kit.skills.skchr_haak_2.onStart({ battle, unit });
+  kit.skills.skchr_haak_2.onOpen({ battle, unit, hit: 0, hits: 1 });
   assert.equal(hits, dataBound(officialTextMax('attack-times')));
   assert.equal(ally.alive, true);
   assert.ok(Date.now() - t0 < 1000, `haak ${Date.now() - t0}ms`);

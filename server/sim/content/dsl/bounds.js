@@ -1,6 +1,6 @@
 // DSL numbers use the same official-bounds snapshot as data plugins (DESIGN §32.7).
 // [ASSUMED] A DSL field is not an official blackboard key. The table below is the correspondence:
-//   mods atkPct / atkFlat → bb atk; defPct / defFlat → bb def; maxHpPct / maxHpFlat / hpFlat → bb max_hp;
+//   mods atkPct / atkFlat → bb atk; defPct / defFlat → bb def; maxHpPct / maxHpFlat / hpFlat / hpFinal → bb max_hp;
 //   resPct / resFlat → bb magic_resistance; aspd / attackSpeed → bb attack_speed;
 //   any other mod key → bb atk, so a typo cannot carry 1e9;
 //   skill.ammo → bb ammo; skill.spCost → field skill.spCost; skill.initSp → field skill.initSp
@@ -23,6 +23,7 @@ const MOD_BB = Object.freeze({
   maxHpPct: 'max_hp',
   maxHpFlat: 'max_hp',
   hpFlat: 'max_hp',
+  hpFinal: 'max_hp',
   resPct: 'magic_resistance',
   resFlat: 'magic_resistance',
   aspd: 'attack_speed',

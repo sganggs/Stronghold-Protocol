@@ -212,6 +212,15 @@ effects such as 深海 / 不屈 revives or 崇高牺牲 layers fired in its own 
 its timer is re-read (`deathAt + respawnTime × persist.redeployMul × s.redeployMul`), so a redeploy-time effect switched on
 by a `battleStart` handler covers it like a later knock-out (机变 征召 −50 %; 征召's row check does not count it [ASSUMED]).
 
+### Regulation bench input
+
+`PlayerBattleInput.bench` (规程 only) = the operators of the 整备区, sent while one of them may be called in for a knocked-out operator: a board
+piece with 耀骑士临光's or 历阵锐枪芬's 特质, 卡西米尔 6 (`bondeffect_kazimierz_2`), 阿戈尔 6 with `bondeffect_egir_2`
+(`player/round.js regulationBench`). An entry has the fields of a board unit — loadout, potential, 练度, items, skin, `diy`, `standIn` — plus
+`idx` (hand slot, rightmost = highest) and `bonds`. `content/support/bench.js fieldBenchEntry` fields one in the place of the operator that
+leaves, on its tile and facing as it did; `Battle.onArrival` gives it the bonds, strategies, cards, 特质 and equipment (§37.555). Without `bench`
+(tests, the Studio) a bond switch fields the bare chess of `contentInfo.handPieces`.
+
 ### Regulation command inputs
 
 Command-enabled `PlayerBattleInput` adds `commandEffectId` (the live band effect), `commandMarks` (uid/tile targets,
@@ -707,8 +716,8 @@ physDealtMul, artsDealtMul, dmgTakenMul, physTakenMul, artsTakenMul, trueTakenMu
 elementalTakenMul (元素脆弱: 元素伤害), healingDealtMul, healingTakenMul, atkScaleMul, spRecovery, spCostFlat, redeployMul,
 hpRegen, shield, flags{…}`.
 
-Aggregation: `ATK/DEF/maxHp = (base + Σflat) × (1 + Σpct) × Πmul`, for ATK with the 最终加算 `ΣatkFinal` after the
-percentages: `ATK = ((base + ΣatkFlat) × (1 + ΣatkPct) + ΣatkFinal) × ΠatkMul`; `res = clamp((base + ΣresFlat) × ΠresMul, 0, 100)`;
+Aggregation: `ATK/DEF/maxHp = (base + Σflat) × (1 + Σpct) × Πmul`, for ATK and max HP with the 最终加算 `ΣatkFinal` / `ΣhpFinal`
+after the percentages: `ATK = ((base + ΣatkFlat) × (1 + ΣatkPct) + ΣatkFinal) × ΠatkMul`; `res = clamp((base + ΣresFlat) × ΠresMul, 0, 100)`;
 `aspd = clamp((base + Σaspd) × ΠaspdMul, 20, 600)` (floor 20: PRTS 数值范围 ATTACK_SPEED 默认下限; user playtest #6; `aspdMul` is a 直接乘算 such as 畸变恶性瘤's ×0.2, §37.514); `interval = bat × (1 + ΣbatPct) × 100 / aspd`, rounded to whole frames (below); `moveSpeed = (base + ΣmoveFlat) × ΠmoveMul`;
 tiles/s = `moveSpeed × MOVE_SCALE (0.5)`. An enemy kit may set `unit.mem.moveSpeedFloor` on the aggregated
 moveSpeed, before `MOVE_SCALE` (伊利昂的木驮兽 absolute 0.1, §32.14.4). A maxHp change keeps the HP ratio. Elite stats (module included) come from data.
@@ -766,7 +775,8 @@ per-source ×(1 + x), which compounded with layers: user report after playtest #
 effects (炎佑 ×1.5 at 9 炎, 虚弱, 停顿 …), the char_attribute_mul 特质 ("攻击力和生命值+20%", a rune on the base
 attributes) and the unit's 练度 `cultMul` (自持有, the same char_attribute_mul key, 0.2.2: ATK / DEF / max HP of the owned
 operator's tier, §12). `atkFinal` is the **最终加算** (PRTS `A_f = F_t[(A + D_p)(1 + D_t) + F_p]`: added after the 直接乘算, inside
-the 最终乘算): 阿戈尔's devoured base ATK ("基础攻击力（最终加算）", DESIGN §24.7) — a skill's ATK +% does not scale it.
+the 最终乘算): 阿戈尔's devoured base ATK ("基础攻击力（最终加算）", DESIGN §24.7) — a skill's ATK +% does not scale it. `hpFinal` is the
+same for max HP (第一期's devoured HP, §37.555).
 Damage multipliers (`dmgDealtMul`, "伤害提升至X%"; `*TakenMul`, 脆弱 / "受到的伤害+X%") multiply each other
 (PRTS 游戏数据基础 "同种倍率间叠乘"), same-named statuses keep the strongest — catalogue statuses (§3) and the content
 effects routed through `battle.applyStrongest` (§3: 奥术, 灵知 坚冰, 莱恩哈特 / 缄默德克萨斯 RES cuts), also across the two
@@ -817,7 +827,7 @@ damageReduction, reductionGroup, injury(event), observeInjury(event), injuryPrio
   events. Explicit removal calls `onRemove`, not `onExpire`; new same-key instances added by a callback wait for
   another call. [ASSUMED] Extension API traversal policy, not an official gameplay rule (DESIGN §35.5).
 
-**Mod keys** — additive: `atkFlat atkPct atkFinal defFlat defPct hpFlat hpPct resFlat aspd batPct blockCnt rangeExtend
+**Mod keys** — additive: `atkFlat atkPct atkFinal defFlat defPct hpFlat hpPct hpFinal resFlat aspd batPct blockCnt rangeExtend
 artsAttackAddition defIgnoreFlat defIgnorePct resIgnoreFlat resIgnorePct dodgePhys dodgeArts spRecoveryFlat maxTargets taunt hpRegen
 hpRegenRatio spCostFlat moveFlat massFlat blockRadiusScale` (重量 levels: 失重 = `massFlat: −1`; never edit `base.massLevel`;
 `blockRadiusScale` = 阻挡半径倍率 − 1, the air-block radius of §1.2; `artsAttackAddition` = 法术攻击加算, added to an arts
@@ -1177,6 +1187,7 @@ logged error names the open frames (`chain: hit(enemy_x→chess_y) > damaged(che
 | `addBuff(unit, buff)`, `removeBuff(unit, key)` | §3 |
 | `spawnToken(ownerUnit | playerId, tokenId, row, col, { def, stats, hp, duration, untargetable, dir, kit, force, anySource, preBattleAggroSeq })` | field tiles; def from data/tokens.json `variants[ownerChessId]` for the owner unit's selected skill / module (`tokenDef`); `dir` defaults to the owner unit's (else the player's: RIGHT, mirrored side LEFT; a legacy `facing` ±1 is still read); `preBattleAggroSeq` is a negative priority reserved for a prepared stage map character, before ordinary initial units; returns the token or null (tile busy; or the owner runs a **non-default** skill that does not produce the token — `producesToken` — unless `anySource`: kit install hooks written for the default skill run under every skill). `spawnDevice(key, row, col, { …, dir })` likewise |
 | `spawnOperator(playerId, chessId, row, col, { loadout, stats, items, dir, kit, skin, uid })` | field tiles; fields a chess that was not on the board (规程 bench switch). Refuses a tile outside the rect, a living unit or a knocked-out operator (`downOn`), except a living 卡尔顿 (`token_10073_morphs_ghost`) whose owner has 美梦无尽时 selected: that deploy knocks the summon out (`yieldsDeployTile`); does not spend the match hand. The bond bench switch passes the hand piece's inventory `uid` (the same uid as `input.bench`) and will not summon a uid already created as a unit. `loadout` is `getChess`'s (null = the record's default); `stats` overwrite base stats before setup. Returns the operator, or null (unknown chess, bad tile, or deploy failed — the half-built unit is `removed` and its hooks dropped) |
+| `onArrival(fn)` | `fn(unit)` for every operator fielded during the battle (`spawnOperator`, a 整备区 piece of `input.bench`), once, after its kit is set up and before its deployment. Content that hands something to the whole line-up when the battle is built registers what an arrival still needs: `support.onLateMember(battle, pid, bondId, members, join)` for a bond's member list, `support.eachOperator(battle, pid, fn)` for every operator of a player (§37.555) |
 | `tokenDef(tokenId, ownerUnit | chessId)`, `producesToken(ownerUnit, tokenId)` | the token def a summon of that owner gets — `getToken(id, owner.defId, owner.def.loadout)`, exact even when two players of one field give the same chess different loadouts (prefer it over an id-only `battle.data.getToken(id, unit.defId)` for summon stats / blackboards); whether the owner's loadout makes the token (DATA.md §14 `sources` has 'skill' or 'talent'; true when the data does not tell: no own variant, player-owned summons) |
 | `spawnEnemy(enemyKey, { routeIndex, route, pos, mods, tag, sourcePlayerId, ownerPlayerId, bounty, countInTotal, inTotal, def })` | returns the enemy, or null past `MAX_ALIVE_ENEMIES`; `def` = inline record (enemies.json shape or normalised) for keys missing from data. A runtime spawn is never `inTotal` (§1.3 — the HUD capsule's own set) unless content passes `inTotal: true` explicitly |
 | `spawnDevice(key, row, col, { hp, obstacle, blockCnt, name, def, res, atk, bat, aspd })`, `setObstacle(r, c, on)` | obstacles re-path enemies; spawnDevice returns null outside the rect, on a living unit or on a knocked-out operator's tile |

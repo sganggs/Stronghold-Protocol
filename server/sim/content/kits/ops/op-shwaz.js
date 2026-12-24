@@ -137,8 +137,12 @@ export default {
             battle.addBuff(a, { key: CROSSFIRE, mods: { atkPct: v }, source: unit, data: { v }, ...extra });
           };
           if (cross.squad) {
-            const squad = battle.allyUnits.filter((a) => isSniperOp(a) && a.ownerId === unit.ownerId);
-            if (squad.some((a) => a !== unit)) for (const a of squad) give(a, { persist: true, allowDead: true, tags: ['talent'] });
+            const all = () => {
+              const squad = battle.allyUnits.filter((a) => isSniperOp(a) && a.ownerId === unit.ownerId);
+              if (squad.some((a) => a !== unit)) for (const a of squad) give(a, { persist: true, allowDead: true, tags: ['talent'] });
+            };
+            all();
+            battle.onArrival((a) => { if (isSniperOp(a) && a.ownerId === unit.ownerId) all(); });
             return;
           }
           battle.every(AURA_EVERY, () => {

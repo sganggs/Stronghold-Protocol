@@ -129,6 +129,7 @@ export class Battle {
     this.enemies = [];
     /** @type {import('./units.js').Unit[]} every ally unit (ops, tokens, devices; dead included) */
     this.allyUnits = [];
+    this._arrivals = [];   // what content still gives an operator fielded during the battle (onArrival, players.js)
     this._hooks = Object.create(null);
     this._emitDepth = 0;
     this._frameName = new Array(MAX_HOOK_DEPTH).fill(null);   // open hook/callback frames (diagnostics, _chain)

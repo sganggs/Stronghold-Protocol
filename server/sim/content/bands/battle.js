@@ -44,7 +44,7 @@
 // Prep-only bands (economy / shop / grants / layers at prep end or round start) live in bands/meta.js.
 
 import {
-  num, buffsOf, bandRecord, isOp, onField, isElite, tierOf, unitBonds, activeBondIds, playerOps, passiveBuff, fxOn,
+  num, buffsOf, bandRecord, isOp, onField, isElite, tierOf, unitBonds, activeBondIds, playerOps, eachOperator, passiveBuff, fxOn,
   matchBands, gainLayers, alliesAround, N4, baseChessId, isGroundOp, directMods, isVersionData, isFirstPeriod,
 } from '../support/index.js';
 import { weaknessRetype, addShieldLayer, PRIO_RESPAWN, reviveNow } from '../items/battle.js';
@@ -67,10 +67,10 @@ const deployedOps = (battle, pid) => playerOps(battle, pid, { fieldOnly: true })
 const BY_KEY = {
   attr_common_global_buff(battle, ps, p, bandId) {
     if (!ps.input.commandEffectId && battle.data.raw.config?.version?.family !== 'regulation') return;
-    for (const u of playerOps(battle, ps.playerId)) {
-      if (p.filter_autochess_golden && !isElite(u)) continue;
+    eachOperator(battle, ps.playerId, (u) => {
+      if (p.filter_autochess_golden && !isElite(u)) return;
       passiveBuff(battle, u, `${keyOf(bandId)}:attributes`, { ...directMods({ atk: num(p.atk), hp: num(p.max_hp) }), aspd: num(p.attack_speed) });
-    }
+    });
   },
   // 阿米娅 众志合一
   act1autochess_band2_buff(battle, ps, p, bandId) {
@@ -81,7 +81,7 @@ const BY_KEY = {
     }
     if (!(atk > 0 || hp > 0)) return;
     const mods = directMods({ atk, hp });
-    for (const u of playerOps(battle, ps.playerId)) passiveBuff(battle, u, keyOf(bandId), mods);
+    eachOperator(battle, ps.playerId, (u) => passiveBuff(battle, u, keyOf(bandId), mods));
   },
 
   // 埃芒加德 命结之秘
@@ -119,7 +119,7 @@ const BY_KEY = {
     const key = keyOf(bandId);
     if (isFirstPeriod()) {
       // The historical text has one reduction, without "每次部署后".
-      for (const u of playerOps(battle, ps.playerId)) passiveBuff(battle, u, key, { redeployMul: mul });
+      eachOperator(battle, ps.playerId, (u) => passiveBuff(battle, u, key, { redeployMul: mul }));
       return;
     }
     battle.on('deploy', (c) => {
@@ -198,7 +198,8 @@ const BY_KEY = {
   // Season one: the four strategies' extra clause applies only in 标准模拟.
   act1autochess_band31_buff(battle, ps, p, bandId) {
     if (battle.data.raw.config?.modes?.[battle.opts.modeId]?.difficulty !== 'FUNNY') return;
-    for (const u of playerOps(battle, ps.playerId)) passiveBuff(battle, u, `${keyOf(bandId)}:standard`, directMods({ atk: num(p.atk), def: num(p.def), hp: num(p.max_hp) }));
+    const mods = directMods({ atk: num(p.atk), def: num(p.def), hp: num(p.max_hp) });
+    eachOperator(battle, ps.playerId, (u) => passiveBuff(battle, u, `${keyOf(bandId)}:standard`, mods));
   },
 
   // 夕 墨色真颜

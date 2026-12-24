@@ -329,16 +329,8 @@ function summonFromBench(battle, it) {
   for (const e of picks) {
     fell.removed = true; // isDown is false once removed, so its body no longer holds the tile
     if (!tilePlaceable(battle, ps, tile[0], tile[1], e.chessId)) { fell.removed = false; continue; }
-    const u = battle._createAllyFromInput(ps, { ...e, row: tile[0], col: tile[1], abs: true });
+    const u = S.fieldBenchEntry(battle, fell, e);
     if (!u) { fell.removed = false; continue; }
-    const pending = battle._benchCuts && battle._benchCuts[u.uid];
-    if (Array.isArray(pending)) {
-      u.mem.respawnCut = pending.slice();
-      delete battle._benchCuts[u.uid];
-    }
-    battle._setupUnit(u);
-    if (typeof battle._installGarrisonLate === 'function') battle._installGarrisonLate(u);
-    if (!battle.redeploy(u, { free: true, tile })) { u.removed = true; fell.removed = false; continue; }
     return u;
   }
   return null;

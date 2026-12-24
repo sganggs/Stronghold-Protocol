@@ -21,6 +21,7 @@ import { getData } from '../../../data.js';
 import { grantedBondsByMorph } from '../../../../shared/plugins/rules.js';
 import { RECORD_MAPS } from '../../../../shared/plugins/dataUtils.js';
 import { isOp, isGroundOp, isRangedOp } from './operators.js';
+import { benchEntryOf, fieldBenchEntry } from './bench.js';
 import { COLS, DIRECT_BONUS_STACKING } from '../../constants.js';
 import { frontOf, offsetTile } from '../../dir.js';
 import { bodyInKeys, bodyDist, bodyInRadius, bodyOnTile, bodyTileReach, bodyInRange, bodyInRangeTile } from '../../body.js';
@@ -28,6 +29,8 @@ import { bodyInKeys, bodyDist, bodyInRadius, bodyOnTile, bodyTileReach, bodyInRa
 export { COLS };
 /** Which unit is a 干员 / 地面干员 / 高台干员 (its own pure module: kit files import it). */
 export { isOp, isGroundOp, isRangedOp };
+/** A chess of the 整备区 that takes the field during the battle, as the piece it is (its own small module). */
+export { benchEntryOf, fieldBenchEntry };
 /** Where an enemy can be hit (a huge enemy's whole hit rectangle, sim/body.js) — for every range test on enemies. */
 export { bodyInKeys, bodyDist, bodyInRadius, bodyOnTile, bodyTileReach, bodyInRangeTile };
 
@@ -297,6 +300,24 @@ export function bondMembers(battle, pid, bondId, { fieldOnly = false, tokens = f
     if (who && isMember(battle, who, bondId)) out.push(u);
   }
   return out;
+}
+
+/**
+ * An operator of `pid` fielded during the battle (Battle.onArrival) that belongs to `bondId` joins `members`, the list the bond's
+ * installer took of the opening line-up; `join(unit)` gives it what the installer gave the others.
+ */
+export function onLateMember(battle, pid, bondId, members, join = null) {
+  battle.onArrival((u) => {
+    if (u.ownerId !== pid || !isMember(battle, u, bondId)) return;
+    if (!members.includes(u)) members.push(u);
+    if (join) join(u);
+  });
+}
+
+/** `fn(unit)` for every operator of `pid`: the opening ones now, one fielded during the battle as it arrives. */
+export function eachOperator(battle, pid, fn) {
+  for (const u of playerOps(battle, pid)) fn(u);
+  battle.onArrival((u) => { if (u.ownerId === pid) fn(u); });
 }
 
 /** Operators of a player (every one created from the board, dead or alive unless fieldOnly). */

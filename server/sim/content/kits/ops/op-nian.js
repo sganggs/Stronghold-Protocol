@@ -124,7 +124,9 @@ export default {
         { install(battle, unit) { // 积甲成山: every 重装 operator of her team max HP +max_hp (PRO-Y stage 3: the module's value)
           const hp = num(t0.max_hp);
           if (!(hp > 0)) return;
-          for (const a of battle.allyUnits) if (isTank(a) && a.ownerId === unit.ownerId) statBuff(battle, a, 'talent:nian:armor', { hpPct: hp });
+          const give = (a) => { if (isTank(a) && a.ownerId === unit.ownerId) statBuff(battle, a, 'talent:nian:armor', { hpPct: hp }); };
+          battle.allyUnits.forEach(give);
+          battle.onArrival(give);
         } },
         { install(battle, unit) { // 干明可鉴: `times` 护盾 layers at every deployment; PRO-X stage 2+: ATK / DEF stack + SP per broken layer
           const times = Math.max(0, Math.floor(num(t1.times)));

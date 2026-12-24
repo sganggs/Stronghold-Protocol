@@ -129,6 +129,13 @@ function makeState(battle, p) {
   }
   return st;
 }
+/** An operator fielded during the battle joins its player's state like an opening one (Battle.onArrival). */
+function joinState(battle, st, u) {
+  st.ops.push(u);
+  for (const id of Object.keys(st.members)) if (isMember(battle, u, id)) st.members[id].add(u);
+  applyPassives(battle, st);
+  applyStatic(battle, st);
+}
 const L = (battle, st, id) => bondLayers(battle, st.pid, id);
 
 // =====================================================================================================================
@@ -499,6 +506,7 @@ export function install(battle) {
   if (!states.length) return;
   const byPid = Object.create(null);
   for (const st of states) { byPid[st.pid] = st; applyPassives(battle, st); applyStatic(battle, st); }
+  battle.onArrival((u) => { const st = byPid[u.ownerId]; if (st) joinState(battle, st, u); });
   const has = (id, tier = 1) => states.some((st) => (st.tiers[id] ?? 0) >= tier);
 
   if (states.some((st) => st.tiers[ID.preci] >= 2 && num(st.bb[ID.preci]?.silence) > 0)) {

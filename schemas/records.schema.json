@@ -496,6 +496,11 @@
                             "minimum": -1000000000,
                             "maximum": 1000000000
                           },
+                          "hpFinal": {
+                            "type": "number",
+                            "minimum": -1000000000,
+                            "maximum": 1000000000
+                          },
                           "resFlat": {
                             "type": "number",
                             "minimum": -1000000000,
@@ -1316,6 +1321,11 @@
                                   "minimum": -1000000000,
                                   "maximum": 1000000000
                                 },
+                                "hpFinal": {
+                                  "type": "number",
+                                  "minimum": -1000000000,
+                                  "maximum": 1000000000
+                                },
                                 "resFlat": {
                                   "type": "number",
                                   "minimum": -1000000000,
@@ -2005,6 +2015,11 @@
                   "maximum": 1000000000
                 },
                 "hpPct": {
+                  "type": "number",
+                  "minimum": -1000000000,
+                  "maximum": 1000000000
+                },
+                "hpFinal": {
                   "type": "number",
                   "minimum": -1000000000,
                   "maximum": 1000000000
@@ -3341,6 +3356,11 @@
                               "minimum": -1000000000,
                               "maximum": 1000000000
                             },
+                            "hpFinal": {
+                              "type": "number",
+                              "minimum": -1000000000,
+                              "maximum": 1000000000
+                            },
                             "resFlat": {
                               "type": "number",
                               "minimum": -1000000000,
@@ -4161,6 +4181,11 @@
                                     "minimum": -1000000000,
                                     "maximum": 1000000000
                                   },
+                                  "hpFinal": {
+                                    "type": "number",
+                                    "minimum": -1000000000,
+                                    "maximum": 1000000000
+                                  },
                                   "resFlat": {
                                     "type": "number",
                                     "minimum": -1000000000,
@@ -4850,6 +4875,11 @@
                     "maximum": 1000000000
                   },
                   "hpPct": {
+                    "type": "number",
+                    "minimum": -1000000000,
+                    "maximum": 1000000000
+                  },
+                  "hpFinal": {
                     "type": "number",
                     "minimum": -1000000000,
                     "maximum": 1000000000
@@ -6200,6 +6230,11 @@
                                   "minimum": -1000000000,
                                   "maximum": 1000000000
                                 },
+                                "hpFinal": {
+                                  "type": "number",
+                                  "minimum": -1000000000,
+                                  "maximum": 1000000000
+                                },
                                 "resFlat": {
                                   "type": "number",
                                   "minimum": -1000000000,
@@ -7020,6 +7055,11 @@
                                         "minimum": -1000000000,
                                         "maximum": 1000000000
                                       },
+                                      "hpFinal": {
+                                        "type": "number",
+                                        "minimum": -1000000000,
+                                        "maximum": 1000000000
+                                      },
                                       "resFlat": {
                                         "type": "number",
                                         "minimum": -1000000000,
@@ -7709,6 +7749,11 @@
                         "maximum": 1000000000
                       },
                       "hpPct": {
+                        "type": "number",
+                        "minimum": -1000000000,
+                        "maximum": 1000000000
+                      },
+                      "hpFinal": {
                         "type": "number",
                         "minimum": -1000000000,
                         "maximum": 1000000000
