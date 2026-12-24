@@ -732,7 +732,7 @@ function buildChess(ctx) {
       subProfIcon: `sub_${char.subProfessionId}_icon`,
     };
     // the model's attack clips: the sim's attack wind-ups (officialUnitBuilder.js attackClipsOf, §37.522)
-    Object.assign(rec, attackClipsOf(ctx.manifest?.chars?.[shop.charId]?.spine?.front));
+    Object.assign(rec, attackClipsOf(ctx.manifest?.chars?.[shop.charId]?.spine?.front, shop.charId));
     out[chessId] = rec;
   }
 
@@ -1291,7 +1291,7 @@ function buildTokens(ctx, chess, tokenOwners, enemies) {
       canHitFly: v.canHitFly, skill: v.skill, talents: v.talents, trait: v.trait, phase: v.phase, level: v.level,
       deployLimit: 1, count: 1, abnormal: [], positions: positions.sort((a, b) => naturalCmp(a.alias, b.alias)), variants: {},
       assets: { avatar: charId, spine: charId },
-      ...attackClipsOf(ctx.manifest?.chars?.[charId]?.spine?.front),
+      ...attackClipsOf(ctx.manifest?.chars?.[charId]?.spine?.front, charId),
       source: 'band_amedic (aceffect_band_61 auto_chess_change_map)',
     };
   }

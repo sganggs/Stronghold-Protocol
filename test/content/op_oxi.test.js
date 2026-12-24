@@ -15,6 +15,7 @@ import { diyPool, validateDiyPicks } from '../../shared/diy.js';
 import { atPotential } from '../../shared/potential.js';
 import { COLS } from '../../server/sim/constants.js';
 import { S1_CAST, S2_CAST, S3_FIRST } from '../../server/sim/content/kits/ops/op-oxi.js';
+import { strikeFrames } from '../../server/sim/ai.js';
 
 const load = (f) => JSON.parse(readFileSync(new URL(`../../data/${f}.json`, import.meta.url), 'utf8'));
 const CHESS = load('chess');
@@ -321,6 +322,11 @@ test('S1 照霎白夜 (AUTO, DEFAULT): her next attack hits every ground enemy o
     assert.equal(h.hooksOf('attack').filter((c) => c.attacker === u && c.t < t0 + S1_CAST.time - 1e-9).length, 1, `${label(f)}: no other attack in the clip`);
     assert.ok(sps.length > 20 && sps.every((v) => v === sp), `${label(f)}: no SP in the clip`);
     assert.deepEqual([S1_CAST.time * 30, S1_CAST.hit * 30].map(Math.round), [37, 10]);
+    // a cast of its own (the client's CastSkill, §37.547): her attack was ready when it began, so she swings as the clip ends
+    const mine = () => h.hooksOf('attack').filter((c) => c.attacker === u && c.t > t0 + S1_CAST.time);
+    assert.ok(h.runUntil(() => mine().length > 0, 3));
+    const { hit, dur } = u.def.attackAnim;
+    assert.equal(Math.round((mine()[0].t - t0) * 30), 37 + strikeFrames(hit, dur, u.s.interval), `${label(f)}: the attack after it`);
     done(h);
   }
 });

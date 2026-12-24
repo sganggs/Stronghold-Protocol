@@ -31,6 +31,7 @@
 import { isHpLoss, reserveTransfer } from '../../../attack.js';
 import { absoluteRangeKeys } from '../../../targeting.js';
 import { bodyInRange } from '../../../body.js';
+import { lockTargets, lockedTargets } from '../shared/castTargets.js';
 import { COLS } from '../../../constants.js';
 import { num, talentBb, traitBb, skillRec, up } from '../shared/tier1.js';
 
@@ -277,11 +278,15 @@ export default {
           // Charged: data maxChargeTime 2. One charge per cast (skills.js activate).
           kind: 'charges',
           cast: S1_CAST,
-          onStart({ unit }) {
+          onStart({ battle, unit }) {
             // PRTS 备注 「开启技能时莫菲丝消耗全部【击倒的卡尔顿】」: the stacks are spent at the cast, the damage comes on frame 17
             const st = stateOf(unit);
             st.s1Cast = st.s1;
             st.s1 = 0;
+            // whom it hits is picked now too (../shared/castTargets.js)
+            const keys = new Set(unit.rangeKeys ?? []);
+            lockTargets(unit, battle.enemiesInKeys([...keys], unit, { ...unit.profile, hitSleep: true }));
+            st.s1Ghosts = allGhosts(battle).filter((g) => keys.has(tileKey(g.tileR, g.tileC)));
           },
           onCast({ battle, unit }) {
             const stacks = stateOf(unit).s1Cast;
@@ -289,15 +294,11 @@ export default {
             const scale = num(b1.base_atk_scale) * (1 + num(b1.extra_atk_scale) * stacks);
             if (!(scale > 0)) return;
             const amount = unit.s.atk * scale;
-            const keys = new Set(unit.rangeKeys ?? []);
-            const prof = { ...unit.profile, hitSleep: true };
-            for (const e of battle.enemiesInKeys([...keys], unit, prof)) {
+            for (const e of lockedTargets(battle, unit, { ...unit.profile, hitSleep: true })) {
               battle.dealDamage(unit, e, { amount, type: 'arts', isSkill: true, ignoreSleep: true, tags: ['skill', 'morphs:s1'] });
             }
-            for (const g of allGhosts(battle)) {
-              if (keys.has(tileKey(g.tileR, g.tileC))) {
-                battle.dealDamage(unit, g, { amount, type: 'arts', isSkill: true, tags: ['skill', 'morphs:s1'] });
-              }
+            for (const g of stateOf(unit).s1Ghosts ?? []) {
+              if (up(g)) battle.dealDamage(unit, g, { amount, type: 'arts', isSkill: true, tags: ['skill', 'morphs:s1'] });
             }
           },
         },

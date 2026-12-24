@@ -254,12 +254,17 @@ export function immuneSet(v, extra = null) {
   return out;
 }
 
-/** data/enemies.json `attackAnim` → { dur, hit } (hit null = none: half the clip), or null when malformed / absent. */
+/**
+ * data `attackAnim` → { dur, hit } (hit null = none: half the clip, enemies), or null when malformed / absent; an operator's
+ * with the clip it strikes with while it blocks (`blocked`, §37.545).
+ */
 function normAttackAnim(a) {
   const dur = Number(a?.dur);
   if (!(Number.isFinite(dur) && dur > 0)) return null;
   const hit = Number(a.hit);
-  return { dur, hit: a.hit != null && Number.isFinite(hit) ? Math.min(dur, Math.max(0, hit)) : null };
+  const c = { dur, hit: a.hit != null && Number.isFinite(hit) ? Math.min(dur, Math.max(0, hit)) : null };
+  const blow = a.blocked ? normAttackAnim({ dur: a.blocked.dur, hit: a.blocked.hit }) : null;
+  return blow ? { ...c, blocked: blow } : c;
 }
 
 /**

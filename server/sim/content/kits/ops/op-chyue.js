@@ -44,6 +44,7 @@
 import { num, talentBb, moduleBb, traitBb, up, onHitBy, statBuff, toggleBuff, skillRec } from '../shared/tier1.js';
 import { absoluteRangeKeys, sortEnemyTargets } from '../../../targeting.js';
 import { hasHp, isHpLoss } from '../../../attack.js';
+import { lockTargets, lockedTargets } from '../shared/castTargets.js';
 
 const S1 = 'skchr_chyue_1';
 const S2 = 'skchr_chyue_2';
@@ -56,6 +57,8 @@ const X6 = Object.freeze([[2, 0], [1, 0], [0, -2], [0, -1], [0, 0], [0, 1], [0, 
 const S3_SPLASH = 0.8;
 /** S2 浮空 "持续2s" (PRTS 备注; chyue_s_2_levitate lifeTime 2). */
 const S2_LEVITATE = 2;
+/** S2 hits air units too. */
+const S2_AIR = Object.freeze({ canHitFly: true });
 /** S2's cast clip (header): the segments on frames 11 and 26 of a 60-frame clip (the skeleton's OnAttack events). */
 export const S2_CAST = Object.freeze({ time: 60 / 30, hits: Object.freeze([11 / 30, 26 / 30]) });
 
@@ -121,15 +124,18 @@ export default {
         [S2]: {
           kind: num(s2?.maxChargeTime, 1) > 1 ? 'charges' : 'instant',
           cast: S2_CAST,
+          onStart({ battle, unit }) {   // the first segment's targets are picked as the clip starts (../shared/castTargets.js)
+            const foes = battle.enemiesInKeys(s2Keys(unit), unit, S2_AIR);
+            sortEnemyTargets(battle, unit, foes, null);   // the ones he blocks first, then aggro
+            foes.sort((a, b) => (marked(unit, b) ? 1 : 0) - (marked(unit, a) ? 1 : 0));   // his marked ones before them (stable)
+            lockTargets(unit, foes.slice(0, Math.max(1, Math.floor(num(b2.max_target, 4)))));
+          },
           onCast({ battle, unit, hit }) {
             if (hit === 1) { secondSegment(battle, unit, unit.deploySeq); return; }
             unit.mem.chyueKilled = false;
-            const foes = battle.enemiesInKeys(s2Keys(unit), unit, { canHitFly: true });
-            sortEnemyTargets(battle, unit, foes, null);   // the ones he blocks first, then aggro
-            foes.sort((a, b) => (marked(unit, b) ? 1 : 0) - (marked(unit, a) ? 1 : 0));   // his marked ones before them (stable)
             const atk = unit.s.atk;
             battle.fx('aoe', { x: unit.x, y: unit.y, radius: 1.5, id: unit.id, skill: 'chyue:whisk' });
-            for (const e of foes.slice(0, Math.max(1, Math.floor(num(b2.max_target, 4))))) {
+            for (const e of lockedTargets(battle, unit, S2_AIR)) {
               if (!e.alive) continue;
               const lift = marked(unit, e);
               battle.dealDamage(unit, e, { amount: atk * num(b2.atk_scale, 1), type: 'phys', isSkill: true, tags: ['skill'] });

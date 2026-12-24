@@ -7,6 +7,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { makeBattle, chessRec, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
 import { strikeFrames, allyWindup, attackWindup, attackStand } from '../../server/sim/ai.js';
 
@@ -55,6 +56,26 @@ test('an operator swings when a target appears and strikes 17 frames later (娜�
     assert.ok(strikes.length >= 3 && gaps(strikes).every((g) => g === ivF), `ASPD ${aspd}: gaps ${gaps(strikes)}`);
     done(h);
   }
+});
+
+test('while it blocks an enemy an operator strikes with the clip it has for that (银灰: Attack 15 of 40, Combat 22 of 40)', () => {
+  const clip = { clip: 'Attack', dur: 40 * T, hit: 15 * T, blocked: { clip: 'Combat', dur: 40 * T, hit: 22 * T } };
+  const two = { attackAnim: clip, stats: { bat: 1.5, blockCnt: 1 } };
+  const far = field(two);
+  far.h.run(4);
+  assert.equal(far.strikes[0], SPAWN + 16, 'nobody blocked: his ranged clip');
+  done(far.h);
+  const near = field(two, { enemies: [{ key: 'enemy_dummy', pos: [10, 4], time: 0.5 }] });
+  near.h.run(4);
+  assert.equal(near.u.blocking.length, 1);
+  assert.equal(near.strikes[0], SPAWN + 23);
+  assert.ok(gaps(near.strikes).every((g) => g === 45));
+  done(near.h);
+  // the records of the data: only a blow whose timing differs is written
+  const C = JSON.parse(readFileSync(new URL('../../data/chess.json', import.meta.url), 'utf8'));
+  const of = (name) => Object.values(C).find((c) => c.name === name)?.attackAnim;
+  assert.deepEqual(of('银灰'), { clip: 'Attack', dur: 1.333, hit: 0.5, blocked: { clip: 'Combat', dur: 1.333, hit: 0.733 } });
+  assert.equal(of('能天使').blocked, undefined);
 });
 
 test('attack SP comes with the strike, not with the swing', () => {

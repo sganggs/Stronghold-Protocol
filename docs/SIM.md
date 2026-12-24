@@ -735,7 +735,8 @@ The clip is the model's (data `attackAnim`, or `skillAnims[index]` while that sk
 that attack is made; not a passive, not the client's 0.5 s skill window: tools/build-data.mjs
 from the Spine skeletons, server/plugins/officialUnitBuilder.js attackClipsOf). Which clip a skill attacks with is the client's own
 data (DESIGN §37.543): a skill without one swings its ordinary clip, and a clip that plays once for the cast (`cast`) is
-the next attack's only — the attacks of a skill that lasts are ordinary ones. A skill clip with no strike frame (a beam,
+the next attack's only — the attacks of a skill that lasts are ordinary ones. While it blocks an enemy, an operator with a blow of its own for that (银灰's
+Combat) strikes on that clip's frame (`blocked`, DESIGN §37.545). A skill clip with no strike frame (a beam,
 a stance: 逻各斯 S2, 伊芙利特 S2) and a model with no attack clip known strike as the swing starts (the rule before). The
 strike is the attack the swing started — its profile then: a skill attack stays one if the skill ends during the
 wind-up, a "next attack" cast meanwhile waits for the next swing; the unit's stats are read at the hit — and takes the
@@ -1300,16 +1301,18 @@ flag alters movement or 失衡.
   号角 S1, 忍冬 S2, 黑键 S2, 艾丽妮 S2, 纯烬艾雅法拉 S2, 重岳 S2 (two hits), 白铁's device, 凛御银灰 S1 and 引星棘刺 S1 / S3,
   from round 120 (§37.535) 波登可 S2, from round 121 褐果 S1 (§37.537), 暴雨 S1 (§37.540) and 乌啾 S2 (§37.542: 45 frames, the
   heal on 18, its target picked then; the HP it costs is paid at the cast).
-  The other such skills keep the moment until frame data says otherwise. `cast.keepSp` makes a clip that holds attacks
+  The other such skills keep the moment until frame data says otherwise. Whom a cast strikes is picked when the client picks
+  them (its ability's `_selectTargetTiming`, §37.547): on the hit frame (1), as `onCast` does, or as the clip starts (0: 号角 S1,
+  重岳 S2, 艾丽妮 S2, 忍冬 S2, 冻河 S1, 莫菲丝 S1) — picked in `onStart`, kept and struck by kits/shared/castTargets.js as a swing's
+  are. An action that takes an attack's turn (琳琅诗怀雅's heal and throw) is no skill cast: kits/shared/attackTurn.js, §37.546. `cast.keepSp` makes a clip that holds attacks
   and casts but not SP (凛御银灰 S1 「期间可以回复技力，即没有阻回」); `cast.time`, `cast.hit` and `cast.hits` may be functions of the cast's ctx
   (引星棘刺's throws last her attack interval; 贝洛内 S1 and 艾丽妮 S2 squeeze their clip into one attack interval at high
-  ASPD, their hits with it — client `_timeMode` 0 with `_maxAnimScale` −1, §37.530 / §37.531; `_maxAnimScale` 1 is a fixed clip). A clip whose hit is the unit's attack (塔露拉 / 贝洛内 / 号角 S1) restarts
+  ASPD, their hits with it — client `_timeMode` 0 with `_maxAnimScale` −1, §37.530 / §37.531; `_maxAnimScale` 1 is a fixed clip). A clip that takes an attack's place (贝洛内 / 号角 S1) restarts
   its attack cycle at the cast in the kit's `onStart` [ASSUMED], as for an attack made then (the interval at the cast): the
   next attack one interval after the cast (or at the clip's end if that is later), also when a stun over the hit frame
   loses the hit. The client's skill class tells the two apart (§37.542): a `ReplacementSkill` / `ReplacementSkillFixed` takes the
   place of the attack and its interval (号角 / 贝洛内 / 暴雨 S1); a `CastSkill` is a cast of its own and leaves the attack's
-  cooldown alone — one that has run out is an attack as the clip ends (褐果 S1, 乌啾 S2; 塔露拉 S1 is one too and still
-  restarts here [ASSUMED]). `ai.js restartAttackCycle` sets it, with one more tick when the unit's attack countdown has not run yet in
+  cooldown alone — one that has run out is an attack as the clip ends (褐果 / 塔露拉 S1, 乌啾 S2). `ai.js restartAttackCycle` sets it, with one more tick when the unit's attack countdown has not run yet in
   this tick (a cast from the skill tick or between steps) and none for a cast in the attack check (DEFAULT, right before
   an attack): §37.520's fixed `+ dt` put that next attack a frame late (Grok review of §37.521).
   A timed skill (duration / ammo / toggle) starts its 黄条 at the cast unless SkillSpec `windup` (s, or a function of the

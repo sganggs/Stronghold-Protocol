@@ -207,7 +207,7 @@ test('3_03 诗怀雅 S1 指挥调度: the talent covers the skill range (x-1 / x
   }
 });
 
-test('3_04 琳琅诗怀雅 S1 仗义疏财: 2 coins; an attack spends one to heal the most injured ally (< 70 %) around her; no bombs', () => {
+test('3_04 琳琅诗怀雅 S1 仗义疏财: 2 coins; one of her attacks spends one to heal the most injured ally (< 70 %) around her instead; no bombs', () => {
   for (const id of BOTH('chess_char_3_04_a')) {
     const b = SB(id, 'skchr_swire2_1'), t0 = TB(id, 0);
     const h = makeBattle({ defs: { enemies: { enemy_d: dummy('enemy_d') } }, timeLimit: 60, hooks: ['heal', 'deploy'], captureNoisy: true, flags: { dpInit: 60, dpMax: 99 },
@@ -235,9 +235,9 @@ test('3_04 琳琅诗怀雅 S1 仗义疏财: 2 coins; an attack spends one to hea
 });
 
 // Owner's decision 2026-10-04 (community report #5 「琳琅诗怀雅1技能不会主动奶身边受伤的干员」), a deliberate deviation from the official
-// 「下一次攻击会为…」: S1 heals an injured ally beside her without an attack or an enemy — at most once per attack cycle
-// (her attack interval, ASPD included) [ASSUMED cadence]; with an enemy the heal stays on her attack.
-test('3_04 琳琅诗怀雅 S1 仗义疏财 (owner\'s decision): an injured ally beside her is healed with no enemy on the field, once per attack cycle; with an enemy, once per attack', () => {
+// 「下一次攻击会为…」: S1 heals an injured ally beside her with no enemy around too. The heal is an attack's turn (§37.546: PRTS
+// 「触发时会替换当次攻击」, the client's HealAlly before Attack): her clip Skill_1, the heal on its strike frame, one per attack interval.
+test('3_04 琳琅诗怀雅 S1 仗义疏财: an injured ally beside her is healed with no enemy on the field too, one per attack interval; with an enemy, in place of the attack', () => {
   const id = 'chess_char_3_04_a';
   const b = SB(id, 'skchr_swire2_1');
   const mk = (enemies = []) => makeBattle({ defs: { enemies: { enemy_d: dummy('enemy_d') } }, timeLimit: 60, autoFinish: false, hooks: ['heal', 'attack'], captureNoisy: true,
@@ -252,9 +252,11 @@ test('3_04 琳琅诗怀雅 S1 仗义疏财 (owner\'s decision): an injured ally 
   assert.equal(h.hooksOf('heal').filter((c) => c.source === u).length, 0, '80 %: not below 70 %');
   assert.equal(u.mem.coins, 2, 'the coin is kept');
   ally.hp = ally.s.maxHp * 0.5;
-  h.step();
+  const from = h.b.tickCount;
+  assert.ok(h.runUntil(() => h.hooksOf('heal').some((c) => c.source === u), 1));
+  assert.equal(h.b.tickCount - from, 1 + 7, 'it starts in the next tick, the heal on frame 7 (Skill_1 strikes on 6 of 30)');
   const heals = h.hooksOf('heal').filter((c) => c.source === u);
-  assert.equal(heals.length, 1, 'healed at once, no enemy needed');
+  assert.equal(heals.length, 1, 'healed, no enemy needed');
   assert.equal(heals[0].target, ally);
   approx(heals[0].amount, u.s.atk * b['attack@heal_scale']);
   assert.equal(u.mem.coins, 1, 'one coin spent');
@@ -265,7 +267,7 @@ test('3_04 琳琅诗怀雅 S1 仗义疏财 (owner\'s decision): an injured ally 
   const per = h.hooksOf('heal').slice(n0).filter((c) => c.source === u).length;
   assert.equal(per, Math.floor((h.b.time - t0) / u.s.interval + 1e-6), `one heal per ${u.s.interval} s`);
   done(h);
-  // with an enemy in her range: the heal rides on each attack, never a second one in the cycle
+  // with an enemy in her range: as long as somebody is injured and she has coins, every attack is a heal
   h = mk([{ key: 'enemy_d', pos: [9, 6] }]);
   u = h.unit(id); ally = h.unit('chess_char_3_16_a');
   h.step();
@@ -273,8 +275,22 @@ test('3_04 琳琅诗怀雅 S1 仗义疏财 (owner\'s decision): an injured ally 
   for (let i = 0; i < 300; i++) { ally.hp = ally.s.maxHp * 0.3; u.mem.coins = 2; h.step(); }
   const atk = h.hooksOf('attack').slice(a0).filter((c) => c.attacker === u).length;
   const hl = h.hooksOf('heal').slice(h0).filter((c) => c.source === u).length;
-  assert.ok(atk >= 5, `attacks (${atk})`);
-  assert.equal(hl, atk, 'one heal per attack');
+  assert.ok(hl >= 5, `heals (${hl})`);
+  assert.ok(atk <= 1, 'no attack beside them but the swing under way when he was hurt');
+  assert.equal(atk + hl, Math.floor(300 / Math.round(u.s.interval * 30)), 'one action per attack interval');
+  // out of coins, then: she attacks again
+  u.mem.coins = 0;
+  const a1 = h.hooksOf('attack').length;
+  h.run(2 * u.s.interval);
+  assert.ok(h.hooksOf('attack').slice(a1).some((c) => c.attacker === u));
+  // a stun during the clip: no heal, the coin kept, and at it again as soon as she can act
+  u.mem.coins = 1; ally.hp = ally.s.maxHp * 0.3;
+  assert.ok(h.runUntil(() => u.mem.attackTurn, 2));
+  h.b.applyStatus(u, 'stun', { duration: 0.5 });
+  h.step(8);
+  assert.equal(u.mem.coins, 1);
+  assert.equal(u.mem.attackTurn, null);
+  assert.ok(h.runUntil(() => u.mem.coins === 0, 1), 'then the heal');
   done(h);
 });
 

@@ -116,18 +116,17 @@ export function strikeFrames(hit, dur, interval) {
  * else its attack clip; null when that clip has no strike frame (a channelled beam's loop — 逻各斯 S2, whose hits come at
  * the skill's own cadence) or none is known. Not the client's 0.5 s ANIM.SKILL window (`skillAnimUntil`: a passive's
  * deployment, a moment skill's cast): the attacks after it are plain ones (Grok review of §37.522: 傀影 / 森蚺's first
- * swing, 莱伊 / 松果 S1's follow-up took the skill clip).
+ * swing, 莱伊 / 松果 S1's follow-up took the skill clip). While it blocks an enemy an operator with a blow of its own for
+ * that strikes with it (`blocked`: 银灰's Combat, §37.545).
  */
 function allyClip(b, u) {
   const d = u.def;
   if (!d) return null;
   const sk = u.skill;
-  if (sk && d.skillAnims && sk.active && sk.kind !== 'passive') {
-    const c = d.skillAnims[String(d.skill?.index ?? 0)];
-    if (c && !(c.cast && sk.isTimed)) return c.hit != null ? c : null;
-  }
-  const a = d.attackAnim;
-  return a && a.hit != null ? a : null;
+  const own = sk && d.skillAnims && sk.active && sk.kind !== 'passive' ? d.skillAnims[String(d.skill?.index ?? 0)] : null;
+  let c = own && !(own.cast && sk.isTimed) ? own : d.attackAnim;
+  if (c?.blocked && u.blocking.length) c = c.blocked;
+  return c && c.hit != null ? c : null;
 }
 
 /** An operator's / summon's wind-up for a swing starting now, in frames (strikeFrames); 0 = no clip known. */

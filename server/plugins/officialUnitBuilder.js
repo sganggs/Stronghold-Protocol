@@ -4,6 +4,7 @@ import { statusKey } from '../../shared/standIn.js';
 import { extendedGrid } from '../../shared/loadoutRecord.js';
 import { FULL_RANK } from '../../shared/potential.js';
 import { PLACE_ON_RANGED } from '../../shared/highGround.js';
+import { attackVarietyOf } from '../../public/js/render/attackVariety.js';
 
 /** Round away float noise; keep integers and huge values untouched. */
 export function cleanNum(v) {
@@ -35,23 +36,43 @@ function strikeClip(model, clip, bare = false) {
  * absent when that clip has no strike frame (a channelled beam, a stance: 逻各斯 S2, 伊芙利特 S2), `cast` when it is the
  * skill's own cast, played once (its begin clip counted: 莱伊 S1): its blow, not the attacks after it. `attackAnim` is
  * absent when the attack clip has no strike frame.
+ * An operator that strikes with another clip while it blocks an enemy (its mode's `_combat` ability: 银灰's Combat beside his
+ * Attack; render/attackVariety.js, the same table the client plays by) has it as `blocked` { clip, dur, hit } where its
+ * timing differs (§37.545); of a pool of clips the first counts.
  * Without a strike frame the sim strikes as the swing starts (server/sim/ai.js allyWindup, §37.522). The Back skeleton and
  * the Attack_Down clips are not read (3 of 272 operators differ from the Front one); a clip's later OnAttack events
  * neither (the sim resolves one attack at once).
+ * @typedef {{ clip: string, dur: number, hit?: number, cast?: true, blocked?: { clip: string, dur: number, hit: number } }} SwingClip
  * @param {any} model
- * @returns {{ attackAnim?: {clip: string, dur: number, hit: number}, skillAnims?: Record<string, {clip: string, dur: number, hit?: number, cast?: true}> }}
+ * @param {string|null} [charId] an operator's: its swing rules
+ * @returns {{ attackAnim?: SwingClip, skillAnims?: Record<string, SwingClip> }}
  */
-export function attackClipsOf(model) {
+export function attackClipsOf(model, charId = null) {
   const out = {};
   if (!model || typeof model !== 'object') return out;
+  const variety = attackVarietyOf(charId);
+  const first = (pick) => (typeof pick === 'string' ? pick : pick?.clips?.[0]);
+  /** The clip of a swing in `mode` whose role plays `loop`: free, and while it blocks. */
+  const swing = (mode, loop, bare = false) => {
+    const rule = variety?.[mode]?.[loop];
+    const c = strikeClip(model, first(rule?.free) ?? loop, bare) ?? strikeClip(model, loop, bare);
+    const b = rule?.blocked ? strikeClip(model, first(rule.blocked)) : null;
+    return c && b && (b.dur !== c.dur || b.hit !== c.hit) ? { ...c, blocked: b } : c;
+  };
   const a = model.anims?.attack;
-  const base = a && a.via !== 'idle' ? strikeClip(model, a.loop) : null;
+  const own = a && a.via !== 'idle';
+  const base = own ? swing('Default', a.loop) : null;
   if (base) out.attackAnim = base;
   const skills = {};
   for (const [i, s] of Object.entries(model.anims?.skills ?? {})) {
+    const mode = s?.stay ? 'Default' : `S${Number(i) + 1}`;
+    if (own && base && s?.kind === 'plain') {   // ordinary attacks, but in a mode of its own: no other blow there (断崖 …)
+      const c = swing(mode, a.loop);
+      if (JSON.stringify(c) !== JSON.stringify(base)) skills[i] = c;
+    }
     if (!s || s.via === 'attack' || s.via === 'idle' || s.kind === 'plain') continue;
-    const c = strikeClip(model, s.loop, true);
-    if (!c || (base && c.clip === base.clip)) continue;
+    const c = s.kind === 'cast' ? strikeClip(model, s.loop, true) : swing(mode, s.loop, true);
+    if (!c || (base && c.clip === base.clip && !base.blocked)) continue;
     if (s.kind === 'cast') {
       const begin = model.animations?.[s.begin] || 0;
       c.dur = cleanNum(begin + c.dur);
@@ -802,7 +823,7 @@ function buildUnitHead(ctx, charId) {
     },
     moduleNames,
     // the attack clips the sim's attack wind-ups read (attackClipsOf; a composed record copies them, shared/standIn.js)
-    ...attackClipsOf(ctx.manifest?.chars?.[charId]?.spine?.front),
+    ...attackClipsOf(ctx.manifest?.chars?.[charId]?.spine?.front, charId),
   };
 }
 

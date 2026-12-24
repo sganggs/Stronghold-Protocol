@@ -3,6 +3,7 @@
 
 import { bodyInRadius } from '../../../body.js';
 import { acquireTargets, performAttack, restartAttackCycle } from '../../../ai.js';
+import { lockTargets, lockedTargets } from '../shared/castTargets.js';
 import {
   AURA_IV, AURA_DUR, num, talent, traitBb, batPct, mods, isOp, selectedId, lazySkills, instantKind, whileOn,
 } from '../shared/tier5.js';
@@ -63,11 +64,16 @@ export default {
             cast: S1_CAST,
             // her attack cycle restarts at the cast [ASSUMED], as for an attack made then (its interval then; ai.js sets an
             // attack's cooldown when it is made), whether or not the hit lands — a stun over the hit frame loses the shot only;
-            onStart({ battle, unit }) { restartAttackCycle(battle, unit); },
-            // the clip's shot (header): her attack's target then, the skill's scale
+            onStart({ battle, unit }) {
+              restartAttackCycle(battle, unit);
+              // her attack's target now (the client's `_selectTargetTiming` 0, ../shared/castTargets.js), the skill's scale; the
+              // clip's shot (header) on frame 11
+              const prof = (unit.mem.hornShot = { ...unit.profile, isSkill: true, atkScale: num(bb.atk_scale, 1), skillOnHit: flare, heal: null });
+              lockTargets(unit, acquireTargets(battle, unit, prof));
+            },
             onCast({ battle, unit }) {
-              const prof = { ...unit.profile, isSkill: true, atkScale: num(bb.atk_scale, 1), skillOnHit: flare, heal: null };
-              const targets = acquireTargets(battle, unit, prof);
+              const prof = unit.mem.hornShot;
+              const targets = lockedTargets(battle, unit, prof);
               if (targets.length) performAttack(battle, unit, prof, targets);
             },
           };

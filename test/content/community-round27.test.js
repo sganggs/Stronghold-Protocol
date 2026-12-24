@@ -60,6 +60,9 @@ test('琳琅诗怀雅 S2 receives the deployment coin and throws without waiting
   h.b.start(); const u = h.unit(1);
   assert.equal(u.skill.kind, 'passive'); assert.equal(u.mem.coins, 1);
   assert.equal(h.b.allyUnits.filter(a => a.defId === TRAP).length, 0);
+  // (her attack's turn: the clip Skill_2 starts in the first tick, the bomb is there 11 frames later, §37.546)
+  h.step(); assert.equal(u.mem.coins, 1);
+  h.step(10); assert.equal(h.b.allyUnits.filter(a => a.defId === TRAP).length, 0);
   h.step(); assert.equal(h.b.allyUnits.filter(a => a.defId === TRAP).length, 1); assert.equal(u.mem.coins, 0);
   h.run(1); assert.equal(h.b.allyUnits.filter(a => a.defId === TRAP).length, 1, 'no free extra bombs');
   done(h);
@@ -72,7 +75,7 @@ for (const skillIndex of [0, 1]) {
       defs: { chess: { wall } },
       units: [{ uid: 1, chessId: SW, row: 9, col: 5 },
         { uid: 2, chessId: 'chess_char_2_06_a', row: 10, col: 6, skillIndex }, { uid: 3, chessId: 'wall', row: 10, col: 5 }] });
-    h.step(); const bomb = h.b.allyUnits.find(a => a.defId === TRAP); assert.ok(bomb);
+    h.step(12); const bomb = h.b.allyUnits.find(a => a.defId === TRAP); assert.ok(bomb);
     assert.deepEqual([bomb.tileR, bomb.tileC], [9, 6]);
     const p = h.unit(2), a = h.unit(3); a.hp = 100;
     p.skill.gainSp(999, 'init');

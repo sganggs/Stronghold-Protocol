@@ -336,13 +336,17 @@ export class SkillRuntime {
     // the actor plays that clip once and then goes back to its idle with attacks on the normal clip. A passive WITH a
     // duration (缄默德克萨斯 S1–S3, 野鬃 S1, 伊内丝 S3, 耀骑士临光 S2) is left alone: the sim keeps it active until
     // death, so "how long should its stance show" is a separate question.
-    if (!this.noSkill && !(this.duration > 0)) {
-      const b = this.battle;
-      const u = this.unit;
-      b._ev(['skill', u.id, 1]);
-      u.skillAnimUntil = b.time + SKILL_ANIM_WINDOW;
-      b.after(SKILL_ANIM_WINDOW, () => { if (u.alive) b._ev(['skill', u.id, 0]); }, { owner: u });
-    }
+    // [§37.546] 琳琅诗怀雅's two show theirs when she heals or throws (`showCast`), not at the deployment.
+    if (!this.noSkill && !(this.duration > 0) && !this.spec.showsCasts) this.showCast();
+  }
+
+  /** The client plays the skill's clip once from now: the window of an instant cast, for an action of a passive. */
+  showCast() {
+    const b = this.battle;
+    const u = this.unit;
+    b._ev(['skill', u.id, 1]);
+    const until = (u.skillAnimUntil = b.time + SKILL_ANIM_WINDOW);
+    b.after(SKILL_ANIM_WINDOW, () => { if (u.alive && u.skillAnimUntil <= until) b._ev(['skill', u.id, 0]); }, { owner: u });
   }
 
   _applyMods() {

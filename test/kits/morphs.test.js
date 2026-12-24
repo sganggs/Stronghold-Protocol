@@ -165,6 +165,22 @@ test('S1 是 49 帧的施放：第 17 帧出伤，期间不普攻、不回技力
   quiet(h);
 });
 
+test('S1 打谁在开始施放时就定下：之后走出范围的照样命中，走进来的不算（客户端 `_selectTargetTiming` 0，DESIGN §37.547）', () => {
+  const { h, u } = field({ skill: 0 });
+  u.atkCd = 99;
+  const a = foe(h, 10, 4), b = foe(h, 10, 0);
+  h.step();
+  u.skill.gainSp(9999, 'test');
+  assert.ok(u.skill.activate('test'));
+  h.step(3);
+  a.x = 0; b.x = 4;
+  h.run(1);
+  const hit = (e) => h.hooksOf('damaged').some((x) => x.target === e && x.dmg.tags?.includes('morphs:s1'));
+  assert.ok(hit(a));
+  assert.ok(!hit(b));
+  quiet(h);
+});
+
 test('S1 的施放被晕眩打断时不出伤，技能照常结束', () => {
   const { h, u } = field({ skill: 0 });
   const tank = foe(h, 10, 4, { res: 0, hp: 500000 });

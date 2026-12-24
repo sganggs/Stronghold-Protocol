@@ -93,9 +93,9 @@
 //   恐惧 on frame 10, 37 frames, SP from frame 38) and S2 (6:42: the 黄条 and the panel at the cast, the damage on frame 5,
 //   40 frames, SP from frame 41) are cast clips (skills.js SkillSpec `cast`): no attack, no other cast and no SP until they end
 //   (her skeleton: Skill_1 36 frames with OnAttack at 10, Skill_2_Attack 42 frames with OnAttack at 5). S1's attack is made
-//   on frame 10 against the target her attack picks then (the attack it was cast before is not made); her attack cycle
-//   restarts at the cast [ASSUMED], so her next attack comes one interval after the cast or at the clip's end, whichever is
-//   later — also when a stun over frame 10 loses the hit; none then ⇒ the hit is lost. S2's guard window, 庇护 and layer come at the cast (变面板 on frame 0),
+//   on frame 10 against the target her attack picks then; it is a cast of its own (the client's CastSkill, §37.547): her attack
+//   cooldown goes on beside it, so her next attack comes as soon as the clip is over if it has run out; a stun over frame 10
+//   loses the hit. S2's guard window, 庇护 and layer come at the cast (变面板 on frame 0),
 //   the retaliation on frame 5 around the centre found then — the source that cast it if still a legal centre [ASSUMED:
 //   the cast's source, else the blocked / 1-1 enemy of that frame]. S3 (8:30: the 黄条 at the cast, seven fireballs from
 //   frame 2 every 80 frames, 过载 on frame 542, nine more on 543 and from 602 every 60): the volleys on frames 2 + 80k, 过载 from frame 542, its volleys on 543 and 602 + 60k.
@@ -106,7 +106,7 @@ import { bodyDist, bodyInKeys, bodyInRange } from '../../../body.js';
 import { dirVec } from '../../../dir.js';
 import { COLS } from '../../../constants.js';
 import { hasHp, isHpLoss, damageAttackType } from '../../../attack.js';
-import { acquireTargets, performAttack, restartAttackCycle } from '../../../ai.js';
+import { acquireTargets, performAttack } from '../../../ai.js';
 import { bbCap } from '../../../../../shared/plugins/officialBounds.js';
 
 const S1 = 'skchr_oxi_1';
@@ -266,9 +266,7 @@ export default {
         [S1]: {
           kind: 'instant',
           cast: S1_CAST,
-          // her attack cycle restarts at the cast [ASSUMED], as for an attack made then (its interval then; ai.js sets an
-          // attack's cooldown when it is made), whether or not the hit lands — a stun over the hit frame loses the hit only;
-          onStart({ battle, unit }) { restartAttackCycle(battle, unit); },
+          // (a cast of its own — the client's CastSkill: her attack cycle goes on beside it, docs/SIM.md, §37.547)
           // the skill's attack on the hit frame (header): her attack's target then, every ground enemy on its tile
           onCast({ battle, unit }) {
             const prof = { ...unit.profile, isSkill: true, atkScale: num(b1.atk_scale, 1), dmgType: 'arts', heal: null, skillOnEachHit: s1Fear };

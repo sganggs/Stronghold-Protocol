@@ -1092,6 +1092,12 @@ test('引星棘刺 S1 度算浪波: an alchemy unit on the lowest-HP ally: DEF +
     h.step();
     low.hp = low.s.maxHp * 0.3; near.hp = near.s.maxHp * 0.8; far.hp = far.s.maxHp * 0.8;
     cast(h, u);
+    // (the unit leaves her hand on frame 18 of the clip Skill, its target chosen then: §37.547)
+    low.hp = low.s.maxHp * 0.9;
+    h.run(0.4);
+    assert.equal((u.mem.zones ?? []).length, 0);
+    low.hp = low.s.maxHp * 0.3;
+    h.run(0.25);
     const z = u.mem.zones.at(-1);
     assert.deepEqual([z.type, z.r, z.c], ['guard', 10, 5], 'on the lowest-HP ally');
     approx(z.dur, bb.projectile_delay_time + t0.projectile_extend, '+3 s: another op in her range');
@@ -1154,6 +1160,7 @@ test('引星棘刺 S1 度算浪波: at an HP-ratio tie the unit goes to the late
     assert.ok(last.deploySeq > first.deploySeq, 't_last is the later deployment');
     first.hp = first.s.maxHp * 0.5; last.hp = last.s.maxHp * 0.5;
     cast(h, u);
+    h.run(0.65);
     const z = u.mem.zones.find((x) => x.type === 'guard');
     assert.deepEqual([z.r, z.c], [9, 5], 'the latest deployed of the two at 50 %');
     // the lowest ratio still comes first
@@ -1161,6 +1168,7 @@ test('引星棘刺 S1 度算浪波: at an HP-ratio tie the unit goes to the late
     const n0 = u.skill.activations;
     u.skill.gainSp(1000);
     assert.ok(h.runUntil(() => u.skill.activations > n0, 15), 'cast again');
+    h.run(0.65);
     const z2 = u.mem.zones.filter((x) => x.type === 'guard').at(-1);
     assert.deepEqual([z2.r, z2.c], [11, 4], 'a lower ratio beats a later deployment');
     done(h);
@@ -1179,6 +1187,8 @@ test('引星棘刺 S1 度算浪波 (AUTO): fires as soon as its SP is full, no e
     assert.equal(h.b.enemies.length, 0, 'no enemy on the field');
     const need = u.skill.spCost - u.skill.sp;
     h.run(need + 0.5);
+    assert.equal(u.skill.activations, 1);
+    h.run(0.7);   // (… and thrown on frame 18 of the clip)
     assert.ok((u.mem.zones || []).some((z) => z.type === 'guard'), `cast within ${need.toFixed(1)} s of SP filling, no enemy around`);
     done(h);
   }
@@ -1200,6 +1210,7 @@ test('引星棘刺 S3 “我的海疆”: passive skill range; alchemy units on 
     h.step();
     assert.ok(u.rangeKeySet.has(10 * COLS + 7) && u.baseRangeKeys.includes(10 * COLS + 7), 'passive: the skill range is her range (and trigger range)');
     cast(h, u);
+    h.run(0.72);   // (frame 21 of Skill_3_Loop)
     const anchors = u.mem.zones.map((z) => z.anchor.defId).sort();
     const ownBlk = u.s.blockCnt;
     assert.deepEqual(anchors, (ownBlk <= 1 ? [u.defId, 't_b0', 't_b1'] : ['t_b0', 't_b1', 't_b2']).sort(), 'the 3 lowest block counts');

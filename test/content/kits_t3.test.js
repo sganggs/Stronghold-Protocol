@@ -131,12 +131,12 @@ test('3_04 琳琅诗怀雅: coins → champagne bombs on range x-6 with no enemy
   });
   const u = h.unit(id);
   const x6 = x6Keys(9, 5);
-  h.step();
-  // the 开启技能 coin (大买家) is thrown at once — her attack's turn, nobody on the field (client charpack: the S2 attack is
-  // [SpawnToken if a free x-6 tile and a coin, else Attack]; PRTS 备注 "否则随机放置香槟至可部署的地块")
+  h.step(12);
+  // the 开启技能 coin (大买家) is thrown first — her attack's turn (the bomb on frame 11 of it), nobody on the field (client
+  // charpack: the S2 attack is [SpawnToken if a free x-6 tile and a coin, else Attack]; PRTS 备注 "否则随机放置香槟至可部署的地块")
   assert.equal(trapsOf(h).length, t0.sp, 'the deployment coin became a bomb with no enemy around');
   assert.equal(u.mem.coins, 0);
-  h.run(3.1);
+  h.run(3.2);
   assert.equal(u.findBuff('talent:swire2_buyer')?.stacks, 1, 'first trait payment: an ATK stack');
   approx(u.s.atk, u.base.atk * (1 + t0.atk));
   assert.equal(trapsOf(h).length, t0.sp + t0.trait_sp, '… and its coin another bomb');

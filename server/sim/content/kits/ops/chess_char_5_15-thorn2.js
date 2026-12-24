@@ -87,11 +87,13 @@ function straightRun(battle, r, c) {
 
 /**
  * Her S1 / S3 throws (§37.520): 方舟测评#49 (BV14uqvY5ESv) 7:26 「该技能持续19秒，投掷阻回等于自身攻击间隔，为43帧」, 17:36 「配合攻速提升
- * 带来的阻回下降，可以实现一秒双丢」 — a cast clip as long as her attack interval at the cast (skills.js SkillSpec `cast`): its
- * effect at the cast [ASSUMED: no frame for it], then no attack, no other cast and no SP until it ends. S2 (the shop's
- * skill) has no such line and stays a moment.
+ * 带来的阻回下降，可以实现一秒双丢」 — a cast clip as long as her attack interval at the cast (skills.js SkillSpec `cast`): no
+ * attack, no other cast and no SP until it ends. The unit leaves her hand on the clip's strike frame, its target chosen then
+ * (the client's skchr_thorn2_1 / _3: `_waitForAttackEvent`, `_selectTargetTiming` 1; Skill strikes on frame 18, Skill_3_Loop on
+ * 21; §37.547 — at the cast before). S2 (the shop's skill) has no such line and stays a moment.
  */
-export const THROW_CAST = Object.freeze({ time: ({ unit }) => unit.s.interval, hit: 0 });
+const throwCast = (frame) => Object.freeze({ time: ({ unit }) => unit.s.interval, hit: ({ unit }) => Math.min(frame / 30, unit.s.interval) });
+export const S1_THROW = throwCast(18), S3_THROW = throwCast(21);
 
 export default {
   // ---------------------------------------------------------------------------------------------------------------
@@ -175,12 +177,12 @@ export default {
       skills: lazySkills({
         skchr_thorn2_1: () => ({
           kind: instantKind(chess, def),
-          cast: THROW_CAST,
+          cast: S1_THROW,
           // an AUTO skill (skill_table 自动触发) that throws at an ally: it fires as soon as its SP is full, with or
           // without an enemy — the basic DEFAULT rule waited for an attack, so with no enemy around it sat at 7/7
           // (GitHub #124 「引星棘刺一技能不会在满技力时自动释放」)
           trigger: { rule: 'SP_FULL' },
-          onStart({ battle, unit }) {
+          onCast({ battle, unit }) {
             // PRTS 备注 「※优先选择生命比例最低>最晚部署的我方单位（不含装置职业单位）」: the lowest HP ratio, a tie to the
             // latest deployment (alliesInGrid has no devices); until 0.2.2 a tie went to more blocking, then the nearer
             const t = battle.alliesInGrid(unit).filter((a) => a.hp > 0).sort((a, b) => a.hpRatio - b.hpRatio || b.deploySeq - a.deploySeq || a.id - b.id)[0];
@@ -193,8 +195,8 @@ export default {
         }),
         skchr_thorn2_3: () => ({
           kind: instantKind(chess, def),
-          cast: THROW_CAST,
-          onStart({ battle, unit }) {
+          cast: S3_THROW,
+          onCast({ battle, unit }) {
             const ops = battle.allies(unit.ownerId).filter((a) => isOp(a) && a.hp > 0)
               .sort((a, b) => a.s.blockCnt - b.s.blockCnt
                 || (upgradedVision ? b.deploySeq - a.deploySeq : dist(a, unit) - dist(b, unit)) || a.id - b.id)

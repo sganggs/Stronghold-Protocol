@@ -7,6 +7,7 @@ import {
   num, defOf, talentBb, moduleTalentBb, selectedId, altSkills, alive, gridKeys, fx, textNum, freeTile,
   groundTile, enemiesOn,
 } from '../shared/tier3.js';
+import { attackTurn } from '../shared/attackTurn.js';
 import { powi } from '../../../detmath.js';
 import { champagneHold, champagneLeavesWithOwner, CHAMPAGNE_TRIGGER } from '../../tokens.js';
 import { canTargetEnemy } from '../../../targeting.js';
@@ -40,9 +41,8 @@ export default {
   // ---- 3_04 琳琅诗怀雅 · 行商 — S2 “见面礼” (passive): with a coin and a free tile of range x-6 her attack's turn
   //      throws a champagne bomb instead (onto an enemy's tile when one stands there; installS2);
   //      大买家: coin at skill start + coin & ATK stack per trait payment; 破财消灾: DP-paid revive (cost doubles)
-  //      S1 仗义疏财 (passive, 2 coins): a coin heals the most injured ally (< 70 % HP) of the 3×3 around her — herself
-  //      included — for attack@heal_scale × ATK — on her attack, or with no enemy to attack on her own attack timer (owner's decision
-  //      2026-10-04, against the official 「下一次攻击会为…」; installS1). S3 千金一掷 (持续时间无限): attacks hit twice, kills give a coin;
+  //      S1 仗义疏财 (passive, 2 coins): in place of an attack a coin heals the most injured ally (< 70 % HP) of the 3×3 around
+  //      her — herself included — for attack@heal_scale × ATK, with no enemy around too (owner's decision 2026-10-04; installS1). S3 千金一掷 (持续时间无限): attacks hit twice, kills give a coin;
   //      stays open until she leaves the field, keeping its coins (cap bb.sp = 10). PRTS 卫戍协议/帮助 技能操作
   //      https://prts.wiki/w/卫戍协议/帮助: 「通常不会自动关闭技能」; skill_table skchr_swire2_3 spends coins only on
   //      「主动关闭」, which this mode never performs. Maintainer 2026-10-17 withdrew the 2026-10-04 cap-triggered close.
@@ -93,21 +93,20 @@ export default {
     });
     const healRatio = textNum(d.skill?.description, /血量不足(\d+)%/, 70) / 100;
     /**
-     * 仗义疏财 — official text 「消耗一枚金币，下一次攻击会为周围八格内血量不足70%的一名友方单位恢复相当于攻击力40%的生命」: the heal rides on an
-     * attack, so with no enemy around she never healed (community report #5 「琳琅诗怀雅1技能不会主动奶身边受伤的干员」). Owner's
-     * decision 2026-10-04 (a deliberate deviation, like §21.29's 重装 casts): she heals an injured ally beside her whether
-     * she attacks or not. Same target (the lowest HP ratio below 70 % of the 3×3 around her, no 禁疗 / 孤立 unit, no
-     * device), coin and heal_scale × ATK. Cadence [ASSUMED]: at most one heal per attack cycle (her attack interval, ASPD
-     * included) — while she attacks, on the attack as before; when her last attack attempt found no target, on her own
-     * timer (the 'tick' hook runs after the attacks, so an attack due in the same tick takes it).
+     * 仗义疏财 — 「消耗一枚金币，下一次攻击会为周围八格内血量不足70%的一名友方单位恢复相当于攻击力40%的生命」. The heal takes that attack's turn
+     * (PRTS 备注 「治疗效果仅在周围有符合血量条件的友方单位时触发，触发时会替换当次攻击」; the client's HealAlly before Attack, clip Skill_1:
+     * ../shared/attackTurn.js, §37.546; it came on top of the attack before): the lowest HP ratio below 70 % of the 3×3 around
+     * her when it starts, no 禁疗 / 孤立 unit, no device; heal_scale × ATK and the coin on the strike frame [ASSUMED: the coin].
+     * She does so with no enemy around too, once per attack interval (owner's decision 2026-10-04 on community report #5
+     * 「琳琅诗怀雅1技能不会主动奶身边受伤的干员」).
      * 「周围八格」 includes herself: the client charpack (char_1033_swire2, mode S1, ability HealAlly) selects with range
      * x-4 — the 3×3 with her own tile — ally side, `_excludeOwner` 0, max HP ratio 0.7, one target. Until 0.2.0 she was
      * left out and never healed herself (community report of 2026-10-06 「琳琅诗怀雅不会治疗自己」).
      */
     const installS1 = (battle, unit) => {
       const hs = num(bb['attack@heal_scale'], num(bb.heal_scale, 0));
-      let nextAt = -Infinity;
       const healTarget = () => {
+        if ((unit.mem.coins ?? 0) < coinCost || !(hs > 0)) return null;
         let best = null;
         for (const a of battle.allyUnits) {
           if (!alive(a) || a.hidden || a.kind === 'device' || a.hpRatio >= healRatio) continue;
@@ -118,17 +117,15 @@ export default {
         }
         return best;
       };
-      const tryHeal = () => {
-        if (!alive(unit) || (unit.mem.coins ?? 0) < coinCost || !(hs > 0) || battle.time < nextAt - 1e-9) return;
-        const best = healTarget();
-        if (!best) return;
-        unit.mem.coins -= coinCost;
-        nextAt = battle.time + unit.s.interval;
-        battle.heal(unit, best, unit.s.atk * hs);
-        fx(battle, 'coin', unit, { n: unit.mem.coins, heal: best.id, skill: 'swire2_1' });
-      };
-      battle.on('attack', (ctx) => { if (ctx.attacker === unit) tryHeal(); }, { owner: unit, priority: -10 });
-      battle.on('tick', () => { if (unit.deployed && unit.canAct && !unit.trait?.hadTarget) tryHeal(); }, { owner: unit });
+      unit.mem.coinTurn = attackTurn(battle, unit, {
+        due: healTarget,
+        act(best) {
+          if (!alive(best) || (unit.mem.coins ?? 0) < coinCost) return;
+          unit.mem.coins -= coinCost;
+          battle.heal(unit, best, unit.s.atk * hs);
+          fx(battle, 'coin', unit, { n: unit.mem.coins, heal: best.id, skill: 'swire2_1' });
+        },
+      });
     };
     /**
      * “见面礼” — 「消耗一枚金币在范围内一个可放置且可通行的地面放置香槟炸弹」. The client charpack (char_1033_swire2, mode S2)
@@ -141,10 +138,10 @@ export default {
      * standing on a free tile of x-6, in her attack's target order (blocked first, …, nearest the goal) — the first one's
      * tile; with none, a random free tile of x-6. A free tile: inside the field, nobody on it, no knocked-out operator's
      * tile (freeTile; an enemy on it does not count), walkable ground a melee unit may stand on (groundTile).
-     * [ASSUMED] timing: the throw is instant and costs her attack one tick (PRTS 备注 「每次放置香槟时若正在攻击敌人，会短暂
-     * 延长攻击抬手间隔」 — the composite clears its cooldown when the throw ends; the length of the Skill_2 animation is in
-     * no table): `canAttack` holds her attack back while a throw is due and the 'tick' hook (after the attacks) throws
-     * when her attack is ready. Until 0.2.0 every attack also dropped a bomb on her 1-1 range, at random.
+     * The throw is that attack (../shared/attackTurn.js, §37.546): the clip Skill_2, the tile chosen and the bomb there on its
+     * strike frame (`_selectTargetTiming` 1), the next attack or throw one attack interval after its start (§37.520, 方舟测评#28
+     * 4:29; PRTS 备注 「每次放置香槟时若正在攻击敌人，会短暂延长攻击抬手间隔」). Until 0.2.0 every attack also dropped a bomb on her 1-1
+     * range, at random.
      */
     const bombTiles = (battle, unit) => {
       const out = [];
@@ -157,29 +154,27 @@ export default {
     // (`bombHold`: a refused spawn — a tile freeTile let through — never holds her attack back for longer than one cycle;
     // within 1e-9 of it is over, as the attack countdown: her interval is whole frames, §37.521)
     const hasCoin = (battle, unit) => (unit.mem.coins ?? 0) >= coinCost && !(battle.time < (unit.mem.bombHold ?? -1) - 1e-9);
-    const throwDue = (battle, unit) => hasCoin(battle, unit) && bombTiles(battle, unit).length > 0;
     const installS2 = (battle, unit) => {
       const switchT = num(battle.tokenDef(tokenId, unit)?.skill?.bb?.duration_switch, 3);
       const ground = { ...unit.profile, canHitFly: false };
-      battle.on('tick', () => {
-        if (!alive(unit) || !unit.canAct || unit.atkCd > 1e-9 || unit.s.flags.disarm || !hasCoin(battle, unit)) return;
-        const keys = bombTiles(battle, unit);
-        if (!keys.length) return;
-        const free = new Set(keys);
-        let key = null;
-        for (const e of enemiesOn(battle, unit, keys, 0, ground)) {
-          const k = Math.round(e.y) * COLS + Math.round(e.x);
-          if (!e.isFlying && free.has(k)) { key = k; break; }
-        }
-        if (key == null) key = battle.rng.pick(keys);
-        const bomb = battle.spawnToken(unit, tokenId, (key / COLS) | 0, key % COLS, { untargetable: true, kit: bombKit(unit, switchT) });
-        if (!bomb) { unit.mem.bombHold = battle.time + unit.s.interval; return; }
-        unit.mem.coins -= coinCost;
-        // the throw took her attack's turn: her next attack / throw one attack interval later (§37.520 — until round 115 a
-        // second throw could follow on the next tick; 方舟测评#28 4:29 charts the throw as one release of hers)
-        unit.atkCd = Math.max(unit.atkCd, unit.s.interval);
-        fx(battle, 'summon', bomb, { src: unit.id, token: tokenId, coins: unit.mem.coins });
-      }, { owner: unit });
+      unit.mem.coinTurn = attackTurn(battle, unit, {
+        due: () => hasCoin(battle, unit) && bombTiles(battle, unit).length > 0,
+        act() {
+          const keys = hasCoin(battle, unit) ? bombTiles(battle, unit) : [];
+          if (!keys.length) return;
+          const free = new Set(keys);
+          let key = null;
+          for (const e of enemiesOn(battle, unit, keys, 0, ground)) {
+            const k = Math.round(e.y) * COLS + Math.round(e.x);
+            if (!e.isFlying && free.has(k)) { key = k; break; }
+          }
+          if (key == null) key = battle.rng.pick(keys);
+          const bomb = battle.spawnToken(unit, tokenId, (key / COLS) | 0, key % COLS, { untargetable: true, kit: bombKit(unit, switchT) });
+          if (!bomb) { unit.mem.bombHold = battle.time + unit.s.interval; return; }
+          unit.mem.coins -= coinCost;
+          fx(battle, 'summon', bomb, { src: unit.id, token: tokenId, coins: unit.mem.coins });
+        },
+      });
     };
     const installS3 = (battle, unit) => { // 千金一掷: "击倒敌人时获得一枚金币"
       battle.on('kill', (ctx) => {
@@ -187,15 +182,15 @@ export default {
       }, { owner: unit });
     };
     return {
-      skill: { kind: 'passive' },
+      skill: { kind: 'passive', showsCasts: true },
       skills: altSkills(chess, d, bb, {
-        [S1]: () => ({ kind: 'passive' }), // (coins → heals: installS1)
+        [S1]: () => ({ kind: 'passive', showsCasts: true }), // (coins → heals: installS1)
         // Official 卫戍协议 never closes this toggle: no coin burst, push or coin spending on end/retreat.
         [S3]: () => ({ kind: 'toggle', attack: { hits: 2 } }),
       }),
       trait: {
-        // S2: a throw due takes her attack's turn (installS2)
-        ...(sel === S2 || sel == null ? { canAttack: (battle, unit) => !throwDue(battle, unit) } : {}),
+        // S1 / S2: a heal or a throw due takes her attack's turn (installS1, installS2)
+        ...(sel !== S3 ? { canAttack: (battle, unit) => !unit.mem.coinTurn?.due() } : {}),
         install: merchantInstall((battle, unit) => {
           // MER-Y "每次特性消耗费用时攻击力+4%，最多可以叠加5次" (any time, not only during the skill)
           if (modTal && num(modTal.atk) > 0) {

@@ -112,7 +112,7 @@ test('琳琅诗怀雅 S2 见面礼 (§37.520): a champagne throw takes her attac
   checkInvariants(h.b);
 });
 
-test('琳琅诗怀雅 S2: a refused champagne holds her next try back exactly one attack interval — whole frames, not one more (Grok review of §37.521)', () => {
+test('琳琅诗怀雅 S2: a refused champagne holds her next throw back exactly one attack interval — whole frames, not one more (Grok review of §37.521)', () => {
   const h = makeBattle({
     stageId: 'flat', seed: 5, autoFinish: false, timeLimit: 60,
     units: [{ uid: 1, chessId: 'chess_char_3_04_a', row: 9, col: 5 }],
@@ -131,7 +131,8 @@ test('琳琅诗怀雅 S2: a refused champagne holds her next try back exactly on
   assert.equal(iv, 32);
   assert.ok(tries.length >= 20, `${tries.length} tries`);
   const gaps = tries.slice(1).map((t, i) => t - tries[i]);
-  assert.ok(gaps.every((g) => g === iv), `tries ${iv} frames apart: ${gaps}`);
+  // the next throw starts one interval after the refusal and drops its bomb on frame 11 (Skill_2 strikes on 10 of 30, §37.546)
+  assert.ok(gaps.every((g) => g === iv + 11), `tries ${iv + 11} frames apart: ${gaps}`);
   checkInvariants(h.b);
 });
 

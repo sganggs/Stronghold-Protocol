@@ -371,8 +371,11 @@ export default {
         [S1]: {
           kind: kindOf(S1), trigger: 'NEVER', // cast by the kit at full SP with a legal target (install)
           cast: S1_CAST,
+          // the client picks them as the clip starts (`_selectTargetTiming` 0: ../shared/castTargets.js); S2's on its hit frame
+          onStart({ battle, unit }) { unit.mem.tockaS1 = s1Picks(battle, unit).slice(0, Math.max(1, Math.floor(num(b1.max_target, 1)))); },
           onCast({ battle, unit }) {
-            for (const a of s1Picks(battle, unit).slice(0, Math.max(1, Math.floor(num(b1.max_target, 1))))) place(battle, unit, a, 's1');
+            for (const a of unit.mem.tockaS1 ?? []) if (up(a) && battle.allySelectable(a, unit)) place(battle, unit, a, 's1');
+            unit.mem.tockaS1 = null;
           },
         },
         [S2]: {
