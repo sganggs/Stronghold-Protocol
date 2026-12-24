@@ -13,6 +13,7 @@ import { syncCommand, commandBattleInput, keepsFunds } from '../bandCommands.js'
 import { computeBonds, bondSnapshot, activatedLayers, bondsWithGains } from '../bondsMeta.js';
 
 export class PlayerRound {
+  /** @returns {boolean} true when the shop was restocked, false when it was frozen (onRoundStart's `restocked`) */
   startRound(r) {
     this.round = { refreshes: 0, buys: 0, sells: 0, spent: 0, gainedChess: 0, arts: 0 };
     this.pendingLayerGains = null; // settled (or lapsed) at the last SETTLE
@@ -32,9 +33,11 @@ export class PlayerRound {
     // summon stacks removed from temp at the last prep deadline come back (PRTS 卫戍协议/帮助 §手牌区); full hand ⇒ temp
     for (const p of [...this.board.values()]) if (p.kind === 'chess') this.grantTokensFor(p);
     this.rollShop({ keepFrozen: true });
+    const restocked = !this.shop.frozen;
     this.shop.frozen = false;
     for (const s of this.shop.slots) if (s) s.frozen = false;
     this.recompute();
+    return restocked;
   }
 
   /**

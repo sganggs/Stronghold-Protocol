@@ -993,6 +993,26 @@ test('奇迹 meta: refresh → next refresh free (p=1 at 300 layers), +20 funds 
   b.m.dispose();
 });
 
+test('奇迹 meta: a round start that restocks the shop rolls the free refresh; a frozen shop, a pending one or an inactive bond does not', () => {
+  const start = ({ frozen = false, free = 0, members = 2 } = {}) => {
+    const { h, m, ps } = metaMatch(addonRegistry(), 93);
+    for (const id of ['chess_char_2_11_a', 'chess_char_3_01_a'].slice(0, members)) give(m, ps, id, 'hand');
+    ps.layers.miraShip = 300; // p = 1
+    ps.recompute();
+    ps.shop.freeRefreshes = free;
+    if (frozen) assert.equal(ps.freeze().ok, true);
+    m.startRound(2);
+    h.invariants();
+    const got = [ps.shop.freeRefreshes, ps.round.refreshes];
+    m.dispose();
+    return got;
+  };
+  assert.deepEqual(start(), [1, 0], 'restocked: free, and not a 主动刷新');
+  assert.deepEqual(start({ frozen: true }), [0, 0], 'frozen');
+  assert.deepEqual(start({ free: 1 }), [1, 0], 'one already pending');
+  assert.deepEqual(start({ members: 1 }), [0, 0], 'inactive');
+});
+
 test('投资人 meta: 获得时 garrisons run ×2 while active, ×3 at ≥100 layers (dispatcher)', () => {
   const reg = createRegistry({ content: false });
   let calls = 0;

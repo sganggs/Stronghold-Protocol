@@ -510,8 +510,8 @@ export class MatchPhases {
     } else {
       this.wave = buildNormalWave(this.gd, this.rngWaves, this.factions, r);
     }
-    for (const ps of alive) ps.startRound(r);
-    for (const ps of alive) this.dispatch(ps, 'onRoundStart', { round: r });
+    const restocked = alive.map((ps) => ps.startRound(r));
+    alive.forEach((ps, i) => this.dispatch(ps, 'onRoundStart', { round: r, restocked: restocked[i] }));
     // an eliminated player's pending 信标 gift still goes to its teammate (effects flagged afterElimination; GitHub #86)
     for (const ps of this.order) {
       if (ps.alive) continue;

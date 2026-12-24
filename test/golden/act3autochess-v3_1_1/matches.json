@@ -113,7 +113,7 @@
       "boost": null,
       "setup": {"stageId":"act3autochess_m11","bossId":"boss_3","hiddenBossId":"boss_9","factions":["FLY","TIMES","REBORN"]},
       "end": {"victory":true,"roundsPassed":14,"hiddenReached":false,"hiddenCleared":false,"reason":"victory","teamLp":61,"bossPoolLeft":0,"virtualMs":121600},
-      "rng": {"setup":29,"shop":784,"waves":0,"draft":25,"bots":28256,"meta":27},
+      "rng": {"setup":29,"shop":812,"waves":0,"draft":25,"bots":28257,"meta":29},
       "errors": {"engine":0,"logged":0,"sim":0,"dispatcher":0},
       "rounds": [
         {"round":1,"ai_0":[1,29,4,0,0,1,2,"eb67c938",0,"skillfulShip 0/2, soloShip 1/0",4,3,0,4],"ai_1":[1,40,4,0,0,1,2,"2f1db975",0,"skillfulShip 0/2",4,3,0,4]},
@@ -185,9 +185,9 @@
           "title": {"id":"comment_1","name":"百花齐放","picId":"comment_icon_1_0","text":"对敌方领袖造成伤害最高（仅胜利时）"},
           "trophies": 4,
           "reward": 0,
-          "stats": {"activatedLayers":480,"bossDamage":1658542,"dmgDealt":6349777,"gold":134,"itemsEquipped":6,"kills":395,"leaks":0,"lpLost":0,"merges":5,"perfectRounds":13,"refreshes":48},
+          "stats": {"activatedLayers":466,"bossDamage":1522463,"dmgDealt":6181791,"gold":134,"itemsEquipped":6,"kills":395,"leaks":0,"lpLost":0,"merges":5,"perfectRounds":13,"refreshes":49},
           "lineup": ["5_01_a@12,7","2_07_b@12,8[3_04_e_b+4_09_e_a]","3_24_b@11,5","6_11_a@11,7","6_12_a@11,8","6_14_a@10,7","5_11_a@10,8","3_02_b@9,7"],
-          "bonds": ["arcaneShip 0/15","docShip 1/85","kazimierzShip 1/26","kjeragShip 0/8","lethaniaShip 2/300","maniShip 1/0","miraShip 1/18","sargonShip 1/51","skillfulShip 0/30","steadShip 0/32","suntShip 1/0","yanShip 0/2"]
+          "bonds": ["arcaneShip 0/15","docShip 1/78","kazimierzShip 1/26","kjeragShip 0/8","lethaniaShip 2/297","maniShip 1/0","miraShip 1/14","sargonShip 1/51","skillfulShip 0/30","steadShip 0/32","suntShip 1/0","yanShip 0/2"]
         },
         "ai_1": {
           "alive": true,
@@ -199,9 +199,9 @@
           "title": {"id":"comment_6","name":"力挽狂澜","picId":"comment_icon_2_2","text":"消耗资金最多"},
           "trophies": 4,
           "reward": 0,
-          "stats": {"activatedLayers":167,"bossDamage":458258,"dmgDealt":3675947,"gold":138,"itemsEquipped":2,"kills":374,"leaks":24,"lpLost":8,"merges":4,"perfectRounds":9,"refreshes":39},
-          "lineup": ["2_10_a@12,5","4_14_b@12,7[3_06_e_a]","5_08_a@12,8","3_09_b@11,7[4_10_e_a]","3_15_a@11,8","1_06_b@10,6","6_14_a@10,8","3_08_a@9,7"],
-          "bonds": ["arcaneShip 0/24","kazimierzShip 0/8","kjeragShip 2/62","lethaniaShip 0/23","preciShip 0/8","sargonShip 0/15","skillfulShip 1/71","soloShip 1/0","steadShip 1/9","suntShip 1/0","swiftShip 0/47","victoriaShip 1/25"]
+          "stats": {"activatedLayers":187,"bossDamage":594337,"dmgDealt":3843901,"gold":137,"itemsEquipped":1,"kills":374,"leaks":24,"lpLost":8,"merges":4,"perfectRounds":9,"refreshes":42},
+          "lineup": ["3_08_a@12,5","4_14_b@12,7","5_08_a@12,8","3_09_b@11,7[4_10_e_a]","1_17_b@11,8","1_06_b@10,7","6_14_a@10,8","2_05_a@9,7"],
+          "bonds": ["arcaneShip 0/24","kazimierzShip 0/8","kjeragShip 2/56","lethaniaShip 0/23","preciShip 0/8","sargonShip 0/15","skillfulShip 1/75","steadShip 1/5","suntShip 1/0","swiftShip 1/51","victoriaShip 0/13"]
         }
       }
     },
@@ -321,8 +321,8 @@
       "combat": "client",
       "boost": null,
       "setup": {"stageId":"act3autochess_m10","bossId":"boss_1","hiddenBossId":"boss_14","factions":["FLY","ELEMENT","REFLECTION"]},
-      "end": {"victory":false,"roundsPassed":13,"hiddenReached":false,"hiddenCleared":false,"reason":"defeat","teamLp":0,"bossPoolLeft":1065618,"virtualMs":137000},
-      "rng": {"setup":29,"shop":1035,"waves":0,"draft":68,"bots":46000,"meta":45},
+      "end": {"victory":false,"roundsPassed":13,"hiddenReached":false,"hiddenCleared":false,"reason":"defeat","teamLp":0,"bossPoolLeft":6204214,"virtualMs":137000},
+      "rng": {"setup":29,"shop":1152,"waves":0,"draft":68,"bots":46589,"meta":67},
       "errors": {"engine":0,"logged":0,"sim":0,"dispatcher":0},
       "rounds": [
         {
@@ -399,9 +399,9 @@
         },
         {
           "round": 13,
-          "ai_0": [1,21,12,0,0,5,8,"8f6b22d5",162,"arcaneShip 0/10, docShip 0/33, emptyShip 1/0, indomShip 0/6, kjeragShip 2/124, preciShip 0/4, siracusaShip 0/12, soloShip 1/0, steadShip 1/38, suntShip 2/0, visiShip 0/5",50,50,0,126],
-          "ai_1": [1,17,11,0,2,5,8,"323a2a36",160,"indomShip 0/1, kjeragShip 0/1, lethaniaShip 2/130, miraShip 1/4, siracusaShip 1/26, soloShip 1/0, steadShip 0/1, suntShip 1/0",12,50,38,128],
-          "ai_2": [1,25,11,0,0,5,8,"ce5c6522",347,"arcaneShip 0/10, deputShip 1/106, iberiaShip 2/97, indomShip 0/6, kjeragShip 0/1, preciShip 1/88, skillfulShip 0/4, steadShip 1/49, suntShip 1/0, visiShip 1/7",39,50,11,122]
+          "ai_0": [1,21,12,0,0,5,8,"134e5926",124,"arcaneShip 0/10, docShip 0/33, emptyShip 1/0, indomShip 0/6, kjeragShip 2/124, miraShip 1/0, preciShip 0/4, siracusaShip 0/12, steadShip 0/38, suntShip 1/0, visiShip 0/5",50,50,0,126],
+          "ai_1": [1,17,11,0,2,5,8,"2362e46d",163,"indomShip 0/1, kjeragShip 0/1, lethaniaShip 2/123, maniShip 1/0, miraShip 1/4, siracusaShip 1/36, soloShip 1/0, steadShip 0/1, suntShip 1/0",24,50,26,128],
+          "ai_2": [1,25,11,0,0,5,8,"ba2f692a",357,"deputShip 1/106, docShip 1/10, iberiaShip 2/104, indomShip 0/6, kjeragShip 0/1, preciShip 1/88, skillfulShip 0/4, steadShip 1/49, suntShip 1/0",41,50,9,122]
         }
       ],
       "players": {
@@ -415,9 +415,9 @@
           "title": {"id":"comment_3","name":"不朽盟约","picId":"comment_icon_1_2","text":"目标生命值损失最少"},
           "trophies": 3,
           "reward": 0,
-          "stats": {"activatedLayers":186,"bossDamage":4685883,"dmgDealt":19460665,"gold":143,"itemsEquipped":7,"kills":414,"leaks":10,"lpLost":8,"merges":7,"perfectRounds":10,"refreshes":31},
-          "lineup": ["3_07_b@11,7","5_08_b@11,8[4_10_e_b]","3_08_a@10,5[5_10_e_b]","6_08_a@10,7","6_15_a@10,8","1_06_b@9,6[5_12_e_a]","3_09_b@9,7[4_10_e_a+6_03_e_a]","4_09_b@9,9"],
-          "bonds": ["arcaneShip 0/10","docShip 0/33","emptyShip 1/0","indomShip 0/6","kjeragShip 2/148","preciShip 0/4","siracusaShip 0/12","steadShip 1/38","suntShip 2/0","visiShip 0/5"]
+          "stats": {"activatedLayers":221,"bossDamage":3762108,"dmgDealt":17312858,"gold":141,"itemsEquipped":6,"kills":398,"leaks":10,"lpLost":8,"merges":6,"perfectRounds":10,"refreshes":34},
+          "lineup": ["3_08_a@12,7[5_10_e_b]","4_22_a@12,8","3_07_a@11,7","5_08_a@11,8[4_10_e_b]","1_06_b@10,6[5_12_e_a]","3_09_b@10,7[4_10_e_a+6_09_e_a]","6_11_a@10,8","4_09_b@9,7"],
+          "bonds": ["arcaneShip 0/10","docShip 1/53","emptyShip 1/0","indomShip 0/6","kjeragShip 2/156","miraShip 1/12","preciShip 0/4","siracusaShip 0/12","steadShip 0/38","suntShip 1/0","visiShip 0/5"]
         },
         "ai_1": {
           "alive": true,
@@ -429,9 +429,9 @@
           "title": {"id":"comment_5","name":"可靠后盾","picId":"comment_icon_2_1","text":"装备配发数量最多"},
           "trophies": 3,
           "reward": 0,
-          "stats": {"activatedLayers":190,"bossDamage":1864173,"dmgDealt":8501285,"gold":145,"itemsEquipped":9,"kills":258,"leaks":57,"lpLost":11,"merges":4,"perfectRounds":7,"refreshes":44},
-          "lineup": ["4_01_a@12,6","3_02_a@11,5","6_diy1_a@11,6","3_01_b@11,7[4_09_e_b+3_04_e_b]","1_19_b@10,5","2_01_a@10,7","2_07_b@10,8[6_11_e_a+4_09_e_b]","5_12_a@9,7"],
-          "bonds": ["indomShip 0/1","kjeragShip 0/1","lethaniaShip 2/154","miraShip 1/4","siracusaShip 1/32","soloShip 1/0","steadShip 0/1","suntShip 1/0"]
+          "stats": {"activatedLayers":245,"bossDamage":3609026,"dmgDealt":12202122,"gold":146,"itemsEquipped":7,"kills":291,"leaks":45,"lpLost":11,"merges":4,"perfectRounds":7,"refreshes":48},
+          "lineup": ["6_12_a@11,4","2_07_a@11,5[6_11_e_a]","4_01_a@10,3","4_25_a@10,4","3_02_b@10,5","1_19_b@10,8[3_04_e_b]","3_26_a@9,3","3_01_b@9,4[4_09_e_b+3_04_e_b]"],
+          "bonds": ["indomShip 0/1","kjeragShip 0/1","lethaniaShip 2/161","maniShip 1/0","miraShip 1/8","siracusaShip 1/69","soloShip 1/0","steadShip 1/1","suntShip 1/0","swiftShip 1/6"]
         },
         "ai_2": {
           "alive": true,
@@ -443,9 +443,9 @@
           "title": {"id":"comment_2","name":"坚实盟约","picId":"comment_icon_1_1","text":"激活的盟约层数总和最高"},
           "trophies": 3,
           "reward": 0,
-          "stats": {"activatedLayers":286,"bossDamage":11887327,"dmgDealt":21214503,"gold":134,"itemsEquipped":1,"kills":249,"leaks":51,"lpLost":15,"merges":6,"perfectRounds":5,"refreshes":33},
-          "lineup": ["2_19_b@12,7","1_09_b@11,5","5_04_a@11,6","3_04_b@11,7","4_05_b@11,8","3_05_b@10,7[5_10_e_a]","5_03_a@10,8","4_18_a@9,7"],
-          "bonds": ["arcaneShip 2/36","deputShip 0/106","iberiaShip 2/127","indomShip 0/6","kjeragShip 0/1","preciShip 1/98","skillfulShip 1/18","soloShip 1/0","steadShip 0/49","suntShip 2/0","visiShip 1/7"]
+          "stats": {"activatedLayers":440,"bossDamage":5927652,"dmgDealt":15314750,"gold":139,"itemsEquipped":2,"kills":251,"leaks":49,"lpLost":15,"merges":4,"perfectRounds":5,"refreshes":43},
+          "lineup": ["4_06_a@12,6","2_19_b@10,4","5_04_a@10,7","5_15_a@10,8","4_05_a@9,5","3_19_a@9,6","3_05_b@9,7[5_10_e_a]","3_04_b@9,9[1_01_e_a]"],
+          "bonds": ["deputShip 1/126","docShip 1/20","iberiaShip 2/133","indomShip 0/6","kjeragShip 0/1","preciShip 1/102","skillfulShip 0/4","steadShip 1/59","suntShip 1/0"]
         }
       }
     },
@@ -700,36 +700,36 @@
         },
         {
           "round": 11,
-          "ai_0": [1,28,11,0,1,5,8,"e5299e98",91,"docShip 0/6, indomShip 0/5, kjeragShip 0/8, miraShip 1/17, skillfulShip 0/56, steadShip 0/4, suntShip 1/0, victoriaShip 2/74, yanShip 0/10",28,36,12,102],
+          "ai_0": [1,28,11,0,1,5,8,"017a99a8",91,"docShip 0/6, indomShip 0/5, kjeragShip 0/8, miraShip 1/17, skillfulShip 0/56, steadShip 0/4, suntShip 1/0, victoriaShip 2/74, yanShip 0/10",26,36,14,102],
           "ai_1": [1,40,11,0,2,5,8,"a6d0b0ab",148,"arcaneShip 2/26, indomShip 0/1, kjeragShip 0/5, raidShip 1/16, skillfulShip 1/43, steadShip 0/16, suntShip 1/0, swiftShip 0/15, ursusShip 2/63, victoriaShip 0/4, visiShip 0/5, yanShip 0/2",36,36,0,107],
           "ai_2": [1,28,14,0,2,5,8,"85ccd737",209,"arcaneShip 1/45, indomShip 0/1, kjeragShip 0/6, preciShip 1/46, skillfulShip 1/12, steadShip 0/5, suntShip 1/0, visiShip 1/12, yanShip 2/94",36,36,0,106],
           "ai_3": [1,29,11,0,2,5,8,"f4dc5c84",142,"docShip 0/20, indomShip 0/4, kjeragShip 2/60, miraShip 1/0, preciShip 0/4, skillfulShip 1/54, steadShip 0/4, suntShip 1/0, swiftShip 1/28, victoriaShip 0/4, yanShip 0/6",18,36,18,98]
         },
         {
           "round": 12,
-          "ai_0": [1,28,12,0,0,5,8,"1b750ed7",108,"docShip 0/6, indomShip 0/5, kjeragShip 0/8, miraShip 0/17, skillfulShip 0/56, steadShip 0/8, suntShip 1/0, victoriaShip 2/108, yanShip 0/14",4,21,17,116],
-          "ai_1": [1,40,13,0,0,5,8,"a99895b4",183,"arcaneShip 2/29, emptyShip 1/0, indomShip 0/1, kjeragShip 0/5, raidShip 0/16, skillfulShip 1/58, steadShip 0/16, suntShip 2/0, swiftShip 1/24, ursusShip 2/72, victoriaShip 0/4, visiShip 0/5, yanShip 0/14",21,21,0,124],
-          "ai_2": [1,28,13,0,2,5,8,"9365ad16",251,"arcaneShip 1/50, indomShip 0/2, kjeragShip 0/6, preciShip 1/50, skillfulShip 1/19, steadShip 0/6, suntShip 1/0, visiShip 0/12, yanShip 2/132",1,21,20,123],
-          "ai_3": [1,29,13,0,0,5,8,"a3848d9d",134,"docShip 0/20, indomShip 0/4, kjeragShip 2/84, miraShip 1/2, preciShip 0/4, skillfulShip 0/54, steadShip 0/4, suntShip 1/0, swiftShip 1/48, victoriaShip 0/4, yanShip 0/6",3,21,18,111]
+          "ai_0": [1,18,12,0,0,5,8,"db7eb6f7",113,"docShip 0/6, indomShip 0/5, kjeragShip 0/8, miraShip 0/17, skillfulShip 0/56, steadShip 0/8, suntShip 1/0, victoriaShip 2/113, yanShip 0/14",5,21,16,116],
+          "ai_1": [1,40,13,0,0,5,8,"4620b2f9",160,"arcaneShip 2/29, indomShip 0/1, kjeragShip 0/5, raidShip 0/16, skillfulShip 1/58, steadShip 0/16, suntShip 1/0, swiftShip 0/15, ursusShip 2/73, victoriaShip 0/4, visiShip 0/5, yanShip 0/14",21,21,0,123],
+          "ai_2": [1,18,13,0,2,5,8,"188c7ddf",257,"arcaneShip 1/54, indomShip 0/1, kjeragShip 0/6, preciShip 1/54, skillfulShip 1/15, steadShip 0/5, suntShip 1/0, visiShip 0/12, yanShip 2/134",3,21,18,127],
+          "ai_3": [1,19,13,0,0,5,8,"d1585219",119,"docShip 0/20, emptyShip 1/0, indomShip 0/4, kjeragShip 2/87, miraShip 1/0, preciShip 0/8, skillfulShip 0/54, steadShip 0/4, suntShip 1/0, swiftShip 1/32, victoriaShip 0/8, yanShip 0/6",3,21,18,112]
         },
         {
           "round": 13,
-          "ai_0": [1,27,11,0,0,5,8,"08a148f1",238,"docShip 0/6, indomShip 0/5, kjeragShip 0/8, miraShip 0/17, skillfulShip 1/65, soloShip 1/0, steadShip 0/8, suntShip 1/0, victoriaShip 2/173, yanShip 0/14",47,50,3,127],
-          "ai_1": [1,40,11,0,0,5,8,"b75cf957",217,"arcaneShip 2/32, emptyShip 1/0, indomShip 0/1, kjeragShip 0/5, raidShip 0/16, skillfulShip 1/61, steadShip 0/16, suntShip 1/0, swiftShip 1/33, ursusShip 2/91, victoriaShip 0/4, visiShip 0/5, yanShip 0/14",50,50,0,135],
-          "ai_2": [1,28,13,0,2,5,8,"eb2fbd28",227,"arcaneShip 0/50, indomShip 0/2, kjeragShip 0/6, preciShip 0/50, skillfulShip 1/37, soloShip 1/0, steadShip 0/6, suntShip 1/0, visiShip 0/12, yanShip 2/190",39,50,11,139],
-          "ai_3": [1,25,11,0,0,5,8,"80278b86",218,"docShip 0/20, indomShip 0/4, kjeragShip 2/136, miraShip 1/14, preciShip 0/4, skillfulShip 0/54, steadShip 0/4, suntShip 1/0, swiftShip 1/68, victoriaShip 0/4, visiShip 1/0, yanShip 0/6",30,50,20,123]
+          "ai_0": [1,18,11,0,0,5,8,"65ac2797",203,"arcaneShip 0/10, docShip 0/6, indomShip 0/5, kjeragShip 0/16, miraShip 1/19, skillfulShip 0/56, steadShip 0/8, suntShip 1/0, victoriaShip 2/179, visiShip 1/5, yanShip 0/14",50,50,0,129],
+          "ai_1": [1,40,11,0,0,5,8,"73092a99",179,"arcaneShip 2/32, indomShip 0/1, kjeragShip 0/5, raidShip 0/16, skillfulShip 1/61, steadShip 0/16, suntShip 2/0, swiftShip 0/15, ursusShip 2/86, victoriaShip 0/4, visiShip 0/5, yanShip 0/14",50,50,0,135],
+          "ai_2": [1,18,13,0,2,5,8,"4746e669",268,"arcaneShip 0/54, indomShip 0/1, kjeragShip 0/10, preciShip 1/66, skillfulShip 0/21, steadShip 0/5, suntShip 1/0, visiShip 0/12, yanShip 2/202",50,50,0,143],
+          "ai_3": [1,19,11,0,0,5,8,"f6528d31",231,"docShip 0/20, indomShip 0/4, kjeragShip 2/128, miraShip 1/0, preciShip 0/8, skillfulShip 1/67, steadShip 0/4, suntShip 1/0, swiftShip 1/36, victoriaShip 0/8, yanShip 0/6",43,50,7,122]
         }
       ],
       "players": {
         "ai_0": {
           "alive": true,
-          "victory": true,
-          "roundsPassed": 14,
+          "victory": false,
+          "roundsPassed": 13,
           "eliminatedRound": null,
-          "lp": 17,
+          "lp": 0,
           "bandId": "band_dance",
-          "title": {"id":"comment_1","name":"百花齐放","picId":"comment_icon_1_0","text":"对敌方领袖造成伤害最高（仅胜利时）"},
-          "trophies": 6,
+          "title": {"id":"comment_4","name":"救火队长","picId":"comment_icon_2_0","text":"晋升精锐次数最多"},
+          "trophies": 3,
           "reward": 0,
           "stats": {"activatedLayers":348,"bossDamage":6035553,"dmgDealt":14958371,"gold":139,"itemsEquipped":17,"kills":223,"leaks":33,"lpLost":1,"merges":8,"perfectRounds":9,"refreshes":37},
           "lineup": ["6_02_a@11,6[5_07_e_b+1_06_e_a]","6_02_a@11,7[3_05_e_a+3_09_e_a]","3_15_b@10,5[3_08_e_b+2_03_e_b]","6_07_a@10,6","1_05_b@9,5[4_05_e_a]","6_20_a@9,6","5_14_a@9,7[1_01_e_b]","4_14_b@9,8[4_07_e_b]"],
@@ -737,13 +737,13 @@
         },
         "ai_1": {
           "alive": true,
-          "victory": true,
-          "roundsPassed": 14,
+          "victory": false,
+          "roundsPassed": 13,
           "eliminatedRound": null,
-          "lp": 25,
+          "lp": 0,
           "bandId": "band_sarkazb",
           "title": {"id":"comment_3","name":"不朽盟约","picId":"comment_icon_1_2","text":"目标生命值损失最少"},
-          "trophies": 6,
+          "trophies": 3,
           "reward": 0,
           "stats": {"activatedLayers":223,"bossDamage":1252631,"dmgDealt":18907291,"gold":150,"itemsEquipped":3,"kills":359,"leaks":0,"lpLost":0,"merges":7,"perfectRounds":13,"refreshes":40},
           "lineup": ["1_09_b@11,7","2_20_b@11,8[3_12_e_b]","3_09_b@10,6","4_04_a@10,7","5_25_a@10,8","1_16_b@9,7","6_16_a@9,8","3_25_b@9,9[3_12_e_b]"],
@@ -751,13 +751,13 @@
         },
         "ai_2": {
           "alive": true,
-          "victory": true,
-          "roundsPassed": 14,
+          "victory": false,
+          "roundsPassed": 13,
           "eliminatedRound": null,
-          "lp": 17,
+          "lp": 0,
           "bandId": "band_amedic",
           "title": {"id":"comment_2","name":"坚实盟约","picId":"comment_icon_1_1","text":"激活的盟约层数总和最高"},
-          "trophies": 6,
+          "trophies": 3,
           "reward": 0,
           "stats": {"activatedLayers":463,"bossDamage":2088827,"dmgDealt":10927274,"gold":162,"itemsEquipped":3,"kills":266,"leaks":35,"lpLost":0,"merges":7,"perfectRounds":8,"refreshes":28},
           "lineup": ["4_26_a@12,8","3_06_b@11,8","2_24_b@10,6","4_18_a@10,7","6_17_a@10,8[2_10_e_a]","4_07_b@9,7[5_01_e_a]","5_19_b@9,8","4_23_b@9,9"],
@@ -765,13 +765,13 @@
         },
         "ai_3": {
           "alive": true,
-          "victory": true,
-          "roundsPassed": 14,
+          "victory": false,
+          "roundsPassed": 13,
           "eliminatedRound": null,
           "lp": 15,
           "bandId": "band_equipment",
           "title": {"id":"comment_5","name":"可靠后盾","picId":"comment_icon_2_1","text":"装备配发数量最多"},
-          "trophies": 6,
+          "trophies": 3,
           "reward": 0,
           "stats": {"activatedLayers":279,"bossDamage":567989,"dmgDealt":7213868,"gold":140,"itemsEquipped":5,"kills":195,"leaks":56,"lpLost":4,"merges":5,"perfectRounds":10,"refreshes":44},
           "lineup": ["2_10_a@12,6","2_05_a@12,8","3_08_a@11,7","3_09_b@11,8[4_10_e_a+5_12_e_a]","6_11_a@10,6","6_10_a@10,7","5_07_a@10,8","3_07_b@9,8[4_10_e_b]"],
@@ -1004,7 +1004,7 @@
       "boost": null,
       "setup": {"stageId":"act3autochess_m01","bossId":"boss_2","hiddenBossId":"boss_16","factions":["DOT","INVISIBLE","REBORN"]},
       "end": {"victory":true,"roundsPassed":14,"hiddenReached":false,"hiddenCleared":false,"reason":"victory","teamLp":49,"bossPoolLeft":0,"virtualMs":115600},
-      "rng": {"setup":29,"shop":624,"waves":0,"draft":25,"bots":23698,"meta":27},
+      "rng": {"setup":29,"shop":624,"waves":0,"draft":25,"bots":23450,"meta":28},
       "errors": {"engine":0,"logged":0,"sim":0,"dispatcher":0},
       "rounds": [
         {"round":1,"h_0":[1,26,4,0,0,1,2,"9490bda2",0,"indomShip 0/1, steadShip 0/1",4,3,0,4],"ai_0":[1,23,4,0,0,1,2,"e5d695e0",0,"soloShip 1/0",4,3,0,4]},
@@ -1060,13 +1060,13 @@
         },
         {
           "round": 12,
-          "h_0": [1,26,11,0,0,5,8,"48baf8a5",73,"arcaneShip 1/4, docShip 0/4, indomShip 0/4, preciShip 0/6, skillfulShip 1/4, steadShip 0/3, suntShip 2/0, ursusShip 2/65, visiShip 0/21, yanShip 0/2",140,27,0,118],
-          "ai_0": [1,23,11,0,0,5,8,"02d28934",217,"arcaneShip 1/2, indomShip 0/7, kazimierzShip 0/8, kjeragShip 2/202, lethaniaShip 0/8, miraShip 0/1, skillfulShip 1/13, steadShip 0/20, suntShip 1/0, swiftShip 0/19, victoriaShip 0/4, yanShip 0/17",145,27,0,115]
+          "h_0": [1,26,11,0,0,5,8,"22796925",75,"arcaneShip 1/4, docShip 1/6, indomShip 0/4, preciShip 0/6, skillfulShip 1/4, steadShip 0/3, suntShip 2/0, ursusShip 2/61, visiShip 0/21, yanShip 0/2",133,27,0,118],
+          "ai_0": [1,23,11,0,0,5,8,"aefb613b",217,"arcaneShip 1/2, indomShip 0/7, kazimierzShip 0/8, kjeragShip 2/202, lethaniaShip 0/8, miraShip 0/1, skillfulShip 1/13, steadShip 0/20, suntShip 1/0, swiftShip 0/19, victoriaShip 0/4, yanShip 0/17",143,27,0,115]
         },
         {
           "round": 13,
-          "h_0": [1,26,11,0,0,5,8,"70cb312b",105,"arcaneShip 2/13, docShip 0/4, indomShip 0/4, preciShip 0/6, skillfulShip 1/5, steadShip 0/3, suntShip 2/0, ursusShip 2/87, visiShip 0/21, yanShip 0/2",42,42,0,130],
-          "ai_0": [1,23,11,0,0,5,8,"2fad9a8a",293,"arcaneShip 2/14, indomShip 0/7, kazimierzShip 0/8, kjeragShip 2/246, lethaniaShip 0/8, miraShip 0/1, skillfulShip 1/33, steadShip 0/20, suntShip 1/0, swiftShip 0/19, victoriaShip 0/4, visiShip 0/5, yanShip 0/35",42,42,0,132]
+          "h_0": [1,26,11,0,0,5,8,"bf26dc2e",99,"arcaneShip 2/13, docShip 0/6, indomShip 0/4, preciShip 0/6, skillfulShip 1/5, steadShip 0/3, suntShip 2/0, ursusShip 2/81, visiShip 0/21, yanShip 0/2",42,42,0,130],
+          "ai_0": [1,23,11,0,0,5,8,"98c9eb1c",290,"arcaneShip 2/14, indomShip 0/7, kazimierzShip 0/8, kjeragShip 2/243, lethaniaShip 0/8, miraShip 0/1, skillfulShip 1/33, steadShip 0/20, suntShip 1/0, swiftShip 0/19, victoriaShip 0/4, visiShip 0/5, yanShip 0/35",42,42,0,132]
         }
       ],
       "players": {
@@ -1077,12 +1077,12 @@
           "eliminatedRound": null,
           "lp": 26,
           "bandId": "band_ursus",
-          "title": {"id":"comment_3","name":"不朽盟约","picId":"comment_icon_1_2","text":"目标生命值损失最少"},
+          "title": {"id":"comment_1","name":"百花齐放","picId":"comment_icon_1_0","text":"对敌方领袖造成伤害最高（仅胜利时）"},
           "trophies": 4,
           "reward": 0,
-          "stats": {"activatedLayers":120,"bossDamage":481476,"dmgDealt":5600025,"gold":143,"itemsEquipped":7,"kills":381,"leaks":0,"lpLost":0,"merges":6,"perfectRounds":13,"refreshes":23},
-          "lineup": ["1_16_b@12,8","3_03_b@11,6","2_20_b@11,7[3_12_e_b+3_12_e_b]","3_25_b@11,8","4_18_a@10,7","5_02_a@10,8","6_16_a@9,8","3_25_b@9,9[3_12_e_b+3_12_e_b]"],
-          "bonds": ["arcaneShip 2/17","docShip 0/4","indomShip 0/4","preciShip 0/6","skillfulShip 0/5","steadShip 0/3","suntShip 2/0","ursusShip 2/103","visiShip 0/21","yanShip 0/2"]
+          "stats": {"activatedLayers":117,"bossDamage":512557,"dmgDealt":5597331,"gold":143,"itemsEquipped":7,"kills":374,"leaks":0,"lpLost":0,"merges":6,"perfectRounds":13,"refreshes":23},
+          "lineup": ["3_03_b@11,3","1_09_a@11,6","2_20_b@11,7[3_12_e_b+3_12_e_b]","3_25_b@11,8","4_04_a@10,7","1_16_b@10,8","6_16_a@9,8","3_25_b@9,9[3_12_e_b+3_12_e_b]"],
+          "bonds": ["arcaneShip 2/14","docShip 0/6","indomShip 0/4","preciShip 0/6","skillfulShip 1/6","steadShip 0/3","suntShip 2/0","ursusShip 2/97","visiShip 0/21","yanShip 0/2"]
         },
         "ai_0": {
           "alive": true,
@@ -1091,12 +1091,12 @@
           "eliminatedRound": null,
           "lp": 23,
           "bandId": "band_kjerag2",
-          "title": {"id":"comment_1","name":"百花齐放","picId":"comment_icon_1_0","text":"对敌方领袖造成伤害最高（仅胜利时）"},
+          "title": {"id":"comment_2","name":"坚实盟约","picId":"comment_icon_1_1","text":"激活的盟约层数总和最高"},
           "trophies": 4,
           "reward": 0,
-          "stats": {"activatedLayers":309,"bossDamage":490524,"dmgDealt":5471471,"gold":146,"itemsEquipped":10,"kills":376,"leaks":0,"lpLost":0,"merges":5,"perfectRounds":13,"refreshes":39},
+          "stats": {"activatedLayers":306,"bossDamage":459443,"dmgDealt":5430291,"gold":146,"itemsEquipped":10,"kills":374,"leaks":0,"lpLost":0,"merges":5,"perfectRounds":13,"refreshes":39},
           "lineup": ["6_08_a@12,7","3_08_b@12,8[3_02_e_a+4_10_e_b]","3_09_b@11,7[4_10_e_b+4_10_e_b]","3_07_b@11,8","5_07_a@10,7","5_08_a@10,8","6_14_a@9,8[4_10_e_b]","1_09_b@9,9"],
-          "bonds": ["arcaneShip 2/16","indomShip 0/7","kazimierzShip 0/8","kjeragShip 2/258","lethaniaShip 0/8","miraShip 0/1","skillfulShip 1/35","steadShip 0/20","suntShip 1/0","swiftShip 0/19","victoriaShip 0/8","visiShip 0/5","yanShip 0/35"]
+          "bonds": ["arcaneShip 2/16","indomShip 0/7","kazimierzShip 0/8","kjeragShip 2/255","lethaniaShip 0/8","miraShip 0/1","skillfulShip 1/35","steadShip 0/20","suntShip 1/0","swiftShip 0/19","victoriaShip 0/8","visiShip 0/5","yanShip 0/35"]
         }
       },
       "standIns": {
@@ -1181,7 +1181,7 @@
         {
           "round": 13,
           "h_0": [1,29,11,0,0,6,8,"c9906a24",530,"arcaneShip 1/32, docShip 0/32, kazimierzShip 0/8, kjeragShip 0/8, lethaniaShip 2/481, miraShip 1/12, skillfulShip 0/6, steadShip 0/46, suntShip 2/0, swiftShip 0/21, visiShip 1/5, yanShip 0/6",41,41,0,121],
-          "ai_0": [1,25,11,0,0,5,8,"818f5c33",179,"arcaneShip 0/16, deputShip 0/34, emptyShip 1/0, kazimierzShip 0/8, kjeragShip 2/125, lethaniaShip 0/8, preciShip 0/2, skillfulShip 0/30, steadShip 1/54, suntShip 1/0, swiftShip 1/0, victoriaShip 0/4, visiShip 0/5, yanShip 0/14",41,41,0,120]
+          "ai_0": [1,25,11,0,0,5,8,"b83dc536",175,"arcaneShip 1/16, deputShip 0/34, kazimierzShip 0/8, kjeragShip 2/105, lethaniaShip 0/8, preciShip 0/2, skillfulShip 0/30, steadShip 1/54, suntShip 1/0, victoriaShip 0/4, visiShip 0/5, yanShip 0/14",41,41,0,120]
         }
       ],
       "players": {
@@ -1365,8 +1365,8 @@
       "combat": "client",
       "boost": null,
       "setup": {"stageId":"act3autochess_m10","bossId":"boss_1","hiddenBossId":"boss_14","factions":["FLY","ELEMENT","REFLECTION"]},
-      "end": {"victory":true,"roundsPassed":14,"hiddenReached":false,"hiddenCleared":false,"reason":"victory","teamLp":52,"bossPoolLeft":0,"virtualMs":124600},
-      "rng": {"setup":29,"shop":897,"waves":0,"draft":25,"bots":30769,"meta":55},
+      "end": {"victory":true,"roundsPassed":14,"hiddenReached":false,"hiddenCleared":false,"reason":"victory","teamLp":52,"bossPoolLeft":0,"virtualMs":121600},
+      "rng": {"setup":29,"shop":860,"waves":0,"draft":25,"bots":31797,"meta":36},
       "errors": {"engine":0,"logged":0,"sim":0,"dispatcher":0},
       "rounds": [
         {"round":1,"h_0":[1,26,4,0,0,5,1,"62a02a77",0,"",2,4,2,4],"ai_0":[1,26,4,0,0,1,2,"10a773d2",0,"soloShip 1/0",4,4,0,4]},
@@ -1412,23 +1412,23 @@
         },
         {
           "round": 10,
-          "h_0": [1,26,12,0,0,5,8,"6ea6c4a9",363,"arcaneShip 0/15, deputShip 0/72, docShip 1/44, emptyShip 1/0, lethaniaShip 2/231, miraShip 1/0, skillfulShip 0/2, soloShip 1/0, steadShip 1/88, victoriaShip 0/15, visiShip 1/0",13,13,0,87],
-          "ai_0": [1,26,12,0,0,5,8,"5ed3b21c",114,"arcaneShip 0/15, deputShip 1/56, indomShip 1/35, kjeragShip 1/11, lethaniaShip 0/15, preciShip 0/4, skillfulShip 0/3, steadShip 1/12, suntShip 1/0, victoriaShip 0/19",8,13,5,90]
+          "h_0": [1,26,12,0,0,5,8,"6ea6c4a9",363,"arcaneShip 0/15, deputShip 0/72, docShip 1/44, emptyShip 1/0, lethaniaShip 2/231, miraShip 1/0, skillfulShip 0/2, soloShip 1/0, steadShip 1/88, victoriaShip 0/15, visiShip 1/0",13,13,0,88],
+          "ai_0": [1,26,12,0,0,5,8,"6efa2af8",114,"arcaneShip 0/15, deputShip 1/56, indomShip 1/35, kjeragShip 1/11, lethaniaShip 0/15, preciShip 0/4, skillfulShip 0/3, steadShip 1/12, suntShip 1/0, victoriaShip 0/19",8,13,5,90]
         },
         {
           "round": 11,
-          "h_0": [1,26,11,0,0,5,8,"03b7632b",478,"arcaneShip 0/15, deputShip 0/72, docShip 1/92, emptyShip 1/0, lethaniaShip 2/298, miraShip 1/0, skillfulShip 0/2, soloShip 1/0, steadShip 1/88, suntShip 1/0, victoriaShip 0/15, visiShip 1/0",24,24,0,99],
-          "ai_0": [1,26,11,0,0,5,8,"ba02577f",153,"arcaneShip 0/15, deputShip 1/64, indomShip 1/37, kjeragShip 1/38, lethaniaShip 0/15, maniShip 1/0, preciShip 0/8, skillfulShip 0/3, steadShip 1/14, suntShip 1/0, victoriaShip 0/19",23,24,1,102]
+          "h_0": [1,26,11,0,0,5,8,"c1365692",478,"arcaneShip 0/15, deputShip 0/72, docShip 1/92, emptyShip 1/0, lethaniaShip 2/298, miraShip 1/0, skillfulShip 0/2, soloShip 1/0, steadShip 1/88, suntShip 1/0, victoriaShip 0/15",24,24,0,100],
+          "ai_0": [1,26,11,0,0,5,8,"726b545a",92,"arcaneShip 0/15, deputShip 0/56, indomShip 1/35, kjeragShip 2/45, lethaniaShip 0/15, maniShip 1/0, preciShip 0/8, skillfulShip 0/3, steadShip 1/12, suntShip 1/0, victoriaShip 0/19",24,24,0,104]
         },
         {
           "round": 12,
-          "h_0": [1,26,11,0,0,5,8,"531c20b5",600,"arcaneShip 0/15, deputShip 0/72, docShip 1/140, emptyShip 1/0, lethaniaShip 2/372, miraShip 1/0, skillfulShip 0/2, soloShip 1/0, steadShip 1/88, suntShip 1/0, victoriaShip 0/15",30,30,0,111],
-          "ai_0": [1,26,11,0,0,5,8,"aac07c50",138,"arcaneShip 0/15, deputShip 0/64, indomShip 1/45, kazimierzShip 0/8, kjeragShip 2/79, lethaniaShip 0/23, maniShip 1/0, miraShip 1/0, preciShip 0/8, skillfulShip 0/3, steadShip 1/14, suntShip 1/0, victoriaShip 0/19",29,30,1,115]
+          "h_0": [1,26,11,0,0,5,8,"2d500381",588,"arcaneShip 1/25, deputShip 0/72, docShip 1/147, kazimierzShip 0/8, kjeragShip 0/8, lethaniaShip 2/411, skillfulShip 0/2, soloShip 1/0, steadShip 0/88, suntShip 1/0, victoriaShip 0/15, visiShip 1/5",30,30,0,112],
+          "ai_0": [1,26,11,0,0,5,8,"6b4cd067",93,"arcaneShip 0/15, deputShip 0/56, emptyShip 1/0, indomShip 0/35, kjeragShip 2/81, lethaniaShip 0/15, maniShip 1/0, preciShip 0/12, skillfulShip 0/3, steadShip 2/12, suntShip 1/0, victoriaShip 0/23",30,30,0,117]
         },
         {
           "round": 13,
-          "h_0": [1,26,11,0,0,6,8,"6254bc6d",722,"arcaneShip 0/15, deputShip 0/72, docShip 1/188, emptyShip 1/0, lethaniaShip 2/446, miraShip 1/0, skillfulShip 0/2, soloShip 1/0, steadShip 1/88, suntShip 1/0, victoriaShip 0/15",54,54,0,123],
-          "ai_0": [1,26,11,0,0,5,8,"02a39425",192,"arcaneShip 0/15, deputShip 0/64, indomShip 1/53, kazimierzShip 0/8, kjeragShip 2/125, lethaniaShip 0/23, maniShip 1/0, miraShip 1/0, preciShip 0/8, skillfulShip 0/3, steadShip 1/14, suntShip 1/0, victoriaShip 0/19",54,54,0,127]
+          "h_0": [1,26,11,0,0,6,8,"53eb1c12",778,"arcaneShip 1/35, deputShip 0/72, docShip 1/209, kazimierzShip 0/8, kjeragShip 0/8, lethaniaShip 2/524, skillfulShip 0/2, soloShip 1/0, steadShip 0/88, suntShip 2/0, victoriaShip 0/15, visiShip 1/10",54,54,0,126],
+          "ai_0": [1,26,11,0,0,5,8,"02d59cc9",140,"arcaneShip 0/15, deputShip 0/56, emptyShip 1/0, indomShip 0/35, kjeragShip 2/128, lethaniaShip 0/15, maniShip 1/0, preciShip 0/12, skillfulShip 0/3, steadShip 2/12, suntShip 1/0, victoriaShip 0/23",54,54,0,129]
         }
       ],
       "players": {
@@ -1442,9 +1442,9 @@
           "title": {"id":"comment_1","name":"百花齐放","picId":"comment_icon_1_0","text":"对敌方领袖造成伤害最高（仅胜利时）"},
           "trophies": 4,
           "reward": 0,
-          "stats": {"activatedLayers":840,"bossDamage":1610478,"dmgDealt":6789551,"gold":134,"itemsEquipped":4,"kills":279,"leaks":2,"lpLost":0,"merges":2,"perfectRounds":12,"refreshes":64},
-          "lineup": ["4_22_a@12,5","5_01_b@12,7","3_01_a@11,7","1_19_b@10,5","4_01_a@10,7","6_15_a@10,8","2_07_a@9,7[4_09_e_b]","2_01_b@9,9"],
-          "bonds": ["arcaneShip 0/15","deputShip 0/72","docShip 1/236","emptyShip 1/0","lethaniaShip 2/516","skillfulShip 0/2","soloShip 1/0","steadShip 1/88","suntShip 1/0","victoriaShip 0/15"]
+          "stats": {"activatedLayers":951,"bossDamage":1800241,"dmgDealt":6449244,"gold":137,"itemsEquipped":5,"kills":277,"leaks":2,"lpLost":0,"merges":4,"perfectRounds":12,"refreshes":58},
+          "lineup": ["4_22_a@12,6","5_01_b@12,8","6_14_a@11,7","5_11_b@11,8[4_09_e_a]","4_01_b@10,7","6_08_a@10,8","1_19_b@9,7","2_01_b@9,9"],
+          "bonds": ["arcaneShip 1/35","deputShip 0/72","docShip 1/271","kazimierzShip 0/8","kjeragShip 0/8","lethaniaShip 2/635","skillfulShip 0/2","soloShip 1/0","steadShip 0/88","suntShip 2/0","victoriaShip 0/15","visiShip 1/10"]
         },
         "ai_0": {
           "alive": true,
@@ -1456,9 +1456,9 @@
           "title": {"id":"comment_3","name":"不朽盟约","picId":"comment_icon_1_2","text":"目标生命值损失最少"},
           "trophies": 4,
           "reward": 0,
-          "stats": {"activatedLayers":171,"bossDamage":469842,"dmgDealt":4439951,"gold":144,"itemsEquipped":4,"kills":285,"leaks":10,"lpLost":0,"merges":6,"perfectRounds":8,"refreshes":35},
-          "lineup": ["2_10_b@12,7","6_12_a@12,8","3_08_a@11,5","6_14_a@11,7","6_13_a@11,8","5_07_a@10,7","6_08_a@10,8","4_09_b@9,7[4_10_e_a+4_10_e_b]"],
-          "bonds": ["arcaneShip 1/25","deputShip 0/64","indomShip 0/62","kazimierzShip 0/8","kjeragShip 2/146","lethaniaShip 0/23","maniShip 1/0","preciShip 0/8","skillfulShip 0/3","steadShip 0/14","suntShip 1/0","victoriaShip 0/19","visiShip 0/5"]
+          "stats": {"activatedLayers":193,"bossDamage":280079,"dmgDealt":4411395,"gold":147,"itemsEquipped":1,"kills":277,"leaks":8,"lpLost":0,"merges":6,"perfectRounds":10,"refreshes":36},
+          "lineup": ["6_12_a@12,6","5_07_a@12,7","3_09_a@12,8[4_10_e_a]","1_06_b@11,6","6_15_a@11,8","2_05_b@10,7","4_09_a@10,8","4_09_a@9,7"],
+          "bonds": ["arcaneShip 0/15","deputShip 0/56","emptyShip 1/0","indomShip 0/35","kazimierzShip 0/8","kjeragShip 2/172","lethaniaShip 0/23","maniShip 1/0","preciShip 0/20","skillfulShip 0/3","steadShip 1/21","suntShip 1/0","victoriaShip 0/27"]
         }
       },
       "diy": {
@@ -1481,7 +1481,7 @@
           [9,"5_diy2_a",""],
           [10,"5_diy2_a",""],
           [11,"5_diy2_a",""],
-          [12,"5_diy2_a 5_diy2_a",""],
+          [12,"5_diy2_a",""],
           [13,"",""]
         ],
         "stock": {"chess_char_5_diy2_a":16,"chess_char_6_diy1_a":10,"chess_char_6_diy2_a":10}

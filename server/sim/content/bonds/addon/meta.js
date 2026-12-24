@@ -8,7 +8,8 @@
 //                  keys and no 「改为」: 80 layers 远见 chess −1, 150 layers every chess a further −1, so 远见 chess cost −2
 //                  (PRTS 3月27日更新#2调整 turned that into the replace rule, after V2_1 closed). 规程 bond_goods_disc_tier2:
 //                  each layer_list tier one more −`discount` on 远见 chess only
-//   奇迹 miraShip   manual refresh with no free refresh pending → p = min(1, baseprob + prob·L) the next refresh is free;
+//   奇迹 miraShip   manual refresh, or a round start that restocks an unfrozen shop, with no free refresh pending →
+//                  p = min(1, baseprob + prob·L) the next refresh is free;
 //                  every 100 layers +20 funds (bond_layer_gain_coin). `probk` has no known meaning and is unused.
 //   投资人          ×2 / ×3 "获得时" garrisons: EffectDispatcher.investRepeat (server/match/effectsMeta.js).
 //   调和            +1 member count for core bonds: server/match/bondsMeta.js.
@@ -135,6 +136,17 @@ function forceShopTier(ctx) {
   }
 }
 
+/** 奇迹: each new shop row may make the next refresh free, unless a free refresh is already pending. */
+function rollNextFree(ctx) {
+  if (ctx.grantFreeRefresh(0) > 0) return;
+  const p = buff(ctx, 'miraShip', 'bond_refresh_shop_next_free');
+  const chance = Math.max(0, Math.min(1, n(p.baseprob) + n(p.prob) * ctx.layers('miraShip')));
+  if (ctx.rng() < chance) {
+    ctx.grantFreeRefresh(1);
+    ctx.toast('【奇迹】下次刷新不消耗资金', 'info');
+  }
+}
+
 /** A handler object running `fn(ctx)` on every catch-up hook and on the bond's own layer gains. */
 function settler(bondId, fn) {
   const h = { onLayers(ctx, ev) { if (ev && ev.bondId === bondId) fn(ctx); } };
@@ -194,13 +206,13 @@ export function registerMeta(registry) {
     onRefresh(ctx, ev) {
       if (!ev || ev.trigger || !ctx.bondActive('miraShip')) return;
       forceShopTier(ctx);
-      if (ctx.grantFreeRefresh(0) > 0) return;
-      const p = buff(ctx, 'miraShip', 'bond_refresh_shop_next_free');
-      const chance = Math.max(0, Math.min(1, n(p.baseprob) + n(p.prob) * ctx.layers('miraShip')));
-      if (ctx.rng() < chance) {
-        ctx.grantFreeRefresh(1);
-        ctx.toast('【奇迹】下次刷新不消耗资金', 'info');
-      }
+      rollNextFree(ctx);
+    },
+    // 「刷新调度中心时」 also covers the round start's own restock; a frozen shop is not restocked and does not roll
+    // (in-game observation: 6 free of 22 unfrozen round starts, 0 of 20 frozen ones).
+    onRoundStart(ctx, ev) {
+      miraSettle(ctx);
+      if (ev?.restocked && ctx.bondActive('miraShip')) rollNextFree(ctx);
     },
   });
 
