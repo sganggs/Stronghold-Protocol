@@ -537,6 +537,11 @@ normal field. Client result validation recognizes explicit same-key splits and p
 See [§37.444](../history/0.4.0.md#37444-规程亡语子体计入漏怪pr-1035) and
 [§37.496](../history/0.4.0.md#37496-规程移动召唤子体计入漏怪).
 
+### Regulation 矩兽 block slots
+
+Its 最终攻势 fields override `blockVolume` to 2. 【非命】 (once, below half HP) adds `Overload.block_volume` 1, so it then
+takes 3 slots and an operator without that room lets it go (`enemy_dyjsfg_t[overload]` AddEnemyBlockVolume).
+
 ### Regulation companion abilities
 
 The companions the round-83 audit left on their stats follow their PRTS pages and buff templates
