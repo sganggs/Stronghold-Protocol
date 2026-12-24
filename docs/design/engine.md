@@ -292,6 +292,8 @@ Each domain file `server/sim/content/{tokens,bonds,garrisons,items,bands,enemies
 - bonds: 23 (battle + meta), exact per-layer formulas from research 02.
   规程 奥术's RES cut (−1 per hit, down to −30 − 0.05 × the battle's max layers) only adds to RES under the 0–100 clamp,
   so arts damage stops rising once RES reaches 0 (`act3autochess_bond_eff_arcane_power[enemy]`, PRTS 数值范围).
+  An operator fielded during the battle by a 规程 bench or garrison switch is a 卡西米尔 member like the opening ones: it
+  takes the deployment ATK (layer refreshes included), and a ground one knocked out later is replaced from the bench too.
 - garrisons: 43 effect keys (IN_BATTLE via hooks; SERVER_* via meta registry).
   远牙's granted `garrison_108_a/b` additionally gains on both directions of `dollSwap`, sharing its deployment
   cap and active-bond checks (player-confirmed, §28.5). This extra trigger is specific to that granted trait.
