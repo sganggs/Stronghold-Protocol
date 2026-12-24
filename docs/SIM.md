@@ -934,6 +934,7 @@ internal error and returns 0 on every Battle entry point.
 `applyWay` describes the instance route, and `isAttack` independently describes attack behavior. Tags do not set
 native class in object requests. `attackId` groups instances belonging to one attack; use `forceAttack` when the
 mechanism requires an entire attack, with attack hooks, ammunition and attack SP.
+For example, 薇薇安娜 AFT-D sets ADDITION explicitly to prevent feedback with 伊比利亚骨刺刀 (§37.459).
 
 Amounts include the caller's authored attack scale. `calculation: 'base'` (default) runs source and target
 calculation; `precomputed` skips source calculation but retains target calculation and DEF/RES; `resolved` skips

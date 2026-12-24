@@ -523,6 +523,20 @@ function riderBattle(carrier, { allies = [], bonds = {} } = {}) {
 
 const kazimierzSix = { kazimierzShip: { count: 6, active: true, tier: 2, layers: 10 } };
 
+test('薇薇安娜 AFT-D and 伊比利亚骨刺刀 do not feed each other during burn burst', () => {
+  const h = riderBattle({ chessId: 'chess_char_5_11_b', items: [A('3_14')] });
+  const source = h.unit(1), target = h.enemies()[0];
+  h.b.dealDamage(null, target, { type: 'element', element: 'burn', amount: 2000 });
+  assert.ok(target.findBuff('burnBurst'));
+  const start = h.hooksOf('damaged').length;
+  h.b.dealDamage(source, target, { type: 'arts', amount: 100 });
+  const hits = h.hooksOf('damaged').slice(start).filter(c => c.source === source && c.target === target);
+  assert.equal(hits.length, 4, 'one direct hit, one knife hit and one AFT-D rider for each');
+  assert.equal(hits.filter(c => c.dmg.tags?.includes('item:bone')).length, 1);
+  assert.equal(hits.filter(c => c.dmg.tags?.includes('vvanaAftD')).length, 2);
+  assert.deepEqual(h.b.errors, []);
+});
+
 test('伊比利亚骨刺刀 allows a 卡西米尔 rider on its own arts hit', () => {
   // chess_char_6_05_a is 耀骑士临光 on this version. Her deploy burst is before the slice.
   const h = riderBattle({ chessId: 'chess_char_6_05_a', items: [A('3_14')] }, { bonds: kazimierzSix });

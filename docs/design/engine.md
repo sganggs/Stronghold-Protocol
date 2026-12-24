@@ -430,6 +430,7 @@ Sources: [伤判效果](https://prts.wiki/w/伤判效果), [伤害分类](https:
 | [逻各斯](https://prts.wiki/w/逻各斯) | Source calculation, target arts addition and successful arts-damage riders use separate stages; HP loss does not generate the damage rider. S1 checks execution death before the talent and inherited-HP follow-up. Templates: `logos_t_2/core`, `logos_s_1`. |
 | [娜仁图亚](https://prts.wiki/w/娜仁图亚) | Attribute theft follows calculation but precedes target injury; it does not recalculate this instance's already computed base damage. |
 | Lord additions | Use each operator's template inputs and eligibility; precomputed ADDITION skips the source calculation event, retains target calculation and DEF/RES, and remains distinct from attack behavior. No profession-wide guess replaces per-template filters. |
+| 薇薇安娜 AFT-D | [ASSUMED] Its elemental rider is ADDITION. A knife hit can trigger the module, but the rider cannot trigger 伊比利亚骨刺刀 or 奥术 (§37.459). |
 | 予愿安洁莉娜 T1 | Each eligible hit, including 伊比利亚骨刺刀's arts hit, produces one arts ADDITION. Incoming ADDITION cannot trigger T1. The knife hit stays NORMAL, so 卡西米尔 still follows it (§37.427). [PRTS talent notes](https://prts.wiki/w/予愿安洁莉娜#天赋) |
 | 遥 S2 | [ASSUMED] 汲取者之喙 and 汲取者之镰 return HP to 遥 when her splash deals damage. Their lifesteal cannot trigger S2. Other eligible self-heals splash around 遥 (§37.427). |
 | [棘刺](https://prts.wiki/w/棘刺) | Fixed BUFF poison is precomputed and ordinarily dodgeable; S2 filters native type and counters after 0.5 s; Delta derives gauge intake from source output. |
