@@ -52,10 +52,11 @@ const during = (h, u, list) => {
 };
 const done = (h) => { checkInvariants(h.b); assert.equal(h.b.errors.length, 0, JSON.stringify(h.b.errors[0])); };
 const pair = (n) => [`chess_char_5_${n}_a`, `chess_char_5_${n}_b`];
-/** Fill SP and run until the skill has been cast. */
+/** Fill SP and run until the skill has been cast, then past a timed opening clip (skillLeads / SkillSpec windup). */
 function cast(h, u, max = 15) {
   u.skill.gainSp(1000);
   assert.ok(h.runUntil(() => u.skill.activations > 0, max), `${u.defId} ${u.skill.id} cast`);
+  h.begun(u);
 }
 
 // =================================================================================================================
@@ -1317,6 +1318,7 @@ test('玛恩纳 S1 未声张的怒火 (SEARCH): cast once an enemy is inside his
     assert.equal(u.skill.activations, 0, `${id}: an enemy elsewhere on the field does not trigger SEARCH`);
     const e = h.spawn('enemy_dummy', { pos: [10, 4] });
     assert.ok(h.runUntil(() => u.skill.activations > 0, 1), `${id}: cast once an enemy is in range`);
+    h.begun(u);
     assert.equal(h.hooksOf('skillStart').find((c) => c.unit === u).reason, 'SEARCH');
     approx(u.s.def, def0 * (1 + bb.def));
     assert.ok(h.runUntil(() => dealt(h, u, (c) => c.target === e && c.dmg.isAttack).length > 0, 5));

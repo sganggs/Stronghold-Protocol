@@ -16,6 +16,7 @@ function fixture(kind, duplicate = false, skillIndex = 0) {
   const enemy = h.spawn('enemy_probe', { pos: [10, 8] });
   if (kind === 'vendela') {
     assert.ok(source.skill.activate('test', { free: true }));
+    assert.ok(h.opened(source));   // the mark lands on frame 5 of the clip it opens with (§37.550)
     assert.equal(source.mem.protege, receiver);
   }
   return { h, b, source, receiver, enemy };
@@ -115,6 +116,7 @@ test("ending one Vendela skill removes only its receiver observer and leaves ano
   const { h, b, source, receiver, enemy } = fixture('vendela', true);
   const other = h.unit('other');
   assert.ok(other.skill.activate('test', { free: true }));
+  assert.ok(h.opened(other));
   assert.equal(other.mem.protege, receiver);
   assert.equal(receiver.findBuff('vendla:taunt').source, other);
   source.skill.end('test');
@@ -185,6 +187,7 @@ function markFixture() {
   enemy.x = 5;
   enemy.y = 10;
   assert.ok(source.skill.activate('test', { free: true }));
+  f.h.begun(source);
   assert.ok(enemy.findBuff(`mlynar:mark:${source.id}`));
   return f;
 }

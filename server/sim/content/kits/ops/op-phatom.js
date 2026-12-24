@@ -166,6 +166,7 @@ function twinKit(t, owner) {
     skill: { kind: 'passive' },
     install(battle, unit) {
       battle.addBuff(unit, { key: 'phatom:twin:abnormal', flags: { noHeal: true }, persist: true, allowDead: true });   // 持有禁疗
+      unit.form = rec?.id === TS2 ? 'S2' : rec?.id === TS3 ? 'S3' : null;   // its attack clip / its landing (render/summonModes.js)
       if (rec?.id === TS2) installOpusUse(battle, unit, key);
       battle.on('deploy', (c) => {
         if (c.unit !== unit || c.move || !up(unit)) return;

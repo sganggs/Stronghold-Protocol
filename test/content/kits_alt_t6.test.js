@@ -486,6 +486,7 @@ test('6_06 佩佩 S2 阻遏混乱锤: skill range, ATK/ASPD +, random targets; e
     const as0 = u.s.aspd;
     const aspdAt = () => { u.markDirty(); return u.s.aspd; };
     assert.ok(u.skill.activate('test', { free: true }));
+    h.begun(u);
     approx(aspdAt(), as0 + bb.attack_speed, '1st use');
     approx(skillBuff(u).mods.atkPct, bb.atk);
     assert.ok(u.rangeKeySet.has(10 * COLS + 6), 'skill range reaches 2 tiles');
@@ -493,12 +494,15 @@ test('6_06 佩佩 S2 阻遏混乱锤: skill range, ATK/ASPD +, random targets; e
     assert.ok(dealt(h, u, (c) => c.dmg.isAttack).some((c) => c.target.x > 5.5), 'hits the enemy only the skill range reaches');
     u.skill.end('test');
     assert.ok(u.skill.activate('test', { free: true }));
+    h.begun(u);
     approx(aspdAt(), as0 + bb.attack_speed + bb.attack_speed_extra, '2nd use');
     u.skill.end('test');
     assert.ok(u.skill.activate('test', { free: true }));
+    h.begun(u);
     approx(aspdAt(), as0 + bb.attack_speed + bb.attack_speed_extra * bb.max_stack_cnt, '3rd use (max stacks)');
     u.skill.end('test');
     u.skill.activate('test', { free: true });
+    h.begun(u);
     approx(aspdAt(), as0 + bb.attack_speed + bb.attack_speed_extra * bb.max_stack_cnt, 'capped');
     done(h);
   }
@@ -948,7 +952,9 @@ test('6_15 仇白 S2 承影: begin arts burst, skill range + ATK +, ground enemi
     assert.ok(h.runUntil(() => u.skill.active, 10));
     const t0 = started(h, u)[0].t;
     approx(skillBuff(u).mods.atkPct, bb.atk);
-    const begin = dealt(h, u, (c) => c.t === t0 && c.dmg.isSkill && c.type === 'arts');
+    assert.ok(h.opened(u));
+    const begin = dealt(h, u, (c) => c.dmg.isSkill && c.type === 'arts');
+    assert.ok(begin.every((c) => Math.abs(c.t - t0 - 0.5) < 1e-6), 'the slash 15 frames into the clip it opens with (§37.550)');
     assert.equal(begin.length, 2, 'both ground enemies of the 5-tile line');
     for (const x of begin) approx(x.amount, u.s.atk * bb.sword_begin_atk_scale, 'begin');
     h.run(1);

@@ -216,6 +216,8 @@ export function normalizeChess(rec) {
     attackAnim: normAttackAnim(rec.attackAnim),
     skillAnims: normSkillAnims(rec.skillAnims),
     skillCasts: normSkillCasts(rec.skillCasts),   // how its skills are cast (skills.js, SkillSpec `cast: 'client'`)
+    skillLeads: normSkillLeads(rec.skillLeads),   // the clip a skill starts with, in s: its 前摇 (skills.js activate)
+    skillHolds: normSkillLeads(rec.skillHolds),   // … that only its attacks wait for (skills.js `holding`)
     spine: rec.assets?.spine ?? rec.spine ?? rec.charId ?? null,
     ...(rec.assets?.voice ? { voice: rec.assets.voice } : {}),
     avatar: rec.assets?.avatar ?? rec.avatar ?? rec.charId ?? null,
@@ -294,9 +296,16 @@ function normSkillCasts(m) {
     const dur = Number(c?.dur);
     if (!(Number.isFinite(dur) && dur > 0)) continue;
     const hits = (Array.isArray(c.hits) ? c.hits : []).map(Number).filter((h) => Number.isFinite(h) && h >= 0);
-    (out ??= {})[k] = { dur, hits, own: !!c.own, by: c.by === 'clip' ? 'clip' : 'interval', fit: c.fit === 'squeeze' || c.fit === 'stretch' ? c.fit : null, aim: c.aim === 'hit' || c.aim === 'each' ? c.aim : 'cast' };
+    (out ??= {})[k] = { dur, hits, own: !!c.own, opens: !!c.opens, by: c.by === 'clip' ? 'clip' : 'interval', fit: c.fit === 'squeeze' || c.fit === 'stretch' ? c.fit : null, aim: c.aim === 'hit' || c.aim === 'each' ? c.aim : 'cast' };
   }
   return out;
+}
+
+/** data `skillLeads` / `skillHolds` { [skill index]: s } → the same with numbers checked, or null when none is valid. */
+function normSkillLeads(m) {
+  if (!m || typeof m !== 'object') return null;
+  const l = Object.entries(m).filter(([, s]) => Number.isFinite(s) && s > 0);
+  return l.length ? Object.fromEntries(l) : null;
 }
 
 /** Normalise an enemy record (research 05 shape or data/enemies.json shape) into an EnemyDef. */
@@ -395,6 +404,7 @@ export function normalizeToken(id, t0, ownerChessId = null, variantOverride = nu
     sources: variant && Array.isArray(t.sources) ? [...t.sources] : null,
     attackAnim: normAttackAnim(t.attackAnim),
     skillAnims: normSkillAnims(t.skillAnims),
+    formAnims: normSkillAnims(t.formAnims),   // its attack clip in each mode that has another (`unit.form`; ai.js allyClip)
     spine: t.spine ?? t.assets?.spine ?? id,
     avatar: t.avatar ?? t.assets?.avatar ?? id,
     raw: t0,

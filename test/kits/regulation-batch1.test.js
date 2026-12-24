@@ -311,6 +311,7 @@ describe('regulation batch 1 kits', { concurrency: 1 }, () => {
       checkCar();
       u.skill.setSpTotal(u.skill.spCost);
       h.step();
+      h.begun(u);
       assert.equal(car.s.blockCnt, 2);
       assert.equal(car.profile.noAttack, true);
       assert.ok(h.runUntil(() => !car.alive, 20));
@@ -327,6 +328,7 @@ describe('regulation batch 1 kits', { concurrency: 1 }, () => {
       assert.ok(h.battle.redeploy(u));
       checkCar();
       cast(u);
+      h.begun(u);
       assert.equal(car.profile.noAttack, true);
       h.battle.kill(car);
       h.run((elite ? 15 : 17) + 0.5);
@@ -411,6 +413,7 @@ describe('regulation batch 1 kits', { concurrency: 1 }, () => {
     assert.ok(car2);
     const block0 = car2.s.blockCnt;
     cast(m);
+    h2.begun(m);
     const talentBlock = mergedBb(car2.def).block_cnt || 0;
     close(car2.s.def, car2.base.def * (1 + s2['mitm_s_2[to_token].def']), 0.05, 'car s2 def');
     assert.equal(car2.s.blockCnt, block0 + (s2['mitm_s_2[to_token].block_cnt'] - talentBlock));
@@ -496,6 +499,7 @@ describe('regulation batch 1 kits', { concurrency: 1 }, () => {
     t1.hp = t1.s.maxHp * 0.1;
     line.forEach((a, i) => { a.hp = a.s.maxHp * (0.2 + i * 0.2); });
     cast(t1);
+    h2.begun(t1);
     assert.equal(t1.s.aspd, t1.base.aspd + s1.attack_speed);
     const n = [];
     h2.battle.on('heal', (ctx) => {

@@ -275,12 +275,14 @@ test('S3 判决 (MANUAL, data SKILL_RANGE on x-1): every ground enemy of x-1 tak
     h.runUntil(() => !u.skill.active, 5);
     approx(h.b.time - t0, 3.5, `${lb}: 3.5 s`, 0.02);
     const hit = hitsBy(h, u);
-    const opening = hit.filter((x) => Math.abs(x.t - t0) < 1e-6);
+    const lift = t0 + 4 / 30;   // the strike frame of the clip it opens with (§37.550)
+    const opening = hit.filter((x) => Math.abs(x.t - lift) < 1e-6);
     assert.deepEqual(opening.map((x) => x.target), [a], `${lb}: the opening strike on x-1's ground enemies only`);
     approx(opening[0].amount, u.s.atk * sk.bb.atk_scale * mul, `${lb}: 250 %`);
     const lev = h.hooksOf('statusApplied').find((x) => x.source === u && x.status === 'levitate');
     assert.deepEqual([lev.target, lev.duration], [a, sk.bb.levitate], `${lb}: floats`);
-    const bomb = hit.filter((x) => x.t > t0 + 1e-6);
+    const bomb = hit.filter((x) => x.t > lift + 1e-6);
+    assert.equal(hit.length, opening.length + bomb.length, `${lb}: nothing before it`);
     assert.equal(bomb.filter((x) => x.target === a).length, 10, `${lb}: 10 bombardments on the only enemy of x-1 (an air unit by then)`);
     assert.equal(bomb.filter((x) => x.target === b).length, 10, `${lb}: each also hits within 1.1 (outside x-1 too)`);
     assert.ok(!bomb.some((x) => x.target === c), `${lb}: nothing farther than 1.1`);

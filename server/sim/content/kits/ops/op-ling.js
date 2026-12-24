@@ -57,6 +57,7 @@
 
 import { num, talentBb, traitBb, moduleOn, skillRec, batMod, giveSp, up } from '../shared/tier1.js';
 import { summonDeck, holdBuff, tokenStat, summonTriggerArea } from '../shared/summoner.js';
+import { setForm } from '../shared/forms.js';
 import { absoluteRangeKeys } from '../../../targeting.js';
 import { acquireTargets, cutSwing } from '../../../ai.js';
 import { COLS, PROJECTILE_SPEEDS } from '../../../constants.js';
@@ -102,6 +103,7 @@ function evolve(battle, t) {
   t.mem.lingAdvanced = true;
   t.hp = t.s.maxHp;
   battle.fx('soul', { x: t.x, y: t.y, id: t.id });
+  setForm(battle, t, 'Evolution');
 }
 
 /** The summons' kit: 禁疗, her skills' effects on them, S3's pulses, the 弦惊 merge. `owner` = 令. */
@@ -119,6 +121,7 @@ function soulKit(t, owner, opts) {
         syncSoul(battle, owner, s, opts);
         if (s.defId === SOUL3) merge(battle, owner, s);
       }, { owner: s });
+      if (s.defId === SOUL3) battle.on('death', (c) => { if (c.unit === s) setForm(battle, s, null); }, { owner: s });   // (after its 'die' event)
       // S1: arts attacks; 高级形态: arts attacks
       battle.on('hit', (c) => {
         if (c.source !== s || !c.dmg || !c.dmg.isAttack || c.dmg.type === 'element') return;
@@ -141,18 +144,24 @@ function soulKit(t, owner, opts) {
   };
 }
 
+/** 弦惊 `s` is taken in by another: it leaves with the client's clip for that (mode Evolution_Die). */
+function absorb(battle, deck, s) {
+  setForm(battle, s, 'Absorbed');
+  deck.withdraw(s, 'absorb');
+}
+
 /** The 弦惊 merge at the deployment of 弦惊 `t` (see the header). */
 function merge(battle, owner, t) {
   const deck = owner.mem.summonDeck;
   if (!deck || !t.rangeKeySet) return;
   const mates = deck.standing().filter((o) => o !== t && o.defId === SOUL3 && !o.mem.lingAdvanced);
   const target = mates.find((o) => t.rangeKeySet.has(tileOf(o)));
-  if (target) { evolve(battle, target); deck.withdraw(t, 'absorb'); return; }
+  if (target) { evolve(battle, target); absorb(battle, deck, t); return; }
   const holders = mates.filter((o) => o.rangeKeySet && o.rangeKeySet.has(tileOf(t)));
   if (!holders.length) return;
   const material = holders.reduce((a, b) => (b.deploySeq > a.deploySeq ? b : a));
   evolve(battle, t);
-  deck.withdraw(material, 'absorb');
+  absorb(battle, deck, material);
 }
 
 /** S2: a summon's synced strike — up to `n` enemies of its range, its skill's 2.atk_scale × ATK arts + 束缚 2.duration s. */

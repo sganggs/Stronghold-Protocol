@@ -136,6 +136,7 @@ test('#140: 瑕光 S2 puts the 3 enemies she blocks to sleep and still blocks th
   assert.ok(h.runUntil(() => xs().length === 3 && xs().every((e) => e.blockedBy === u), 30), 'she blocks the first three');
   u.skill.gainSp(u.skill.spCost * u.skill.maxCharges + 1, 'test');
   assert.ok(h.runUntil(() => u.skill.active, 5), 'S2 cast');
+  assert.ok(h.opened(u));   // (0.5 s into the clip it opens with, §37.550)
   h.step();
   const pos = new Map(xs().map((e) => [e, e.x]));
   assert.ok(xs().every((e) => e.s.flags.sleep && !e.blockedBy), 'the three sleep and are let go');
@@ -148,8 +149,7 @@ test('#140: 瑕光 S2 puts the 3 enemies she blocks to sleep and still blocks th
   // S2 ends: the sleepers wake beside her, her three slots full — not blocked, they walk on (the reporter's "技能结束后
   // 则无法被阻挡")
   assert.ok(h.runUntil(() => !u.skill.active, 12), 'S2 ends');
-  h.step();
-  assert.ok(xs().every((e) => !e.s.flags.sleep), 'awake');
+  assert.ok(h.runUntil(() => xs().every((e) => !e.s.flags.sleep), 0.6), 'awake half a second after it: the sleep lasts the whole duration from its strike');
   assert.ok(xs().every((e) => !e.blockedBy), 'no room: none of them is blocked');
   assert.deepEqual(new Set(u.blocking), new Set(ys()), 'she keeps the three she holds');
   h.run(3);

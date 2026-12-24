@@ -110,7 +110,8 @@ export function strikeFrames(hit, dur, interval) {
 }
 
 /**
- * The clip `u` swings with now (data `attackAnim` / `skillAnims`, the model's clips the client plays): its skill's own
+ * The clip `u` swings with now (data `attackAnim` / `skillAnims`, the model's clips the client plays): that of the mode a
+ * summon is in (`formAnims`: 凯尔希's Mon3tr during her S2, §37.549), else its skill's own
  * clip while that skill runs — not a passive; an instant skill's "next attack" runs until that attack is made, and a clip
  * the client plays once for the cast (`cast`, §37.543) is that attack's only, not the ones of a skill that lasts —,
  * else its attack clip — or, with a skill whose stance is there as long as it is carried (`carried`: 引星棘刺 S3, 望 S2, the
@@ -125,7 +126,8 @@ function allyClip(b, u) {
   if (!d) return null;
   const sk = u.skill;
   const own = (sk && d.skillAnims?.[String(d.skill?.index ?? 0)]) || null;
-  let c = own && (own.carried || (sk.active && sk.kind !== 'passive' && !(own.cast && sk.isTimed))) ? own : d.attackAnim;
+  let c = (u.form && d.formAnims?.[u.form])
+    || (own && (own.carried || (sk.active && sk.kind !== 'passive' && !(own.cast && sk.isTimed))) ? own : d.attackAnim);
   if (c?.blocked && u.blocking.length) c = c.blocked;
   return c && c.hit != null ? c : null;
 }
@@ -189,13 +191,13 @@ export function updateAlly(b, u, dt) {
   const sk = u.skill;
   let prof = effectiveProfile(u);
   // no attack now — nor the rest of a swing under way (cutSwing). A skill's cast clip (SkillSpec `cast`, skills.js
-  // header): no attack until it ends; the cooldown stays ready for then
-  if (prof.noAttack || (prof.noAttackUnlessSkill && !(sk && sk.active)) || u.s.flags.disarm || (sk && sk.cast)) { cutSwing(u); return; }
+  // header) or the one a skill that lasts is opened with (`holding`): no attack until it ends; the cooldown stays ready for then
+  if (prof.noAttack || (prof.noAttackUnlessSkill && !(sk && sk.active)) || u.s.flags.disarm || (sk && (sk.cast || sk.holding))) { cutSwing(u); return; }
   if (u.swing) {
     if (!strikeIfDue(b, u) || u.atkCd > 0 || !u.alive || !u.canAct) return;
     // a wind-up as long as the interval: the strike ends the cycle, the next swing starts in this tick (Grok review)
     prof = effectiveProfile(u);
-    if (prof.noAttack || (prof.noAttackUnlessSkill && !(sk && sk.active)) || u.s.flags.disarm || (sk && sk.cast)) return;
+    if (prof.noAttack || (prof.noAttackUnlessSkill && !(sk && sk.active)) || u.s.flags.disarm || (sk && (sk.cast || sk.holding))) return;
   }
   if (u.atkCd > 0) return;
   // (a 秘术师's `canAttack` is its own target rule: false = no valid target — 深靛's bound enemies, 维伊's marked ones)

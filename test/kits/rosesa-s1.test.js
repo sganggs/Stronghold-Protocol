@@ -93,6 +93,7 @@ for (const type of ['phys', 'arts']) {
     close(hit(), 1000);
     assert.ok(!target.findBuff('rosesa:dot'), 'S2 must be active');
     assert.ok(u.skill.activate('test', { free: true }));
+    h.begun(u);
     const start = h.b.time;
     close(hit(), 800);
     assert.ok(target.findBuff('rosesa:dot'));

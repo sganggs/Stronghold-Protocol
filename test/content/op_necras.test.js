@@ -337,9 +337,11 @@ test('S3 冠死以冕: the next 悲叹的仆役 is the special form (+200 % HP /
     const foe = h.spawn('enemy_dummy', { pos: [9, 6] });
     const u0atk = u.s.atk;
     u.skill.gainSp(999);
-    assert.ok(h.runUntil(() => u.skill.active, 2), `T${tier}: SKILL_RANGE — an enemy in the 3-3`);
+    const n = u.skill.activations;
+    assert.ok(h.runUntil(() => u.skill.activations > n, 2), `T${tier}: SKILL_RANGE — an enemy in the 3-3`);
+    const t0 = u.skill.lastStart;   // the cast: the start clip (22 frames, §37.550) counts in the chart
+    assert.ok(h.begun(u));
     assert.deepEqual(u.liveRangeGrid, sk.rangeGrid, `T${tier}: 3-3 while it runs`);
-    const t0 = u.skill.lastStart;
     const ups = [];
     h.b.on('tick', () => { if ((d.mem.necrasUps ?? 0) !== (ups.at(-1)?.[1] ?? d.mem.necrasUps ?? 0)) ups.push([h.b.time, d.mem.necrasUps]); });
     const ups0 = d.mem.necrasUps ?? 0;

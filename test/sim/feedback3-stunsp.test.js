@@ -27,7 +27,8 @@ test('洛洛 S2 自负此轭: the data matches skill_table (lv 4 / 7), the stun 
   });
   const u = h.unit('chess_char_2_10_a');
   h.step();
-  assert.ok(u.skill.active, 'cast at once');
+  assert.ok(u.skill.activations >= 1, 'cast at once');
+  h.begun(u);
   h.runUntil(() => !u.skill.active, 45);
   h.step();
   const stun = h.hooksOf('statusApplied').find((c) => c.status === 'stun' && c.target === u);
@@ -42,10 +43,9 @@ test('洛洛 S2 自负此轭: the data matches skill_table (lv 4 / 7), the stun 
   assert.ok(u.canAct, 'the stun is over after 20 s');
   close(u.skill.sp, 20.5, 0.2);
   // ready 45 s after the skill end (not 45 s after the stun): cast again then
-  const casts = () => h.hooksOf('skillStart').filter((c) => c.unit === u).length;
-  assert.equal(casts(), 1);
+  assert.equal(u.skill.activations, 1);
   h.run(25);
-  assert.equal(casts(), 2, 'recast 45 s after the end of the skill');
+  assert.equal(u.skill.activations, 2, 'recast 45 s after the end of the skill');
 });
 
 test('frozen or stunned operators keep their natural SP recovery; 阻回 (noSp) still stops it; no cast while stunned', () => {

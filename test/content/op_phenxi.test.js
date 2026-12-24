@@ -152,6 +152,7 @@ test('T2 宣告终局: ASPD +30 outside a running skill, none while S1 / S3 run 
       u.skill.gainSp(999);
       h.spawn('enemy_dummy', { pos: [10, 7] });
       assert.ok(h.runUntil(() => u.skill.activations === 1, 6), `${label(f)} S${skill + 1}: cast`);
+      h.begun(u);
       h.step();
       assert.equal(u.s.aspd, own + (skill === 1 ? t1.attack_speed : (t1['phenxi_e_t_2[in_skill].attack_speed'] ?? 0)), `${label(f)} S${skill + 1}: while it runs`);
       if (skill === 0) {

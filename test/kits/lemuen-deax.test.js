@@ -58,6 +58,7 @@ for (const moduleId of [DEA_X, DEA_Y]) test(`lemuen ${moduleId}: distance on nor
   assert.equal(u.skill.sp, 1, 'only attack SP on a kill');
 
   assert.ok(open(u));
+  h.begun(u);
   const pair = [targets[1], targets[4]];
   const hp = pair.map(({ e }) => e.hp);
   assert.ok(h.b.forceAttack(u, pair.map(({ e }) => e)));

@@ -37,9 +37,10 @@
 // - S1 恶业苦果 (AUTO, 受击回复 SP, 持续时间无限 — a toggle): ATK +atk, DEF +def, arts attacks; every enemy damage instance
 //   she takes deals atk_scale × ATK arts to its source (a direct pick of the damage source, enemies only). A self buff: the owner's
 //   AUTO rule fires it as soon as its SP is full (`trigger: 'SP_FULL'`, as 引星棘刺 S1 — kits/README.md checklist 5).
-// - S2 无始无明 (AUTO, attack SP; data DEFAULT): the cast replaces the attack about to be made — the shield throw, three hits
-//   of attack@atk_scale × ATK arts on every enemy she blocks (none blocked: her target [ASSUMED]); then the shield circles
-//   her: from 1.2 tiles ahead, counter-clockwise 365° at 90°/s, ×0.2 while a targetable ground enemy [ASSUMED: no 对空
+// - S2 无始无明 (AUTO, attack SP; data DEFAULT): she throws the shield on frame 4 of the clip the skill opens with (`ThrowShield`,
+//   Skill_2_Begin; no damage of its own: `_atkScaleKey` "atk_scale_invalid"), and every attack while it flies is a three-hit one of
+//   attack@atk_scale × ATK arts on every enemy she blocks (the client's mode S2: a MultiMeleeAttack on Skill_2_Loop; none
+//   blocked: her target [ASSUMED]) — §37.550; before, only the first attack was. The shield circles her: from 1.2 tiles ahead, counter-clockwise 365° at 90°/s, ×0.2 while a targetable ground enemy [ASSUMED: no 对空
 //   note, unlike S3] is within 1.0 of it; every `interval` s from the throw [ASSUMED] each such enemy takes 停顿 `sluggish`
 //   s and shield_atk_scale × ATK arts, and she heals heal_ratio × the HP it lost (ignoring her 禁疗). The skill runs until
 //   the turn is done (its return taken as instant [ASSUMED]): no SP meanwhile, and her normal attacks of the flight are arts.
@@ -89,12 +90,8 @@ export default {
     const t0 = talentBb(chess, 0), t1 = talentBb(chess, 1);
     const tb = traitBb(chess);
     const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2), b3 = bbOf(chess, S3);
-    const throwParts = { hits: 3, atkScale: num(b2['attack@atk_scale'], 1), hitAllBlocked: true };
-    // this unit's attack overrides (the kit is built per unit): S2's throw turns into plain arts attacks after it lands,
-    // S3's two hits become four in the 临死模式
-    const s2Attack = { dmgType: 'arts' };
+    // this unit's attack override (the kit is built per unit): S3's two hits become four in the 临死模式
     const s3Attack = { dmgType: 'arts', hits: 2 };
-    const plainS2 = () => { delete s2Attack.hits; delete s2Attack.atkScale; delete s2Attack.hitAllBlocked; };
 
     /** S2: the shield's centre after `turned` degrees (row 0 is the bottom row: counter-clockwise = a growing angle). */
     const shieldAt = (unit, sh) => {
@@ -134,11 +131,9 @@ export default {
         },
         [S2]: {
           kind: 'duration', duration: S2_CAP,
-          attack: s2Attack,
-          onStart({ unit }) { Object.assign(s2Attack, throwParts); unit.mem.hsShield = null; },
-          onAttack({ battle, unit }) {
-            if (!('hits' in s2Attack)) return;
-            plainS2(); // the throw was this attack: the shield flies from now on
+          attack: { dmgType: 'arts', hits: 3, atkScale: num(b2['attack@atk_scale'], 1), hitAllBlocked: true },
+          onStart({ unit }) { unit.mem.hsShield = null; },
+          onOpen({ battle, unit }) {   // the throw: the shield flies from now on
             const [fr, fc] = unit.fwd;
             unit.mem.hsShield = { a0: atan2(fr, fc), turned: 0, acc: 0 };
             battle.fx('zone', { x: unit.x, y: unit.y, radius: SHIELD_START + SHIELD_RADIUS, dur: SHIELD_TURN / SHIELD_SPEED, id: unit.id, skill: 'hsgma2:shield' });
@@ -155,7 +150,7 @@ export default {
             sh.turned += SHIELD_SPEED * (slowed ? 1 - SHIELD_SLOW : 1) * dt;
             if (sh.turned >= SHIELD_TURN - 1e-9) skill.end('shield');
           },
-          onEnd({ unit }) { unit.mem.hsShield = null; plainS2(); },
+          onEnd({ unit }) { unit.mem.hsShield = null; },
         },
         [S3]: {
           kind: 'duration',

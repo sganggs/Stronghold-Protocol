@@ -92,6 +92,7 @@ import { UF, ANIM } from '../../../shared/constants.js';
 import { SpineActor } from './spine.js';
 import { attackVarietyOf, attackDownModesOf, firstAttackBeginModesOf, varietyClips } from './attackVariety.js';
 import { MANIFOLD, isManifold, manifoldCopyForm, manifoldAttackForm } from './manifold.js';
+import { SUMMON_MODES } from './summonModes.js';
 import { diamondTexture, shadowTexture, fxAtlas, tierChip, statusTexture, itemTexture, itemIconTexture, ITEM_ICON, hudRings, ringArc, downLabel, HUD_DISC, ELEMENT_RING } from './textures.js';
 import { COLORS, TIER_COLORS, ENEMY_FRAME, UNIT, PROJ, BENCH_UNIT, BENCH_ITEM, statusIconKey, statusIconSuppressed } from './style.js';
 import { stealthIconCovered } from './vfx/stealthcover.js';
@@ -401,7 +402,13 @@ const PRISONER_COLOURED = prisoner('_orange', '_red');
 const dollRoles = (idle, die, attack = null) => Object.freeze({
   idle, deploy: idle, die, attack: attack ? Object.freeze({ begin: null, loop: attack, end: null }) : null, attackDown: null, skill: null,
 });
+/** A summon's modes (summonModes.js) as forms: only the clips a mode changes are overridden. */
+const summonForms = (modes) => Object.freeze(Object.fromEntries(Object.entries(modes).map(([form, { change = null, leave = null, attack, stun, ...poses }]) => [form, Object.freeze({
+  change, ...(leave ? { leave } : {}),
+  roles: Object.freeze({ ...poses, ...(attack ? { attack: loop(attack), attackDown: null } : {}), ...(stun ? { stun: loop(stun) } : {}) }),
+})])));
 export const FORMS = Object.freeze({
+  ...Object.fromEntries(Object.entries(SUMMON_MODES).map(([id, modes]) => [id, summonForms(modes)])),
   [MANIFOLD]: Object.freeze({
     Default: Object.freeze({ roles: { ...clipSet('Idle_1', null, 'Stun', 'Attack'), deploy: 'Start', stun: loop('Stun') } }),
     Melee: Object.freeze({ change: 'Change_A', combat: 'A_Combat', roles: { ...clipSet('A_Idle', null, 'Die', 'A_Attack'), deploy: 'A_Start', stun: loop('A_Stun'), attackDown: null } }),

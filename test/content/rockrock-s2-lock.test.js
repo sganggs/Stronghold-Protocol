@@ -43,6 +43,7 @@ const done = h => { checkInvariants(h.b); assert.deepEqual(h.b.errors, []); };
 for (const id of ['chess_char_2_10_a', 'chess_char_2_10_b']) {
   test(`${id} S2: damage continues after a living target leaves the body range`, () => {
     const { h, u, target } = setup(id);
+    h.begun(u);
     assert.ok(u.skill.active);
     assert.ok(h.runUntil(() => !bodyInKeys(target, u.rangeKeySet), 10));
     assert.ok(hits(h, u, target, 0).length > 0, 'the in-range control receives damage before leaving');
@@ -152,6 +153,7 @@ for (const id of ['chess_char_2_10_a', 'chess_char_2_10_b']) {
 
   test(`${id} S2: explicit stop restores the normal multiplier and clears released state`, () => {
     const { h, u, target } = setup(id, { staysOutside: true });
+    h.begun(u);
     const saved = u.mem.released.mul;
     assert.ok(h.runUntil(() => !bodyInKeys(target, u.rangeKeySet), 10));
     u.skill.stop();
@@ -173,6 +175,7 @@ for (const id of ['chess_char_2_10_a', 'chess_char_2_10_b']) {
 
   test(`${id} S2: live ASPD controls drone cadence; overload uses the live trait cap`, () => {
     const { h, u } = setup(id, { stationaryLock: true });
+    h.begun(u);
     const f = { ...u.profile.funnel }, scales = [];
     h.b.on('damaged', c => { if (c.source === u && drone(c)) scales.push({ t: h.b.time, scale: c.amount / (u.s.atk * u.s.atkScaleMul) }); });
     h.run(4);

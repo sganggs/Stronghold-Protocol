@@ -601,7 +601,7 @@ test('every clip FORMS names exists in its model’s manifest', () => {
   const entries = (id) => {
     const out = [];
     const e = assets.enemies?.[id]?.spine; if (e) out.push(e.front || e);
-    const t = assets.tokens?.[id]?.spine; if (t) out.push(t);
+    const t = assets.tokens?.[id]; if (t) out.push(...[t.spine, t.spineLocal].filter(Boolean));
     const c = assets.chars?.[id]?.spine; if (c) out.push(...[c.front, c.back].filter(Boolean));
     return out;
   };

@@ -355,6 +355,7 @@ test('Mlynar excludes a nested reflection kill after his attack already produced
   u.skill.gainSp(1000);
   assert.ok(u.skill.activate('test'));
   u.atkCd = 999;
+  h.begun(u);
   let reflected = false, children = 0;
   b.on('damageApplied', c => { if (c.dmg.tags?.includes('item:pegasus')) children++; });
   b.addBuff(e, { key: 'nested-enemy-attack', observeInjury(c) {

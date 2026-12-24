@@ -99,7 +99,9 @@ test('1_01 隐现 S1 “不惹麻烦”: attack@trigger_time rounds of attack@at
     });
     const u = sel(h, id, s.skillId);
     assert.equal(u.skill.kind, 'ammo');
-    assert.ok(h.runUntil(() => u.skill.activations === 1 && !u.skill.active, 15));
+    assert.ok(h.runUntil(() => u.skill.activations === 1, 15));
+    h.begun(u);
+    assert.ok(h.runUntil(() => !u.skill.active, 15));
     h.run(0.5); // the last round is still in flight
     assert.equal(h.hooksOf('ammoUsed').filter((c) => c.unit === u).length, bb['attack@trigger_time'], `${id} rounds`);
     const shots = dealt(h, u, (c) => c.dmg.isAttack && c.dmg.isSkill);

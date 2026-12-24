@@ -52,7 +52,7 @@ const CASES = [
   { name: '乌啾 S2', charId: 'char_4224_turdus', data: V3, every: 0.1, units: [['chess_char_3_03_a', 1, 10, 4], ['chess_char_1_05_a', 0, 10, 5]],
     start: (h, u, a) => { a.hp = a.s.maxHp * 0.3; cast(u); assert.ok(h.runUntil(() => a.findBuff('turdus:camou'), 1)); }, ends: 10 },
   { name: '忍冬 S3', charId: 'char_4026_vulpis', data: V3, every: 0.5, units: [['chess_char_3_13_a', 2, 10, 5]], self: true,
-    start: (h, u) => { cast(u); u.mem.vulpisKill = true; assert.ok(h.runUntil(() => !u.skill.active, 60)); }, ends: Infinity },
+    start: (h, u) => { cast(u); h.begun(u); u.mem.vulpisKill = true; assert.ok(h.runUntil(() => !u.skill.active, 60)); }, ends: Infinity },
 ];
 
 for (const c of CASES) {
@@ -85,7 +85,8 @@ for (const c of CASES) {
       h.run(20);
       assert.equal(a.s.flags.camou, true, 'lasts');
       cast(u);
-      assert.equal(!!a.s.flags.camou, false, 'until her next cast');
+      assert.ok(h.begun(u));
+      assert.equal(!!a.s.flags.camou, false, 'until her skill starts again (after its start clip, §37.550)');
     }
   });
 }

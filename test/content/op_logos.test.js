@@ -113,6 +113,7 @@ test('S1 殁亡 execution: an enemy of his range under 90 % / 120 % of his ATK f
     let guard = null;
     const { h, u } = field({ tier, elite, skill: 0, setup: (b) => b.on('fatal', (c) => { if (c.unit === guard) c.prevented = true; }) });
     cast(u);
+    h.begun(u);
     const thr = sk.bb['attack@kill_atk_scale'] * u.s.atk;
     assert.equal(sk.bb['attack@kill_damage'], 9999999);
     const big = h.spawn('enemy_dummy', { pos: [11, 8] });   // a 3-3 tile outside the 3-1 (the toggle's range counts)
@@ -156,6 +157,7 @@ for (const outcome of ['killed', 'survived', 'no-follow-up']) test(`S1 native ta
       if (outcome === 'survived') b.on('fatal', c => { if (c.unit === victim) c.prevented = true; });
     } });
     cast(u);
+    h.begun(u);
     victim = h.spawn('enemy_low', { pos: [10, 7] });
     const target = outcome === 'no-follow-up' ? null : h.spawn('enemy_dummy', { pos: [11, 7] });
     const left = victim.hp, hits = [];
@@ -278,6 +280,7 @@ test('S3 distinguishes projectile speed-change and removal eligibility', () => {
   const { h, u } = field({ skill: 2 });
   const e = h.spawn('enemy_dummy', { pos: [12, 9] });
   cast(u);
+  h.begun(u);
   const make = opts => h.b.addProjectile({ from: { x: 6, y: 10 }, to: { x: 7, y: 10 }, source: e, speed: 1, ...opts });
   const invisible = make({ visual: 'none' });
   const slowOnly = make({ speedChangeable: true, removable: false });
@@ -329,6 +332,7 @@ test('S3 延异视阈: enemy shots on his range fly at 5 % of their speed (back 
 test('S3 延异视阈 slows a self-destructing 枯朽之种 as a bullet, which 逻各斯 cannot attack', () => {
   const { h, u } = field({ tier: 6, elite: true, skill: 2 });
   cast(u);
+  h.begun(u);
   const seed = h.spawn('enemy_1269_nhfly', { pos: [10, 7], routeIndex: 2 });
   h.step();
   const shot = h.b.projectiles.list.find((p) => p.source === seed);
@@ -389,6 +393,7 @@ test('T1 语汇演化: 40 % per attacked target for an extra 65 % ATK arts hit o
 test('T1 语汇演化 also follows 殁亡\'s follow-up hit (备注 "可触发第一天赋") and works while he is disarmed', () => {
   const { h, u } = field({ tier: 6, elite: true, skill: 0, seed: 3 });
   cast(u);
+  h.begun(u);
   h.b.applyStatus(u, 'disarm', { duration: 999, source: null });
   const thr = 1.2 * u.s.atk;
   let rolls = 0;

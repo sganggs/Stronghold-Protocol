@@ -46,9 +46,10 @@ function strikeClip(model, clip, bare = false) {
  * @typedef {{ clip: string, dur: number, hit?: number, cast?: true, carried?: true, blocked?: { clip: string, dur: number, hit: number } }} SwingClip
  * @param {any} model
  * @param {string|null} [charId] an operator's: its swing rules
- * @returns {{ attackAnim?: SwingClip, skillAnims?: Record<string, SwingClip> }}
+ * @param {any} [modes] a summon's modes (render/summonModes.js SUMMON_MODES[id]): the attack clip of each that has one → `formAnims`
+ * @returns {{ attackAnim?: SwingClip, skillAnims?: Record<string, SwingClip>, formAnims?: Record<string, SwingClip> }}
  */
-export function attackClipsOf(model, charId = null) {
+export function attackClipsOf(model, charId = null, modes = null) {
   const out = {};
   if (!model || typeof model !== 'object') return out;
   const variety = attackVarietyOf(charId);
@@ -88,6 +89,12 @@ export function attackClipsOf(model, charId = null) {
     skills[i] = c;
   }
   if (Object.keys(skills).length) out.skillAnims = skills;
+  const forms = {};
+  for (const [form, m] of Object.entries(modes ?? {})) {
+    const c = m.attack ? strikeClip(model, m.attack) : null;
+    if (c && (c.dur !== base?.dur || c.hit !== base?.hit)) forms[form] = c;   // (as the clip changes nothing of the timing: “打字机” facing down)
+  }
+  if (Object.keys(forms).length) out.formAnims = forms;
   return out;
 }
 
@@ -96,12 +103,16 @@ export function attackClipsOf(model, charId = null) {
  * OPERATOR_CASTS; DESIGN §37.548) → `skillCasts` { [skill index]: { dur, hits, own?, by?, fit?, aim? } }: the clip's length, when it
  * hits (s; its begin clip counted: the clip's first strike frame, or every one (`events`), or `more` hits spaced after the first; more at once are one hit: 复奏 S2) and the
  * client's other fields.
+ * `skillLeads` { [skill index]: s }: the length of the clip a skill starts with (its role's `lead`): it runs, and the operator attacks,
+ * only after it (§37.550); `skillHolds` the same where it is a stage of the skill itself (`stage`): only the attacks wait.
  * @param {any} model
- * @returns {{ skillCasts?: Record<string, { dur: number, hits: number[], own?: 1, by?: 'clip', fit?: 'squeeze' | 'stretch', aim?: 'hit' | 'each' }> }}
+ * @returns {{ skillCasts?: Record<string, { dur: number, hits: number[], own?: 1, by?: 'clip', fit?: 'squeeze' | 'stretch', aim?: 'hit' | 'each', opens?: 1 }>, skillLeads?: Record<string, number>, skillHolds?: Record<string, number> }}
  */
 export function castClipsOf(model) {
-  const out = {};
+  const out = {}, leads = {}, holds = {};
   for (const [i, s] of Object.entries(model?.anims?.skills ?? {})) {
+    if (s?.lead && model.animations?.[s.begin] > 0) leads[i] = model.animations[s.begin];
+    if (s?.stage && model.animations?.[s.begin] > 0) holds[i] = model.animations[s.begin];
     const t = s?.timing;
     const clip = t ? model.animations?.[t.clip] : null;
     if (!(clip > 0)) continue;
@@ -110,8 +121,10 @@ export function castClipsOf(model) {
     const [first, ...rest] = (model.hits?.[t.clip] ?? []).map((h) => cleanNum(begin + h));
     const hits = first == null ? [] : [first, ...(events ? rest : Array.from({ length: more?.[1] > 0 ? more[0] : 0 }, (_, n) => cleanNum(first + (n + 1) * more[1])))];
     out[i] = { dur: cleanNum(begin + clip), hits, ...how };
+    // the clip it is opened with, not the one it attacks with (望 S3): a skill that lasts holds the attacks for it too (§37.550)
+    if (t.own && (s.kind === 'cast' || t.clip === s.begin || t.clip === s.loop)) out[i].opens = 1;
   }
-  return Object.keys(out).length ? { skillCasts: out } : {};
+  return { ...(Object.keys(out).length ? { skillCasts: out } : {}), ...(Object.keys(leads).length ? { skillLeads: leads } : {}), ...(Object.keys(holds).length ? { skillHolds: holds } : {}) };
 }
 
 export function createOfficialUnitBuilders(warn = () => {}) {

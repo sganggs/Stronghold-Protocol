@@ -29,7 +29,7 @@ test('clientCast: the clip at its own speed, cut at the attack interval, squeeze
 test('castClipsOf: the begin clip counts, one hit unless the ability waits for every strike frame or repeats itself', () => {
   const model = (timing) => ({ anims: { skills: { 0: { kind: 'cast', timing } } }, animations: { B: 0.2, C: 1 }, hits: { C: [0.2, 0.5, 0.8] } });
   const of = (timing) => castClipsOf(model(timing)).skillCasts[0];
-  assert.deepEqual(of({ clip: 'C', begin: 'B', own: 1, by: 'clip' }), { dur: 1.2, hits: [0.4], own: 1, by: 'clip' });
+  assert.deepEqual(of({ clip: 'C', begin: 'B', own: 1, by: 'clip' }), { dur: 1.2, hits: [0.4], own: 1, by: 'clip', opens: 1 });
   assert.deepEqual(of({ clip: 'C', events: 1, aim: 'each' }), { dur: 1, hits: [0.2, 0.5, 0.8], aim: 'each' });
   assert.deepEqual(of({ clip: 'C', more: [2, 0.18] }).hits, [0.2, 0.38, 0.56]);
   assert.deepEqual(of({ clip: 'C', more: [2, 0] }).hits, [0.2], 'three shots at once are one hit (复奏 S2)');

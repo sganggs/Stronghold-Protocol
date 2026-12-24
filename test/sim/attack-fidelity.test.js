@@ -67,10 +67,11 @@ test('Executor S2 legacy route inference follows instance projectile/attack meta
 
 test('Executor S2 +2000 priority beats an earlier ordinary shield but stops after a +3000 shield', () => {
   for (const priority of [0, 3000]) {
-    const { b, u, e } = defensiveSkill('chess_char_5_01_a', 1);
+    const { h, b, u, e } = defensiveSkill('chess_char_5_01_a', 1);
     u.skill.end('test');
     b.addBuff(u, { key: 'shield', shieldHits: 1, injuryPriority: priority });
     assert.ok(u.skill.activate('test', { free: true }));
+    h.begun(u);
     u.skill.ammoLeft = 1;
     let rolls = 0;
     b.rng = () => { rolls++; return 0; };

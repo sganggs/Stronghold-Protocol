@@ -238,6 +238,7 @@ test('S2 沉睡变为噩梦（只是无法行动：可受伤、可阻挡），�
   assert.ok(g);
   u.skill.gainSp(9999, 'test');
   assert.equal(u.skill.activate('test'), true);
+  h.begun(u);
   approx(u.s.atk, u.base.atk * (1 + bb.atk), 1, 'S2 atk');
   approx(u.s.aspd, u.base.aspd + bb.attack_speed, 1, 'S2 aspd');
   const orig = h.b.rng.chance;
@@ -303,6 +304,7 @@ test('S3 开场召唤不超过提高后的上限，溅射，伤害转移，模�
   assert.ok(!u.profile.hitSleep, 'S3 attacks sleeping enemies only during the skill');
   u.skill.gainSp(9999, 'test');
   assert.equal(u.skill.activate('test'), true);
+  h.begun(u);
   assert.equal(u.profile.hitSleep, true);
   // the opening summons: 4 frames after the cast, then one every 3 frames (方舟测评#80 11:57)
   assert.equal(ghosts(u).length, 0);

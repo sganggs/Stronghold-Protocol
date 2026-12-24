@@ -516,11 +516,14 @@ fx announces it as its `form`: a 'phase' fx (crawl, translator_*, a prisoner's '
 ('husk'), 'revive' ('revived' / 'form2' / 'fly'), 'telegraph' ('reborn'), 'stone' ('stone') or 'liberate' (a prisoner's
 'liberty') — render/units.js FORMS. 假想敌：镜膜 (#481, PR #613): `refraction(res, hpPct)` latches `hpLost` on its first
 silence and sets the form 'stopped' (its B_* clips: the fan stops for good); later 折射 buffs bring back the RES only —
-max HP never regains the bonus, current HP keeps its ratio (PRTS 天赋 「最大生命值+100%（受沉默影响后失效，无法恢复）」). Two kinds of operator have a
-form too: a 傀儡师's <替身> (`professions.js installDollkeeper`: `u.form` 'doll' from the switch to it — fx 'substitute'
+max HP never regains the bonus, current HP keeps its ratio (PRTS 天赋 「最大生命值+100%（受沉默影响后失效，无法恢复）」). Operators and summons have
+forms too: a 傀儡师's <替身> (`professions.js installDollkeeper`: `u.form` 'doll' from the switch to it — fx 'substitute'
 `{ form: 'doll', dur }` — until the switch back, fx 'swap' `{ form: null }`, or its knock-out, fx 'dollEnd' `{ form: null }`
 after the 'die' event), and 重岳 after S3's 【变身】 (op-chyue.js: `u.form` 'changed', fx 'buff' `{ form: 'changed' }`; back
-to null as he is deployed again, fx 'phase' `{ form: null }`). Barrier / charge
+to null as he is deployed again), and so do summons: the modes of render/summonModes.js (凯尔希's Mon3tr during her S2 / S3,
+令's merged 弦惊, 死芒's special form …, DESIGN §37.549). Kits name them with `kits/shared/forms.js setForm` — a 'phase' fx with
+`kind` 'mode', which shows nothing of its own — or set `unit.form` before the unit is deployed; the strike frame follows
+(`formAnims`, ai.js allyClip). Barrier / charge
 'phase' kinds carry no `form` and are no forms. A form is state, not decoration (b.snap tuples carry none): the client
 keeps every fx with a `form` (`shared/protocol.js fxForm`) where it drops other events — the runner's catch-up frames
 and its hidden-tab backlog (`battle/runner.js keepsState`; a backlog past `HELD_MAX` drops only superseded status /
@@ -1325,16 +1328,20 @@ flag alters movement or 失衡.
   cooldown alone — one that has run out is an attack as the clip ends (褐果 / 塔露拉 S1, 乌啾 S2). `ai.js restartAttackCycle` sets it, with one more tick when the unit's attack countdown has not run yet in
   this tick (a cast from the skill tick or between steps) and none for a cast in the attack check (DEFAULT, right before
   an attack): §37.520's fixed `+ dt` put that next attack a frame late (Grok review of §37.521).
-  A timed skill (duration / ammo / toggle) starts its 黄条 at the cast unless SkillSpec `windup` (s, or a function of the
-  cast's ctx) gives it a 前摇 (§37.520): the SP is spent at the cast and the clip plays, and the 黄条 starts `windup` s
+  A timed skill (duration / ammo / toggle) starts its 黄条 at the cast unless it has a 前摇 (§37.520, §37.550): the clip the
+  official client starts it with (data `skillLeads`, 157 skills), or SkillSpec `windup` (s, or a function of the
+  cast's ctx; 0: none) in its place — not a skill that starts with the deployment (`activateOnDeploy`): the SP is spent at the cast and the clip plays, and the 黄条 starts `windup` s
   later — the duration counts from there, the mods go on and `onStart` / `skillStart` run then (`lastStart` is that
   time); meanwhile no attack, no other cast, no SP of any kind. It runs out under stun, silence or `stop()` [ASSUMED: as a
   clip]; a unit that has left the field (dead, retreated) starts nothing, and its next deployment starts clean (`reset`);
   `setSpTotal` leaves a winding-up skill alone. Buffs tick before the enemies act and the 黄条 begins in the allies
   phase, so a kit that protects the unit for the windup holds its buff one tick longer and removes it in `onStart`
-  (乌尔比安's throw, 予愿安洁莉娜's take-off) — otherwise the enemies of the 黄条's tick would find it unprotected. Windups so far, as the frame the 黄条 starts on (the press = frame 0): 冻河 S3 (24 frames), 克莱门莎 S2 / S3 (18 / 6), 可露希尔 S2 / S3 (10 / 13), 凯尔希·思衡托 S2 (22),
+  (乌尔比安's throw, 予愿安洁莉娜's take-off) — otherwise the enemies of the 黄条's tick would find it unprotected. Windups the kits give, as the frame the 黄条 starts on (the press = frame 0): 冻河 S3 (24 frames), 克莱门莎 S2 / S3 (18 / 6), 可露希尔 S2 / S3 (10 / 13), 凯尔希·思衡托 S2 (22),
   贝洛内 S2 (5), 赤刃明霄陈 S1 (6), 新约能天使 S2 (17), 谬因 S1 (4), 黍 S3 (5), 予愿安洁莉娜 S2 (93: the chant and the 18
-  frames after it) and 乌尔比安 S3 (16 frames of throw + the anchor's flight at 15 tiles/s). An ammo skill whose last
+  frames after it) and 乌尔比安 S3 (16 frames of throw + the anchor's flight at 15 tiles/s). A timed skill the client opens with a cast of its own (data
+  `skillCasts[].opens`: 刺玫 S2, 森蚺 S3 …) runs from the cast on, but no attack starts until that clip is over (`holding`; likewise a stage the client puts before the skill's own, data `skillHolds`: 蒂比
+  takes off), and what the clip does comes on its strike frames (SkillSpec `onOpen`, with `hit` / `hits` / `targets` as `onCast`: 瑕光 S2's sleep, 阿 S2's 15 shots;
+  SkillSpec `hold`, s, gives another length). An ammo skill whose last
   bullet is spent by an attack stays on after that attack for the rest of the attack's cycle — SkillSpec `ammoTail`,
   'cycle' (one attack interval) unless the spec gives seconds or 0 (it ends with that attack): 方舟测评#70 has
   凯尔希·思衡托 S2 end 71 frames after its tenth shot, shots 86 frames apart landing 16 frames into their attack, and says
@@ -1870,7 +1877,8 @@ Unknown subprofessions fall back to the profession default (test `professions.te
   `sp/spMax` show remaining duration/ammo as a draining bar while a timed skill is active (ammo: `ammoLeft / ammoMax`, the
   activation's real total — 拉特兰's and 逃犯引渡手续's extra bullets included, community report #35). Units in DIE state stay 0.8 s.
   Active finite zero-SP duration skills display `timeLeft/duration` using `duration` as `spMax`; after end they show
-  `0/0`. This display capacity leaves runtime SP/cost unchanged; active skills carry `UF.SKILL`.
+  `0/0`. This display capacity leaves runtime SP/cost unchanged; active skills carry `UF.SKILL`, from the cast on when the skill
+  has a 前摇.
   `down: [[id, respawnAt, respawnTime, state, row, col]]` (only when non-empty) = operators lying down waiting to redeploy
   (`Battle.isDown(u)`: reason `'killed'` or `FORCED_EXIT` (§1.1 carryState `down`), or a forced exit `'retreat'` /
   `'merchant'` (GitHub #60) — every removal but the 突袭 `'raid'` —, not removed for good, deployed at least once, a finite

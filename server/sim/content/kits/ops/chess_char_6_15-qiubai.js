@@ -49,11 +49,15 @@ function qiubai(bb, chess, def) {
       kind: 'duration',
       mods: { atkPct: num(bb.atk) },
       ...(skillGridQ ? { targeting: { rangeGrid: skillGridQ } } : {}),
-      onStart({ battle, unit }) {
+      // the slash of the clip the skill opens with (`sword_split`, 0.5 s in; §37.550), which leaves the sword wind
+      onOpen({ battle, unit }) {
         battle.fx('sword', { x: unit.x, y: unit.y, id: unit.id });
         for (const e of groundIn(battle, unit)) battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.sword_begin_atk_scale, 1), type: 'arts', isSkill: true, tags: ['skill'] });
       },
-      onTick({ battle, unit }) { for (const e of groundIn(battle, unit)) battle.applyStatus(e, 'sluggish', { duration: 0.25, source: unit }); },
+      onTick({ battle, unit, skill }) {
+        if (skill.opening) return;
+        for (const e of groundIn(battle, unit)) battle.applyStatus(e, 'sluggish', { duration: 0.25, source: unit });
+      },
       onEnd({ battle, unit, reason }) {
         if (reason === 'death' || !unit.alive) return;
         for (const e of groundIn(battle, unit)) battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.sword_end_atk_scale, 1), type: 'phys', isSkill: true, tags: ['skill'] });

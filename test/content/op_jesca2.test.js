@@ -286,6 +286,7 @@ test('S3 shell: with her shield next to her at the cast it flies ahead at 5 tile
     const fly = h.spawn('enemy_fly', { pos: [11, 6] }), far = h.spawn('enemy_dummy', { pos: [12, 8] });
     u.skill.gainSp(999);
     u.skill.activate('test');
+    assert.ok(h.begun(u));
     const atk = u.s.atk;
     assert.ok(h.runUntil(() => bombHits(h, u).length > 0, 2), `${label(f)}: the shell lands`);
     // from (10, 4) to the enemy at (10, 7): it touches it 0.5 before, at x 6.5, i.e. 2.5 tiles in 0.5 s

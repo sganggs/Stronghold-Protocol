@@ -98,13 +98,16 @@ export function frontAlly(battle, unit, heal = false) {
  * 爆发剂 at the cast: `shots` hits of `damage` fixed attack power on frontAlly's pick, then `mods` on him and on the
  * target (if it still stands) for `dur` s. No ally in range: nothing [ASSUMED, header].
  */
-function stimulant(battle, unit, { damage, shots, dur, mods, key }) {
-  const t = frontAlly(battle, unit);
+function stimulant(battle, unit, { damage, shots, dur, mods, key }, hit = 0, hits = 1) {
+  const t = hit === 0 ? (unit.mem.haakStim = frontAlly(battle, unit)) : unit.mem.haakStim;
   if (!t) return;
-  for (let i = 0; i < shots && t.alive && unit.alive; i++) { // loop-cap: textCount attack-times
+  if (hit === 0) battle.fx('volley', { x: t.x, y: t.y, id: unit.id, target: t.id, n: shots, skill: key });
+  // shot `hit` of `hits` strike frames (every shot at once without a clip)
+  for (let i = Math.floor((shots * hit) / hits); i < Math.floor((shots * (hit + 1)) / hits) && t.alive && unit.alive; i++) { // loop-cap: textCount attack-times
     battle.dealDamage(unit, t, { amount: damage, type: 'phys', isSkill: true, tags: ['skill', TAG_STIM] });
   }
-  battle.fx('volley', { x: t.x, y: t.y, id: unit.id, target: t.id, n: shots, skill: key });
+  if (hit < hits - 1) return;
+  unit.mem.haakStim = null;
   if (!(dur > 0)) return;
   if (unit.alive) battle.addBuff(unit, { key: `${key}:self`, duration: dur, mods, source: unit, tags: ['skill'] });
   if (t.alive && t !== unit) {
@@ -150,7 +153,8 @@ export default {
       const dur = num(rec?.duration, 0);
       return {
         kind: 'duration',
-        onStart({ battle, unit }) { stimulant(battle, unit, { damage: num(b.damage, 500), shots, dur, mods: mods(b), key }); },
+        // the shots of the clip it opens with: from 0.63 s in, 0.03 s apart (§37.550)
+        onOpen({ battle, unit, hit, hits }) { stimulant(battle, unit, { damage: num(b.damage, 500), shots, dur, mods: mods(b), key }, hit, hits); },
       };
     };
     return {

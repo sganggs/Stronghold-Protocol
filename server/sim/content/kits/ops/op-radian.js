@@ -60,6 +60,7 @@
 
 import { num, talentBb, skillRec, up } from '../shared/tier1.js';
 import { summonDeck, holdBuff, tokenStat, summonTriggerArea } from '../shared/summoner.js';
+import { setForm } from '../shared/forms.js';
 import { acquireTargets } from '../../../ai.js';
 import { aggregateMods } from '../../../buffs.js';
 import { dirVec } from '../../../dir.js';
@@ -253,6 +254,7 @@ export default {
             holdBuff(battle, s, 'radian:s1:tower', skillOn(unit, S1), { defPct: num(b1.def) });
             holdBuff(battle, s, 'radian:s2:tower', skillOn(unit, S2), { atkPct: num(b2.atk) });
             holdBuff(battle, s, 'radian:s3:tower', skillOn(unit, S3), { atkPct: num(b3.atk) });
+            setForm(battle, s, s.defId === TOWER2 && skillOn(unit, S2) ? 'S2' : s.defId === TOWER3 && skillOn(unit, S3) ? 'S3' : null);
           };
           const opts = { inspireOne, sync, hpRatio };
           summonDeck(battle, unit, {

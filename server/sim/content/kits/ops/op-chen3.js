@@ -57,8 +57,8 @@
 //   projectile_chr_chen3_s3's trail to those samples when the prefab is installed, and falls back to render/fx 'qi'
 //   (a procedural blade) when it is not; before the events the 龙剑气 had no visual at all (PR #382). Her
 //   S1 has a 前摇 of 6 frames (skills.js SkillSpec `windup`, §37.520: 方舟测评#67 6:20 「一技能前摇6帧」, her Skill_1_Begin 0.2 s):
-//   the SP spent at the cast, the 黄条 and its ATK from frame 6, no attack before [ASSUMED: as a clip]. S3's begin clip
-//   (0.433 s) is not modelled [ASSUMED: no chart; the engine starts it at once].
+//   the SP spent at the cast, the 黄条 and its ATK from frame 6, no attack before [ASSUMED: as a clip]. S3 has one of
+//   its begin clip's 13 frames, as every skill with such a clip (§37.550).
 
 import { num, talentBb, traitBb, skillRec, statBuff, toggleBuff, up } from '../shared/tier1.js';
 import { absoluteRangeKeys, canTargetEnemy } from '../../../targeting.js';

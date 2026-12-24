@@ -325,6 +325,8 @@ test('S3 爆裂黎明 (MANUAL, data SP_FULL: at once, no enemy needed): 1 / 2 sh
     for (const t of shadowsOf(h, u)) h.b.addBuff(t, { key: 'test:silence', flags: { silence: true } });
     u.skill.gainSp(999);
     h.step();
+    assert.equal(u.skill.activations, 1, `T${tier}: cast at once, no enemy on the field`);
+    h.begun(u);
     assert.ok(u.skill.active, `T${tier}: cast at once, no enemy on the field`);
     const sh = shadowsOf(h, u);
     assert.equal(sh.length, 1 + sk.bb.max_cnt, `T${tier}: the talent's + ${sk.bb.max_cnt}`);

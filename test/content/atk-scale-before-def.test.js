@@ -223,6 +223,7 @@ test('极光 S2: a frozen target takes atk_scale × base ATK, before DEF', (t) =
   const { h, unit, enemy } = field(ACT1, id, { skillIndex: skillIndex(ACT1, id, 'skchr_aurora_2') });
   assert.equal(unit.def.charId, 'char_422_aurora');
   assert.equal(unit.skill.activate('test', { free: true }), true);
+  h.begun(unit);
   assert.equal(unit.skill.active, true);
   enemy.s.flags.freeze = true;
   const bb = unit.def.raw.skills.find((s) => s.skillId === 'skchr_aurora_2').bb;

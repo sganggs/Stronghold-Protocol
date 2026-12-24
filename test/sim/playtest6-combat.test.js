@@ -213,6 +213,7 @@ test('#17 skills that pick their own targets keep the enemy the operator blocks 
       const e = E();
       h.step(30);
       if (!F.skill.active) F.skill.activate('manual', { free: true });
+      h.begun(F);
       assert.ok(F.skill.active && F.skill.id === skillId, `${name}: ${skillId} on`);
       const t0 = h.b.time;
       let outside = true;
@@ -470,6 +471,7 @@ test('#14 流形 S3 pulse: the enemy a melee copy blocks is not pulled (so not r
     const u = h.unit('chess_char_6_11_a');
     assert.equal(u.skill.id, 'skchr_mlyss_3');
     assert.ok(u.skill.activate('test', { free: true }), 'S3 on');
+    h.begun(u); // the 6 s count starts when the 黄条 does; the pulse is scheduled at onStart
     const e = E(), x0 = e.x, y0 = e.y;
     let stunned = 0, released = 0;
     for (let i = 0; i < 30 * 6; i++) { h.step(); if (e.s.flags.stun) stunned++; if (e.blockedBy !== tok()) released++; }
@@ -599,6 +601,7 @@ test('#18 孤立 in every ally selection: 刺玫\'s 荆藤庇荫 picks the opera
   assert.ok(y.s.maxHp > op.s.maxHp);
   assert.deepEqual(alliesInGridOf(h.b, cm).filter((a) => a !== cm), [op], 'the range selection skips 炎佑');
   assert.ok(cm.skill.activate('test', { free: true }), 'skill on');
+  assert.ok(h.opened(cm));
   assert.equal(cm.mem.protege, op, 'protégé = the operator');
   assert.ok(!y.buffs.some((b) => b.key.startsWith('vendla')), '炎佑 not taunted');
   assert.equal(h.b.allySelectable(y, cm), false);

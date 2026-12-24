@@ -1322,6 +1322,7 @@ test('skill stat mods match the official text at both levels (normal Lv4 / elite
       h.step();
       const u = h.unit(cid);
       assert.ok(u.skill.activate('test', { free: true }), `${cid} activates`);
+      h.begun(u);
       const m = String(u.def.skill.description).match(re);
       assert.ok(m, `${cid} text has ${re}`);
       const want = key === 'aspd' ? +m[1] : +m[1] / 100;

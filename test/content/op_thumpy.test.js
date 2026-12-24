@@ -137,6 +137,7 @@ test('S2 “慢慢走~” glue: her tile + 4 passable tiles in PRTS\'s order —
     noSp(a.h, a.u);
     a.u.skill.addCharge(1);
     a.u.skill.activate('test');
+    assert.ok(a.h.opened(a.u));   // laid on frame 7 of the clip it opens with (§37.550)
     // facing RIGHT (row 0 is the bottom row: her right hand is row − 1): own (10,5), front (10,6), its right (9,6), its
     // left (11,6), its front (10,7)
     assert.deepEqual(sortN(a.u.mem.thumpyGlue.keys), sortN([K(10, 5), K(10, 6), K(9, 6), K(11, 6), K(10, 7)]), `T${tier}: open ground`);
@@ -147,6 +148,7 @@ test('S2 “慢慢走~” glue: her tile + 4 passable tiles in PRTS\'s order —
     noSp(b.h, b.u);
     b.u.skill.addCharge(1);
     b.u.skill.activate('test');
+    assert.ok(b.h.opened(b.u));
     assert.deepEqual(sortN(b.u.mem.thumpyGlue.keys), sortN([K(12, 5), K(12, 4), K(12, 6), K(12, 7), K(12, 8)]), `T${tier}: front blocked`);
     done(b.h);
   }
@@ -196,6 +198,7 @@ test('S2 rider: while the glue lies, another operator\'s physical damage to an e
     h.step();
     u.skill.addCharge(1);
     u.skill.activate('test');
+    assert.ok(h.opened(u));
     const ero = (e) => e.elem.erosion;
     const e0 = ero(on);
     h.b.dealDamage(tex, on, { amount: 100, type: 'phys' });
@@ -231,6 +234,7 @@ test('S3 “不准走！” (60 s): block +2, strikes every blocked enemy, ATK +
     u.skill.activate('test');
     assert.deepEqual(skillBuff(u).mods, { atkPct: sk.bb.atk, defPct: sk.bb.def, blockCnt: 2 }, `T${tier}: the skill buff`);
     assert.equal(u.s.blockCnt, 5, `T${tier}: block 3 + 2`);
+    assert.ok(h.opened(u));   // the belt on frame 11 of the clip it opens with (§37.550)
     assert.deepEqual(sortN(u.mem.thumpyBelt.carryKeys), sortN([K(10, 5), K(10, 6), K(10, 7), K(10, 8)]), `T${tier}: the belt`);
     const x0 = m4.x;
     h.run(1);
@@ -255,6 +259,7 @@ test('S3 belt damage: every second from the cast, each targetable ground enemy o
     h.step();
     u.skill.addCharge(1);
     u.skill.activate('test');
+    assert.ok(h.opened(u));
     h.run(5.05);
     const belt = (e) => h.hooksOf('damaged').filter((c) => c.source === u && c.target === e && c.dmg.tags?.includes('thumpy:belt'));
     for (const e of [own, ahead]) {

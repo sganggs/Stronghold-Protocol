@@ -184,7 +184,8 @@ export default {
           // (glueTiles' PRTS order), as 余 S2's x-1 (§22.10); the data's DEFAULT (重装 exception) only saw her own tile
           trigger: { rule: 'ACTIVE_RANGE', grid: [[0, 0], [0, 1], [1, 1], [-1, 1], [0, 2]] },
           mods: nz({ atkPct: num(b2.atk), defPct: num(b2.def) }),
-          onStart({ battle, unit }) {
+          // laid on the strike frame of the clip the skill opens with (0.23 s; the belt of S3 0.37 s: §37.550)
+          onOpen({ battle, unit }) {
             const keys = glueTiles(battle, unit, glueCount);
             unit.mem.thumpyGlue = { keys: new Set(keys), acc: 0 };
             const mid = (f) => keys.reduce((s, k) => s + f(k), 0) / Math.max(1, keys.length);
@@ -207,7 +208,7 @@ export default {
           trigger: { rule: 'ACTIVE_RANGE', grid: [[0, 0], [0, 1], [0, 2], [0, 3], [0, 4]] },
           mods: nz({ atkPct: num(b3.atk), defPct: num(b3.def), blockCnt: num(b3.block_cnt) }),
           attack: { hitAllBlocked: true },
-          onStart({ battle, unit }) {
+          onOpen({ battle, unit }) {
             const ahead = [];
             for (let k = 1; k <= beltLen; k++) ahead.push(frontOf(unit.tileR, unit.tileC, unit.dir, k));
             const inField = ahead.filter(([r, c]) => battle.grid.inRect(r, c));

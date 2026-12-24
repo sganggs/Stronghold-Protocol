@@ -321,6 +321,7 @@ test('缇缇 125 + S2 封护 (GitHub #162): every 0.25 s sleep pulse of the ward
       tt.skill.gainSp(1000);
       assert.ok(tt.skill.activate('test'), `${id}: S2 cast`);
       assert.equal(tt.skill.id, 'skchr_titi_2');
+      h.begun(tt);
       return { h, tt };
     };
     // out of range only: the pulses sleep it (each one an entry for the engine) but her trait ignores it

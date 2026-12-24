@@ -100,12 +100,16 @@ test('塑心 S2 安魂的弥撒: the partner\'s 凋亡 lands before its damage (
       units: [{ chessId: id, row: 10, col: 4, skillIndex: s2.index, carryState: { sp: 999 } }, { chessId: 'big', row: 10, col: 5 }],
       enemies: [{ key: 'enemy_fu', pos: [10, 6] }],
       setup: (b) => {
+        b.on('deploy', (c) => { if (c.unit?.defId === 'big') c.unit.atkCd = 1e9; });
         b.on('elementHit', (c) => { if (c.dmg.element === 'apoptosis' && c.target.side === 'enemy') seq.push(['el', c.source?.defId, c.target.hp]); });
         b.on('damaged', (c) => { if (c.source?.defId === 'big' && c.type === 'phys') seq.push(['dmg', 'big', c.target.hp]); });
       },
     });
     const u = h.unit(id), big = h.unit('big');
+    // 凋亡 rides a hit while S2 is up. Hold the partner until the start clip is over, or the killing blow is the one from the clip.
     assert.ok(h.runUntil(() => u.skill.active && u.mem.celloPartner === big, 5), 'S2 running, partner picked');
+    h.begun(u);
+    big.atkCd = 0;
     assert.ok(h.runUntil(() => seq.some((x) => x[0] === 'dmg'), 10), 'the partner hits');
     const i = seq.findIndex((x) => x[0] === 'dmg');
     assert.ok(i > 0 && seq[i - 1][0] === 'el' && seq[i - 1][1] === id, `the 凋亡 (source 塑心) right before the damage: ${JSON.stringify(seq.slice(0, i + 1))}`);

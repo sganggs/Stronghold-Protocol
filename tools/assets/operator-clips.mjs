@@ -54,6 +54,8 @@ function skillRole(row, find) {
     if (Object.keys(own).length) role.facing = own;
   }
   if (kind === 'cast' && !row.mode) role.stay = true;
+  if (row.lead && role.begin) role.lead = true;   // the skill's own start: it runs from the end of this clip on (§37.550)
+  if (row.stage && role.begin) role.stage = true;   // … a mode of its own before the skill's: only the attacks wait
   return role;
 }
 

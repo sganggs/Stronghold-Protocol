@@ -452,7 +452,7 @@
           "index": 0,
           "idle": null
         },
-        "die": null,
+        "die": "End",
         "move": null,
         "stun": null
       },
@@ -1300,11 +1300,11 @@
       ],
       "pma": false,
       "anims": {
-        "idle": "Idle",
-        "deploy": "Start",
+        "idle": "Idle_2",
+        "deploy": "Start_2",
         "attack": {
           "begin": null,
-          "loop": "Attack",
+          "loop": "Attack_2",
           "end": null
         },
         "attackDown": null,
@@ -1315,11 +1315,11 @@
           "index": 0,
           "idle": null
         },
-        "die": "Die",
+        "die": "Die_2",
         "move": null,
         "stun": {
           "begin": null,
-          "loop": "Stun",
+          "loop": "Stun_2",
           "end": null
         }
       },

@@ -57,7 +57,7 @@ const WAKE_RADIUS = 1;
 /** 噩梦: PRTS 备注 「噩梦持续时间固定6秒」; 方舟测评#80 9:22 「受到相当于最大生命值百分40的伤害时会惊醒」. */
 const NIGHT_TIME = 6;
 const NIGHT_WAKE = 0.4;
-/** S3 opening summons: 方舟测评#80 11:57 「在12帧进入黄条…在第16帧召唤召唤物，后续每三帧召唤一个」. */
+/** S3 opening summons: 方舟测评#80 11:57 「在12帧进入黄条…在第16帧召唤召唤物，后续每三帧召唤一个」 (the 12: her Skill_3_Begin, §37.550). */
 const S3_FIRST = 4 / 30;
 const S3_EVERY = 3 / 30;
 const STACK_KEY = 'morphs:stack';

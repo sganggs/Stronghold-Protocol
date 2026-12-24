@@ -227,6 +227,7 @@ test('quercu idle bolt is arts and S1 heals', () => {
     assert.ok(open(u));
   });
   h.step();
+  h.begun(h.unit(1));
   approx(h.unit(1).s.atk, 366 * 1.2, 1e-4, 'S1 atk');
   struck(h, () => h.unit(2).hp > 500);
   approx(h.unit(2).hp - 500, 366 * 1.2 * 0.75, 1e-4, 'S1 heal');
@@ -471,16 +472,25 @@ test('ju S2 extra hit waits 0.5s and is dropped if the skill stops', () => {
     });
     return { h, e };
   }
+  // The extra hit is armed on the first tick the skill runs (onTick), 0.5s later — not from the cast. No clip: that tick is the opening step, at t = 0.
   const fired = setup();
   fired.h.step();
-  assert.ok(fired.h.runUntil((b) => b.time >= 0.5 - 1e-9));
+  const fu = fired.h.unit(1);
+  const lead = !!fu.skill.cast?.windup;
+  fired.h.begun(fu);
+  const t0 = lead ? fired.h.b.time : 0;
+  assert.ok(fired.h.runUntil((b) => b.time >= t0 + 0.5 - 1e-9));
   assert.equal(fired.e.hp, 4000);
   fired.h.step();
   approx(lost(4000, fired.e), 817 * 1.62, 1e-4, 'extra');
 
   const stopped = setup();
   stopped.h.step();
-  assert.ok(stopped.h.runUntil((b) => b.time >= 0.5 - 1e-9));
+  const su = stopped.h.unit(1);
+  const lead2 = !!su.skill.cast?.windup;
+  stopped.h.begun(su);
+  const t1 = lead2 ? stopped.h.b.time : 0;
+  assert.ok(stopped.h.runUntil((b) => b.time >= t1 + 0.5 - 1e-9));
   stopped.h.unit(1).skill.stop();
   stopped.h.step();
   assert.equal(stopped.e.hp, 4000);

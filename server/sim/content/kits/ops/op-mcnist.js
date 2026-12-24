@@ -56,6 +56,7 @@
 //   (atk_interval / interval), gone at 0 or when the skill ends.
 
 import { num, skillRec, batMod, up } from '../shared/tier1.js';
+import { setForm } from '../shared/forms.js';
 import { COLS } from '../../../constants.js';
 import { dirVec } from '../../../dir.js';
 import { hypot } from '../../../detmath.js';
@@ -201,6 +202,7 @@ function chargeGraf(battle, mcn, t, b3) {
   const { stop, land } = chargeEnd(battle, t);
   const dist = hypot(stop[0] - t.tileR, stop[1] - t.tileC);
   t.mem.charging = true;
+  setForm(battle, t, 'Rush');   // off its tile and down on the other with the charge's own clips
   battle.fx('charge', { x: t.x, y: t.y, id: t.id, tx: stop[1], ty: stop[0] });
   battle.retreat(t, { reason: 'expired', permanent: true });
   t.mem.charging = false;
@@ -212,9 +214,11 @@ function chargeGraf(battle, mcn, t, b3) {
     }
     if (t.alive || t.removed || battle.finished) return;
     // she fell meanwhile (die_to_kill_token): no landing, it waits for her like any piece [ASSUMED]
-    if (!up(mcn)) { scheduleReturn(battle, mcn, t); return; }
+    if (!up(mcn)) { setForm(battle, t, null); scheduleReturn(battle, mcn, t); return; }
     t.mem.chargeLanding = true;
-    if (!battle.redeploy(t, { free: true, tile: land }) && !battle.redeploy(t, { free: true })) {
+    const landed = battle.redeploy(t, { free: true, tile: land }) || battle.redeploy(t, { free: true });
+    setForm(battle, t, null);
+    if (!landed) {
       t.mem.chargeLanding = false;
       scheduleReturn(battle, mcn, t);   // nowhere to land: an ordinary wait for its redeploy [ASSUMED]
     }

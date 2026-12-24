@@ -112,7 +112,8 @@ test('S1 玲珑 (MANUAL, data SEARCH, a 状态切换类 skill: switched on once 
     h.run(1);
     assert.equal(u.skill.activations, 0, `T${tier}: nobody in range`);
     const a = h.spawn('enemy_dummy', { pos: [10, 7] }), b = h.spawn('enemy_fly', { pos: [11, 5] }), off = h.spawn('enemy_dummy', { pos: [10, 8] });
-    assert.ok(h.runUntil(() => u.skill.active, 0.2), `T${tier}: cast at once (SEARCH)`);
+    assert.ok(h.runUntil(() => u.skill.activations === 1, 0.2), `T${tier}: cast at once (SEARCH)`);
+    assert.ok(h.begun(u));
     approx(u.s.atk, u.base.atk * (1 + sk.bb.atk), `T${tier}: ATK`);
     approx(u.s.interval, 3, `T${tier}: 3 s`);
     h.runUntil(() => atkHits(h, u).length >= 2, 4);

@@ -69,18 +69,29 @@ function firstCast(chessId, skillId, { spawnAt = 0, seconds = 40 } = {}) {
   assert.equal(u.skill.id, skillId, `${chessId} runs ${skillId}`);
   const out = { rule: u.skill.rule, cast: null, reason: null, enemyInRange: false, enemyInSkillRange: false, blocking: false, hurt: null };
   h.b.on('damaged', (ctx) => { if (ctx.target === u && out.hurt == null) out.hurt = h.b.time; }, { priority: 1000 });
-  h.b.on('skillStart', (ctx) => {
-    if (ctx.unit !== u || out.cast != null) return;
-    out.cast = h.b.time;
-    out.reason = ctx.reason;
+  const sampleAt = (reason, time) => {
+    out.cast = time;
+    out.reason = reason;
     const keys = new Set(u.baseRangeKeys || u.rangeKeys);
     // by the 0.1 collider, the engine's range test since 0.3.0
     out.enemyInRange = h.b.enemies.some((e) => e.alive && e.deployed && bodyInRange(e, keys));
     const sk = u.skill.triggerGrid ? new Set(absoluteRangeKeys(u.skill.triggerGrid, u.tileR, u.tileC, u.dir, 0)) : null;
     out.enemyInSkillRange = !!sk && h.b.enemies.some((e) => e.alive && e.deployed && bodyInRange(e, sk));
     out.blocking = u.blocking.length > 0;
+  };
+  h.b.on('skillStart', (ctx) => {
+    if (ctx.unit !== u || out.cast != null) return;
+    sampleAt(ctx.reason, h.b.time);
   }, { priority: 1000 });
-  h.runUntil(() => out.cast != null && out.hurt != null, seconds);
+  h.runUntil(() => {
+    // A lead spends SP in the cast step and emits skillStart only when the clip ends. step() has already moved
+    // b.time on; lastStart is still that tick until _windupEnd, and it is the hit tick for TAKE_DAMAGE.
+    if (out.cast == null && u.skill.activations >= 1) {
+      const time = u.skill.cast?.windup ? u.skill.lastStart : h.b.time;
+      sampleAt(u.skill.cast?.reason ?? null, time);
+    }
+    return out.cast != null && out.hurt != null;
+  }, seconds);
   checkInvariants(h.b);
   assert.equal(h.b.errors.length, 0, JSON.stringify(h.b.errors[0]));
   return out;

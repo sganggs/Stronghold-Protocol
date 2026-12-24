@@ -9,7 +9,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
-import { allyWindup } from '../../server/sim/ai.js';
 import { KITTED_CHARS, OPERATOR_KITS, KITS } from '../../server/sim/content/kits/index.js';
 import { diyPool, validateDiyPicks } from '../../shared/diy.js';
 
@@ -148,7 +147,7 @@ test('S1 恶业苦果 (持续时间无限): ATK / DEF +40 % / +55 %, arts attack
   }
 });
 
-test('S2 无始无明 (AUTO, attack SP 9 / 7): the cast\'s attack throws the shield — 3 hits of 55 % / 70 % ATK arts on every blocked enemy; the shield then turns 365° at 90°/s (4.06 s) around her, no SP meanwhile, her attacks of the flight in arts; then plain physical attacks and SP again', () => {
+test('S2 无始无明 (AUTO, attack SP 9 / 7): the shield leaves 4 frames into the clip the skill opens with and turns 365° at 90°/s (4.06 s) around her, no SP meanwhile; every attack of the flight is 3 hits of 55 % / 70 % ATK arts on each blocked enemy (the client\'s mode S2, §37.550); physical again after', () => {
   for (const [tier, elite] of [[5, false], [6, true]]) {
     const sk = skillOf(tier, elite, S2);
     assert.deepEqual([sk.spCost, sk.initSp, sk.bb['attack@atk_scale'], sk.bb.shield_atk_scale, sk.bb.sluggish, sk.bb.interval, sk.bb.heal_ratio],
@@ -162,22 +161,20 @@ test('S2 无始无明 (AUTO, attack SP 9 / 7): the cast\'s attack throws the shi
     if (u.swing) h.runUntil(() => !u.swing, 2);
     const n0 = h.hooksOf('damaged').length;
     assert.ok(h.runUntil(() => u.skill.active, 3), `T${tier}: cast`);
-    assert.ok(h.runUntil(() => mine(h, u, n0).some((c) => c.dmg.isAttack), 2), `T${tier}: the throw`);
-    const t0 = h.b.time;
-    const throwHits = mine(h, u, n0).filter((c) => c.dmg.isAttack);
-    assert.equal(new Set(throwHits.map((c) => c.dmg.attackId)).size, 1, `T${tier}: one attack`);
-    for (const e of [a, b]) {
-      const hits = throwHits.filter((c) => c.target === e);
-      assert.equal(hits.length, 3, `T${tier}: 3 hits on each blocked enemy`);
+    const cast = u.skill.lastStart, sp0 = u.skill.sp;
+    assert.ok(h.runUntil(() => !u.skill.active, 10), `T${tier}: the turn ends it`);
+    approx(h.b.time - cast, 4 / 30 + 365 / 90, `T${tier}: thrown on frame 4, then 365° at 90°/s`, 0.05);
+    assert.equal(u.skill.sp, sp0, `T${tier}: no SP during the flight`);
+    const n1 = n0;
+    const flight = new Map();
+    for (const c of mine(h, u, n0).filter((x) => x.dmg.isAttack)) flight.set(c.dmg.attackId, [...(flight.get(c.dmg.attackId) ?? []), c]);
+    assert.ok(flight.size >= 2, `T${tier}: ${flight.size} attacks during it`);
+    assert.ok([...flight.values()][0][0].t - cast >= 13 / 30, `T${tier}: the first one after the clip (0.43 s)`);
+    for (const list of flight.values()) for (const e of [a, b]) {
+      const hits = list.filter((c) => c.target === e);
+      assert.equal(hits.length, 3, `T${tier}: 3 hits on each blocked enemy, every attack`);
       for (const c of hits) { assert.equal(c.type, 'arts'); approx(c.amount, u.s.atk * sk.bb['attack@atk_scale'], `T${tier}: ${sk.bb['attack@atk_scale'] * 100} %`); }
     }
-    const sp0 = u.skill.sp;
-    const n1 = h.hooksOf('damaged').length;
-    assert.ok(h.runUntil(() => !u.skill.active, 10), `T${tier}: the turn ends it`);
-    approx(h.b.time - t0, 365 / 90, `T${tier}: 365° at 90°/s`, 0.02);
-    assert.equal(u.skill.sp, sp0, `T${tier}: no SP during the flight`);
-    const flight = mine(h, u, n1).filter((c) => c.dmg.isAttack);
-    assert.ok(flight.length >= 2 && flight.every((c) => c.type === 'arts'), `T${tier}: ${flight.length} arts attacks during it`);
     assert.ok(!mine(h, u, n1).some((c) => c.dmg.tags?.includes('hsgma2:shield')), `T${tier}: nothing within 1.0 of the shield`);
     const n2 = h.hooksOf('damaged').length;
     h.run(4);
@@ -196,8 +193,7 @@ test('S2 shield: within 1.0 of it a targetable ground enemy slows it to 18°/s; 
     h.b.addBuff(u, { key: 'test:healFree', flags: { healFree: true, noHeal: true } }); // her 禁疗 (as in 我执)
     u.skill.gainSp(999);
     assert.ok(h.runUntil(() => u.skill.active, 3), `T${tier}: cast`);
-    const wind = (u.swing?.wind ?? allyWindup(h.b, u)) / 30; // the throw strikes this long after the cast (§37.522)
-    const t0 = h.b.time;
+    const t0 = u.skill.lastStart;
     const atk = u.s.atk; // at full HP (no 坚忍): the hits and heals below use it
     h.runUntil(() => h.hooksOf('damaged').some((c) => c.source === u && c.dmg.tags?.includes('hsgma2:shield')), 1);
     u.hp = 100; // from now on her heals show in her HP (坚忍 then raises her ATK: amounts are checked on the first hit)
@@ -206,7 +202,7 @@ test('S2 shield: within 1.0 of it a targetable ground enemy slows it to 18°/s; 
     const slow = (2 * Math.acos(0.6) * 180) / Math.PI - 0;
     const startArc = (Math.acos(0.6) * 180) / Math.PI, endArc = 365 - (360 - startArc);
     const want = startArc / 18 + endArc / 18 + (365 - startArc - endArc) / 90;
-    approx(h.b.time - t0, want + wind, `T${tier}: ${want.toFixed(2)} s with the slowed arcs (${slow.toFixed(1)}°), plus the throw's wind-up (§37.522)`, 0.02);
+    approx(h.b.time - t0, want + 4 / 30, `T${tier}: ${want.toFixed(2)} s with the slowed arcs (${slow.toFixed(1)}°), from the throw 4 frames into the clip (§37.550)`, 0.05);
     const shield = h.hooksOf('damaged').filter((c) => c.source === u && c.dmg.tags?.includes('hsgma2:shield'));
     assert.ok(shield.length >= 10 && shield.every((c) => c.target === front && c.type === 'arts'), `T${tier}: ${shield.length} shield hits, the front enemy only`);
     approx(shield[0].amount, atk * sk.bb.shield_atk_scale, `T${tier}: ${sk.bb.shield_atk_scale * 100} % ATK`);
@@ -428,6 +424,7 @@ for (const dodge of [false, true]) test(`AST-X output uses precomputed ADDITION/
   const b = h.b, e = h.spawn('enemy_dummy', { pos: [10, 7] });
   u.atkCd = 999;
   assert.ok(u.skill.activate('test', { free: true }));
+  assert.ok(h.begun(u));
   if (dodge) b.addBuff(e, { key: 'dodge', mods: { dodgeArts: 1 } });
   let calculations = 0;
   b.on('damageCalculate', c => { if (c.source === u) { calculations++; c.dmg.amount *= 2; } });
@@ -454,6 +451,7 @@ test('AST-X incoming reflection is precomputed NORMAL/NONE without a recursive o
   const b = h.b, e = h.spawn('enemy_dummy', { pos: [10, 7] });
   u.atkCd = 999;
   assert.ok(u.skill.activate('test', { free: true }));
+  assert.ok(h.begun(u));
   let calculations = 0;
   b.on('damageCalculate', c => { if (c.source === u) calculations++; });
   const out = [];
@@ -472,6 +470,7 @@ for (const attackType of ['SPLASH', 'BUFF', 'ADDITION', 'NONE']) test(`AST-X out
   const { h, u } = field({ tier: 6, elite: true, mod: ASTX, skill: 2 });
   const b = h.b, e = h.spawn('enemy_dummy', { pos: [10, 7] });
   assert.ok(u.skill.activate('test', { free: true }));
+  assert.ok(h.begun(u));
   const out = [];
   b.on('damageOutput', c => { if (c.dmg.tags.includes('hsgma2:astx')) out.push(c); });
   b.dealDamage({ source: u, target: e, amount: 100, type: 'true', attackType, isAttack: true });
@@ -485,6 +484,7 @@ test('AST-X ADDITION does not retrigger Pegasus, while the original attack still
   const b = h.b, e = h.spawn('enemy_dummy', { pos: [10, 7] });
   u.atkCd = 999;
   assert.ok(u.skill.activate('test', { free: true }));
+  assert.ok(h.begun(u));
   const rows = [];
   b.on('damageApplied', c => { if (c.target === e) rows.push(c); });
   b.dealDamage({ source: u, target: e, amount: 100, type: 'phys', isAttack: true });

@@ -333,7 +333,7 @@ describe('hub lobby (real server, headless Chrome)', { skip: !ENABLED && 'set SP
    */
   const regFit = async (page) => { await settleReg(page); return page.evaluate(() => {
     const out = [];
-    const skip = '.rp-holo, .rp-holo *, .rp-bg, .rp-bg *'; // (the dialogs are drawn inside the lobby screen)
+    const skip = '.rp-stage__pic, .rp-holo, .rp-holo *, .rp-bg, .rp-bg *'; // art, larger than its place on purpose (the dialogs are drawn inside the lobby screen)
     for (const el of document.querySelectorAll(`.lobby-screen *:not(.hub-bg *, ${skip}), .modal__box *:not(${skip})`)) {
       const r = el.getBoundingClientRect();
       if (!r.width || !r.height || getComputedStyle(el).visibility === 'hidden') continue;

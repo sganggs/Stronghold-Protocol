@@ -606,6 +606,7 @@ test('乌有: S1 window, ambush, merchant retreat, S2 branches', (t) => {
     began(h);
     const u = h.unit(1);
     assert.equal(u.skill.activate('manual'), true, `seed ${seed}`);
+    h.begun(u);
     const br = u.mem.nothinBranch;
     if (seen.has(br)) continue;
     if (br === 0) {
@@ -638,6 +639,7 @@ test('乌有: S1 window, ambush, merchant retreat, S2 branches', (t) => {
   began(again);
   const z = again.unit(1);
   assert.equal(z.skill.activate('manual'), true);
+  again.begun(z);
   assert.equal(z.mem.nothinBranch, 0);
 });
 

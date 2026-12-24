@@ -127,6 +127,8 @@ test('S2 水炮模式 (AUTO, SP_FULL): ATK +140 % / +170 %, interval ×3.2, rang
     assert.deepEqual([u.skill.kind, u.skill.rule], ['toggle', 'SP_FULL']);
     u.skill.gainSp(999);
     h.step();
+    assert.equal(u.skill.activations, 1, `T${tier}: on at full SP, no enemy needed`);
+    h.begun(u);
     assert.ok(u.skill.active, `T${tier}: on at full SP, no enemy needed`);
     approx(u.s.atk, u.base.atk * (1 + sk.bb.atk), `T${tier}: ATK`);
     // full potential: her ASPD is 108 (潜能「攻击速度+8」), so the interval ×100 / 108

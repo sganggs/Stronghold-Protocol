@@ -60,6 +60,7 @@ test('S1 adds a hop with one more falloff; she not reached: three plain heals, n
   const { h, heals, u } = setup([[TURDUS, 10, 4, 0.1], [ALLY, 11, 4, 0.2], [ALLY, 10, 5, 0.3], [ALLY, 11, 5, 0.4], [ALLY, 10, 6, 0.5]], 0);
   u.skill.gainSp(9999, 'test');
   assert.equal(u.skill.activate('test'), true);
+  assert.ok(h.begun(u));   // (its start clip, §37.550)
   h.b.forceAttack(u, [u]);
   assert.deepEqual(heals, [[1, UP], [2, UP], [3, UP * FALL], [4, UP * FALL ** 2], [5, UP * FALL ** 3]].map(([uid, x]) => [uid, round(x)]));
 

@@ -137,6 +137,7 @@ for (const kind of ['count', 'full', 'partial', 'special-hp']) {
     b.on('damageApplied', c => { if (c.target === e && c.dmg.tags.includes('execute')) seen.push(c); });
     assert.ok(u.skill.activate('test', { free: true }));
     u.atkCd = 999;
+    h.begun(u);
     h.step();
     assert.equal(seen.length, 1);
     assert.equal(seen[0].source, null);
@@ -164,6 +165,7 @@ for (const charId of ['char_4138_narant', 'char_1502_crosly', 'char_4132_ascln']
     h.step();
     const b = h.b, u = h.unit('operator'), e = h.spawn('enemy_probe', { pos: [10, 6] });
     if (charId !== 'char_4138_narant' && !u.skill.active) assert.ok(u.skill.activate('test', { free: true }));
+    if (charId === 'char_4132_ascln') h.begun(u);
     u.hp = u.s.maxHp / 2;
     let rolls = 0;
     b.rng = Object.assign(() => { rolls++; return 0; }, b.rng);

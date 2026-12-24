@@ -33,15 +33,13 @@ function amiya3(_bb, chess, def) {
     };
     if (id === S2) {
       const n = textCount(descOf(rec), /同时攻击(\d+)名/, 2, 'amiya3-s2');
-      // The pending attack must not also fire as true damage. noAttack stays set through onStart and drops on the
-      // next step, after the opening volley. [ASSUMED] that swallow: the text's 立刻 attack is the volley, and the
-      // following attacks are the true-damage ones.
-      const attack = { noAttack: true, dmgType: 'true', maxTargets: n };
+      // the text's 立刻 attack is the volley of the clip the skill opens with (`S2Attack`, Skill_2_Begin: 1.1 s in; §37.550); her attacks,
+      // true damage from then on, start when that clip is over
       return {
         kind: 'duration', duration: posDur(rec),
-        attack,
+        attack: { dmgType: 'true', maxTargets: n },
         targeting: { maxTargets: n },
-        onStart({ battle, unit }) {
+        onOpen({ battle, unit }) {
           const scale = num(sbb.atk_scale, 1);
           let hit = 0;
           for (const e of battle.enemiesInKeys(unit.rangeKeys, unit, { canHitFly: true })) {
@@ -67,14 +65,8 @@ function amiya3(_bb, chess, def) {
               key: 'amiya3:s2atk', mods: { atkPct: num(sbb.atk) * stacks }, refresh: 'replace', tags: ['skill'],
             });
           }
-          battle.after(0, () => {
-            if (unit.skill?.active && unit.skill.id === S2) attack.noAttack = false;
-          }, { owner: unit });
         },
-        onEnd({ battle, unit }) {
-          attack.noAttack = true;
-          battle.removeBuff(unit, 'amiya3:s2atk');
-        },
+        onEnd({ battle, unit }) { battle.removeBuff(unit, 'amiya3:s2atk'); },
       };
     }
     return { kind: 'instant' };

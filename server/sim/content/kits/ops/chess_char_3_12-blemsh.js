@@ -115,8 +115,15 @@ export default {
             kind: 'duration',
             heal: false,
             mods: { atkPct: num(s.bb.atk) },
-            onStart({ battle, unit, skill }) {
-              const dur = skill.timeLeft > 0 ? skill.timeLeft : Math.max(0.1, num(s.duration, 10));
+            onStart({ battle, unit }) {
+              unit.mem.blemshRegen = 0;
+              unit.mem.blemshSleepSig = null;
+              sleepRange(battle, unit);
+              regen(battle, unit);
+            },
+            // the clip the skill opens with puts them to sleep 0.5 s in, for the skill's whole duration (`durationKey`; §37.550)
+            onOpen({ battle, unit, skill }) {
+              const dur = skill.duration > 0 ? skill.duration : Math.max(0.1, num(s.duration, 10));
               let n = 0;
               // PRTS 备注: "技能生效对象实际为“自身这格内的所有地面敌人及自身阻挡的敌人”，即使阻挡的是飞行敌人" — a blocked
               // enemy stands at the block radius, outside her tile (Battle._checkBlock). Asleep they are no longer blocked
@@ -128,10 +135,7 @@ export default {
                 if (battle.applyStatus(e, 'sleep', { duration: dur, source: unit })) n++;
               }
               fx(battle, 'aoe', unit, { radius: 0.5, skill: 'blemsh_2', status: 'sleep', n });
-              unit.mem.blemshRegen = 0;
-              unit.mem.blemshSleepSig = null;
               sleepRange(battle, unit);
-              regen(battle, unit);
             },
             onTick({ battle, unit, dt }) {
               sleepRange(battle, unit);

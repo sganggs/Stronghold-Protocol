@@ -43,7 +43,7 @@ function wreckKit() {
   return {
     skill: null,
     trait: { noAttack: true },
-    install(_battle, w) { w.mem.mitmWreck = true; },
+    install(_battle, w) { w.mem.mitmWreck = true; w.form = 'Trash'; },   // (render/summonModes.js)
   };
 }
 

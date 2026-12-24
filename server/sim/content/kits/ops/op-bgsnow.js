@@ -141,6 +141,7 @@ function typewriterKit(t, owner, chess) {
       }, { owner: unit });
     } }],
     install(battle, unit) {
+      unit.form = unit.dir === 'DOWN' ? 'Down' : null;   // its set of clips for that facing (render/summonModes.js)
       if (sk?.id === TS1) installIamb(battle, unit, num(tb.prob), num(tb.atk_scale, 1), skillOn);
       // 持续25秒: leaves `life` s after each deployment — a countdown summon (content/tokens.js startCountdown): 无敌,
       // 禁疗 [ASSUMED], its bar = the life left

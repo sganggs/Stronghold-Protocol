@@ -128,6 +128,11 @@ for (const id of ['chess_char_3_12_a', 'chess_char_3_12_b']) for (const dir of D
       u.skill.gainSp(u.skill.spCost, 'test');
       h.b.dealDamage(e, u, { amount: 1, type: 'true' });
       assert.equal(u.skill.active, true, 'the damage triggers S2');
+      const cast = h.b.time;
+      h.run(0.5 - 2 / 30);
+      assert.ok(!e.s.flags.sleep, 'not before the strike of the clip it opens with (§37.550)');
+      assert.ok(h.opened(u));
+      assert.equal(Math.round((h.b.time - cast) * 30), 16, 'the strike 15 frames in (0.5 s)');
       const sleep = h.hooksOf('statusApplied').find((c) => c.target === e && c.status === 'sleep');
       assert.equal(sleep?.source, u, 'S2 itself put the enemy to sleep');
       assert.equal(sleep.duration, u.skill.duration);
@@ -136,7 +141,8 @@ for (const id of ['chess_char_3_12_a', 'chess_char_3_12_b']) for (const dir of D
       assert.equal(e.blockedBy, null, 'sleep frees her block slot');
       assert.ok(u.canAct && !h.b.effectiveProfile(u).noAttack, 'S2 does not disable her attacks');
       const lone0 = hitsFrom(h, u, e).length;
-      h.run(2.5);
+      assert.equal(lone0, 0, 'no attack in the clip');
+      h.run(3);   // (the clip, 1 s, and two attacks 1.2 s apart)
       assert.ok(hitsFrom(h, u, e).length >= lone0 + 2, 'the engine acquires a lone sleeper without the priority hook finding an awake target');
       const awake = h.spawn('enemy_awake', { pos: offsetTile(ROW, COL, 0, 0.65, dir) });
       const attacks0 = h.hooksOf('attack').length, damage0 = h.hooksOf('damaged').length;
@@ -177,6 +183,7 @@ test('瑕光 S2: all ground enemies on her own tile sleep even when her block sl
     const u = h.unit(id), grounds = h.enemies().filter((e) => !e.isFlying), fly = h.enemy('enemy_fly');
     assert.ok(grounds.some((e) => e.blockedBy !== u), 'some on-tile enemies exceed her block capacity');
     assert.ok(u.skill.activate('test', { free: true }));
+    assert.ok(h.opened(u));
     assert.ok(grounds.every((e) => e.s.flags.sleep && e.blockedBy === null));
     assert.ok(!fly.s.flags.sleep, 'an unblocked flyer on her tile does not sleep');
     h.run(3);

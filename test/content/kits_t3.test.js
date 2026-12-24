@@ -669,6 +669,7 @@ test('3_18 忍冬: 隐狐之艺 DP, decaying ASPD, all blocked + stun, camouflag
   fill(z);
   c.spawn('enemy_f', { pos: [10, 5] });
   assert.ok(c.runUntil(() => z.skill.activations === 2, 5));
+  c.begun(z);
   assert.ok(!z.s.flags.camou, 'until the next cast');
   done(c);
 

@@ -28,6 +28,7 @@ function field({ enemyAtk = 0, hits = null } = {}) {
   const sk = v.skill;
   sk.sp = sk.spCost; sk.charges = Math.max(1, sk.charges);
   assert.ok(sk.activate('manual'), 'S2 starts');
+  assert.ok(h.opened(v));   // the mark lands on frame 5 of the clip it opens with (§37.550)
   assert.equal(v.mem.protege, tk, 'the protégé is the highest-max-HP ally in range');
   return { h, v, tk, t0: h.b.time };
 }

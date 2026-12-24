@@ -134,8 +134,9 @@ export default {
           // 该技能也可开启"): an enemy she can select in the x-1, or the 铁钳号 she strikes like one
           castIf: ({ battle, unit }) => battle.enemiesInKeys(keysOf(unit, grid3), unit, AIR).length > 0
             || battle.allyTargetsInKeys(keysOf(unit, grid3), unit).length > 0,
-          onStart({ battle, unit }) {
-            unit.mem.ireneS3 = { t: 0, n: 0 };
+          onStart({ unit }) { unit.mem.ireneS3 = { t: 0, n: 0 }; },
+          // the strike that lifts them: 0.13 s into the clip it opens with (Skill_3_Start, §37.550); the later ones still count from the cast [ASSUMED]
+          onOpen({ battle, unit }) {
             const v = [...battle.enemiesInKeys(keysOf(unit, grid3), unit, GROUND), ...battle.allyTargetsInKeys(keysOf(unit, grid3), unit)];
             battle.fx('aoe', { x: unit.x, y: unit.y, radius: 1.5, id: unit.id, skill: 'irene:judgment' });
             for (const e of v) {

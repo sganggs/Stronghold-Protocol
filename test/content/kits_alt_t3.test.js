@@ -611,6 +611,8 @@ test('3_12 瑕光 S2 慑敌辉光: ATK +, ground enemies on her tile sleep for t
     assert.equal(h.hooksOf('skillStart').find((c) => c.unit === u).reason, 'TAKE_DAMAGE');
     h.step();
     approx(u.s.atk, u.base.atk * (1 + b.atk));
+    assert.ok(!e.s.flags.sleep, 'awake until the strike of the clip it opens with (0.5 s, §37.550)');
+    assert.ok(h.opened(u));
     assert.ok(e.s.flags.sleep, 'her tile: asleep');
     approx(e.findBuff('sleep').timeLeft, dur - h.b.dt, 0.05, 'for the skill duration');
     assert.ok(!n.s.flags.sleep, 'next tile: awake');

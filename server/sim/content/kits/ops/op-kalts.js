@@ -53,6 +53,7 @@
 //   emptied and recovers no more (阻回 flag `noSp`) until it is back (kalts_s_2_3[sp_cond]).
 
 import { num, talentBb, traitBb, moduleOn, skillRec, up } from '../shared/tier1.js';
+import { setForm } from '../shared/forms.js';
 import { absoluteRangeKeys } from '../../../targeting.js';
 import { COLS } from '../../../constants.js';
 import { acquireTargets } from '../../../ai.js';
@@ -133,6 +134,7 @@ function mon3trKit(owner, { t0, b1, b2, b3 }) {
           s3Atk = num(b3['attack@atk']) * Math.max(0, 1 - steps / dur);
         }
         holdBuff(battle, m, 'kalts:s3:mon3tr', skillOn(owner, S3), { atkPct: s3Atk, defPct: num(b3['attack@def']) });
+        setForm(battle, m, skillOn(owner, S2) ? 'S2' : skillOn(owner, S3) ? 'S3' : null);   // its attack clip (modes S2 / S3)
       }, { owner: m });
       // S2: "Mon3tr可以攻击阻挡的所有敌人" — the 强攻手 rule (its mode's _limitedMaxTargetNumToBlockedCnt): up to its block count
       // of targets, the blocked ones first (ai.js acquireTargets with `hitAllBlocked`)

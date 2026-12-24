@@ -51,6 +51,7 @@ const done = (h) => { assert.deepEqual(h.b.errors.map((e) => `${e.label} ${e.mes
 /** Cast each summoner's skill once; returns the summon each one placed. */
 function castAndCollect(h, ops, tokenId) {
   for (const u of ops) assert.ok(u.skill.activate('test', { free: true }), `${u.player.playerId} cast`);
+  for (const u of ops) h.begun(u);
   h.step();
   return ops.map((u) => {
     const s = summons(h, u, tokenId);

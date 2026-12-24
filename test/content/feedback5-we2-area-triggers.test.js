@@ -70,6 +70,7 @@ test('#16 薇薇安娜 S3: the first cast of a deployment by the data\'s DEFAULT
   // an enemy in her own range: the first cast; then let it run out
   const near = h.spawn('enemy_dummy', { pos: [10, 4] });
   assert.ok(h.runUntil(() => u.skill.activations === 1, 3), 'first cast');
+  h.begun(u);
   assert.ok(h.runUntil(() => !u.skill.active, 30), 'it ends');
   assert.deepEqual([u.skill.rule, u.skill.triggerGrid], ['ACTIVE_RANGE', [[0, 0], [0, 1], [0, 2], [0, 3]]], 'from now on the 3-2');
   h.b.kill(near, null);
@@ -77,6 +78,7 @@ test('#16 薇薇安娜 S3: the first cast of a deployment by the data\'s DEFAULT
   assert.ok(h.runUntil(() => u.skill.activations === 2, 4), 'the far enemy alone casts the second one');
   void far;
   // a redeploy: the count and the rule start again
+  h.begun(u);
   assert.ok(h.runUntil(() => !u.skill.active, 40));
   h.b.retreat(u, { reason: 'retreat' });
   h.step();

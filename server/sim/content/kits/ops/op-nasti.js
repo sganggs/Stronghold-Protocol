@@ -73,6 +73,7 @@
 // passive buff of the ability); the combined range one step deep; the 小工程师's 1 s heal / SP timer runs from its deployment.
 
 import { num, talentBb, traitBb, skillRec, up, giveSp, holdProtect } from '../shared/tier1.js';
+import { setForm } from '../shared/forms.js';
 import { burstLimit, stepOf } from '../../../../../shared/plugins/steps.js';
 import { absoluteRangeKeys } from '../../../targeting.js';
 import { COLS } from '../../../constants.js';
@@ -161,6 +162,7 @@ export default {
             const on = up(dev) && skillOn(owner, S1);
             if (on && !was) next = battle.time + 1;
             was = on;
+            setForm(battle, dev, on ? 'S1' : null);
             if (!on || battle.time + 1e-9 < next) return;
             next += 1;
             if (s1Loss > 0) battle.loseHp(dev, dev.s.maxHp * s1Loss, { source: dev, tags: ['device'] });

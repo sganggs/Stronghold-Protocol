@@ -11,6 +11,7 @@ function fixture(kind) {
   h.step();
   const b = h.b, u = h.unit('defender'), e = h.spawn('enemy_probe', { pos: [10, 5.2] });
   if (kind !== 'yu') assert.ok(u.skill.activate('test', { free: true }));
+  if (kind === 'rmixer') h.begun(u);
   u.hp = u.s.maxHp;
   return { h, b, u, e };
 }

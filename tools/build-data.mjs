@@ -64,6 +64,7 @@ import { statusKey, composeUnitRecord } from '../shared/standIn.js';
 import { FULL_RANK, atRank, stripPotential } from '../shared/potential.js';
 import { createOfficialUnitBuilders } from '../server/plugins/officialUnitBuilder.js';
 import { attackClipsOf, castClipsOf } from '../server/plugins/officialUnitBuilder.js';
+import { SUMMON_MODES } from '../public/js/render/summonModes.js';
 import { DEFAULT_VERSION, VERSIONS } from '../shared/versions.js';
 import { itemTextForbidsDiy } from '../shared/itemRules.js';
 import { commitNote, commitShaError, gamedataReport, gamedataSummary, loadProfile, originOf, tableSpecError, TABLE_NAMES } from './versions/profiles.mjs';
@@ -1123,7 +1124,7 @@ function summonRecord(ctx, tokenId, char, variants, produced, ownerTexts = []) {
     abnormal: TOKEN_ABNORMAL[tokenId] ? [...TOKEN_ABNORMAL[tokenId]] : [],
     variants,
     assets: { avatar: tokenId, spine: tokenId },
-    ...attackClipsOf(tokenModel(ctx, tokenId)),
+    ...attackClipsOf(tokenModel(ctx, tokenId), null, SUMMON_MODES[tokenId]),
   };
 }
 

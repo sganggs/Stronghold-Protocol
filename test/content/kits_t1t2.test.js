@@ -72,6 +72,7 @@ test('1_01 隐现 elite: +self_ammo after `duration` s on field; a random other 
   });
   const u = h.unit(id);
   h.runUntil(() => u.skill.activations >= 2, 120);
+  h.begun(u);
   const mine = starts.filter((s) => s.id === id);
   assert.ok(mine[0].t < t.duration && mine[0].ammo === bbOf(id)['attack@trigger_time'], 'before 20 s: base magazine');
   assert.ok(mine[1].t >= t.duration);
@@ -165,6 +166,7 @@ test('1_04 深巡 / 1_20 雷蛇 S2 技能策略: both 哨戒铁卫 S2s cast with
     const rule = udflow ? 'ACTIVE_RANGE' : 'DEFAULT';
     assert.equal(u.skill.rule, rule, `${id}: an offensive skill, not the 重装 TAKE_DAMAGE row`);
     assert.ok(h.runUntil(() => u.skill.activations >= 1, 5), `${id}: casts while an enemy is in range and untouched`);
+    h.begun(u);
     assert.equal(h.hooksOf('skillStart').find((c) => c.unit === u).reason, rule, `${id}: cast by ${rule}`);
     done(h);
   }
@@ -911,6 +913,7 @@ test('2_09 休谟斯: 高效处理 block +1 and 精力充沛 by HP thresholds; �
   const h = run({ defs: { enemies: { e: dummy('e') } }, units: [{ chessId: id, row: 9, col: 5, carryState: READY }], enemies: [{ key: 'e', pos: [9, 6] }] });
   const u = h.unit(id);
   h.step();
+  h.begun(u);
   assert.ok(u.skill.active);
   assert.equal(u.s.blockCnt, u.base.blockCnt + bb.block_cnt);
   approx(u.s.atk, u.base.atk * (1 + bb['humus_s_2[peak_2].peak_performance.atk']), '>80 %');
@@ -936,10 +939,12 @@ test('2_10 洛洛: 自负此轭 ASPD; 过载 half-way ATK +atk and funnel cap ×
   const u = h.unit(id);
   const cap0 = u.profile.funnel.max;
   h.step();
+  h.begun(u);
   assert.ok(u.skill.active);
   approx(u.s.aspd - u.base.aspd, bb.attack_speed);
   const D = u.skill.duration;
-  h.run(D / 2 + 0.2);
+  const start = u.skill.lastStart;
+  h.run(Math.max(0, start + D / 2 + 0.2 - h.b.time));
   approx(u.profile.funnel.max, cap0 * bb.scale, 'overload cap');
   approx(u.s.atk, u.base.atk * (1 + bb.atk + t.atk * Math.floor(h.b.time / t.interval)), 'overload ATK + rock stacks');
   h.runUntil(() => !u.skill.active, D);

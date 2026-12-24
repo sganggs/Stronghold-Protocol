@@ -83,8 +83,8 @@ export const SKELETON = 'token_10043_necras_skeltn';
 const QUEUE_EVERY = 0.1;
 /** UpgradeDragon twice for an upgraded summon: the second 0.1 s later (necras_s_3[delay_upgrade]). */
 const DELAY_UPGRADE = 0.1;
-/** S3's timeline (header, §37.520): the first strike on frame 42; a strike's devour 30 frames after its damage, the upgrade 31. */
-export const S3_FIRST = 42 / 30;
+/** S3's timeline (header, §37.520): the first strike on frame 42 of the cast, 20 after her Skill_3_Begin (22 frames, §37.550); a strike's devour 30 frames after its damage, the upgrade 31. */
+export const S3_FIRST = 20 / 30;
 export const S3_DEVOUR = 30 / 30;
 export const S3_UPGRADE = 31 / 30;
 const UPGRADE_KEY = 'necras:upgrade';
@@ -164,11 +164,12 @@ export default {
 
     /** A new 悲叹的仆役 on [r, c]; the special form when S3 is carried and she has none. */
     const makeSkeleton = (battle, unit, r, c) => {
-      const s = battle.spawnToken(unit, SKELETON, r, c, { kit: skeletonKit(unit, battle.tokenDef(SKELETON, unit)), dir: unit.dir, anySource: true });
-      if (!s) return null;
       const st = stateOf(unit);
+      const dragon = unit.skill?.id === S3 && !(st.dragon && up(st.dragon));
+      const s = battle.spawnToken(unit, SKELETON, r, c, { kit: skeletonKit(unit, battle.tokenDef(SKELETON, unit), dragon), dir: unit.dir, anySource: true });
+      if (!s) return null;
       st.skels.push(s);
-      if (unit.skill?.id === S3 && !(st.dragon && up(st.dragon))) {
+      if (dragon) {
         st.dragon = s;
         s.mem.necrasDragon = true;
         battle.addBuff(s, { key: DRAGON_KEY, persist: true, allowDead: true, tags: ['talent'], mods: {
@@ -222,8 +223,8 @@ export default {
       battle.fx('grow', { x: d.x, y: d.y, id: d.id, n });
     };
 
-    /** 悲叹的仆役 kit (`def` = its token def for her loadout: 怨火缠身 only when she carries S3). */
-    const skeletonKit = (owner, def) => {
+    /** 悲叹的仆役 kit (`def` = its token def for her loadout: 怨火缠身 only when she carries S3; `dragon`: the special form, with its own body). */
+    const skeletonKit = (owner, def, dragon) => {
       const sk = def?.skill ?? null;
       const sb = sk?.bb ?? {};
       const grid = sk?.rangeGrid ?? [[0, 0], [0, 1]];
@@ -252,6 +253,7 @@ export default {
         trait: {},
         talents: [],
         install(battle, me) {
+          if (dragon) me.form = 'Dragon';   // (before it is deployed: its landing too — render/summonModes.js)
           battle.addBuff(me, { key: 'necras:healFree', flags: { noHeal: true }, persist: true, allowDead: true });   // 禁疗
           battle.addBuff(me, { key: 'necras:normal', flags: { noSp: true, silence: true }, persist: true, allowDead: true });
           // T2 回光黯淡: her summons' damage too

@@ -357,8 +357,9 @@ test('沙地兽 with S2: 广域警觉 cuts its redeploy time by 20 % / 30 % whil
     // S2 on ⇒ redeploy ×(1 + respawn_time)
     u.skill.gainSp(999, 'init');
     h.step();
+    const left = h.b.time; // the start clip sits inside the wait; measuring after it would shrink the 20/30 %
+    h.begun(u);
     assert.ok(u.skill.active, 'S2 on');
-    const left = h.b.time;
     assert.ok(h.runUntil(() => t.alive, resp + 2), 'back');
     approx(h.b.time - left, resp * (1 + sk.bb.respawn_time), `T${tier} ${mod}: ${resp} × ${1 + sk.bb.respawn_time} s`, 0.3);
     // 莱伊 leaves: the 沙地兽 goes too; it waits for her

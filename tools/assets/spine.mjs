@@ -90,7 +90,10 @@ const clipOf = (loop, via) => (via ? { begin: null, loop, end: null, via } : { b
  *   clip name; the resolver finds no Die clip];
  * - 凯尔希·思衡托's 战术锚点 (token_10068_kalts2_mtship): its Start / Idle / Die clips hide its one attachment (the official
  *   battle shows the anchor through other means), so it would be an empty tile; it stays on the 0 s Default pose, the
- *   skeleton's own white anchor mark, and fades out as it goes [ASSUMED].
+ *   skeleton's own white anchor mark, and fades out as it goes [ASSUMED];
+ * - 死芒's 悲叹的仆役 (token_10043_necras_skeltn): an ordinary one has the *_2 set, the unnumbered one is the special form's
+ *   (the client's modes Default and Dragon: public/js/render/summonModes.js, DESIGN §37.549);
+ * - 罗比菈塔's 全自动造型仪 (token_10018_robrta_mach): the client's Die key plays its End clip.
  */
 export const LOCAL_SPINE_ROLES = Object.freeze({
   token_10051_radian_tower1: {
@@ -100,6 +103,8 @@ export const LOCAL_SPINE_ROLES = Object.freeze({
   token_10054_phatm2_encdool: {
     idle: 'Loop', attack: clipOf('Loop', 'idle'), skill: { ...clipOf('Loop', 'attack'), index: 0, idle: null }, die: 'End',
   },
+  token_10018_robrta_mach: { die: 'End' },
+  token_10043_necras_skeltn: { idle: 'Idle_2', deploy: 'Start_2', attack: clipOf('Attack_2'), die: 'Die_2', stun: clipOf('Stun_2') },
   token_10027_ironmn_pile1: { die: 'End' },
   token_10027_ironmn_pile2: { die: 'End' },
   token_10068_kalts2_mtship: {
@@ -114,7 +119,7 @@ const PRISONER_GREY_3 = Object.freeze({
   die: 'Die3', move: clipOf('Move3'),
 });
 /**
- * Role fixes of web models (enemies from their official battle prefabs; operators by character id) for skeletons whose clip
+ * Role fixes of web models (enemies from their official battle prefabs; summons; operators by character id) for skeletons whose clip
  * names mislead the resolver (by name): model id → roles replacing the resolved ones (the others are kept); processModels applies them, so
  * data/assets.json carries them. A fix naming a clip the skeleton lacks is dropped and reported. Source: the prefab's
  * animation table (its Graphic component: anim key → clip) and the clip its Spine starts on, read from the local client's
@@ -180,6 +185,8 @@ const TAIL_SKILLS = slotMap([
   slotClip(4, 'Skill_2_A'),
 ]);
 export const PREFAB_SPINE_ROLES = Object.freeze({
+  // 耀骑士临光's “耀阳”: the client's Die key plays its End clip (its skin's table)
+  token_10019_nearl2_sword: { die: 'End' },
   enemy_1116_liprr: PRISONER_GREY_3,
   enemy_1116_liprr_2: PRISONER_GREY_3,
   enemy_9013_acstmk: { skills: HELM_SKILLS },
@@ -401,7 +408,8 @@ export async function processModels(models, { root, dl, cachePath, download = tr
     // an enemy's numbered skill clips are resolved too (anims.skills: the clip of each skill slot it casts, PR #275);
     // operators keep the pool's indices (their equipped skill picks among them), each skill with the client's own clips
     const named = operatorSkillRoles(resolveRoles(sk.animations, { skillIndices: m.skillIndices, numberedSkills: !!enemy, durations: sk.durations }), op, sk.durations);
-    const fixed = applyRoleFix(named, enemy ? PREFAB_SPINE_ROLES[enemy] : undefined, sk.durations);
+    const summon = key.startsWith('token:') ? key.slice('token:'.length) : null;
+    const fixed = applyRoleFix(named, PREFAB_SPINE_ROLES[enemy ?? summon ?? ''], sk.durations);
     if (fixed.missing.length) problems.push(`${m.key}: role fix not applied (clip missing) for ${fixed.missing.join(', ')}`);
     const anims = fixed.roles;
     entries.set(m.key, {

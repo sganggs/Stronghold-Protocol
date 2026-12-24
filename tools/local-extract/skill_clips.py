@@ -30,6 +30,10 @@ prefab found, the name rules stay):
   … "carried"?                      { "attack"?, "idle"? }: of the ordinary attacks and between them as long as the skill is carried,
                                     on or not, where they are others than usual (引星棘刺 S3, 望 S2, 傀影 S2, 安洁莉娜 S2)
   … "opening"?                      { "begin"?, "hold", "end"?, "seconds" }: a pose held first (泥岩 S3 asleep for 10 s)
+  … "lead"?                         1: the begin clip is the skill's own start (`_playSkillBeginAnim`): the skill runs, and its attacks
+                                    begin, from the end of that clip on (DESIGN §37.550)
+  … "stage"?                        1: the begin clip is a mode of its own before the skill's (司霆惊蛰 S3_Begin: she lands): the skill runs
+                                    meanwhile, its attacks begin after it
 
 --casts writes a second table, one row per skill whose ability plays one clip once (DESIGN §37.548; null: none — a buff, a pose, a mode):
   { "clip": clip, "begin"?: clip,
@@ -260,11 +264,12 @@ CHANGES = ('skchr_chyue_3',)
 def skill_row(comps, slot, modes, keys, between, values):
     """(row, evidence) of one skill: see the header. `comps`: [(path, pid, fields)] of its prefab; `values`: its blackboard."""
     clip = lambda key: keys.get(key) if key else None  # noqa: E731
-    begin = begin_down = hold = opening = finale = ends = facing = None
+    begin = begin_down = hold = opening = finale = ends = facing = lead = None
     casts, picked, hints, parts, after, below = [], [], [], {}, {}, {}
     for path, _, f in comps:
         if f.get('_playSkillBeginAnim') and f.get('_beginAnim'):
             begin, begin_down = clip(f['_beginAnim']), clip(f.get('_beginAnimDown'))
+            lead = begin   # the skill's own start: it runs from the end of this clip on
             ends = clip(f.get('_endAnim'))   # (ToggleSkillWithEndAnimation: 林 S1, 赫德雷 S2)
         three = f.get('_default') if isinstance(f.get('_default'), dict) else None
         under = f['_down'] if f.get('_overrideDownAnimation') and isinstance(f.get('_down'), dict) else {}
@@ -413,6 +418,10 @@ def skill_row(comps, slot, modes, keys, between, values):
         if not row.get('hold'):   # (安洁莉娜 keeps the clips of the skill itself; 望's clip is his pieces' order: CastTokenSkill)
             row = {'cast': casts[0][1]} if casts and name != 'skchr_wang_2' else {'plain': 1}
         row['carried'] = {k: v for k, v in stance.items() if v and v != usual[k]}
+    if lead and row.get('begin') == lead:
+        row['lead'] = 1
+    elif into and row.get('begin') == into:
+        row['stage'] = 1
     if own:
         row = {**(row or {'plain': 1, **({'mode': 1} if picked else {})}), **own}
     return row or ('mode' if picked else 'attack'), evidence

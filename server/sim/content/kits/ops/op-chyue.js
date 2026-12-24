@@ -42,6 +42,7 @@
 //   twice. Its clip has a fixed speed (不受攻击速度影响: the client's `_timeMode` 1), 35 frames with the strike on frame 10.
 
 import { num, talentBb, moduleBb, traitBb, up, onHitBy, statBuff, toggleBuff, skillRec } from '../shared/tier1.js';
+import { setForm } from '../shared/forms.js';
 import { absoluteRangeKeys, sortEnemyTargets } from '../../../targeting.js';
 import { hasHp, isHpLoss } from '../../../attack.js';
 
@@ -197,7 +198,7 @@ export default {
           if (u !== unit) return;
           unit.mem.chyueCasts = 0;
           unit.mem.chyueAwake = false;
-          if (unit.form) { unit.form = null; battle.fx('phase', { x: unit.x, y: unit.y, id: unit.id, kind: 'changed', form: null }); }
+          setForm(battle, unit, null);
           unit.mem.chyueS1Hits = 1;
           unit.mem.chyueKilled = false;
           const own = unit.def?.rangeGrid;

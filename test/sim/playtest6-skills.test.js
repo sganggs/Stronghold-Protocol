@@ -377,6 +377,7 @@ test('#3 忍冬 with 6 叙拉古: the bond 隐匿 ends at 32 + 0.4 × layers s; 
   h.spawn('enemy_b', { pos: [10, 5] });
   fill(u);
   assert.ok(h.runUntil(() => u.skill.activations === 2, 5));
+  h.begun(u);
   assert.ok(!u.s.flags.camou, 'the next cast ends it');
   done(h);
 });
@@ -407,6 +408,7 @@ test('#3 伪装服 (timed 隐匿) on 忍冬 is neither made permanent nor stripp
   fill(u);
   h.spawn('enemy_f', { pos: [10, 5] });
   assert.ok(h.runUntil(() => u.skill.activations === 2, 5));
+  h.begun(u);
   assert.ok(!u.s.flags.camou && u.s.flags.stealth, 'the cast strips the 迷彩, not a 隐匿');
   done(h);
 });

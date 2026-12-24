@@ -737,6 +737,10 @@ test('阿米娅（医疗）: aura, S1 grid heal, S2 volley then two true-damage 
     });
     const u = h.unit(1);
     assert.ok(h.runUntil(() => u.skill.activations >= 1, 3));
+    const cast = u.skill.lastStart;
+    assert.equal(of(outs, u, (o) => o.tags.includes('amiya3:open')).length, 0, 'the volley waits for its frame of the opening clip');
+    assert.ok(h.opened(u));
+    assert.equal(Math.round((h.b.time - cast) * 30), 34, 'the volley 33 frames in (§37.550)');
     assert.equal(of(outs, u, (o) => o.type === 'true').length, 0);
     const open = of(outs, u, (o) => o.tags.includes('amiya3:open'));
     assert.equal(open.length, 3);
@@ -750,7 +754,9 @@ test('阿米娅（医疗）: aura, S1 grid heal, S2 volley then two true-damage 
     assert.ok(slow);
     close(slow.value, Math.abs(num(s2['amiya3_s_2[debuff].move_speed'])));
     const truths = () => of(outs, u, (o) => o.type === 'true');
-    assert.ok(h.runUntil(() => truths().length > 0, 1.2), 'her first swing: Skill_2_Attack strikes on frame 19');
+    assert.ok(h.runUntil(() => truths().length > 0, 2));
+    const first = Math.round((h.b.time - cast) * 30) - 1;
+    assert.ok(first >= 55 + 20 && first <= 55 + 20 + 4, `her first swing after the clip (55 frames): Skill_2_Attack strikes on frame 19, then the projectile's flight: ${first}`);
     const truth = truths();
     assert.ok(new Set(truth.map((o) => o.target)).size <= 2);
     h.run(64);

@@ -250,7 +250,8 @@ test('S3 死境硝烟 (MANUAL, data ACTIVE_RANGE): cast with an enemy 2 tiles ah
     h.run(1);
     assert.equal(u.skill.activations, 0, `T${tier}: nothing in his range`);
     const far = h.spawn('enemy_dummy', { pos: [10, 7] });
-    assert.ok(h.runUntil(() => u.skill.active, 1), `T${tier}: an enemy 2 tiles ahead (the running range)`);
+    assert.ok(h.runUntil(() => u.skill.activations === 1, 1), `T${tier}: an enemy 2 tiles ahead (the running range)`);
+    assert.ok(h.begun(u));
     assert.deepEqual(u.liveRangeGrid, [[0, 0], [0, 1], [0, 2]], `T${tier}: 攻击距离+1`);
     approx(u.skill.timeLeft, 70, `T${tier}: 70 s`, 0.01);
     approx(u.s.maxHp, u.base.maxHp * (1 + sk.bb.max_hp), `T${tier}: max HP`);

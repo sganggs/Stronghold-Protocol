@@ -118,6 +118,7 @@ test('caledo S2 cuts phys and arts, fills anger on the attacker, and leaves true
   });
   h.step();
   const u = h.unit(1);
+  h.begun(u);
   const resist = u.skill.bb.damage_resistance;
   const ep = u.skill.bb.ep_damage_ratio;
   const hp = u.hp;
@@ -168,6 +169,7 @@ test('caledo S2 autos on HP damage and then hits every blocked ground enemy', ()
   const u = h.unit(1);
   assert.equal(u.skill.active, false, 'ready, but nothing has hit her');
   h.battle.dealDamage({ source: a, target: u, amount: 1000, type: 'phys' });
+  h.begun(u);
   assert.equal(u.skill.active, true, 'TAKE_DAMAGE opens the manual');
   assert.equal(u.skill.id, 'skchr_caledo_2');
   const atk = u.s.atk;

@@ -291,7 +291,8 @@ test('S3 贵客盈门 (AUTO, SP_FULL): range x-4, ATK / DEF +31 % / +37 %, taunt
     assert.deepEqual([u.skill.kind, u.skill.rule], ['toggle', 'SP_FULL']);
     u.skill.gainSp(999);
     h.step();
-    assert.ok(u.skill.active, `T${tier}: on at full SP`);
+    assert.ok(u.skill.activations === 1, `T${tier}: on at full SP`);
+    assert.ok(h.begun(u));
     assert.deepEqual(u.liveRangeGrid, sk.rangeGrid, `T${tier}: x-4`);
     approx(u.s.atk, u.base.atk * (1 + sk.bb.atk), `T${tier}: ATK`);
     approx(u.s.def, u.base.def * (1 + sk.bb.def), `T${tier}: DEF`);

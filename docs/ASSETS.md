@@ -782,7 +782,7 @@ SkillClip = Clip & { index: number /* 0-based skill index */, idle: string|null 
                      stay?: true, first?: string, last?: string, down?: string, closing?: string,
                      opening?: { begin, loop, end, seconds },
                      facing?: { begin?, loop?, down?, idle?, end?, opening? },
-                     carried?: { attack?, idle? }, born?: string, again?: (string|null)[], die?: string,
+                     lead?: true, carried?: { attack?, idle? }, born?: string, again?: (string|null)[], die?: string,
                      strike?: true /* an enemy's attack-class slot: the attack it is cast in plays this clip */ }
 Roles = {
   idle: string, deploy: string,
@@ -828,6 +828,10 @@ On a skill clip, `via: 'attack'` means the model has no skill animation, so the 
 `born` takes the place of the deploy clip while the skill is equipped (缄默德克萨斯 S2 / S3, 弑君者, 止颂 S2: they start with the
 deployment), `again` that of the 1st, 2nd … redeployment inside the skill (贝洛内 S3 lands and returns), `die` that of the death
 clip while the skill is on (耀骑士临光 S2).
+
+`stage` marks a `begin` clip that is a unit mode of its own before the skill's (司霆惊蛰 S3 lands, 蒂比 takes off): only the attacks wait for it (data
+`skillHolds`). `lead` marks a `begin` clip that is the skill's own start (the client's `_playSkillBeginAnim`): the skill runs from its end on, in the
+simulation too (`skillLeads`, DESIGN §37.550). Any other `begin` belongs to the pose or the cast it leads into.
 
 `carried` holds the clips of every ordinary attack and of the pose between them, where they are others than usual, as long as the
 skill is the equipped one, on or not (引星棘刺 S3, 望 S2, 傀影 S2, 安洁莉娜 S2 / S3: the client's `_defaultModeIndex` puts the operator

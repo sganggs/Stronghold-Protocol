@@ -21,14 +21,14 @@ export default {
     const hs = num(talentBb(chess, 0).heal_scale, 1);
     const tauntKey = 'vendla:taunt';
     const counterKey = unit => `vendla:counter:${unit.id}`;
-    // the protégé only exists while 荆藤庇荫 runs (mem.protege is set by its onStart only)
+    // the protégé only exists while 荆藤庇荫 runs (mem.protege is set by its onOpen only)
     const protege = (u) => (u.skill?.active && up(u.mem.protege) ? u.mem.protege : null);
     return {
       skills: { 'skcom_magic_rage[3]': { kind: 'duration', mods: { aspd: num(skillBbOf(chess, 'skcom_magic_rage[3]').attack_speed) } } },
     // The shared incantation trait honors traitAlly on S2 counter damage.
       skill: {
         kind: 'duration', mods: { atkPct: num(bb.atk) },
-        onStart({ battle, unit, skill }) {
+        onOpen({ battle, unit, skill }) {   // the mark lands 0.17 s into the clip the skill opens with (§37.550)
           const cands = alliesInGridOf(battle, unit).sort((a, b) => b.s.maxHp - a.s.maxHp || a.deploySeq - b.deploySeq);
           const p = cands[0] ?? null;
           unit.mem.protege = p;

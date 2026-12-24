@@ -37,6 +37,7 @@ test('蕾缪安 S3: on the device alone she locks it, spends her bullets on it a
   u.skill.gainSp(999, 'test');
   const ammo = u.skill.ammo;
   assert.ok(h.runUntil(() => u.skill.activations > 0, 5), 'opened');
+  h.begun(u);
   assert.ok(h.runUntil(() => !u.skill.active, 15), 'ended');
   assert.ok(h.hooksOf('skillEnd').some((c) => c.unit === u && c.reason === 'ammo'), 'by its bullets');
   assert.ok(h.hooksOf('ammoUsed').filter((c) => c.unit === u).length >= ammo, `${ammo} bullets spent`);

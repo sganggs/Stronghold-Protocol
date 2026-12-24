@@ -148,9 +148,10 @@ const FX_GUESS = [
 /**
  * 'phase' (an enemy's mode change, render/units.js FORMS) kinds the model shows on its own: 暴鸰 'bombed' — its bomb is
  * the 'droneBomb' projectile of the same moment, a puff on the drone would read as something else (feedback D4); a
- * prisoner's 'warning' — its collar light starts blinking orange (the official mode R shows nothing else).
+ * prisoner's 'warning' — its collar light starts blinking orange (the official mode R shows nothing else); 'mode' — a
+ * summon's or an operator's change of clips (sim kits/shared/forms.js setForm), told by the model alone.
  */
-const SILENT_PHASES = new Set(['bombed', 'warning', 'changed']);
+const SILENT_PHASES = new Set(['bombed', 'warning', 'mode']);
 
 /** Visual spec of an fx kind (see FX_KINDS); `extra.kind` / `extra.element` may pick a better colour. */
 export function fxSpec(kind, extra = {}) {

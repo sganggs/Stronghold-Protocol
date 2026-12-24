@@ -73,7 +73,8 @@ test('D1 real path, drain alone: 信仰搅拌机 S3 fires on a 源石溶剂 tick
     const first = rec.casts[0];
     assert.equal(first.reason, 'TAKE_DAMAGE');
     const ready = sk.spCost - sk.initSp;
-    assert.ok(first.t >= ready - 1e-6 && first.t <= ready + 1 + 1e-6, `${mixId}: cast at the first tick after ${ready} s (${first.t})`);
+    const lead = u.def.skillLeads?.[u.def.skill.index] ?? 0;
+    assert.ok(first.t >= ready - 1e-6 && first.t <= ready + 1 + lead + 1e-6, `${mixId}: cast at the first tick after ${ready} s (${first.t})`);
     // counters with nobody in range: one bullet per drain tick, every one with no enemy on the field
     assert.ok(rec.ammo.length >= 6, `${mixId}: bullets spent (${rec.ammo.length})`);
     assert.ok(rec.ammo.every((a) => a.enemies === 0));
@@ -175,6 +176,7 @@ test('信仰搅拌机 S3 counter: any damage (an attack, a sourceless zone tick)
     h.step();
     const u = h.unit(id);
     assert.ok(u.skill.activate('test', { free: true }));
+    h.begun(u);
     const left0 = u.skill.ammoLeft;
     const used = () => h.hooksOf('ammoUsed').filter((c) => c.unit === u).length;
     const zone = (amount = 10) => h.b.dealDamage(null, u, { amount, type: 'true', canDodge: false, tags: ['zone'] });

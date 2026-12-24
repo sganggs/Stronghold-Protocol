@@ -19,6 +19,7 @@ function fixture(kind) {
   h.step();
   const u = h.unit('defender'), e = h.spawn('enemy_probe', { pos: [10, 8] });
   if (!['judge', 'nianModule'].includes(kind)) assert.ok(u.skill.activate('test', { free: true }));
+  if (kind === 'hsgma2' || kind === 'hsgmaModule') h.begun(u);
   return { h, b: h.b, u, e };
 }
 
@@ -135,7 +136,7 @@ for (const kind of ['hsgma2', 'hsgmaModule']) {
 }
 
 test('Hoshiguma alter module needs an active skill and remains active in the S3 dying mode', () => {
-  const { b, u, e } = fixture('hsgmaModule');
+  const { h, b, u, e } = fixture('hsgmaModule');
   let riders = 0;
   b.on('hit', c => { if (c.source === u && c.dmg.tags?.includes('hsgma2:astx')) riders++; });
   const exchange = () => {
@@ -148,6 +149,7 @@ test('Hoshiguma alter module needs an active skill and remains active in the S3 
   exchange();
   assert.equal(riders, 2, 'the trait does not add damage outside a skill');
   assert.ok(u.skill.activate('test', { free: true }));
+  h.begun(u);
   u.skill.end('manual');
   assert.ok(u.mem.hsDying);
   exchange();
