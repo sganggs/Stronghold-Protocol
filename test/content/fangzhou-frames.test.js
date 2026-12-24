@@ -112,6 +112,40 @@ test('琳琅诗怀雅 S2 见面礼 (§37.520): a champagne throw takes her attac
   checkInvariants(h.b);
 });
 
+test('琳琅诗怀雅 S2: a throw under way ends with her deployment — back in the same moment, her new life starts one of its own (Grok review of §37.546)', () => {
+  const h = makeBattle({ stageId: 'flat', seed: 5, autoFinish: false, timeLimit: 60, units: [{ uid: 1, chessId: 'chess_char_3_04_a', row: 9, col: 5 }] });
+  h.step();
+  const u = h.unit(1);
+  u.mem.coins = 6;
+  assert.ok(h.runUntil(() => u.mem.attackTurn, 3), 'a throw starts');
+  h.step(8);   // 8 of its 11 frames
+  h.b.retreat(u);
+  assert.ok(h.b.redeploy(u));
+  const t0 = h.b.tickCount;
+  let at = null;
+  h.b.on('tick', () => { at ??= h.b.allyUnits.some((t) => t.alive && t.ownerUnit === u && t.defId === 'token_10031_swire2_gdtrap') ? h.b.tickCount : null; });
+  h.run(2);
+  assert.ok(at >= t0 + 11, `the first bomb of the new deployment ${at - t0} frames after it`);
+  checkInvariants(h.b);
+});
+
+test('琳琅诗怀雅 S2: throws closer than the 0.5 s her clip shows for play it anew each time, as fast as they come (Grok review of §37.546)', () => {
+  const h = makeBattle({ stageId: 'flat', seed: 5, autoFinish: false, timeLimit: 60, units: [{ uid: 1, chessId: 'chess_char_3_04_a', row: 9, col: 5 }] });
+  h.step();
+  const u = h.unit(1);
+  h.b.addBuff(u, { key: 'test:aspd', mods: { aspd: 200 }, persist: true });
+  u.mem.coins = 6;
+  const from = h.events.length;
+  let turns = 0, last = u.mem.attackTurn;
+  h.b.on('tick', () => { const t = u.mem.attackTurn; if (t && t !== last) { turns++; last = t; } }, { priority: -9999 });
+  h.run(1.5);
+  const ev = h.events.slice(from).filter((e) => e[0] === 'skill' && e[1] === u.id);
+  const on = ev.filter((e) => e[2] === 1);
+  assert.ok(turns >= 2 && on.length === turns, `${on.length} clips for ${turns} throws`);
+  assert.ok(ev.every((e, i) => i === 0 || e[2] !== ev[i - 1][2]), 'off before on again');
+  assert.ok(on.every((e) => Math.abs(e[3] - 1 / u.s.interval) < 1e-2), `a 30-frame clip in ${u.s.interval} s: ${on[0]}`);
+});
+
 test('琳琅诗怀雅 S2: a refused champagne holds her next throw back exactly one attack interval — whole frames, not one more (Grok review of §37.521)', () => {
   const h = makeBattle({
     stageId: 'flat', seed: 5, autoFinish: false, timeLimit: 60,

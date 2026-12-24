@@ -103,7 +103,7 @@ test('user: Given two ground routes meeting at a guard, When planning support, T
     const plan = planLayout(m, ps, pieces);
     for (const route of [0, 1]) {
       const battle = makeBattle({
-        stageId: m.stageId, routes, timeLimit: 100,
+        stageId: m.stageId, routes, timeLimit: 120,   // 刺玫 alone kills the three heavy guards, 69–73 s after they come
         enemies: [{ key: 'enemy_1006_shield_2', time: 30, route, count: 3, interval: 1 }],
         units: pieces.map((p) => {
           const [row, col] = parseKey(plan.get(p.uid));

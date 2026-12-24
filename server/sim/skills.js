@@ -50,9 +50,15 @@
 //   hits gives `hits` [s, …] instead of `hit` (左乐 S3's 7 slashes, §37.519): `onCast` runs at each, its ctx `hit` = the
 //   hit's index and `hits` = their count. The attack it was cast before is not made (its cooldown stays ready for the
 //   clip's end). A unit that cannot act at a hit (晕眩 / 冻结 …) loses that hit [ASSUMED: as an enemy swing cut before
-//   its damage frame, GitHub #187]; the clip still runs out. `cast.time`, `cast.hit` and `cast.hits` may be functions of
+//   its damage frame, GitHub #187]; the clip still runs out. 缴械 only loses the hits of a cast that takes the place of an
+//   attack (`_castHit`). `cast.time`, `cast.hit` and `cast.hits` may be functions of
 //   the cast's ctx (引星棘刺's throws: 「投掷阻回等于自身攻击间隔」; 贝洛内 S1 scales with ASPD). `cast.keepSp` makes a clip that holds attacks and casts but
 //   not SP (方舟测评#62 凛御银灰 S1's 1 s release 「期间可以回复技力，即没有阻回」, §37.520).
+//   `cast: 'client'` takes the length and the hits from the official client's own data (`clientCast`, §37.548; without any the
+//   effect comes at the cast). It may stand beside `attack`: the skill is then an attack of its own, made on the first hit after
+//   `onCast`, not the unit's next one (without data: the next one, `onCast` at the cast). SkillSpec `aim(ctx)` returns whom a cast hits; the client's data (or `cast.aim`) says when it
+//   is asked — as the clip starts ('cast', the default), on its first hit ('hit') or on every one ('each') — and `onCast` gets
+//   them as `targets`, less those that died or can no longer be selected (`aimAs`: the profile enemies are checked with).
 //   A timed skill (duration / ammo / toggle) starts its 黄条 at the cast by default. SkillSpec `windup` (s) gives it a
 //   前摇 instead (方舟测评 frame charts, §37.520): the cast spends the SP and plays the clip, and the 黄条 starts `windup` s
 //   later — only then do the duration count, the mods go on and `onStart` / `skillStart` run (`lastStart` is that time).
@@ -71,16 +77,16 @@
 //   the unit's 攻击距离), showOwnRange (rangeGrid only selects targets: the detail card keeps the unit's own range)},
 //   attack {dmgType, atkScale, splashRadius, splashScale, hits, projectile, maxTargets, dmgMul, onHit, heal…},
 //   heal (bool: heal-type skill for the trigger rule), allyTargets (bool: the skill acts on a registered ally target — see
-//   `allyTargetsOk`), castIf(ctx) (the skill's own cast condition: see `activate`), cast { time, hit | hits, keepSp } (see Kinds),
-//   windup (s or (ctx) => s, timed skills: see Kinds), ammoTail ('cycle' or s: see Kinds), onStart(ctx), onCast(ctx),
+//   `allyTargetsOk`), castIf(ctx) (the skill's own cast condition: see `activate`), cast { time, hit | hits, keepSp, aim } | 'client' and
+//   aim(ctx), aimAs (see Kinds), windup (s or (ctx) => s, timed skills: see Kinds), ammoTail ('cycle' or s: see Kinds), onStart(ctx), onCast(ctx),
 //   onEnd(ctx), onHit(ctx), onAttack(ctx), onTick(ctx).
 // ctx passed to spec callbacks: { battle, unit, skill, bb, target?, dealt?, targets?, dt?, reason? }; onAttack's ctx
 //   also carries `noAmmo` (set it to true: this attack spends no ammo). onEnd runs while the skill's mods / range are
 //   still applied (`active` is already false); they are removed right after it (unless onEnd re-activated the skill).
 
 import { absoluteRangeKeys, canTargetEnemy } from './targeting.js';
-import { cutSwing } from './ai.js';
-import { AUTO_OP_COOLDOWN, COLS, ROWS } from './constants.js';
+import { acquireTargets, cutSwing, effectiveProfile, performAttack, restartAttackCycle, stillLocked } from './ai.js';
+import { AUTO_OP_COOLDOWN, COLS, ROWS, TICK } from './constants.js';
 import { boundedCount } from '../../shared/plugins/limits.js';
 import { fieldCap } from '../../shared/plugins/officialBounds.js';
 
@@ -97,6 +103,31 @@ const ALL_TILES = new Set(Array.from({ length: ROWS * COLS }, (_, i) => i));
  * and the `['skill', id, 1]` / `0` events). An instant cast and a deploy-time passive both use it.
  */
 const SKILL_ANIM_WINDOW = 0.5;
+
+/** The profile a cast's locked enemies are checked with (SkillSpec `aim`; `aimAs` gives another): its pick already sorted out ground and air. */
+const ANY_ENEMY = Object.freeze({ canHitFly: true });
+
+/**
+ * SkillSpec `cast: 'client'` (§37.548): the clip the official client casts `def`'s skill with (data `skillCasts`) at an attack
+ * interval of `iv` s → { time, hits (s), aim, own, speed }, or null when the record has none (no clip of its own, a plugin's operator).
+ * - `by: 'clip'` (the client's `_timeMode` 1 / 3, 「时间模式为跟随动画」): the clip at its own speed;
+ * - else by the attack interval: never longer than it — the clip is cut (引星棘刺 S1: 45 frames in 43, 方舟测评#49) or, with `fit`
+ *   "squeeze" (`_maxAnimScale` -1), played faster (贝洛内 S1, 艾丽妮 S2, §37.530 / §37.531); "stretch": as long as it, slower too
+ *   (菲亚梅塔 S2: a 阻回 of 2.8 s, 方舟测评#4).
+ * The strike frames are the clip's OnAttack frames, whole ones when its speed changes. `aim`: when the client picks the targets
+ * (see _castTargets); `own` false: its ability takes the place of an attack and starts the interval again; `speed`: how fast the
+ * clip plays (told to the client with the 'skill' event).
+ */
+export function clientCast(def, iv) {
+  const c = def?.skillCasts?.[String(def.skill?.index ?? 0)];
+  if (!c) return null;
+  const k = c.by === 'clip' || !c.fit ? 1 : c.fit === 'stretch' ? iv / c.dur : Math.min(1, iv / c.dur);
+  const time = c.by === 'clip' ? c.dur : c.fit === 'stretch' ? iv : Math.min(c.dur, iv);
+  return { time, hits: c.hits.map((h) => Math.min(time, Math.floor(Math.round(h / TICK) * k + 1e-6) * TICK)), aim: c.aim, own: c.own, speed: 1 / k };
+}
+
+/** ['skill', id, 1] — and the speed its clip plays at when that is not its own (a cast squeezed into, or stretched over, the attack interval). */
+const skillOnEvent = (u, speed) => (speed > 0 && Math.abs(speed - 1) > 1e-3 ? ['skill', u.id, 1, Math.round(speed * 1000) / 1000] : ['skill', u.id, 1]);
 
 export class SkillRuntime {
   /**
@@ -341,10 +372,11 @@ export class SkillRuntime {
   }
 
   /** The client plays the skill's clip once from now: the window of an instant cast, for an action of a passive. */
-  showCast() {
+  showCast(speed = 1) {
     const b = this.battle;
     const u = this.unit;
-    b._ev(['skill', u.id, 1]);
+    if (u.skillAnimUntil > b.time + 1e-9) b._ev(['skill', u.id, 0]);   // the one before still shows: the clip starts again
+    b._ev(skillOnEvent(u, speed));
     const until = (u.skillAnimUntil = b.time + SKILL_ANIM_WINDOW);
     b.after(SKILL_ANIM_WINDOW, () => { if (u.alive && u.skillAnimUntil <= until) b._ev(['skill', u.id, 0]); }, { owner: u });
   }
@@ -424,7 +456,7 @@ export class SkillRuntime {
     // loop-cap: one pass per hit of the clip (`next` only grows)
     while (this.cast === c && c.next < c.hitsAt.length && b.time + 1e-9 >= c.hitsAt[c.next]) {
       const hit = c.next++;
-      if (this.unit.alive && this.unit.canAct) this._call('onCast', { hit, hits: c.hitsAt.length });
+      if (this.unit.alive && this.unit.canAct) this._castHit(c, hit);
     }
     if (this.cast === c && b.time + 1e-9 >= c.until) {
       this.cast = null;
@@ -434,6 +466,40 @@ export class SkillRuntime {
         this.end(c.tail ? 'ammo' : 'instant');
       }
     }
+  }
+
+  /**
+   * One hit of a cast: `onCast` with the targets (SkillSpec `aim`), then its attack when it has one (`cast: 'client'` with `attack`).
+   * 缴械 stops ordinary attacks only (PRTS 异常效果: 「无法触发普通攻击，正在进行的普通攻击将被中断」), so also a cast that takes the place
+   * of one (the client's ReplacementSkill: 锡人 S1, 号角 S1, 引星棘刺 S1 …): that hit is lost. A skill's own cast goes on.
+   */
+  _castHit(c, hit) {
+    const b = this.battle, u = this.unit;
+    if (c.replaces && u.s.flags.disarm) return;
+    if (!c.attack) { this._call('onCast', { hit, hits: c.hitsAt.length, targets: this._castTargets(c) }); return; }
+    const prof = effectiveProfile(u);
+    const targets = this._castTargets(c, prof);
+    this._call('onCast', { hit, hits: c.hitsAt.length, targets });
+    if (prof.fortress) prof._fortressMelee = c.melee;   // the mode its targets were picked in (ai.js strikeIfDue)
+    if (targets.length) performAttack(b, u, prof, targets);
+  }
+
+  /**
+   * The targets of a cast's hit: picked as the clip started (`aim` "cast", the client's `_selectTargetTiming` 0), on its first
+   * strike frame ("hit", 1) or anew on every one ("each", 2), less those that died or can no longer be selected since — one that
+   * left the range is still hit, as with an attack's swing (ai.js stillLocked). `prof`: the attack profile of an attack.
+   */
+  _castTargets(c, prof = null) {
+    if (!c.targets || c.aim === 'each') this._aim(c, prof);
+    const b = this.battle, u = this.unit;
+    if (prof) return c.targets.filter((t) => stillLocked(b, u, prof, t));
+    return c.targets.filter((t) => t && t.alive && (t.side === 'enemy' ? canTargetEnemy(u, t, this.spec.aimAs ?? ANY_ENEMY) : t.deployed !== false));
+  }
+
+  _aim(c, prof = null) {
+    const picked = prof ? acquireTargets(this.battle, this.unit, prof) : this._call('aim', {});
+    c.targets = Array.isArray(picked) ? picked : [];
+    c.melee = !!prof?._fortressMelee;
   }
 
   /** A running clip / windup / tail stops SP — not a clip with `keepSp` (凛御银灰 S1: 「期间可以回复技力，即没有阻回」). */
@@ -509,7 +575,7 @@ export class SkillRuntime {
     }
     // a DEFAULT cast bound to an ally condition (塞雷娅 S1) replaces the attack about to be made: should the condition
     // have failed before that attack (the ally healed meanwhile), the cast is withdrawn — no heal mode stays behind
-    if (this.pending && this.triggerAllies && this.rule !== 'SKILL_RANGE' && !this._allyTriggerSatisfied()) {
+    if (this.pending && !this.cast && this.triggerAllies && this.rule !== 'SKILL_RANGE' && !this._allyTriggerSatisfied()) {
       this.end('withdrawn');
       this.addCharge(1);
     }
@@ -679,8 +745,10 @@ export class SkillRuntime {
       // (a targeting-only instant skill must still switch to its skill range for the pending attack)
       if (this.spec.mods || this.spec.flags || this.spec.targeting) this._applyMods();
       // a cast clip (SkillSpec `cast`): the skill stays on until the clip ends, its effect at the hit frame (_castTick)
-      const c = this.spec.cast;
-      if (c && !this.pending) {
+      // (`cast: 'client'` with `attack`: that attack is made on the hit frame; without it `cast` belongs to a skill with no attack)
+      const client = this.spec.cast === 'client';
+      const c = client ? clientCast(u.def, u.s.interval) : this.spec.cast;
+      if (c && (client || !this.pending)) {
         const castCtx = (typeof c.hits === 'function' || typeof c.hit === 'function' || typeof c.time === 'function')
           ? this._ctx({ reason }) : null;
         const rawHits = typeof c.hits === 'function' ? b._safe(() => c.hits(castCtx), 'skill.cast.hits', u) : c.hits;
@@ -688,14 +756,24 @@ export class SkillRuntime {
         const hits = (Array.isArray(rawHits) && rawHits.length ? rawHits : [rawHit]).map((h) => b.time + Math.max(0, h || 0));
         // (`time` / `hit` / `hits` may be functions of the cast's ctx: 引星棘刺's throws, 贝洛内 S1's ASPD-scaled clip)
         const len = typeof c.time === 'function' ? +b._safe(() => c.time(castCtx), 'skill.cast.time', u) : +c.time;
-        this.cast = { hitsAt: hits.sort((x, y) => x - y), next: 0, until: b.time + Math.max(0, len || 0), keepSp: !!c.keepSp };
+        this.cast = { hitsAt: hits.sort((x, y) => x - y), next: 0, until: b.time + Math.max(0, len || 0), keepSp: !!c.keepSp,
+          attack: this.pending, aim: c.aim ?? 'cast', targets: null, speed: c.speed ?? 1,
+          replaces: u.def?.skillCasts?.[String(u.def.skill?.index ?? 0)]?.own === false };
+        cutSwing(u);   // a swing under way is cut: its attack is not made, ready again (§37.522) — before the cycle restarts below or in `onStart`
+        if (client && !c.own) restartAttackCycle(b, u);
       }
     }
-    b._ev(['skill', u.id, 1]);
+    b._ev(skillOnEvent(u, this.cast?.speed));
     // the client plays the skill clip for the whole cast; a moment's cast shows it for the bounded window
     u.skillAnimUntil = this.cast ? this.cast.until : b.time + SKILL_ANIM_WINDOW;
     if (this.cast && this.cast.windup) return true;   // onStart / skillStart when the 黄条 starts (_windupEnd)
     this._call('onStart', { reason });
+    if (this.cast && !this.isTimed && this.active && this.cast.aim === 'cast' && (this.cast.attack || this.spec.aim)) this._aim(this.cast, this.cast.attack ? effectiveProfile(u) : null);
+    // (no clip known: its effect at once, as a skill without `cast`)
+    if (this.spec.cast === 'client' && !this.cast) {
+      if (this.pending) this._call('onCast', { hit: 0, hits: 1, targets: [] });
+      else this._castHit({ hitsAt: [b.time], targets: null }, 0);
+    }
     if (b._hooks.skillStart) b.emit('skillStart', { unit: u, skill: this, reason });
     // bullets added in skillStart (拉特兰's ×(1.05 + 0.015 × layers), 逃犯引渡手续, talents): the bar's full mark
     // (community report #35: the extra bullets sat above a full bar until fewer than the base count were left)
@@ -746,7 +824,7 @@ export class SkillRuntime {
       }
     } else if (usedOverride && this.pending && !this.isTimed) {
       this.pending = false;
-      this.end('instant');
+      if (!this.cast?.attack) this.end('instant');   // (the attack of a cast: the skill ends with its clip, _castTick)
     }
     if (this.spType === 'attack' && !skillAttack && !(this.active && this.isTimed)) this.gainSp(1, 'attack');
   }

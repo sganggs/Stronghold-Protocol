@@ -34,7 +34,7 @@
 //   leave with her.
 // - S1 重进酒 (MANUAL, data DEFAULT, 25 s): +cnt held at the cast; she and her summons ATK +atk, ASPD +attack_speed, and her
 //   summons' attacks deal arts damage meanwhile ("召唤物伤害类型变为法术"). Passive "召唤物可部署在近战位": placement only.
-// - S2 笑鸣瑟 (MANUAL, data DEFAULT, 2 charges — the cast replaces the attack she is about to make): her attack strikes up to
+// - S2 笑鸣瑟 (MANUAL, data DEFAULT, 2 charges — cast as she is about to attack, on a clip of its own, §37.548): she strikes up to
 //   `value` (2) enemies of her range for atk_scale × ATK arts and 束缚 ling_s2_unmovable.duration s each; every summon of hers
 //   on the field breaks off its attack (its cooldown restarts) and strikes up to 2 enemies of its own range for its skill's
 //   2.atk_scale × its ATK arts + 束缚 2.duration s — stunned / silenced / disarmed ones too (PRTS; `_checkCanUseAblityFlag`
@@ -195,6 +195,7 @@ export default {
         },
         [S2]: {
           kind: num(s2?.maxChargeTime, 1) > 1 ? 'charges' : 'instant',
+          cast: 'client',   // a strike of its own beside her attacks; her summons strike at the cast (§37.548)
           targeting: { maxTargets: Math.max(1, Math.floor(num(b2.value, 2))) },
           attack: {
             atkScale: num(b2.atk_scale, 1),
@@ -209,7 +210,8 @@ export default {
             for (const t of deck.standing()) syncedStrike(battle, t, opts);
             // 技能结束时回收生命值低于一半的召唤物 (Recycle, 1.2 s after the cast)
             const hp = num(b2.hp_ratio, 0.5);
-            battle.after(RECYCLE_DELAY, () => {
+            // (a tick on: the clip, as long, is over then and T2's SP is not held back by it [ASSUMED])
+            battle.after(RECYCLE_DELAY + battle.dt, () => {
               if (!up(unit)) return;
               for (const t of deck.standing()) if (t.hpRatio < hp - 1e-9) deck.recall(t);
             }, { owner: unit });

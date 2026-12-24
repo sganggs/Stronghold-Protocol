@@ -122,6 +122,8 @@ test('S2 除恶 (MANUAL, data SKILL_RANGE on x-6, 2 charges): +4 DP; the cross\'
     const n0 = hitsBy(h, u).length;
     u.skill.gainSp(999);
     assert.ok(h.runUntil(() => u.skill.activations === 1, 1), `T${tier}: cast (enemies in the cross)`);
+    approx(h.b.players[0].dp, 4, `T${tier}: +4 DP`);
+    h.castHits(u);
     const hit = hitsBy(h, u, n0).filter((c) => c.dmg.tags?.includes('saga:s2'));
     assert.equal(hit.length, 6, `T${tier}: at most 6`);
     assert.ok(hit.every((c) => ground.includes(c.target)), `T${tier}: ground enemies of the cross only`);
@@ -131,7 +133,6 @@ test('S2 除恶 (MANUAL, data SKILL_RANGE on x-6, 2 charges): +4 DP; the cross\'
       assert.deepEqual([c.type, c.dmg.isSkill, c.dmg.isAttack], ['phys', true, false], `T${tier}: a physical skill damage`);
     }
     assert.ok(!hit.some((c) => c.target === fly || c.target === diag), `T${tier}: flyer / diagonal untouched`);
-    approx(h.b.players[0].dp, 4, `T${tier}: +4 DP`);
     assert.equal(u.skill.charges, 1, `T${tier}: one charge left`);
     done(h);
   }
@@ -142,6 +143,7 @@ test('S2 除恶: its trigger counts any enemy in the cross (a flyer too, 无视�
   const fly = h.spawn('enemy_fly', { pos: [9, 5] });
   u.skill.gainSp(999);
   assert.ok(h.runUntil(() => u.skill.activations === 1, 1), 'cast for a flyer alone in the cross');
+  h.castHits(u);
   assert.equal(hitsBy(h, u).filter((c) => c.target === fly).length, 0, 'but not hit');
   done(h);
 });
@@ -155,7 +157,7 @@ test('S2 除恶: a 重伤 enemy is selected (可选择重伤单位) and every hi
   assert.deepEqual([front.hp, weak.hp], [1, 100]);
   // 除恶 comes by itself once a charge is ready (SKILL_RANGE: enemies in the cross)
   assert.ok(h.runUntil(() => u.skill.activations === 1, sk.spCost - sk.initSp + 1), 'cast');
-  const tc = h.b.time;
+  const tc = h.castHits(u);
   assert.ok(hitsBy(h, u).some((c) => c.target === front && c.dmg.tags?.includes('saga:s2')), '可选择重伤单位');
   assert.ok(isDying(weak) && weak.hp === 1, 'the weak one: 1 HP, 重伤');
   h.run(S2_CHECK - 0.1);

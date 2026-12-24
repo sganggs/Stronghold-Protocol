@@ -68,8 +68,9 @@ export default {
           const sc = num(s.bb.atk_scale, 1);
           return {
             kind: instantKindOf(s),
-            onStart({ battle, unit }) {
-              const first = enemiesOn(battle, unit, unit.rangeKeys, 1, unit.profile)[0];
+            cast: 'client',   // the arrow leaves on the clip's strike frame (§37.548)
+            aim: ({ battle, unit }) => enemiesOn(battle, unit, unit.rangeKeys, 1, unit.profile),
+            onCast({ battle, unit, targets: [first] }) {
               if (!first) return;
               const seen = new Set();
               const fire = (from, target, n) => {

@@ -3,6 +3,13 @@
 
 import { num, talentBb, traitBb, enemiesInGrid, toggleBuff, instantKind } from '../shared/tier1.js';
 
+/**
+ * S2 束缚链's clip in the client (skchr_slchan_2, DESIGN §37.548): the chains leave on frame 35 of Skill_Start at the enemies picked
+ * as it starts; she stands there until they are back and 1 s more (`_minPostDelayWhenProjectileInvalid`) [ASSUMED: their flight,
+ * which the simulation does not have, is not counted].
+ */
+export const S2_CAST = Object.freeze({ time: 65 / 30, hit: 35 / 30 });
+
 export default {
   // ---------------------------------------------------------------------------------------------------------------
   // 2_03 崖心 (hidden) 束缚链: up to max_target enemies in the large front grid are dragged (force 1 = 中力; Battle.pullToFront:
@@ -45,9 +52,10 @@ function slchan(bb, chess, def) {
       },
       skill: {
         kind: 'instant',
-        onStart({ battle, unit }) {
-          const foes = enemiesInGrid(battle, unit, def?.skill?.rangeGrid ?? null, { n: Math.max(1, Math.floor(num(bb.max_target, 1))) });
-          for (const e of foes) {
+        cast: S2_CAST,
+        aim: ({ battle, unit }) => enemiesInGrid(battle, unit, def?.skill?.rangeGrid ?? null, { n: Math.max(1, Math.floor(num(bb.max_target, 1))) }),
+        onCast({ battle, unit, targets }) {
+          for (const e of targets) {
             const sx = e.x, sy = e.y;
             const moved = battle.pullToFront(e, unit, force);
             battle.fx('pull', { x: e.x, y: e.y, id: e.id, fromX: sx, fromY: sy });

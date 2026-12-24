@@ -19,9 +19,10 @@ export default withDefaults({
       skills: alt(def, {
         skchr_bldsk_2: () => ({
           kind: 'instant', heal: true,
-          onStart({ battle, unit }) {
+          cast: 'client',   // the plasma on the clip's strike frame, for the ally picked as it starts (§37.548)
+          aim: ({ battle, unit }) => [battle.rng.pick(battle.alliesInGrid(unit).filter((a) => a !== unit))].filter(Boolean),
+          onCast({ battle, unit, targets: [pick] }) {
             plasma(battle, unit, unit);
-            const pick = battle.rng.pick(battle.alliesInGrid(unit).filter((a) => a !== unit));
             if (pick) plasma(battle, unit, pick);
             battle.fx('bloodBattle', { x: unit.x, y: unit.y, id: unit.id, target: pick ? pick.id : null });
           },

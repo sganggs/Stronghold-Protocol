@@ -27,9 +27,9 @@ export default {
   //   无垠之心: from each deployment until her 2nd skill activation of it, SP recovery +sp_recovery_per_sec (module SOL-X Lv3:
   //      +1/s) — `cnt` 2.
   //   浪潮之心: ATK +atk; each enemy she kills +cost DP.
-  //   S1 钻心 (instant): +cost DP, then ATK × atk_scale physical damage to up to max_target enemies of her attack range
-  //      (the enemies she blocks included, ground only like her attack) [ASSUMED: at the cast — her S1 clip `Skill_2`
-  //      carries no hit event].
+  //   S1 钻心 (instant): on her Attack clip's strike frame (the client's cast, §37.548: 30 frames, the ninth) +cost DP, then
+  //      ATK × atk_scale physical damage to up to max_target enemies of her attack range (the enemies she blocks included,
+  //      ground only like her attack), picked as the clip starts.
   //   S2 迅瞬 (10 s): ASPD +attack_speed, ignores def_penetrate of the target's DEF, and "逐渐获得" trig_cnt × cost DP: one
   //      every `interval` s from the cast (6 × 1.6 s / 7 × 1.4 s, all inside the 10 s) [ASSUMED: none at the cast, and the
   //      DP not yet given is lost if the skill ends early].
@@ -52,15 +52,18 @@ export default {
       const b1 = r1.bb ?? {};
       skills[S1] = {
         kind: 'instant',
-        onStart({ battle, unit }) {
-          dp(battle, unit, num(b1.cost));
+        cast: 'client',
+        aim({ battle, unit }) {
           const prof = unit.profile;
           const foes = battle.enemiesInKeys(unit.rangeKeys || [], unit, prof);
           for (const e of battle.blockedTargets(unit, prof)) if (!foes.includes(e)) foes.push(e);
           sortEnemyTargets(battle, unit, foes, prof?.priority ?? null);
-          const v = foes.slice(0, Math.max(1, Math.floor(num(b1.max_target, 2))));
-          if (v.length) battle.fx('slash', { x: unit.x, y: unit.y, id: unit.id, n: v.length });
-          for (const e of v) battle.dealDamage(unit, e, { amount: unit.s.atk * num(b1.atk_scale, 1), type: 'phys', isSkill: true, tags: ['skill'] });
+          return foes.slice(0, Math.max(1, Math.floor(num(b1.max_target, 2))));
+        },
+        onCast({ battle, unit, targets }) {
+          dp(battle, unit, num(b1.cost));
+          if (targets.length) battle.fx('slash', { x: unit.x, y: unit.y, id: unit.id, n: targets.length });
+          for (const e of targets) battle.dealDamage(unit, e, { amount: unit.s.atk * num(b1.atk_scale, 1), type: 'phys', isSkill: true, tags: ['skill'] });
         },
       };
     }

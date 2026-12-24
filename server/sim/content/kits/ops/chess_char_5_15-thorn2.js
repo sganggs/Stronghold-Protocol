@@ -225,7 +225,8 @@ export default {
         // 白铁's 铁钳号·原型机 (a registered ally target) is a target like an enemy when no enemy is in her range — the owner's
         // rule of 2026-10-08: the unit lands on it and its pulses hit it (cancelled by its kit) [ASSUMED] (skills.js allyTargetsOk)
         allyTargets: true,
-        onStart({ battle, unit }) {
+        cast: 'client',   // the throw on the clip's strike frame, at whoever is there then (§37.548)
+        onCast({ battle, unit }) {
           const list = battle.enemiesInKeys(unit.rangeKeys, unit, unit.profile);
           sortEnemyTargets(battle, unit, list, null);
           const t = list.find((e) => !e.isFlying) ?? list[0] ?? battle.allyTargetsInKeys(unit.rangeKeys, unit)[0] ?? farthestAhead(battle, unit);

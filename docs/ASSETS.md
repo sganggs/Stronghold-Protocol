@@ -591,8 +591,12 @@ exporter. Coverage reports that icon and those ten scene gaps explicitly; it als
     `_animations`, `_mixSettings`). Run it after a client update that adds operators, then `npm run assets`:
 
     ```bash
-    .venv-extract/bin/python -I tools/local-extract/skill_clips.py --out tools/assets/operator-clips.json
+    .venv-extract/bin/python -I tools/local-extract/skill_clips.py --out tools/assets/operator-clips.json --casts tools/assets/operator-casts.json
     ```
+
+    `--casts` writes how each skill that plays one clip once is timed (the ability's `_timeMode`, `_maxAnimScale`,
+    `_selectTargetTiming`, `_additionalTimes`, `_waitAttackEventForAllAttacks`; DESIGN §37.548): the role carries it as
+    `timing`, the data build turns it into `skillCasts` (DATA.md §2).
 
     The name rules stay for a skill without a row (seven whose prefab the client's bundles lack), for summons and for a
     plugin's operators; an outfit takes its operator's roles wherever its skeleton has the clips (`public/js/assets.js
@@ -778,7 +782,7 @@ SkillClip = Clip & { index: number /* 0-based skill index */, idle: string|null 
                      stay?: true, first?: string, last?: string, down?: string, closing?: string,
                      opening?: { begin, loop, end, seconds },
                      facing?: { begin?, loop?, down?, idle?, end?, opening? },
-                     born?: string, again?: (string|null)[], die?: string,
+                     carried?: { attack?, idle? }, born?: string, again?: (string|null)[], die?: string,
                      strike?: true /* an enemy's attack-class slot: the attack it is cast in plays this clip */ }
 Roles = {
   idle: string, deploy: string,
@@ -824,6 +828,10 @@ On a skill clip, `via: 'attack'` means the model has no skill animation, so the 
 `born` takes the place of the deploy clip while the skill is equipped (缄默德克萨斯 S2 / S3, 弑君者, 止颂 S2: they start with the
 deployment), `again` that of the 1st, 2nd … redeployment inside the skill (贝洛内 S3 lands and returns), `die` that of the death
 clip while the skill is on (耀骑士临光 S2).
+
+`carried` holds the clips of every ordinary attack and of the pose between them, where they are others than usual, as long as the
+skill is the equipped one, on or not (引星棘刺 S3, 望 S2, 傀影 S2, 安洁莉娜 S2 / S3: the client's `_defaultModeIndex` puts the operator
+in that mode from its deployment; 凯瑟琳 S1: a mode buff without an end).
 
 A Back model may name a clip in another case or with `_Up` (老鲤, 灰毫); without the clip the unit turns to its Front model.
 

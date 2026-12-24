@@ -120,13 +120,12 @@ test('S2 点题 (MANUAL, 2 charges, data SKILL_RANGE on 3-1): an enemy 3 tiles a
     const e = h.spawn('enemy_dummy', { pos: [10, 8] });
     h.b.addBuff(e, { key: 'test:dodge', mods: { dodgePhys: 1 } });
     assert.ok(h.runUntil(() => u.skill.activations === 1, 1), `T${tier}: cast for the enemy on 3-1`);
-    const tc = h.b.time;
-    const wind = allyWindup(h.b, u); // Skill_2, while that attack is still pending
+    const tc = u.skill.lastStart;
     assert.deepEqual(u.liveRangeGrid, formOf(tier, elite).rangeGrid, `T${tier}: the card keeps 3-6`);
-    // §37.522: +wind wind-up frames — "立即" starts the swing; the strike (then the arrow) is the wind-up later
+    // a shot of its own clip: the strike (then the arrow) on its frame 16 (§37.548)
     assert.ok(h.runUntil(() => h.hooksOf('attack').some((c) => c.attacker === u) && from(h, u).length >= 2, 3));
     const atk = h.hooksOf('attack').filter((c) => c.attacker === u);
-    approx(atk[0].t, tc + wind / 30, `T${tier}: 立即`, 0.04);
+    assert.equal(Math.round((atk[0].t - tc) * 30), 16, `T${tier}: 立即`);
     assert.equal(atk[0].isSkill, true);
     const dodged = h.hooksOf('dodge').filter((c) => c.source === u);
     const hits = from(h, u);
@@ -144,6 +143,18 @@ test('S2 点题 (MANUAL, 2 charges, data SKILL_RANGE on 3-1): an enemy 3 tiles a
     assert.deepEqual(second.map((c) => [c.dmg.isAttack, c.dmg.tags.includes('dot')]), [[true, false], [false, true], [false, true]], `T${tier}: the second charge 3 s later: 普通 then 2 × 持续`);
     done(h);
   }
+});
+
+test('S2 点题: an enemy she cannot attack does not open it (PRTS 备注 「仅在干员自身范围内有可攻击目标时可释放」); it does once she can', () => {
+  const { h, u } = field({ tier: 6, elite: true, skill: 1, seed: 3 });
+  const e = h.spawn('enemy_dummy', { pos: [10, 8] });
+  h.b.applyStatus(e, 'stealth', { duration: 99 });
+  u.skill.gainSp(999);
+  h.run(2);
+  assert.deepEqual([u.skill.activations, u.skill.charges], [0, u.skill.maxCharges]);
+  h.b.removeStatus(e, 'stealth');
+  assert.ok(h.runUntil(() => u.skill.activations === 1, 1));
+  done(h);
 });
 
 test('S3 锐笔速写 (MANUAL, data ACTIVE_RANGE on 3-1): an enemy only on [0,3] casts it; range 3-1 (and back), interval 1.6 − 0.6 s, ×155 % / 170 % off her line, ×185 % / 215 % on the 正前方3格', () => {

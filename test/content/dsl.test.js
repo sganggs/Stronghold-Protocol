@@ -10,6 +10,7 @@ import Ajv from 'ajv';
 import { makeBattle, chessRec, enemyRec } from '../helpers/battleHarness.js';
 import { compileDsl } from '../../server/sim/content/dsl/compile.js';
 import { validateDsl } from '../../server/sim/content/dsl/validate.js';
+import { enemiesInGrid } from '../../server/sim/content/kits/shared/tier1.js';
 import { budgetUsed } from '../../server/sim/content/dsl/budget.js';
 import {
   TRIGGERS, CONDITIONS, ACTIONS, TARGETS, META_TRIGGERS, META_ACTIONS, VALUE_OPS, SKILL_KINDS, STAT_NAMES, TICK,
@@ -107,7 +108,25 @@ function assertSame(off, dsl, label) {
   }
 }
 
-function fight(chessId, spec, { pos, after, before = 1 }) {
+/** 德克萨斯's kit in JS with the sword rain as a moment: a DSL skill has no cast clip, the official one does since §37.548. */
+const TEXAS_AT_ONCE = (bb, chess, def) => ({
+  skill: {
+    kind: 'instant',
+    onStart({ battle, unit }) {
+      battle.addDp(unit.ownerId, bb.cost, unit);
+      battle.fx('dp', { x: unit.x, y: unit.y, n: bb.cost, id: unit.id });
+      battle.fx('aoe', { x: unit.x, y: unit.y, radius: 2, id: unit.id, skill: 'swordRain' });
+      for (const e of enemiesInGrid(battle, unit, def.skill.rangeGrid)) {
+        for (let i = 0; i < 2 && e.alive; i++) battle.dealDamage(unit, e, { amount: unit.s.atk * bb.atk_scale, type: 'arts', isSkill: true, tags: ['skill'] });
+        if (e.alive) battle.applyStatus(e, 'stun', { duration: bb.stun, source: unit });
+      }
+    },
+  },
+  talents: [{ install(battle, unit) { battle.on('battleStart', () => battle.addDp(unit.ownerId, chess.talents[0].bb.cost), { owner: unit }); } }],
+});
+
+/** The same fight with the official kit (or `by`, one in JS) and with `spec`. */
+function fight(chessId, spec, { pos, after, before = 1, by = null }) {
   const base = {
     seed: 3, autoFinish: false, timeLimit: 40, content: 'full',
     units: [{ chessId, row: 10, col: 5 }],
@@ -122,7 +141,7 @@ function fight(chessId, spec, { pos, after, before = 1 }) {
     else h.step(2);
     return h;
   };
-  return [play({}), play({ kits: { [chessId]: kitOfSpec(spec) } })];
+  return [play(by ? { kits: { [chessId]: by } } : {}), play({ kits: { [chessId]: kitOfSpec(spec) } })];
 }
 
 test('schema enums are the compiler vocabulary', () => {
@@ -215,8 +234,8 @@ test('隐现 ammo skill matches the official kit inside the talent window', () =
   assertSame(off, dsl, '隐现');
 });
 
-test('德克萨斯 sword rain and the battle-start talent match the official kit', () => {
-  const [off, dsl] = fight('chess_char_1_08_a', TEXAS, { pos: [10, 4], after: 1 });
+test('德克萨斯 sword rain at once and the battle-start talent match the same kit in JS', () => {
+  const [off, dsl] = fight('chess_char_1_08_a', TEXAS, { pos: [10, 4], after: 1, by: TEXAS_AT_ONCE });
   assert.ok(off.events.some((e) => e[0] === 'dmg' && e[3] === 'arts'), 'official sword rain deals arts');
   assert.ok(off.battle.getPlayer('p1').dp > 10, 'talent and skill both add DP');
   assertSame(off, dsl, '德克萨斯');

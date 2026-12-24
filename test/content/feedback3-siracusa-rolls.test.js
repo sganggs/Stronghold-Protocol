@@ -84,10 +84,14 @@ test('叙拉古 6: 德克萨斯 S2 剑雨 — both hits on every enemy around ro
   const u = h.unit('chess_char_1_08_a');
   const rainHit = (x) => x.c.source === u && x.c.dmg?.isSkill && !isProc(x.c);
   assert.ok(h.runUntil(() => log.some(rainHit), 5), '剑雨 cast');
-  const T = log.find(rainHit).t;
-  const mine = log.filter((x) => x.c.source === u && x.t === T).map((x) => x.c);
+  // the rain's two hits, 23 frames apart (§37.548)
+  const T = [log.find(rainHit).t];
+  h.castHits(u);
+  T.push(log.filter(rainHit).at(-1).t);
+  assert.equal(Math.round((T[1] - T[0]) * 30), 23);
+  const mine = log.filter((x) => x.c.source === u && T.includes(x.t)).map((x) => x.c);
   assert.equal(mine.filter((c) => c.dmg?.isSkill && !isProc(c)).length, 4, 'two hits on each of the two enemies');
-  assert.equal(mine.filter((c) => c.dmg?.isAttack).length, 0, 'no attack hit in that tick');
+  assert.equal(mine.filter((c) => c.dmg?.isAttack).length, 0, 'no attack hit in those ticks');
   assert.equal(mine.filter(isProc).length, 4, 'every 剑雨 hit rolled (rng 0: each roll hits)');
   checkInvariants(h.b);
 });

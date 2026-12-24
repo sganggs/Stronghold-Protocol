@@ -283,6 +283,7 @@ test('承曦格雷伊: aftershocks and the lightning ball', (t) => {
   h.spawn(DOG, { pos: [10, 6], mods: { hpMul: 20 } });
   h.battle._buildEnemyIndex();
   assert.equal(u.skill.activate('manual'), true);
+  h.castHits(u);
   const ball = tagged(h, 'greyy2:ball');
   assert.ok(ball.length >= 1, 'ball pulse');
   near(ball[0].dmg.amount, u.s.atk * 0.95, 1e-4);

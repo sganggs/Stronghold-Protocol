@@ -15,8 +15,9 @@ export default {
       trait: { dmgMul: (battle, unit, target) => flyMul(unit, target) },
       skill: {
         kind: 'instant',
-        onStart({ battle, unit }) {
-          const list = enemiesOn(battle, unit, unit.rangeKeys, n, unit.profile);
+        cast: 'client',   // a cast of its own beside her attacks, its arrows on the strike frame (§37.548)
+        aim: ({ battle, unit }) => enemiesOn(battle, unit, unit.rangeKeys, n, unit.profile),
+        onCast({ battle, unit, targets: list }) {
           for (const e of list) {
             battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 1) * flyMul(unit, e), type: 'phys', isSkill: true, tags: ['skill', 'burst'] });
             if (e.alive) battle.addBuff(e, { key: 'skill:shotst_shred', duration: num(bb.duration, 5), refresh: 'extend', mods: { defPct: num(bb.def) }, source: unit, visible: true });

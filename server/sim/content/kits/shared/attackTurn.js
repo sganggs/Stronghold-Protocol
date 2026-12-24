@@ -19,7 +19,8 @@ const up = (u) => u.alive && u.deployed;
 export function attackTurn(battle, unit, { due, act }) {
   const none = (x) => x == null || x === false;
   battle.on('tick', () => {
-    const t = unit.mem.attackTurn;
+    let t = unit.mem.attackTurn;
+    if (t && t.seq !== unit.deploySeq) t = unit.mem.attackTurn = null;   // of an earlier deployment (back in the same step)
     const free = up(unit) && unit.canAct && !unit.s.flags.disarm;
     if (t) {
       if (!free) {   // cut short, as a swing is (ai.js cutSwing): no effect, ready again
@@ -36,9 +37,9 @@ export function attackTurn(battle, unit, { due, act }) {
     if (none(picked)) return;
     const c = unit.def?.skillAnims?.[String(unit.def.skill?.index ?? 0)];
     unit.atkCd = Math.max(unit.atkCd, unit.s.interval);
-    unit.skill?.showCast?.();
+    unit.skill?.showCast?.(c ? Math.max(1, c.dur / unit.s.interval) : 1);
     if (c?.hit == null) { act(picked); return; }   // no clip known: at once
-    unit.mem.attackTurn = { at: battle.tickCount + strikeFrames(c.hit, c.dur, unit.s.interval), picked };
+    unit.mem.attackTurn = { at: battle.tickCount + strikeFrames(c.hit, c.dur, unit.s.interval), picked, seq: unit.deploySeq };
   }, { owner: unit });
-  return { due: () => !!unit.mem.attackTurn || !none(due()) };
+  return { due: () => unit.mem.attackTurn?.seq === unit.deploySeq || !none(due()) };
 }

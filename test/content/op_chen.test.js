@@ -138,6 +138,7 @@ test('S2 赤霄·拔刀 (MANUAL, data SKILL_RANGE on 3-12): cast with an enemy i
     const fly = h.spawn('enemy_fly', { pos: [9, 6] });
     const more = [[11, 6], [10, 7], [9, 5]].map((pos) => h.spawn('enemy_dummy', { pos }));
     assert.ok(h.runUntil(() => u.skill.activations === 1, 1), `${lb}: cast`);
+    h.castHits(u);
     const hit = hitsBy(h, u);
     const victims = [...new Set(hit.map((c) => c.target))];
     assert.equal(victims.length, Math.min(sk.bb.max_target, 5), `${lb}: every enemy of the skill range up to ${sk.bb.max_target}`);
@@ -156,6 +157,7 @@ test('S2 赤霄·拔刀 (MANUAL, data SKILL_RANGE on 3-12): cast with an enemy i
   u.skill.gainSp(999);
   for (const pos of [[11, 5], [11, 6], [10, 6], [10, 7], [10, 8], [9, 5], [9, 6]]) h.spawn('enemy_dummy', { pos });
   assert.ok(h.runUntil(() => u.skill.activations === 1, 1));
+  h.castHits(u);
   assert.equal(new Set(hitsBy(h, u).filter((c) => c.dmg.isSkill).map((c) => c.target)).size, sk.bb.max_target, `${sk.bb.max_target} of 7`);
   done(h);
 });
@@ -308,6 +310,7 @@ test('modules: SWO-X skill damage ×1.1 during her skill (PRTS 修正 技能期�
     u.skill.gainSp(999);
     const n0 = hitsBy(h, u).length;
     assert.ok(h.runUntil(() => u.skill.activations === 1, 4));
+    h.castHits(u);
     const cut = hitsBy(h, u).slice(n0).filter((c) => c.dmg.isSkill && c.type === 'phys')[0];
     const sk = skillOf(tier, elite, S2);
     approx(cut.amount, (u.s.atk * sk.bb.atk_scale - (300 - pen)) * skillMulOf(elite, mod), `${label(f)}: S2 physical vs DEF 300`);

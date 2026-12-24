@@ -7,7 +7,7 @@ import {
 } from '../shared/tier4.js';
 
 export default withDefaults({
-  // ===== 泥岩 (unyield) S2 岩崩锤 — next attack: heal 4 %, 190 % phys to all ground enemies around, 30 % stun; talents
+  // ===== 泥岩 (unyield) S2 岩崩锤 — a blow of its own: heal 4 %, 190 % phys to all ground enemies around, 30 % stun; talents
   //       S1 防御力强化·γ型 (TAKE_DAMAGE); S3 秽壤的血脉 (10 s dormant — PRTS 备注 "实际将会进入闭锁状态": 闭锁 = 强制缴械 +
   //       无敌 + 不可阻挡 (PRTS 异常效果: SHELTERING; 不可阻挡 BLOCK_FREE "无法阻挡/被阻挡，自动解除阻挡") — she makes no attack,
   //       takes no damage and blocks nobody: the enemies she held walk on (flag noBlock — "keeps blocking" until 0.2.0
@@ -52,6 +52,7 @@ export default withDefaults({
       }),
       skill: {
         kind: 'instant',
+        cast: 'client',   // a blow of its own beside her attacks: it and the heal on the clip's strike frame (§37.548)
         targeting: { rangeGrid: g, allInRange: true, canHitFly: false },
         attack: {
           atkScale: num(bb.atk_scale, 1.9), groundOnly: true,
@@ -59,7 +60,7 @@ export default withDefaults({
             if (target && target.alive && battle.rng.chance(num(bb.buff_prob, 0.3))) battle.applyStatus(target, 'stun', { duration: num(bb.stun, 0.5), source: unit });
           },
         },
-        onStart({ battle, unit }) {
+        onCast({ battle, unit }) {
           battle.heal(unit, unit, unit.s.maxHp * num(bb.hp_ratio, 0.04), { self: true });
           battle.fx('rockslide', { x: unit.x, y: unit.y, id: unit.id });
         },

@@ -962,6 +962,8 @@ later attack is an ordinary swing. A `plain` skill shows no clip, and a swing un
 strikes with its own clip and rests in its own idle, else the ordinary one; `first` / `last` open and close a volley. An
 `opening` pose lasts its own seconds (泥岩 S3 asleep), a `closing` clip plays before the end one (歌蕾蒂娅 S3), and an operator
 deployed facing down has the skill's downward set where the client has one (`facing`: 莱伊, 新约能天使, 煌 S3 …).
+A skill whose stance belongs to it as long as it is equipped (`carried`: 引星棘刺 S3, 望 S2, 傀影 S2, 安洁莉娜 S2)
+gives the unit its attack and idle clips at all times; 重岳 changes to another set of clips for good with S3's 【变身】 (units.js FORMS `changed`).
 A swing is not wound up before the skill that turns on ahead of it. A Front ⇄ Back swap goes on where the running skill's
 begin or cast clip was instead of starting it over. A Back model without the clip gives way to the Front one while the
 skill shows it (`_skillFacesFront`), as before. Roles without a `kind` (a plugin's operator, a summon, an

@@ -63,7 +63,7 @@ import { bandBondIds } from '../shared/bandBonds.js';
 import { statusKey, composeUnitRecord } from '../shared/standIn.js';
 import { FULL_RANK, atRank, stripPotential } from '../shared/potential.js';
 import { createOfficialUnitBuilders } from '../server/plugins/officialUnitBuilder.js';
-import { attackClipsOf } from '../server/plugins/officialUnitBuilder.js';
+import { attackClipsOf, castClipsOf } from '../server/plugins/officialUnitBuilder.js';
 import { DEFAULT_VERSION, VERSIONS } from '../shared/versions.js';
 import { itemTextForbidsDiy } from '../shared/itemRules.js';
 import { commitNote, commitShaError, gamedataReport, gamedataSummary, loadProfile, originOf, tableSpecError, TABLE_NAMES } from './versions/profiles.mjs';
@@ -732,7 +732,7 @@ function buildChess(ctx) {
       subProfIcon: `sub_${char.subProfessionId}_icon`,
     };
     // the model's attack clips: the sim's attack wind-ups (officialUnitBuilder.js attackClipsOf, §37.522)
-    Object.assign(rec, attackClipsOf(ctx.manifest?.chars?.[shop.charId]?.spine?.front, shop.charId));
+    Object.assign(rec, attackClipsOf(ctx.manifest?.chars?.[shop.charId]?.spine?.front, shop.charId), castClipsOf(ctx.manifest?.chars?.[shop.charId]?.spine?.front));
     out[chessId] = rec;
   }
 
@@ -1292,6 +1292,7 @@ function buildTokens(ctx, chess, tokenOwners, enemies) {
       deployLimit: 1, count: 1, abnormal: [], positions: positions.sort((a, b) => naturalCmp(a.alias, b.alias)), variants: {},
       assets: { avatar: charId, spine: charId },
       ...attackClipsOf(ctx.manifest?.chars?.[charId]?.spine?.front, charId),
+      ...castClipsOf(ctx.manifest?.chars?.[charId]?.spine?.front),
       source: 'band_amedic (aceffect_band_61 auto_chess_change_map)',
     };
   }

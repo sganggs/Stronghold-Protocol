@@ -143,6 +143,7 @@ test('规程 渡桥 S1 blast is skill damage', (t) => {
     if (source === mitm && hit === target) hits.push(dmg);
   });
   assert.equal(mitm.skill.activate('test'), true);
+  h.castHits(mitm);
   assert.equal(hits.length, 1);
   assert.equal(hits[0].isSkill, true);
   assert.deepEqual(h.b.errors, []);
@@ -162,6 +163,7 @@ test('规程 复奏 S2 direct and tick damage are skill damage', (t) => {
     if (source === liesel && hit === target) hits.push(dmg);
   });
   assert.equal(liesel.skill.activate('test'), true);
+  h.castHits(liesel);
   assert.ok(hits.length > 0, 'S2 cast damages its selected target');
   assert.ok(hits.every((dmg) => dmg.isSkill), 'S2 cast and DoT are skill damage');
   h.run(1.05);

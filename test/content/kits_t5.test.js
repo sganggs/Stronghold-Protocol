@@ -561,6 +561,7 @@ test('塞雷娅 S2: heals every injured ally in the skill range for 95 % ATK (+1
   h.step();
   a.hp = b.hp = far.hp = 5000;
   assert.ok(h.runUntil(() => u.skill.activations > 0, 12));
+  h.castHits(u);
   approx(a.hp - 5000, u.s.atk * bb.heal_scale, 1e-6);
   approx(b.hp - 5000, u.s.atk * bb.heal_scale, 1e-6);
   assert.equal(far.hp, 5000, 'outside the skill range');
@@ -679,6 +680,7 @@ test('凛御银灰 S2: 6 front enemies in the skill range take 260 % ATK phys + 
   for (const p of tiles) h.spawn('enemy_dummy', { pos: p });
   u.skill.gainSp(1000);
   assert.ok(h.runUntil(() => u.skill.activations > 0, 2));
+  h.castHits(u);
   const hits = tagged(h, 'svash2');
   assert.equal(hits.length, bb.max_target);
   for (const c of hits) {
@@ -706,6 +708,7 @@ test('凛御银灰 S2 auto-cast: SKILL_RANGE — an enemy inside the skill range
   u.skill.gainSp(1000);
   h.run(0.2);
   assert.equal(u.skill.activations, 1, 'enemies only in the skill range: cast');
+  h.castHits(u);
   assert.equal(h.hooksOf('damaged').filter((c) => c.source === u && c.dmg?.isAttack && !c.dmg.isSkill).length, 0, 'no attack needed');
   const hits = tagged(h, 'svash2');
   assert.equal(new Set(hits.map((c) => c.target.id)).size, 2, 'the burst covers the skill range');
@@ -1212,6 +1215,7 @@ test('引星棘刺 S2: with no enemy in range the unit is thrown at the farthest
   h.step();
   u.skill.gainSp(1000);
   assert.ok(u.skill.activate('test'));
+  h.castHits(u);
   const z = u.mem.zones[0];
   assert.ok(z, 'a unit was thrown');
   assert.deepEqual([z.y, z.x], [10, 5]);
@@ -1277,6 +1281,7 @@ test('凛御银灰 S2: the slash ignores 隐匿 (PRTS) and reveals the stealthed
   h.b.applyStatus(hid, 'stealth', { duration: 99 });
   u.skill.gainSp(1000);
   assert.ok(h.runUntil(() => u.skill.activations > 0, 3));
+  h.castHits(u);
   assert.equal(tagged(h, 'svash2', hid).length, 1, 'the stealthed enemy is slashed');
   assert.ok(hid.findBuff('reveal'), '… and revealed');
   clean(h);

@@ -29,8 +29,8 @@ function slammedIntoHighland(battle, unit, e, x0, y0, near, moved, expect) {
 
 export default {
   // ---- 3_07 见行者 · 推击手 (hidden) — S2 惊爆射击: push every enemy in the skill range forward + stun (longer when
-  //      slammed into a high tile, collided enemies stunned too; air units too [ASSUMED: "范围内所有敌人", no 对空 note on
-  //      PRTS] — a 失衡免疫 enemy or a 静态刚体 (the drones) is not pushed but still stunned); 技巧射击: ignore DEF vs heavy enemies;
+  //      slammed into a high tile, collided enemies stunned too; ground enemies only (the prefab's selectors:
+  //      `_targetMotion` 1) — a 失衡免疫 enemy or a 静态刚体 (the drones) is not pushed but still stunned); 技巧射击: ignore DEF vs heavy enemies;
   //      精锐 module PUS-X: redeployed on a ranged tile ⇒ half the deployment cost back
   chess_char_3_07_a: (bb, chess, def) => {
     const d = defOf(chess, def);
@@ -44,9 +44,12 @@ export default {
     const kit = {
       skill: {
         kind: 'instant',
-        onStart({ battle, unit }) {
+        cast: 'client',   // the push on frame 12 of his 36-frame clip, of the enemies in range as it starts (§37.548)
+        aim({ battle, unit }) {
           const keys = new Set(gridKeys(skillGrid ?? unit.rangeGrid, unit));
-          const victims = battle.enemies.filter((e) => e.alive && !e.hidden && !e.s.flags.untargetable && onTiles(e, keys));
+          return battle.enemies.filter((e) => e.alive && !e.hidden && !e.isFlying && !e.s.flags.untargetable && onTiles(e, keys));
+        },
+        onCast({ battle, unit, targets: victims }) {
           const pushed = new Set(victims);
           for (const e of victims) {
             // "往身前方向…推开": a directional push whose angle is fixed — PRTS 备注 "不会因为角度过大而改变推动的方向或削减力度"

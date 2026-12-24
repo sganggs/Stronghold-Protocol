@@ -36,15 +36,22 @@ export default withDefaults({
         }),
         skchr_flamtl_2: () => ({
           kind: 'instant',
+          cast: 'client',   // the DP and the dodge at the cast, two cuts 0.2 s apart from the clip's strike frame on (§37.548)
+          aim({ battle, unit }) {
+            const foes = targetsInGrid(battle, unit, g || [[0, 0], [0, 1]]);
+            sortEnemyTargets(battle, unit, foes, null);
+            return foes.slice(0, Math.max(1, Math.floor(num(bb.max_target, 6))));
+          },
+          onCast({ battle, unit, hits, targets }) {
+            const cuts = hits > 1 ? 1 : 2;   // (no clip known: both at once)
+            for (const e of targets) {
+              for (let i = 0; i < cuts && e.alive; i++) battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 1.8), type: 'phys', isSkill: true, tags: ['skill', 'redPine'] });
+              if (e.alive) battle.applyStatus(e, 'stun', { duration: num(bb.stun, 0.5), source: unit });
+            }
+          },
           onStart({ battle, unit }) {
             battle.addDp(unit.ownerId, num(bb.cost, 11), unit);
             const area = g || [[0, 0], [0, 1]];
-            const foes = targetsInGrid(battle, unit, area);
-            sortEnemyTargets(battle, unit, foes, null);
-            for (const e of foes.slice(0, Math.max(1, Math.floor(num(bb.max_target, 6))))) {
-              for (let i = 0; i < 2 && e.alive; i++) battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 1.8), type: 'phys', isSkill: true, tags: ['skill', 'redPine'] });
-              if (e.alive) battle.applyStatus(e, 'stun', { duration: num(bb.stun, 0.5), source: unit });
-            }
             for (const a of battle.unitsInGrid(unit, area, { side: 'ally' })) {
               if (a.kind === 'device' || !battle.allySelectable(a, unit)) continue;
               battle.addBuff(a, { key: 'flamtl:redPine', duration: num(bb['flamtl_s_2.duration'], 10), mods: { dodgePhys: num(bb['flamtl_s_2.prob'], 0.4) }, visible: true, source: unit });

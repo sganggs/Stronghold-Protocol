@@ -521,6 +521,7 @@ test('2_19 锡人 S1 “老科利”: alchemy unit — 8 s of weaken −atk and 
     usesAlt(u, id);
     h.step();
     assert.equal(started(h, u).length, 1);
+    h.castHits(u);   // the throw comes on the clip's strike frame (§37.548)
     const atk0 = u.s.atk;
     const [g, f, g2, far] = h.enemies();
     h.run(0.5);

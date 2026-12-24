@@ -520,13 +520,14 @@ test('3_10 松果 S1 RMA长钉 (charges): an immediate extra shot ×atk_scale ig
     const n0 = h.hooksOf('attack').length;
     fill(u);
     assert.ok(h.runUntil(() => u.skill.activations === 1, 5));
-    // §37.522: the spike is forceAttack at the cast; the normal swing strikes swing.wind frames later
+    // §37.548: the spike is a cast of its own (frame 14 of 39); the attack it was cast before swings when the clip is over
+    const t0 = u.skill.lastStart;
+    h.castHits(u, { clip: true });
     const wind = u.swing?.wind ?? 0;
-    if (wind) assert.ok(h.runUntil(() => h.hooksOf('attack').slice(n0).some((c) => c.attacker === u && !c.isSkill), 5));
+    assert.ok(wind > 0 && h.runUntil(() => h.hooksOf('attack').slice(n0).some((c) => c.attacker === u && !c.isSkill), 5));
     const at = h.hooksOf('attack').slice(n0).filter((c) => c.attacker === u);
     assert.ok(at.some((c) => c.isSkill) && at.some((c) => !c.isSkill), 'skill shot + the normal attack');
-    const gap = Math.abs(at.find((c) => !c.isSkill).t - at.find((c) => c.isSkill).t);
-    assert.ok(Math.abs(gap - wind * h.TICK) <= h.TICK, `normal strike follows the skill shot by the wind-up (${gap.toFixed(3)} ≈ ${(wind * h.TICK).toFixed(3)})`);
+    assert.deepEqual([at.find((c) => c.isSkill), at.find((c) => !c.isSkill)].map((c) => Math.round((c.t - t0) * 30)), [14, 39 + wind], 'the spike, then the normal strike');
     h.run(0.5);
     const sk = atkHits(h, u, true);
     const main = sk.find((c) => c.target.defId === 'enemy_d');
@@ -803,6 +804,7 @@ test('3_19 伺夜 S1 领袖的呼唤 (自动触发, the pack on the field): +DP 
     approx(p.dp, dp0 + b.cost);
     assert.equal(w.mem.wolves, 3);
     assert.equal(w.s.blockCnt, 3);
+    h.castHits(u, { clip: true });   // his 1 s clip (no SP meanwhile, §37.548)
     fill(u);
     h.step();
     assert.equal(w.mem.wolves, 3, 'capped');
@@ -1066,6 +1068,7 @@ test('3_19 伺夜 S2 领袖的馈赠 (自动触发): no enemy needed — cast at
     assert.ok(h.runUntil(() => u.skill.activations === 1, 1), `${tag}: cast with nobody on the field`);
     approx(p.dp, dp0 + b.cost, 1e-6, '+cost DP at once');
     assert.ok(w.mem.vigilGift, 'the pack holds the gift for its next attack');
+    h.castHits(u, { clip: true });   // his 1 s clip (no SP meanwhile, §37.548)
     fill(u);
     h.run(3);
     assert.equal(u.skill.activations, 1, '"狼群未获得此技能的充能时可触发": no second cast while the gift is unused');
@@ -1078,6 +1081,7 @@ test('3_19 伺夜 S2 领袖的馈赠 (自动触发): no enemy needed — cast at
     assert.ok(h.runUntil(() => u.skill.activations === 2, 0.5), `${tag}: cast while the pack is in its 战术点形态`);
     approx(p.dp, dp1 + b.cost, 1e-6, `${tag}: +cost DP at once`);
     assert.ok(w.mem.vigilGift && !w.alive, `${tag}: the gift waits on the pack`);
+    h.castHits(u, { clip: true });
     fill(u);
     h.run(3);
     assert.equal(u.skill.activations, 2, `${tag}: no second cast while that gift is unused`);

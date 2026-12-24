@@ -79,6 +79,17 @@ export default {
       }
       battle.fx('aoe', { x: caster.x + caster.fwd[1] * 1.5, y: caster.y + caster.fwd[0] * 1.5, id: caster.id, r: 2, skill: 'svash2' });
     };
+    const s2 = () => ({
+      kind: 'charges',
+      cast: 'client',   // the slash on the clip's strike frame, on the enemies there then (§37.548)
+      onCast({ battle, unit }) {
+        slash(battle, unit, unit.s.atk);
+        // cost cut: nearest to the eye, right side guard/caster/sniper preferred
+        const { left, pick } = waitingArea(battle, unit);
+        cutCost(pick, num(bb.cost));
+        for (const a of left) a.mem.svashCasts = Math.min(maxStacks, num(a.mem.svashCasts) + 1);
+      },
+    });
     return {
       skills: lazySkills({
         // (自动触发: an AUTO skill takes no 技能策略 — an AUTO DP skill fires as soon as it is ready, like 伺夜 S1)
@@ -95,15 +106,7 @@ export default {
           },
         }),
         // 御敌的锋锐: the `skill` spec, also keyed so it still runs when S3 is the chess default (规程).
-        skchr_svash2_2: () => ({
-          kind: 'charges',
-          onStart({ battle, unit }) {
-            slash(battle, unit, unit.s.atk);
-            const { left, pick } = waitingArea(battle, unit);
-            cutCost(pick, num(bb.cost));
-            for (const a of left) a.mem.svashCasts = Math.min(maxStacks, num(a.mem.svashCasts) + 1);
-          },
-        }),
+        skchr_svash2_2: s2,
         skchr_svash2_3: () => ({
           kind: 'duration',
           targeting: skillRange(chess, def, { canHitFly: true }),
@@ -145,16 +148,7 @@ export default {
           },
         }),
       }),
-      skill: {
-        kind: 'charges', // DEFAULT (data): cast right before an attack on an enemy in his initial (melee) range
-        onStart({ battle, unit }) {
-          slash(battle, unit, unit.s.atk);
-          // cost cut: nearest to the eye, right side guard/caster/sniper preferred
-          const { left, pick } = waitingArea(battle, unit);
-          cutCost(pick, num(bb.cost));
-          for (const a of left) a.mem.svashCasts = Math.min(maxStacks, num(a.mem.svashCasts) + 1);
-        },
-      },
+      skill: s2(),
       talents: [
         { install(battle, unit) { // 开放性开局 (CSR-X stages 2 / 3: + ATK, see the header)
           const sp = num(t0.sp), mul = num(t0.respawn_time, 1), atk = num(t0.atk);

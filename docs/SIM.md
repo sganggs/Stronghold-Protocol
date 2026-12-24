@@ -516,10 +516,11 @@ fx announces it as its `form`: a 'phase' fx (crawl, translator_*, a prisoner's '
 ('husk'), 'revive' ('revived' / 'form2' / 'fly'), 'telegraph' ('reborn'), 'stone' ('stone') or 'liberate' (a prisoner's
 'liberty') — render/units.js FORMS. 假想敌：镜膜 (#481, PR #613): `refraction(res, hpPct)` latches `hpLost` on its first
 silence and sets the form 'stopped' (its B_* clips: the fan stops for good); later 折射 buffs bring back the RES only —
-max HP never regains the bonus, current HP keeps its ratio (PRTS 天赋 「最大生命值+100%（受沉默影响后失效，无法恢复）」). An operator has one
+max HP never regains the bonus, current HP keeps its ratio (PRTS 天赋 「最大生命值+100%（受沉默影响后失效，无法恢复）」). Two kinds of operator have a
 form too: a 傀儡师's <替身> (`professions.js installDollkeeper`: `u.form` 'doll' from the switch to it — fx 'substitute'
 `{ form: 'doll', dur }` — until the switch back, fx 'swap' `{ form: null }`, or its knock-out, fx 'dollEnd' `{ form: null }`
-after the 'die' event). Barrier / charge
+after the 'die' event), and 重岳 after S3's 【变身】 (op-chyue.js: `u.form` 'changed', fx 'buff' `{ form: 'changed' }`; back
+to null as he is deployed again, fx 'phase' `{ form: null }`). Barrier / charge
 'phase' kinds carry no `form` and are no forms. A form is state, not decoration (b.snap tuples carry none): the client
 keeps every fx with a `form` (`shared/protocol.js fxForm`) where it drops other events — the runner's catch-up frames
 and its hidden-tab backlog (`battle/runner.js keepsState`; a backlog past `HELD_MAX` drops only superseded status /
@@ -1301,10 +1302,19 @@ flag alters movement or 失衡.
   号角 S1, 忍冬 S2, 黑键 S2, 艾丽妮 S2, 纯烬艾雅法拉 S2, 重岳 S2 (two hits), 白铁's device, 凛御银灰 S1 and 引星棘刺 S1 / S3,
   from round 120 (§37.535) 波登可 S2, from round 121 褐果 S1 (§37.537), 暴雨 S1 (§37.540) and 乌啾 S2 (§37.542: 45 frames, the
   heal on 18, its target picked then; the HP it costs is paid at the cast).
-  The other such skills keep the moment until frame data says otherwise. Whom a cast strikes is picked when the client picks
-  them (its ability's `_selectTargetTiming`, §37.547): on the hit frame (1), as `onCast` does, or as the clip starts (0: 号角 S1,
-  重岳 S2, 艾丽妮 S2, 忍冬 S2, 冻河 S1, 莫菲丝 S1) — picked in `onStart`, kept and struck by kits/shared/castTargets.js as a swing's
-  are. An action that takes an attack's turn (琳琅诗怀雅's heal and throw) is no skill cast: kits/shared/attackTurn.js, §37.546. `cast.keepSp` makes a clip that holds attacks
+  Every other skill the client casts on a clip takes it from the client's data (DESIGN §37.548): `cast: 'client'` reads the record's
+  `skillCasts` row (DATA.md §2) in `skills.js clientCast` — the clip at its own speed (`by` "clip", 「时间模式为跟随动画」), or by the
+  attack interval at the cast: cut at it (引星棘刺 S1), squeezed into it (`fit` "squeeze": 锏 S2) or stretched over it ("stretch":
+  菲亚梅塔 S2's 阻回 of 2.8 s), its strike frames with it; a row without `own` is a `ReplacementSkill` and restarts the attack
+  cycle. Beside `attack` it makes that attack on the strike frame, a blow of the skill's own instead of the unit's next one (泥岩 S2,
+  重岳 S1 / S3, 莱伊 S1), `onCast` right before it. The rows measured from videos keep their numbers; 15 of the 20 are the data's to
+  the frame. `test/kits/client-casts.test.js` lists the frames of all 45. A skill whose ability has no clip (skcom_charge_cost, 望
+  S1 / S2) keeps the moment.
+  Whom a cast strikes is picked when the client picks them (its ability's `_selectTargetTiming`, §37.547): SkillSpec `aim(ctx)`
+  returns them, asked as the clip starts (0: 号角 S1, 重岳 S2, 艾丽妮 S2, 灵知 S2 …), on its first strike frame (1: 流星 S2, 陈's
+  slashes) or anew on every one (2: 雪猎 S2); `onCast` gets `targets`, without those that died or can no longer be selected since —
+  one that left the range is still hit, as with a swing. The 'skill' event carries the clip's speed when it is not its own
+  (`['skill', id, 1, speed]`). An action that takes an attack's turn (琳琅诗怀雅's heal and throw) is no skill cast: kits/shared/attackTurn.js, §37.546. `cast.keepSp` makes a clip that holds attacks
   and casts but not SP (凛御银灰 S1 「期间可以回复技力，即没有阻回」); `cast.time`, `cast.hit` and `cast.hits` may be functions of the cast's ctx
   (引星棘刺's throws last her attack interval; 贝洛内 S1 and 艾丽妮 S2 squeeze their clip into one attack interval at high
   ASPD, their hits with it — client `_timeMode` 0 with `_maxAnimScale` −1, §37.530 / §37.531; `_maxAnimScale` 1 is a fixed clip). A clip that takes an attack's place (贝洛内 / 号角 S1) restarts

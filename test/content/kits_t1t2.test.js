@@ -289,11 +289,14 @@ test('1_08 德克萨斯: 战术快递 +DP at start; 剑雨 +cost DP, 2×atk_scal
   });
   const u = h.unit(id);
   h.step();
-  approx(h.b.players[0].dp, 10 + t.cost + bb.cost + h.b.dt, 'DP after 剑雨');
+  assert.equal(u.skill.activations, 1);
+  const t0 = h.hooksOf('skillStart')[0].t;
+  h.castHits(u);
+  approx(h.b.players[0].dp, 10 + t.cost + bb.cost + h.b.time, 'DP after 剑雨');
   const [near1, near2, far] = h.enemies();
   for (const e of [near1, near2]) {
     const d = dealt(h, u, (c) => c.target === e && c.dmg.isSkill);
-    assert.equal(d.length, 2);
+    assert.deepEqual(d.map((c) => Math.round((c.t - t0) * 30)), [15, 38], 'the client’s 0.5 s, and 0.7667 s later (§37.548)');
     for (const c of d) { assert.equal(c.type, 'arts'); approx(c.amount, u.s.atk * bb.atk_scale); }
     assert.ok(e.s.flags.stun);
   }
@@ -514,6 +517,7 @@ for (const [idA, idB] of [['chess_char_1_16_a', 'chess_char_1_16_b'], ['chess_ch
     const u = h.unit(idA), yak = h.unit('chess_char_1_02_a');
     h.step();
     yak.hp = yak.s.maxHp * 0.3;
+    h.castHits(u);
     h.run(bb.projectile_delay_time + 1);
     const [g, f] = h.enemies();
     const z = h.hooksOf('damaged').filter((c) => c.credit === u && c.target === g && (c.dmg.tags || []).includes('zone'));
@@ -544,6 +548,7 @@ for (const [idA, idB] of [['chess_char_1_16_a', 'chess_char_1_16_b'], ['chess_ch
     const h2 = run({ defs: { enemies: { e: dummy('e') } }, units: [{ chessId: idB, row: 10, col: 4 }], enemies: [{ key: 'e', pos: [10, 5] }] });
     const u2 = h2.unit(idB);
     h2.runUntil(() => u2.skill.activations === 1, 30);
+    h2.castHits(u2, { clip: true });   // (no SP during the clip, §37.548)
     const sp0 = u2.skill.sp, t0 = h2.b.time;
     h2.run(4);
     approx((u2.skill.sp - sp0) / (h2.b.time - t0), u2.s.spRecovery + mb.sp_recovery_per_sec, 'SP rate with a unit on the field', 1e-3);
@@ -734,6 +739,7 @@ test('2_03 崖心 (hidden): 束缚链 drags max_target enemies to the front tile
   const u = h.unit(id);
   h.step();
   approx(u.s.atk, u.base.atk * (1 + t.atk), 'not blocking: ATK +6 %');
+  h.castHits(u);
   const pulled = h.enemies().filter((e) => e.x < 6);
   assert.equal(pulled.length, bb.max_target);
   for (const e of pulled) {
@@ -753,6 +759,7 @@ test('2_03 崖心 (hidden): 束缚链 drags max_target enemies to the front tile
   const idb = 'chess_char_2_03_b', tb = tbOf(idb);
   const h3 = run({ defs: { enemies: { e: dummy('e') } }, units: [{ chessId: idb, row: 10, col: 4, carryState: READY }], enemies: [{ key: 'e', pos: [10, 7] }] });
   h3.step();
+  h3.castHits(h3.unit(idb));
   const drag = dealt(h3, h3.unit(idb), tagged('drag'));
   assert.equal(drag.length, 1);
   approx(drag[0].amount, tb.value * (3 - 0.6708) / tb.dist, 'value per dist tiles', 0.06);

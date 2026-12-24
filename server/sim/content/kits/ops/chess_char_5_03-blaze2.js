@@ -58,8 +58,9 @@ export default {
       skills: lazySkills({
         skchr_blaze2_1: () => ({
           kind: instantKind(chess, def),
-          onStart({ battle, unit }) {
-            const t = battle.alliesInGrid(unit).filter((a) => isOp(a)).sort((a, b) => b.s.maxHp - a.s.maxHp || a.id - b.id)[0];
+          cast: 'client',   // on the clip's strike frame, for the operator picked as it starts (§37.548)
+          aim: ({ battle, unit }) => battle.alliesInGrid(unit).filter((a) => isOp(a)).sort((a, b) => b.s.maxHp - a.s.maxHp || a.id - b.id).slice(0, 1),
+          onCast({ battle, unit, targets: [t] }) {
             if (!t) return;
             const r = num(bb.range_radius, 1.5);
             battle.addBuff(t, {

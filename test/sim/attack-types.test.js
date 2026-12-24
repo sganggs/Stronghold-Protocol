@@ -19,6 +19,7 @@ function arena({ elite = true, skillIndex, beforeCast = null, res = 0, allies = 
   if (beforeCast) beforeCast({ h, b, u, e });
   const atk = u.s.atk;
   assert.ok(u.skill.activate('test', { free: true }));
+  h.castHits(u);   // the throw comes on the clip's strike frame (§37.548)
   h.step();
   const w = e.findBuff('tinman:wither')?.data.mul ?? 1;
   return { h, b, u, e, w, atk };
@@ -110,7 +111,9 @@ for (const shield of [false, true]) test(`Tinman ordinary arts ticks ${shield ? 
 test('overlapping real Tinman units stack their damage, not their BUFF amplification, and refresh keeps injury order', () => {
   const f = arena(), { h, b, u, e, w } = f;
   const held = e.findBuff('tinman:wither'), seq = held.seq;
+  h.castHits(u, { clip: true });
   assert.ok(u.skill.activate('test', { free: true }));
+  h.castHits(u);
   h.step();
   assert.equal(e.buffs.filter(buff => buff.key === 'tinman:wither').length, 2);
   approx(b.dealDamage({ target: e, amount: 100, type: 'true', attackType: 'BUFF' }), 100 * w);
@@ -197,8 +200,9 @@ test('overlapping Tinman S2 units keep independent regeneration pools and expire
   const { h, b, u } = f, ally = h.unit('ally');
   const zone = () => ally.buffs.filter(buff => buff.key.startsWith('tinman:zone:'));
   const value = zone()[0].mods.hpRegen;
-  h.run(0.3);
+  h.castHits(u, { clip: true });
   assert.ok(u.skill.activate('test', { free: true }));
+  h.castHits(u);
   h.step();
   assert.equal(zone().length, 2);
   approx(zone().reduce((sum, buff) => sum + buff.mods.hpRegen, 0), 2 * value);
@@ -206,7 +210,7 @@ test('overlapping Tinman S2 units keep independent regeneration pools and expire
   assert.ok(h.runUntil(() => u.mem.tinZones === 1, u.skill.bb.projectile_delay_time + 1));
   assert.equal(zone().length, 1);
   approx(zone()[0].mods.hpRegen, value);
-  assert.ok(h.runUntil(() => u.mem.tinZones === 0, 1));
+  assert.ok(h.runUntil(() => u.mem.tinZones === 0, 2));
   assert.equal(zone().length, 0);
   done(f);
 });

@@ -32,8 +32,7 @@ function cast(h, u) {
   u.skill.gainSp(999, 'test');
   const from = h.b.tickCount;
   assert.ok(u.skill.activate('manual'), u.skill.id);
-  const frame = { skchr_thorn2_1: 18, skchr_thorn2_3: 21 }[u.skill.id];
-  if (!frame) return;
+  const frame = { skchr_thorn2_1: 18, skchr_thorn2_2: 17, skchr_thorn2_3: 21 }[u.skill.id];
   assert.equal((u.mem.zones ?? []).length, 0);
   assert.ok(h.runUntil(() => (u.mem.zones ?? []).length > 0, 1));
   assert.equal(h.b.tickCount - from, frame + 1, u.skill.id);   // (cast between two ticks: frame 0 is the next one)

@@ -79,7 +79,8 @@ export function tinmanKit(bb, chess, def) {
   return {
     skill: {
       kind: instantKind(def),
-      onStart({ battle, unit }) {
+      cast: 'client',   // the throw on the clip's strike frame, at whoever is there then (§37.548)
+      onCast({ battle, unit }) {
         const tgt = enemiesInGrid(battle, unit, null, { n: 1, groundOnly: true })[0] ?? enemiesInGrid(battle, unit, null, { n: 1 })[0];
         const x = tgt ? tgt.x : unit.x + unit.fwd[1], y = tgt ? tgt.y : unit.y + unit.fwd[0];
         const atk = unit.s.atk;
@@ -124,7 +125,8 @@ export function tinmanAllSkills(bb, chess, def) {
       skchr_tinman_2: k.skill, // S2 by id too: a version whose default is S1 would otherwise leave S2 on the generic spec
       skchr_tinman_1: {
         kind: instantKind(def),
-        onStart({ battle, unit }) {
+        cast: 'client',   // in place of an attack, on the clip's strike frame
+        onCast({ battle, unit }) {
           const tgt = enemiesInGrid(battle, unit, null, { n: 1, groundOnly: true })[0] ?? enemiesInGrid(battle, unit, null, { n: 1 })[0];
           const x = tgt ? tgt.x : unit.x + unit.fwd[1], y = tgt ? tgt.y : unit.y + unit.fwd[0];
           const atk = unit.s.atk;

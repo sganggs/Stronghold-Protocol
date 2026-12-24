@@ -96,7 +96,8 @@ function hbound(_bb, chess, def) {
   const { skills, skill } = kitSkills(chess, def, (id, rec, sbb) => {
     if (id === S1 || id === S2) return {
       id, kind: chargeKind(rec),
-      onStart({ battle, unit }) { throwZone(battle, unit, sbb, t0, id); },
+      cast: 'client',   // the throw on the clip's strike frame, at whoever is there then (§37.548)
+      onCast({ battle, unit }) { throwZone(battle, unit, sbb, t0, id); },
     };
     return { id, kind: 'instant' };
   });

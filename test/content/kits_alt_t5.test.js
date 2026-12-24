@@ -315,6 +315,7 @@ test('烛煌 S1 炙手之援: the highest-max-HP op in range carries a fire aura
     const big = h.unit('t_big'), small = h.unit('t_small');
     h.step();
     cast(h, u);
+    h.castHits(u);
     const aura = big.findBuff(`blaze2:aid:${u.id}`);
     assert.ok(aura, 'on the highest max HP op');
     approx(aura.timeLeft, bb.max_duration, 'duration', 0.02);
@@ -399,6 +400,7 @@ test('乌尔比安 S1 必须促成的接触: the anchor drags up to 2 enemies ar
     const [front, far, side, away] = h.b.enemies;
     h.step();
     cast(h, u);
+    h.castHits(u);
     const pulled = tagged(h, u, 'anchorPull');
     assert.equal(pulled.length, bb.max_target, 'max_target enemies');
     assert.deepEqual(new Set(pulled.map((c) => c.target)), new Set([far, side]), 'the unblocked target and the one around it');

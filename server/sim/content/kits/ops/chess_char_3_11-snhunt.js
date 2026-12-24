@@ -23,16 +23,18 @@ export default {
     return {
       skill: {
         kind: charges > 1 ? 'charges' : 'instant',
-        onStart({ battle, unit }) {
-          const t = enemiesOn(battle, unit, unit.rangeKeys, 1, unit.profile)[0] ?? null;
-          unit.mem.snTarget = t;
-          if (!t) return;
+        cast: 'client',   // two shots 0.18 s apart from the clip's strike frame on, each at whoever is first then (§37.548)
+        aim: ({ battle, unit }) => enemiesOn(battle, unit, unit.rangeKeys, 1, unit.profile),
+        onStart({ battle, unit }) { unit.mem.snTarget = enemiesOn(battle, unit, unit.rangeKeys, 1, unit.profile)[0] ?? null; },
+        onCast({ battle, unit, hit, hits, targets: [t] }) {
+          const n = Math.floor((shots + hit) / hits);   // the text's two, one a strike frame (no clip known: both at once)
+          if (!t || !(n > 0)) return;
           battle.addProjectile({
             from: unit, target: t, speed: 16, visual: 'arrow', source: unit,
             onHit: ({ target }) => {
               if (!target || !target.alive) return;
               const sc = still(target) ? s2 : s1;
-              for (let i = 0; i < shots && target.alive; i++) battle.dealDamage(unit, target, { amount: unit.s.atk * sc, type: 'phys', isSkill: true, tags: ['skill', 'snhunt'] }); // loop-cap: textCount combo
+              for (let i = 0; i < n && target.alive; i++) battle.dealDamage(unit, target, { amount: unit.s.atk * sc, type: 'phys', isSkill: true, tags: ['skill', 'snhunt'] }); // loop-cap: textCount combo
             },
           });
           fx(battle, 'volley', unit, { target: t.id, skill: 'snhunt_2' });
@@ -44,7 +46,8 @@ export default {
       talents: [{ install(battle, unit) {
         battle.on('skillStart', (ctx) => {
           if (ctx.unit !== unit) return;
-          // S2 aims its special bullets itself (mem.snTarget); another skill is cast on the enemy about to be shot
+          // the client sends 裂云兽 as the skill starts, at a target of its own (snhunt_r[trigger_attack]: ON_SKILL_START); S2's arrows
+          // pick theirs as they leave. Another skill is cast on the enemy about to be shot
           const t = sel === S2 || sel == null ? unit.mem.snTarget : (enemiesOn(battle, unit, unit.rangeKeys, 1, unit.profile)[0] ?? null);
           if (!t || !t.alive) return;
           battle.dealDamage(unit, t, { amount: unit.s.atk * num(t0.atk_scale, 1), type: 'phys', isSkill: true, tags: ['talent', 'cloudbeast'] });

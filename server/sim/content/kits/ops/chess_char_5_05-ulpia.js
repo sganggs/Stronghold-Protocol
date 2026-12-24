@@ -17,6 +17,13 @@ import {
  * 不可阻挡 meanwhile (he lets go of the enemies he blocks), the blast, the 【移动】 and the 25 s on arrival.
  */
 export const S3_THROW = 16 / 30;
+
+/**
+ * S1 必须促成的接触's clip in the client (skchr_ulpia_1, DESIGN §37.548): the anchor leaves on frame 23 of Skill_1_Begin at the
+ * enemy picked as it starts; he stands there until it is back and 1 s more (`_minPostDelayWhenProjectileInvalid`) [ASSUMED: its
+ * flight, which the simulation does not have, is not counted].
+ */
+export const S1_CAST = Object.freeze({ time: 53 / 30, hit: 23 / 30 });
 export const ANCHOR_SPEED = 15;
 const THROW_KEY = 'ulpia:s3:throw';
 
@@ -49,14 +56,17 @@ export default {
       skills: lazySkills({
         skchr_ulpia_1: () => ({
           kind: instantKind(chess, def),
-          onStart({ battle, unit }) {
-            // "向前方扔出船锚": the anchor goes beyond his own reach first (pulling what he already hits is moot), then
-            // unblocked ground enemies, then the usual target order
+          cast: S1_CAST,
+          // "向前方扔出船锚": the anchor goes beyond his own reach first (pulling what he already hits is moot), then
+          // unblocked ground enemies, then the usual target order
+          aim({ battle, unit }) {
             const list = enemiesInGrid(battle, unit, skillGrid(chess, def) ?? unit.rangeGrid);
             const reach = (e) => inRange(unit, e);
             // the anchor is a 捕网 (PRTS 备注 "实际效果为捕网而非拖拽"); 雪雉's 捕网 is "不对空" (PRTS 雪雉 备注) — [ASSUMED] the same
             // for this one: it never lands on or catches air units (FLY, 近地悬浮, 浮空)
-            const main = list.find((e) => !reach(e) && !e.blockedBy && !e.isFlying) ?? list.find((e) => !e.blockedBy && !e.isFlying) ?? list.find((e) => !e.isFlying);
+            return [list.find((e) => !reach(e) && !e.blockedBy && !e.isFlying) ?? list.find((e) => !e.blockedBy && !e.isFlying) ?? list.find((e) => !e.isFlying)].filter(Boolean);
+          },
+          onCast({ battle, unit, targets: [main] }) {
             if (!main) return;
             const near = battle.foesInRadius(main.x, main.y, RING1).filter((e) => !e.isFlying && !e.s.flags.untargetable && !e.s.flags.sleep)
               .sort((a, b) => (a === main ? -1 : b === main ? 1 : 0) || dist(a, main) - dist(b, main) || a.spawnSeq - b.spawnSeq)

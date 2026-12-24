@@ -201,7 +201,7 @@ const SOURCES = [
   ['崖心 S1 锁链勾爪', 'chess_char_2_03_a', 0, true, true],
   ['崖心 S2 束缚链', 'chess_char_2_03_a', 1, true, true],
   ['见行者 S1 护身射击', 'chess_char_3_07_a', 0, true, false],
-  ['见行者 S2 惊爆射击', 'chess_char_3_07_a', 1, true, true],
+  ['见行者 S2 惊爆射击', 'chess_char_3_07_a', 1, true, false],   // the client's selectors: `_targetMotion` 1, ground (§37.548)
   ['薄绿 S2 聚能涡旋', 'chess_char_3_08_a', 1, true, true],
   ['莫斯提马 S3 序时之匙', 'chess_char_4_02_a', 2, true, true],
   ['歌蕾蒂娅 S1', 'chess_char_4_12_a', 0, true, true],

@@ -122,7 +122,7 @@ test('S1 红桃K (MANUAL, data DEFAULT, 22 / 19 SP): cast like an attack — tha
     u.skill.gainSp(999);
     const n0 = from(h, u).length;
     assert.ok(h.runUntil(() => u.skill.activations === 1, 4), `T${tier}: cast on her next attack`);
-    // §37.522: the grenade's strike, then its flight, is after the swing's wind-up
+    // the grenade leaves on frame 12 of the skill's own clip, then flies (§37.548)
     assert.ok(h.runUntil(() => from(h, u).length > n0, 3), `T${tier}: the grenade`);
     const shot = from(h, u).slice(n0);
     const id = shot[0].dmg.attackId;
@@ -139,7 +139,9 @@ test('S1 红桃K (MANUAL, data DEFAULT, 22 / 19 SP): cast like an attack — tha
     const n1 = from(h, u).length;
     h.run(6);
     const later = from(h, u).slice(n1);
-    assert.ok(later.length >= 2 && later.every((c) => !c.dmg.isSkill && Math.abs(c.amount - u.s.atk) < 1e-6), `T${tier}: plain attacks again`);
+    // (the first one may still find it stunned: 落井下石's ×1.21)
+    assert.ok(later.length >= 2 && later.every((c) => !c.dmg.isSkill && [1, 1.21].some((k) => Math.abs(c.amount - u.s.atk * k) < 1e-6 * u.s.atk)), `T${tier}: plain attacks again`);
+    assert.ok(Math.abs(later.at(-1).amount - u.s.atk) < 1e-6, `T${tier}: ×1 once the stun is over`);
     done(h);
   }
 });
@@ -158,20 +160,18 @@ test('S2 惊吓盒子 (AUTO, data DEFAULT, 11 / 10 SP): the next attack plants a
     u.skill.gainSp(999);
     const n0 = from(h, u).length;
     assert.ok(h.runUntil(() => u.skill.activations === 1, 4), `T${tier}: cast`);
-    const tCast = h.b.time;   // the mine is armed now
-    assert.equal(from(h, u).length, n0, `T${tier}: that attack made no hit`);
-    // its swing strikes after the wind-up (§37.522): the cast's attack is cancelled then, not only in the cast's tick
-    const atks0 = u.stats.attacks;
-    assert.ok(h.runUntil(() => !u.swing, 1));
-    assert.deepEqual([from(h, u).length, u.stats.attacks], [n0, atks0], `T${tier}: the swing the cast started struck nothing`);
+    // in place of an attack: the mine on frame 8 of the skill's 84-frame clip, her next attack one interval after the cast (§37.548)
+    const atks0 = u.stats.attacks, t0 = u.skill.lastStart;
+    const tCast = h.castHits(u);   // the mine is armed now
+    assert.equal(Math.round((tCast - t0) * 30), 8, `T${tier}: frame 8`);
+    assert.deepEqual([from(h, u).length, u.stats.attacks, u.swing], [n0, atks0, null], `T${tier}: that attack made no hit`);
     const [m] = minesOf(h, u);
     assert.ok(m && m.alive, `T${tier}: a mine`);
     assert.deepEqual([m.tileR, m.tileC], [10, 7], `T${tier}: under the targetable ground enemy (of the four, by her order)`);
     assert.deepEqual([!!m.s.flags.untargetable, m.profile.noAttack, m.s.blockCnt, m.base.maxHp], [true, true, 0, mv.stats.maxHp], `T${tier}: untargetable trap, no attack, blocks nothing`);
     const atk = u.s.atk;
-    const t0 = tCast;
     assert.ok(h.runUntil(() => !m.alive, 3), `T${tier}: goes off`);
-    assert.ok(Math.abs(h.b.time - t0 - 1.5) < 0.07, `T${tier}: 1.5 s after it was armed (at once: an enemy on it) — ${h.b.time - t0}`);
+    assert.ok(Math.abs(h.b.time - tCast - 1.5) < 0.07, `T${tier}: 1.5 s after it was armed (at once: an enemy on it) — ${h.b.time - tCast}`);
     const blast = from(h, m);
     assert.deepEqual(new Set(blast.map((c) => c.target)), new Set([e, g]), `T${tier}: the ground enemies within 1.35`);
     for (const c of blast) {
@@ -200,6 +200,7 @@ test('S2 惊吓盒子: no free deployable tile in her range ⇒ the skill does n
   two.h.spawn('enemy_dummy', { pos: [10, 8] });   // on floor: 1.0 from (11, 8), √(1 + 9) from (9, 5)
   two.u.skill.gainSp(999);
   assert.ok(two.h.runUntil(() => two.u.skill.activations === 1, 4));
+  two.h.castHits(two.u);
   assert.deepEqual(minesOf(two.h, two.u).map((m) => [m.tileR, m.tileC]), [[11, 8]], 'the free tile nearest to the enemy');
   done(two.h);
 
@@ -207,6 +208,7 @@ test('S2 惊吓盒子: no free deployable tile in her range ⇒ the skill does n
   const fly = h.spawn('enemy_fly', { pos: [10, 7] });
   u.skill.gainSp(999);
   assert.ok(h.runUntil(() => u.skill.activations === 1, 4), 'a flyer in range: cast');
+  h.castHits(u);
   const [m] = minesOf(h, u);
   assert.ok(m && m.alive, 'a mine on a free tile of her range (drawn: no ground enemy to place it by)');
   h.run(30);
@@ -239,11 +241,9 @@ test('S3 D12 (MANUAL, data DEFAULT, 42 / 39 SP from 14 / 17): bombs on the 3 ene
     assert.ok(h.runUntil(() => u.skill.activations === 1, 4), `T${tier}: cast`);
     const atk = u.s.atk;
     h.b.addBuff(u, { key: 'test:atk', mods: { atkPct: 1 } });
-    h.run(0.1);
-    assert.equal(from(h, u).length, n0, `T${tier}: that attack made no hit`);
     const atks0 = u.stats.attacks;
-    assert.ok(h.runUntil(() => !u.swing, 1));
-    assert.equal(u.stats.attacks, atks0, `T${tier}: the swing the cast started struck nothing (its strike comes after the wind-up, §37.522)`);
+    h.castHits(u);   // the bombs leave on frame 15 of the skill's own clip (§37.548)
+    assert.deepEqual([from(h, u).length, u.stats.attacks, u.swing], [n0, atks0, null], `T${tier}: no attack meanwhile`);
     h.run(1);
     assert.ok(h.hooksOf('damaged').every((c) => !c.dmg.tags?.includes('cqbw:d12')), `T${tier}: nothing before 3 s`);
     h.run(2.6);
@@ -272,6 +272,7 @@ test('S3 D12 (MANUAL, data DEFAULT, 42 / 39 SP from 14 / 17): bombs on the 3 ene
   const by = h.spawn('enemy_dummy', { pos: [10, 9.1] });   // outside her range and her 1.0 splash, 1.1 from the target
   u.skill.gainSp(999);
   assert.ok(h.runUntil(() => u.skill.activations === 1, 4), 'cast');
+  h.castHits(u);
   h.run(0.8);
   assert.ok(on(h, by).length === 0, 'the bomb landed, nothing yet');
   h.b.kill(target, null);
@@ -281,6 +282,7 @@ test('S3 D12 (MANUAL, data DEFAULT, 42 / 39 SP from 14 / 17): bombs on the 3 ene
   const t2 = two.h.spawn('enemy_dummy', { pos: [10, 8] });
   two.u.skill.gainSp(999);
   assert.ok(two.h.runUntil(() => two.u.skill.activations === 1, 4));
+  two.h.castHits(two.u);
   two.h.run(0.8);
   two.h.b.retreat(two.u);
   two.h.run(3);
@@ -398,6 +400,7 @@ test('ART-X stage 3 落井下石: +1 SP (forced, under 阻回 too) when her proj
     h.b.removeBuff(u, 'test:disarm');
     u.skill.gainSp(999);
     assert.ok(h.runUntil(() => u.skill.activations === 1, 4), `S${skill + 1}: cast`);
+    h.castHits(u);   // the mine is laid in an attack's place: 缴械 before that would stop it (§37.548)
     h.b.addBuff(u, { key: 'test:disarm', flags: { disarm: true } });
     assert.ok(h.runUntil(() => !weak.alive, 5), `S${skill + 1}: the ${skill === 1 ? 'mine' : 'bomb'} knocks it out`);
     const killer = h.hooksOf('death').find((c) => c.unit === weak)?.killer;
@@ -438,6 +441,7 @@ test('ART-X trait: ×1.1 on her damage to a blocked enemy (main and splash), sta
     assert.ok(blockedE.blockedBy && !free.blockedBy);
     u.skill.gainSp(999);
     assert.ok(h.runUntil(() => u.skill.activations === 1, 4));
+    h.castHits(u);
     const [m] = minesOf(h, u);
     assert.deepEqual([m.tileR, m.tileC], [10, 7], `T${tier} ${mod}: the free tile under an enemy`);
     assert.equal(m.def.traitBb.atk_scale ?? 1, mod === X ? 1.1 : 1, `T${tier} ${mod}: the token's trait`);

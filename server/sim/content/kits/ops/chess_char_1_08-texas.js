@@ -3,10 +3,16 @@
 
 import { num, talentBb, enemiesInGrid, skillBbOf, RING1 } from '../shared/tier1.js';
 
+/**
+ * S2 剑雨's clip in the client (skchr_texas_2, DESIGN §37.548): 65 frames without a strike frame — the first hit `_preDelay` 0.5 s
+ * after the cast, the second `_triggerDelta` 0.7667 s later, each on the enemies there at that moment.
+ */
+export const S2_CAST = Object.freeze({ time: 65 / 30, hits: Object.freeze([15 / 30, 38 / 30]), aim: 'each' });
+
 export default {
   // ---------------------------------------------------------------------------------------------------------------
   // 1_08 德克萨斯 剑雨: +cost DP; every enemy around (skill grid) takes two hits of atk_scale × ATK arts and is
-  // stunned `stun` s — air units too (PRTS 备注 "※可对空"). 战术快递: +cost initial DP. (Elite hidden runtime_cost −4
+  // stunned `stun` s — air units too (PRTS 备注 "※可对空"), over her 65-frame clip (S2_CAST). 战术快递: +cost initial DP. (Elite hidden runtime_cost −4
   // "首次部署时部署费用-4": the initial deployment is free in battle ⇒ no effect.)
   // Alternate S1 冲锋号令·γ型 (AUTO, no target): +cost DP at once. An AUTO skill keeps its normal rule in this mode
   // (research 03 §1.4: only MANUAL skills are converted by the trigger table) ⇒ it fires as soon as SP is full.
@@ -23,14 +29,19 @@ export default {
     },
     skill: {
       kind: 'instant',
-      onStart({ battle, unit }) {
-        battle.addDp(unit.ownerId, num(bb.cost), unit);
-        battle.fx('dp', { x: unit.x, y: unit.y, n: num(bb.cost), id: unit.id });
+      cast: S2_CAST,
+      aim({ battle, unit }) {
         const grid = def?.skill?.rangeGrid;
-        const foes = grid ? enemiesInGrid(battle, unit, grid) : battle.foesInRadius(unit.x, unit.y, RING1).filter((e) => !e.s.flags.untargetable);
+        return grid ? enemiesInGrid(battle, unit, grid) : battle.foesInRadius(unit.x, unit.y, RING1).filter((e) => !e.s.flags.untargetable);
+      },
+      onCast({ battle, unit, hit, targets }) {
+        if (hit === 0) {   // the DP come with the first hit (the prefab's `_onlyRunOnce` action)
+          battle.addDp(unit.ownerId, num(bb.cost), unit);
+          battle.fx('dp', { x: unit.x, y: unit.y, n: num(bb.cost), id: unit.id });
+        }
         battle.fx('aoe', { x: unit.x, y: unit.y, radius: 2, id: unit.id, skill: 'swordRain' });
-        for (const e of foes) {
-          for (let i = 0; i < 2 && e.alive; i++) battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale), type: 'arts', isSkill: true, tags: ['skill'] });
+        for (const e of targets) {
+          battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale), type: 'arts', isSkill: true, tags: ['skill'] });
           if (e.alive) battle.applyStatus(e, 'stun', { duration: num(bb.stun), source: unit });
         }
       },

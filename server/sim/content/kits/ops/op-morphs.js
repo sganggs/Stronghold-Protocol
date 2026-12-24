@@ -31,7 +31,6 @@
 import { isHpLoss, reserveTransfer } from '../../../attack.js';
 import { absoluteRangeKeys } from '../../../targeting.js';
 import { bodyInRange } from '../../../body.js';
-import { lockTargets, lockedTargets } from '../shared/castTargets.js';
 import { COLS } from '../../../constants.js';
 import { num, talentBb, traitBb, skillRec, up } from '../shared/tier1.js';
 
@@ -283,18 +282,18 @@ export default {
             const st = stateOf(unit);
             st.s1Cast = st.s1;
             st.s1 = 0;
-            // whom it hits is picked now too (../shared/castTargets.js)
             const keys = new Set(unit.rangeKeys ?? []);
-            lockTargets(unit, battle.enemiesInKeys([...keys], unit, { ...unit.profile, hitSleep: true }));
-            st.s1Ghosts = allGhosts(battle).filter((g) => keys.has(tileKey(g.tileR, g.tileC)));
+            st.s1Ghosts = allGhosts(battle).filter((g) => keys.has(tileKey(g.tileR, g.tileC)));   // whom it hits is picked now too
           },
-          onCast({ battle, unit }) {
+          aim: ({ battle, unit }) => battle.enemiesInKeys([...(unit.rangeKeys ?? [])], unit, { ...unit.profile, hitSleep: true }),
+          aimAs: { canHitFly: true, hitSleep: true },
+          onCast({ battle, unit, targets }) {
             const stacks = stateOf(unit).s1Cast;
             // PRTS 备注: 「技能所述倍率 × (1 + 0.15×消耗层数)」 (方舟测评#80 8:05: the stacks add, two are 1 + 0.15 + 0.15)
             const scale = num(b1.base_atk_scale) * (1 + num(b1.extra_atk_scale) * stacks);
             if (!(scale > 0)) return;
             const amount = unit.s.atk * scale;
-            for (const e of lockedTargets(battle, unit, { ...unit.profile, hitSleep: true })) {
+            for (const e of targets) {
               battle.dealDamage(unit, e, { amount, type: 'arts', isSkill: true, ignoreSleep: true, tags: ['skill', 'morphs:s1'] });
             }
             for (const g of stateOf(unit).s1Ghosts ?? []) {

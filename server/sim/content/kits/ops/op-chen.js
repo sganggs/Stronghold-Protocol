@@ -104,11 +104,14 @@ export default {
           // 白铁's 铁钳号·原型机 (a registered ally target) is drawn on like an enemy, after every enemy (嘲讽等级 −2) — the
           // owner's rule of 2026-10-08; its kit cancels the hits [ASSUMED] (skills.js allyTargetsOk)
           allyTargets: true,
-          onStart({ battle, unit }) {
+          cast: 'client',   // the draw on the clip's strike frame, on those in range as it starts (§37.548)
+          aim({ battle, unit }) {
             const list = battle.enemiesInKeys(keysOf(unit, grid2), unit, AIR);
             sortEnemyTargets(battle, unit, list, null);
             list.push(...battle.allyTargetsInKeys(keysOf(unit, grid2), unit));
-            const v = list.slice(0, Math.max(1, Math.floor(num(b2.max_target, 1))));
+            return list.slice(0, Math.max(1, Math.floor(num(b2.max_target, 1))));
+          },
+          onCast({ battle, unit, targets: v }) {
             battle.fx('slash', { x: unit.x, y: unit.y, id: unit.id, n: v.length, skill: 'chen:draw' });
             const amount = () => unit.s.atk * num(b2.atk_scale, 1);
             for (const e of v) {

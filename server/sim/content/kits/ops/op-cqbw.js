@@ -32,11 +32,10 @@
 //   影响，也会令W获得1点技力（无视阻回）": +sp SP (forced) when her projectile — a normal attack, 红桃K, a D12 bomb — knocks out an
 //   enemy of her range, or one of her mines knocks out any enemy.
 // - S1 红桃K (MANUAL, data DEFAULT): "立即发射一枚榴弹…并使命中目标晕眩" — cast like an attack (prefab
-//   `_shouldCastLikeAttack`): the attack it is cast for throws the grenade at her target instead (an instant skill with
-//   an attack override): atk_scale × ATK physical to every enemy within GRENADE_RADIUS (PRTS 备注 "榴弹爆炸范围半径为1.2"),
+//   `_shouldCastLikeAttack`: when she is about to attack), a shot of its own clip (§37.548) at her target: atk_scale × ATK physical to every enemy within GRENADE_RADIUS (PRTS 备注 "榴弹爆炸范围半径为1.2"),
 //   air units too (selector `_targetMotion` 3), each stunned `stun` s after its hit.
-// - S2 惊吓盒子 (AUTO, data DEFAULT — "下次攻击变为…埋下地雷"): the attack it is cast for plants a 此面向敌 on a free deployable
-//   tile of her range instead (melee or ranged: 此面向敌 "部署位置=全部位"). PRTS 备注: "攻击范围内不存在可部署位时，技能不会
+// - S2 惊吓盒子 (AUTO, data DEFAULT — "下次攻击变为…埋下地雷"): in place of that attack (a client ReplacementSkill: her interval starts at
+//   the cast) she plants a 此面向敌 on the strike frame of its clip, on a free deployable tile of her range (melee or ranged: 此面向敌 "部署位置=全部位"). PRTS 备注: "攻击范围内不存在可部署位时，技能不会
 //   发动" (the cast is refused and keeps its SP — prefab `_cancelIfSearchTargetFailed`), "召唤物部署优先级：可选敌人中点所在
 //   地块（按地块上所有可选敌人中最高仇恨值降序）>距离其它可选敌人最近地块>其它地块（随机排序）" — targetable ground enemies
 //   (the selector's `_targetMotion` 1), 仇恨值 read as her target order [ASSUMED], the nearest tile measured from its centre
@@ -226,6 +225,7 @@ export default {
       skills: {
         [S1]: {
           kind: 'instant',
+          cast: 'client',   // a shot of its own beside her attacks (§37.548)
           attack: {
             atkScale: num(b1.atk_scale, 1),
             splashRadius: GRENADE_RADIUS,
@@ -237,10 +237,10 @@ export default {
         },
         [S2]: {
           kind: 'instant',
-          onStart({ battle, unit }) {
+          cast: 'client',   // in place of an attack; the mine is planted on the clip's strike frame, on a tile free then (§37.548)
+          onCast({ battle, unit }) {
             const tile = mineTile(battle, unit);
-            if (!tile) return; // (the activate guard below refuses such a cast)
-            unit.mem.cqbwCastAt = battle.time; // this attack plants the mine instead
+            if (!tile) return; // (the activate guard below refuses a cast with none)
             const def = battle.tokenDef(MINE, unit);
             const life = num(tokTalent(def, 'duration')?.bb?.duration, MINE_LIFE);
             const m = battle.spawnToken(unit, MINE, tile[0], tile[1], { kit: mineKit(unit, def), untargetable: true, duration: life });
@@ -249,16 +249,17 @@ export default {
         },
         [S3]: {
           kind: 'instant',
-          onStart({ battle, unit }) {
-            unit.mem.cqbwCastAt = battle.time; // this attack throws the bombs instead
-            const cached = unit.s.atk * unit.s.atkScaleMul; // 技能开启瞬间的缓存攻击力
+          cast: 'client',   // the bombs leave on the clip's strike frame, at the enemies picked as it starts (§37.548)
+          onStart({ unit }) { unit.mem.cqbwAtk = unit.s.atk * unit.s.atkScaleMul; }, // 技能开启瞬间的缓存攻击力
+          aim({ battle, unit }) {
             const n = Math.max(1, Math.floor(num(b3.max_target, 3)));
             const pool = battle.enemiesInKeys(unit.rangeKeys, unit, AIR);
             for (const e of battle.blockedTargets(unit, AIR)) if (!pool.includes(e)) pool.push(e);
             sortEnemyTargets(battle, unit, pool, null);
             pool.sort((a, b) => b.hp - a.hp); // 生命值最多 (stable: her order breaks ties)
-            for (const e of pool.slice(0, n)) throwBomb(battle, unit, e, cached, b3, blocked);
+            return pool.slice(0, n);
           },
+          onCast({ battle, unit, targets }) { for (const e of targets) throwBomb(battle, unit, e, unit.mem.cqbwAtk, b3, blocked); },
         },
       },
       talents: [
@@ -324,15 +325,6 @@ export default {
         }
         // ART-Y: 攻击时无视敌人100点的防御力
         statBuff(battle, unit, 'trait:cqbw:pierce', { defIgnoreFlat: num(tb.def_penetrate_fixed) });
-        // 惊吓盒子 / D12 are cast like an attack: the attack they are cast for makes no hit of its own
-        if (sid === S2 || sid === S3) {
-          battle.on('beforeAttack', (ctx) => {
-            // the attack whose swing the cast started — struck after its wind-up (ai.js performAttack `startedAt`, §37.522)
-            if (ctx.attacker !== unit || unit.mem.cqbwCastAt == null || Math.abs(ctx.startedAt - unit.mem.cqbwCastAt) > 1e-6) return;
-            unit.mem.cqbwCastAt = null;
-            ctx.targets = [];
-          }, { owner: unit, priority: 100 });
-        }
         if (sid === S2) {
           // "攻击范围内不存在可部署位时，技能不会发动": every activation is refused while her range has no free deployable
           // tile — the SP stays (non-enumerable: never serialised; the pattern of 6_06 莎草)

@@ -27,10 +27,25 @@ prefab found, the name rules stay):
                                     clip while the skill is on
   … "again"?                        [clip | null, …]: of the 1st, 2nd redeployment inside the skill (贝洛内 S3 lands and returns)
   (a row of ordinary attacks with one of these: { "plain": 1, "mode"?, … })
+  … "carried"?                      { "attack"?, "idle"? }: of the ordinary attacks and between them as long as the skill is carried,
+                                    on or not, where they are others than usual (引星棘刺 S3, 望 S2, 傀影 S2, 安洁莉娜 S2)
   … "opening"?                      { "begin"?, "hold", "end"?, "seconds" }: a pose held first (泥岩 S3 asleep for 10 s)
+
+--casts writes a second table, one row per skill whose ability plays one clip once (DESIGN §37.548; null: none — a buff, a pose, a mode):
+  { "clip": clip, "begin"?: clip,
+    "own": 1            the client's CastSkill: a cast of its own, the attack's cooldown goes on beside it (absent: a
+                        ReplacementSkill, in place of an attack and its interval),
+    "by": "clip"        `_timeMode` 1 / 3: the ability lasts its clip at its own speed (absent: 0, by the attack interval),
+    "fit": "squeeze"    `_maxAnimScale` -1: the clip is sped up when the interval is shorter than it
+         | "stretch"    … and slowed down when it is longer (a three-part clip without `_fixAnimWhenCooldownSlow`),
+    "aim": "hit"        `_selectTargetTiming` 1: the targets are picked on the strike frame (absent: as the clip starts)
+         | "each"       … 2: anew for every hit (陈 S3),
+    "events": 1         `_waitAttackEventForAllAttacks`: a hit on every strike frame of the clip (absent: on the first one only),
+    "more": [n, s]      `_additionalTimes` without it: n more hits, s seconds (`_triggerDelta`) apart }
 
 Usage:
   .venv-extract/bin/python -I tools/local-extract/skill_clips.py --out tools/assets/operator-clips.json [--raw <file>]
+      [--casts tools/assets/operator-casts.json]
       [--game <install or AB root>] [--only char_010_chen,…]
 --raw also writes what each row came from. Needs UnityPy + lz4 (tools/local-extract/requirements.txt); never writes game files.
 """
@@ -74,7 +89,12 @@ def tree(objects, transform):
             pid = (ref.get('component') or ref)['m_PathID']
             obj = objects.get(pid)
             if obj is not None and obj.type.name == 'MonoBehaviour':
-                fields = {k: v for k, v in ((k, plain(v)) for k, v in obj.read_typetree().items() if not k.startswith('m_')) if v not in EMPTY}
+                body = obj.read_typetree()
+                fields = {k: v for k, v in ((k, plain(v)) for k, v in body.items() if not k.startswith('m_')) if v not in EMPTY}
+                if '_recoverSpIfTargetDead' in body:   # only a ReplacementSkill has the field, only a CastSkill the other (their
+                    fields['#own'] = 0                 # class names sit in another bundle)
+                elif '_switchToState' in body:
+                    fields['#own'] = 1
                 rows.append((here, f'@{pid}', fields))
         for child in node['m_Children']:
             walk(objects[child['m_PathID']].read_typetree(), here)
@@ -230,6 +250,11 @@ REDEPLOY = re.compile(r'(?i)^S(\d)_?(Respawn|Resapwn|Reborn|Restore)')
 
 # Skills whose cast is two abilities in a row, each with a clip of its own (艾丽妮 S3: a slash, then her shots).
 IN_A_ROW = ('skchr_irene_3', 'skchr_chyue_2')
+# a skill whose carrier stands in a mode with clips of its own all along, the skill on or not: the root skill's `_defaultModeIndex`
+# with nothing that switches away from it (止颂 S2, 弑君者 leave theirs with the skill's own time), or a mode buff without an end (凯瑟琳 S1)
+CARRIED = ('skchr_thorn2_3', 'skchr_wang_2', 'skchr_phatom_2', 'skchr_cathy_1', 'skchr_aglina_2', 'skchr_aglina_3')
+# a moment whose mode a later cast switches to for good (重岳 S3's 【变身】: render/units.js FORMS)
+CHANGES = ('skchr_chyue_3',)
 
 
 def skill_row(comps, slot, modes, keys, between, values):
@@ -378,9 +403,45 @@ def skill_row(comps, slot, modes, keys, between, values):
     if own['die'] == row.get('end'):   # (Mon3tr S3 leaves for her way back with it)
         own['die'] = None
     own = {k: v for k, v in own.items() if v}
+    name = comps[0][0].split('/')[0]
+    if name in CHANGES:
+        row = {'cast': casts[0][1]}
+    if name in CARRIED:
+        held = next((f['_defaultModeIndex'] for _, _, f in comps if (f.get('_defaultModeIndex') or -1) >= 0), main)
+        stance, usual = mode_clips(modes[held], keys), {'attack': base['attack'][0], 'idle': base['idle']}
+        stance = {'attack': next(iter(stance['attack']), None), 'idle': stance['idle']}
+        if not row.get('hold'):   # (安洁莉娜 keeps the clips of the skill itself; 望's clip is his pieces' order: CastTokenSkill)
+            row = {'cast': casts[0][1]} if casts and name != 'skchr_wang_2' else {'plain': 1}
+        row['carried'] = {k: v for k, v in stance.items() if v and v != usual[k]}
     if own:
         row = {**(row or {'plain': 1, **({'mode': 1} if picked else {})}), **own}
     return row or ('mode' if picked else 'attack'), evidence
+
+
+def cast_row(comps, keys):
+    """The --casts row of one skill, or None. The first ability with a clip that waits for its strike frame is the cast (an enemy's
+    and an empty tile's variant play the same one: 锡人 S2)."""
+    clip = lambda key: keys.get(key) if key else None  # noqa: E731
+    own = next((f['#own'] for _, _, f in comps if '#own' in f), None)
+    if own is None:
+        return None
+    for path, _, f in comps:
+        if not f.get('_waitForAttackEvent') or not ('_cooldownKey' in f):
+            continue
+        parts = next((g for p, _, g in comps if p == path and clip(g.get('_oneshotAnim'))), {})
+        shown = clip(f.get('_animKey')) or clip(parts.get('_oneshotAnim'))
+        if not shown:
+            continue
+        row = {'clip': shown, 'begin': clip(parts.get('_beginAnim')), 'own': own, 'by': 'clip' if f.get('_timeMode') in (1, 3) else None}
+        if f.get('_maxAnimScale') == -1.0:
+            row['fit'] = 'stretch' if parts and not parts.get('_fixAnimWhenCooldownSlow') else 'squeeze'
+        row['aim'] = {1: 'hit', 2: 'each'}.get(f.get('_selectTargetTiming'))
+        if f.get('_waitAttackEventForAllAttacks'):
+            row['events'] = 1
+        elif f.get('_additionalTimes'):
+            row['more'] = [f['_additionalTimes'], round(f.get('_triggerDelta', 0), 3)]
+        return {k: v for k, v in row.items() if v}
+    return None
 
 
 def game_table(name):
@@ -404,6 +465,7 @@ def main():
     ap.add_argument('--only', help='character ids, comma separated')
     ap.add_argument('--out', type=Path, required=True)
     ap.add_argument('--raw', type=Path, help='also write what each row came from')
+    ap.add_argument('--casts', type=Path, help='also write how each cast is timed')
     args = ap.parse_args()
     base = locate_client(args.game)
     if not base:
@@ -417,7 +479,7 @@ def main():
         wanted = {c: wanted[c] for c in args.only.split(',')}
     table = game_table('skill_table.json')
     values = lambda skill_id: {b['key']: b['value'] for b in ((table.get(skill_id) or {}).get('levels') or [{}])[-1].get('blackboard', [])}  # noqa: E731
-    out, raw, missing = {}, {}, []
+    out, raw, casts, missing = {}, {}, {}, []
     with client_bundles(base, log=lambda msg: print(msg, file=sys.stderr)) as root:
         skills = {}
         for bundle in bundle_paths.glob_bundles(root / 'battle/prefabs', '[[]uc[]]skills*.ab'):
@@ -429,17 +491,22 @@ def main():
             if not modes or not keys:
                 missing.append(char_id)
                 continue
-            rows = []
+            rows, timed = [], []
             for slot, skill_id in enumerate(ids):
                 comps = skills.get(skill_id) or skills.get(re.sub(r'\[\d+\]$', '', skill_id or ''))
                 row, evidence = skill_row(comps, slot, modes, keys, between, values(skill_id)) if comps else (None, None)
                 if comps is None:
                     missing.append(skill_id)
                 rows.append(row)
+                timed.append(cast_row(comps, keys) if comps else None)
                 raw[f'{char_id}/{slot}'] = {'skill': skill_id, 'row': row, **(evidence or {})}
             out[char_id] = rows
+            if any(timed):
+                casts[char_id] = timed
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text('{\n' + ',\n'.join(f'"{c}": {json.dumps(r, ensure_ascii=False)}' for c, r in out.items()) + '\n}\n', encoding='utf-8')
+    if args.casts:
+        args.casts.write_text('{\n' + ',\n'.join(f'"{c}": {json.dumps(r, ensure_ascii=False)}' for c, r in casts.items()) + '\n}\n', encoding='utf-8')
     if args.raw:
         args.raw.write_text(json.dumps(raw, ensure_ascii=False, indent=0) + '\n', encoding='utf-8')
     print(f'{len(out)} characters, {sum(len(r) for r in out.values())} skills; without a prefab: {", ".join(dict.fromkeys(filter(None, missing))) or "none"}')

@@ -30,11 +30,10 @@
 // - S1 抑扬格 (AUTO, attack SP, data DEFAULT — an AUTO attack buff waits for her next attack): ATK +atk until she leaves the
 //   field ("持续时间无限": a toggle), and every attack meanwhile `prob` to deal ×atk_scale (one roll per attack).
 // - S2 点题 (MANUAL, 2 charges, data SKILL_RANGE on its 3-1): passive — the typewriter's redeploy time ×respawn_time;
-//   active — 3 attacks at once ("立即": the cast takes the next attack now) on one target of the 3-1, atk_scale × ATK each:
+//   active — 3 attacks at once, on the strike frame of the skill's own clip (§37.548: beside her attacks), on one target of the 3-1, atk_scale × ATK each:
 //   the first a physical 普通伤害 attack, the other two physical 持续伤害 (PRTS 伤害分类: tags 'dot', not dodgeable).
-//   PRTS 备注 "仅在干员自身范围内有可攻击目标时可释放": the data's SKILL_RANGE fires for any enemy of the 3-1, untargetable
-//   ones too; the cast then waits (pending) for an attackable target — reported as an open question (the 备注 reading
-//   of the strategy would be the basic one on her own range).
+//   PRTS 备注 "仅在干员自身范围内有可攻击目标时可释放": the data's SKILL_RANGE tries for any enemy of the 3-1, untargetable
+//   ones too; one she can attack must stand there (castIf) [ASSUMED: 自身范围 = the 3-1 the skill selects in].
 // - S3 锐笔速写 (MANUAL, data ACTIVE_RANGE on its 3-1): range 3-1 while it runs, attack interval base_attack_time s (−0.6 on
 //   1.6 s), every attack atk_scale × ATK, bgsnow_s_3[atk_up].atk_scale × ATK on the 正前方3格 (the 3-2 line, her tile
 //   included [ASSUMED]).
@@ -180,10 +179,11 @@ export default {
         [S1]: { kind: 'toggle', mods: { atkPct: num(b1.atk) } },
         [S2]: {
           kind: num(s2?.maxChargeTime, 1) > 1 ? 'charges' : 'instant',
+          cast: 'client',   // a shot of its own beside her attacks (§37.548)
+          castIf: ({ battle, unit }) => battle.enemiesInKeys(absoluteRangeKeys(s2?.rangeGrid ?? unit.rangeGrid, unit.tileR, unit.tileC, unit.dir, 0), unit, unit.profile).length > 0,
           // the 3-1 selects the target; her attack range stays her own (a 技能范围, not a range change)
           targeting: { rangeGrid: s2?.rangeGrid ?? null, showOwnRange: true },
           attack: { atkScale: s2Scale, onHit({ battle, unit, target }) { precisFollowUps(battle, unit, target, s2Scale); } },
-          onStart({ unit }) { unit.atkCd = 0; }, // "立即": the pending attack goes off now when a target is there
         },
         [S3]: {
           kind: 'duration',

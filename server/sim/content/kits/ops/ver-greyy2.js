@@ -56,7 +56,8 @@ function greyy2(_bb, chess, def) {
     };
     if (id === S2) return {
       kind: chargeKind(rec),
-      onStart({ battle, unit }) { launchBall(battle, unit, sbb); },
+      cast: 'client',   // the ball leaves on the clip's strike frame, at whoever is there then (§37.548)
+      onCast({ battle, unit }) { launchBall(battle, unit, sbb); },
     };
     return { kind: 'instant' };
   });

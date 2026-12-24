@@ -39,7 +39,7 @@
 //   bullet of S1 too; never a reload), lost on a new target, gone when she leaves the field.
 // - S1 脱身矢 (MANUAL, 2 charges, data DEFAULT): "立即用额外特殊子弹攻击目标，造成相当于攻击力N%的物理伤害并将其中等力度地推开，
 //   若将其击倒则使下次装填额外加装1发子弹". PRTS 备注: "'额外特殊子弹'实际为无需消耗子弹的一次攻击，可受特性加成" — an attack
-//   at once (Battle.forceAttack; the cast's normal attack follows as usual) at atk_scale × ATK × the trait scale that takes no
+//   of the skill's own clip (§37.548; her attacks' cooldown runs on beside it) at atk_scale × ATK × the trait scale that takes no
 //   bullet; a 中力 (bb force) push along her facing, radial at 力度 −1 when the target is off it (PRTS "推动方向默认为自身朝
 //   向，因角度过大变为径向推力时，力度仅-1": the engine's directional rule with a −1 instead of −2); a kill adds bb cnt bullets
 //   to the next reload ("额外装填效果可叠加并于下1次装填时一同生效"). With an empty magazine (no attack to wait for) the cast
@@ -150,6 +150,7 @@ export default {
       skills: {
         [S1]: {
           kind: num(skillRec(chess, S1)?.maxChargeTime, 1) > 1 ? 'charges' : 'instant',
+          cast: 'client',
           // the special bullet: an attack that spends no bullet (its own afterAttack) and takes the trait scale
           attack: {
             atkScale: num(b1.atk_scale, 1),
@@ -164,12 +165,6 @@ export default {
               if (d >= PUSH_DIRECTIONAL_MIN_DIST && vx * fc + vy * fr >= d * Math.SQRT1_2) battle.push(target, force, { from: unit, dir: { x: fc, y: fr }, fixed: true });
               else battle.push(target, force - 1, { from: unit });
             },
-          },
-          onStart({ battle, skill, unit }) {
-            if (battle.forceAttack(unit)) return;
-            // nobody to shoot after all: no cast
-            skill.pending = false;
-            skill.addCharge(1);
           },
         },
         [S2]: {

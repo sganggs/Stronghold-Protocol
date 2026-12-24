@@ -398,6 +398,7 @@ test('meteo S2 bursts the near enemy and cuts its DEF', () => {
   assert.equal(u.skill.bb.def, -170);
   pin(h.battle, 0);
   assert.ok(open(u));
+  h.castHits(u);
   approx(lost(20000, nearE), 680 * 2.1 * 1.6 - 200, 1e-4, 'S2');
   assert.equal(far.hp, 20000);
   approx(nearE.s.def, 30, 1e-4, 'near def');
@@ -698,6 +699,8 @@ test('hbound S1 pulse slows ground enemies and keeps ticking after she leaves', 
     assert.ok(open(u));
   });
   h.step();
+  h.castHits(h.unit(1));
+  h.step();
   approx(lost(10000, e), 373 * 0.4, 1e-4, 'pulse');
   const slow = e.findBuff('slow');
   assert.ok(slow, 'slow');
@@ -722,6 +725,8 @@ test('hbound S2 hits a heavy enemy harder and only slows that one', () => {
     assert.ok(open(u));
   });
   h.step();
+  h.castHits(h.unit(1));
+  h.step();
   approx(lost(10000, light), 373 * 0.14, 1e-4, 'light');
   approx(lost(10000, heavy), 373 * 0.14 + 373 * 1.2, 1e-4, 'heavy');
   assert.equal(light.findBuff('slow'), null);
@@ -737,11 +742,14 @@ test('hbound zones miss ground attacks and do not roll flyers', () => {
     h.battle.on('battleStart', () => {
       const u = h.unit(1);
       u.atkCd = 999;
-      for (let i = 0; i < casts; i++) assert.ok(open(u));
+      assert.ok(open(u));
     });
+    const u = h.unit(1);
+    h.step();
+    h.castHits(u);
+    for (let i = 1; i < casts; i++) { h.castHits(u, { clip: true }); assert.ok(open(u)); h.castHits(u); }
     h.step();
     pin(h.battle, rng);
-    const u = h.unit(1);
     const hp = u.hp;
     h.battle.dealDamage({ source: e, target: u, amount: 800, type: 'phys', isAttack: true });
     return lost(hp, u);
@@ -764,7 +772,10 @@ test('hbound elite module adds SP while a zone is up', () => {
     });
     h.step();
     const u = h.unit(1);
-    if (cast) assert.ok(u.mem.hZones > 0, 'zone');
+    if (cast) {
+      h.castHits(u, { clip: true });   // (no SP during the clip, §37.548)
+      assert.ok(u.mem.hZones > 0, 'zone');
+    }
     const sp = u.skill.sp;
     h.run(2);
     return u.skill.sp - sp;

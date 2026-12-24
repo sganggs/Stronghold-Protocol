@@ -245,6 +245,7 @@ test('S1 噩愿: each 悲叹的仆役 made or upgraded strikes every enemy withi
     const old = skels(u).map((s) => s.id);
     u.skill.gainSp(999);
     assert.ok(h.runUntil(() => u.skill.activations === 1, 4), `T${tier}: cast`);
+    h.castHits(u);
     h.run(0.5);
     const now = skels(u);
     assert.equal(now.length, 3, `T${tier}: three again`);
@@ -257,6 +258,7 @@ test('S1 噩愿: each 悲叹的仆役 made or upgraded strikes every enemy withi
   h.spawn('enemy_dummy', { pos: [10, 5] });
   u.skill.gainSp(999);
   assert.ok(h.runUntil(() => u.skill.activations === 1, 4));
+  h.castHits(u);
   h.run(0.3);
   assert.equal(skels(u).length, 1, 'none ⇒ one');
   done(h);

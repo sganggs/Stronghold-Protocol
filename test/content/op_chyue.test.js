@@ -115,6 +115,7 @@ test('S1 冲盈 (MANUAL, attack SP 5 / 4, 3 charges, data DEFAULT): 250 % / 290 
     }
     assert.deepEqual([u.skill.charges, u.skill.sp], [0, 0], `T${tier}: every charge spent`);
     assert.ok(!hitsBy(h, u).some((c) => c.target === fly), `T${tier}: never the flyer`);
+    h.castHits(u, { clip: true });   // (no SP during the clip, §37.548)
     // one charge: one strike
     u.skill.gainSp(u.skill.spCost);
     assert.equal(u.skill.charges, 1);
@@ -212,9 +213,12 @@ test('S3 我无 (MANUAL, attack SP 11 / 10, data DEFAULT): its strike hits the t
       u.skill.gainSp(999);
       const before = strikes().length;
       assert.ok(h.runUntil(() => u.skill.activations === n, 5), `T${tier}: cast ${n} (3 s apart: the automatic-operation cooldown)`);
-      // §37.522: onEnd (the 5th cast's 【变身】) runs when the strike lands, a wind-up after the cast
-      assert.ok(h.runUntil(() => strikes().length > before, 2), `T${tier}: cast ${n} strikes`);
+      // the strike on frame 10 of its 35-frame clip, onEnd (the 5th cast's 【变身】) when the clip is over (§37.548)
+      h.castHits(u);
+      assert.ok(strikes().length > before, `T${tier}: cast ${n} strikes`);
+      h.castHits(u, { clip: true });
       assert.equal(u.mem.chyueAwake, n === 5, `T${tier}: transformed after the 5th cast only`);
+      assert.equal(u.form, n === 5 ? 'changed' : null, `T${tier}: and so is his model (render/units.js FORMS)`);
     }
     const pre = strikes();
     assert.equal(pre.length, 10, `T${tier}: each of the five strikes hits the target and the one within 0.8`);
@@ -242,6 +246,7 @@ test('S3 我无 (MANUAL, attack SP 11 / 10, data DEFAULT): its strike hits the t
     u.skill.gainSp(999);
     h.step();
     assert.equal(u.skill.activations, c6 + 1, `T${tier}: cast at once`);
+    h.castHits(u);
     const twice = strikes().slice(s0);
     assert.equal(twice.filter((c) => c.target === e).length, 2, `T${tier}: the strike lands twice on its target`);
     assert.equal(twice.filter((c) => c.target === near).length, 2, `T${tier}: and twice around it`);
@@ -250,7 +255,8 @@ test('S3 我无 (MANUAL, attack SP 11 / 10, data DEFAULT): its strike hits the t
     h.b.kill(u, e);
     h.b.redeploy(u);
     h.step();
-    assert.deepEqual([u.mem.chyueAwake, u.mem.chyueCasts], [false, 0], `T${tier}: reset`);
+    assert.deepEqual([u.mem.chyueAwake, u.mem.chyueCasts, u.form], [false, 0, null], `T${tier}: reset`);
+    assert.deepEqual(h.eventsOf('fx').filter((e) => e[4]?.id === u.id && 'form' in e[4]).map((e) => e[4].form), ['changed', null], `T${tier}: the client is told both`);
     assert.deepEqual(u.liveRangeGrid, formOf(tier, elite).rangeGrid, `T${tier}: 1-1 again`);
     done(h);
   }

@@ -6,7 +6,6 @@ import {
   isLeader,
 } from '../shared/tier3.js';
 import { damageAttackType } from '../../../attack.js';
-import { lockTargets, lockedTargets } from '../shared/castTargets.js';
 import { camouUnlessBlocking } from '../shared/camou.js';
 
 /**
@@ -84,11 +83,9 @@ export default {
             onStart({ battle, unit }) {
               const dp = num(s.bb.cost, 0);
               if (dp > 0) { battle.addDp(unit.ownerId, dp, unit); fx(battle, 'dp', unit, { n: dp }); }
-              // its targets are picked as the clip starts (../shared/castTargets.js)
-              lockTargets(unit, enemiesOn(battle, unit, gridKeys(grid ?? unit.rangeGrid, unit), n));
             },
-            onCast({ battle, unit }) {
-              const list = lockedTargets(battle, unit);
+            aim: ({ battle, unit }) => enemiesOn(battle, unit, gridKeys(grid ?? unit.rangeGrid, unit), n),   // as the clip starts
+            onCast({ battle, unit, targets: list }) {
               for (const e of list) {
                 const was = !!e.findBuff('sluggish'); // "若敌人已经处于停顿状态" (before this cast)
                 battle.dealDamage(unit, e, { amount: unit.s.atk * num(s.bb.atk_scale, 1), type: 'arts', isSkill: true, tags: ['skill', 'vulpisTorture'] });

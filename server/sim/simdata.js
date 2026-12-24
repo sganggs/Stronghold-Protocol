@@ -215,6 +215,7 @@ export function normalizeChess(rec) {
     // the model's attack clips (data `attackAnim` / `skillAnims`, tools/build-data.mjs): the attack wind-ups (ai.js allyWindup)
     attackAnim: normAttackAnim(rec.attackAnim),
     skillAnims: normSkillAnims(rec.skillAnims),
+    skillCasts: normSkillCasts(rec.skillCasts),   // how its skills are cast (skills.js, SkillSpec `cast: 'client'`)
     spine: rec.assets?.spine ?? rec.spine ?? rec.charId ?? null,
     ...(rec.assets?.voice ? { voice: rec.assets.voice } : {}),
     avatar: rec.assets?.avatar ?? rec.avatar ?? rec.charId ?? null,
@@ -268,15 +269,32 @@ function normAttackAnim(a) {
 }
 
 /**
- * data `skillAnims` { [skill index]: { clip, dur, hit?, cast? } } → { dur, hit, cast? } clips (normAttackAnim; hit null =
- * the clip has no strike frame: no wind-up while that skill runs; cast = the skill's own cast), or null when none is valid.
+ * data `skillAnims` { [skill index]: { clip, dur, hit?, cast?, carried? } } → { dur, hit, cast?, carried? } clips (normAttackAnim; hit
+ * null = the clip has no strike frame: no wind-up while that skill runs; cast = the skill's own cast; carried = its ordinary attacks'
+ * as long as that skill is carried), or null when none is valid.
  */
 function normSkillAnims(m) {
   if (!m || typeof m !== 'object') return null;
   let out = null;
   for (const [k, a] of Object.entries(m)) {
     const c = normAttackAnim(a);
-    if (c) (out ??= {})[k] = a.cast ? { ...c, cast: true } : c;
+    if (c) (out ??= {})[k] = a.cast ? { ...c, cast: true } : a.carried ? { ...c, carried: true } : c;
+  }
+  return out;
+}
+
+/**
+ * data `skillCasts` { [skill index]: { dur, hits, own?, by?, fit?, aim? } } (server/plugins/officialUnitBuilder.js castClipsOf) → the
+ * same with numbers checked, or null when none is valid.
+ */
+function normSkillCasts(m) {
+  if (!m || typeof m !== 'object') return null;
+  let out = null;
+  for (const [k, c] of Object.entries(m)) {
+    const dur = Number(c?.dur);
+    if (!(Number.isFinite(dur) && dur > 0)) continue;
+    const hits = (Array.isArray(c.hits) ? c.hits : []).map(Number).filter((h) => Number.isFinite(h) && h >= 0);
+    (out ??= {})[k] = { dur, hits, own: !!c.own, by: c.by === 'clip' ? 'clip' : 'interval', fit: c.fit === 'squeeze' || c.fit === 'stretch' ? c.fit : null, aim: c.aim === 'hit' || c.aim === 'each' ? c.aim : 'cast' };
   }
   return out;
 }

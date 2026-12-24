@@ -34,7 +34,8 @@ function strikeClip(model, clip, bare = false) {
  * `skillAnims` { [skill index]: { clip, dur, hit } } for each skill that plays a clip of its own while it runs
  * (`anims.skills[i].loop`; not `via: 'attack'`, nor the client's `kind` "plain": an ordinary attack, §37.543) — `hit`
  * absent when that clip has no strike frame (a channelled beam, a stance: 逻各斯 S2, 伊芙利特 S2), `cast` when it is the
- * skill's own cast, played once (its begin clip counted: 莱伊 S1): its blow, not the attacks after it. `attackAnim` is
+ * skill's own cast, played once (its begin clip counted: 莱伊 S1): its blow, not the attacks after it; `carried` when it is
+ * the clip of all its ordinary attacks while that skill is the one carried (引星棘刺 S3, 望 S2, 傀影 S2). `attackAnim` is
  * absent when the attack clip has no strike frame.
  * An operator that strikes with another clip while it blocks an enemy (its mode's `_combat` ability: 银灰's Combat beside his
  * Attack; render/attackVariety.js, the same table the client plays by) has it as `blocked` { clip, dur, hit } where its
@@ -42,7 +43,7 @@ function strikeClip(model, clip, bare = false) {
  * Without a strike frame the sim strikes as the swing starts (server/sim/ai.js allyWindup, §37.522). The Back skeleton and
  * the Attack_Down clips are not read (3 of 272 operators differ from the Front one); a clip's later OnAttack events
  * neither (the sim resolves one attack at once).
- * @typedef {{ clip: string, dur: number, hit?: number, cast?: true, blocked?: { clip: string, dur: number, hit: number } }} SwingClip
+ * @typedef {{ clip: string, dur: number, hit?: number, cast?: true, carried?: true, blocked?: { clip: string, dur: number, hit: number } }} SwingClip
  * @param {any} model
  * @param {string|null} [charId] an operator's: its swing rules
  * @returns {{ attackAnim?: SwingClip, skillAnims?: Record<string, SwingClip> }}
@@ -70,6 +71,11 @@ export function attackClipsOf(model, charId = null) {
       const c = swing(mode, a.loop);
       if (JSON.stringify(c) !== JSON.stringify(base)) skills[i] = c;
     }
+    if (own && s?.carried?.attack) {   // a stance that is there as long as the skill is carried (引星棘刺 S3, 望 S2, 傀影 S2): its attacks, the skill on or not
+      const c = swing(`S${Number(i) + 1}`, s.carried.attack);
+      if (c) skills[i] = { ...c, carried: true };
+      continue;
+    }
     if (!s || s.via === 'attack' || s.via === 'idle' || s.kind === 'plain') continue;
     const c = s.kind === 'cast' ? strikeClip(model, s.loop, true) : swing(mode, s.loop, true);
     if (!c || (base && c.clip === base.clip && !base.blocked)) continue;
@@ -83,6 +89,29 @@ export function attackClipsOf(model, charId = null) {
   }
   if (Object.keys(skills).length) out.skillAnims = skills;
   return out;
+}
+
+/**
+ * How the client times the skills that play one clip once (the skill roles' `timing`, tools/assets/operator-clips.mjs
+ * OPERATOR_CASTS; DESIGN §37.548) → `skillCasts` { [skill index]: { dur, hits, own?, by?, fit?, aim? } }: the clip's length, when it
+ * hits (s; its begin clip counted: the clip's first strike frame, or every one (`events`), or `more` hits spaced after the first; more at once are one hit: 复奏 S2) and the
+ * client's other fields.
+ * @param {any} model
+ * @returns {{ skillCasts?: Record<string, { dur: number, hits: number[], own?: 1, by?: 'clip', fit?: 'squeeze' | 'stretch', aim?: 'hit' | 'each' }> }}
+ */
+export function castClipsOf(model) {
+  const out = {};
+  for (const [i, s] of Object.entries(model?.anims?.skills ?? {})) {
+    const t = s?.timing;
+    const clip = t ? model.animations?.[t.clip] : null;
+    if (!(clip > 0)) continue;
+    const begin = model.animations?.[t.begin] || 0;
+    const { clip: _clip, begin: _begin, events, more, ...how } = t;
+    const [first, ...rest] = (model.hits?.[t.clip] ?? []).map((h) => cleanNum(begin + h));
+    const hits = first == null ? [] : [first, ...(events ? rest : Array.from({ length: more?.[1] > 0 ? more[0] : 0 }, (_, n) => cleanNum(first + (n + 1) * more[1])))];
+    out[i] = { dur: cleanNum(begin + clip), hits, ...how };
+  }
+  return Object.keys(out).length ? { skillCasts: out } : {};
 }
 
 export function createOfficialUnitBuilders(warn = () => {}) {
@@ -824,6 +853,7 @@ function buildUnitHead(ctx, charId) {
     moduleNames,
     // the attack clips the sim's attack wind-ups read (attackClipsOf; a composed record copies them, shared/standIn.js)
     ...attackClipsOf(ctx.manifest?.chars?.[charId]?.spine?.front, charId),
+    ...castClipsOf(ctx.manifest?.chars?.[charId]?.spine?.front),
   };
 }
 

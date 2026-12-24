@@ -155,7 +155,8 @@ function sbell2(bb, chess, def) {
       // an enemy inside her initial range, checked every tick — what the engine's DEFAULT does for a phalanx
       // (noAttackUnlessSkill); an enemy anywhere on the field would dump both charges on an enemy spawning at the gate
       trigger: 'DEFAULT',
-      onStart({ battle, unit }) {
+      cast: 'client',   // everything on the clip's strike frame, on the enemies there then (§37.548)
+      onCast({ battle, unit }) {
         const [fr, fc] = unit.fwd;
         const force = num(bb.force);
         for (const e of enemiesIn(battle, unit)) {

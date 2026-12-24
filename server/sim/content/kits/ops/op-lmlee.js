@@ -59,6 +59,8 @@ const BURST_TAG = 'lmlee:burst';
 
 const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 const markKey = (unit) => `lmlee:mark:${unit.id}`;
+/** S2's clip in the client (skchr_lmlee_2: Skill_2_Start alone, DESIGN §37.548): 10 frames, the paper on frame 6. */
+export const S2_CAST = Object.freeze({ time: 10 / 30, hit: 6 / 30 });
 
 /** End the mark `m` without a burst (he left without blocking the marked enemy, the target left the field). */
 function dropMark(battle, unit, m) {
@@ -95,9 +97,10 @@ export default {
         [S1]: { kind: 'toggle', trigger: { rule: 'SP_FULL' }, mods: { atkPct: num(b1.atk), dodgeArts: num(b1.prob) } },
         [S2]: {
           kind: 'instant',
+          cast: S2_CAST,
           // "主动开启：标记目标": the target of the attack he is about to make (the basic strategy casts on that attack)
-          onStart({ battle, unit }) {
-            const t = acquireTargets(battle, unit, effectiveProfile(unit)).find((e) => e && e.side === 'enemy' && e.alive);
+          aim: ({ battle, unit }) => acquireTargets(battle, unit, effectiveProfile(unit)).filter((e) => e && e.side === 'enemy' && e.alive).slice(0, 1),
+          onCast({ battle, unit, targets: [t] }) {
             if (!t) return;
             const prev = unit.mem.lmleeMark;
             if (prev && prev.alive) burstMark(battle, unit, prev, b2);   // ③ cast again before the mark ends

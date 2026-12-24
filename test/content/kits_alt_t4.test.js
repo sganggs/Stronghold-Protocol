@@ -1039,18 +1039,22 @@ test('焰尾 S2 “红松林”: +11/12 DP; ≤ 6 enemies around: 2 × atk_scale
     const dp0 = h.b.getPlayer('p1').dp;
     assert.ok(u.skill.activate('test', { free: true }));
     assert.equal(h.b.getPlayer('p1').dp, dp0 + bb.cost);
+    const buffs = [u, ally].map((a) => a.findBuff('flamtl:redPine')?.timeLeft);
+    const t0 = h.b.time;
+    h.castHits(u);
     const hits = dmgBy(h, u, tagged('redPine'));
     const victims = new Set(hits.map((c) => c.target));
     assert.equal(victims.size, bb.max_target, `${id}: ≤ ${bb.max_target} enemies`);
     assert.equal(hits.length, 2 * bb.max_target, 'two hits each');
+    assert.deepEqual([...new Set(hits.map((c) => Math.round((c.t - t0) * 30)))], [15, 21], 'on the clip’s strike frame and 0.2 s later (§37.548)');
     for (const c of hits) approx(c.amount, u.s.atk * bb.atk_scale, 1e-6);
     for (const e of victims) assert.ok(e.s.flags.stun);
     for (const a of [u, ally]) {
       const b = a.findBuff('flamtl:redPine');
       assert.ok(b, `${a.name} dodge buff`);
       approx(b.mods.dodgePhys, bb['flamtl_s_2.prob'], 1e-9);
-      approx(b.timeLeft, bb['flamtl_s_2.duration'], 1e-6);
     }
+    for (const left of buffs) approx(left, bb['flamtl_s_2.duration'], 1e-6);   // at the cast
   }
 });
 
@@ -1406,6 +1410,7 @@ test('华法琳 S2 不稳定血浆: she and one random ally in range: ATK up, 3 
     hs.hp = hs.s.maxHp * 0.4;
     u.skill.gainSp(1000);
     assert.ok(h.runUntil(() => u.skill.activations > 0, 5), 'fires on an injured ally in range');
+    h.castHits(u);
     for (const a of [u, hs]) {
       const b = a.findBuff('bldsk:plasma');
       assert.ok(b, `${a.name}: plasma`);

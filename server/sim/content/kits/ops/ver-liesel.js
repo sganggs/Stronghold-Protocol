@@ -30,8 +30,9 @@ function liesel(_bb, chess) {
       const dotDur = Math.round(num(sbb['liesel_s_2[dot].duration']));
       return {
         kind: 'instant',
-        onStart({ battle, unit }) {
-          const targets = enemiesInGrid(battle, unit, null, { n });
+        cast: 'client',   // the three strikes on the clip's strike frame, at whoever is there then (§37.548)
+        aim: ({ battle, unit }) => enemiesInGrid(battle, unit, null, { n }),
+        onCast({ battle, unit, targets }) {
           const hit = new Set();
           for (const e of targets) {
             if (!e?.alive) continue;

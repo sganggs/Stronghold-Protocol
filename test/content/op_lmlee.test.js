@@ -198,6 +198,7 @@ test('S2 驱凶辟邪: passive ASPD +15 / +20; cast on his attack, the target is
     const t = h.spawn('enemy_dummy', { pos: [10, 6] });
     const near = h.spawn('enemy_fly', { pos: [11, 6] }), far = h.spawn('enemy_dummy', { pos: [10, 8] });
     assert.ok(h.runUntil(() => u.skill.activations === 1, 3), `T${tier}: cast`);
+    h.castHits(u);   // the paper on frame 6 (§37.548)
     const mark = t.findBuff(`lmlee:mark:${u.id}`);
     assert.ok(mark, `T${tier}: marked`);
     assert.equal(t.s.taunt, 1, `T${tier}: taunt +1`);
@@ -228,6 +229,7 @@ test('S2 驱凶辟邪 bursts early: at the hit cap, when the target is knocked o
     const t = h.spawn('enemy_dummy', { pos: [10, 6] });
     u.skill.gainSp(999);
     assert.ok(h.runUntil(() => u.skill.activations === 1, 3));
+    h.castHits(u);
     for (let i = 0; i < sk.bb.max_stack_cnt - 2; i++) h.b.dealDamage(u, t, { amount: 1, type: 'true' });
     assert.ok(t.findBuff(`lmlee:mark:${u.id}`), 'below the cap');
     h.b.dealDamage(u, t, { amount: 1, type: 'true' });
@@ -244,6 +246,7 @@ test('S2 驱凶辟邪 bursts early: at the hit cap, when the target is knocked o
     const by = h.spawn('enemy_dummy', { pos: [11, 6] });
     u.skill.gainSp(999);
     assert.ok(h.runUntil(() => u.skill.activations === 1, 3));
+    h.castHits(u);
     h.b.dealDamage(u, t, { amount: 1e7, type: 'true' });
     assert.ok(!t.alive);
     assert.ok(from(h, u).some((c) => c.target === by && c.dmg.tags.includes('lmlee:burst')), 'the neighbour takes the burst');
@@ -254,9 +257,12 @@ test('S2 驱凶辟邪 bursts early: at the hit cap, when the target is knocked o
     const t = h.spawn('enemy_dummy', { pos: [10, 6] });
     u.skill.gainSp(999);
     assert.ok(h.runUntil(() => u.skill.activations === 1, 3));
+    h.castHits(u);
+    h.castHits(u, { clip: true });
     u.skill.gainSp(999);
     u.skill.opReadyAt = -Infinity;
     assert.ok(h.runUntil(() => u.skill.activations === 2, 3));
+    h.castHits(u);
     assert.equal(from(h, u).filter((c) => c.dmg.tags.includes('lmlee:burst')).length, 1, 'the first mark burst');
     assert.ok(t.findBuff(`lmlee:mark:${u.id}`), 'a new mark');
     done(h);
@@ -267,6 +273,7 @@ test('S2 驱凶辟邪 bursts early: at the hit cap, when the target is knocked o
       const t = h.spawn('enemy_dummy', { pos: [10, 6] });
       u.skill.gainSp(999);
       assert.ok(h.runUntil(() => u.skill.activations === 1, 3));
+      h.castHits(u);
       if (how === 'killed') h.b.dealDamage(t, u, { amount: 1e8, type: 'true' });
       else h.b.retreat(u);
       assert.equal(t.findBuff(`lmlee:mark:${u.id}`), null, how);

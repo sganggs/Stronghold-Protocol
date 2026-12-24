@@ -72,7 +72,7 @@ export const ATTACK_VARIETY = Object.freeze({
   }),
   char_1045_svash2: freeze({ Default: { Attack_A: { free: random('Attack_A', 'Attack_B', 'Attack_C') } } }), // 凛御银灰
   // children in turn (`_selectMethod` 1 / sequential `_abilityConfigs`)
-  char_2024_chyue: freeze({ Default: { Attack_A: { free: inTurn('Attack_A', 'Attack_B') } } }),              // 重岳
+  char_2024_chyue: freeze({ Default: { Attack_A: { free: inTurn('Attack_A', 'Attack_B') }, Skill_3_Loop_A: { free: inTurn('Skill_3_Loop_A', 'Skill_3_Loop_B') } } }), // 重岳 (the second after S3's 【变身】: units.js FORMS)
   char_4132_ascln: freeze({ Default: { Attack_A: { free: inTurn('Attack_A', 'Attack_B') } } }),              // 阿斯卡纶
   char_4010_etlchi: freeze({ S3: { Skill_3_Loop_A: { free: inTurn('Skill_3_Loop_A', 'Skill_3_Loop_B') } } }), // 隐德来希
   char_427_vigil: freeze({ S3: { Skill3_Attack_A: { free: inTurn('Skill3_Attack_A', 'Skill3_Attack_B', 'Skill3_Attack_C') } } }), // 伺夜

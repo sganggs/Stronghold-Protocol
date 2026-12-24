@@ -150,7 +150,7 @@ const FX_GUESS = [
  * the 'droneBomb' projectile of the same moment, a puff on the drone would read as something else (feedback D4); a
  * prisoner's 'warning' — its collar light starts blinking orange (the official mode R shows nothing else).
  */
-const SILENT_PHASES = new Set(['bombed', 'warning']);
+const SILENT_PHASES = new Set(['bombed', 'warning', 'changed']);
 
 /** Visual spec of an fx kind (see FX_KINDS); `extra.kind` / `extra.element` may pick a better colour. */
 export function fxSpec(kind, extra = {}) {

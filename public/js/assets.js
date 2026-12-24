@@ -289,6 +289,7 @@ export function outfitEntry(sp, own) {
   const instead = (role, named) => Object.fromEntries(['begin', 'end'].filter((k) => role[k] && !has(role[k]) && has(named?.[k])).map((k) => [k, named[k]]));
   const worn = (role, named) => {
     if (!role?.kind) return named;
+    if (role.carried && !Object.values(role.carried).every(has)) { const { carried: _less, ...rest } = role; role = rest; }   // a stance whole or not at all
     if (role.kind === 'plain') return sp.anims.attack ? { ...role, loop: sp.anims.attack.loop } : named;
     if (!has(role.loop)) return named;
     const { opening, facing, ...rest } = { ...kept(role), ...instead(role, named) };

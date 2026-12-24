@@ -12,6 +12,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { installFakePixi, fakeViewCtx } from './fakepixi.js';
 import { outfitEntry, spineEntry } from '../../public/js/assets.js';
+import { attackVarietyOf } from '../../public/js/render/attackVariety.js';
+import { FORMS } from '../../public/js/render/units.js';
 import { presetCamera } from '../../public/js/render/projection.js';
 import { UF } from '../../shared/constants.js';
 
@@ -44,6 +46,107 @@ const CASTS = [   // skill slot, its clip, the ordinary attack clip after it
   ['char_1020_reed2', 1, 'Skill_2', 'Attack'],
   ['char_206_gnosis', 1, 'Skill_2', 'Attack'],
 ];
+
+test('a stance that belongs to a carried skill is there from the start: the pose, the attacks and their pool, the skill on or not (引星棘刺 S3, 望 S2, 傀影 S2, 安洁莉娜 S2)', () => {
+  const t = actor('char_1039_thorn2', 2);
+  assert.deepEqual([t.roles.idle, t.roles.attack.loop, t.roles.skill.kind, t.roles.skill.loop], ['Skill_3_Idle', 'Skill_3_Loop', 'cast', 'Skill_3_Loop']);
+  assert.ok(t.windUp(1.5, 0.1));
+  t.attack(1.5);
+  assert.equal(t.current, 'Skill_3_Loop');
+  settle(t);
+  assert.equal(t.current, 'Skill_3_Idle');
+  t.setSkill(true);   // the throw: the same clip, once
+  assert.deepEqual([t.mode, t.current], ['skillBegin', 'Skill_3_Loop']);
+  t.setSkill(false);
+  settle(t);
+  assert.equal(t.current, 'Skill_3_Idle');
+  assert.deepEqual([actor('char_1039_thorn2', 1).roles.idle, actor('char_1039_thorn2', 1).roles.attack.loop], ['Idle', 'Attack'], 'not with another skill');
+  const p = actor('char_250_phatom', 1);   // a passive: never "on"
+  assert.deepEqual([p.roles.idle, p.roles.attack.loop, p.roles.skill.kind], ['Idle', 'Attack_2', 'plain']);
+  assert.equal(actor('char_250_phatom', 0).roles.attack.loop, 'Attack');
+  const g = actor('char_291_aglina', 1);   // she floats between two casts, the skill's own clips stay
+  assert.equal(g.roles.idle, 'Idle_Charge');
+  g.setSkill(true);
+  assert.deepEqual([g.current, g.queued], ['Skill1_Begin', 'Skill1_Loop']);
+  g.setSkill(false);
+  assert.equal(g.current, 'Skill1_End');
+  settle(g);
+  assert.equal(g.current, 'Idle_Charge');
+  const w = actor('char_2027_wang', 1);
+  w.setVariety(attackVarietyOf('char_2027_wang'), 1);
+  const swings = [];
+  for (let i = 0; i < 3; i++) { assert.ok(w.windUp(1.2, 0.1)); w.attack(1.2); swings.push(w.current); settle(w); assert.equal(w.current, 'Idle_2'); }
+  assert.deepEqual(swings, ['Attack_2_A', 'Attack_2_B', 'Attack_2_A']);
+});
+
+test('a cast on the ordinary attack\'s clip plays it as it is cast (流星 S2, 华法琳 S2); 重岳 S3 its own clip, and after the 【变身】 the other set', () => {
+  for (const [id, slot] of [['char_126_shotst', 1], ['char_171_bldsk', 1]]) {
+    const a = actor(id, slot);
+    a.setSkill(true);
+    assert.deepEqual([a.roles.skill.kind, a.mode, a.current], ['cast', 'skillBegin', 'Attack'], id);
+    a.setSkill(false);
+    settle(a);
+    assert.equal(a.current, 'Idle', id);
+  }
+  const c = actor('char_2024_chyue', 2);
+  c.setVariety(attackVarietyOf('char_2024_chyue'), 1);
+  c.setSkill(true);
+  assert.equal(c.current, 'Skill_3');
+  assert.ok(c.castCarries(10 / 30), 'its strike is the clip\'s own');
+  c.setSkill(false);
+  settle(c);
+  assert.equal(c.current, 'Idle');
+  c.setForm(FORMS.char_2024_chyue.changed.roles);
+  assert.equal(c.current, 'Skill_3_Idle');
+  const swings = [];
+  for (let i = 0; i < 2; i++) { assert.ok(c.windUp(0.78, 0.1)); c.attack(0.78); swings.push(c.current); settle(c); }
+  assert.deepEqual(swings, ['Skill_3_Loop_A', 'Skill_3_Loop_B']);
+  c.setSkill(true);
+  assert.equal(c.current, 'Skill_3_Charged');
+  c.setSkill(false);
+  settle(c);
+  c.setForm(null);   // a new deployment
+  assert.equal(c.current, 'Idle');
+});
+
+test('a cast timed by the attack interval plays at the speed the sim tells: its clip, its strike frame and the window it holds the model for (§37.548)', () => {
+  // 菲亚梅塔 S2: begin + clip, 51 frames stretched over an interval of 84, the strike on frame 32 → 52
+  const entry = assets.chars.char_300_phenxi.spine.front, whole = entry.animations.Skill_Begin + entry.animations.Skill_Loop;
+  const strike = entry.animations.Skill_Begin + entry.hits.Skill_Loop[0];
+  for (const speed of [51 / 84, 1, 2]) {
+    const a = actor('char_300_phenxi', 1);
+    a.setSkill(true, { speed });
+    assert.deepEqual([a.current, a.spine.state.tracks[0].timeScale], ['Skill_Begin', speed]);
+    assert.ok(Math.abs(a.skillBeginUntil - a.clock - whole / speed - (entry.animations[a.roles.skill.end] ?? 0)) < 1e-9, `${whole / speed} s, then its end clip`);
+    // the shell leaves as its strike frame shows: that attack is the cast's own blow, one well after it is not
+    assert.ok(a.castCarries(strike / speed), 'the blow');
+    assert.equal(a.castCarries(strike / speed + 0.3), null, 'an attack after it');
+    a.setSkill(false);
+    assert.equal(a.skillEndPending, true, 'the clip plays out');
+    settle(a);
+    a.setSkill(true);
+    assert.equal(a.spine.state.tracks[0].timeScale, 1, 'its own speed again');
+  }
+  // a stun in the middle: the clip goes on where it would be by now, still at that speed; one that is over does not come back
+  const s = actor('char_300_phenxi', 1);
+  s.setSkill(true, { speed: 0.5 });
+  const T = (sec) => { s.update(sec); };
+  T(entry.animations.Skill_Begin / 0.5 + 0.2);
+  s.setBase('stun');
+  T(0.4);
+  s.setBase('idle');
+  let tr = s.spine.state.tracks[0];
+  assert.deepEqual([s.mode, s.current, tr.timeScale], ['skillBegin', 'Skill_Loop', 0.5]);
+  assert.ok(Math.abs(tr.trackTime - 0.6 * 0.5) < 1e-6, `0.6 s into it: ${tr.trackTime}`);
+  assert.equal(s.queued, 'Skill_End');
+  s.setBase('stun');
+  T(10);
+  s.setBase('idle');
+  assert.deepEqual([s.mode, s.current], ['base', 'Idle']);
+  const plain = actor('char_423_blemsh', 2);
+  plain.setSkill(true, { speed: 2 });
+  assert.equal(plain.castSpeed, 1, 'only a cast has one');
+});
 
 test('a cast plays its clip once, on both models; the attacks after it are ordinary ones while the skill lasts', () => {
   for (const [id, slot, clip, strike] of CASTS) {
@@ -407,6 +510,11 @@ test('an outfit plays its operator\'s clips where its skeleton has them, else it
   const bare = { ...outfit, animations: less };
   assert.equal(outfitEntry(bare, own).anims.skills[1], bare.anims.skills[1]);
   assert.equal(outfitEntry(bare, own).anims.skills[2].kind, 'attack');
+  // the stance of a carried skill: whole or not at all (望 S2 on a skeleton without Idle_2)
+  const w = assets.chars.char_2027_wang.spine.front;
+  const { Idle_2: _idle, ...few } = w.animations;
+  assert.deepEqual([outfitEntry({ ...w, skel: '/x/a.skel' }, w), outfitEntry({ ...w, skel: '/x/b.skel', animations: few }, w)].map((x) => [x.anims.skills[1].kind, x.anims.skills[1].carried]),
+    [['plain', { attack: 'Attack_2_A', idle: 'Idle_2' }], ['plain', undefined]]);
   // an operator without a table row (a plugin's own): nothing to lay over
   assert.equal(outfitEntry(outfit, { ...own, anims: byName }), outfit);
   // through the lookup the renderer uses

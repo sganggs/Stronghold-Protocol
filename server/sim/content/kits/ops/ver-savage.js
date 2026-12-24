@@ -14,11 +14,11 @@ function savage(_bb, chess, def) {
     if (id === S1) return { kind: 'instant', attack: { atkScale: num(sbb.atk_scale, 1) } };
     if (id === S2) return {
       kind: 'instant',
-      onStart({ battle, unit }) {
-        const g = gridOf(rec);
-        const n = num(sbb.max_target, 4);
+      cast: 'client',   // the blow on the clip's strike frame, on the enemies there as it starts (§37.548)
+      aim: ({ battle, unit }) => enemiesInGrid(battle, unit, gridOf(rec), { n: num(sbb.max_target, 4), groundOnly: true }),
+      onCast({ battle, unit, targets }) {
         const scale = num(sbb.atk_scale, 1);
-        for (const e of enemiesInGrid(battle, unit, g, { n })) {
+        for (const e of targets) {
           battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'phys', isSkill: true, tags: ['skill'] });
         }
       },

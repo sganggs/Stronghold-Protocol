@@ -22,8 +22,9 @@ function meteo(_bb, chess, def) {
     };
     if (id === S2) return {
       id, kind: chargeKind(rec),
-      onStart({ battle, unit }) {
-        const primary = enemiesInGrid(battle, unit, null, { n: 1 })[0];
+      cast: 'client',   // the shell on the clip's strike frame, at the enemy picked as it starts (§37.548)
+      aim: ({ battle, unit }) => enemiesInGrid(battle, unit, null, { n: 1 }),
+      onCast({ battle, unit, targets: [primary] }) {
         if (!primary) return;
         const radius = unit.profile.splashRadius || 1.1;
         const victims = battle.foesInRadius(primary.x, primary.y, radius, true).slice();

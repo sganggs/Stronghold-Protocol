@@ -144,6 +144,20 @@ test('a running skill swings with its own clip (`skillAnims`); a skill clip with
   }
 });
 
+test('the stance of a carried skill is its operator\'s attack clip all along (`skillAnims[].carried`: 引星棘刺 with S3 strikes on frame 22, with S2 on 16; 傀影 with S2, a passive, on 13, with S1 on 9)', () => {
+  const swing = (unit, active) => {
+    const h = makeBattle({ units: [{ uid: 1, row: 10, col: 3, ...unit }], autoFinish: false, timeLimit: 30 });
+    h.step();
+    const u = h.unit(1);
+    assert.equal(u.skill.active, active);
+    return [allyWindup(h.b, u), u.def.skillAnims?.[unit.skillIndex ?? unit.diy.skillIndex]?.carried];
+  };
+  const thorns = (skillIndex) => swing({ chessId: 'chess_char_5_15_a', skillIndex }, false);
+  const phantom = (skillIndex) => swing({ diy: { slot: 'chess_char_5_diy1_a', charId: 'char_250_phatom', skillIndex }, elite: true }, true);
+  assert.deepEqual([thorns(2), thorns(1)], [[22, true], [16, undefined]]);
+  assert.deepEqual([phantom(1), phantom(0)], [[13, true], [9, undefined]]);
+});
+
 test('an ammo skill\'s tail runs to the end of its last attack\'s cycle: the interval from that swing, less its wind-up', () => {
   const { h, strikes } = field({ skillAnims: { 1: { clip: 'Skill_1_Loop', dur: 1, hit: 8 * T } }, skill: { spCost: 1, initSp: 1, durationType: 'NONE' } },
     { kit: { kind: 'ammo', ammo: 2 } });

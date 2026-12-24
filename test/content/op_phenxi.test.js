@@ -211,8 +211,10 @@ test('S2 “你须愧悔” (MANUAL, attack SP 11 / 10, data DEFAULT): the attac
     u.skill.gainSp(999);
     const a0 = u.stats.attacks;
     assert.ok(h.runUntil(() => u.skill.activations === 1, 4), `T${tier}: cast`);
-    const t0 = h.b.time;
-    assert.equal(u.stats.attacks, a0, `T${tier}: that attack was the cast`);
+    // the clip lasts one attack interval (阻回 2.8 s, 方舟测评#4), the shell leaves on its strike frame: 32 of 51 → 52 of 84 (§37.548)
+    const c0 = u.skill.lastStart, t0 = h.castHits(u);
+    assert.equal(Math.round((t0 - c0) * 30), Math.floor(32 * Math.round(u.s.interval * 30) / 51), `T${tier}: the strike frame`);
+    assert.deepEqual([u.stats.attacks, u.swing], [a0, null], `T${tier}: that attack was the cast`);
     h.run(1.6);
     const sk2 = (c) => c.dmg.tags?.includes('phenxi:s2') ? 'end' : c.dmg.tags?.includes('phenxi:mark') ? 'mark' : 'attack';
     const scales = (e) => on(h, e).filter((c) => c.source === u && sk2(c) !== 'attack' && c.t <= t0 + 1.6).map((c) => [sk2(c), Math.round(c.amount / u.s.atk * 1000) / 1000]).sort();
@@ -304,6 +306,7 @@ test('ART-X trait: ×1.1 on her damage to a blocked enemy (attack, splash, S2 bl
   const free = h.spawn('enemy_dummy', { pos: [11, 8] });
   u.skill.gainSp(999);
   assert.ok(h.runUntil(() => u.skill.activations === 1, 4));
+  h.castHits(u);
   h.run(1);
   const endOf = (e) => on(h, e).find((c) => c.dmg.tags?.includes('phenxi:s2'))?.amount;
   approx(endOf(blockedE), endOf(free) * 1.1, 'the shell ×1.1 on the blocked one');

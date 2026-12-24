@@ -47,7 +47,6 @@
 import { num, talentBb, traitBb, skillRec, statBuff, toggleBuff, giveSp, onHitBy } from '../shared/tier1.js';
 import { TICK } from '../../../constants.js';
 import { absoluteRangeKeys, sortEnemyTargets } from '../../../targeting.js';
-import { lockTargets, lockedTargets } from '../shared/castTargets.js';
 
 const S1 = 'skchr_irene_1';
 const S2 = 'skchr_irene_2';
@@ -110,13 +109,12 @@ export default {
           // the prefab's SkillTrigger (`_minTargetNum` 1, ground selector): a ground enemy she can strike in the 3-12
           castIf: ({ battle, unit }) => battle.enemiesInKeys(keysOf(unit, grid2), unit, GROUND).length > 0,
           cast: S2_CAST,
-          onStart({ battle, unit }) {   // its targets are picked as the clip starts (../shared/castTargets.js)
+          aim({ battle, unit }) {   // as the clip starts
             const list = battle.enemiesInKeys(keysOf(unit, grid2), unit, GROUND);
             sortEnemyTargets(battle, unit, list, null);
-            lockTargets(unit, list.slice(0, Math.max(1, Math.floor(num(b2.max_target, 1)))));
+            return list.slice(0, Math.max(1, Math.floor(num(b2.max_target, 1))));
           },
-          onCast({ battle, unit }) {
-            const v = lockedTargets(battle, unit, GROUND);
+          onCast({ battle, unit, targets: v }) {
             battle.fx('slash', { x: unit.x, y: unit.y, id: unit.id, n: v.length, skill: 'irene:tide' });
             for (const e of v) {
               battle.dealDamage(unit, e, { amount: unit.s.atk * num(b2.atk_scale, 1), type: 'phys', isSkill: true, tags: ['skill'] });

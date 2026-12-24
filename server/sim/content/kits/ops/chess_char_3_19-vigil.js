@@ -260,6 +260,7 @@ export default {
         skchr_vigil_1: (s) => ({
           kind: 'instant',
           trigger: 'NEVER',
+          cast: 'client',   // in place of an attack: its 1 s clip has no strike frame, everything comes at the cast (§37.548)
           onStart({ battle, unit }) {
             dpGain(battle, unit, num(s.bb.cost, 0));
             const w = packOf(unit);
@@ -282,6 +283,7 @@ export default {
         skchr_vigil_2: (s) => ({
           kind: 'instant',
           trigger: 'NEVER',
+          cast: 'client',   // in place of an attack: its 1 s clip has no strike frame, everything comes at the cast (§37.548)
           onStart({ battle, unit }) {
             dpGain(battle, unit, num(s.bb.cost, 0));
             const w = packOf(unit);

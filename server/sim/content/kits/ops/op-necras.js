@@ -267,7 +267,8 @@ export default {
       skills: {
         [S1]: {
           kind: 'instant',
-          onStart({ battle, unit }) {
+          cast: 'client',   // on the clip's strike frame (§37.548)
+          onCast({ battle, unit }) {
             // 立刻重新召唤所有悲叹的仆役: each withdrawn, 1 summon (2 if upgraded); none ⇒ 1
             const list = skelsUp(unit);
             let n = 0;

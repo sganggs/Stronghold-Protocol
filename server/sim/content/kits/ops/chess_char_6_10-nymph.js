@@ -45,6 +45,7 @@ function nymph(bb, chess, def) {
   };
   const s2 = {
     kind: 'charges',
+    cast: 'client',   // a shot of its own beside her attacks (§37.548)
     attack: {
       atkScale: num(bb.atk_scale, 1),
       onHit({ battle, unit, target, x, y }) {   // fear and the main hit at the impact, the radius 10 frames later (§37.520)

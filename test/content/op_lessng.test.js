@@ -12,6 +12,7 @@ import { deploymentOf } from '../../server/sim/content/items/battle.js';
 import { makeBattle, enemyRec, chessRec, checkInvariants } from '../helpers/battleHarness.js';
 import { KITTED_CHARS, OPERATOR_KITS, KITS } from '../../server/sim/content/kits/index.js';
 import { DUEL_KEY, OATH_KEY, PAIN_KEY, REBORN_KEY } from '../../server/sim/content/kits/ops/op-lessng.js';
+import { allyWindup } from '../../server/sim/ai.js';
 import { diyPool, validateDiyPicks } from '../../shared/diy.js';
 
 const load = (f) => JSON.parse(readFileSync(new URL(`../../data/${f}.json`, import.meta.url), 'utf8'));
@@ -162,6 +163,7 @@ test('S2 虔修对决 (PASSIVE, 部署后): for 18 / 21 s from every deployment 
     const sk = skillOf(tier, elite, S2);
     assert.deepEqual([sk.skillType, sk.spType, sk.duration, sk.bb.atk, sk.bb.talent_scale], ['PASSIVE', 'ON_DEPLOY', elite ? 21 : 18, elite ? 0.35 : 0.25, 2], `T${tier}`);
     const { h, u, w } = blocked({ tier, elite, mod, skill: 1 });
+    assert.deepEqual([u.skill.active, u.skill.kind, allyWindup(h.b, u)], [true, 'duration', 10], `T${tier}: on from the deployment, with the strike of its own clip`);
     const cut = talentOf(u, 0).damage_resistance;
     assert.ok(h.b.time < sk.duration, 'the walker arrived inside the window');
     assert.deepEqual(u.findBuff(DUEL_KEY)?.mods, { atkPct: sk.bb.atk }, `T${tier}: ATK +${sk.bb.atk * 100} %`);
@@ -174,6 +176,7 @@ test('S2 虔修对决 (PASSIVE, 部署后): for 18 / 21 s from every deployment 
     for (const c of atkHits(h, u).filter((x) => x.t > t0)) inWin.set(c.dmg.attackId, (inWin.get(c.dmg.attackId) ?? 0) + 1);
     assert.ok(inWin.size >= 2 && [...inWin.values()].every((n) => n === 2), `T${tier}: two strikes per attack (${[...inWin.values()]})`);
     const t1 = h.b.time;
+    assert.deepEqual([u.skill.active, allyWindup(h.b, u)], [false, 15], `T${tier}: over, his ordinary attack again`);
     h.run(5);
     const after = new Map();
     for (const c of atkHits(h, u).filter((x) => x.t > t1)) after.set(c.dmg.attackId, (after.get(c.dmg.attackId) ?? 0) + 1);
@@ -184,7 +187,8 @@ test('S2 虔修对决 (PASSIVE, 部署后): for 18 / 21 s from every deployment 
     h.b.retreat(u);
     h.b.redeploy(u);
     h.step();
-    approx(u.findBuff(DUEL_KEY)?.timeLeft ?? 0, sk.duration, `T${tier}: again for ${sk.duration} s`, 0.05);
+    assert.ok(u.findBuff(DUEL_KEY), `T${tier}: again`);
+    approx(u.skill.timeLeft, sk.duration, `T${tier}: for ${sk.duration} s`, 0.05);
     assert.equal(w.alive, true);
     done(h);
   }

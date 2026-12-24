@@ -131,8 +131,12 @@ test('S1 钻心: +6 DP and ATK × 170 % / 200 % physical to at most 2 enemies of
     const u = h.unit(1);
     const dp0 = dpOf(h);
     assert.ok(h.runUntil(() => u.skill.activations === 1, 5), `${id}: cast`);
-    const atk = u.s.atk;
-    const hits = h.dmg.filter((d) => d.src === u.id && d.skill);
+    const atk = u.s.atk, at = h.b.tickCount;
+    const struck = () => h.dmg.filter((d) => d.src === u.id && d.skill);
+    assert.deepEqual([struck().length, dpOf(h)], [0, dp0], `${id}: nothing before the clip's strike frame`);
+    assert.ok(h.runUntil(() => struck().length > 0, 2));
+    assert.equal(h.b.tickCount - at, 9, `${id}: the ninth frame of her Attack clip`);
+    const hits = struck();
     assert.equal(hits.length, 2, `${id}: two targets`);
     assert.deepEqual(hits.map((d) => d.key).sort(), ['enemy_def', 'enemy_dummy'], `${id}: the two she blocks`);
     for (const d of hits) close(d.amount, atk * scale - (d.key === 'enemy_def' ? 400 : 0), `${id}: ${d.key}`);

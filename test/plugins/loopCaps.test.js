@@ -205,9 +205,17 @@ test('雪猎 1e16 连击 with zero attack finishes', async () => {
   const unit = { id: 'u', alive: true, rangeKeys: [], profile: {}, s: { atk: 0 }, x: 0, y: 0, mem: {} };
   const t0 = Date.now();
   kit.skill.onStart({ battle, unit });
-  assert.ok(onHit);
-  onHit({ target });
-  assert.equal(hits, dataBound(officialTextMax('combo')));
+  // the arrows leave on the clip's strike frames (§37.548), as many in all as the text says
+  for (const strikes of [1, 2]) {
+    hits = 0;
+    for (let hit = 0; hit < strikes; hit++) {
+      onHit = null;
+      kit.skill.onCast({ battle, unit, hit, hits: strikes, targets: [target] });
+      assert.ok(onHit);
+      onHit({ target });
+    }
+    assert.equal(hits, dataBound(officialTextMax('combo')));
+  }
   assert.equal(target.alive, true);
   assert.ok(Date.now() - t0 < 1000, `snhunt ${Date.now() - t0}ms`);
 });

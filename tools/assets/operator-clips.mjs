@@ -11,7 +11,8 @@
 //           `first` / `last` play before the first and after the last attack of a volley, `down` toward a target below,
 //           `opening` { begin, loop, end, seconds } is a pose held first (泥岩 S3 sleeps for 10 s, then fights)
 //   any     `down` a cast's or an attack's clip toward a target below; `facing` { begin, loop, down, idle, end, opening } the
-//           clips in place of those on an operator deployed facing down (莱伊 S2: mode S2_Down); `born` in place of the deploy
+//           clips in place of those on an operator deployed facing down (莱伊 S2: mode S2_Down); `carried` { attack, idle }
+//           the clips of its ordinary attacks as long as the skill is carried (引星棘刺 S3, 望 S2, 傀影 S2); `born` in place of the deploy
 //           clip (缄默德克萨斯 S2 / S3), `again` [clip | null] of a redeployment inside the skill (贝洛内 S3), `die` of the death clip
 //           while it is on (耀骑士临光 S2)
 import { readFileSync } from 'node:fs';
@@ -19,6 +20,14 @@ import { readFileSync } from 'node:fs';
 /** @typedef {'attack' | 'mode' | Record<string, any>} ClipRow */
 /** @type {Readonly<Record<string, ReadonlyArray<ClipRow | null>>>} character id → a row per skill (0-based; null: no prefab found) */
 export const OPERATOR_CLIPS = Object.freeze(JSON.parse(readFileSync(new URL('./operator-clips.json', import.meta.url), 'utf8')));
+
+/**
+ * How the client times the skills that play one clip once (DESIGN §37.548; the fields: tools/local-extract/skill_clips.py, --casts):
+ * character id → a row per skill, null where it does not. The skill role carries it as `timing`: the data build turns it into the
+ * record's `skillCasts` (server/plugins/officialUnitBuilder.js castClipsOf), the simulation casts by it.
+ * @type {Readonly<Record<string, ReadonlyArray<{ clip: string, begin?: string, own?: 1, by?: 'clip', fit?: 'squeeze' | 'stretch', aim?: 'hit' | 'each', events?: 1, more?: [number, number] } | null>>>}
+ */
+export const OPERATOR_CASTS = Object.freeze(JSON.parse(readFileSync(new URL('./operator-casts.json', import.meta.url), 'utf8')));
 
 /**
  * One skill's role from its row, on a skeleton whose own name for a clip `find` gives (null: it has none); null when the
@@ -30,6 +39,7 @@ function skillRole(row, find) {
   const pick = (k) => find(row[k]);
   const own = Object.fromEntries(['born', 'die'].filter(pick).map((k) => [k, pick(k)]));
   if (row.again?.some(find)) own.again = row.again.map(find);
+  if (row.carried && Object.values(row.carried).every(find)) own.carried = Object.fromEntries(Object.entries(row.carried).map(([k, n]) => [k, find(n)]));
   if (typeof row === 'string' || row.plain) return { kind: 'plain', ...(row === 'mode' || row.mode ? {} : { stay: true }), ...own };
   const kind = row.hold ? 'hold' : row.cast ? 'cast' : 'attack';
   const loop = pick(kind);
@@ -60,8 +70,16 @@ export function operatorSkillRoles(roles, charId, durations) {
   const lower = new Map(Object.keys(durations || {}).map((n) => [n.toLowerCase(), n]));
   const find = (name) => (typeof name !== 'string' ? null
     : Object.hasOwn(durations || {}, name) ? name : lower.get(name.toLowerCase()) ?? lower.get(`${name.toLowerCase()}_up`) ?? null);
+  const casts = OPERATOR_CASTS[charId];
   const plain = roles.attack ? { begin: null, loop: roles.attack.loop, end: null, via: 'attack', idle: null } : null;
   const of = (role) => {
+    const r = shown(role), t = role && casts?.[role.index];
+    if (!r || !t || !find(t.clip)) return r;
+    // a cast of its own on the ordinary attack's clip (流星 S2, 华法琳 S2) is one all the same: the clip plays as it is cast
+    if (t.own && r.kind === 'plain') return { ...r, begin: find(t.begin), loop: find(t.clip), end: null, idle: null, kind: 'cast', stay: true, via: undefined, timing: t };
+    return { ...r, timing: t };
+  };
+  const shown = (role) => {
     const row = role ? rows[role.index] : null;
     if (!row) return role;
     const r = skillRole(row, find);

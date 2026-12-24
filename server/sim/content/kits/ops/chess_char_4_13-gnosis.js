@@ -72,9 +72,12 @@ export default withDefaults({
       },
       skill: {
         kind: (def.skill?.maxCharges ?? 1) > 1 ? 'charges' : 'instant',
-        onStart({ battle, unit, skill }) {
-          const charged = skill.maxCharges > 1 && skill.charges + 1 >= skill.maxCharges; // cast with every charge stored
-          for (const e of targetsInRange(battle, unit)) {
+        cast: 'client',   // the burst on the clip's strike frame, on the enemies in range as it starts (§37.548)
+        aim: ({ battle, unit }) => targetsInRange(battle, unit),
+        onStart({ unit, skill }) { unit.mem.gnosisCharged = skill.maxCharges > 1 && skill.charges + 1 >= skill.maxCharges; }, // cast with every charge stored
+        onCast({ battle, unit, targets }) {
+          const charged = unit.mem.gnosisCharged;
+          for (const e of targets) {
             battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 1.3), type: 'arts', isSkill: true, tags: ['skill', 'burst'] });
             if (!e.alive) continue;
             battle.applyStatus(e, 'cold', { duration: num(bb.cold, 2.5), source: unit });

@@ -219,7 +219,7 @@ test('S3 无言为真 麻痹付与 and the cap 2: 0.1 s after the cast every ene
     assert.equal(tagged(h, u, 'mantraOverflow').length, 0, `T${tier}: no overflow yet`);
     // the second: 2 over the cap each ⇒ 溢出麻痹 2 each, one bounce at once each
     const n0 = h.hooksOf('damaged').length;
-    inside.skill.gainSp(999); inside.skill.activate('test');
+    inside.skill.stop(); inside.skill.gainSp(999); inside.skill.activate('test');   // (her clip cut short)
     h.step();
     assert.deepEqual([palsy(e), palsy(near)], [2, 2], `T${tier}: capped at 2`);
     let bounces = h.hooksOf('damaged').slice(n0).filter((c) => c.source === u && (c.dmg.tags || []).includes('mantraOverflow'));
@@ -235,11 +235,11 @@ test('S3 无言为真 麻痹付与 and the cap 2: 0.1 s after the cast every ene
     bounces = h.hooksOf('damaged').slice(n0).filter((c) => c.source === u && (c.dmg.tags || []).includes('mantraOverflow'));
     assert.ok(bounces.length >= 6, `T${tier}: the next one 1.5 s later (${bounces.length})`);
     // the third grant, then no more
-    inside.skill.gainSp(999); inside.skill.activate('test');
+    inside.skill.stop(); inside.skill.gainSp(999); inside.skill.activate('test');   // (her clip cut short)
     h.step();
     assert.equal(u.mem.mantraS3.grants, 0, `T${tier}: 3 grants used`);
     const g = h.hooksOf('statusApplied').filter((c) => c.source === u && c.status === 'palsy').length;
-    inside.skill.gainSp(999); inside.skill.activate('test');
+    inside.skill.stop(); inside.skill.gainSp(999); inside.skill.activate('test');   // (her clip cut short)
     h.step();
     assert.equal(h.hooksOf('statusApplied').filter((c) => c.source === u && c.status === 'palsy').length, g, `T${tier}: no 4th grant`);
     done(h);

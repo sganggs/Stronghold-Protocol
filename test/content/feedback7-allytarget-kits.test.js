@@ -62,6 +62,7 @@ test('引星棘刺 S2: on the device alone the alchemy unit lands on it, not on 
   assert.equal(u.skill.id, 'skchr_thorn2_2');
   u.skill.gainSp(999, 'test');
   assert.ok(h.runUntil(() => u.skill.activations > 0, 5), 'opened');
+  h.castHits(u);
   const z = u.mem.zones?.[0];
   assert.ok(z, 'a zone');
   assert.ok(Math.abs(z.x - crab.x) < 0.3 && Math.abs(z.y - crab.y) < 0.3, `thrown at the device (${z.x}, ${z.y})`);

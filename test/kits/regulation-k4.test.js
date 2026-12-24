@@ -184,10 +184,10 @@ describe('regulation K4 shared kits', { concurrency: 1 }, () => {
     assert.equal(saria.heal, true);
     const silver = specOf(defOf('char_1045_svash2', 'skchr_svash2_2'));
     assert.equal(silver.kind, 'charges');
-    assert.equal(typeof silver.onStart, 'function');
+    assert.equal(typeof silver.onCast, 'function');
     const pas = specOf(defOf('char_472_pasngr', 'skchr_pasngr_3'));
     assert.equal(pas.kind, 'charges');
-    assert.equal(typeof pas.onStart, 'function');
+    assert.equal(typeof pas.onCast, 'function');
     assert.equal(skillSpecSource(defOf('char_472_pasngr', 'skchr_pasngr_3', true)), 'skills');
   });
 

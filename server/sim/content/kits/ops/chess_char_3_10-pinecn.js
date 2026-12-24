@@ -28,9 +28,9 @@ export default {
       skills: altSkills(chess, d, bb, {
         skchr_pinecn_1: (s) => ({
           kind: instantKindOf(s),
+          cast: 'client',   // a volley of its own beside her attacks (§37.548)
           // (the DEF ignore rides on the shots' tag: they land after the instant skill has ended)
           attack: { atkScale: num(s.bb.atk_scale, 1), tags: ['skill', 'pinecnSpike'] },
-          onStart({ battle, unit }) { battle.forceAttack(unit); },
         }),
       }),
       talents: [{ install(battle, unit) {

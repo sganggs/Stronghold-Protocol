@@ -80,6 +80,7 @@ function cello(bb, chess, def) {
     },
     skill: {
       kind: 'charges',
+      cast: 'client',   // the note leaves on the clip's strike frame (§37.548)
       targeting: { priority: 'notBurst' },
       attack: {
         atkScale: num(bb.atk_scale, 1),

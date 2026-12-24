@@ -22,6 +22,8 @@ const cases = [
   ['char_427_vigil', 0, 'Skill1', 'Attack', 'Idle'], ['char_427_vigil', 1, 'Skill2', 'Attack', 'Idle'],
   ['char_1023_ghost2', 0, 'Skill_1', 'Attack', 'Idle'], ['char_1020_reed2', 1, 'Skill_2', 'Attack', 'Idle'],
   ['char_1014_nearl2', 1, null, 'Attack_Loop', 'Idle'], ['char_2014_nian', 2, null, 'Skill_2_Loop', 'Skill_2_Idle'],
+  ['char_126_shotst', 1, 'Attack', 'Attack', 'Idle'], ['char_2024_chyue', 2, 'Skill_3', 'Attack_A', 'Idle'],
+  ['char_1039_thorn2', 2, 'Skill_3_Loop', 'Skill_3_Loop', 'Skill_3_Idle'], ['char_250_phatom', 1, null, 'Attack_2', 'Idle'],
 ];
 
 describe('skill clips with real Spine models', { skip: !enabled && 'set SP_E2E=1 or RENDER_E2E=1; needs Chrome and the art' }, () => {
@@ -96,7 +98,7 @@ describe('skill clips with real Spine models', { skip: !enabled && 'set SP_E2E=1
           holder.removeChild(a.spine);
           a.destroy();
           stage.destroy({ children: true });
-          return { first, current, pose, between, next, normal, ink, png, clips: Object.keys(entry.animations), plain: entry.anims.attack.loop };
+          return { first, current, pose, between, next, normal, ink, png, clips: Object.keys(entry.animations), plain: entry.anims.attack.loop, carried: entry.anims.skills[slot]?.carried?.attack };
         }, { id, slot, face });
         const has = (c) => r.clips.includes(c);
         const hit = has(strike) ? strike : r.plain;   // a model without the skill's clip attacks with its ordinary one
@@ -104,7 +106,7 @@ describe('skill clips with real Spine models', { skip: !enabled && 'set SP_E2E=1
         assert.equal(r.current, hit, face);
         assert.equal(r.pose, hit, face);
         assert.equal(r.next, hit, `${face}: the next attack too`);
-        assert.equal(r.normal, r.plain, 'skill off: the ordinary attack');
+        assert.equal(r.normal, r.carried ?? r.plain, 'skill off: the ordinary attack (a carried stance keeps its own)');
         assert.equal(r.between, has(strike) ? rest : 'Idle', `${face}: at rest between two attacks`);
         assert.ok(r.ink > 500, `visible rendered model: ${r.ink} opaque pixels`);
         if (OUT) writeFileSync(path.join(OUT, `${id}-s${slot + 1}-${face}.png`), Buffer.from(r.png.split(',')[1], 'base64'));

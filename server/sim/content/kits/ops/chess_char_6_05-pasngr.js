@@ -75,10 +75,14 @@ function pasngr(bb, chess, def) {
     // `_useTriggerInManualMode` 1 with a trigger of `_minTargetNum` 1 on a ground-or-air selector (`_targetMotion` 3), so
     // 第三期's official charId row ALWAYS (engine SP_FULL) waits for a target as SKILL_RANGE does
     castIf: ({ battle, unit }) => stormCands(battle, unit).length > 0,
-    onStart({ battle, unit }) {
-        const cands = stormCands(battle, unit);
-        if (!cands.length) return;
-        const tgt = cands.reduce((a, b) => (b.hp > a.hp ? b : a));
+    cast: 'client',   // the storm on the clip's strike frame, at the enemy picked as it starts (§37.548)
+    aim({ battle, unit }) {
+      const cands = stormCands(battle, unit);
+      return cands.length ? [cands.reduce((a, b) => (b.hp > a.hp ? b : a))] : [];
+    },
+    onCast({ battle, unit, skill, targets }) {
+        const tgt = targets[0] ?? skill.spec.aim({ battle, unit })[0];   // [ASSUMED] gone meanwhile: the next one
+        if (!tgt) return;
         // 判定中心所在格: the tile of the target's centre (the rounding of body.js posKey); fixed for the storm's 4 s
         const cx = Math.round(tgt.x), cy = Math.round(tgt.y);
         const zoneKeys = absoluteRangeKeys(STORM_GRID, cy, cx, 1, 0);

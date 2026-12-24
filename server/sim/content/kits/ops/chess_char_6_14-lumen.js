@@ -41,11 +41,15 @@ function lumen(bb, chess, def) {
     skchr_lumen_2: {
       kind: instantKind(def),
       heal: true,
-      onStart({ battle, unit, skill }) {
-        const full = skill.maxCharges > 1 && skill.charges >= skill.maxCharges - 1; // (this cast already spent one)
+      cast: 'client',   // the heal on the clip's strike frame, on the allies picked as it starts (§37.548)
+      onStart({ unit, skill }) { unit.mem.lumenFull = skill.maxCharges > 1 && skill.charges >= skill.maxCharges - 1; }, // (this cast already spent one)
+      aim({ battle, unit }) {
         const inj = battle.injuredAlliesInKeys(unit.rangeKeys, unit);
-        const abn = full ? abnormalAllies(battle, unit).filter((a) => !inj.includes(a)) : [];
-        const tgts = inj.concat(abn).slice(0, Math.max(1, Math.floor(num(bb.max_target, 2))));
+        const abn = unit.mem.lumenFull ? abnormalAllies(battle, unit).filter((a) => !inj.includes(a)) : [];
+        return inj.concat(abn).slice(0, Math.max(1, Math.floor(num(bb.max_target, 2))));
+      },
+      onCast({ battle, unit, targets: tgts }) {
+        const full = unit.mem.lumenFull;
         for (const t of tgts) {
           battle.heal(unit, t, unit.s.atk * num(bb.heal_scale, 1), { skillHeal: true });
           if (full) cleanse(battle, t);

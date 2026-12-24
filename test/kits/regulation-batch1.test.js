@@ -219,6 +219,7 @@ describe('regulation batch 1 kits', { concurrency: 1 }, () => {
     const b = foe(h, [11, 7], { hpMul: 80 });
     h.step();
     cast(u);
+    h.castHits(u);
     const one = u.s.atk * s2.atk_scale;
     close(a.s.maxHp - a.hp, one, 0.05, 'liesel far a');
     close(b.s.maxHp - b.hp, one, 0.05, 'liesel far b');
@@ -238,6 +239,7 @@ describe('regulation batch 1 kits', { concurrency: 1 }, () => {
     const control = foe(h2, [9, 9], { hpMul: 20 });
     h2.step();
     cast(u2);
+    h2.castHits(u2);
     const hit = u2.s.atk * s2.atk_scale * boost * 3;
     close(c1.s.maxHp - c1.hp, hit, 0.05, 'liesel cluster 1');
     close(c2.s.maxHp - c2.hp, hit, 0.05, 'liesel cluster 2');
@@ -350,6 +352,7 @@ describe('regulation batch 1 kits', { concurrency: 1 }, () => {
     const u = h.unit(1);
     const car = h.unit(2);
     cast(u);
+    h.castHits(u);
     assert.equal(car.alive, false);
     assert.ok(wrecks(h, u).length > 0);
     const obstacle = h.battle.spawnDevice('occupied', 10, 6);
@@ -382,7 +385,8 @@ describe('regulation batch 1 kits', { concurrency: 1 }, () => {
     const carHp = car.base.maxHp;
     const trash = mergedBb(car.def);
     cast(u);
-    close(h.battle.players[0].dp - dp0, s1.cost, 1e-6, 'mitm s1 dp');
+    close(h.battle.players[0].dp - dp0, s1.cost, 1e-6, 'mitm s1 dp');   // the DP at the cast, the car on the strike frame
+    h.castHits(u);
     close(hp0 - e.hp, u.s.atk * s1.aoe_damage_scale, 0.05, 'mitm s1 blast');
     assert.equal(cars(h, u).length, 0);
     const ws = wrecks(h, u);

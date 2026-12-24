@@ -5,6 +5,7 @@
 // and a Front ⇄ Back swap carries it over. Before, every swing played the role's one clip. Headless fake PIXI.
 
 import { test, before, after } from 'node:test';
+import { FORMS } from '../../public/js/render/units.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -64,7 +65,8 @@ test('every rule names clips of the operator\'s own models, keyed by the clip ou
       for (const [mode, rows] of Object.entries(modes)) {
         assert.match(mode, /^(?:Default|S[123])$/);
         const slot = mode === 'Default' ? null : Number(mode.slice(1)) - 1;
-        const loops = [e.anims.attack?.loop, slot != null ? e.anims.skills?.[slot]?.loop : null].filter(Boolean);
+        const role = slot != null ? e.anims.skills?.[slot] : null;
+        const loops = [e.anims.attack?.loop, role?.loop, role?.carried?.attack, ...(slot == null ? Object.values(FORMS[charId] ?? {}).map((f) => f.roles.attack?.loop) : [])].filter(Boolean);
         for (const [from, rule] of Object.entries(rows)) {
           assert.ok(loops.includes(from), `${charId} ${side} ${mode}: ${from} is a clip our roles play (${loops.join(' / ')})`);
           const baseNamed = [rule.free, rule.blocked].flatMap(namesOf);

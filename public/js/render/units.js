@@ -416,6 +416,11 @@ export const FORMS = Object.freeze({
   char_4016_kazema: Object.freeze({
     doll: Object.freeze({ change: 'Start_B', leave: 'Start', roles: dollRoles('Idle_B', 'Die_B', 'Attack_B') }),
   }),
+  // 重岳 after S3's 【变身】 (his charpack mode Changed; sim op-chyue.js): his attacks, the pose between them, S3's own clip
+  char_2024_chyue: Object.freeze({
+    changed: Object.freeze({ change: null, roles: Object.freeze({ idle: 'Skill_3_Idle', attack: loop('Skill_3_Loop_A'), attackDown: null,
+      skill: Object.freeze({ begin: null, loop: 'Skill_3_Charged', end: null, idle: null, kind: 'cast', stay: true, index: 2 }) }) }),
+  }),
   enemy_1388_wingnt: WINGNT,
   enemy_1388_wingnt_2: WINGNT,
   enemy_1040_bombd: Object.freeze({
@@ -490,7 +495,7 @@ export function playedClips(anims, forms = null, { attackDown = false } = {}) {
     if (!c || typeof c !== 'object') return;
     add(c.loop, false); add(c.idle, false); add(c.begin, endsOnce); add(c.end, endsOnce);
     // a skill's own (tools/assets/operator-clips.mjs)
-    add(c.first, false); add(c.last, false); add(c.down, false); add(c.closing, true); clip(c.opening, true); clip(c.facing, true);
+    add(c.first, false); add(c.last, false); add(c.down, false); add(c.closing, true); clip(c.opening, true); clip(c.facing, true); add(c.carried?.attack, false); add(c.carried?.idle, false);
     add(c.born, true); add(c.die, false); for (const n of c.again || []) add(n, true);
   };
   const roles = (r) => {
@@ -1048,12 +1053,12 @@ export class UnitView {
         const at = Math.min(d, this.dieT * (this.ctx.animRate?.() || 1));
         if (at > 0) this.actor.update(at);
       } else {
-        // the skill stance: the flag still on, or its clip's window not yet over — an instant skill's UF.SKILL lasts a
+        // the skill stance: the flag still on, or its clip's window not yet over — a moment skill's UF.SKILL lasts a
         // single snapshot while the Front model is only being loaded now (剑雨's clip is 2.17 s), and a model built after
         // the flag dropped used to stand in its idle on the Front model: the turn happened, the skill animation did not
         if (this.flags & UF.SKILL || (this._faceHold > 0 && this._skillFacesFront())) {
           // a swap's new model restores the skill the old one already had on: its in-turn pools go on (§37.495)
-          this.actor.setSkill(true, { restored: swap });
+          this.actor.setSkill(true, { restored: swap, speed: this._castSpeed });
           // a late Front model starts the clip from its beginning: keep it on screen for the clip's own length (and its
           // End) instead of the window the flag left
           const d = this._skillFaceDur(false) + this._skillFaceDur(true);
@@ -1449,7 +1454,7 @@ export class UnitView {
     const durs = (front && front.animations) || {};
     const dur = (n) => (typeof n === 'string' && Number.isFinite(durs[n]) ? durs[n] : 0);
     if (!afterFlag) {
-      if (s.kind) return s.kind === 'cast' ? dur(s.begin) + dur(s.loop) + dur(s.end) : 0;   // (the client's own clips, §37.543)
+      if (s.kind) return s.kind === 'cast' ? (dur(s.begin) + dur(s.loop)) / (this._castSpeed || 1) + dur(s.end) : 0;   // (the client's own clips, §37.543)
       return !s.begin && !s.end && s.loop !== a.idle ? dur(s.loop) : 0;
     }
     return s.kind === 'cast' ? 0 : dur(s.closing) + dur(s.end);
@@ -1852,11 +1857,16 @@ export class UnitView {
 
   onHit() { this.flash = 1; }
 
-  setSkill(on) {
+  /**
+   * `speed`: of the clip of a cast, when it is not played at its own (['skill', id, 1, speed]: sim skills.js, §37.548). The
+   * snapshot's flag, which follows the event in the same frame, tells none: the event's stays.
+   */
+  setSkill(on, speed = null) {
+    if (on) this._castSpeed = speed ?? (this.statuses.has('skill') ? this._castSpeed : null) ?? 1;
     // a new cast (or its end): its first attack is still to come (FirstCastTarget rows, _faceTurn)
     if (on !== this.statuses.has('skill')) { this._castSeen = false; this._castTarget = null; }
     if (on) this.statuses.add('skill'); else this.statuses.delete('skill');
-    if (this.actor) this.actor.setSkill(on);
+    if (this.actor) this.actor.setSkill(on, { speed: this._castSpeed });
     // a cast whose animation only the Front model has: turn that model round now, the Back one after the clip (or its
     // End) played out — _skillFacesFront / _faceHold
     if (this._skillFacesFront()) {

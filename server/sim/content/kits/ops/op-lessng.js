@@ -32,7 +32,8 @@
 //   instance aimed at him (`hit`, so a dodged or shielded one too; never a 流失) sets ATK +atk for add_atk_duration s,
 //   refreshed, never stacked. DRE-X stage 3: +24 %.
 // - S1 强力击·γ型 (AUTO, attack SP 3; data DEFAULT): the next attack at atk_scale × ATK.
-// - S2 虔修对决 (PASSIVE, 部署后, 18 / 21 s): from every deployment for the skill's duration: 苦痛专注 ×talent_scale, ATK +atk and
+// - S2 虔修对决 (PASSIVE, 部署后, 18 / 21 s; a timed deployment skill, so his attacks are its own clip's, the strike on
+//   frame 9 instead of 14): from every deployment for the skill's duration: 苦痛专注 ×talent_scale, ATK +atk and
 //   every attack strikes twice (2连击 — both strikes land in the attack [ASSUMED: the skeleton's 0.267 s between them is not
 //   modelled]); then back to his single attack (lessng_s2[switch_mode]).
 // - S3 苦修破誓 (MANUAL, 20 s; data DEFAULT): max HP +max_hp (MULTIPLIER), attacks on a blocked target (by anyone) at
@@ -50,7 +51,9 @@ import { holdsUndying } from '../../items/battle.js';
 const S1 = 'skchr_lessng_1';
 const S2 = 'skchr_lessng_2';
 const S3 = 'skchr_lessng_3';
-/** S2 虔修对决's window after a deployment (2连击, ATK, 苦痛专注 ×talent_scale). */
+/** A 被动 ON_DEPLOY skill with a duration: every deployment starts it, no SP, never cast otherwise (as 弑君者's). */
+const TIMED = Object.freeze({ kind: 'duration', activateOnDeploy: true, spCost: 0, spType: 'none', trigger: 'NEVER' });
+/** S2 虔修对决 while it runs (2连击, ATK, 苦痛专注 ×talent_scale). */
 export const DUEL_KEY = 'skill:lessng:duel';
 /** S3 苦修破誓's effects while it runs (max HP; the status immunity and the blocked-target scale read it). */
 export const OATH_KEY = 'skill:lessng:oath';
@@ -77,11 +80,9 @@ export default {
       skills: {
         [S1]: { kind: 'instant', attack: { atkScale: num(b1.atk_scale, 1) } },
         [S2]: {
-          kind: 'passive',
-          onStart({ battle, unit }) { // every deployment (skills.js reset → passive start)
-            const dur = num(s2?.duration);
-            if (dur > 0) battle.addBuff(unit, { key: DUEL_KEY, duration: dur, mods: { atkPct: num(b2.atk) }, tags: ['skill'], visible: true });
-          },
+          ...TIMED, duration: num(s2?.duration, 18),
+          onStart({ battle, unit }) { battle.addBuff(unit, { key: DUEL_KEY, mods: { atkPct: num(b2.atk) }, tags: ['skill'], visible: true }); },
+          onEnd({ battle, unit }) { battle.removeBuff(unit, DUEL_KEY); },
         },
         [S3]: {
           kind: 'duration',

@@ -40,8 +40,8 @@
 //   only, her shells still splash air units (attack `splashHitsFly`), and her range stays 3-10 (S1_SINCE_2_7_61; false =
 //   the skill text: range +1 forward, air targets). The data trigger still reads the +1 grid — reported as an open
 //   question (by the owner's rule the trigger would be DEFAULT once the range does not grow).
-// - S2 “你须愧悔” (MANUAL, attack SP, data DEFAULT): the attack it is cast for fires the 灼痕弹 instead (its cast animation;
-//   no hit of its own [ASSUMED]). PRTS 备注 "灼痕弹飞行终点为干员正前方第4格中点，每飞行0.66格留下一道灼痕，飞行速度8格/秒。
+// - S2 “你须愧悔” (MANUAL, attack SP, data DEFAULT): the 灼痕弹 on the strike frame of the skill's own clip, which lasts one
+//   attack interval (阻回 2.8 s, 方舟测评#4; §37.548); her attacks' cooldown runs on beside it. PRTS 备注 "灼痕弹飞行终点为干员正前方第4格中点，每飞行0.66格留下一道灼痕，飞行速度8格/秒。
 //   灼痕弹爆炸半径1.5；灼痕生成后0.8s爆炸，爆炸半径1.1": from her tile along her facing to the 4th tile ahead at 8 tiles/s,
 //   a 灼痕 every `dist` tiles of its flight (none on the end point [ASSUMED]); at the end atk_scale × ATK physical to every
 //   targetable enemy within 1.5, each 灼痕 0.8 s after it was left atk_scale_2 × ATK within 1.1 (中点判定; air units too
@@ -159,10 +159,8 @@ export default {
           : { kind: 'duration', mods: { atkPct: num(b1.atk) }, targeting: { rangeExtend: num(b1.ability_range_forward_extend) } },
         [S2]: {
           kind: 'instant',
-          onStart({ battle, unit }) {
-            unit.mem.phenxiCastAt = battle.time; // the cast takes this attack's place
-            fireShell(battle, unit, b2);
-          },
+          cast: 'client',   // the shell leaves on the clip's strike frame; the clip lasts one attack interval (§37.548)
+          onCast({ battle, unit }) { fireShell(battle, unit, b2); },
         },
         [S3]: {
           kind: 'toggle',
@@ -232,15 +230,6 @@ export default {
         }
         // ART-Y: 攻击时无视敌人100点的防御力
         statBuff(battle, unit, 'trait:phenxi:pierce', { defIgnoreFlat: num(tb.def_penetrate_fixed) });
-        // “你须愧悔”: the attack it is cast for makes no hit of its own
-        if (unit.skill?.id === S2) {
-          battle.on('beforeAttack', (ctx) => {
-            // the attack whose swing the cast started — struck after its wind-up (ai.js performAttack `startedAt`, §37.522)
-            if (ctx.attacker !== unit || unit.mem.phenxiCastAt == null || Math.abs(ctx.startedAt - unit.mem.phenxiCastAt) > 1e-6) return;
-            unit.mem.phenxiCastAt = null;
-            ctx.targets = [];
-          }, { owner: unit, priority: 100 });
-        }
       },
     };
   },

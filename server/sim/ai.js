@@ -113,9 +113,10 @@ export function strikeFrames(hit, dur, interval) {
  * The clip `u` swings with now (data `attackAnim` / `skillAnims`, the model's clips the client plays): its skill's own
  * clip while that skill runs — not a passive; an instant skill's "next attack" runs until that attack is made, and a clip
  * the client plays once for the cast (`cast`, §37.543) is that attack's only, not the ones of a skill that lasts —,
- * else its attack clip; null when that clip has no strike frame (a channelled beam's loop — 逻各斯 S2, whose hits come at
+ * else its attack clip — or, with a skill whose stance is there as long as it is carried (`carried`: 引星棘刺 S3, 望 S2, the
+ * passive 傀影 S2), that stance's; null when that clip has no strike frame (a channelled beam's loop — 逻各斯 S2, whose hits come at
  * the skill's own cadence) or none is known. Not the client's 0.5 s ANIM.SKILL window (`skillAnimUntil`: a passive's
- * deployment, a moment skill's cast): the attacks after it are plain ones (Grok review of §37.522: 傀影 / 森蚺's first
+ * deployment, a moment skill's cast): the attacks after it are plain ones (Grok review of §37.522: 森蚺's first
  * swing, 莱伊 / 松果 S1's follow-up took the skill clip). While it blocks an enemy an operator with a blow of its own for
  * that strikes with it (`blocked`: 银灰's Combat, §37.545).
  */
@@ -123,8 +124,8 @@ function allyClip(b, u) {
   const d = u.def;
   if (!d) return null;
   const sk = u.skill;
-  const own = sk && d.skillAnims && sk.active && sk.kind !== 'passive' ? d.skillAnims[String(d.skill?.index ?? 0)] : null;
-  let c = own && !(own.cast && sk.isTimed) ? own : d.attackAnim;
+  const own = (sk && d.skillAnims?.[String(d.skill?.index ?? 0)]) || null;
+  let c = own && (own.carried || (sk.active && sk.kind !== 'passive' && !(own.cast && sk.isTimed))) ? own : d.attackAnim;
   if (c?.blocked && u.blocking.length) c = c.blocked;
   return c && c.hit != null ? c : null;
 }

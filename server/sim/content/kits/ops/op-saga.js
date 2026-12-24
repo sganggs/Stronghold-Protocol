@@ -112,14 +112,19 @@ export default {
         },
         [S2]: {
           kind: num(s2?.maxChargeTime, 1) > 1 ? 'charges' : 'instant',
+          cast: 'client',   // the DP at the cast, the cut on the clip's strike frame, on the enemies there as it starts (§37.548)
           onStart({ battle, unit }) {
             const n = num(b2.cost);
             battle.addDp(unit.ownerId, n, unit);
             battle.fx('dp', { x: unit.x, y: unit.y, n, id: unit.id });
+          },
+          aim({ battle, unit }) {
             const keys = absoluteRangeKeys(s2?.rangeGrid ?? X6, unit.tileR, unit.tileC, unit.dir, 0);
             const list = battle.enemiesInKeys(keys, unit, GROUND);
             sortEnemyTargets(battle, unit, list, unit.profile?.priority ?? null);
-            const hit = list.slice(0, maxHit);
+            return list.slice(0, maxHit);
+          },
+          onCast({ battle, unit, targets: hit }) {
             battle.fx('aoe', { x: unit.x, y: unit.y, radius: 2, id: unit.id, skill: 'saga:cleanse', n: hit.length });
             for (const e of hit) {
               battle.dealDamage(unit, e, { amount: unit.s.atk * num(b2.atk_scale, 1), type: 'phys', isSkill: true, tags: ['saga:s2'] });

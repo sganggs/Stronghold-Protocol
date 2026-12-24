@@ -61,13 +61,17 @@ function blkkgt(bb, chess, def) {
     skchr_blkkgt_2: {
       kind: instantKind(def),
       castIf: ({ battle, unit }) => s2Targets(battle, unit).length > 0,
-      onStart({ battle, unit }) {
+      cast: 'client',   // from the clip's strike frame on, on the enemies there then (§37.548)
+      aim({ battle, unit }) {
         const c = s2Targets(battle, unit);
         sortEnemyTargets(battle, unit, c, null);
-        const v = c.slice(0, Math.max(1, Math.floor(num(bb.max_target, 5))));
+        return c.slice(0, Math.max(1, Math.floor(num(bb.max_target, 5))));
+      },
+      onCast({ battle, unit, targets: v }) {
         const nFree = Math.floor(num(bb['blkkgt_s_2[not_blocked].trig_cnt'], 2)), nBlocked = Math.floor(num(bb['blkkgt_s_2[blocked].trig_cnt'], 3));
         if (v.length) battle.fx('slash', { x: unit.x, y: unit.y, id: unit.id, n: v.length });
         for (const e of v) {
+          // all at once: the client's buffs deal them 0.01 s apart (blkkgt_s_2[blocked] / [not_blocked] `triggerInterval`)
           const n = e.blockedBy ? nBlocked : nFree;
           for (let i = 0; i < n && e.alive; i++) battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.dot_scale, 1), type: 'phys', isSkill: true, tags: ['skill', 'slash'] });
         }
