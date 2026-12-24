@@ -104,15 +104,17 @@ test('needsContent / seasonOf / versionLabel / periodLine', () => {
   assert.match(V.periodLine('act1autochess@V1_1'), /盟约·上半.*V1_1.*2025-11-14.*2025-11-25/);
   assert.match(V.periodLine('act2autochess'), /盟约·下半.*V2_2.*2026-03-27/);
   assert.match(V.periodLine('act3autochess@V3_1'), /卫戍协议·规程.*V3_1.*2026-11-08.*2026-12-02/);
-  assert.match(V.periodLine('act3autochess@V3_1_1'), /卫戍协议·规程.*V3_1_1.*2026-12-02 起/);
+  assert.match(V.periodLine('act3autochess@V3_1_1'), /卫戍协议·规程.*V3_1_1.*2026-12-02 – 2026-12-23/);
+  assert.match(V.periodLine('act3autochess@V3_1_2'), /卫戍协议·规程.*V3_1_1.*2026-12-23 起/, 'the official data still calls it V3_1_1');
+  assert.deepEqual(['act3autochess@V3_1', 'act3autochess@V3_1_1', 'act3autochess@V3_1_2'].map(V.versionLabel), ['规程 3.1.0', '规程 3.1.1', '规程 3.1.2']);
   assert.equal(V.periodLine('zzz'), '');
   assert.equal(V.isDefaultVersion(null), true);
   assert.equal(V.isDefaultVersion('act1autochess'), false);
 });
 
 test('inPeriodOrder: version lists run 第一期 → 第二期 → 第三期, 上半 before 下半; unknown ids after them, in their order', () => {
-  const registry = ['act2autochess', 'act2autochess@V2_1', 'act1autochess', 'act1autochess@V1_1', 'act3autochess@V3_1', 'act3autochess@V3_1_1'];
-  const periods = ['act1autochess@V1_1', 'act1autochess', 'act2autochess@V2_1', 'act2autochess', 'act3autochess@V3_1', 'act3autochess@V3_1_1'];
+  const registry = ['act2autochess', 'act2autochess@V2_1', 'act1autochess', 'act1autochess@V1_1', 'act3autochess@V3_1', 'act3autochess@V3_1_1', 'act3autochess@V3_1_2'];
+  const periods = ['act1autochess@V1_1', 'act1autochess', 'act2autochess@V2_1', 'act2autochess', 'act3autochess@V3_1', 'act3autochess@V3_1_1', 'act3autochess@V3_1_2'];
   assert.deepEqual(V.inPeriodOrder(registry), periods);
   assert.deepEqual(V.inPeriodOrder(registry.map((id) => ({ id }))).map((v) => v.id), periods, 'welcome entries too');
   assert.deepEqual(V.inPeriodOrder([{ id: 'zz' }, { id: 'act2autochess' }, { id: 'yy' }, { id: 'act1autochess' }]).map((v) => v.id),

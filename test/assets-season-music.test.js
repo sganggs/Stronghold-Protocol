@@ -148,7 +148,8 @@ test('第一期 and 规程 tables come from the built waves; the default season 
   const spec = seasonMusicSpec(root);
   assert.equal(spec.seasons.act2autochess, undefined);
   assert.equal(spec.seasons['act1autochess@V1_1'], undefined);
-  assert.deepEqual(Object.keys(spec.seasons), ['act1autochess', 'act3autochess', 'act3autochess@V3_1_1']);
+  assert.deepEqual(Object.keys(spec.seasons), ['act1autochess', 'act3autochess', 'act3autochess@V3_1_1', 'act3autochess@V3_1_2']);
+  assert.deepEqual(spec.seasons['act3autochess@V3_1_2'], spec.seasons['act3autochess@V3_1_1'], '规程 3.1.2 plays 3.1.1\'s music');
   const act1 = spec.seasons.act1autochess;
   assert.equal(act1.season, 'act1autochess');
   assert.deepEqual(act1.combat, { early: 'bat_act35side_01', late: 'bat_act35side_02' });

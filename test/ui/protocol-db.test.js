@@ -38,6 +38,7 @@ const entry = C.logEntries('act3autochess@V3_1')[0];
 const section = (id) => entry.sections.find((s) => s.id === id);
 const group = (id) => entry.sections.flatMap((s) => s.groups).find((g) => g.id === id);
 const [adjust, openAgain] = C.logEntries('act3autochess@V3_1_1');
+const [adjust2, adjustAgain] = C.logEntries('act3autochess@V3_1_2');
 const ugroup = (id) => adjust.sections.flatMap((s) => s.groups).find((g) => g.id === id);
 /** A version's operators by name (the normal pieces). @param {Record<string, any>} chess */
 const byName = (chess) => new Map(Object.values(chess).filter((c) => !c.isGolden).map((c) => [c.name, c]));
@@ -230,9 +231,12 @@ test('调整 1.0.1 helpers: arrowParts marks ↗ / ↘ / ⇒; pairText puts the 
   assert.deepEqual(C.traitLines(null, U), []);
 });
 
-test('更新日志 of 第三期下半: 调整 1.0.1 (2026.12.2) above 协议开放 — the very entry of 第三期上半, which keeps it alone; 快速前往 covers every section and list', () => {
+test('更新日志: 规程 3.1.0 协议开放 alone, 3.1.1 调整 1.0.1 (2026.12.2) above it, 3.1.2 调整 1.0.2 (2026.12.23) above both; 快速前往 covers every section and list', () => {
   assert.deepEqual(C.logEntries('act3autochess@V3_1'), [entry], '第三期上半: 协议开放 alone, unchanged');
   assert.deepEqual(C.logEntries('act3autochess@V3_1_1').map((e) => [e.id, e.name, e.date]), [['adjust101', '调整 1.0.1', '2026.12.2'], ['open', '协议开放', '2026.11.8']]);
+  assert.deepEqual(C.logEntries('act3autochess@V3_1_2').map((e) => [e.id, e.name, e.date]),
+    [['adjust102', '调整 1.0.2', '2026.12.23'], ['adjust101', '调整 1.0.1', '2026.12.2'], ['open', '协议开放', '2026.11.8']]);
+  assert.equal(adjustAgain, adjust, 'the same 调整 1.0.1 below 1.0.2');
   assert.equal(openAgain, entry, 'the same 协议开放 below it');
   assert.deepEqual(adjust.sections.map((s) => s.name), ['盟约调整', '策略调整', '预设干员调整', '干员特质调整', '装备调整', '敌人出场调整', '模式参数调整'], 'PRTS\'s sections in its order');
   assert.deepEqual(C.logAnchors(adjust).map((a) => [a.id.replace('pdb-adjust101-', ''), a.mark || a.name, a.depth]), [
@@ -251,6 +255,16 @@ test('更新日志 of 第三期下半: 调整 1.0.1 (2026.12.2) above 协议开�
   assert.equal(S.markWord('nope'), '');
   const kinds = adjust.sections.flatMap((s) => s.groups).map((g) => g.kind);
   assert.deepEqual([...new Set(kinds)].sort(), ['band', 'bond', 'enemy', 'item', 'members', 'op', 'out', 'text']);
+});
+
+test('调整 1.0.2: the official notice\'s four lines under 模式参数调整, with a source line of its own (§37.551)', () => {
+  assert.deepEqual(adjust2.sections.map((s) => [s.id, s.name]), [['params', '模式参数调整']]);
+  assert.deepEqual(C.logAnchors(adjust2), [{ id: 'pdb-adjust102-params', name: '模式参数调整', mark: null, depth: 0 }]);
+  const v = S.LogArticle({ entry: adjust2, L: U });
+  assert.deepEqual(byClass(v, 'pdb-sec').map((x) => x.props.id), ['pdb-adjust102-params']);
+  for (const line of ['提升绝境模拟第11至15回合敌人的生命值', '提升终极模拟第1至15回合敌人的攻击速度、第3至15回合敌人的移动速度', '下调终极模拟第3至4回合敌人的生命值',
+    '提升终极模拟第5至15回合敌人的生命值、第7至15回合敌人的攻击力']) assert.ok(textOf(v).includes(line), line);
+  assert.ok(textOf(v).includes(adjust2.src) && !textOf(v).includes('PRTS'), 'the notice is the source, not PRTS');
 });
 
 test('调整 1.0.1 against the data (第三期上半 → 第三期下半): the five bonds and four strategies, the operators in and out, the 盟约调整 table, the 特质 rows, the passbook, the enemy', () => {

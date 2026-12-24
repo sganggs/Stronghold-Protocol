@@ -13,6 +13,7 @@ import { loadProfile, pinnedShaOf } from '../tools/versions/profiles.mjs';
 import { measuredEnemyScale } from '../tools/versions/enemy-scale.mjs';
 import v31 from '../tools/versions/act3autochess-v3_1.mjs';
 import v311 from '../tools/versions/act3autochess-v3_1_1.mjs';
+import v312 from '../tools/versions/act3autochess-v3_1_2.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const readJson = (...p) => JSON.parse(readFileSync(join(ROOT, ...p), 'utf8'));
@@ -43,7 +44,7 @@ test('round HP follows each buff exclusion list when folding an observed effect 
 });
 
 test('replaying the shipped co-op effect sequences reproduces each version’s generated rows', () => {
-  for (const profile of [v31, v311]) {
+  for (const profile of [v31, v311, v312]) {
     const dir = 'data/versions/' + profile.id.replace('@', '-').toLowerCase();
     const act = effectTable(readJson(dir, 'effects.json'));
     const { modes } = readJson(dir, 'config.json');

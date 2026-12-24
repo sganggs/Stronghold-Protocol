@@ -78,7 +78,7 @@
       "id": "act3autochess@V3_1",
       "cs": "<cs:act3autochess@V3_1>",
       "family": "regulation",
-      "label": "第三期上半",
+      "label": "规程 3.1.0",
       "roomModes": [
         "solo",
         "coop"
@@ -91,7 +91,20 @@
       "id": "act3autochess@V3_1_1",
       "cs": "<cs:act3autochess@V3_1_1>",
       "family": "regulation",
-      "label": "第三期下半",
+      "label": "规程 3.1.1",
+      "roomModes": [
+        "solo",
+        "coop"
+      ],
+      "i18n": [
+        "en"
+      ]
+    },
+    {
+      "id": "act3autochess@V3_1_2",
+      "cs": "<cs:act3autochess@V3_1_2>",
+      "family": "regulation",
+      "label": "规程 3.1.2",
       "roomModes": [
         "solo",
         "coop"

@@ -46,6 +46,7 @@ const PINNED = Object.freeze({
   // the 2026-12-02 update: 镜匠 added (chess 312), 截云 / 诗怀雅 in and 矩 / 乌有 out of the pool, aceffect_band_85 gone and
   // aceffect_enemy_37–39 new (effects 467)
   'act3autochess@V3_1_1': { bonds: 26, bands: 61, visibleNonDiy: 142, chess: 312, items: 116, effects: 467, hiddenCore: [350, 1200], milestones: 0 },
+  'act3autochess@V3_1_2': { bonds: 26, bands: 61, visibleNonDiy: 142, chess: 312, items: 116, effects: 479, hiddenCore: [350, 1200], milestones: 0 },
 });
 
 const readJson = (dir, name) => JSON.parse(readFileSync(join(dir, `${name}.json`), 'utf8'));
@@ -78,12 +79,14 @@ test('registry: unique ids, one default with dir \'\', OS-safe unique dirs, msgi
   assert.equal(versionSlug(versionById('act1autochess@V1_1')), 'act1autochess-v1_1');
   assert.equal(versionSlug(versionById('act2autochess@V2_1')), 'act2autochess-v2_1');
   // the maintainer's names by period (2026-10-22): 第一期 = act1autochess, 第二期 = act2autochess, 上半 / 下半 = V*_1 / V*_2;
-  // 第三期 = act3autochess (规程): 上半 = V3_1, 下半 = the 2026-12-02 update V3_1_1 (maintainer, 2026-12-02)
+  // 规程 (act3autochess) by the official number (maintainer, 2026-12-24; before that V3_1 was 第三期上半 and V3_1_1 第三期下半);
+  // 3.1.2, the 2026-12-23 difficulty change, continues them: the client's table has no number for it
   assert.deepEqual(Object.fromEntries(VERSIONS.map((v) => [v.id, v.label])), {
     act2autochess: '第二期下半', 'act2autochess@V2_1': '第二期上半', act1autochess: '第一期下半', 'act1autochess@V1_1': '第一期上半',
-    'act3autochess@V3_1': '第三期上半', 'act3autochess@V3_1_1': '第三期下半',
+    'act3autochess@V3_1': '规程 3.1.0', 'act3autochess@V3_1_1': '规程 3.1.1', 'act3autochess@V3_1_2': '规程 3.1.2',
   });
   assert.equal(versionSlug(versionById('act3autochess@V3_1_1')), 'act3autochess-v3_1_1');
+  assert.equal(versionSlug(versionById('act3autochess@V3_1_2')), 'act3autochess-v3_1_2');
   assert.equal(versionSlug(versionById('act3autochess@V3_1')), 'act3autochess-v3_1');
   assert.equal(versionById('nope'), null);
   assert.equal(versionOfData({ config: { version: { id: 'act1autochess' } } }), 'act1autochess');

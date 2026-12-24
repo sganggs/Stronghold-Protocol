@@ -412,7 +412,7 @@ test('keyed console API: no key, wrong key, foreign origin/Host, public/forwarde
   assert.equal((await request(studio, 'build', { body: { ...newScenario(), version: 'nope' } })).status, 400);
   assert.equal((await request(studio, 'options', { body: { version: 'nope' } })).status, 400);
   const optionsBody = JSON.parse((await request(studio, 'options', { body: {} })).body);
-  assert.equal(optionsBody.scenario.version, 'act3autochess@V3_1_1');
+  assert.equal(optionsBody.scenario.version, 'act3autochess@V3_1_2');
   assert.equal((await request(studio, 'build', { body: ' '.repeat(SCENARIO_BYTES + 1) })).status, 413);
   const disabled = createStudio({ ...args, mode: 'off' }); t.after(() => disabled.close());
   assert.equal((await request(disabled, 'options')).status, 404);

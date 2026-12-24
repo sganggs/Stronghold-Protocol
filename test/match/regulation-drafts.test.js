@@ -84,8 +84,17 @@ test('profile tables accept a module id or an object, and 规程 names its modul
   assert.match(tableSpecError({ ...nil, bountyDrafts: '../x' }), /safe name/);
   assert.match(tableSpecError({ ...nil, extra: null }), /tables\.extra/);
   const { profile } = await loadProfile('act3autochess@V3_1');
-  // §37.357: the six per-item equipment caps of the community pool test BV1QV1czHE9o, no operator exceptions
-  assert.deepEqual(profile.tables.stock, { chess: {}, items: { 简易通讯机: 5, 蜂鸣器: 6, 动能单手弩: 6, 汲取者之喙: 6, 驱逐者警棍: 6, 寻呼模块: 7 } });
+  // the copies that differ from their tier's: the community pool test BV1QV1czHE9o (§37.357) as its authors corrected it
+  // (BV1fDSnzaEtB, §37.551) — 缪尔赛思 4 in solo and 8 in co-op, 16 items; every 规程 version
+  const stock = {
+    chess: { 缪尔赛思: 4 },
+    items: {
+      简易通讯机: 5, 定期存折: 5, 不退者之盾: 6, 寻呼模块: 7, 蜂鸣器: 6, 动能单手弩: 6, 汲取者之喙: 6, 驱逐者警棍: 6,
+      天马之盔: 6, 投机骰子: 5, 人事部记录: 5, 驱逐者瓦斯: 5, 不退者力场: 5, 天马之枪: 5, 动能加速器: 5, 汲取者之心: 5,
+    },
+  };
+  assert.deepEqual(profile.tables.stock, stock);
+  for (const id of ['act3autochess@V3_1_1', 'act3autochess@V3_1_2']) assert.deepEqual((await loadProfile(id)).profile.tables.stock, stock, id);
   assert.equal(tableSpecError(profile.tables), null);
   assert.equal(profile.tables.bountyDrafts, 'act3autochess-v3_1');
   assert.equal(profile.tables.shopDraft, 'act3autochess-v3_1');

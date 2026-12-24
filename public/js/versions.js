@@ -171,16 +171,18 @@ export const VERSION_PERIODS = Object.freeze({
   'act2autochess@V2_1': { half: 'second', sub: 'V2_1', from: '2026-03-14', to: '2026-03-27' },
   act1autochess: { half: 'first', sub: 'V1_2', from: '2025-11-25', to: '2025-12-12' },
   'act1autochess@V1_1': { half: 'first', sub: 'V1_1', from: '2025-11-14', to: '2025-11-25' },
-  // 第三期上半: 序列Ⅰ opened 2026-11-08 16:00 (official notice of 11-08) and ran until the 2026-12-02 update
+  // 规程 3.1.0: 序列Ⅰ opened 2026-11-08 16:00 (official notice of 11-08) and ran until the 2026-12-02 update
   'act3autochess@V3_1': { half: 'regulation', sub: 'V3_1', from: '2026-11-08', to: '2026-12-02' },
-  // 第三期下半: the update (maintenance 2026-12-02 06:00–12:00; PRTS: 「【序列Ⅰ】更新调整」 12:00) onwards. No end date
-  // is announced: PRTS expects a 内容更新 in 2027-01, the 修订期 in 2027-03 and the end of 序列Ⅰ in 2027-05
-  'act3autochess@V3_1_1': { half: 'regulation', sub: 'V3_1_1', from: '2026-12-02', to: null },
+  // 规程 3.1.1: the update (maintenance 2026-12-02 06:00–12:00; PRTS: 「【序列Ⅰ】更新调整」 12:00) until the difficulty change
+  'act3autochess@V3_1_1': { half: 'regulation', sub: 'V3_1_1', from: '2026-12-02', to: '2026-12-23' },
+  // 规程 3.1.2: the difficulty change of 2026-12-23 20:30 onwards, V3_1_1 still in the client's own table (§37.551). No end
+  // date is announced: PRTS expects a 内容更新 in 2027-01, the 修订期 in 2027-03 and the end of 序列Ⅰ in 2027-05
+  'act3autochess@V3_1_2': { half: 'regulation', sub: 'V3_1_1', from: '2026-12-23', to: null },
 });
 
 /**
  * A list of versions (ids, or entries with an `id`) from the oldest official period to the newest: 第一期上半 at the top,
- * 第三期下半 at the bottom (owner 2026-12-03: 「版本切换的地方一二三期按照顺序从上往下排」), by VERSION_PERIODS `from`. A version
+ * the newest 规程 at the bottom (owner 2026-12-03: 「版本切换的地方一二三期按照顺序从上往下排」), by VERSION_PERIODS `from`. A version
  * the table lacks keeps its place after them. A new array; the registry order itself stays (the server, goldens and the
  * data build follow it). Used by the version picker and the stats screen's version filter.
  * @param {readonly any[]} list
@@ -280,7 +282,7 @@ export const REGULATION_SEASON = 'act3autochess';
  * The version the start-up screens wear (the entry film, the title backdrop, the title music): this browser's lobby
  * version as stored (`sp.pref.lobby.version`, the list not loaded yet), else 规程 — a first start opens on 规程, a later
  * one on the version the lobby was left on (the owner, 2026-11-13). 规程 is the lobby default when that is a 规程 version
- * (第三期下半 since the 2026-12-02 update), else the first 规程 version of the registry.
+ * (the newest one), else the first 规程 version of the registry.
  * @param {any} s the app store's state
  */
 export function startupVersion(s) {
@@ -315,8 +317,8 @@ export function musicVersion(s) {
 
 /**
  * The `audio.seasons` key for {@link musicVersion}. A version whose manifest lists `audio.seasons[<version id>]`
- * (a sub-version whose banks differ from the season — 第三期下半) uses that id. Every other version uses its season,
- * so an older manifest that only has season keys keeps reading those, and 第三期上半 keeps the season table.
+ * (a sub-version whose banks differ from the season — 规程 3.1.1 and 3.1.2) uses that id. Every other version uses its season,
+ * so an older manifest that only has season keys keeps reading those, and 规程 3.1.0 keeps the season table.
  * @param {any} s the app store's state
  * @param {any} [manifest] data/assets.json. Absent, or without that id's table: the season.
  * @returns {string}

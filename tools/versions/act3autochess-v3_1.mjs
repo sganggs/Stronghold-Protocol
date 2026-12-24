@@ -1,5 +1,5 @@
-// tools/versions/act3autochess-v3_1.mjs — build profile of 第三期上半 (formerly labelled 规程·序列Ⅰ): 「卫戍协议·规程」
-// (act3autochess), sequence Ⅰ as it opened (V3_1, 2026-11-08 16:00) until the 2026-12-02 update (V3_1_1, 第三期下半,
+// tools/versions/act3autochess-v3_1.mjs — build profile of 规程 3.1.0 (labelled 规程·序列Ⅰ, then 第三期上半 until 2026-12-24):
+// 「卫戍协议·规程」 (act3autochess), sequence Ⅰ as it opened (V3_1, 2026-11-08 16:00) until the 2026-12-02 update (V3_1_1, 规程 3.1.1,
 // tools/versions/act3autochess-v3_1_1.mjs). The season's tables are
 // activity.AUTOCHESS.act3autochess.V3_1 (no AUTOCHESS_SEASON entry any more) in the 下半 schema plus new tables (指令
 // skills skillInfoDataDict, modeGroupDataDict, trainingData, seasonShop …).
@@ -12,7 +12,8 @@
 //   adapters  none: the bond and shop schemas are 下半's
 //   research  docs/research/versions/act3autochess-v3_1/ — not written yet: every research file falls back to
 //             docs/research/ (第二期下半) [ASSUMED] with a warning
-//   tables    stock: six per-item equipment caps from the pool test BV1QV1czHE9o, no operator exceptions (§37.357). shopDraft, tacticDraft and bountyDrafts are
+//   tables    stock: the copies of the community pool test as its authors corrected it — 缪尔赛思 4 (co-op 8) and 16 equipment caps
+//             (BV1fDSnzaEtB, §37.551; first BV1QV1czHE9o, §37.357). shopDraft, tacticDraft and bountyDrafts are
 //             tools/versions/tables/act3autochess-v3_1.mjs, measured on BV13LWM6BEvY (15 co-op 终极 matches,
 //             2026-11-10/11). Each inference is marked [ASSUMED] in that module.
 //   config    hiddenCore 350 / 1200 [ASSUMED] (下半's; PRTS 卫戍协议 says only 「满足特定条件」); bondDraw: solo chooses one of two core groups,
@@ -36,12 +37,15 @@ export default Object.freeze({
   adapters: Object.freeze([]),
   research: 'docs/research/versions/act3autochess-v3_1/',
   tables: Object.freeze({
-    // Per-item equipment caps from the community pool test BV1QV1czHE9o (1:20–1:34, 2026-11-24, 规程等级5; §37.357):
-    // 简易通讯机 5; 蜂鸣器, 动能单手弩, 汲取者之喙, 驱逐者警棍 6; 寻呼模块 7; every other item keeps its tier's copies
-    // (伪装服 8 in 规程, not 下半's 7). No operator exceptions (0:45–0:55: every operator has its tier's copies).
+    // Copies that differ from their tier's: the community pool test BV1QV1czHE9o (1:20–1:34, 2026-11-24, 规程等级5; §37.357)
+    // as its authors corrected it a month later (BV1fDSnzaEtB, §37.551; act3autochess-v3_1_1.mjs lists the same).
+    // [ASSUMED] the correction holds for this half too: it amends the conclusions they had drawn from it.
     stock: Object.freeze({
-      chess: Object.freeze({}),
-      items: Object.freeze({ 简易通讯机: 5, 蜂鸣器: 6, 动能单手弩: 6, 汲取者之喙: 6, 驱逐者警棍: 6, 寻呼模块: 7 }),
+      chess: Object.freeze({ 缪尔赛思: 4 }),
+      items: Object.freeze({
+        简易通讯机: 5, 定期存折: 5, 不退者之盾: 6, 寻呼模块: 7, 蜂鸣器: 6, 动能单手弩: 6, 汲取者之喙: 6, 驱逐者警棍: 6,
+        天马之盔: 6, 投机骰子: 5, 人事部记录: 5, 驱逐者瓦斯: 5, 不退者力场: 5, 天马之枪: 5, 动能加速器: 5, 汲取者之心: 5,
+      }),
     }),
     shopDraft: 'act3autochess-v3_1',
     tacticDraft: 'act3autochess-v3_1',

@@ -1,6 +1,7 @@
-// tools/versions/act3autochess-v3_1_1.mjs — build profile of 第三期下半: 「卫戍协议·规程」 (act3autochess) after the
-// 2026-12-02 update (V3_1_1, open from 2026-12-02 12:00; the official 12-02 notice 【卫戍协议调整】). Until the update
-// the season was V3_1 (第三期上半, tools/versions/act3autochess-v3_1.mjs). The season's tables are
+// tools/versions/act3autochess-v3_1_1.mjs — build profile of 规程 3.1.1 (labelled 第三期下半 until 2026-12-24): 「卫戍协议·规程」
+// (act3autochess) after the 2026-12-02 update (V3_1_1, open from 2026-12-02 12:00; the official 12-02 notice 【卫戍协议调整】)
+// and before the difficulty change of 2026-12-23 20:30 (规程 3.1.2, tools/versions/act3autochess-v3_1_2.mjs). Until the update
+// the season was V3_1 (规程 3.1.0, tools/versions/act3autochess-v3_1.mjs). The season's tables are
 // activity.AUTOCHESS.act3autochess.V3_1_1 (the same file keeps V3_1 beside it) in the 下半 schema plus the 规程 tables.
 // Kengxxiao/ArknightsGameData 9a712102 (2026-12-02, Client 2.8.01, data 26-11-27-15-06-12).
 //
@@ -9,7 +10,8 @@
 //   adapters  none: the bond and shop schemas are 下半's
 //   research  docs/research/versions/act3autochess-v3_1/ — not written yet: every research file falls back to
 //             docs/research/ (第二期下半) [ASSUMED] with a warning
-//   tables    stock: six per-item equipment caps from the pool test BV1QV1czHE9o, no operator exceptions (§37.357). shopDraft, tacticDraft and bountyDrafts are
+//   tables    stock: the copies of the community pool test as its authors corrected it — 缪尔赛思 4 (co-op 8) and 16 equipment caps
+//             (BV1fDSnzaEtB, §37.551; first BV1QV1czHE9o, §37.357). shopDraft, tacticDraft and bountyDrafts are
 //             tools/versions/tables/act3autochess-v3_1.mjs, measured on BV13LWM6BEvY (15 co-op 终极 matches,
 //             2026-11-10/11). Each inference is marked [ASSUMED] in that module.
 //   config    hiddenCore 350 / 1200 [ASSUMED] (下半's; PRTS 卫戍协议 says only 「满足特定条件」); bondDraw: solo chooses one of two core groups,
@@ -33,16 +35,20 @@ export default Object.freeze({
   adapters: Object.freeze([]),
   // bandDataDict.unlockDesc in this pin is a string-table key (AutoChessPassModeCnt and eight others) with no
   // parameters and no string table. The same key is several different sentences. Copy that bandId's Chinese
-  // from 第三期上半's built bands (the old pin's bandDataDict, already Chinese). A real sentence is left as written.
+  // from 规程 3.1.0's built bands (the old pin's bandDataDict, already Chinese). A real sentence is left as written.
   unlockDescFrom: 'act3autochess-v3_1',
   research: 'docs/research/versions/act3autochess-v3_1_1/',
   tables: Object.freeze({
-    // Per-item equipment caps from the community pool test BV1QV1czHE9o (1:20–1:34, 2026-11-24, 规程等级5; §37.357):
-    // 简易通讯机 5; 蜂鸣器, 动能单手弩, 汲取者之喙, 驱逐者警棍 6; 寻呼模块 7; every other item keeps its tier's copies
-    // (伪装服 8 in 规程, not 下半's 7). No operator exceptions (0:45–0:55: every operator has its tier's copies).
+    // Copies that differ from their tier's, from the corrected pool conclusions of the community test (黑蓑影卫攻略组,
+    // BV1fDSnzaEtB 0:41 – 1:26, 2026-12-24, §37.551; their first version was BV1QV1czHE9o, §37.357). 缪尔赛思 has 4 copies in
+    // solo and 8 in co-op, not 阶位Ⅵ's 5 / 10. Every item the video does not name apart keeps its tier's copies 4 / 6 / 7 /
+    // 8 / 7 / 3: 伪装服 8, not 第二期下半's 7; 变形同构体 and 人事部文档 3, the other three of 阶位Ⅵ 5.
     stock: Object.freeze({
-      chess: Object.freeze({}),
-      items: Object.freeze({ 简易通讯机: 5, 蜂鸣器: 6, 动能单手弩: 6, 汲取者之喙: 6, 驱逐者警棍: 6, 寻呼模块: 7 }),
+      chess: Object.freeze({ 缪尔赛思: 4 }),
+      items: Object.freeze({
+        简易通讯机: 5, 定期存折: 5, 不退者之盾: 6, 寻呼模块: 7, 蜂鸣器: 6, 动能单手弩: 6, 汲取者之喙: 6, 驱逐者警棍: 6,
+        天马之盔: 6, 投机骰子: 5, 人事部记录: 5, 驱逐者瓦斯: 5, 不退者力场: 5, 天马之枪: 5, 动能加速器: 5, 汲取者之心: 5,
+      }),
     }),
     shopDraft: 'act3autochess-v3_1',
     tacticDraft: 'act3autochess-v3_1',
@@ -70,7 +76,7 @@ export default Object.freeze({
   // [ASSUMED] Advanced communicators and elite carriers use the same exception; the recording verifies normal on normal only.
   recruitTierExempt: Object.freeze(['chess_char_5_22_a']),
   config: Object.freeze({
-    // Per-round added aceffect_enemy_* . 第三期上半's 终极: one new global_effect per round in two CN co-op matches on
+    // Per-round added aceffect_enemy_* . 规程 3.1.0's 终极: one new global_effect per round in two CN co-op matches on
     // 2026-11-25 (m06 / m11), §37.353. 绝境 / 险境 / 标准: the same public spawn preview
     // (https://www.lubiao.wiki/tools/garrison-spawn-preview, data script https://www.lubiao.wiki/_nuxt/DQTTtovG.js,
     // key seq1). That file's covenant-lower.mode_multi_abyss matches 下半 co-op 终极 in data/config.json (research 01
@@ -88,15 +94,15 @@ export default Object.freeze({
       // every round; HP does not (R3 ×1.44 against ×1.5552, R14 ×8.89 against ×10.36), no move speed, no attack speed.
       // The ids are co-op 终极's below except R3 and R8, where solo adds nothing (co-op: 2, HP ×1.08).
       mode_single_20: roundEffects(['7', '7', null, '7', '2_3', '7', '11', null, '16', '38', '7', '2_3', '27', '27', '2']),
-      // 第三期下半 (2.8.01) co-op 终极. Curve re-measured first (§37.426): a CN player compared two live co-op 终极 matches
+      // 规程 3.1.1 (2.8.01) co-op 终极. Curve re-measured first (§37.426): a CN player compared two live co-op 终极 matches
       // (NGA tid 48023613, 2026-12-02: live_20261110_143725 on 2.7.91, live_20261202_135525 on 2.8.01). The 2.7.91 curve
-      // is 第三期上半's list ['8', '6', '1', '7', '2_2', '7', '7', '9', '16', '2_2', '8', '10', '15', '7', '2_2'] to the
+      // is 规程 3.1.0's list ['8', '6', '1', '7', '2_2', '7', '7', '9', '16', '2_2', '8', '10', '15', '7', '2_2'] to the
       // last digit (HP ×15.96, ATK ×2.14 at R15). On 2.8.01 the +30 % move speed from R3 (急行军) and every attack-speed
       // add are gone, HP ends at ×11.19 and ATK at ×2.14. The ids are measured (PR #1091, §37.513): the round-start global
       // effects of 4 live V3_1_1 co-op 终极 matches (2026-12-05 to 12-10) give this one list. Against the earlier
       // [ASSUMED] ids, R1 / R11 are 7 (the same values and exclusions as 9) and R7 is 11 (HP ×1.2 with the common
       // exclusions only; 2_3 also spared the supply / 器物 / 频次子体 units, whose HP was therefore ×1.2 too low from R7).
-      // 绝境 / 险境 / 标准 below keep 第三期上半's lists [ASSUMED]: no 2.8.01 measurement of them yet.
+      // 绝境 / 险境 / 标准 below keep 规程 3.1.0's lists [ASSUMED]: no 2.8.01 measurement of them yet.
       mode_multi_abyss: roundEffects(['7', '7', '2', '7', '2_3', '7', '11', '2', '16', '38', '7', '2_3', '27', '27', '2']),
       mode_multi_hard: roundEffects(['7', '7', null, '7', '2_2', '7', '7', null, '2_2', '2_2', '7', '2_3', '21', '21', '2']),
       mode_multi_normal: roundEffects(['4', '7', null, '7', '2', '2', '12', '14', '13', '2', '13', '13', '20', null, '2']),

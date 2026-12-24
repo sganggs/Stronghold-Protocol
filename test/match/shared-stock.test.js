@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { GameData } from '../../server/match/gamedata.js';
 import { DATA, makeMatch, give, checkInvariants } from './harness.js';
+import { getVersionData } from '../../server/data.js';
 import { PHASE } from '../../shared/constants.js';
 import { cardPickable } from '../../public/js/ui/choiceOverlay.js';
 
@@ -59,6 +60,29 @@ test('measured operator capacities and exceptions: co-op doubles shared stock an
   assert.equal(solo.itemPoolCopies(PACK), 2); assert.equal(coop.itemPoolCopies(PACK), 2);
 });
 
+test('规程 copies: 缪尔赛思 4 in solo and 8 in co-op, 16 items with a cap of their own, everything else its tier\'s (BV1fDSnzaEtB, §37.551)', () => {
+  // 0:50 – 1:26 of the video, item by item; an item it does not name apart is in its tier's row
+  const tier = { 1: 4, 2: 6, 3: 7, 4: 8, 5: 7, 6: 3 };
+  const own = {
+    简易通讯机: 5, 定期存折: 5, 不退者之盾: 6, 寻呼模块: 7, 蜂鸣器: 6, 动能单手弩: 6, 汲取者之喙: 6, 驱逐者警棍: 6,
+    天马之盔: 6, 投机骰子: 5, 人事部记录: 5, 驱逐者瓦斯: 5, 不退者力场: 5, 天马之枪: 5, 动能加速器: 5, 汲取者之心: 5,
+  };
+  for (const version of ['act3autochess@V3_1', 'act3autochess@V3_1_1', 'act3autochess@V3_1_2']) {
+    const D = getVersionData(version);
+    const solo = new GameData(D, 'mode_single_20'), coop = new GameData(D, 'mode_multi_abyss');
+    const seen = new Set();
+    for (const ids of Object.values(coop.shopItemsByTier)) for (const id of ids) {
+      const it = D.items[id], want = own[it.name] ?? tier[it.tier];
+      assert.equal(coop.itemPoolCopies(id), want, `${version} ${it.name}`);
+      assert.equal(solo.itemPoolCopies(id), want, `${version} ${it.name}: solo and co-op have the same equipment pool`);
+      if (own[it.name]) seen.add(it.name);
+    }
+    assert.deepEqual([...seen].sort(), Object.keys(own).sort(), `${version}: every named item is on sale`);
+    const chess = (name) => Object.values(D.chess).find((c) => !c.isGolden && c.name === name).chessId;
+    assert.deepEqual([solo.poolCopies(chess('缪尔赛思')), coop.poolCopies(chess('缪尔赛思'))], [4, 8], version);
+    assert.deepEqual([solo.poolCopies(chess('蕾缪安')), coop.poolCopies(chess('蕾缪安'))], [5, 10], `${version}: another 阶位Ⅵ operator`);
+  }
+});
 test('an operator reward shown before stock exhaustion still arrives and records its copy', () => {
   const h = makeMatch({ mode: 'coop', humans: 2, seed: 11, fake: true }).start().toPrep();
   const m = h.m, a = h.ps('p_0'), b = h.ps('p_1'), id = byName('溯光星源');

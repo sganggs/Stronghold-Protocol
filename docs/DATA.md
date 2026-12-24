@@ -109,7 +109,7 @@ Top level: `{ season, seasonName, modes, economy, lpCapPerRound, bossOvertimeAft
 | `rounds[r]` | see below | per-round schedule |
 | `spRounds` | `[3,9,11]` | rounds whose prep opens with a 机变 draft |
 | `combatTimeLimit[r]` | `{"1":45,…,"14":null}` | = `rounds[r].combatTimeLimit`: **real** seconds of the forced-2× battle (DESIGN §4) |
-| `enemyScale[r]` | `{"atk":1.1,"hp":1.2,"speed":1,"kAtk":1,"kHp":1}` | Cumulative round effects on level-0 enemy stats, including bounty enemies and eligible leader summons. Modes without a measured schedule use the 下半 stack table with the season's effect values. In 规程 co-op, the per-round effect IDs are folded using the client's blackboards: 同盟终极 is the 2026-11-25 recording (history §37.353); [ASSUMED] 同盟标准 / 险境 / 绝境 are the 路标档案馆 spawn preview (https://www.lubiao.wiki/tools/garrison-spawn-preview, data script https://www.lubiao.wiki/_nuxt/DQTTtovG.js). A round that adds nothing keeps the previous cumulative scale. 第三期下半 solo 规程等级20 folds the server list of 20 CN solo matches (GitHub #1015, history §37.510); the other solo levels stay on the stack table. `aspdAdd` is additive and `excludeEffect` references the common exclusion list. `supplyHp` is the share of `hp` removed for hit-count 器物 and any leader tokens excluded by the season's HP-only effects. Leaders keep their separately configured shared HP pool. |
+| `enemyScale[r]` | `{"atk":1.1,"hp":1.2,"speed":1,"kAtk":1,"kHp":1}` | Cumulative round effects on level-0 enemy stats, including bounty enemies and eligible leader summons. Modes without a measured schedule use the 下半 stack table with the season's effect values. In 规程 co-op, the per-round effect IDs are folded using the client's blackboards: 同盟终极 is the 2026-11-25 recording in 3.1.0 (history §37.353), the 2026-12-05 – 12-10 one in 3.1.1 (§37.513) and in 3.1.2 the curve measured after the official adjustment of 2026-12-23 (§37.551); [ASSUMED] 同盟标准 / 险境 / 绝境 are the 路标档案馆 spawn preview (https://www.lubiao.wiki/tools/garrison-spawn-preview, data script https://www.lubiao.wiki/_nuxt/DQTTtovG.js). A round that adds nothing keeps the previous cumulative scale. 3.1.1 and 3.1.2 solo 规程等级20 folds the server list of 20 CN solo matches (GitHub #1015, history §37.510); the other solo levels stay on the stack table. `aspdAdd` is additive and `excludeEffect` references the common exclusion list. `supplyHp` is the share of `hp` removed for hit-count 器物 and any leader tokens excluded by the season's HP-only effects. Leaders keep their separately configured shared HP pool. |
 | `bossHpScale` | `{"bloodPointKey":"bloodPointAbyss","unaffectedByEnemyScale":true}` | which `bloodPoint` column the mode reads; the pool rule's keys live in the global `bossHpScale` below — one set here would override it for this mode (`gamedata.js bossPoolShareOf`) |
 | `upgradePrices` | `[5,8,11,12,13]` | base price L1→2 … L5→6 (−1 per round start, floor 0, reset after upgrade) |
 | `maxShopLevel` | `6` | |
@@ -880,10 +880,16 @@ server setting: data, rooms and logs without a version mean 第二期下半 (`ac
 | `act2autochess@V2_1` | 盟约·下半 V2_1 (2026-03-14 16:00 → 03-27 16:00) | 第二期上半 | `data/versions/act2autochess-v2_1/` |
 | `act1autochess` | 盟约·上半 final, V1_2 (2025-11-25 16:00 → 12-12) | 第一期下半 | `data/versions/act1autochess/` |
 | `act1autochess@V1_1` | 盟约·上半 V1_1 with the 11-18 hotfix (2025-11-14 16:00 → 11-25 16:00) | 第一期上半 | `data/versions/act1autochess-v1_1/` |
+| `act3autochess@V3_1` | 规程·序列Ⅰ V3_1 (2026-11-08 16:00 → 12-02), formerly labelled 第三期上半 | 规程 3.1.0 | `data/versions/act3autochess-v3_1/` |
+| `act3autochess@V3_1_1` | V3_1_1 (2026-12-02 12:00 → 12-23), formerly labelled 第三期下半 | 规程 3.1.1 | `data/versions/act3autochess-v3_1_1/` |
+| `act3autochess@V3_1_2` | V3_1_1 after the 2026-12-23 20:30 difficulty change (§37.551), the lobby's default | 规程 3.1.2 | `data/versions/act3autochess-v3_1_2/` |
 
 An id is the official activity id (activity_table `AUTOCHESS_SEASON`), plus `@<versionInfoDict id>` for a sub-version
 (`autoChessData.versionInfoDict`: V1_1 from 2025-11-14 16:00, V1_2 from 2025-11-25 16:00, V2_1 from 2026-03-14 16:00,
-V2_2 from 2026-03-27 16:00); the id without one is the season's final sub-version. Anything that becomes a path or
+V2_2 from 2026-03-27 16:00, V3_1 from 2026-11-08 16:00, V3_1_1 from 2026-12-02 12:00); the id without one is the season's
+final sub-version. 规程's versions are named by the official number (the maintainer, 2026-12-24). The client gives the
+12-23 change no number of its own — its table still ends with V3_1_1 —, so `V3_1_2` continues the official ones; its
+profile reads the section V3_1_1 at the commit of that day. Anything that becomes a path or
 a file name uses `versionSlug(entry)` — the last segment of `dir` (lowercase, no `@`), or the id for the default.
 `versionOfData(data)` reads `config.version.id`, else the default. The 2024 卫戍协议 (`act1vautochess`) is not a version
 (the maintainer's decision of 2026-10-22).
@@ -907,6 +913,8 @@ every file system and URL).
   | `act1autochess` | `21b1f240` (2025-12-05, 上半 final; its autochess sections equal `fdf34ff5` … `3421eaff`, its levels equal the V1_2 update `23c99d5d`, its range table equals `dcc057f6`) | `enemy: ee2cabff` (the last enemy change inside the season, 12-05) | 第一期下半 is V1_2's final state (DESIGN §35.22): V1_2 opened on 11-25 with `23c99d5d`, and the 12-05 commit added 莎草's module `uniequip_002_papyrs` (elite ATK 412 → 450, DEF 150 → 173), 娜斯提 `char_4212_nasti` to the owned 自选 pool (71 → 72, with 3 tokens), the 自选 modules `uniequip_003_ray` and Mon3tr's `uniequip_001_monstr` / `_002_monstr`, and 10 bond texts. The commit also changed three 上半 battle templates, which the build does not read (灵巧's range check `x-1` → `x-4`, 回收利用's 地面 check, 迅捷作战粮's `_forceFlag`). Whether 11-25 → 12-05 is a sub-version of its own is open for the maintainer |
   | `act1autochess@V1_1` | `8303c922` (2025-11-14, launch: range, enemies, levels) | `activity` and `character: ea164ef7` (the 11-18 hotfix); no enemy pin: `enemy_database` changed again at `23c99d5d`, so V1_2's `ee2cabff` would leak V1_2 enemies | the maintainer's decision of 2026-10-22: V1_1 includes the hotfix (see below). V1_1's levels are the launch's; the V1_2 update `23c99d5d` changed only the three solo hidden-core levels `h08_0X_s`, whose routes end at the 传送 entrance (1,3) instead of the protection point (2,2) (`waves.json` `routes[].end`, 22 values) |
   | `act3autochess@V3_1` | `6f63c14e` (2026-11-09, CN data 79.2.0, change 127796 of 2026-11-05) | none | until Kengxxiao published this data version the profile read the ArknightsAssets/ArknightsGamedata mirror `b1031d10` (the same data version; `source: 'arknightsassets'`, `.cache/gamedata@aa-<sha>/`, normalised into Kengxxiao's shape by `tools/versions/sources.mjs`); the repin rebuilt every file byte-identically. The season tables are `activity.AUTOCHESS.act3autochess.V3_1` (`section`), and its level pieces become 盟约's 19×21 levels (`layout: 'regulation'`, `tools/versions/layouts.mjs`; DESIGN §37.100). |
+  | `act3autochess@V3_1_1` | `9a712102` (2026-12-02, Client 2.8.01, data 26-11-27-15-06-12) | none | the 2026-12-02 update (`section` `V3_1_1`, §37.414); the later commits up to 2026-12-17 leave the season's tables as they are |
+  | `act3autochess@V3_1_2` | `947d8064` (2026-12-23, Client 2.8.01, data 26-12-17-13-52-54) | none | the tables of the day of the difficulty change; the section is still `V3_1_1`, with the round effects `aceffect_enemy_40` – `51` added (§37.551) |
   | `act2autochess@V2_1` | `1457587e` (2026-03-14, the 下半 launch) | none: no file the build reads changed before V2_2 (`86b6e749`; GitHub history per path), the levels changed next at `a24a8ad1` (04-08) | `987b4cd5` (2026-03-17) changed only the battle templates (`battle/buff_template_data.json`, not a build input; among them 精准's ATK, which the sim already gives as the text says), so the directory is the same with or without it: 第二期上半 stands for V2_1 with the 03-17 fix [ASSUMED], as V1_1 includes its hotfix; whether 03-17 is the maintainer's 「第一次改动」 is open (DESIGN §35.22) |
 
   **The V1_1 hotfix**: `versionInfoDict` counts the 11-18 hotfix (`ea164ef70736ca2d1a356b3bf7b1cd7540960dc1`) as
@@ -975,9 +983,10 @@ every file system and URL).
   V2_1 runs all four (`'default'`) [ASSUMED]: its 机变 events and shop rows are byte-identical to today's, its bounty
   cards have today's ids and draft data (one text differs, 悬赏·折射II `enemyeffect_15_7`: 卫队 / 卫士, 04-14), and the
   stock (2026-03-29) and the official drafts (the end of March 2026) name only operators and items V2_1 has.
-  规程 (`act3autochess@V3_1`) gives its own `stock` object — six per-item equipment caps read off the community pool
-  test BV1QV1czHE9o (1:20–1:34: 简易通讯机 5; 蜂鸣器, 动能单手弩, 汲取者之喙, 驱逐者警棍 6; 寻呼模块 7) and no operator
-  exceptions (0:45–0:55), §37.357 — and names the module `act3autochess-v3_1` for the three draft tables
+  The 规程 versions give their own `stock` object: the community pool test BV1QV1czHE9o (§37.357) as its authors
+  corrected it in BV1fDSnzaEtB (0:41–1:26, §37.551) — 缪尔赛思 4 copies in solo and 8 in co-op (阶位Ⅵ: 5 / 10), and 16
+  items: 简易通讯机, 定期存折, 投机骰子, 人事部记录, 驱逐者瓦斯, 不退者力场, 天马之枪, 动能加速器, 汲取者之心 5; 不退者之盾,
+  蜂鸣器, 动能单手弩, 汲取者之喙, 驱逐者警棍, 天马之盔 6; 寻呼模块 7 — and name the module `act3autochess-v3_1` for the three draft tables
   (`tools/versions/tables/act3autochess-v3_1.mjs`; the readings are `test/fixtures/official-regulation-drafts.json`,
   15 co-op 终极 matches in BV13LWM6BEvY). A boss card is offered only when that version's own R9 groups name it.
   The bounty cards' own `draft` / `draftPool` classification still runs for 上半 [ASSUMED]: `HIDDEN_BOUNTY_IDS` and the
@@ -1174,7 +1183,7 @@ DESIGN §37.325. The waiting room's seat card may show any official period's car
 `data/card-roster.json` — `{ format: 1, periods, operators }`, one operator per line (sorted by charId, a newline at
 the end: a readable diff), each `{ charId, name, appellation, rarity, golden, periods }`. `periods` are the official
 periods (registry ids, oldest first: `act1autochess@V1_1`, `act1autochess`, `act2autochess@V2_1`, `act2autochess`,
-`act3autochess@V3_1` — `shared/cardRoster.js CARD_PERIOD_ORDER`) whose data lists it; `golden` is true when any of them
+`act3autochess@V3_1`, `act3autochess@V3_1_1`, `act3autochess@V3_1_2` — `shared/cardRoster.js CARD_PERIOD_ORDER`) whose data lists it; `golden` is true when any of them
 has a visible elite chess record (its E2 art), false for an operator only a 自选编队 pool lists (its E1 art, as in its
 own period's rooms).
 
@@ -1195,8 +1204,8 @@ own period's rooms).
   (`server/plugins/identity.js PRESENTATION_DATA`, like `assets.json`): outside the content hash, `/cs/` manifests,
   plugin content sets and the version directories (not in `DATA_FILES`). A data directory without it (a test fixture)
   falls back to each room's own candidates.
-- **Counts** (current data): 250 operators — 第二期下半 187, 第二期上半 182, 第一期下半 167, 第一期上半 166, 规程 200; 217
-  golden, 33 only in a 自选 pool; 45 059 bytes, 6 477 gzipped. Every row has its avatar and portrait in `data/assets.json`
+- **Counts** (current data): 253 operators — 第二期下半 187, 第二期上半 182, 第一期下半 167, 第一期上半 166, 规程 3.1.0 200, 3.1.1 and
+  3.1.2 202; 219 golden, 34 only in a 自选 pool; 54,725 bytes. Every row has its avatar and portrait in `data/assets.json`
   (a golden row also `avatarE2` / `portraitE2`).
 
 ### Per-form equipment capacity and special recruitment

@@ -418,13 +418,13 @@ test('seatOperator and other periods: a teammate\'s cross-period card resolves; 
   assert.equal(missing.chess.charId, seatOperator({ playerId: 'p_mate' }, cardContext(room)).chess.charId);
 });
 
-test('cardGroups: 第二期下半\'s room, then 第三期下半, 第三期上半, 第二期上半, 第一期下半 — each operator once, empty groups left out (#877)', () => {
+test('cardGroups: 第二期下半\'s room, then 规程 3.1.2 (3.1.1 has the same roster), 3.1.0, 第二期上半, 第一期下半 — each operator once, empty groups left out (#877)', () => {
   const room = cardOperators(CHESS, BACKUPS);
   const others = rosterOperators(ROSTER, { exclude: new Set(room.map((c) => c.charId)) });
   const groups = cardGroups(room, others, 'act2autochess');
-  assert.deepEqual(groups.map((g) => g.key), ['room', 'act3autochess@V3_1_1', 'act3autochess@V3_1', 'act2autochess@V2_1', 'act1autochess']);
+  assert.deepEqual(groups.map((g) => g.key), ['room', 'act3autochess@V3_1_2', 'act3autochess@V3_1', 'act2autochess@V2_1', 'act1autochess']);
   assert.deepEqual(groups.map((g) => g.ops.length), [187, 43, 2, 6, 15]);
-  assert.deepEqual(groups.map((g) => g.version), ['act2autochess', 'act3autochess@V3_1_1', 'act3autochess@V3_1', 'act2autochess@V2_1', 'act1autochess']);
+  assert.deepEqual(groups.map((g) => g.version), ['act2autochess', 'act3autochess@V3_1_2', 'act3autochess@V3_1', 'act2autochess@V2_1', 'act1autochess']);
   const ids = groups.flatMap((g) => g.ops.map((c) => c.charId));
   assert.equal(new Set(ids).size, ids.length, 'each operator once');
   assert.equal(ids.length, ROSTER.operators.length);
@@ -437,10 +437,10 @@ test('cardGroups: 第二期下半\'s room, then 第三期下半, 第三期上半
     }
   }
   assert.ok(groups.find((g) => g.key === 'act2autochess@V2_1').ops.some((c) => c.charId === 'char_344_beewax'));
-  // newest period wins: 摆渡人 is in both 规程 halves, so she sits in 第三期下半; 矩 and 乌有 left that half
-  assert.ok(groups.find((g) => g.key === 'act3autochess@V3_1_1').ops.some((c) => c.charId === 'char_4166_varkis'));
+  // newest period wins: 摆渡人 is in every 规程 version, so she sits in the newest; 矩 and 乌有 left with 3.1.1
+  assert.ok(groups.find((g) => g.key === 'act3autochess@V3_1_2').ops.some((c) => c.charId === 'char_4166_varkis'));
   for (const id of ['char_4152_morphs', 'char_4169_caledo', 'char_4078_bdhkgt']) {
-    assert.ok(groups.find((g) => g.key === 'act3autochess@V3_1_1').ops.some((c) => c.charId === id), id);
+    assert.ok(groups.find((g) => g.key === 'act3autochess@V3_1_2').ops.some((c) => c.charId === id), id);
   }
   assert.deepEqual(groups.find((g) => g.key === 'act3autochess@V3_1').ops.map((c) => c.charId), ['char_4221_ju', 'char_455_nothin']);
   // a roster record only the room's version lists (an operator the room's plugins hide) joins the room's group, after its list

@@ -11,7 +11,7 @@ import { musicSeason } from '../../public/js/versions.js';
 import { selectRoute } from '../../public/js/store.js';
 import { mediaUrl } from '../../public/js/media.js';
 import { PHASE } from '../../shared/constants.js';
-import { DEFAULT_VERSION } from '../../shared/versions.js';
+import { DEFAULT_VERSION, LOBBY_DEFAULT_VERSION } from '../../shared/versions.js';
 import { makeBattle, chessRec } from '../helpers/battleHarness.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -171,7 +171,7 @@ function seasonManifest() {
           },
           bossBgm: { boss_11: { loop: '/act3/boss.mp3' }, boss_14: { loop: '/act3/hide.mp3' } },
         },
-        // 第三期下半: its own table. boss_11 is absent on purpose — it must not borrow the season's boss_11.
+        // 规程 3.1.1: its own table. boss_11 is absent on purpose — it must not borrow the season's boss_11.
         'act3autochess@V3_1_1': {
           bgm: {
             lobby: { loop: '/act3/lobby.mp3' },
@@ -272,8 +272,10 @@ describe('per-season BGM', () => {
     assert.equal(musicSeason(lowerLobby), 'act3autochess', 'no manifest: the season, so an older file keeps playing');
     assert.equal(musicSeason({ versions: listed, lobbyVersion: 'act3autochess@V3_1_1', session: {} }, seasonal), 'act3autochess@V3_1_1', 'title');
     assert.equal(musicSeason({ versions: listed, lobbyVersion: 'act3autochess@V3_1', session: {} }, seasonal), 'act3autochess', '上半 has no table of its own');
-    assert.equal(musicSeason({ versions: listed, lobbyVersion: null, session: {} }, seasonal), 'act3autochess@V3_1_1',
-      'a first start is the lobby default 规程 version (第三期下半)');
+    const newest = structuredClone(seasonal);   // (the lobby's default, 规程 3.1.2, has a table of its own in the real manifest)
+    newest.audio.seasons[LOBBY_DEFAULT_VERSION] = newest.audio.seasons['act3autochess@V3_1_1'];
+    assert.equal(musicSeason({ versions: listed, lobbyVersion: null, session: {} }, newest), LOBBY_DEFAULT_VERSION, 'a first start is the lobby default 规程 version');
+    assert.equal(musicSeason({ versions: listed, lobbyVersion: null, session: {} }, seasonal), 'act3autochess', '… its season without a table');
     assert.equal(musicSeason({
       versions: listed, session: { entered: true }, room: { version: 'act3autochess@V3_1_1' },
     }, seasonal), 'act3autochess@V3_1_1', 'a room, spectators included');

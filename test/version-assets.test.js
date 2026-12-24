@@ -17,7 +17,7 @@ const assets = JSON.parse(readFileSync(path.join(root, 'data/assets.json'), 'utf
 test('every official version declares comparable pictures, models, clips, icons and scenes without installed art', () => {
   const result = assetCoverage({ root, local: { groups: {} } });
   assert.equal(result.versions.length, VERSIONS.length);
-  const regulation = ['act3autochess@V3_1', 'act3autochess@V3_1_1'];
+  const regulation = ['act3autochess@V3_1', 'act3autochess@V3_1_1', 'act3autochess@V3_1_2'];
   assert.deepEqual(result.missing.filter((r) => !regulation.includes(r.version)), []);
   // The updated client has an effect-only cocoon without an icon and dynamic boards without baked scene art.
   // 第三期下半 declares the same known gaps and no others.

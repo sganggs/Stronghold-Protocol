@@ -57,7 +57,7 @@ test('each period\'s rows are exactly its card candidates (187 / 182 / 167 / 166
     counts[src.id] = got.length;
   }
   // 第三期下半 (2026-12-02): 镜匠, 截云 and 莫菲丝 (自选) are new, 矩 and 乌有 left its pool (still 第三期上半's)
-  assert.deepEqual(counts, { act2autochess: 187, 'act2autochess@V2_1': 182, act1autochess: 167, 'act1autochess@V1_1': 166, 'act3autochess@V3_1': 200, 'act3autochess@V3_1_1': 202 });
+  assert.deepEqual(counts, { act2autochess: 187, 'act2autochess@V2_1': 182, act1autochess: 167, 'act1autochess@V1_1': 166, 'act3autochess@V3_1': 200, 'act3autochess@V3_1_1': 202, 'act3autochess@V3_1_2': 202 });
   assert.equal(roster.operators.length, 253);
   assert.equal(parseCardRoster(roster).ids.size, 253, 'every committed row parses');
   assert.ok(roster.operators.every((o) => isCharId(o.charId)), 'every row passes room.card\'s wire check (shared/protocol.js isCharId)');

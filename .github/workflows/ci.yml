@@ -150,7 +150,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        version: [act2autochess@V2_1, act1autochess, act1autochess@V1_1, act3autochess@V3_1, act3autochess@V3_1_1]
+        version: [act2autochess@V2_1, act1autochess, act1autochess@V1_1, act3autochess@V3_1, act3autochess@V3_1_1, act3autochess@V3_1_2]
     steps:
       - uses: actions/checkout@v7
 

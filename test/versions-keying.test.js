@@ -146,6 +146,13 @@ const EXPECT = Object.freeze({
     hammers: ['chess_item_4_05_e', 'chess_item_3_08_e', 'chess_item_3_09_e', 'chess_item_2_03_e', 'chess_item_5_07_e'],
     meta: { dispatchTicket: [], pager: [], pointer: [], customerBounty: [], scroll: [], customerDestroy: [], cauldron: [] }, cells: [],
   },
+  // 规程 3.1.2: 3.1.1's operators and items, only its difficulty differs (§37.551)
+  'data/versions/act3autochess-v3_1_2': {
+    kits: { own: 3, tier: 67, op: 74, pending: 0 }, diy: { kitted: 69, generic: 3, pending: 0 }, standIns: { kitted: 112, generic: 22 },
+    items: 24, handlers: 13, battleEffect: 88,
+    hammers: ['chess_item_4_05_e', 'chess_item_3_08_e', 'chess_item_3_09_e', 'chess_item_2_03_e', 'chess_item_5_07_e'],
+    meta: { dispatchTicket: [], pager: [], pointer: [], customerBounty: [], scroll: [], customerDestroy: [], cauldron: [] }, cells: [],
+  },
 });
 
 /** The behaviour of each default item key (C in the plan): BY_ITEM key → effectId. */
@@ -346,6 +353,10 @@ const GROUPS = Object.freeze({
   },
   // 安哲拉 is still a shop chess (chess_char_2_23). 莫菲丝 is not 深海猎人.
   'data/versions/act3autochess-v3_1_1': {
+    abyssal: ['char_1023_ghost2', 'char_143_ghost', 'char_218_cuttle', 'char_263_skadi', 'char_4145_ulpia', 'char_474_glady'],
+    rhineMissed: [],
+  },
+  'data/versions/act3autochess-v3_1_2': {
     abyssal: ['char_1023_ghost2', 'char_143_ghost', 'char_218_cuttle', 'char_263_skadi', 'char_4145_ulpia', 'char_474_glady'],
     rhineMissed: [],
   },

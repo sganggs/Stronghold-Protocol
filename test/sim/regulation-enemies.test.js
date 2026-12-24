@@ -16,6 +16,7 @@ import { createRng } from '../../server/sim/rng.js';
 
 const V = getVersionData('act3autochess@V3_1');
 const V11 = getVersionData('act3autochess@V3_1_1');
+const V12 = getVersionData('act3autochess@V3_1_2');
 const MECH = 'enemy_9029_acfnc';
 const MECH_2 = 'enemy_9029_acfnc_2';
 const ARMOR = 'enemy_9027_acfnca';
@@ -756,6 +757,35 @@ test('第三期下半 co-op 终极 follows the 2.8.01 live match: no 急行军, 
   for (const mode of ['mode_multi_hard', 'mode_multi_normal', 'mode_multi_funny']) {
     assert.deepEqual(V11.config.modes[mode].enemyScale, V.config.modes[mode].enemyScale, mode);
   }
+});
+
+test('规程 3.1.2 co-op 终极 follows the 2026-12-23 adjustment: the measured HP, ATK, attack speed and move speed of all 15 rounds (§37.551)', () => {
+  // 黑蓑影卫攻略组, BV1fDSnzaEtB 0:10 (2026-12-24), the 平衡性2 columns as printed
+  const hp = [1.2, 1.44, 1.51, 1.81, 2.27, 2.72, 3.27, 3.76, 4.51, 5.86, 7.03, 8.79, 9.67, 11.12, 13.34];
+  const atk = [1.1, 1.21, 1.21, 1.33, 1.33, 1.46, 1.54, 1.61, 1.61, 1.69, 1.86, 1.86, 1.96, 2.15, 2.15];
+  const scales = V12.config.modes.mode_multi_abyss.enemyScale;
+  assert.equal(Object.keys(scales).length, 15);
+  for (let i = 0; i < 15; i++) {
+    const r = scales[i + 1], round = i + 1;
+    assert.ok(Math.abs(r.hp - hp[i]) < 0.0051, `R${round} HP: ${r.hp} vs ${hp[i]}`);
+    assert.ok(Math.abs(r.atk - atk[i]) < 0.0051, `R${round} ATK: ${r.atk} vs ${atk[i]}`);
+    assert.equal(r.aspdAdd, round < 3 ? 5 : round < 11 ? 10 : 15, `R${round} ASPD`);
+    assert.ok(near(r.speed, round < 3 ? 1 : 1.15), `R${round} 移速 ${r.speed}`);
+    // every effect of the update spares the 器物 units the HP part, so they keep their own number of hits [ASSUMED: all 15 rounds]
+    assert.ok(near(r.supplyHp, r.hp), `R${round} 补给线 share ${r.supplyHp}`);
+    assert.equal(r.excludeEffect, 'aceffect_enemy_47', `R${round} excludeEffect`);
+  }
+  // the update's table carries the twelve effects; one a round, 45 and 46 are left over (绝境's, which has no measurement)
+  for (let n = 40; n <= 51; n++) assert.ok(V12.effects[`aceffect_enemy_${n}`], `aceffect_enemy_${n}`);
+  assert.equal(V11.effects.aceffect_enemy_40, undefined, '3.1.1 has none of them');
+  // it lies between 3.1.0's curve and 3.1.1's, as the video sums it up
+  const first = V.config.modes.mode_multi_abyss.enemyScale[15], before = V11.config.modes.mode_multi_abyss.enemyScale[15];
+  for (const k of ['hp', 'aspdAdd', 'speed']) assert.ok(scales[15][k] > before[k] && scales[15][k] < first[k], `R15 ${k}: ${before[k]} < ${scales[15][k]} < ${first[k]}`);
+  // it reaches the match: a normal spawn takes all four, a 器物 unit's hits none of the HP, a leader no HP either
+  const gd = new GameData(V12, 'mode_multi_abyss'), s = gd.enemyScale(12);
+  assert.ok(near(s.hpMul, 8.788591) && near(s.atkMul, 1.864367) && near(s.speedMul, 1.15) && s.aspdAdd === 15 && near(s.supplyHpMul, s.hpMul), JSON.stringify(s));
+  // every other mode keeps 3.1.1's scale: the notice names 绝境 without numbers [ASSUMED], solo and 险境 / 标准 not at all
+  for (const [mode, m] of Object.entries(V12.config.modes)) if (mode !== 'mode_multi_abyss') assert.deepEqual(m.enemyScale, V11.config.modes[mode].enemyScale, mode);
 });
 
 test('第三期下半 solo 规程等级20 follows the server list of 20 live solo matches; 规程等级15–19 keep the stack table (#1015)', () => {

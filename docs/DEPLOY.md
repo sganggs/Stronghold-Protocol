@@ -568,18 +568,19 @@ Node 22 的 `--permission` **不限制网络**（TCP/UDP/DNS/监听均可能可�
 
 ## 11. 官方版本（0.3.2 起）
 
-服务器提供六个官方版本：「第二期下半」（`act2autochess`，`data/*.json`）、第二期上半（`act2autochess@V2_1`）、
-第一期下半（`act1autochess`）、第一期上半（`act1autochess@V1_1`）、0.4.0 起的规程·序列Ⅰ（`act3autochess@V3_1`，0.4.2 起叫「第三期上半」），
-以及 0.4.2 起的「第三期下半」（`act3autochess@V3_1_1`，官方 12 月 2 日更新后的规程）。数据随发布包和
-Docker 镜像一起提供（`data/versions/`）。**不设置时六个版本都启用**（注册表顺序），大厅默认选中第三期下半
+服务器提供七个官方版本：「第二期下半」（`act2autochess`，`data/*.json`）、第二期上半（`act2autochess@V2_1`）、
+第一期下半（`act1autochess`）、第一期上半（`act1autochess@V1_1`）、规程 3.1.0（`act3autochess@V3_1`，0.4.0 起，以前叫规程·序列Ⅰ、第三期上半）、
+规程 3.1.1（`act3autochess@V3_1_1`，0.4.2 起，官方 12 月 2 日更新后，以前叫第三期下半），以及 0.4.3 起的规程 3.1.2
+（`act3autochess@V3_1_2`，官方 12 月 23 日难度调整后）。数据随发布包和
+Docker 镜像一起提供（`data/versions/`）。**不设置时七个版本都启用**（注册表顺序），大厅默认选中规程 3.1.2
 （`shared/versions.js LOBBY_DEFAULT_VERSION`，没启用它时是第二期下半），大厅右上角有「版本」。`npm start`、`scripts/start.sh` 和
 `scripts/start-windows.bat` 不用加参数。`SP_VERSIONS=act2autochess`（或只含第二期下半的列表）收窄到这一个版本，大厅不显示版本按钮。
 房间和消息里省略的版本字段仍表示代码常量 `act2autochess`（DESIGN §35.23.11）。
 
 | 环境变量 | 作用 |
 |---|---|
-| `SP_VERSIONS` | 启用哪些版本。不设置等于 `all`（六个都开）。也可写 `all`，或逗号分隔的版本 id，例如 `SP_VERSIONS=act2autochess,act1autochess`。写错的 id 在启动日志里提示并忽略。`SP_VERSIONS=act2autochess` 只开第二期下半 |
-| `SP_VERSION_DEFAULT` | 没有指定版本时新房间用哪个版本（默认第三期下半，没启用它时第二期下半）；不在已启用列表里时提示，并改用第一个启用的版本 |
+| `SP_VERSIONS` | 启用哪些版本。不设置等于 `all`（七个都开）。也可写 `all`，或逗号分隔的版本 id，例如 `SP_VERSIONS=act2autochess,act1autochess`。写错的 id 在启动日志里提示并忽略。`SP_VERSIONS=act2autochess` 只开第二期下半 |
+| `SP_VERSION_DEFAULT` | 没有指定版本时新房间用哪个版本（默认规程 3.1.2，没启用它时第二期下半）；不在已启用列表里时提示，并改用第一个启用的版本 |
 | `SP_MAX_VERSION_HOSTS` | 版本对局子进程的上限（默认等于启用的非默认版本数；只要还有非默认版本，至少为 1） |
 
 - 启动日志会打印一行实际启用的版本，例如 `[versions] enabled: act2autochess (第二期下半, default), act1autochess (第一期下半)`。
@@ -587,7 +588,7 @@ Docker 镜像一起提供（`data/versions/`）。**不设置时六个版本都�
 - 非默认版本的对局在单独的子进程里运行（每个版本一个，同一版本的房间共用），和插件子进程分开计数。进程在该版本的第一局开局时才启动，
   空闲的服务器不会额外拉起进程。载入数据和对局代码后每个约占 100+ MB 内存 [ASSUMED：按插件子进程实测的约 117 MB 估计]，空闲 10 分钟后自动结束；
   冷启动约 0.2 秒到几秒。小主机内存紧张时用 `SP_VERSIONS` 只启用需要的版本，或用 `SP_MAX_VERSION_HOSTS` 限制同时存在的进程数。
-- 这些房间的 AI 布阵试算总在服务器上算（不会交给房主浏览器），CPU 比第二期下半的房间略高。规程·序列Ⅰ是大厅默认版本，所以大多数
+- 这些房间的 AI 布阵试算总在服务器上算（不会交给房主浏览器），CPU 比第二期下半的房间略高。规程 3.1.2 是大厅默认版本，所以大多数
   对局会跑在它的子进程里；想让新房间回到第二期下半（主进程运行），设置 `SP_VERSION_DEFAULT=act2autochess`。
 - 玩家第一次进入某个版本时，浏览器要下载该版本的数据（约 5 MB，之后缓存）。
 - `http://localhost:3000/healthz` 在启用了非默认版本时多一项 `versions`（不设置时就会有）：启用的版本、默认版本、已载入数据的版本数（`loaded`：第二期下半以外、数据已在内存里的版本，大厅默认的规程也算在内；版本数据在第一次用到时才载入，刚启动时为 0）和版本子进程的数量。空闲时 `workers` 为 0。

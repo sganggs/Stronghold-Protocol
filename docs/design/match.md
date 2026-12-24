@@ -199,13 +199,14 @@ only lose their cell, as described above.
 
 Per match: pick stage (weighted among the mode's `config.modes[m].stages`, weight 50 each: 标准 FUNNY = 战场#01 `act1autochess_m01` only, 险境 NORMAL = 8 stages, 绝境 / 终极 = 7 without 战场#01 — `waves.js setupMatchWaves`, `test/match/stagepick.test.js`), 3 of 6 typed enemy factions, disabled bond set (3 core + 4 add-on for NORMAL+, per research), boss (weighted), hidden boss. Per round: wave template (by mode & round) → replace placeholders per research 05 §3.2 algorithm → apply stat multipliers (research 00-INDEX §5 `atk ×base×1.1^k`, `hp ×base×1.2^k`, ABYSS speed ×1.15 from R3) → `SpawnSpec[]` + routes resolved on the stage. *(Superseded by the official generator — §14 "Corrections from research 08/09" and the waves.js header.)* A player's normal battle (and the bot rehearsal) runs `withBounties(gd, round, wave, bounties, playerId)`: the bounty units inserted among their host action's own units, which are re-timed around them (client order); On normal and one-seat leader fields, `previewOf` sorts the resulting spawn runs by start time for the prep pen, including both halves of a split host action. The enemy drawer totals counts by enemy key and tag.
 
-规程序列Ⅰ同盟终极 uses the observed round-effect sequence (history §37.353). [ASSUMED] 同盟标准 (14 rounds), 险境 and
+规程 3.1.0's 同盟终极 uses the observed round-effect sequence (history §37.353), 3.1.1's the one of 4 live matches (§37.513), 3.1.2's the curve
+measured after the 2026-12-23 change (§37.551). [ASSUMED] 同盟标准 (14 rounds), 险境 and
 绝境 use the same fold of the 路标档案馆 spawn preview's added-effect lists
 (https://www.lubiao.wiki/tools/garrison-spawn-preview, data script https://www.lubiao.wiki/_nuxt/DQTTtovG.js, key
 `seq1`). Those three add no attack speed and no move-speed effect; a round with no new effect keeps the previous
-cumulative scale. The preview's 第二期下半 co-op 终极 list matches research 01 A3. 第三期下半 solo 规程等级20 folds its
+cumulative scale. The preview's 第二期下半 co-op 终极 list matches research 01 A3. 3.1.1 and 3.1.2 solo 规程等级20 folds its
 own server list: the `global_effects` of 20 CN solo matches on 2.8.01, one list on every map (GitHub #1015, history
-§37.510) — ATK as co-op 终极 in every round, lower HP, no move or attack speed. The other solo levels stay on the 下半
+§37.510) — ATK as 3.1.1's co-op 终极 in every round, lower HP, no move or attack speed. The other solo levels stay on the 下半
 stack table: no list for them, and a shared `level_event_*` does not give one (绝境 and 终极 both use `level_event_2`
 and still differ; solo 规程等级15–20 share `level_event_1` with co-op 险境/标准). The cumulative HP,
 ATK and movement multipliers and the additive ASPD bonus travel with eligible spawns. The leader's shared HP pool is

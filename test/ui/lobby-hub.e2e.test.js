@@ -643,10 +643,10 @@ describe('hub lobby (real server, headless Chrome)', { skip: !ENABLED && 'set SP
     } finally { await ctx.close(); }
   });
 
-  // 第三期下半 (the 2026-12-02 update): 调整 1.0.1 above 协议开放 in its log, on a desktop and in a window held upright
-  const REG2 = 'act3autochess@V3_1_1';
+  // 规程 3.1.2 (the running version): 调整 1.0.2 and 1.0.1 above 协议开放 in its log, on a desktop and in a window held upright
+  const REG2 = 'act3autochess@V3_1_2';
   for (const [w, h] of [[1920, 1080], [390, 844]]) {
-    test(`${w}×${h} 第三期下半: 更新日志 lists 调整 1.0.1 (2026.12.2) above 协议开放 — its cards, rows and table, 快速前往 to every section, the section names on one line`, async () => {
+    test(`${w}×${h} 规程 3.1.2: 更新日志 lists 调整 1.0.2 (2026.12.23) and 调整 1.0.1 (2026.12.2) above 协议开放 — its cards, rows and table, 快速前往 to every section, the section names on one line`, async () => {
       const { ctx, page, problems } = await open({ w, h, version: REG2 });
       try {
         await page.waitForFunction((v) => globalThis.__SP__?.data.get('config')?.version?.id === v, { timeout: 30000 }, REG2);
@@ -657,7 +657,13 @@ describe('hub lobby (real server, headless Chrome)', { skip: !ENABLED && 'set SP
         await press(page, '[data-testid="pdb-log"]');
         await page.waitForSelector('[data-testid="pdb-home"]', { visible: true });
         assert.deepEqual(await page.$$eval('.pdb-tab--log', (els) => els.map((b) => b.innerText.replace(/\s+/g, ' ').trim())),
-          ['首页', '调整 1.0.1 2026.12.2', '协议开放 2026.11.8'], 'the update on top');
+          ['首页', '调整 1.0.2 2026.12.23', '调整 1.0.1 2026.12.2', '协议开放 2026.11.8'], 'the newest update on top');
+        // 调整 1.0.2: the official notice's four lines
+        await press(page, '.pdb-tab--log[data-id="adjust102"]');
+        await page.waitForSelector('.pdb-log[data-entry="adjust102"]', { visible: true, timeout: 15000 });
+        assert.deepEqual(await page.$$eval('.pdb-log[data-entry="adjust102"] .pdb-sec__name', (els) => els.map((x) => x.textContent)), ['模式参数调整']);
+        assert.deepEqual(await pdbFits(page), [true, true, true]);
+        await page.screenshot({ path: path.join(OUT, `lobby-hub-reg2-db-log102-${w}.png`) });
         await press(page, '.pdb-tab--log[data-id="adjust101"]');
         await page.waitForSelector('.pdb-log[data-entry="adjust101"]', { visible: true, timeout: 15000 });
         const log = await page.evaluate(() => {

@@ -26,7 +26,8 @@
 //     in-game log shares. The lines of what changed (↗ up, ↘ down, ⇒ replaced) are PRTS's words, corrected where the data
 //     says otherwise; the tiers, names, 盟约 and new 特质 of its rows are read from the version's data (chess.json,
 //     garrisons.json, bonds.json, items.json, enemies.json), so they follow the data's texts and their translations.
-//     test/ui/protocol-db.test.js checks it against 第三期上半's and 第三期下半's data the same way.
+//     test/ui/protocol-db.test.js checks it against 第三期上半's and 第三期下半's data the same way. 规程 3.1.2 adds 「调整 1.0.2」
+//     (2026.12.23) on top: the difficulty change, in the official notice's own words (§37.551).
 // Every 盟约 version has the window too (§37.406, the owner's request of 2026-11-30): its 卫戍百科 is the same official
 // page without the blocks that hold only in 规程 (`only: 'regulation'`: 规程等级 and its cross-level unlocks, the two core
 // groups and the coreless rule, 序列 and its periods, 个人模拟 / 极速模拟, the 自选编队 rules and 关键目标) and with one
@@ -211,7 +212,7 @@ export function wikiSections(tab) {
 
 /**
  * The update log of each 规程 version: entries in the official order, the newest first (1:05 – 2:30 of the 2026-11-30
- * recording; 第三期下半 puts 调整 1.0.1 above 协议开放). An entry's sections have their 新增 row (`added`: ids of records of
+ * recording; 规程 3.1.1 puts 调整 1.0.1 above 协议开放, 3.1.2 调整 1.0.2 above both). An entry's sections have their 新增 row (`added`: ids of records of
  * the section's `kind`, or [kind, id] pairs for the enemies' mixed row) and 轮替 row (`rotated`: [id, game name] — the
  * record is not in this version's data), then groups. A group of cards (`kind` bond | band | boss | type; `ids` null: the
  * section's 新增 row; `hp`: the adjusted strategies whose 初始生命值 changed — the only ones whose card shows it, as
@@ -395,9 +396,26 @@ const ADJUST_101 = Object.freeze({ id: 'adjust101', name: N_('调整 1.0.1'), da
     ]) }),
   ]) });
 
+// 调整 1.0.2 (2026.12.23): the difficulty change of the 12-23 20:30 update (§37.551), in the words of the official notice
+// (https://ak.hypergryph.com/news/6237 【卫戍协议调整】). PRTS files it as 模式参数调整 under this title and date [ASSUMED: the
+// in-game title, as 1.0.1's].
+const ADJUST_102 = Object.freeze({ id: 'adjust102', name: N_('调整 1.0.2'), date: '2026.12.23',
+  src: N_('各项调整的说明取自官方更新公告。'),
+  sections: Object.freeze([
+    Object.freeze({ id: 'params', name: N_('模式参数调整'), icon: 'gear', groups: Object.freeze([
+      Object.freeze({ id: 'params-lines', kind: 'text', rows: Object.freeze([
+        N_('提升绝境模拟第11至15回合敌人的生命值'),
+        N_('提升终极模拟第1至15回合敌人的攻击速度、第3至15回合敌人的移动速度'),
+        N_('下调终极模拟第3至4回合敌人的生命值'),
+        N_('提升终极模拟第5至15回合敌人的生命值、第7至15回合敌人的攻击力'),
+      ]) }),
+    ]) }),
+  ]) });
+
 export const UPDATE_LOG = Object.freeze({
   'act3autochess@V3_1': Object.freeze([OPEN]),
   'act3autochess@V3_1_1': Object.freeze([ADJUST_101, OPEN]),
+  'act3autochess@V3_1_2': Object.freeze([ADJUST_102, ADJUST_101, OPEN]),
 });
 
 /** The update-log entries of a version (none for a version without a log: every 盟约 version). @param {string} version */

@@ -174,10 +174,11 @@ const MISSING_KEYS = Object.freeze({
   'data/versions/act2autochess-v2_1': ['bond_multi_layer_char_goods_price_bond_discount', 'SERVER_ADD_MULTIPLE_BOND', 'silence_attachment'],
 });
 // 规程: a new season, not a sub-version of 盟约. Each sub-version's inventory of mechanics no code handles yet is a
-// fixture (V3_1 round 67, V3_1_1 round 96); an entry leaves it when its handler lands.
+// fixture (V3_1 round 67, V3_1_1 round 96, V3_1_2 the same as V3_1_1); an entry leaves it when its handler lands.
 const REGULATION = Object.freeze({
   'data/versions/act3autochess-v3_1': JSON.parse(readFileSync(new URL('./fixtures/versions-bb-audit-act3.json', import.meta.url), 'utf8')),
   'data/versions/act3autochess-v3_1_1': JSON.parse(readFileSync(new URL('./fixtures/versions-bb-audit-act3-v3_1_1.json', import.meta.url), 'utf8')),
+  'data/versions/act3autochess-v3_1_2': JSON.parse(readFileSync(new URL('./fixtures/versions-bb-audit-act3-v3_1_1.json', import.meta.url), 'utf8')),   // 3.1.1's tables with twelve more round effects (§37.551)
 });
 
 for (const dir of VERSION_DIRS) {
