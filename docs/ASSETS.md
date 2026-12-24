@@ -582,16 +582,21 @@ exporter. Coverage reports that icon and those ten scene gaps explicitly; it als
   - The parse extracts animation names and durations, event names, `OnAttack` times per animation, and bounds.
   - Attachment paths are checked against the atlas regions.
   - Then the animation-role resolver runs. See `tools/assets/anim-roles.mjs` and research 07 §5.4.
-  - Runtime skill attacks (§34.31) distinguish a cast from a strike. Blemishine S2 uses the verified official
-    mode's Attack / Attack_Down, S3 Skill_3; this does not request the optional effects index. Her Skill_2 has
-    OnAttack and therefore needs that verified mapping even without the index. §35.20 also verifies normal attacks
-    for Texas S1/S2, Vigil S1/S2, Specter the Unchained S1, Reed the Flame Shadow S2 and Nearl the Radiant Knight S2.
-    They select the installed model's attack role (including Begin/End and downward variant), with or without the
-    index. Held loops, own strikes and skill idles retain their existing logic. The alleged Tulip S2 is not an
-    official skill in the local tables (§35.21); no mapping is added for it.
-    Raw effects-index animKey values are not generally skeleton clip names: mode `_replaceAnimPairs` and skin
-    `_animations` are not exported by the current index. Other indexed skills retain their existing roles until
-    those mappings are available [ASSUMED]. No manifest or skeleton metadata is rewritten.
+  - An operator's skills take their clips from the official client, not from the names (DESIGN §37.543):
+    `tools/assets/operator-clips.json`, one row per skill of the 270 operators with a model, applied by
+    `tools/assets/operator-clips.mjs` over the resolver. It holds names only. `tools/local-extract/skill_clips.py` writes
+    it from a local client: the skill prefab (`battle/prefabs/[uc]skills*.ab`: the cast abilities' `_animKey`, a held
+    begin / loop / end, the mode it switches to), that mode of the character prefab (`charpack/<id>.ab`: its attack's
+    clips and the animator hooker's `_replaceAnimPairs`) and the skin's key → clip table (`chararts/<id>.ab`
+    `_animations`, `_mixSettings`). Run it after a client update that adds operators, then `npm run assets`:
+
+    ```bash
+    .venv-extract/bin/python -I tools/local-extract/skill_clips.py --out tools/assets/operator-clips.json
+    ```
+
+    The name rules stay for a skill without a row (seven whose prefab the client's bundles lack), for summons and for a
+    plugin's operators; an outfit takes its operator's roles wherever its skeleton has the clips (`public/js/assets.js
+    outfitEntry`; the client's tables of 350 outfits name the same clips but for four).
   - A web enemy model whose clip names mislead the resolver gets the roles of its official battle prefab
     (`tools/assets/spine.mjs PREFAB_SPINE_ROLES`, read from the local client's `battle/enm_pfb_*.ab`: the prefab's anim
     key → clip table and the clip its Spine starts on): 普通囚犯 / 老练囚犯 start on their grey `*3` set (【禁锢】), not
@@ -769,6 +774,11 @@ ranged enemy for that clip, GitHub #58, and strikes every enemy attack at that f
 ```js
 Clip      = { begin: string|null, loop: string, end: string|null, via?: 'combat'|'attackAny'|'skill'|'idle'|'attack' }
 SkillClip = Clip & { index: number /* 0-based skill index */, idle: string|null /* Skill_n_Idle */,
+                     kind?: 'plain'|'cast'|'hold'|'attack' /* an operator's, by the client's own data: below */,
+                     stay?: true, first?: string, last?: string, down?: string, closing?: string,
+                     opening?: { begin, loop, end, seconds },
+                     facing?: { begin?, loop?, down?, idle?, end?, opening? },
+                     born?: string, again?: (string|null)[], die?: string,
                      strike?: true /* an enemy's attack-class slot: the attack it is cast in plays this clip */ }
 Roles = {
   idle: string, deploy: string,
@@ -798,6 +808,28 @@ Roles = {
 | `idle` | `Idle` (no attack animation at all) |
 
 On a skill clip, `via: 'attack'` means the model has no skill animation, so the attack clip is reused.
+
+`kind` says how the client uses an operator's skill clip (DESIGN §37.543; without it the renderer goes by the names):
+
+| `kind` | `loop` is… |
+|---|---|
+| `plain` | the ordinary attack clip (`via: 'attack'`): the skill has no clip of its own |
+| `cast` | played once as the skill is cast, after `begin` and with `end` right behind it (陈 S1); the attacks before and after it are ordinary ones; `down` in its place toward a target below |
+| `hold` | held for the whole skill, between `begin` and `end` (`closing`, when it has one, plays before `end`: 歌蕾蒂娅 S3) |
+| `attack` | the clip of its attacks; `idle` is the pose between them (null: the ordinary one), `begin` / `end` open and close the skill, `first` / `last` a volley of its attacks, `down` strikes a target below; `opening` is a pose held first, for `seconds` (泥岩 S3 asleep, 谬因 S3 charging, 古米 S2 cooking) |
+
+`facing` holds the clips that take the place of these on an operator deployed facing down (莱伊 S2 is in the mode S2_Down then;
+煌 S3's pose has a downward set).
+
+`born` takes the place of the deploy clip while the skill is equipped (缄默德克萨斯 S2 / S3, 弑君者, 止颂 S2: they start with the
+deployment), `again` that of the 1st, 2nd … redeployment inside the skill (贝洛内 S3 lands and returns), `die` that of the death
+clip while the skill is on (耀骑士临光 S2).
+
+A Back model may name a clip in another case or with `_Up` (老鲤, 灰毫); without the clip the unit turns to its Front model.
+
+`stay` marks a `plain` or `cast` skill that leaves the operator in the default mode: its attack pool, downward and
+first-attack clips are the default mode's (`render/attackVariety.js`).
+
 A skill clip may also come from directional-only animations when a model has no undirected ones: for example `Skill_Right_Loop` (`char_279_excu`) or `Skill_Loop_Up` (the Back model of `char_431_ashlok`).
 
 The resolver's full precedence list is in the header of `tools/assets/anim-roles.mjs`.

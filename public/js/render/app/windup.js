@@ -36,6 +36,9 @@ export function createWindUpLookahead({ views, woundUp, castStart, areaAtk = new
     if (e[0] !== 'atk' || woundUp.has(e) || CHAIN_KINDS.has(e[3])) return;
     const v = views.get(e[1]);
     if (!v || !v.windUp) return;
+    // a skill turns on between now and that attack: its swing starts with the skill (server/sim/ai.js checks the skill,
+    // then swings), so no ordinary one before it (DESIGN §37.543)
+    if (upSkill.get(e[1]) && !v.statuses?.has('skill')) return;
     const cast = upCast.get(e[1]);
     let interval;
     for (const rate of rates.get(e[1]) || []) {
@@ -43,10 +46,13 @@ export function createWindUpLookahead({ views, woundUp, castStart, areaAtk = new
       interval = rate.value;
     }
     const target = views.get(e[2]);
+    const skillOn = upSkill.has(e[1]) ? upSkill.get(e[1]) : undefined;
+    // the blow of the cast whose clip plays: no swing of its own, but the effects that start with a cast start with it
+    const carried = v.castCarries?.(t - upcomingT, target, areaAtk.has(e));
+    if (carried) { woundUp.add(e); castStart(v, target, e[3], { ...carried, skillOn }); return; }
     if (v.windUp(t - upcomingT, e[3], cast && cast.t === t ? cast.slot : null, interval, target, areaAtk.has(e))) {
       woundUp.add(e);
       const a = v.actor;
-      const skillOn = upSkill.has(e[1]) ? upSkill.get(e[1]) : undefined;
       castStart(v, target, e[3], a ? { skip: a.windSkip || 0, left: a.windCastLeft || 0, skillOn } : { skillOn });
     }
   }

@@ -955,22 +955,18 @@ Operator attack clips play once per actual attack (§30.7), retaining their inte
 is consumed without replay; a later queued attack may start during the previous recovery. Without another attack
 the actor returns to base/skill idle. Late operator events still start at the strike frame; no sim timing changes.
 
-§34.31: Blemishine's S2 strikes use her official S2 mode's `Attack` (`Attack_Down` when facing down and available),
-while `Skill_2` remains the cast; S3 retains `Skill_3`. Read only the effects index the field already loaded.
-The same verified S2 mapping applies without it: the manifest's cast has OnAttack, so absence of that event alone
-cannot identify this cast. The legacy index omits per-mode animation remaps and skin key-to-clip tables; until
-those are exported, unverified skills retain their existing roles with or without the index [ASSUMED], rather than
-treating every raw `Attack` key as the normal skeleton clip. Held loops (§34.4/§34.4.1) and distinct skill idles
-(§23.13) keep their rules.
-§35.20 additionally verifies the normal attack role for 德克萨斯 S1/S2 (`Attack_Loop`), 伺夜 S1/S2 (`Attack`,
-Front DOWN `Attack_Down`), 归溟幽灵鲨 S1 (`Attack`, Front DOWN `Attack_Down`), 焰影苇草 S2 (`Attack`) and
-耀骑士临光 S2 (`Attack_Loop`). Both Front and Back use the same verified rule, including the cast clips that
-contain OnAttack. Index arrival/absence does not change this selection; Specter's initial Empty mode is a cast
-transition, not her subsequent attack mode. The model's normal role preserves its Begin/End and downward variant.
-[ASSUMED] Cosmetic models use their declared normal role; absent clips retain the old fallback. An explicitly
-different plugin skill in the same slot does not inherit the mapping. No form, held loop, own idle, skill-start/end
-animation or simulation timing changes. 郁金香's alleged S2 remains unimplemented (§35.21): the official tables
-give her only S1; the `Skill_2` animation belongs to that skill's empty-target branch.
+§37.543: an operator's skill plays the clips the official client names for it — the manifest's skill roles with a `kind`
+(docs/ASSETS.md, "The `Roles` object"). A `cast` plays its clip once and carries the blows made until its last strike frame
+(0.1 s of slack: the sim strikes on the frame after it); a quicker blow moves the clip on to its first strike frame; every
+later attack is an ordinary swing. A `plain` skill shows no clip, and a swing under way goes on as it ends. An `attack` skill
+strikes with its own clip and rests in its own idle, else the ordinary one; `first` / `last` open and close a volley. An
+`opening` pose lasts its own seconds (泥岩 S3 asleep), a `closing` clip plays before the end one (歌蕾蒂娅 S3), and an operator
+deployed facing down has the skill's downward set where the client has one (`facing`: 莱伊, 新约能天使, 煌 S3 …).
+A swing is not wound up before the skill that turns on ahead of it. A Front ⇄ Back swap goes on where the running skill's
+begin or cast clip was instead of starting it over. A Back model without the clip gives way to the Front one while the
+skill shows it (`_skillFacesFront`), as before. Roles without a `kind` (a plugin's operator, a summon, an
+enemy, an outfit whose skeleton lacks the clip) keep the rules by name: held loops (§34.4 / §34.4.1) and distinct skill
+idles (§23.13). This replaces the nine skills read by hand in §34.31 and §35.20 (`render/skillAttack.js`).
 
 Connection recovery sits above the AI-away overlay and below global modals (§30.8), so a replaced session can
 be reclaimed by pointer while away. This does not change the stacking behavior of modals nested inside a screen.

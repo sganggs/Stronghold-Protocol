@@ -204,7 +204,7 @@ test('莫斯提马 S1 攻击力强化·γ型: ATK +45 %/+60 %; talent 2 slow is 
   }
 });
 
-test('莫斯提马 S2 荒时之锁: every enemy in range stunned until the skill ends, atk_scale arts per second', () => {
+test('莫斯提马 S2 荒时之锁: a channel — no attack of her own; from frame 17 every second atk_scale arts and a 1 s stun to every enemy in range', () => {
   for (const id of pair('chess_char_4_02_a')) {
     const sk = D(id, 1).skill, bb = sk.bb;
     const h = battle([U(id, 10, 3, 1)]);
@@ -212,22 +212,65 @@ test('莫斯提马 S2 荒时之锁: every enemy in range stunned until the skill
     const u = h.unit(id);
     const es = [h.spawn('enemy_dummy', { pos: [10, 4] }), h.spawn('enemy_dummy', { pos: [9, 5] }), h.spawn('enemy_dummy', { pos: [11, 5] })];
     const far = h.spawn('enemy_dummy', { pos: [10, 9] });
+    const attacks = u.stats.attacks;
     assert.ok(u.skill.activate('test', { free: true }));
-    h.run(0.2);
+    const t0 = h.b.time;
+    h.runUntil(() => dmgBy(h, u, tagged('timeLock')).length > 0, 2);
+    approx(h.b.time - t0, 17 / 30, 1 / 60, `${id}: the first strike is the attack event of Skill_Begin`);
+    h.step();
     for (const e of es) assert.ok(e.s.flags.stun, `${id}: enemy in range stunned`);
     assert.ok(!far.s.flags.stun, 'enemy out of range not stunned');
     h.runUntil(() => !u.skill.active, 20);
+    for (const e of es) assert.ok(e.s.flags.stun, 'stunned through');
     const lock = dmgBy(h, u, tagged('timeLock'));
     for (const e of es) {
       const mine = lock.filter((c) => c.target === e);
-      assert.equal(mine.length, Math.floor(sk.duration + 1e-6), `${id}: one tick per second (${sk.duration} s)`);
-      approx(mine[0].amount, u.s.atk * bb.atk_scale, 1e-6, 'arts tick');
+      assert.equal(mine.length, Math.floor(sk.duration - 17 / 30) + 1, `${id}: one strike per second (${sk.duration} s)`);
+      approx(mine[0].amount, u.s.atk * bb.atk_scale, 1e-6, 'arts strike');
     }
     assert.ok(!lock.some((c) => c.target === far));
-    h.run(0.2);
-    for (const e of es) assert.ok(!e.s.flags.stun, 'stun ends with the skill');
+    assert.equal(u.stats.attacks, attacks, 'no attack of hers while it runs');
+    h.run(1);
+    for (const e of es) assert.ok(!e.s.flags.stun, 'the last strike\'s stun is over');
     checkInvariants(h.b);
   }
+});
+
+test('莫斯提马 S2: no enemy moves or strikes between two of its beats; one she cannot select is not hit', () => {
+  const id = 'chess_char_4_02_b';
+  const h = makeBattle({ defs: { enemies: { walker: enemyRec({ key: 'walker', hp: 1e9, atk: 0, speed: 1 }), idle: enemyRec({ key: 'idle', hp: 1e9, atk: 0, speed: 0 }) } },
+    units: [U(id, 10, 3, 1)], autoFinish: false, timeLimit: 60, hooks: ['damaged'], captureNoisy: true });
+  h.step();
+  const u = h.unit(id);
+  const w = h.spawn('walker', { pos: [10, 5] });
+  const sleeper = h.spawn('idle', { pos: [9, 5] }), hidden = h.spawn('idle', { pos: [11, 5] });
+  h.b.applyStatus(sleeper, 'sleep', { duration: 30 });
+  h.b.addBuff(hidden, { key: 'test:stealth', flags: { stealth: true } });
+  assert.ok(u.skill.activate('test', { free: true }));
+  assert.ok(h.runUntil(() => w.s.flags.stun, 2));
+  const at = [w.x, w.y];
+  while (u.skill.active) { h.step(); assert.deepEqual([w.x, w.y], at, 'held in place'); }
+  const hit = (e) => dmgBy(h, u, tagged('timeLock')).some((c) => c.target === e);
+  assert.ok(hit(w));
+  assert.ok(!hit(sleeper) && !hit(hidden), 'neither the sleeper nor the 隐匿 one');
+  assert.ok(!sleeper.findBuff('stun') && !hidden.findBuff('stun'));
+});
+
+test('莫斯提马 S2: 缴械 stops its strikes, a hard control ends it (维持技能状态)', () => {
+  const id = 'chess_char_4_02_b';
+  const setup = () => { const h = battle([U(id, 10, 3, 1)]); h.step(); const u = h.unit(id); h.spawn('enemy_dummy', { pos: [10, 4] }); assert.ok(u.skill.activate('test', { free: true })); return { h, u }; };
+  const a = setup();
+  a.h.b.applyStatus(a.u, 'disarm', { duration: 3 });
+  a.h.run(2.8);
+  assert.equal(dmgBy(a.h, a.u, tagged('timeLock')).length, 0, 'disarmed: nothing');
+  assert.ok(a.u.skill.active);
+  a.h.run(1);
+  assert.ok(dmgBy(a.h, a.u, tagged('timeLock')).length > 0, 'then again, on the same beat');
+  const b = setup();
+  b.h.run(1);
+  b.h.b.applyStatus(b.u, 'stun', { duration: 1 });
+  b.h.run(0.1);
+  assert.ok(!b.u.skill.active, 'stunned: over');
 });
 
 test('莫斯提马 module SPC-X 资深万国信使定制斗篷: 攻击范围扩大 (default SPC-Y and none do not)', () => {

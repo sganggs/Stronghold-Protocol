@@ -326,7 +326,10 @@ export function roleAnimationNames(roles) {
   const out = new Set();
   const addClip = (c) => {
     if (!c) return;
-    for (const k of ['begin', 'loop', 'end', 'idle']) if (typeof c[k] === 'string') out.add(c[k]);
+    for (const k of ['begin', 'loop', 'end', 'idle', 'first', 'last', 'down', 'closing', 'born', 'die']) if (typeof c[k] === 'string') out.add(c[k]);
+    for (const n of c.again || []) if (n) out.add(n);
+    addClip(c.opening);
+    addClip(c.facing);
   };
   if (!roles) return [];
   for (const k of ['idle', 'deploy', 'die']) if (typeof roles[k] === 'string') out.add(roles[k]);

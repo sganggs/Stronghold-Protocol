@@ -733,7 +733,9 @@ the first frame after the clip's strike frame (`ai.js strikeFrames`: floor(hit �
 most one interval; the clip plays faster when the attacks come quicker and never slower — 「前摇吃加攻速，却不吃减攻速」).
 The clip is the model's (data `attackAnim`, or `skillAnims[index]` while that skill runs — an instant skill's "next attack" until
 that attack is made; not a passive, not the client's 0.5 s skill window: tools/build-data.mjs
-from the Spine skeletons, server/plugins/officialUnitBuilder.js attackClipsOf); a skill clip with no strike frame (a beam,
+from the Spine skeletons, server/plugins/officialUnitBuilder.js attackClipsOf). Which clip a skill attacks with is the client's own
+data (DESIGN §37.543): a skill without one swings its ordinary clip, and a clip that plays once for the cast (`cast`) is
+the next attack's only — the attacks of a skill that lasts are ordinary ones. A skill clip with no strike frame (a beam,
 a stance: 逻各斯 S2, 伊芙利特 S2) and a model with no attack clip known strike as the swing starts (the rule before). The
 strike is the attack the swing started — its profile then: a skill attack stays one if the skill ends during the
 wind-up, a "next attack" cast meanwhile waits for the next swing; the unit's stats are read at the hit — and takes the

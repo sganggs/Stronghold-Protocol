@@ -7,6 +7,9 @@
 // held loop; a skill that turns on during a stun plays Begin when the stun ends.
 // Real manifest entries, headless fake PIXI (test/render/fakepixi.js). The fake does not advance a queued clip, so a
 // held loop is asserted by the log staying empty.
+// Since DESIGN §37.543 the client's own data says which clips an operator's skill holds or strikes with (skill-attack-mode
+// .test.js): the rules here are for roles known by clip names alone (`named`: a plugin's operator, an outfit without
+// the clip, a summon), and 送葬人 S2 has them beside the client's.
 
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,6 +17,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { installFakePixi } from './fakepixi.js';
+import { resolveRoles } from '../../tools/assets/anim-roles.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const assets = JSON.parse(readFileSync(path.join(ROOT, 'data/assets.json'), 'utf8'));
@@ -25,9 +29,14 @@ before(async () => {
 });
 after(() => fake.restore());
 
-/** An actor of a real operator's Front model with its equipped skill, recording every clip set / queued. */
-function actor(charId, skillIndex) {
-  const entry = assets.chars[charId].spine.front;
+/**
+ * An actor of a real operator's Front model with its equipped skill, recording every clip set / queued; `named`: its
+ * roles by its clips' names alone (tools/assets/anim-roles.mjs).
+ */
+function actor(charId, skillIndex, { named = false } = {}) {
+  const own = assets.chars[charId].spine.front;
+  const entry = !named ? own
+    : { ...own, anims: resolveRoles(Object.keys(own.animations), { skillIndices: [0, 1, 2], durations: own.animations }) };
   const a = new SpineActor({ animations: Object.keys(entry.animations).map((name) => ({ name })) }, entry);
   a.setSkillIndex(skillIndex);
   a.log = [];
@@ -71,8 +80,8 @@ test('白面鸮 S2: Begin once, the loop holds through heals, End only when the 
   assert.ok(!names(a).includes('Skill_Start'), 'End does not start the skill over');
 });
 
-test('焰影苇草 S3: attacks play Skill_3_Attack, then the loop; End only when the skill ends', () => {
-  const a = actor('char_1020_reed2', 2);
+test('焰影苇草 S3 by name: attacks play Skill_3_Attack, then the loop; End only when the skill ends', () => {
+  const a = actor('char_1020_reed2', 2, { named: true });
   assert.equal(a.roles.skill.idle, null);
   assert.deepEqual(
     [a.roles.skill.begin, a.roles.skill.loop, a.roles.skill.end],
@@ -97,8 +106,8 @@ test('焰影苇草 S3: attacks play Skill_3_Attack, then the loop; End only when
   assert.equal(a.current, 'Idle');
 });
 
-test('星熊 S1: the plain Skill loop holds through attacks (no Skill_Attack clip)', () => {
-  const a = actor('char_136_hsguma', 0);
+test('星熊 S1 by name: the plain Skill loop holds through attacks (no Skill_Attack clip)', () => {
+  const a = actor('char_136_hsguma', 0, { named: true });
   assert.equal(a.roles.skill.idle, null);
   assert.deepEqual(
     [a.roles.skill.begin, a.roles.skill.loop, a.roles.skill.end],
@@ -118,8 +127,8 @@ test('星熊 S1: the plain Skill loop holds through attacks (no Skill_Attack cli
   assert.equal(a.current, 'Skill_End');
 });
 
-test('送葬人 S2: the loop\'s OnAttack is the strike — windUp, strikePose, scale follows the interval', () => {
-  const a = actor('char_279_excu', 1);
+test('送葬人 S2 by name: the loop\'s OnAttack is the strike — windUp, strikePose, scale follows the interval', () => {
+  const a = actor('char_279_excu', 1, { named: true });
   const loop = 'Skill_Right_Loop';
   const iv = 1.553; // reported skill attack interval; the clip is 2 s with hits at 0.1 and 0.267
   assert.equal(a.roles.skill.idle, null);
@@ -148,6 +157,31 @@ test('送葬人 S2: the loop\'s OnAttack is the strike — windUp, strikePose, s
   assert.ok(!names(a).includes('Skill_Right_End') && !names(a).includes('Idle') && !names(a).includes('Attack'));
   assert.equal(a.windUp(iv, 0.04), true, 'the next shot winds up again');
   assert.equal(a.strikePose().time, 0.1);
+});
+
+test('送葬人 S2 by the client\'s data: Begin and End open and close a volley of its attacks, not the skill', () => {
+  const a = actor('char_279_excu', 1);
+  const [first, loop, last] = ['Skill_Right_Begin', 'Skill_Right_Loop', 'Skill_Right_End'];
+  const iv = 1.553;
+  assert.deepEqual([a.roles.skill.first, a.roles.skill.loop, a.roles.skill.last], [first, loop, last]);
+  a.setSkill(true);
+  assert.equal(a.current, 'Idle', 'the skill itself plays nothing');
+  a.log.length = 0;
+  const ts = a.dur(loop) / iv;   // the rhythm of its attacks scales the volley's clips
+  const lead = (a.dur(first) + a.entry.hits[loop][0]) / ts - 0.001;
+  assert.equal(a.windUp(iv, lead), true);
+  assert.equal(a.current, first, 'the first attack opens the volley');
+  run(a, lead);
+  assert.equal(a.current, loop);
+  a.attack(iv);
+  run(a, iv - 0.1);
+  assert.equal(a.windUp(iv, 0.04), true, 'the next attack goes straight on');
+  a.attack(iv);
+  assert.ok(names(a).filter((n) => n === first).length === 1 && !names(a).includes(last));
+  settle(a);
+  assert.deepEqual(a.log.slice(-2), [['set', last, false], ['queue', 'Idle', true]], 'no more attacks: the volley closes');
+  a.setSkill(false);
+  assert.equal(a.current, 'Idle');
 });
 
 test('夕 S2: OnAttack at the first frame does not wind up; the attack still scales the loop and sets strikePose', () => {

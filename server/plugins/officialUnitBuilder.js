@@ -31,13 +31,15 @@ function strikeClip(model, clip, bare = false) {
  * .front, a summon's tokens[id].spine or spineLocal). `attackAnim` { clip, dur, hit } — the clip the client plays for its
  * normal attacks (`anims.attack.loop`), its length and first strike frame (s, the clip's OnAttack event) — and
  * `skillAnims` { [skill index]: { clip, dur, hit } } for each skill that plays a clip of its own while it runs
- * (`anims.skills[i].loop`, not `via: 'attack'`) — `hit` absent when that clip has no strike frame (a channelled beam, a
- * stance: 逻各斯 S2, 伊芙利特 S2, 88 of 528 such skills). `attackAnim` is absent when the attack clip has no strike frame.
+ * (`anims.skills[i].loop`; not `via: 'attack'`, nor the client's `kind` "plain": an ordinary attack, §37.543) — `hit`
+ * absent when that clip has no strike frame (a channelled beam, a stance: 逻各斯 S2, 伊芙利特 S2), `cast` when it is the
+ * skill's own cast, played once (its begin clip counted: 莱伊 S1): its blow, not the attacks after it. `attackAnim` is
+ * absent when the attack clip has no strike frame.
  * Without a strike frame the sim strikes as the swing starts (server/sim/ai.js allyWindup, §37.522). The Back skeleton and
  * the Attack_Down clips are not read (3 of 272 operators differ from the Front one); a clip's later OnAttack events
  * neither (the sim resolves one attack at once).
  * @param {any} model
- * @returns {{ attackAnim?: {clip: string, dur: number, hit: number}, skillAnims?: Record<string, {clip: string, dur: number, hit: number}> }}
+ * @returns {{ attackAnim?: {clip: string, dur: number, hit: number}, skillAnims?: Record<string, {clip: string, dur: number, hit?: number, cast?: true}> }}
  */
 export function attackClipsOf(model) {
   const out = {};
@@ -47,9 +49,16 @@ export function attackClipsOf(model) {
   if (base) out.attackAnim = base;
   const skills = {};
   for (const [i, s] of Object.entries(model.anims?.skills ?? {})) {
-    if (!s || s.via === 'attack' || s.via === 'idle') continue;
+    if (!s || s.via === 'attack' || s.via === 'idle' || s.kind === 'plain') continue;
     const c = strikeClip(model, s.loop, true);
-    if (c && !(base && c.clip === base.clip)) skills[i] = c;
+    if (!c || (base && c.clip === base.clip)) continue;
+    if (s.kind === 'cast') {
+      const begin = model.animations?.[s.begin] || 0;
+      c.dur = cleanNum(begin + c.dur);
+      if (c.hit != null) c.hit = cleanNum(begin + c.hit);
+      c.cast = true;
+    }
+    skills[i] = c;
   }
   if (Object.keys(skills).length) out.skillAnims = skills;
   return out;

@@ -263,15 +263,15 @@ function normAttackAnim(a) {
 }
 
 /**
- * data `skillAnims` { [skill index]: { clip, dur, hit? } } → { dur, hit } clips (normAttackAnim; hit null = the clip has no
- * strike frame: no wind-up while that skill runs), or null when none is valid.
+ * data `skillAnims` { [skill index]: { clip, dur, hit?, cast? } } → { dur, hit, cast? } clips (normAttackAnim; hit null =
+ * the clip has no strike frame: no wind-up while that skill runs; cast = the skill's own cast), or null when none is valid.
  */
 function normSkillAnims(m) {
   if (!m || typeof m !== 'object') return null;
   let out = null;
   for (const [k, a] of Object.entries(m)) {
     const c = normAttackAnim(a);
-    if (c) (out ??= {})[k] = c;
+    if (c) (out ??= {})[k] = a.cast ? { ...c, cast: true } : c;
   }
   return out;
 }

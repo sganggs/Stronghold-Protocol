@@ -19,6 +19,7 @@ import { kindOf, pngSize } from './formats.mjs';
 import { atlasInfo, normalizeAtlas } from './atlas.mjs';
 import { parseSkel } from './skel.mjs';
 import { resolveRoles } from './anim-roles.mjs';
+import { operatorSkillRoles } from './operator-clips.mjs';
 
 async function fileStat(p) { try { const s = await stat(p); return s.isFile() ? s : null; } catch { return null; } }
 
@@ -127,23 +128,6 @@ const PRISONER_GREY_3 = Object.freeze({
  *   FORMS 'warning' / 'liberty' the sim switches to (content/enemies/archetypes.js prisoner).
  */
 /**
- * 宴 (char_337_utage): her skeleton has one unnumbered skill set, Skill_Start / Skill_Loop / Skill_End — she sits down and
- * rests: S1 分神's pose (停止攻击，防御力提升，每秒恢复生命). Her other skill, index 1 (S2, the 卫戍 default 落地斩·破门, an ATK
- * buff for its first seconds after every deployment), attacks with her ordinary clips. The resolver (by name) gave both
- * indices the unnumbered set, so she knelt through the opening seconds of every battle (the owner's playtest of
- * 2026-10-07). [ASSUMED: by the clips' pose and S1's text; the prefab's skill table was not read]
- */
-const UTAGE_S1 = Object.freeze({ begin: 'Skill_Start', loop: 'Skill_Loop', end: 'Skill_End', index: 0, idle: null });
-const UTAGE_S2 = Object.freeze({ ...clipOf('Attack', 'attack'), index: 1, idle: null });
-/**
- * 暴雨 (char_304_zebra): the names run the other way round. S1 (skchr_zebra_1, its ability's `_animKey` "Skill") throws the
- * camouflage with the clip "Skill"; the numbered set Skill_1_Begin / _Loop / _End is the prefab's keys Skill_Begin / _Loop /
- * _End — S2's stance behind the shield (DESIGN §37.540). Read from the local client: battle/prefabs skchr_zebra_1 and the
- * animation table of chararts/char_304_zebra (DefaultSkin `_animations`).
- */
-const ZEBRA_S1 = Object.freeze({ ...clipOf('Skill'), index: 0, idle: null });
-const ZEBRA_S2 = Object.freeze({ begin: 'Skill_1_Begin', loop: 'Skill_1_Loop', end: 'Skill_1_End', index: 1, idle: null });
-/**
  * An enemy's skill slots (`anims.skills`: the slot = the skill's index in data/enemies.json `skills[]`, what a sim
  * ['cast', id, slot] event names) → the clip of that skill's official ability: the prefab's EnemySkill ability
  * `_animKey` (fx/index.json `units.<key>.skills.<prefabKey>.abilities[].animKey`, read from the same battle prefab). The
@@ -210,9 +194,6 @@ export const PREFAB_SPINE_ROLES = Object.freeze({
   enemy_9019_actrpb: { skills: slotMap([slotClip(0, 'Skill_b', { strike: true })]) },
   enemy_9020_actrpc: { skills: slotMap([slotClip(0, 'Skill_c', { strike: true })]) },
   enemy_2123_dyjsww: { skill: TAIL_SKILLS[0], skills: TAIL_SKILLS },
-  // operators by character id: both the front and the back model
-  char_337_utage: { skill: UTAGE_S2, skills: { 0: UTAGE_S1, 1: UTAGE_S2 } },
-  char_304_zebra: { skill: ZEBRA_S1, skills: { 0: ZEBRA_S1, 1: ZEBRA_S2 } },
 });
 
 /**
@@ -415,10 +396,12 @@ export async function processModels(models, { root, dl, cachePath, download = tr
     if (sk.missingRegions?.length) problems.push(`${m.key}: ${sk.missingRegions.length} attachment(s) not in atlas (e.g. ${sk.missingRegions[0]})`);
     if (!sk.animations.length) { problems.push(`${m.key}: skeleton has no animations`); continue; }
     const key = String(m.key);
-    const id = key.startsWith('enemy:') ? key.slice('enemy:'.length) : key.startsWith('op:') ? key.split(':')[1] : null; // op:<char>:front|back
+    const enemy = key.startsWith('enemy:') ? key.slice('enemy:'.length) : null;
+    const op = key.startsWith('op:') ? key.split(':')[1] : null;   // op:<char>:front|back
     // an enemy's numbered skill clips are resolved too (anims.skills: the clip of each skill slot it casts, PR #275);
-    // operators keep the pool's indices (their equipped skill picks among them)
-    const fixed = applyRoleFix(resolveRoles(sk.animations, { skillIndices: m.skillIndices, numberedSkills: key.startsWith('enemy:'), durations: sk.durations }), id ? PREFAB_SPINE_ROLES[id] : undefined, sk.durations);
+    // operators keep the pool's indices (their equipped skill picks among them), each skill with the client's own clips
+    const named = operatorSkillRoles(resolveRoles(sk.animations, { skillIndices: m.skillIndices, numberedSkills: !!enemy, durations: sk.durations }), op, sk.durations);
+    const fixed = applyRoleFix(named, enemy ? PREFAB_SPINE_ROLES[enemy] : undefined, sk.durations);
     if (fixed.missing.length) problems.push(`${m.key}: role fix not applied (clip missing) for ${fixed.missing.join(', ')}`);
     const anims = fixed.roles;
     entries.set(m.key, {

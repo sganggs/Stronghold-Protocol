@@ -76,7 +76,8 @@ describe('清单里的证据（data/assets.json）', () => {
   test('背面有自己的技能动作的干员：朝上专属的 _Up 变体', () => {
     assert.equal(back(CHEN).anims.skill.via, undefined);
     assert.equal(back(CHEN).anims.skill.loop, 'Skill');
-    assert.equal(back(ASHLOK).anims.skill.loop, 'Skill_Loop_Up');
+    assert.equal(back(ASHLOK).anims.skills['1'].loop, 'Skill_Loop_Up');   // （二技能：客户端朝上另有一个模式 S2(U)，§37.543）
+    assert.equal(back(ASHLOK).anims.skills['1'].idle, 'Skill_Idle_Up');
     assert.ok(Object.hasOwn(back(ASHLOK).animations, 'Skill_Loop_Up'));
     assert.ok(Object.hasOwn(back(EXCU).animations, 'Skill_Up_Loop'));
   });
@@ -109,8 +110,8 @@ describe('开技能转正面', () => {
   });
 
   test('背面有自己的技能动作的干员不转正面（陈 / 灰烬 / excu）', async () => {
-    for (const id of [CHEN, ASHLOK, EXCU]) {
-      const v = await op(id, 'UP');
+    for (const [id, slot] of [[CHEN, 0], [ASHLOK, 1], [EXCU, 1]]) {
+      const v = await op(id, 'UP', store(), { skillIndex: slot });
       assert.equal(v._wantsBack(), true, id);
       const a = v.actor;
       cast(v, true);
@@ -118,8 +119,9 @@ describe('开技能转正面', () => {
       frames(v, 2);
       await settle();
       assert.equal(v.actor, a, `${id}：没有换模型`);
-      const sk = back(id).anims.skill;
-      assert.ok([sk.begin, sk.loop, sk.idle].filter(Boolean).includes(v.actor.current), `${id}: ${v.actor.current}`);
+      const sk = back(id).anims.skills[slot];
+      if (sk.kind === 'attack') v.actor.attack(1);   // （攻击动作：出手时才播）
+      assert.ok([sk.loop, sk.idle].filter(Boolean).includes(v.actor.current), `${id}: ${v.actor.current}`);
       v.destroy();
       await settle();
     }

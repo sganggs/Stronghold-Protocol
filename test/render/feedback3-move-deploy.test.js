@@ -46,7 +46,7 @@ test('interp: a unit redeployed between two snapshots (its deploy animation star
   assert.equal(d.sample(0.25).get(1).x, 5, 'stays on its new tile');
 });
 
-test('SpineActor: 乌尔比安\'s 【返回】 — deploy then skill off keeps the Start clip, then the plain idle; skill off alone plays the End', () => {
+test('SpineActor: 乌尔比安\'s 【返回】 — deploy then skill off keeps the landing clip, then the plain idle; skill off alone plays the End', () => {
   const entry = assets.chars.char_4145_ulpia.spine.front;
   const make = () => {
     const a = new SpineActor({ animations: Object.keys(entry.animations).map((name) => ({ name })) }, entry);
@@ -64,8 +64,8 @@ test('SpineActor: 乌尔比安\'s 【返回】 — deploy then skill off keeps t
   a.deploy();         // the 【返回】 ('deploy') …
   a.setSkill(false);  // … right before the S3's 'skill' 0
   assert.equal(a.mode, 'deploy');
-  assert.equal(a.current, 'Start', 'the deploy clip is not cut by Skill_3_End');
-  run(a, entry.animations.Start + 0.1);
+  assert.equal(a.current, 'Skill_3_Back', 'his way back has a landing of its own (§37.543), not cut by Skill_3_End');
+  run(a, entry.animations.Skill_3_Back + 0.1);
   assert.equal(a.mode, 'base');
   assert.equal(a.current, 'Idle', 'then the plain idle (the skill is off)');
   const b = make();

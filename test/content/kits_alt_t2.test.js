@@ -96,8 +96,10 @@ test('2_01 送葬人 S1 铳口收束: ATK +atk; the trait multiplier hits every 
     approx(u.s.atk, u.base.atk * (1 + bb.atk), 'ATK');
     approx(u.s.intervalExact, u.base.bat * 100 / u.s.aspd, 'attack interval unchanged (最终旅程 only)');
     const [front, off] = h.enemies();
-    const hits = dealt(h, u, (x) => x.dmg.isAttack);
     const atks = h.hooksOf('attack').filter((x) => x.attacker === u).length;
+    h.run(0.4);   // (the last shots land; the next swing's do not come yet)
+    assert.equal(h.hooksOf('attack').filter((x) => x.attacker === u).length, atks);
+    const hits = dealt(h, u, (x) => x.dmg.isAttack);
     assert.equal(hits.length, 2 * atks, 'one hit per enemy and attack');
     for (const x of hits.filter((y) => y.target === off)) approx(x.amount, u.s.atk * fs, `${id} off-row ×${fs}`);
     for (const x of hits.filter((y) => y.target === front)) approx(x.amount, u.s.atk * fs, `${id} front ×${fs}`);

@@ -29,10 +29,14 @@
 //   `_onlyPlayBeginAnimWhenFirstAttack: 1` (so operators with `Attack_Begin` in the skeleton but plain `Attack_Loop` in
 //   charpack — 耀骑士临光, 提丰, 远牙, 阿 — do not play a begin clip).
 //
+// The skill clips our roles play come from the client too (tools/assets/operator-clips.mjs, §37.543): a rule's key is that
+// clip. A skill that keeps the client's default mode (`stay`) uses the 'Default' rules and lists.
+//
 // Not in this table, though the round-104 audit found them: the second action beside a blow (a talent hit, a heal, a token
-// shot: 圣约送葬人, 慕斯, 黍, 琳琅诗怀雅, 新约能天使, 涤火杰西卡, 焰尾), modes we never enter (贝洛内 S3_Resapwn, 号角 S3(D),
+// shot: 圣约送葬人, 慕斯, 黍, 琳琅诗怀雅, 新约能天使, 涤火杰西卡, 焰尾), modes we never enter (号角 S3(D),
 // 风丸 Stand, 薇薇安娜 S3_1 / S3_2) and 遥 S3, whose pair replaces only two of her S3 children.
-// [ASSUMED] A skin uses its operator's rule wherever its skeleton has the named clips (no skin's own table was read).
+// A skin uses its operator's rule wherever its skeleton has the named clips (the client's skin tables name the same ones,
+// read 2026-12-24; one adds a pool of its own that is not here: 夜莺 sightseer#1, Attack_A / _B / _C).
 // [ASSUMED] An in-turn pool starts again from its first clip each time a skill turns on or off.
 
 /** @typedef {string | { pick: 'random' | 'turn', clips: string[], noRepeat?: boolean }} SwingPick */
@@ -52,7 +56,7 @@ export const ATTACK_VARIETY = Object.freeze({
   char_347_jaksel: freeze({ Default: { Attack_A: { free: randomNoRepeat('Attack_A', 'Attack_B') } } }),      // 杰克
   char_4037_demetr: freeze({                                                                                 // 贝洛内
     Default: { Attack_A: { free: randomNoRepeat('Attack_A', 'Attack_B') } },
-    S3: { Skill_3_Back: { free: randomNoRepeat('Attack_A', 'Attack_B') } },
+    S3: { Skill_3_Loop_A: { free: randomNoRepeat('Skill_3_Loop_A', 'Skill_3_Loop_B') } },                    // (S3_Resapwn)
   }),
   char_1035_wisdel: freeze({                                                                                 // 维什戴尔
     Default: {
@@ -76,7 +80,7 @@ export const ATTACK_VARIETY = Object.freeze({
   char_2027_wang: freeze({                                                                                   // 望 (S2 replace Attack_A/B → Attack_2_A/B)
     Default: { Attack_1_A: { free: inTurn('Attack_1_A', 'Attack_1_B') } },
     S1: { Attack_1_A: { free: inTurn('Attack_1_A', 'Attack_1_B') } },
-    S2: { Attack_1_A: { free: inTurn('Attack_2_A', 'Attack_2_B') } },
+    S2: { Attack_2_A: { free: inTurn('Attack_2_A', 'Attack_2_B') } },
   }),
   char_1046_sbell2: freeze({ S3: { Skill_3_Attack_A: { free: inTurn('Skill_3_Attack_A', 'Skill_3_Attack_B', 'Skill_3_Attack_C') } } }), // 圣聆初雪
   char_4080_lin: freeze({ S3: { Skill_3_Attack_A: { free: inTurn('Skill_3_Attack_A', 'Skill_3_Attack_B', 'Skill_3_Attack_C') } } }),    // 林
@@ -88,6 +92,14 @@ export const ATTACK_VARIETY = Object.freeze({
   }),
   char_4133_logos: freeze({ Default: { Attack_1: { free: inTurn('Attack_1', 'Attack_2') } } }),              // 逻各斯 (skin Attack → Attack_1)
   char_4088_hodrer: freeze({ S2: { Skill_2_Loop_A: { free: random('Skill_2_Loop_A', 'Skill_2_Loop_B') } } }), // 赫德雷
+  char_4229_aphris: freeze({                                                                                 // 谬因
+    S1: {
+      Skill_1_Loop_A: {
+        free: random('Skill_1_Loop_A', 'Skill_1_Loop_B'),
+        down: random('Skill_Down_1_Loop_A', 'Skill_Down_1_Loop_B'),
+      },
+    },
+  }),
   // a blocked blow (mode `_combat`)
   char_140_whitew: freeze({ Default: { Attack: { blocked: 'Combat' } }, S2: { Skill: { blocked: 'Combat' } } }), // 拉普兰德
   char_294_ayer: freeze({ Default: { Attack: { blocked: 'Combat', blockedDown: 'Combat_Down' } } }),         // 断崖
@@ -104,16 +116,13 @@ export const ATTACK_VARIETY = Object.freeze({
   char_194_leto: freeze({ Default: { Attack: { blocked: 'Combat' } } }),                                     // 烈夏
   char_4082_qiubai: freeze({                                                                                 // 仇白
     Default: { Attack: { blocked: random('Combat_A', 'Combat_B') } },
-    S2: { Skill_2: { free: 'Attack', blocked: random('Combat_A', 'Combat_B') } },
+    S2: { Attack: { blocked: random('Combat_A', 'Combat_B') } },
   }),
   char_1015_aglna2: freeze({ S3: { Skill_3_Loop: { blocked: 'Skill_3_Combat' } } }),                         // 予愿安洁莉娜
   char_617_sharp2: freeze({ Default: { Attack: { blocked: 'Combat' } } }),                                   // Sharp
   // our role is the blocked clip: the unblocked one is another
   char_271_spikes: freeze({ Default: { Combat: { free: 'Attack_01', blocked: 'Combat' } } }),                // 芳汀
-  char_293_thorns: freeze({                                                                                  // 棘刺 (skin Attack → Attack_2, Combat → Attack_1, Skill_2 → Skill2_2)
-    Default: { Attack_1: { free: 'Attack_2', blocked: 'Attack_1' } },
-    S3: { Attack_1: { free: 'Skill2_2' } },
-  }),
+  char_293_thorns: freeze({ Default: { Attack_1: { free: 'Attack_2', blocked: 'Attack_1' } } }),              // 棘刺 (skin Attack → Attack_2, Combat → Attack_1)
   // 堡垒: ranged while blocking nobody; while blocking, melee (Default, S3) or the blocked ranged clip (号角 S2)
   char_4039_horn: freeze({                                                                                   // 号角
     Default: { Attack_A: { free: 'Attack_B', blocked: 'Attack_A' } },
@@ -135,8 +144,8 @@ const modes = (...list) => Object.freeze(list);
 /**
  * Operators and modes whose ordinary attack ability sets `_downAnimKey` to our manifest's `anims.attackDown` (47
  * operators, verified from charpack). Skeletons whose `Attack_Down` is unused by the official ability (煌, W, 幽灵鲨,
- * 归溟幽灵鲨 Default, 森蚺, 克莱门莎, 云迹 Default) stay out of this table; the 6 verified skills in render/skillAttack.js
- * keep their own `mode.down` path.
+ * 归溟幽灵鲨 Default, 森蚺, 克莱门莎, 云迹 Default) stay out of this table; a skill that attacks with a clip of its own
+ * names that clip's downward twin in its role (`down`, DESIGN §37.543).
  * @type {Readonly<Record<string, readonly string[]>>}
  */
 export const ATTACK_DOWN_MODES = Object.freeze({

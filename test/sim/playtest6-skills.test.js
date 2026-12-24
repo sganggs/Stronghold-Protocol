@@ -264,8 +264,12 @@ test('#16 塞雷娅 S1 急救 (audit): checked at her attack — an ally of her 
   const hits0 = hits();
   assert.ok(h.runUntil(() => u.skill.activations === 1, 2));
   assert.equal(starts(h, u)[0].reason, 'DEFAULT');
+  const cast = h.b.time;
+  assert.ok(h.runUntil(() => !u.skill.pending, 1));
   const heal = h.hooksOf('heal').find((c) => c.source === u && c.target === m);
-  assert.ok(heal, 'healed at once, in place of that attack');
+  assert.ok(heal, 'healed in place of that attack');
+  // (the client plays the skill with her attack clip — ReplacementSkill, `_animKey` Attack: it strikes on frame 17, §37.543)
+  assert.equal(Math.round((h.b.time - cast) * 30), Math.floor(17 * Math.min(1, u.s.interval / (35 / 30))) + 1);
   approx(heal.amount, u.s.atk * s.bb.heal_scale);
   assert.equal(hits(), hits0, 'that attack hit nobody');
   assert.ok(!u.skill.pending);

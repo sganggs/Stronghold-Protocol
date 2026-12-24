@@ -111,9 +111,10 @@ export function strikeFrames(hit, dur, interval) {
 
 /**
  * The clip `u` swings with now (data `attackAnim` / `skillAnims`, the model's clips the client plays): its skill's own
- * clip while that skill runs — not a passive; an instant skill's "next attack" runs until that attack is made —, else its
- * attack clip; null when that clip has no strike frame (a channelled beam's loop — 逻各斯 S2, whose hits come at the
- * skill's own cadence) or none is known. Not the client's 0.5 s ANIM.SKILL window (`skillAnimUntil`: a passive's
+ * clip while that skill runs — not a passive; an instant skill's "next attack" runs until that attack is made, and a clip
+ * the client plays once for the cast (`cast`, §37.543) is that attack's only, not the ones of a skill that lasts —,
+ * else its attack clip; null when that clip has no strike frame (a channelled beam's loop — 逻各斯 S2, whose hits come at
+ * the skill's own cadence) or none is known. Not the client's 0.5 s ANIM.SKILL window (`skillAnimUntil`: a passive's
  * deployment, a moment skill's cast): the attacks after it are plain ones (Grok review of §37.522: 傀影 / 森蚺's first
  * swing, 莱伊 / 松果 S1's follow-up took the skill clip).
  */
@@ -123,7 +124,7 @@ function allyClip(b, u) {
   const sk = u.skill;
   if (sk && d.skillAnims && sk.active && sk.kind !== 'passive') {
     const c = d.skillAnims[String(d.skill?.index ?? 0)];
-    if (c) return c.hit != null ? c : null;
+    if (c && !(c.cast && sk.isTimed)) return c.hit != null ? c : null;
   }
   const a = d.attackAnim;
   return a && a.hit != null ? a : null;

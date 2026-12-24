@@ -749,9 +749,9 @@ test('阿米娅（医疗）: aura, S1 grid heal, S2 volley then two true-damage 
     const slow = h.hooksOf('statusApplied').find((s) => s.status === 'slow' && s.source === u);
     assert.ok(slow);
     close(slow.value, Math.abs(num(s2['amiya3_s_2[debuff].move_speed'])));
-    h.run(0.5);
-    const truth = of(outs, u, (o) => o.type === 'true');
-    assert.ok(truth.length >= 1);
+    const truths = () => of(outs, u, (o) => o.type === 'true');
+    assert.ok(h.runUntil(() => truths().length > 0, 1.2), 'her first swing: Skill_2_Attack strikes on frame 19');
+    const truth = truths();
     assert.ok(new Set(truth.map((o) => o.target)).size <= 2);
     h.run(64);
     assert.equal(u.skill.activations, 1);

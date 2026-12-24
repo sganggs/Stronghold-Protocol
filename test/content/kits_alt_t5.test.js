@@ -1576,10 +1576,10 @@ test('号角 S1 / 塞雷娅 S1 (自动触发, elite: 2 charges): hits never arm 
     h.run(1);
     assert.equal(starts(), 0, 'hits do not arm it, nor does the injured ally alone: it waits for her attack');
     assert.ok(h.runUntil(() => starts() === 1, 2), 'her attack casts one charge');
-    assert.ok(!u.skill.pending, 'and is the heal');
+    assert.ok(h.runUntil(() => !u.skill.pending, 0.7) && heals(h, u).length === 1, 'and is the heal, on the strike frame of her attack clip');
     assert.equal(u.skill.charges, 1, 'the second charge stays stored');
     assert.ok(h.runUntil(() => starts() === 2, 5), 'her next attack heals the other one');
-    assert.equal(heals(h, u).length, 2);
+    assert.ok(h.runUntil(() => heals(h, u).length === 2, 0.7));
     assert.notEqual(heals(h, u)[0].target, heals(h, u)[1].target);
     assert.ok(!u.skill.pending);
     mute(h, u);

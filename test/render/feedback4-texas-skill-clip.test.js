@@ -56,8 +56,9 @@ test('德克萨斯 S2 剑雨: an instant skill with no Begin clip plays its Skil
   assert.deepEqual(names(a), ['Skill', 'Idle'], 'no end clip, no base flash before it');
 });
 
-test('the other instant skills with the same clip shape play their clip too (char_140_whitew S1 日晷, char_206_gnosis S2 零度爆发, 德克萨斯 S1)', () => {
-  for (const [charId, idx, clip] of [['char_140_whitew', 0, 'Skill'], ['char_206_gnosis', 1, 'Skill_2'], ['char_102_texas', 0, 'Skill']]) {
+test('the other casts with the same clip shape play their clip too (灵知 S1 / S2, 塞雷娅 S2, 泥岩 S2)', () => {
+  // (拉普兰德 S1 日晷 and 德克萨斯 S1 were here by their clips' names: the client plays them no clip, DESIGN §37.543)
+  for (const [charId, idx, clip] of [['char_206_gnosis', 0, 'Skill'], ['char_206_gnosis', 1, 'Skill_2'], ['char_202_demkni', 1, 'Attack_2'], ['char_311_mudrok', 1, 'Skill_1']]) {
     const a = actor(charId, idx);
     assert.equal(a.roles.skill.begin, null, `${charId} S${idx + 1}: no Begin clip`);
     assert.equal(a.roles.skill.idle, null, `${charId} S${idx + 1}: no own Idle`);
@@ -66,17 +67,23 @@ test('the other instant skills with the same clip shape play their clip too (cha
   }
 });
 
-test('a skill that stays on (银灰 S3 真银斩: same clip shape, 1.33 s clip) plays it once and then rests — no freeze on its last frame', () => {
-  const a = actor('char_172_svrash', 2);
-  assert.deepEqual([a.roles.skill.begin, a.roles.skill.loop, a.roles.skill.idle], [null, 'Skill', null]);
+test('a cast that stays on (瑕光 S2: same clip shape, 1 s clip) plays it once and then rests — no freeze on its last frame', () => {
+  const a = actor('char_423_blemsh', 1);
+  assert.deepEqual([a.roles.skill.begin, a.roles.skill.loop, a.roles.skill.idle], [null, 'Skill_2', null]);
   a.setSkill(true);
-  assert.equal(a.current, 'Skill');
+  assert.equal(a.current, 'Skill_2');
   run(a, 2);
   assert.equal(a.mode, 'base', 'the one-shot window is over');
   assert.equal(a.current, 'Idle', 'rests on the idle while the skill is still running');
-  a.log.length = 0;
+});
+
+test('a skill whose clip is its attack (银灰 S3 真银斩) shows it with each attack, not at the cast', () => {
+  const a = actor('char_172_svrash', 2);
+  assert.deepEqual([a.roles.skill.kind, a.roles.skill.begin, a.roles.skill.loop, a.roles.skill.idle], ['attack', null, 'Skill', null]);
+  a.setSkill(true);
+  assert.equal(a.current, 'Idle');
   a.attack(1.2);
-  assert.equal(a.current, 'Skill', 'attacks still use the skill loop, as before');
+  assert.equal(a.current, 'Skill');
   a.setSkill(false);
   assert.equal(a.current, 'Idle', 'no End clip: straight back to the idle');
 });

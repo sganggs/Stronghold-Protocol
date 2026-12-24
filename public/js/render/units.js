@@ -90,7 +90,6 @@ import { progressLabel } from '../itemProgress.js';
 import { MoteRing } from './motes.js';
 import { UF, ANIM } from '../../../shared/constants.js';
 import { SpineActor } from './spine.js';
-import { skillAttackMode } from './skillAttack.js';
 import { attackVarietyOf, attackDownModesOf, firstAttackBeginModesOf, varietyClips } from './attackVariety.js';
 import { MANIFOLD, isManifold, manifoldCopyForm, manifoldAttackForm } from './manifold.js';
 import { diamondTexture, shadowTexture, fxAtlas, tierChip, statusTexture, itemTexture, itemIconTexture, ITEM_ICON, hudRings, ringArc, downLabel, HUD_DISC, ELEMENT_RING } from './textures.js';
@@ -490,6 +489,9 @@ export function playedClips(anims, forms = null, { attackDown = false } = {}) {
   const clip = (c, endsOnce) => {
     if (!c || typeof c !== 'object') return;
     add(c.loop, false); add(c.idle, false); add(c.begin, endsOnce); add(c.end, endsOnce);
+    // a skill's own (tools/assets/operator-clips.mjs)
+    add(c.first, false); add(c.last, false); add(c.down, false); add(c.closing, true); clip(c.opening, true); clip(c.facing, true);
+    add(c.born, true); add(c.die, false); for (const n of c.again || []) add(n, true);
   };
   const roles = (r) => {
     if (!r || typeof r !== 'object') return;
@@ -992,6 +994,7 @@ export class UnitView {
       let actor = null;
       try {
         actor = new SpineActor(data, entry);
+        actor.setDeployedDown?.(this.dir === 'DOWN');
         actor.setSkillIndex(this.skillIndex ?? undefined);
         // §37.495: the operator's official swing choices (random / in-turn pools, the blow while it blocks, verified
         // downward / first-attack begin modes); seeded by the unit id, so its picks do not depend on frame timing
@@ -1004,15 +1007,6 @@ export class UnitView {
           actor.blockedNow = () => !!(this.flags & UF.BLOCKED);
           actor.downNow = () => this._attackDown;
         }
-        // Query at attack time: late index loads, skill slots and facing changes need no new model or request.
-        actor.skillAttackMode = () => {
-          // §34.31 / §35.20 verify operator mappings only; enemy abilities and token controllers keep their roles.
-          if (this.info.kind !== 'op') return { preserve: true };
-          const mode = skillAttackMode(this.ctx.skillAttackIndex?.(), {
-            info: this.info, rec: this.ctx.lookupDef?.(this.info), skillIndex: this.skillIndex,
-          });
-          return mode ? { ...mode, down: this.dir === 'DOWN' } : null;
-        };
         actor.setRunMode(this.moveFast);
         // enemies play their attack clip once per attack, then walk on (GitHub #58: the sim stands them for that clip)
         actor.clipPerAttack = this.isEnemy;
@@ -1454,8 +1448,11 @@ export class UnitView {
     if (!s || typeof s !== 'object' || s.via === 'attack') return 0;
     const durs = (front && front.animations) || {};
     const dur = (n) => (typeof n === 'string' && Number.isFinite(durs[n]) ? durs[n] : 0);
-    if (!afterFlag) return !s.begin && !s.end && s.loop !== a.idle ? dur(s.loop) : 0;
-    return dur(s.end);
+    if (!afterFlag) {
+      if (s.kind) return s.kind === 'cast' ? dur(s.begin) + dur(s.loop) + dur(s.end) : 0;   // (the client's own clips, §37.543)
+      return !s.begin && !s.end && s.loop !== a.idle ? dur(s.loop) : 0;
+    }
+    return s.kind === 'cast' ? 0 : dur(s.closing) + dur(s.end);
   }
 
   /**
@@ -1531,6 +1528,7 @@ export class UnitView {
     // a real re-orientation settles the model facing on the new direction (no attack turn survives it)
     this.face?.reset(d);
     this._attackDown = d === 'DOWN';
+    this.actor?.setDeployedDown?.(d === 'DOWN');
     if (this.imp) this.imp.dirty = true;
     this._syncModel();
   }
@@ -1835,6 +1833,21 @@ export class UnitView {
     }
     if (ok && this.imp) this.imp.dirty = true;
     return ok;
+  }
+
+  /**
+   * An attack `lead` game s ahead is the blow of the cast whose clip plays (spine.js castCarries, §37.543): the model turns to
+   * its target now, as an attack's does at its wind-up. → how far that clip is and what is left of it, null for any other attack.
+   */
+  castCarries(lead, target = null, area = false) {
+    const carried = this.alive && this.spineReady ? this.actor?.castCarries?.(lead) : null;
+    if (!carried) return null;
+    this._faceAttack(target);
+    if (this.face) {
+      this._attackDown = this._isAttackDown(target, area);
+      this._faceTurn(target, area);
+    }
+    return carried;
   }
 
   onHit() { this.flash = 1; }

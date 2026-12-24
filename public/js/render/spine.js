@@ -63,6 +63,9 @@ export const MAX_WIND_SPEEDUP = 2.5;
 /** Floor for the one-shot window of a skill clip with no Begin / own Idle (a very short clip still gets frames). */
 const SKILL_CLIP_MIN = 0.2;
 
+/** How long after its clip's last strike frame an attack still is the cast's own blow (s): the sim strikes on the frame after it. */
+const CAST_BLOW_SLACK = 0.1;
+
 /**
  * Attack clip timing (pure). `loopDur` / `hit` are clip seconds (strike frame at `hit`), `interval` and `lead` game
  * seconds. The clip plays at `ts = loopDur / interval` (one loop per attack); started `lead` before the attack it
@@ -559,11 +562,18 @@ export class SpineActor {
     this.endAt = 0;               // landing in endRoles (the next form's) when given
     this.endRoles = null;
     this.skillIndex = null;       // the skill slot whose clip `skill` plays (setSkillIndex), null = the manifest's primary
+    this.deployedDown = false;    // the unit's deploy direction is down (setDeployedDown)
     this.strike = null;           // the attack-class skill clip the next / current attack plays (castStrike)
     this.runMode = false;         // move on the model's own Run cycle (setRunMode)
     this.formRoles = null;        // the clip set of the form in force (setForm), over the unit's own roles
     this.skillOn = false;
     this.skillClipOnce = false;    // skillBegin: the skill's own clip plays once (a clip with no Begin / own Idle)
+    this.castClip = null;          // … that clip: a cast's, or its downward one
+    this.landings = 0;             // redeployments since the skill turned on (`again`)
+    this.skillOffAt = -Infinity;   // when it turned off
+    this.skillOpening = null;      // skillBegin: the pose the skill opens with ({ begin, loop, end, seconds }), while it lasts
+    this.skillBeginAt = null;      // when the running skill's Begin / own clip started, null = it played none
+    this._skillSeen = null;        // … how long ago on the model a Front ⇄ Back swap replaced (adoptVariety)
     this.skillEndPending = false;  // … and the skill turned off inside it: play its End clip / base when it ends
     this.skillBeginPending = false; // setSkill(true) during a stun: Begin plays when the stun ends (§34.4.1)
     this.attackUntil = 0;
@@ -629,6 +639,13 @@ export class SpineActor {
     this._applyRoles();
   }
 
+  /** Deployed facing down (render/units.js `dir`): a skill with a set of its own for that plays it (`facing`, §37.543). */
+  setDeployedDown(on) {
+    if (this.deployedDown === !!on) return;
+    this.deployedDown = !!on;
+    this._applyRoles();
+  }
+
   /**
    * The operator's official swing rules (render/attackVariety.js ATTACK_VARIETY[charId], DESIGN §37.495) and a seed for
    * its random picks (render/units.js: the unit id, so a unit's sequence does not depend on frame timing), plus the
@@ -658,9 +675,9 @@ export class SpineActor {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   }
 
-  /** The official mode a swing belongs to: the skill slot whose flag is on (S1–S3), else Default. */
+  /** The official mode a swing belongs to: the skill slot whose flag is on (S1–S3; not a skill that keeps the default mode, `stay`), else Default. */
   _varietyMode() {
-    const i = this.skillOn ? this.roles.skill?.index : null;
+    const i = this.skillOn && !this.roles.skill?.stay ? this.roles.skill?.index : null;
     return Number.isInteger(i) && i >= 0 ? `S${i + 1}` : 'Default';
   }
 
@@ -682,13 +699,15 @@ export class SpineActor {
     const rule = rows
       ? (rows[base.loop] || (isAttackDown && this.roles.attack ? rows[this.roles.attack.loop] : null))
       : null;
-    if (!rule) return null;
+    const ownDown = base === this.roles.skill && this.has(base.down) ? base.down : null;   // the skill's own (§37.543)
+    if (!rule && !ownDown) return null;
     const down = !!this.downNow?.();
-    const useBlockedDown = down && this._hasPick(rule.blockedDown);
-    const useBlocked = (useBlockedDown || this._hasPick(rule.blocked)) && !!this.blockedNow?.();
-    const useDown = !useBlocked && down && this._hasPick(rule.down);
+    const useBlockedDown = down && this._hasPick(rule?.blockedDown);
+    const useBlocked = (useBlockedDown || this._hasPick(rule?.blocked)) && !!this.blockedNow?.();
+    const downPick = rule && this._hasPick(rule.down) ? rule.down : ownDown;
+    const useDown = !useBlocked && down && !!downPick;
     const sel = useBlocked ? (useBlockedDown ? rule.blockedDown : rule.blocked)
-      : (useDown ? rule.down : (isAttackDown ? null : rule.free));
+      : (useDown ? downPick : (isAttackDown ? null : rule?.free));
     if (sel == null) return null;
     const key = `${mode}|${base.loop}|${useBlocked ? 'b' : 'f'}${useBlockedDown || useDown ? 'd' : ''}`;
     const p = this._planned;
@@ -728,11 +747,13 @@ export class SpineActor {
   /**
    * A Front ⇄ Back swap (render/units.js): this new model continues the previous one's choices — pool positions, last
    * picks and random stream —, carries over any first-attack begin clip in flight (or skips begin if already mid-volley),
+   * goes on where the running skill's Begin or own clip was (setSkill `restored`: played out, it does not play again),
    * and a swing it resumes (units.js _resumeAttack) keeps the clip it was playing when this skeleton has it.
    * @param {SpineActor|null|undefined} prev
    */
   adoptVariety(prev) {
     if (!prev) return;
+    this._skillSeen = prev.skillOn && prev.skillBeginAt != null ? prev.clock - prev.skillBeginAt : null;
     if (prev.mode === 'attack') {
       const left = prev._beginLoop && prev._beginUntil != null ? Math.max(0, prev._beginUntil - prev.clock) : 0;
       if (left > 1e-6) {
@@ -769,7 +790,9 @@ export class SpineActor {
   /** The unit's own roles (the manifest's, its skill slot's clip and the Run cycle applied) under the form in force. */
   _applyRoles() {
     const anims = this.entry?.anims || {};
-    const clip = Number.isInteger(this.skillIndex) && anims.skills ? anims.skills[String(this.skillIndex)] : null;
+    let clip = Number.isInteger(this.skillIndex) && anims.skills ? anims.skills[String(this.skillIndex)] : null;
+    const below = this.deployedDown ? (clip || anims.skill)?.facing : null;
+    if (below) clip = { ...(clip || anims.skill), ...below };
     const run = this.runMode && anims.run ? anims.run : null;
     const base = clip || run ? { ...anims } : anims;
     if (clip) base.skill = clip;
@@ -930,9 +953,15 @@ export class SpineActor {
   _leaveStun() {
     this.frozen = false;
     this.mode = 'base';
+    if (this.skillOn && this.skillOpening) {   // stunned out of the pose the skill opens with: back to it, or on to its end
+      if (this.clock >= this.skillBeginUntil) { this._endOpening(this.skillOpening); return; }
+      this.mode = 'skillBegin';
+      this._play(this.skillOpening.loop, true);
+      return;
+    }
     // [ASSUMED] DESIGN §34.4.1: Begin cannot play under a stun. A skill that turned on during it plays Begin
     // now and queues the loop. A skill that was already on resumes the loop through _idleName (no second Begin).
-    if (this.skillBeginPending && this._skillLoopHeld()) {
+    if (this.skillBeginPending && this._skillLoopHeld() && this.has(this.roles.skill.begin)) {
       this.skillBeginPending = false;
       const sk = this.roles.skill;
       this.mode = 'skillBegin';
@@ -952,6 +981,7 @@ export class SpineActor {
    */
   windUp(interval, lead, once = false) {
     if (this.dead || this.mode === 'stun' || this.mode === 'die' || this.mode === 'change' || !(lead >= 0)) return false;
+    if (this._castBlow(lead)) return false;   // the cast's own clip carries it
     const base = this._attackClip();
     if (!base) return false;
     // One queued attack owns one wind-up. A later attack may begin while the previous recovery is still playing.
@@ -973,13 +1003,13 @@ export class SpineActor {
     // First-attack begin clip (_beginAnim with _onlyPlayBeginAnimWhenFirstAttack, FIRST_ATTACK_BEGIN_MODES): played
     // once when entering an attack volley from idle (mode === 'base'), handing over to clip.loop at _beginUntil so the
     // strike lands on time. Enemies (clipPerAttack) and unverified operators never play it.
+    const own = base === this.roles.skill;   // a skill's attack clip: its `first`, when the client has one (§37.543)
     const canBegin = !this.clipPerAttack && !once && !this._skipResumeBegin
-      && this.mode === 'base' && base !== this.roles.skill && base !== this.strike
-      && !!this.beginModes?.includes(this._varietyMode());
-    const begin = canBegin
-      ? (this.has(clip.begin) ? clip.begin
-        : (base === this.roles.attackDown && this.has(this.roles.attack?.begin) ? this.roles.attack.begin : null))
-      : null;
+      && this.mode === 'base' && base !== this.strike
+      && (own ? this.has(base.first) : !!this.beginModes?.includes(this._varietyMode()));
+    const begin = !canBegin ? null : own ? base.first
+      : this.has(clip.begin) ? clip.begin
+        : (base === this.roles.attackDown && this.has(this.roles.attack?.begin) ? this.roles.attack.begin : null);
     const beginDur = begin ? this.dur(begin) : 0;
     const resumeLeft = this._resumeBeginLeft;
     const playBegin = beginDur > 0 && lead > hit / plan.ts + 1e-6
@@ -989,6 +1019,7 @@ export class SpineActor {
     this._skipResumeBegin = false;
     if (!once) this.interval = iv;
     this._commitSwing(base, pick);
+    this.skillOpening = null;
     this.mode = 'attack';
     this.attackUntil = this.clock + lead + Math.max(0, loopDur - hit) / plan.ts;
     // for the official effects that start with the cast (render/vfx/wiring.js castStart): how far into its clip the
@@ -1025,6 +1056,8 @@ export class SpineActor {
   attack(interval, once = false) {
     if (this.dead || this.mode === 'stun' || this.mode === 'die' || this.mode === 'change') return;   // a form change plays out
     if (!once) this.interval = clampN(Number.isFinite(interval) && interval > 0 ? interval : this.interval, 0.08, 8);
+    const cast = this._castBlow();
+    if (cast) { this._skipCast(cast.first - cast.at); return; }
     const base = this._attackClip();
     if (!base) return;
     // (a clip-per-attack actor still playing the previous attack's clip was not wound up for this one)
@@ -1038,6 +1071,7 @@ export class SpineActor {
     // clip per attack: its own speed (ts 1), faster only when the attacks come quicker than the clip
     const ts = once ? 1 : per ? clampN(loopDur / Math.min(this.interval, loopDur), 1, 4) : clampN(loopDur / this.interval, 0.35, 4);
     const hit = this._hitTime(clip.loop, loopDur);
+    this.skillOpening = null;
     this.mode = 'attack';
     this.attackUntil = this.clock + Math.max(0, loopDur - hit) / ts;
     this.windUntil = null;
@@ -1074,10 +1108,12 @@ export class SpineActor {
    * Begin / loop / end, and no idle of its own: the loop is the stance for the whole skill (DESIGN §34.4).
    * A distinct skill.idle (折桠 Skill_2_Idle) is the stance between attacks, so the loop stays the attack clip.
    * via:'attack' (远牙: the role is the normal attack triple) is not a skill stance.
+   * A role that carries the client's own `kind` (tools/assets/operator-clips.mjs, DESIGN §37.543) says it itself.
    */
   _skillLoopHeld() {
     const sk = this.roles.skill;
     if (!this.skillOn || !sk || sk.via === 'attack') return false;
+    if (sk.kind) return sk.kind === 'hold' && this.has(sk.loop);
     if (!this.has(sk.begin) || !this.has(sk.loop) || !this.has(sk.end)) return false;
     if (sk.idle && sk.idle !== sk.loop && this.has(sk.idle)) return false;
     return true;
@@ -1131,6 +1167,36 @@ export class SpineActor {
   }
 
   /**
+   * Whether an attack `lead` s from now is a blow of the cast whose clip plays (§37.543): the next attack the skill takes
+   * the place of strikes in that clip — until its last strike frame, and CAST_BLOW_SLACK beyond (the sim strikes on the
+   * frame after it) — any later one is an ordinary attack. A clip without a strike frame has those of its first moment.
+   * @returns {{ at: number, first: number } | null} the cast's time then and its first strike's (s, its begin clip counted)
+   */
+  _castBlow(lead = 0) {
+    const sk = this.roles.skill;
+    if (sk?.kind !== 'cast' || this.mode !== 'skillBegin' || !this.skillClipOnce) return null;
+    const hits = this.entry.hits?.[this.castClip];
+    const from = hits?.length && this.has(sk.begin) ? this.dur(sk.begin) : 0;
+    const at = this.clock - this.skillBeginAt + lead;
+    return at <= from + (hits?.at(-1) ?? 0) + CAST_BLOW_SLACK ? { at, first: from + (hits?.[0] ?? 0) } : null;
+  }
+
+  /** { skip, left }: s into the cast's clip and s left of it, when an attack `lead` s from now is its blow; else null. */
+  castCarries(lead) {
+    return this._castBlow(lead) ? { skip: this.clock - this.skillBeginAt, left: Math.max(0, this.skillBeginUntil - this.clock) } : null;
+  }
+
+  /** The cast's blow lands `s` s before its clip strikes (a quick attacker): the clip goes on from the strike frame. */
+  _skipCast(s) {
+    if (!(s > 0)) return;
+    const loop = this.castClip;
+    this.skillBeginAt -= s;
+    this.skillBeginUntil -= s;
+    if (this.spine.state.tracks[0]?.animation?.name !== loop) { this._play(loop, false, { mix: 0 }); s = this.entry.hits[loop][0]; }
+    this.spine.state.tracks[0].trackTime += s;
+  }
+
+  /**
    * The normal-attack role clip, using `attackDown` when striking DOWN in a verified mode (`ATTACK_DOWN_MODES`) —
    * except `via: 'combat'` (银灰 / 霜叶 / 断崖: `Combat_Down` belongs to the blocked melee blow in `attackVariety.js`,
    * not unblocked ranged attacks).
@@ -1145,18 +1211,8 @@ export class SpineActor {
   _attackClip() {
     if (this.strike) return this.strike;
     const sk = this.roles.skill;
-    const mode = this.skillOn ? this.skillAttackMode?.() : null;
-    if (this.skillOn && !this._skillLoopHeld()) {
-      if (mode?.animKey === 'Attack') {
-        const a = mode.down && this.has(this.roles.attackDown?.loop) ? this.roles.attackDown : this.roles.attack;
-        if (this.has(a?.loop)) return a;
-      } else if (this.has(mode?.animKey)) {
-        if (mode.animKey === sk?.loop) return sk; // keep a skill's own idle / End ownership
-        return { begin: null, loop: mode.animKey, end: null };
-      }
-      // [ASSUMED] A cosmetic skeleton missing the official clip retains its own roles (§34.31).
-    }
-    if (this.skillOn && sk && this.has(sk.loop) && sk.via !== 'attack' && !this._skillIsBuffOnly()) {
+    // (a cast by the client's own table plays its clip once: the attacks after it are ordinary ones, §37.543)
+    if (this.skillOn && sk && this.has(sk.loop) && sk.via !== 'attack' && sk.kind !== 'cast' && !this._skillIsBuffOnly()) {
       if (this._skillLoopHeld()) {
         // A dedicated strike clip (焰影苇草 Skill_3_Attack) wins. Otherwise a loop that itself has OnAttack is
         // the strike: return the skill role so windUp / attack scale it and strikePose is that frame. The attack
@@ -1168,15 +1224,14 @@ export class SpineActor {
         if (Array.isArray(hits) && hits.length) return sk;
         return null;
       }
-      // Without a verified mode mapping the skill clip stays the attack clip, as before §34.31: a lone clip without
-      // OnAttack is not proof of a cast (the integrator kept unverified operators unchanged, with or without the index).
+      // the client's attack clip, or — a role by name alone — the skill clip, even a lone one without OnAttack
       return sk;
     }
     return this._normalAttackClip(!!this.downNow?.());
   }
 
   // Skill loops that are pure stances (no OnAttack in the loop) are still valid attack visuals during a skill;
-  // only an idle-typed skill loop is treated as buff-only (a verified mode mapping wins first, §34.31).
+  // only an idle-typed skill loop is treated as buff-only.
   _skillIsBuffOnly() {
     const sk = this.roles.skill;
     return !!sk && sk.loop === this.roles.idle;
@@ -1198,10 +1253,11 @@ export class SpineActor {
    * when no attack clip plays (render/units.js boneOffset: a shot leaves the muzzle as that frame poses it).
    */
   strikePose() {
-    if (this.mode !== 'attack' || this.dead) return null;
+    const cast = this.mode === 'skillBegin' && this.skillClipOnce && this.roles.skill?.kind === 'cast';
+    if ((this.mode !== 'attack' && !cast) || this.dead) return null;
     const tr = this.spine && this.spine.state ? this.spine.state.tracks[0] : null;
     const anim = tr && tr.animation;
-    if (!anim || anim.name !== this.current) return null;
+    if (!anim || anim.name !== (cast ? this.castClip : this.current)) return null;
     return { anim, time: this._hitTime(anim.name, this.dur(anim.name)) };
   }
 
@@ -1213,7 +1269,8 @@ export class SpineActor {
 
   /**
    * Skill active flag changed. `restored`: not a change — a new model takes over a skill that was already on
-   * (render/units.js after a Front ⇄ Back swap), so the in-turn pools it adopted keep their place (§37.495).
+   * (render/units.js after a Front ⇄ Back swap), so the in-turn pools it adopted keep their place (§37.495) and the
+   * Begin or own clip the old model began is not started over (§37.543).
    * @param {boolean} on
    * @param {{ restored?: boolean }} [opts]
    */
@@ -1221,6 +1278,8 @@ export class SpineActor {
     on = !!on;
     if (on === this.skillOn || this.dead) return;
     this.skillOn = on;
+    if (on) this.landings = 0; else this.skillOffAt = this.clock;
+    this.skillBeginAt = null;
     // [ASSUMED] (§37.495) an in-turn pool starts from its first clip whenever a skill turns on or off
     if (!restored) this._turns = Object.create(null);
     this._planned = null;
@@ -1229,25 +1288,52 @@ export class SpineActor {
       // [ASSUMED] DESIGN §34.4.1: Begin waits out a stun. A skill that is already on keeps its loop via _idleName.
       if (on && this.mode === 'stun' && this._skillLoopHeld()) this.skillBeginPending = true;
       if (!on) this.skillBeginPending = false;
+      this.skillOpening = on && this.mode === 'stun' && this.has(sk?.opening?.loop) ? sk.opening : null;   // (its time runs on)
+      if (this.skillOpening) {
+        this.skillBeginAt = this.clock;
+        this.skillBeginUntil = this.clock + this.skillOpening.seconds;
+      }
       return;
     }
     this.skillBeginPending = false;
     // a skill that ends as the unit (re)deploys — 乌尔比安's 【返回】 is a 【移动】 (sim Battle.moveRedeploy) right before
     // his S3's 'skill' off event — lets the deploy clip play out (then the plain idle) instead of cutting it with the End
     if (!on && this.mode === 'deploy') return;
+    this.skillOpening = null;
     if (on && sk) {
       this.skillEndPending = false;
       this.skillClipOnce = false;
-      if (this.has(sk.begin)) {
+      this.castClip = this.downNow?.() && this.has(sk.down) ? sk.down : sk.loop;
+      if (this.has(sk.opening?.loop)) {   // a pose of its own first (泥岩 S3 asleep), then the clips of its attacks (§37.543)
+        const o = sk.opening;
         this._beginLoop = null;
         this._beginUntil = null;
         this.mode = 'skillBegin';
+        this.skillBeginAt = this.clock;
+        this.skillBeginUntil = this.clock + o.seconds;
+        this.skillOpening = o;
+        if (this.has(o.begin)) { this._play(o.begin, false, { mix: 0.08 }); this._queue(o.loop, true); }
+        else this._play(o.loop, true, { mix: 0.08 });
+      } else if (this.has(sk.begin)) {
+        this._beginLoop = null;
+        this._beginUntil = null;
+        this.mode = 'skillBegin';
+        this.skillBeginAt = this.clock;
         this._play(sk.begin, false, { mix: 0.08 });
         this.skillBeginUntil = this.clock + this.dur(sk.begin);
-        // then the skill's own idle until an attack plays its loop (community report #23); without one, the loop
-        const next = this._skillIdle() || (this.has(sk.loop) ? sk.loop : null);
-        if (next) this._queue(next, true);
-      } else if (!this.has(sk.idle) && this.has(sk.loop) && sk.via !== 'attack' && sk.loop !== this.roles.attack?.loop && !this._skillIsBuffOnly()) {
+        if (sk.kind === 'cast') {   // the cast follows its begin clip, once, then its end clip (锏 S3)
+          this.skillClipOnce = true;
+          this.skillBeginUntil += this.dur(this.castClip);
+          this._queue(this.castClip, false);
+          this._queueCastEnd(sk);
+        } else {
+          // then the skill's own idle until an attack plays its loop (community report #23); without one, the loop — or,
+          // when the client's data says the loop is its attack clip (§37.543), the ordinary idle
+          const next = this._skillIdle() || (sk.kind === 'attack' ? this._baseName() : this.has(sk.loop) ? sk.loop : null);
+          if (next) this._queue(next, true);
+        }
+      } else if (sk.kind ? sk.kind === 'cast' && this.has(sk.loop)
+        : !this.has(sk.idle) && this.has(sk.loop) && sk.via !== 'attack' && sk.loop !== this.roles.attack?.loop && !this._skillIsBuffOnly()) {
         // No Begin and no own Idle: the skill's clip IS its animation (德克萨斯 剑雨 — anims.skill {begin:null,
         // loop:'Skill', end:null}, the 2.17 s clip; 58 instant skills in all). Play it once for its own length. An
         // instant skill turns the flag off inside the same tick (sim skills.js fires 'skill' 1 and 0 together and only
@@ -1256,10 +1342,14 @@ export class SpineActor {
         this._beginLoop = null;
         this._beginUntil = null;
         this.mode = 'skillBegin';
+        this.skillBeginAt = this.clock;
         this.skillClipOnce = true;
-        this._play(sk.loop, false, { mix: 0.08 });
-        this.skillBeginUntil = this.clock + Math.max(SKILL_CLIP_MIN, this.dur(sk.loop));
+        this._play(this.castClip, false, { mix: 0.08 });
+        this.skillBeginUntil = this.clock + Math.max(SKILL_CLIP_MIN, this.dur(this.castClip));
+        if (sk.kind === 'cast') this._queueCastEnd(sk);
       } else if (this.mode === 'base') this._play(this._baseName(), true);
+      if (restored && this._skillSeen > 0 && this.mode === 'skillBegin') this.update(this._skillSeen);
+      this._skillSeen = null;
     } else if (!on && sk) {
       // an instant skill switches off while its own one-shot clip runs: let the clip finish — the state machine plays
       // its End clip (or the base) when the window ends — instead of cutting it with End / base right now
@@ -1268,12 +1358,16 @@ export class SpineActor {
         return;
       }
       this.skillClipOnce = false;
+      // (a skill whose attacks are ordinary ones: a swing under way goes on)
+      if (this.mode === 'attack' && (sk.kind === 'plain' || sk.kind === 'cast')) return;
       this._beginLoop = null;
       this._beginUntil = null;
-      if (this.has(sk.end)) {
+      if (this.has(sk.end) && sk.kind !== 'cast') {
         this.mode = 'skillEnd';
-        this._play(sk.end, false, { mix: 0.08 });
-        this.skillEndUntil = this.clock + this.dur(sk.end);
+        const closing = this.has(sk.closing) ? sk.closing : null;   // (歌蕾蒂娅 S3's net, then her end clip)
+        this._play(closing || sk.end, false, { mix: 0.08 });
+        if (closing) this._queue(sk.end, false);
+        this.skillEndUntil = this.clock + (closing ? this.dur(closing) : 0) + this.dur(sk.end);
       } else {
         this.mode = 'base';
         this._play(this._baseName(), true);
@@ -1281,9 +1375,28 @@ export class SpineActor {
     }
   }
 
+  /** The opening pose is over: its end clip leads into the pose between the attacks (an attack cuts in). */
+  _endOpening(opening) {
+    this.skillOpening = null;
+    this.mode = 'base';
+    if (this.has(opening.end)) { this._play(opening.end, false, { mix: 0.08 }); this._queue(this._baseName(), true); }
+    else this._play(this._baseName(), true);
+  }
+
+  /** A cast's end clip follows its own at once, whether the skill is still on or not (陈 S1, 左乐 S1; an attack cuts in). */
+  _queueCastEnd(sk) {
+    if (!this.has(sk.end)) return;
+    this._queue(sk.end, false);
+    this.skillBeginUntil += this.dur(sk.end);
+  }
+
   deploy() {
     if (this.dead) return;
-    const d = this.roles.deploy;
+    // a landing that belongs to the skill (§37.543): each deployment of one that starts with it (缄默德克萨斯 S2), a 【移动】 inside
+    // the others (赤刃明霄陈 S2, 贝洛内 S3: there and back)
+    const sk = this.roles.skill;
+    const own = this.skillOn && sk?.again ? sk.again[this.landings++] : sk?.born;
+    const d = this.has(own) ? own : this.roles.deploy;
     if (this.has(d) && d !== this.roles.idle) {
       this._beginLoop = null;
       this._beginUntil = null;
@@ -1301,7 +1414,9 @@ export class SpineActor {
 
   /** The skeleton's death clip, or null. */
   dieClip() {
-    const d = this.roles.die || (this.has('Die') ? 'Die' : null);
+    // (a skill's own while it is on — it may end with the death itself, in the same tick)
+    const own = this.skillOn || this.clock - this.skillOffAt < 0.1 ? this.roles.skill?.die : null;
+    const d = this.has(own) ? own : this.roles.die || (this.has('Die') ? 'Die' : null);
     return d && this.has(d) ? d : null;
   }
 
@@ -1395,8 +1510,10 @@ export class SpineActor {
           const clip = this._attackClip() || this.roles.attack;
           this.strike = null;   // a strike attack is over (castStrike)
           // a skill with its own idle: back to that idle (its end clip is for the end of the skill, setSkill(false))
-          const toSkillIdle = clip === this.roles.skill && !!this._skillIdle();
-          const end = clip && this.has(clip.end) ? clip.end
+          const toSkillIdle = clip === this.roles.skill && !clip.kind && !!this._skillIdle();
+          // (a skill role with the client's `kind`: `end` closes the skill, `last` a volley of its attacks, §37.543)
+          const end = clip === this.roles.skill && clip.kind ? (this.has(clip.last) ? clip.last : null)
+            : clip && this.has(clip.end) ? clip.end
             : (clip === this.roles.attackDown && this.has(this.roles.attack?.end) ? this.roles.attack.end : null);
           if (end && !toSkillIdle) { this._play(end, false); this._queue(this._baseName(), true); }
           else this._play(this._baseName(), true, { mix: 0.15 });
@@ -1414,10 +1531,13 @@ export class SpineActor {
           const sk = this.roles.skill;
           const once = this.skillClipOnce;
           const pending = this.skillEndPending;
+          const opening = this.skillOpening;
           this.skillClipOnce = false;
           this.skillEndPending = false;
+          this.skillOpening = null;
           this.mode = 'base';
-          if (pending && this.has(sk?.end)) {
+          if (opening) this._endOpening(opening);
+          else if (pending && this.has(sk?.end) && sk.kind !== 'cast') {
             // the skill switched off inside its own clip: its End clip closes it now
             this.mode = 'skillEnd';
             this._play(sk.end, false, { mix: 0.08 });
