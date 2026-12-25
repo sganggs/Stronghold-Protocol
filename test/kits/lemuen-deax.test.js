@@ -116,3 +116,15 @@ test('lemuen DEA-X uses each active talent at its own potential for Laterano and
   approx(hit(2), 132 * 1.15);
   h.invariants();
 });
+
+test('DEA-Y supplies a Laterano ammo user without a Laterano bond after 15 s', () => {
+  for (const mod of [DEA_X, DEA_Y]) {
+    const h = battle([lemuen(1, 3, 0, mod), { uid: 2, row: 9, col: 4, chessId: 'chess_char_6_18_a', skillIndex: 0 }]);
+    h.step();
+    h.run(16);
+    const u = h.unit(2);
+    assert.ok(open(u));
+    assert.ok(h.begun(u));
+    assert.equal(u.skill.ammoLeft, mod === DEA_Y ? 6 : 5);
+  }
+});

@@ -294,7 +294,8 @@ function lemuen(bb, chess, def) {
         battle.on('skillStart', ({ unit: u, skill }) => {
           if (!ready() || !skill || skill.kind !== 'ammo') return;
           if (u === unit) { if (add > 0) skill.addAmmo(add); }
-          else if (exAdd > 0 && u.side === 'ally' && u.kind === 'op' && hasBond(u, 'lateranoShip')) skill.addAmmo(exAdd);
+          else if (exAdd > 0 && u.side === 'ally' && u.kind === 'op' &&
+            (hasBond(u, 'lateranoShip') || u.def?.raw?.nationId === 'laterano')) skill.addAmmo(exAdd);
         }, { owner: unit });
       } },
     ],
