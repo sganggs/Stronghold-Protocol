@@ -1464,7 +1464,7 @@
           "title": {"id":"comment_1","name":"卫戍之星","picId":"comment_icon_1","text":"对敌方领袖造成伤害最高（仅胜利时）"},
           "trophies": 8,
           "reward": 425,
-          "stats": {"activatedLayers":2110,"bossDamage":10816144,"dmgDealt":28144413,"gold":185,"itemsEquipped":5,"kills":271,"leaks":0,"lpLost":0,"merges":8,"perfectRounds":13,"refreshes":68},
+          "stats": {"activatedLayers":2110,"bossDamage":10816144,"dmgDealt":23664804,"gold":185,"itemsEquipped":5,"kills":271,"leaks":0,"lpLost":0,"merges":8,"perfectRounds":13,"refreshes":68},
           "lineup": ["6_19_a@12,7","5_14_b@12,8[5_02_e_a+5_02_e_b]","4_13_a@11,7","3_11_b@11,8[5_02_e_b]","6_16_a@10,7","3_14_b@10,8","3_20_b@9,8","1_17_b@9,9"],
           "bonds": ["arcaneShip 1/350","deputShip 0/310","egirShip 0/300","emptyShip 0/300","indomShip 0/300","investShip 0/300","kazimierzShip 0/308","kjeragShip 2/417","lateranoShip 0/300","maniShip 0/300","miraShip 0/300","preciShip 1/354","raidShip 0/300","sargonShip 0/300","siracusaShip 0/306","skillfulShip 1/365","soloShip 0/310","steadShip 0/348","suntShip 2/310","swiftShip 1/314","victoriaShip 0/300","visiShip 0/300","yanShip 0/300"]
         },
@@ -1478,7 +1478,7 @@
           "title": {"id":"comment_2","name":"不朽盟约","picId":"comment_icon_2","text":"激活的盟约层数总和最高"},
           "trophies": 8,
           "reward": 425,
-          "stats": {"activatedLayers":2401,"bossDamage":3079267,"dmgDealt":15740350,"gold":166,"itemsEquipped":1,"kills":275,"leaks":0,"lpLost":0,"merges":5,"perfectRounds":13,"refreshes":48},
+          "stats": {"activatedLayers":2401,"bossDamage":3079267,"dmgDealt":13546160,"gold":166,"itemsEquipped":1,"kills":275,"leaks":0,"lpLost":0,"merges":5,"perfectRounds":13,"refreshes":48},
           "lineup": ["2_17_a@12,8[1_01_e_a]","2_18_b@11,5","4_20_b@11,7","4_14_a@11,8","6_19_a@10,4","4_19_b@10,8","3_12_a@9,4","6_17_a@9,9"],
           "bonds": ["arcaneShip 0/304","deputShip 0/323","egirShip 0/300","emptyShip 0/316","indomShip 0/300","investShip 0/300","kazimierzShip 2/394","kjeragShip 0/310","lateranoShip 0/300","maniShip 0/300","miraShip 0/300","preciShip 1/353","raidShip 1/312","sargonShip 0/300","siracusaShip 0/312","skillfulShip 0/314","soloShip 1/316","steadShip 1/330","suntShip 1/300","swiftShip 1/396","victoriaShip 0/300","visiShip 0/300","yanShip 0/304"]
         }
