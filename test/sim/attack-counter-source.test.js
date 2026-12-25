@@ -79,3 +79,11 @@ for (const state of ['ordinary', 'flying', 'stealth', 'untargetable']) {
     checkInvariants(b);
   });
 }
+
+test('Bubble scales the buffed ATK of the attacker', () => {
+  const { b, unit, enemy } = fixture('bubble');
+  b.addBuff(enemy, { key: 'boost', mods: { atkFlat: 100, atkPct: 0.5 } });
+  assert.equal(enemy.s.atk, 150);
+  b.dealDamage(enemy, unit, { amount: 200, type: 'phys', isAttack: true });
+  assert.equal(enemy.s.atk, 150 * 0.95);
+});

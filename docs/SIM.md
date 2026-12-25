@@ -757,6 +757,8 @@ own that the attack speed does not change (逻各斯 S2).
 shared/protocol.js `statView`). Count-up clocks of content (the leaders whose attack is a kit loop: 假想敌：管 / 弦's strike, “萨米的意志”'s 冰凌, 假想敌：茧's
 net) run their own whole frames within 1e-9.
 
+泡泡's 尖刺盾 scales the attacker's final ATK, including existing ATK bonuses.
+
 **Which bucket (PRTS 游戏数据基础 属性基本公式 / 作战机制, DESIGN §20.10).** `Σpct` is the official **直接乘算** class — its
 values are summed (`A = (A₀ + D_p)(1 + D_t)`, D_t = t₁ + … + tₙ): a skill's or talent's "攻击力+X%" **and** every "+X%"
 ATK / DEF / max HP bonus of the 卫戍 systems — 盟约, 策略 (bands), 装备, 机变 cards, the per-layer 特质 (PRTS

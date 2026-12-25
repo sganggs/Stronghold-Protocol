@@ -34,7 +34,7 @@ export default {
           if (!byEnemyDamage(ctx) || !unit.alive) return;
           const src = ctx.source;
           // bubble_t_1 verifies selection with targetMotion ALL; S2's direct counter has no such filter.
-          if (num(t.atk) < 0 && canTargetEnemy(unit, src, { canHitFly: true })) battle.addBuff(src, { key: 'bubble:spike', duration: num(t.duration, 5), mods: { atkPct: num(t.atk) }, refresh: 'extend', source: unit });
+          if (num(t.atk) < 0 && canTargetEnemy(unit, src, { canHitFly: true })) battle.addBuff(src, { key: 'bubble:spike', duration: num(t.duration, 5), mods: { atkMul: 1 + num(t.atk) }, refresh: 'extend', source: unit });
         } });
         if (num(tb.def)) toggleBuff(battle, unit, 'bubble:guard', () => unit.blocking.length > 0, { defPct: num(tb.def) });
       } }],
