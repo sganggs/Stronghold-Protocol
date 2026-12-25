@@ -831,12 +831,19 @@ function kitAcrefd(ab) {
       sil: true,
       death(c, b, e) {
         if (c.reason !== 'killed' || !(bonus > 0)) return;
-        let best = null;
+        let best = null, distance = Infinity;
         for (const o of b.enemiesInRadius(e.x, e.y, radius)) {
           if (!o.alive || o === e) continue;
-          if (!best || o.s.res < best.s.res || (o.s.res === best.s.res && o.id < best.id)) best = o;
+          const d = hypot(o.x - e.x, o.y - e.y);
+          if (!best || o.s.res < best.s.res || (o.s.res === best.s.res && d < distance)) {
+            best = o;
+            distance = d;
+          }
         }
-        if (best) b.addBuff(best, { key: 'reg:res', persist: true, mods: { resFlat: bonus } });
+        // projectile_enemy_acrefd flies at speed 4; acrefd[magic-resistance] does not override itself, so each impact adds a permanent stack.
+        if (best) b.addProjectile({ from: e, target: best, speed: 4, source: e, onHit({ target }) {
+          b.addBuff(target, { key: 'reg:res', persist: true, refresh: 'stack', maxStacks: Infinity, mods: { resFlat: bonus } });
+        } });
       },
     },
   ];

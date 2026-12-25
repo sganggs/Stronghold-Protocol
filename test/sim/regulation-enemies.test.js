@@ -439,6 +439,17 @@ test('榴弹炮 uses the same thrown form after its one snowball', () => {
   assert.equal(h.b.errors.length, 0);
 });
 
+test('镜波: each projectile adds RES only after landing', () => {
+  const h = fight();
+  h.step();
+  const ally = put(h, 'enemy_1007_slime', [9, 6]);
+  const before = ally.s.res;
+  for (let i = 0; i < 2; i++) h.b.kill(put(h, 'enemy_9031_acrefd', [9, 5]), null);
+  assert.equal(ally.s.res, before);
+  h.run(0.4);
+  assert.equal(ally.s.res, before + 20);
+});
+
 test('聚焦魂灵残迹 picks up to three vortices and spends them on a line laser', () => {
   const WIZ = 'enemy_1429_lrwzrd';
   const SOUL = 'enemy_1428_lrsoul';
