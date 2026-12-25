@@ -1403,7 +1403,7 @@ test(`${nm(DL)}: blocked, its first hit adds 当前移动速度 × ${tb(DL, 'fir
   assert.deepEqual(s.extra, [], 'stunned after the block: no extra damage');
 });
 
-test(`${nm('enemy_1320_wdrrl_2')}: only blockers with block ≥3; first attack splashes ATK×${tb('enemy_1320_wdrrl_2', 'AOEAttack.atk_scale')} around the target`, () => {
+test(`${nm('enemy_1320_wdrrl_2')}: only blockers with block ≥3; first attack hits target and neighbours for ATK×${tb('enemy_1320_wdrrl_2', 'AOEAttack.atk_scale')}`, () => {
   const h = arena({ units: [{ chessId: 't_wall', row: 9, col: 5 }, { chessId: 't_wall2', row: 10, col: 5 }], chess: { t_wall: WALL('t_wall', { block: 2 }) } });
   h.step();
   const e = put(h, 'enemy_1320_wdrrl_2', [9, 5]);
@@ -1412,8 +1412,14 @@ test(`${nm('enemy_1320_wdrrl_2')}: only blockers with block ≥3; first attack s
   const h2 = arena({ units: [{ chessId: 't_wall', row: 9, col: 5 }, { chessId: 't_wall2', row: 10, col: 5 }] });
   h2.step();
   const e2 = put(h2, 'enemy_1320_wdrrl_2', [9, 5]);
-  h2.runUntil(() => e2.stats.attacks >= 2, 20);
-  approx(h2.unit('t_wall2').stats.taken, e2.s.atk * tb('enemy_1320_wdrrl_2', 'AOEAttack.atk_scale'));
+  const main = h2.unit('t_wall'), side = h2.unit('t_wall2');
+  const first = e2.s.atk * tb('enemy_1320_wdrrl_2', 'AOEAttack.atk_scale');
+  assert.ok(h2.runUntil(() => main.stats.taken > 0, 20));
+  approx(main.stats.taken, first);
+  approx(side.stats.taken, first);
+  assert.ok(h2.runUntil(() => main.stats.taken > first, 20));
+  approx(main.stats.taken, first + e2.s.atk);
+  approx(side.stats.taken, first);
 });
 
 test(`${nm('enemy_1302_ymtro_2')}: only blockers with block ≥4`, () => {

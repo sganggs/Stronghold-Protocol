@@ -191,6 +191,7 @@ function kitFirstAoe(ab) {
   return [blockWeight(3), {
     // the splashing first attack is its AOEAttack: the skill slot for the client (castSlot, display only)
     before(c, b, e, a) { if (!a.done && !a.cast) { a.cast = true; castSlot(b, e, ab.sk.AOEAttack); } },
+    hitOut(c, b, e, a) { if (!a.done && c.dmg.isAttack) c.dmg.amount *= scale; },
     dealt(c, b, e, a) {
       if (a.done) return;
       a.done = true;
