@@ -403,6 +403,16 @@ test('驱逐者警棍 / 瓦斯: controlled targets take more, and control in ran
   close(e3.findBuff('stun').timeLeft, 2 * (1 + gas.one_minus_status_resistance) ** 2, 'two gas', 0.05);
 });
 
+test('不退者之盾 / 卫护系统: silence is cancelled, 麻痹 is not', () => {
+  for (const id of [A('3_16'), A('6_06')]) {
+    const h = fight({ items: [id], foes: [] });
+    h.step(1);
+    const u = unit(h);
+    for (const k of ['stun', 'freeze', 'sleep', 'levitate', 'silence']) assert.equal(h.b.applyStatus(u, k, { duration: 1 }), false, `${id} ${k}`);
+    assert.equal(h.b.applyStatus(u, 'palsy', { value: 1 }), true, `${id} palsy`);
+  }
+});
+
 test('不退者力场 / 之盾: block bonus, and stun is cancelled while alive', () => {
   const field = bb(A('5_11'), 'act3autochess_equip_acarm147_global_buff');
   const h = fight({ items: [A('5_11')], foes: [] });
