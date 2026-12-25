@@ -1168,6 +1168,24 @@ test('新生血裔: melee arts at ATK × (1 + 0.2 × the enemies its target bloc
   assert.equal(h.b.errors.length, 0);
 });
 
+test('破城者 spreads its first three missiles across three separate targets', () => {
+  const units = [[9, 5], [9, 7], [11, 5]].map(([row, col], uid) => ({ uid: uid + 1, chessId: 't_wall', row, col }));
+  const h = fight({ units, defs: { enemies: V11.enemies, chess: CHESS } });
+  h.step();
+  const e = put(h, 'enemy_10123_uareap', [10, 6]);
+  e.profile.noAttack = true;
+  h.run(4.9);
+  const damage = () => units.map(({ uid }) => h.unit(uid).stats.taken);
+  assert.deepEqual(damage(), [0, 0, 0]);
+  h.run(1.3);
+  assert.deepEqual(damage(), [560, 560, 560]);
+  h.run(10.5);
+  assert.deepEqual(damage(), [560, 560, 560], 'the cooldown counts from the end of the clip');
+  h.run(2);
+  assert.deepEqual(damage(), [1120, 1120, 1120]);
+  assert.equal(h.b.errors.length, 0);
+});
+
 test('萨卡兹子裔轰击者 / 毁击者: the shell lands where the target stood and blows up 4 s later on every ally within 1.1 (PRTS)', () => {
   for (const key of ['enemy_1361_dthrow', 'enemy_1361_dthrow_2']) {
     const rec = V.enemies[key];
