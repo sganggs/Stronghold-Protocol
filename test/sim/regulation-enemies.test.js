@@ -1066,6 +1066,18 @@ test('速射轻弩手 / 劲弩手 直击: three 100 % ATK physical bolts at the 
   }
 });
 
+test('W places up to three C4 charges below half HP', () => {
+  for (const [ratio, count] of [[1, 1], [0.49, 3]]) {
+    const h = fight({ units: [[9, 3], [9, 7], [11, 5]].map(([row, col], uid) => ({ uid, row, col, chessId: 't_wall' })) });
+    h.step();
+    const e = put(h, 'enemy_1504_cqbw', [9, 5]);
+    e.hp = e.s.maxHp * ratio;
+    h.run(14);
+    const marks = h.eventsOf('fx').filter(ev => ev[1] === 'telegraph' && ev[4].kind === 'c4');
+    assert.equal(marks.length, count);
+  }
+});
+
 test('无畏掷弹兵: once, the first damage while not silenced and not blocked throws four 200 % ATK bombs (1.1 blast), then speed +0.7 and weight −2 (PRTS)', () => {
   const KEY = 'enemy_1405_boomer_2';
   const rec = V.enemies[KEY];
