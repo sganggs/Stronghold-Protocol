@@ -504,6 +504,11 @@ function kitWeb(ab) {
 // ---------------------------------------------------------------------------------------------------------------
 // 假想敌：鳍
 
+/** aceel[shield-provider] triggerInterval (0.1 s, waitFirstTriggerInterval 1) and Skill2 skeleton clip (50 f, OnAttack at 26 f -> frame 27). */
+const EEL_SHIELD_POLL = 0.1;
+const EEL_SHIELD_WINDUP = 27 / 30;
+const EEL_SHIELD_CLIP = 50 / 30;
+
 function kitEel(ab) {
   const ratio = tv(ab, 'Passive.attack@ep_damage_ratio', 0.4);
   const chainScale = tv(ab, 'Charge.attack@chain.atk_scale', 0);
@@ -512,20 +517,59 @@ function kitEel(ab) {
   const dr = bb(shield, 'damage_resistance', 0.4);
   const nextScale = bb(shield, 'damage_scale', 1.5);
   const weatherIv = tv(ab, 'Weather.interval', 0);
+  const cancelShieldCast = (b, e2, a) => {
+    if (!a.shieldCast) return;
+    a.shieldCast = null;
+    b.removeBuff(e2, 'reg:shieldGen');
+  };
+  const onBlocked = (b, e2, a) => {
+    cancelShieldCast(b, e2, a);
+    if (e2.findBuff('reg:shield')) {
+      b.removeBuff(e2, 'reg:shield');
+      a.boost = true;
+    }
+  };
   return [
     {
-      spawn(b, e2, a) { a.stacks = {}; },
+      spawn(b, e2, a) {
+        a.stacks = {};
+        a.shieldPoll = 0;
+        a.shieldCast = null;
+        // Same-frame shield drop and ShieldGen cancel on block (aceel[shield] & aceel[shield-provider] ON_BLOCKED_STATE_CHANGED).
+        b.on('blocked', (ev) => { if (ev.enemy === e2) onBlocked(b, e2, a); }, { owner: e2 });
+        // ShieldGen (`_immuneStunWhenAffecting` 0, `_ignoreSilence` 1): hard CC interrupts an in-progress Skill2 immediately.
+        b.on('statusApplied', (ev) => {
+          if (ev.target === e2 && a.shieldCast && !canCast(e2, false, b)) cancelShieldCast(b, e2, a);
+        }, { owner: e2 });
+      },
       tick(b, e2, a, dt) {
         if (e2.blockedBy) {
-          if (e2.findBuff('reg:shield')) {
-            b.removeBuff(e2, 'reg:shield');
-            a.boost = true;
+          onBlocked(b, e2, a);
+        } else if (a.shieldCast) {
+          if (!canCast(e2, false, b)) {
+            cancelShieldCast(b, e2, a);
+          } else {
+            a.shieldCast.hitLeft -= dt;
+            a.shieldCast.left -= dt;
+            if (!a.shieldCast.applied && a.shieldCast.hitLeft <= 1e-9) {
+              a.shieldCast.applied = true;
+              b.addBuff(e2, {
+                key: 'reg:shield', persist: true,
+                mods: { physTakenMul: Math.max(0, 1 - dr), artsTakenMul: Math.max(0, 1 - dr) },
+              });
+            }
+            if (a.shieldCast.left <= 1e-9) cancelShieldCast(b, e2, a);
           }
-        } else if (!e2.findBuff('reg:shield')) {
-          b.addBuff(e2, {
-            key: 'reg:shield', persist: true,
-            mods: { physTakenMul: Math.max(0, 1 - dr), artsTakenMul: Math.max(0, 1 - dr) },
-          });
+        }
+        // aceel[shield-provider]: fixed 0.1 s poll (waitFirstTriggerInterval 1); casts ShieldGen (Skill2) when unblocked and unshielded.
+        a.shieldPoll = (a.shieldPoll ?? 0) + dt;
+        if (a.shieldPoll + 1e-9 >= EEL_SHIELD_POLL) {
+          a.shieldPoll = Math.max(0, a.shieldPoll - EEL_SHIELD_POLL);
+          if (!e2.blockedBy && !e2.findBuff('reg:shield') && !a.shieldCast && canCast(e2, false, b)) {
+            a.shieldCast = { hitLeft: EEL_SHIELD_WINDUP, left: EEL_SHIELD_CLIP, applied: false };
+            b.addBuff(e2, { key: 'reg:shieldGen', persist: true, flags: { noMove: true } });
+            if (shield) castSlot(b, e2, shield);
+          }
         }
         if (!(weatherIv > 0)) return;
         a.weather = (a.weather ?? 0) + dt;
