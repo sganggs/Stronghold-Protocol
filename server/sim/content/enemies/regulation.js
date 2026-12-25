@@ -1633,6 +1633,13 @@ export const REGULATION_KITS = Object.freeze({
   enemy_1191_krgrg_2: same(kitKrgrg),
   enemy_1064_snsbr: kitSnsbr,
   enemy_1067_snslime_2: kitSnslime,
+  // 寻路者狙击手: enters with one round (sp.initSp 1, increment 0) and never refills it.
+  enemy_1213_mtrsnp: (ab) => [{
+    before(c, b, e, a) { a.loaded = !a.spent; a.spent = true; },
+    hitOut(c, b, e, a) {
+      if (a.loaded && c.dmg.isAttack) c.dmg.amount *= tv(ab, 'shotbuff.attack@headshot_atk_scale', 1);
+    },
+  }],
   enemy_1219_mtrbty: kitMtrbty,
   enemy_1409_bdguad_2: kitBdguad,
   enemy_1429_lrwzrd: kitLrwzrd,

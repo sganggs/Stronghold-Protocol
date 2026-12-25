@@ -1030,6 +1030,16 @@ const walkLeft = (y, x) => ({ motion: 'WALK', start: [y, x], end: [9, 2], checkp
 const byUid = (h, uid) => h.allies().find((u) => u.uid === uid);
 const bySource = (h, e) => h.hooksOf('damaged').filter((c) => c.source === e);
 
+test('寻路者狙击手 spends its single round on the first attack', () => {
+  const h = fight({ units: [{ chessId: 't_wall', row: 9, col: 5 }] });
+  h.step();
+  const u = h.unit('t_wall'), e = put(h, 'enemy_1213_mtrsnp', [9, 6]);
+  const hits = [];
+  h.b.on('damaged', c => { if (c.source === e && c.target === u) hits.push(c.amount); });
+  h.run(5);
+  assert.deepEqual(hits, [600, 300]);
+});
+
 test('速射轻弩手 / 劲弩手 直击: three 100 % ATK physical bolts at the first ally in its row or column, after initCooldown 2 s and then every cooldown + clip (PRTS)', () => {
   for (const key of ['enemy_1403_gunsho', 'enemy_1403_gunsho_2']) {
     const rec = V.enemies[key];
