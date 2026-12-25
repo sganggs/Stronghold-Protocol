@@ -37,6 +37,8 @@ function kaitou(_bb, chess, def) {
       battle.on('hit', (ctx) => {
         if (ctx.source !== unit || !ctx.target || ctx.target.side !== 'enemy') return;
         const dmg = ctx.dmg;
+        // kaitou_e_002_tr[dmg_up] has no damage-type filter. Gauge damage is separate.
+        if (dmg?.type === 'elemental' && scale > 1 && anyBurst(ctx.target)) dmg.mul *= scale;
         if (!dmg || !dmg.isAttack || (dmg.type !== 'arts' && dmg.type !== 'phys')) return;
         if (scale > 1 && anyBurst(ctx.target)) dmg.mul *= scale;
         if (!unit.skill?.active) return;
