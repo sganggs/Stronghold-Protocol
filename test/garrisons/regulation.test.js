@@ -809,6 +809,9 @@ test('attackslow and attr-by-bond follow the layer band inside the cross', () =>
   const buff = enemy.findBuff('gar:garrison_59_a:slow');
   assert.ok(buff);
   near(buff.mods.moveMul, 0.99);
+  slow.b.dealDamage(slow.unit('op'), enemy, { amount: 10, type: 'true' });
+  const factors = enemy.buffs.filter((b) => b.key === buff.key).map((b) => b.mods.moveMul);
+  assert.deepEqual(factors, [0.99, 0.99]);
 
   const more = battle(
     [{ id: 'op', g: ['garrison_59_a'], row: 10, col: 4, bonds: ['egirShip'] }],
