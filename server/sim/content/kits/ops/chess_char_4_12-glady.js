@@ -96,7 +96,9 @@ export default withDefaults({
         } },
         { install(battle, unit) { // 弱肉强食: ATK raised to atk_scale against enemies of weight ≤ 3, before DEF
           battle.on('hit', (c) => {
-            if (c.source === unit && c.dmg.isAttack && c.target.side === 'enemy' && c.target.s.massLevel <= num(t1.value, 3)) c.dmg.amount *= num(t1.atk_scale, 1.3);
+            // glady_t_2 runs at every damage calculation: her attacks and the tornado pulses
+            const byAtk = c.dmg.isAttack || c.dmg.tags?.includes('tornado');
+            if (c.source === unit && byAtk && c.target.side === 'enemy' && c.target.s.massLevel <= num(t1.value, 3)) c.dmg.amount *= num(t1.atk_scale, 1.3);
           }, { owner: unit });
         } },
       ],
