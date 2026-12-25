@@ -202,6 +202,8 @@ contact. Each enemy has its own one-second hit interval. Leaving the cloud ends 
 that interval; 抵抗 does not shorten them (they have no duration while in contact). The damage follows her ATK of the
 moment; once she has left the field, the ATK at the throw.
 
+寻路者信使 spends its own round on the opening hit without draining the target’s SP.
+
 Timed deployment skills use `kind: 'duration'`, `activateOnDeploy: true`, `spCost: 0`, `spType: 'none'`, `trigger: 'NEVER'`.
 Deployment sets landing state, then `reset()` consumes one charge through `activate('deploy')`, then emits `deploy`;
 `skillStart` fires before deploy hooks. In 联防 this is a fresh deployment activation; no previous active skill state is restored.

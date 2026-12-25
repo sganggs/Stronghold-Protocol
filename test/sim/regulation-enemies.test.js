@@ -1183,6 +1183,18 @@ test('萨卡兹子裔补给车: each 重生造物 gets ATK +10 % per cart of a k
   assert.equal(h.b.errors.length, 0);
 });
 
+test('寻路者信使: the opening shot spends no target SP', () => {
+  const t = chessRec({ id: 'receiver', stats: { maxHp: 10000, def: 0, res: 0, atk: 0 },
+    skill: { spCost: 50, initSp: 10, spType: 'attack', duration: 10 }, rangeGrid: [[0, 0]] });
+  const h = fight({ defs: { enemies: V11.enemies, chess: { receiver: t } },
+    units: [{ chessId: 'receiver', row: 9, col: 5 }] });
+  h.step();
+  const u = h.unit('receiver');
+  put(h, 'enemy_1219_mtrbty', [9, 7]);
+  assert.ok(h.runUntil(() => u.s.flags.disarm, 3));
+  assert.equal(u.skill.sp, 10);
+});
+
 test('新生血裔: melee arts at ATK × (1 + 0.2 × the enemies its target blocks), heals 220 % of the damage dealt, leaves a 血珀 (PRTS)', () => {
   const KEY = 'enemy_1360_dfello';
   const rec = V.enemies[KEY];

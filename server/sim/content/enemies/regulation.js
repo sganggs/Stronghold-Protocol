@@ -225,7 +225,7 @@ function kitKrgrg(ab) {
 function kitMtrbty(ab) {
   const scale = tv(ab, 'shotbuff.attack@headshot_atk_scale', 1.5);
   const disarm = tv(ab, 'shotbuff.attack@headshot_disarmed_duration', 15);
-  const sp = tv(ab, 'shotbuff.attack@headshot_sp', -1);
+  // headshot_sp is the round the shooter itself pays (enemy_mtrbty_sp_reduce on the owner): a.spent.
   const trap = tv(ab, 'shotbuff.attack@headshot_trapdamage', 5000);
   return [{
     hitOut(c, b, e, a) {
@@ -239,7 +239,6 @@ function kitMtrbty(ab) {
       a.paid = true;
       const u = c.target;
       if (disarm > 0 && u.alive) b.applyStatus(u, 'disarm', { duration: disarm, source: e });
-      if (u.skill && sp !== 0) u.skill.sp = Math.max(0, (u.skill.sp ?? 0) + sp);
       if (trap > 0 && u.kind === 'device' && u.alive) hurt(b, e, u, trap, 'arts');
     },
   }];
