@@ -510,10 +510,13 @@ export const SPECIAL_KITS = Object.freeze({
     const pw = nthAttackPower(nthOf(ab.sk.PowerAttack), scale, null, 0, ab.sk.PowerAttack);
     return [pw, { dealt(c, b, e) { hurt(b, e, c.target, e.s.atk * (pw.power ? scale : 1), 'phys', { isSkill: false }); } }];
   },
-  enemy_10127_rkmbst_2: (ab) => [taunt(1), { spawn(b, e) {           // 异质裂兽·α · M0 shield (damage ×0.5, ASPD +100, barrier)
-    b.addBuff(e, { key: 'ab:m0', persist: true, visible: true, mods: { dmgTakenMul: 1 - (T(ab, 'M0Shield.damage_resistance') ?? 0), aspd: T(ab, 'M0Shield.attack_speed') ?? 0 } });
-    const sh = e.s.maxHp * (T(ab, 'M0Shield.init_shield_hp_ratio') ?? 0);
-    if (sh > 0) b.addBuff(e, { key: 'ab:m0barrier', shield: sh, persist: true });
+  enemy_10127_rkmbst_2: (ab) => [taunt(1), { spawn(b, e) {           // 异质裂兽·α
+    // rkmbst_m0_t[shield] (PRTS 异质裂兽·α): only physical hits from 矿工游击队 consume the special barrier.
+    // [ASSUMED] No enemy_mcreep_self_mark in the official pools. Custom miners and the M1 switch are not modelled.
+    const taken = 1 - (T(ab, 'M0Shield.damage_resistance') ?? 0);
+    b.addBuff(e, { key: 'ab:m0', persist: true, visible: true, mods: {
+      physTakenMul: taken, artsTakenMul: taken, aspd: T(ab, 'M0Shield.attack_speed') ?? 0,
+    } });
   } }],
   enemy_10156_mncrer: (ab) => [{ sil: true, death(c, b, e) {         // 新手祭司学徒 · death: heals nearby enemies
     if (c.reason !== 'killed') return;

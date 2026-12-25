@@ -1750,13 +1750,18 @@ test(`${nm('enemy_10118_ymgprc')}: double hits; after ${skb('enemy_10118_ymgprc'
   assert.deepEqual(d.slice(0, exp.length), exp);
 });
 
-test(`${nm('enemy_10127_rkmbst_2')}: M0 shield — damage taken ×${1 - tb('enemy_10127_rkmbst_2', 'M0Shield.damage_resistance')}, ASPD +${tb('enemy_10127_rkmbst_2', 'M0Shield.attack_speed')}, barrier`, () => {
-  const h = arena();
+test(`${nm('enemy_10127_rkmbst_2')}: M0 halves physical and arts damage from operators, with no barrier against them`, () => {
+  const h = arena({ units: [{ chessId: 't_gun', row: 10, col: 4 }] });
   h.step();
   const e = put(h, 'enemy_10127_rkmbst_2', [10, 7]);
+  const gun = h.unit('t_gun');
   assert.equal(e.s.aspd, 100 + tb('enemy_10127_rkmbst_2', 'M0Shield.attack_speed'));
-  approx(e.s.shield, e.s.maxHp * tb('enemy_10127_rkmbst_2', 'M0Shield.init_shield_hp_ratio'));
-  approx(e.s.dmgTakenMul, 1 - tb('enemy_10127_rkmbst_2', 'M0Shield.damage_resistance'));
+  const scale = 1 - tb('enemy_10127_rkmbst_2', 'M0Shield.damage_resistance');
+  for (const [type, loss] of [['phys', (1000 - e.s.def) * scale], ['arts', 1000 * (1 - e.s.res / 100) * scale], ['true', 1000]]) {
+    const hp = e.hp;
+    h.b.dealDamage(gun, e, { type, amount: 1000, isAttack: true });
+    approx(hp - e.hp, loss, 1e-6, type);
+  }
 });
 
 test(`${nm('enemy_10156_mncrer')}: death heals nearby enemies (ATK×${tb('enemy_10156_mncrer', 'Boom.heal_scale')})`, () => {
