@@ -23,8 +23,8 @@
 //                 freeze toggle released
 //   prep handlers buy / sell / refresh / levelUp pay exactly price / +sell price / refresh price (free first) / level
 //                 price, the level rises by one and its price resets to the next base; Covenant Ready only with an empty temp
-//   merges        a merge consuming a deployed copy puts the elite on that copy's tile (of several, the first in deploy
-//                 order legal for it — board.js mergeTile; a 突变细胞 carrier destroyed before the gain is no copy) with
+//   merges        a merge consuming a deployed copy puts the elite on that copy's tile (of several, the one
+//                 board.js mergeTile picks among those legal for it; a 突变细胞 carrier destroyed before the gain is no copy) with
 //                 its facing, else into the hand / temp; the deploy count never grows (PRTS 卫戍协议/帮助, user playtest
 //                 #6 follow-up)
 //   combat start  nothing overdue in temp or the offer queue, everyone ready, funds lost (carry bands excepted), unfrozen shop cleared,
@@ -275,8 +275,8 @@ export function attachAudit(m, { invariants = true, limit = 200 } = {}) {
     // transformation destroyed its carrier before the gain, so that freed tile is no copy's). A merge never grows the
     // deploy count. Every owned normal copy is consumed (merges are immediate).
     wrap(ps, '_mergeChess', function (orig, baseId, incoming) {
-      const tiles = new Map(); // tile key → facing of the copy standing there
-      for (const [k, p] of ps.board) if (p.kind === 'chess' && !gd.isGolden(p.id) && gd.baseIdOf(p.id) === baseId) tiles.set(k, pieceDir(p));
+      const tiles = new Map(); // tile key → facing of the copy standing there, and whether it is equipped
+      for (const [k, p] of ps.board) if (p.kind === 'chess' && !gd.isGolden(p.id) && gd.baseIdOf(p.id) === baseId) tiles.set(k, { dir: pieceDir(p), equipped: !!p.items?.length });
       const deployed0 = ps.deployCount;
       const elite = orig(baseId, incoming);
       if (elite) check('merge', () => {
@@ -287,10 +287,10 @@ export function attachAudit(m, { invariants = true, limit = 200 } = {}) {
         // a pure read of the deploy field (Match.deployMapFor, as invariants.js): the audit must not refresh the cache
         const dmap = typeof m.deployMapFor === 'function' ? m.deployMapFor(ps) : ps.deployMap();
         const pos = placeClass(ps, (ps.gd || gd).chess(elite.id));
-        const want = mergeTile([...tiles.keys()].map((key) => ({ key })), (r, c) => canPlace(dmap, pos, r, c));
+        const want = mergeTile([...tiles].map(([key, t]) => ({ key, ...t })), (r, c) => canPlace(dmap, pos, r, c));
         if (want) {
           if (loc.area !== 'board' || loc.key !== want.key) fail(`${id}: the elite of ${baseId} went to ${loc.area} ${loc.key || ''}, expected the deployed copy's tile ${want.key}`);
-          else if (pieceDir(elite) !== tiles.get(want.key)) fail(`${id}: the elite of ${baseId} faces ${pieceDir(elite)}, its copy faced ${tiles.get(want.key)}`);
+          else if (pieceDir(elite) !== want.dir) fail(`${id}: the elite of ${baseId} faces ${pieceDir(elite)}, its copy faced ${want.dir}`);
         } else if (loc.area === 'board') {
           // Without a legal consumed tile, the elite must use the hand or expandable temp queue.
           fail(`${id}: the elite of ${baseId} took tile ${loc.key} although no consumed copy stood on a legal tile`);

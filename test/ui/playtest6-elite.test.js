@@ -1,6 +1,6 @@
 // User playtest #6 follow-up, client side of "合成精锐时，如果消耗了场上的干员，精锐会出现在场上那个位置" (PRTS 卫戍协议/帮助
 // "若消耗已部署至作战区的干员，则发送至作战区对应位置"; server PlayerState._mergeChess / board.js mergeTile):
-//   * gameLogic.mergeTarget mirrors the server: the tile of the deployed copy that deploys first (row desc, col asc)
+//   * gameLogic.mergeTarget mirrors the server: the tile of an equipped deployed copy first, then row desc, col desc
 //     when gaining one more copy completes a merge, null when it completes none or no copy is deployed (the hand)
 //   * the shop card's 可晋升 tag says where the elite goes; ShopBar reports the armed card (armedSlotOf → onArm) so the
 //     game screen lights that tile (screens/game.js MERGE_HL)
@@ -56,13 +56,15 @@ describe('gameLogic.mergeTarget (mirror of server board.js mergeTile)', () => {
     assert.deepEqual(mergeTarget({ board: [onBoard(A, 10, 4, 'UP')], hand: [inHand(A, 2)] }, A, getChess), { row: 10, col: 4, dir: 'UP' });
     assert.deepEqual(mergeTarget({ board: [onBoard(A, 10, 4)], temp: [inHand(A, 2)] }, A, getChess), { row: 10, col: 4, dir: 'RIGHT' }, 'temp copies count');
   });
-  test('two deployed copies → the one that deploys first: col asc, then row desc (by column from the left, Battle.start)', () => {
+  test('two deployed copies → the top row first, then the right column; an equipped copy before both', () => {
     const priv = { board: [onBoard(A, 9, 2, 'DOWN'), onBoard(A, 11, 7, 'LEFT')], hand: [] };
-    assert.deepEqual(mergeTarget(priv, A, getChess), { row: 9, col: 2, dir: 'DOWN' }, 'the left column, though lower (row-major until 0.1.3)');
+    assert.deepEqual(mergeTarget(priv, A, getChess), { row: 11, col: 7, dir: 'LEFT' }, 'the higher row');
     const same = { board: [onBoard(A, 10, 8, 'UP'), onBoard(A, 10, 3, 'DOWN')], hand: [] };
-    assert.deepEqual(mergeTarget(same, A, getChess), { row: 10, col: 3, dir: 'DOWN' });
+    assert.deepEqual(mergeTarget(same, A, getChess), { row: 10, col: 8, dir: 'UP' }, 'one row: the right one');
     const column = { board: [onBoard(A, 9, 4, 'UP'), onBoard(A, 12, 4, 'LEFT')], hand: [] };
     assert.deepEqual(mergeTarget(column, A, getChess), { row: 12, col: 4, dir: 'LEFT' }, 'one column: the top first');
+    const worn = { board: [{ ...onBoard(A, 9, 2, 'DOWN'), items: [{ uid: 9, id: 'chess_item_1_01_e_a' }] }, { ...onBoard(A, 11, 7, 'LEFT'), items: [] }], hand: [] };
+    assert.deepEqual(mergeTarget(worn, A, getChess), { row: 9, col: 2, dir: 'DOWN' }, 'the equipped one, though lower');
   });
   test('elites and other operators are ignored; 风丸 merges with one deployed copy', () => {
     const priv = { board: [{ ...onBoard(golden(A), 12, 2), golden: true }, onBoard('chess_char_1_02_a', 12, 3), onBoard(A, 9, 9)], hand: [inHand(A, 5)] };

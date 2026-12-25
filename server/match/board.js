@@ -225,7 +225,7 @@ export function legalTiles(map, pos) {
 /**
  * Board pieces in reading order: top row first (row desc), left to right within a row (col asc) — the battle input's order
  * (unit ids), the garrisons' dispatch order and the lists the views send. Not the deployment order: the battle deploys by
- * column (Battle.start; mergeTile follows that one).
+ * column (Battle.start).
  */
 export function boardOrder(board) {
   return [...board.entries()]
@@ -235,17 +235,18 @@ export function boardOrder(board) {
 
 /**
  * Where a merge's elite stands (PRTS 卫戍协议/帮助 "若消耗已部署至作战区的干员，则发送至作战区对应位置"): of the board tiles
- * the consumed copies stood on (`[{ key, dir }]`), the first in deployment order (the left board column first, top to
- * bottom within a column — the copy the battle deploys first, Battle.start; the right-hand boss half is mirrored on
- * screen but deploys in the same board order) that `legal(r, c)` accepts for the elite, or null (⇒ the hand). [ASSUMED]
- * the order: the official text names one position. Until 0.1.3 the deployment order, and so this one, was top row first.
+ * the consumed copies stood on (`[{ key, dir, equipped }]`) that `legal(r, c)` accepts for the elite, an equipped copy's
+ * first, then the top row, then the right column within a row; null ⇒ the hand. The official text names one position; the
+ * order is measured in the official game (70 merges of two deployed copies: 10 with one equipped, 60 with none).
+ * [ASSUMED] two equipped copies follow the same row / column order, and so does the right-hand boss half in board columns.
  * public/js/ui/gameLogic.js mergeTarget mirrors it for the client.
- * @param {Array<{ key: string, dir?: string }>} tiles
+ * @param {Array<{ key: string, dir?: string, equipped?: boolean }>} tiles
  * @param {(r: number, c: number) => boolean} [legal]
- * @returns {{ key: string, dir?: string, r: number, c: number } | null}
+ * @returns {{ key: string, dir?: string, equipped?: boolean, r: number, c: number } | null}
  */
 export function mergeTile(tiles, legal = () => true) {
-  const sorted = (tiles || []).map((t) => { const [r, c] = parseKey(t.key); return { ...t, r, c }; }).sort((a, b) => a.c - b.c || b.r - a.r);
+  const sorted = (tiles || []).map((t) => { const [r, c] = parseKey(t.key); return { ...t, r, c }; })
+    .sort((a, b) => Number(!!b.equipped) - Number(!!a.equipped) || b.r - a.r || b.c - a.c);
   return sorted.find((t) => inField(t.r, t.c) && legal(t.r, t.c)) || null;
 }
 

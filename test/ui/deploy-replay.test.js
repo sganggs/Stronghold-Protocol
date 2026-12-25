@@ -30,7 +30,6 @@ describe('deployOrder — the order the battle deploys the board (Battle.start)'
       { uid: 8, kind: 'token', id: 'token_b', row: 9, col: 2 },
     ];
     assert.deepEqual(deployOrder(board), [2, 4, 7, 1, 6, 8, 3]);
-    // the same rule the client's merge target uses (gameLogic mergeTarget: col asc, then row desc)
     assert.deepEqual(deployOrder([chess(1, 9, 4), chess(2, 12, 4), chess(3, 10, 3)]), [3, 2, 1]);
   });
 

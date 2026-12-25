@@ -91,7 +91,7 @@ test('merge with a full visible bench: the elite takes its deployed copy\'s tile
   assert.ok(ps.acquireChess(id, { source: 'grant' }), 'the gained copy completes the merge');
   const elite = [...ps.board.values()].find((p) => p.id === m.gd.goldenIdOf(id));
   assert.ok(elite, 'the elite stands on a consumed copy\'s tile');
-  assert.equal(ps.find(elite.uid).key, `${t1[0]},${t1[1]}`, 'the copy that deploys first (legalTileFor walks the top row left to right: on one row, the deploy order)');
+  assert.equal(ps.find(elite.uid).key, `${t2[0]},${t2[1]}`, 'both copies are equipped: the right one of the row');
   assert.equal(elite.poolCopies, 3, 'it holds all three copies');
   assert.deepEqual(elite.items, [], 'returned equipment must be equipped again');
   assert.equal(ps.temp.length, 7);

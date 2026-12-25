@@ -109,7 +109,7 @@ test('elites never merge; 风丸 merges with 2 copies; a full hand refuses the m
   m.dispose();
 });
 
-test('merge from two board copies with a full hand (a gained copy; a purchase is refused): the elite takes the copy that deploys first (no overflow, one tile freed)', () => {
+test('merge from two board copies with a full hand (a gained copy; a purchase is refused): the elite takes the right one of the row (no overflow, one tile freed)', () => {
   const { m, ps } = prep(23);
   const ids = chessOfTier(1, (c) => c.position === 'MELEE').filter((c) => m.pool.has(c));
   const id = ids[0];
@@ -123,12 +123,10 @@ test('merge from two board copies with a full hand (a gained copy; a purchase is
   assert.equal(ps.deployCount, 2);
   assert.deepEqual(m.handle('p_0', { t: 'g.buy', slot: 0 }), { error: ERR.HAND_FULL }, 'a full hand refuses the purchase (GitHub #82)');
   assert.ok(ps.acquireChess(id, { source: 'grant' }), 'a gain (an effect\'s grant) completes the merge');
-  // deploy order = by column from the left (col asc, then row desc; Battle.start): (9,3) before (9,4) — [ASSUMED] the copy
-  // the battle deploys first
-  const elite = ps.board.get('9,3');
-  assert.ok(elite && elite.id === DATA.chess[id].goldenId, 'the elite stands on (9,3)');
-  assert.equal(elite.dir, 'DOWN', 'with the facing of the copy that stood there');
-  assert.ok(!ps.board.has('9,4'), 'the other copy\'s tile is free');
+  const elite = ps.board.get('9,4');
+  assert.ok(elite && elite.id === DATA.chess[id].goldenId, 'the elite stands on (9,4)');
+  assert.equal(elite.dir, 'LEFT', 'with the facing of the copy that stood there');
+  assert.ok(!ps.board.has('9,3'), 'the other copy\'s tile is free');
   assert.equal(ps.deployCount, 1, 'two deployed copies became one deployed elite');
   assert.ok(ps.tempEmpty, 'nothing overflowed');
   assert.equal(ps.hand.filter(Boolean).length, 10, 'the full hand is untouched');
@@ -395,13 +393,13 @@ test('a merge completed during SETTLE (突变细胞) keeps its reward offer for 
     if (holderTile) assert.ok(!ps.board.has(holderTile), `${label}: the carrier's tile is empty`);
     if (deployedTiles.length) {
       // PRTS 卫戍协议/帮助: a merge consuming a deployed copy sends the elite to that copy's tile — outside PREP too; of
-      // several, the first in deploy order (col asc, then row desc — by column from the left, Battle.start)
+      // several bare ones, the top row's, then the right column's
       const map = ps.deployMap();
       const pos = placeClass(ps, m.gd.chess(elite.id));
-      const legal = deployedTiles.map((k) => k.split(',').map(Number)).filter(([r, c]) => canPlace(map, pos, r, c)).sort((a, b) => a[1] - b[1] || b[0] - a[0]);
+      const legal = deployedTiles.map((k) => k.split(',').map(Number)).filter(([r, c]) => canPlace(map, pos, r, c)).sort((a, b) => b[0] - a[0] || b[1] - a[1]);
       assert.ok(legal.length, `${label}: a legal deployed tile exists`);
       assert.equal(loc.area, 'board', `${label}: the elite stands on the board`);
-      assert.equal(loc.key, `${legal[0][0]},${legal[0][1]}`, `${label}: on the first deployed tile in deploy order`);
+      assert.equal(loc.key, `${legal[0][0]},${legal[0][1]}`, `${label}: on the top, then right deployed tile`);
       assert.ok(ps.deployCount <= deployed0, `${label}: the deploy count did not grow (${ps.deployCount} ≤ ${deployed0})`);
     } else {
       assert.equal(loc.area, 'hand', `${label}: the consumed hand pieces freed the slots`);

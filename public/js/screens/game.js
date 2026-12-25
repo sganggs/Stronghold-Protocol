@@ -63,8 +63,8 @@ import { AiTakeoverPanel } from '../ui/aiTakeover.js';
 // unitStats), in prep an own board unit's start-of-battle stats (g.unitStats → m.unitStats); 机变 cards take two taps
 // (item 2, ui/choiceOverlay.js).
 // Merges (user playtest #6 follow-up, PRTS 卫戍协议/帮助 "若消耗已部署至作战区的干员，则发送至作战区对应位置"): a shop /
-// reward card armed for a purchase that completes a merge lights, in gold, the board tile its elite will take (the
-// deployed copy that deploys first, gameLogic.mergeTarget — none when no copy is deployed: the elite goes to the hand);
+// reward card armed for a purchase that completes a merge lights, in gold, the board tile its elite will take (a
+// deployed copy's, gameLogic.mergeTarget — none when no copy is deployed: the elite goes to the hand);
 // the elite then appears there with the promotion cue (render/app.js setPrep → fx.promote).
 // Round start (PR #416 by @Cromemadnd; the maintainer's confirmation from official play, 2026-10-13): in 回合开始 the own
 // board's pieces replay their Start clip and landing sound one after another in deployment order, once per round and on
@@ -1259,8 +1259,8 @@ function MatchScreen() {
   // shop's refresh sound instead of the promotion cue
   const offerCue = priv?.shop?.rewardOffer ? (priv.shop.rewardOffer.source === 'special' ? 'refresh' : 'merge') : null;
   useEffect(() => { if (offerCue) audio.sfx(offerCue); }, [offerCue]);
-  // a shop / reward card armed for a purchase that completes a merge lights the tile its elite will take (the deployed
-  // copy that deploys first — PRTS 卫戍协议/帮助 "若消耗已部署至作战区的干员，则发送至作战区对应位置", gameLogic.mergeTarget)
+  // a shop / reward card armed for a purchase that completes a merge lights the tile its elite will take (a deployed
+  // copy's — PRTS 卫戍协议/帮助 "若消耗已部署至作战区的干员，则发送至作战区对应位置", gameLogic.mergeTarget)
   const mergeAt = armedCard?.kind === 'chess' && editable && showPrep ? mergeTarget(priv, armedCard.id, gd.chess) : null;
   const mergeAtKey = mergeAt ? `${mergeAt.row},${mergeAt.col}` : '';
   useEffect(() => {
