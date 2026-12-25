@@ -2,6 +2,7 @@
 // Conventions of the tier-6 kits: ../shared/tier6.js; kit contract and rules: ../README.md.
 
 import { COLS } from '../../../constants.js';
+import { enemyStealthed } from '../../../targeting.js';
 import { bodyInKeys } from '../../../body.js';
 import { num, tbb, moduleBb, live, keyOf, enemiesIn, isTok, instantKind, AROUND8, aura } from '../shared/tier6.js';
 import { hypot } from '../../../detmath.js';
@@ -122,7 +123,10 @@ function sbell2(bb, chess, def) {
       battle.on('damaged', (ctx) => {
         if (ctx.target !== unit || !(cold > 0) || ctx.type === 'element') return;
         const s = ctx.source;
-        if (s && s.side === 'enemy' && s.alive) battle.applyStatus(s, 'cold', { duration: cold, source: unit });
+        // sbell2_t2[hit_cold]: [ASSUMED] any one of TARGET_FREE, INVINCIBLE or INVISIBLE excludes the source.
+        if (!s || s.side !== 'enemy' || !s.alive) return;
+        if (s.s.flags.untargetable || s.s.flags.invulnerable || enemyStealthed(s)) return;
+        battle.applyStatus(s, 'cold', { duration: cold, source: unit });
       }, { owner: unit });
       battle.on('fatal', (ctx) => {
         if (ctx.unit !== unit || ctx.prevented || unit.mem.blessUsed) return;
