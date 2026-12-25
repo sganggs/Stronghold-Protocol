@@ -1359,6 +1359,29 @@ test('1_10 古米: 平底锅专精 stuns only when the proc hit lands (a dodged 
   done(h);
 });
 
+test('锡人 S2: each enemy rolls its own first damage interval as it enters', () => {
+  const id = 'chess_char_2_19_a';
+  const h = run({ defs: { enemies: { e: dummy('e') } }, units: [{ chessId: id, row: 10, col: 4 }],
+    enemies: [{ key: 'e', pos: [10, 5] }] });
+  h.step();
+  const u = h.unit(id), a = h.enemies()[0];
+  u.atkCd = 999;
+  h.b.rng = Object.assign(() => 0.5, h.b.rng);
+  assert.ok(u.skill.activate('test', { free: true }));
+  assert.ok(h.runUntil(() => u.mem.tinZones > 0, 3), 'the unit lands on the strike frame of the throw');
+  const count = (e) => h.hooksOf('damaged').filter((c) => c.target === e && c.dmg.tags.includes('zone')).length;
+  assert.equal(count(a), 0);
+  h.run(0.3);
+  const b = h.spawn('e', { pos: [10, 5] });
+  h.run(0.3);
+  assert.deepEqual([count(a), count(b)], [1, 0]);
+  h.run(0.3);
+  assert.deepEqual([count(a), count(b)], [1, 1]);
+  h.run(1);
+  assert.deepEqual([count(a), count(b)], [2, 2]);
+  done(h);
+});
+
 test('1_16 锡人 elite: 凋敝魂灵 multiplies damage over time only, never instantaneous bursts', () => {
   const id = 'chess_char_1_16_b', w = tal(id, 1)['skill@damage_scale'];
   const h = run({ defs: { enemies: { e: dummy('e') } }, units: [{ chessId: id, row: 10, col: 4, carryState: READY }], enemies: [{ key: 'e', pos: [10, 5] }] });

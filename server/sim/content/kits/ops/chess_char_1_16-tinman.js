@@ -3,6 +3,7 @@
 
 import { num, talentBb, moduleBb, enemiesInGrid, spTimeBonus, makeZone, instantKind } from '../shared/tier1.js';
 
+import { TICK } from '../../../constants.js';
 import { damageAttackType } from '../../../attack.js';
 
 /** Native tinman_t_2: ordinary ON_TAKE_DAMAGE, BUFF attack type only; strongest copy, never additive. */
@@ -87,11 +88,19 @@ export function tinmanKit(bb, chess, def) {
         const regenKey = `tinman:zone:${unit.id}:${unit.mem.tinZoneSeq = (unit.mem.tinZoneSeq ?? 0) + 1}`;
         const sync = startTinmanCoverage(battle, unit, { key: regenKey, x, y, radius, duration: dur,
           mul: wither, regen: atk * healRatio });
+        // tinman_s_2[buff] (AUTOCHESS): each enemy rolls its own first interval of 0–1 s, then takes damage every second.
+        // [ASSUMED] Leaving the zone discards the timer, so re-entry rolls again.
+        const next = new Map();
         makeZone(battle, unit, {
-          x, y, radius, duration: dur, skill: 'tinman', onPulse(b) {
+          x, y, radius, duration: dur, interval: TICK, skill: 'tinman', onPulse(b) {
             sync();
-            for (const e of b.foesInRadius(x, y, radius)) {
-              if (e.isFlying || e.s.flags.untargetable) continue;
+            const inside = b.foesInRadius(x, y, radius).filter((e) => !e.isFlying && !e.s.flags.untargetable);
+            for (const e of next.keys()) if (!inside.includes(e)) next.delete(e);
+            for (const e of inside) {
+              if (!next.has(e)) next.set(e, b.time + b.rng());
+              const at = next.get(e);
+              if (b.time + 1e-9 < at) continue;
+              next.set(e, at + 1);
               b.dealDamage({ source: null, credit: unit, target: e, amount: atk * dmgScale, type: 'arts',
                 attackType: 'BUFF', calculation: 'precomputed', isSkill: true, tags: ['dot', 'zone'] });
             }
