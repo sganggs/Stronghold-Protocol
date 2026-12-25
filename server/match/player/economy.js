@@ -93,6 +93,9 @@ export class PlayerEconomy {
    * (manual refresh). Slot counts follow the current level.
    *
    * skipBondRefresh → do not spend a queued `shop.bondRefresh` job and do not mark this roll special.
+   * The round start passes this: the charge waits for the player's own refresh, whether or not the shop was frozen
+   * (in-game observation of 灵知: 3 of 6 restocked round starts showed a 谢拉格 operator, then 8 of 8 first manual
+   * refreshes did).
    * [ASSUMED] A 指挥 refresh (`skill_refresh_shop_high_tier` / `skill_refresh_shop_bond_char` /
    * `skill_refresh_shop_board_char`) passes this. No official source says whether that refresh counts as the
    * next garrison `SERVER_GAIN_SPECIAL_REFRESH_BOND_CHAR` roll. The row the player sees is the command's own
@@ -138,10 +141,11 @@ export class PlayerEconomy {
   }
 
   /**
-   * One special-refresh charge (规程 SERVER_GAIN_SPECIAL_REFRESH_BOND_CHAR): the next roll shows `count` chess of that
-   * bond. The charge is consumed even when the filtered roll comes back empty. A queued test shop returns before this
-   * (rollShop), so it does not spend a charge. `rollShop({ skipBondRefresh: true })` does not call this either
-   * (a 指挥 refresh [ASSUMED]: the shown row is the command's picks). Frozen kept slots are not replaced.
+   * One special-refresh charge (规程 SERVER_GAIN_SPECIAL_REFRESH_BOND_CHAR): the next manual refresh shows `count`
+   * chess of that bond. The charge is consumed even when the filtered roll comes back empty. A queued test shop returns
+   * before this (rollShop), so it does not spend a charge. `rollShop({ skipBondRefresh: true })` does not call this
+   * either (the round start, and a 指挥 refresh [ASSUMED]: the shown row is the command's picks). Frozen kept slots are
+   * not replaced.
    * @returns {boolean} true when a charge was consumed (this roll is a special refresh)
    */
   _applyBondRefresh(fresh, nChess) {
