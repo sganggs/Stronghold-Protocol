@@ -947,6 +947,8 @@ the source's side):
 | `erosion` 侵蚀 | permanent DEF −100 (stacking `erosionDown`) then 800 phys, 10 s lock | permanent DEF −120 then 5000 元素伤害, 8 s lock |
 | `necrosis` (legacy spare gauge) | 12 s: 100 true/s, ATK −20 % | same |
 
+假想敌：铳 applies erosion once per target damaged by 最终之罚, at 40% of its ATK.
+
 Tier-6 妮芙 with 心声 counts enemy `elementBurst` events for 凋亡. 窥心钥 grants `attack_speed` from
 `stack_cnt_check` stacks onward, while the ATK bonus continues up to `max_stack_cnt`.
 

@@ -3051,7 +3051,9 @@ test('假想敌：铳 最终之罚: charges at the highest-DEF ground unit, tram
   const s = skb('enemy_9017_achunt', '1');
   h.run(s.initCooldown + 0.1);
   assert.ok(h.eventsOf('fx').some((f) => f[1] === 'charge' && f[4].kind === 'finalPenance'));
-  h.run(8);
+  assert.ok(h.runUntil(() => h.unit('t_wall2').stats.taken > 0, 8));
+  assert.equal(h.unit('t_wall2').elem[EROSION], e.s.atk * tb('enemy_9017_achunt', '1.ep_damage_ratio'));
+  h.run(1);
   assert.ok(e.x < 8, `moved toward the target (x ${e.x})`);
   assert.ok(h.unit('t_wall2').stats.taken >= e.s.atk * tb('enemy_9017_achunt', '3.atk_scale') - 1e-6, 'trampled on the way');
 });
