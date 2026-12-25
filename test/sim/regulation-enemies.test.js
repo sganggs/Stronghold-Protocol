@@ -587,6 +587,19 @@ test('雪怪小队 deals atkup.atk_scale only against a frozen target', () => {
   assert.equal(h.b.errors.length, 0);
 });
 
+test('冰原卫法者 and 冰原御法者: only a second cold freezes', () => {
+  for (const key of ['enemy_1191_krgrg', 'enemy_1191_krgrg_2']) {
+    const h = fight({ units: [{ chessId: 't_wall', row: 9, col: 5 }] });
+    h.step();
+    const u = h.unit('t_wall');
+    h.b.kill(put(h, key, [9, 6]), u);
+    assert.ok(u.s.flags.cold);
+    assert.ok(!u.s.flags.freeze);
+    h.b.kill(put(h, key, [9, 6]), u);
+    assert.ok(u.s.flags.freeze);
+  }
+});
+
 test('冰爆源石虫·α death blast is physical ATK×boom within rawRangeRadius and applies cold', () => {
   const KEY = 'enemy_1067_snslime_2';
   const rec = V.enemies[KEY];

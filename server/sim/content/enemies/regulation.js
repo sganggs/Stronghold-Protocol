@@ -190,11 +190,10 @@ function kitSnslime(ab, e) {
   return [deathBoom({ scale, r, status: cold > 0 ? { key: 'cold', dur: cold } : null })];
 }
 
-/** 冰原卫法者: silenced death boom (cold and freeze); unbalanced self HP loss is not silenced. */
+/** 冰原卫法者: silenced death boom (enemy_krgrg_boom applies cold only); unbalanced self HP loss is not silenced. */
 function kitKrgrg(ab) {
   const scale = tv(ab, 'boom.atk_scale', 1);
   const cold = tv(ab, 'boom.cold', 0);
-  const freeze = tv(ab, 'boom.freeze', 0);
   const bleed = tv(ab, 'unbalanced_bleed.damage', 0);
   const iv = tv(ab, 'unbalanced_bleed.interval', 0.066);
   return [
@@ -206,7 +205,6 @@ function kitKrgrg(ab) {
           if (scale > 0) hurt(b, e, u, e.s.atk * scale, 'arts');
           if (!u.alive) continue;
           if (cold > 0) b.applyStatus(u, 'cold', { duration: cold, source: e });
-          if (freeze > 0 && u.alive) b.applyStatus(u, 'freeze', { duration: freeze, source: e });
         }
       },
     },
