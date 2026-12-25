@@ -1277,11 +1277,20 @@ test(`${nm('enemy_1321_wdarft')} + ${nm('enemy_1269_nhfly')}: the apostle spawns
   h.step();
   put(h, 'enemy_1321_wdarft', [9, 8], { route: 2, move: true });
   h.run(skb('enemy_1321_wdarft', 'BornBugs').initCooldown + 0.1);
+  assert.equal(alive(h, 'enemy_1269_nhfly').length, 0);
+  h.run(0.7);
   const seeds = alive(h, 'enemy_1269_nhfly');
-  assert.ok(seeds.length > 0);
+  assert.equal(seeds.length, 3);
   h.runUntil(() => seeds.some((s) => !s.alive), 60);
   assert.ok(seeds.some((s) => !s.alive), 'a seed self-destructed');
   approx(h.unit('t_wall').stats.taken % E.enemy_1269_nhfly.stats.atk, 0, 1e-6);
+  // knocked out between the cast and the summons, as the last enemy: the seeds still come
+  const h2 = arena({ autoFinish: true, enemies: [{ key: 'enemy_1321_wdarft', pos: [9, 8], time: 0, mods: { speedMul: 0 } }] });
+  assert.ok(h2.runUntil(() => alive(h2, 'enemy_1321_wdarft').length > 0, 5));
+  h2.run(skb('enemy_1321_wdarft', 'BornBugs').initCooldown + 0.1);
+  killed(h2, alive(h2, 'enemy_1321_wdarft')[0], null);
+  h2.run(0.7);
+  assert.equal(alive(h2, 'enemy_1269_nhfly').length, 3);
   assert.ok(h.unit('t_wall').stats.taken > 0);
 });
 

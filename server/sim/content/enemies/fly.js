@@ -41,8 +41,6 @@ const SHELL_FLIGHT = 3, SHELL_RADIUS = 1.2, SHELL_REACH = SHELL_RADIUS + ALLY_CO
  *  "短暂延迟后" the 延迟吞噬 lands (delay [ASSUMED] 0.5 s); its SP (= 全弹发射 hits) caps at the data's spData.maxSp. */
 const GRAB_RADIUS_SCALE = 2.5, GRAB_MAX_PREY = 3, GRAB_DELAY = 0.5;
 
-/** 枯朽之种 summoned per BornBugs cast ("数个") [ASSUMED]. */
-const BUGS_PER_CAST = 3;
 /** 枯朽之种's self-destruct attack projectile speed (PRTS 枯朽之种). */
 const SEED_PROJECTILE_SPEED = 10;
 
@@ -258,7 +256,13 @@ export const FLY_KITS = Object.freeze({
   enemy_9009_acfort: kitBlackCloud,                                  // 假想敌：黑云 · devours ≤ 3 normal flyers for ammo, fires it all at random allies
   enemy_1112_emppnt: kitShell,                                       // 帝国炮火先兆者 · attacks are shells landing 3 s later (r 1.2)
   enemy_1112_emppnt_2: kitShell,                                     // 帝国炮火中枢先兆者 · same
-  enemy_1321_wdarft: (ab) => [skill(ab.sk.BornBugs, (b, e) => spawnChildren(b, e, 'enemy_1269_nhfly', BUGS_PER_CAST))], // 枯朽萃聚使徒 · spawns 枯朽之种
+  enemy_1321_wdarft: (ab) => [skill(ab.sk.BornBugs, (b, e) => {
+    // enemy_wdarft[skill]: three delayed summons across the caster's row, which outlive it (_stopSummonIfHostDead 0) and
+    // hold the wave (_dontBlockWave 0).
+    b.after(0.7, () => {
+      for (const dx of [1, 0, -1]) spawnChildren(b, e, 'enemy_1269_nhfly', 1, { pos: [e.y, e.x + dx] });
+    }, { holdsBattle: true });
+  })], // 枯朽萃聚使徒 · spawns 枯朽之种
   enemy_1269_nhfly: () => [{                                         // 枯朽之种 · becomes a projectile when self-destructing
     spawn(b, e) { e.profile.noAttack = true; },
     tick(b, e, a) {
