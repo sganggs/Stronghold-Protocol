@@ -876,8 +876,8 @@
       "combat": "client",
       "boost": {"lp":400,"layers":300},
       "setup": {"stageId":"act3autochess_m12","bossId":"boss_13","hiddenBossId":"boss_8","factions":["ELEMENT","DOT","REBORN"]},
-      "end": {"victory":true,"roundsPassed":15,"hiddenReached":true,"hiddenCleared":true,"reason":"victory","teamLp":793,"bossPoolLeft":0,"virtualMs":125150},
-      "rng": {"setup":29,"shop":863,"waves":0,"draft":61,"bots":29392,"meta":4},
+      "end": {"victory":true,"roundsPassed":15,"hiddenReached":true,"hiddenCleared":true,"reason":"victory","teamLp":797,"bossPoolLeft":0,"virtualMs":125150},
+      "rng": {"setup":29,"shop":863,"waves":0,"draft":61,"bots":29392,"meta":5},
       "errors": {"engine":0,"logged":0,"sim":0,"dispatcher":0},
       "rounds": [
         {
@@ -952,28 +952,28 @@
           "victory": true,
           "roundsPassed": 15,
           "eliminatedRound": null,
-          "lp": 397,
+          "lp": 399,
           "bandId": "band_sarkazb",
           "title": {"id":"comment_3","name":"不朽盟约","picId":"comment_icon_1_2","text":"目标生命值损失最少"},
           "trophies": 8,
           "reward": 0,
-          "stats": {"activatedLayers":1624,"bossDamage":7397936,"dmgDealt":20661304,"gold":154,"itemsEquipped":1,"kills":294,"leaks":0,"lpLost":0,"merges":6,"perfectRounds":13,"refreshes":48},
+          "stats": {"activatedLayers":1632,"bossDamage":7807884,"dmgDealt":20893712,"gold":154,"itemsEquipped":1,"kills":294,"leaks":0,"lpLost":0,"merges":6,"perfectRounds":13,"refreshes":48},
           "lineup": ["4_11_b@12,6","6_13_a@12,7","5_10_a@11,7","4_10_a@11,8","3_10_b@10,7","5_16_a@9,7","1_03_b@9,8","3_11_b@9,9[3_01_e_a]"],
-          "bonds": ["arcaneShip 0/312","deputShip 0/384","docShip 0/300","egirShip 2/577","iberiaShip 0/300","indomShip 2/317","investShip 0/300","kazimierzShip 0/300","kjeragShip 0/300","lethaniaShip 0/300","miraShip 0/300","preciShip 0/300","raidShip 1/430","sargonShip 0/300","siracusaShip 0/300","skillfulShip 1/300","steadShip 0/303","suntShip 1/0","swiftShip 0/300","ursusShip 0/300","victoriaShip 0/300","visiShip 0/300","yanShip 0/300"]
+          "bonds": ["arcaneShip 0/312","deputShip 0/384","docShip 0/300","egirShip 2/585","iberiaShip 0/300","indomShip 2/317","investShip 0/300","kazimierzShip 0/300","kjeragShip 0/300","lethaniaShip 0/300","miraShip 0/300","preciShip 0/300","raidShip 1/430","sargonShip 0/300","siracusaShip 0/300","skillfulShip 1/300","steadShip 0/303","suntShip 1/0","swiftShip 0/300","ursusShip 0/300","victoriaShip 0/300","visiShip 0/300","yanShip 0/300"]
         },
         "ai_1": {
           "alive": true,
           "victory": true,
           "roundsPassed": 15,
           "eliminatedRound": null,
-          "lp": 396,
+          "lp": 398,
           "bandId": "band_amedic",
           "title": {"id":"comment_1","name":"百花齐放","picId":"comment_icon_1_0","text":"对敌方领袖造成伤害最高（仅胜利时）"},
           "trophies": 8,
           "reward": 0,
-          "stats": {"activatedLayers":2098,"bossDamage":10482064,"dmgDealt":25306115,"gold":152,"itemsEquipped":0,"kills":297,"leaks":2,"lpLost":0,"merges":7,"perfectRounds":12,"refreshes":45},
-          "lineup": ["4_06_b@11,5","3_05_b@11,7","4_18_a@11,8","5_04_a@10,7","2_20_b@9,4","1_10_b@9,6","4_05_b@9,7","3_04_a@9,9"],
-          "bonds": ["arcaneShip 1/372","deputShip 0/300","docShip 1/333","egirShip 0/300","iberiaShip 2/421","indomShip 1/304","investShip 0/300","kazimierzShip 0/300","kjeragShip 0/300","lethaniaShip 0/300","miraShip 0/300","preciShip 1/364","raidShip 0/300","sargonShip 0/300","siracusaShip 0/300","skillfulShip 0/300","steadShip 1/304","suntShip 2/0","swiftShip 0/300","ursusShip 0/300","victoriaShip 0/300","visiShip 0/305","yanShip 0/302"]
+          "stats": {"activatedLayers":2102,"bossDamage":10072116,"dmgDealt":25420430,"gold":152,"itemsEquipped":0,"kills":295,"leaks":2,"lpLost":0,"merges":7,"perfectRounds":12,"refreshes":45},
+          "lineup": ["4_06_b@12,7","3_05_b@11,7","4_18_a@11,8","3_04_a@10,7","2_20_b@9,4","5_04_a@9,7","4_05_b@9,8","1_10_b@9,9"],
+          "bonds": ["arcaneShip 1/366","deputShip 0/300","docShip 1/333","egirShip 0/300","iberiaShip 2/427","indomShip 1/312","investShip 0/300","kazimierzShip 0/300","kjeragShip 0/300","lethaniaShip 0/300","miraShip 0/300","preciShip 1/360","raidShip 0/300","sargonShip 0/300","siracusaShip 0/300","skillfulShip 0/300","steadShip 1/304","suntShip 2/0","swiftShip 0/300","ursusShip 0/300","victoriaShip 0/300","visiShip 0/305","yanShip 0/302"]
         }
       }
     },
