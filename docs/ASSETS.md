@@ -594,7 +594,7 @@ exporter. Coverage reports that icon and those ten scene gaps explicitly; it als
     .venv-extract/bin/python -I tools/local-extract/skill_clips.py --out tools/assets/operator-clips.json --casts tools/assets/operator-casts.json
     ```
 
-    `--casts` writes how each skill that plays one clip once is timed (the ability's `_timeMode`, `_maxAnimScale`,
+    `--casts` writes how each skill that plays one clip once is timed (the ability's `_timeMode`: 1 its clip's length, 2 its `_cooldown`, 3 a number of the skill's; `_maxAnimScale`,
     `_selectTargetTiming`, `_additionalTimes`, `_waitAttackEventForAllAttacks`; DESIGN §37.548): the role carries it as
     `timing`, the data build turns it into `skillCasts` (DATA.md §2).
 
@@ -772,6 +772,20 @@ operator lines and landings fade out using their existing fades. Scoped bond cue
 The enemies' attack clip lengths are also a data input: `tools/build-data.mjs` copies each enemy model's
 `anims.attack.loop` length and first `hits` time into data/enemies.json `attackAnim` (the sim stands an unblocked
 ranged enemy for that clip, GitHub #58, and strikes every enemy attack at that frame, 0.2.0; docs/DATA.md §9) — rebuild the data after a manifest change that touches them.
+
+### Attack timing (`anims.timing`)
+
+How the official client times a model's ordinary attacks — how far their clip is slowed down, begin clips, attacks without a clip of their own, when
+the targets are picked, the projectile's speed (DESIGN §37.557, §37.558; docs/research/15) — comes from a committed table,
+`tools/assets/attack-timing.json`: { prefab id: { mode: { attack?, blocked? } } }, mode `Default`, an operator's `S1` … `S3` (`S2~`: the stance of a carried
+skill), an enemy's `1`, `2` …. It holds numbers and clip names only. `tools/assets/attack-timing.mjs addAttackTiming` puts the rows on the models as
+`anims.timing` whenever the manifest is written (tools/fetch-assets.mjs); the data build copies them beside the clips (docs/DATA.md §2 `attackAnim`,
+`skillAnims`), and the renderer paces the clips by them (`render/spine.js _how`). A local client writes the table (optional, host-side, never needed to
+run or build the game):
+
+    .venv-extract/bin/python -I tools/local-extract/attack_timing.py --out tools/assets/attack-timing.json
+
+`skill_clips.py --restarts` writes `tools/assets/operator-restarts.json` the same way (the skill roles' `restart`, DESIGN §37.556).
 
 ### The `Roles` object
 

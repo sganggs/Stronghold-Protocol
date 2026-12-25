@@ -10,6 +10,7 @@ import {
   unbalancedNow, castSlot,
 } from './helpers.js';
 import { hypot } from '../../detmath.js';
+import { resetClock } from '../../attackClock.js';
 
 // ---------------------------------------------------------------------------------------------------------------
 // archetypes
@@ -365,7 +366,7 @@ function reborn({ dur = 0, hpRatio = 1, invincible = 0, invincibleUntargetable =
     if (invincible > 0) b.addBuff(e, { key: `${key}:inv`, duration: invincible, visible: true,
       flags: { invulnerable: true, ...(invincibleUntargetable ? { untargetable: true } : {}) } });
     if (e.route) e.route.pts = null;
-    e.atkCd = 0;
+    resetClock(e);
     rebirthCooldowns(e);
     setForm(b, e, 'form2', 'revive', { kind: 'reborn' });
   };
@@ -486,7 +487,7 @@ function husk({ hits, delay, stealthy = true, unblock = false, onHusk = null, ke
     b.removeBuff(e, key);
     b.removeBuff(e, `${key}:reborn`);
     if (e.route) e.route.pts = null;
-    e.atkCd = 0;
+    resetClock(e);
     setForm(b, e, 'revived', 'revive');
   };
   return {

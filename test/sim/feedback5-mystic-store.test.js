@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
 import { getDefaultSource } from '../../server/sim/simdata.js';
 import { allyWindup } from '../../server/sim/ai.js';
+import { swingPlan } from '../../server/sim/attackClock.js';
 
 const ds = getDefaultSource();
 const ID = 'chess_char_1_17_a';      // 深靛 (normal: trait times 3)
@@ -31,6 +32,12 @@ function field({ id = ID, enemies = [], setup } = {}) {
 }
 const attacksOf = (h, u) => h.hooksOf('attack').filter((c) => c.attacker === u);
 const done = (h) => { checkInvariants(h.b); assert.equal(h.b.errors.length, 0, JSON.stringify(h.b.errors[0])); };
+/** Seconds until the next check: the attack time to the nearest tick when the clip fills it, otherwise rounded up plus one (§37.557). */
+function attackGap(u) {
+  const T = u.s.intervalExact;
+  const ticks = swingPlan(u.def.attackAnim, T).full ? Math.round(T / TICK) : Math.ceil(T / TICK - 1e-9) + 1;
+  return ticks * TICK;
+}
 
 test('no target: her first attack check stores at once (an attack action: the interval restarts), then one energy per attack interval up to the trait times; full ⇒ idle with the attack ready', () => {
   for (const [id, max] of [[ID, 3], [ELITE, 4]]) {
@@ -38,12 +45,13 @@ test('no target: her first attack check stores at once (an attack action: the in
     const u = h.unit(id);
     h.step();
     assert.equal(u.trait.stored, 1, `${id}: the attack is ready at deployment — stored at the first check`);
-    const iv = u.s.interval;
+    const iv = u.s.intervalExact; // the store arms the exact attack time (§37.557)
     approx(u.atkCd, iv, `${id}: storing took the attack interval`, 1e-9);
+    const gap = attackGap(u); // a short clip: the next check is that time rounded up, plus one tick (§37.557)
     let last = h.b.time;
     for (let n = 2; n <= max; n++) {
-      assert.ok(h.runUntil(() => u.trait.stored === n, iv + 1), `${id}: energy ${n}`);
-      approx(h.b.time - last, iv, `${id}: energy ${n} one interval after the last`);
+      assert.ok(h.runUntil(() => u.trait.stored === n, gap + 1), `${id}: energy ${n}`);
+      approx(h.b.time - last, gap, `${id}: energy ${n} one interval after the last`);
       last = h.b.time;
     }
     h.run(3 * iv);

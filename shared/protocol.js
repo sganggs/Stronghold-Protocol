@@ -767,6 +767,8 @@ export const EV = Object.freeze({
   RATE: 'rate',
   // ['resource', id, 'cost'|'sp', actual signed delta, source reason]: optional live-display receipts (#657).
   RESOURCE: 'resource',
+  // ['swing', id, target id, projKind, seconds to its strike, 1 for several targets]: a wound-up attack starts (display only, DESIGN §37.557)
+  SWING: 'swing',
 });
 
 /**

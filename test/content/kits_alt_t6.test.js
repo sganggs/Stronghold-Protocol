@@ -8,7 +8,8 @@ import { makeBattle, enemyRec, chessRec, checkInvariants } from '../helpers/batt
 import { getDefaultSource } from '../../server/sim/simdata.js';
 import { KITS, skillSpecSource } from '../../server/sim/content/index.js';
 import { kitCoverage } from '../../tools/kit-coverage.mjs';
-import { COLS } from '../../server/sim/constants.js';
+import { COLS, TICK } from '../../server/sim/constants.js';
+import { clientCast } from '../../server/sim/skills.js';
 
 const ds = getDefaultSource();
 const raw = (id) => ds.rawChess(id);
@@ -180,7 +181,7 @@ test('6_02 圣聆初雪 S1 铃音吹雪: 2 charges (cast with enemies in range);
     const s = started(h, u);
     assert.ok(s.length >= 1, 'cast at once (enemies in range)');
     const t0 = s[0].t, th = h.castHits(u);
-    assert.equal(Math.round((th - t0) * 30), 23, 'on the clip’s strike frame (§37.548)');
+    assert.equal(Math.round((th - t0) * 30), Math.round(clientCast(u.def, u.s.intervalExact).hits[0] / TICK), 'on the clip’s strike frame (§37.557)');
     const burst = dealt(h, u, (c) => c.t === th && c.dmg.isSkill && c.type === 'arts');
     assert.equal(burst.length, 2);
     for (const x of burst) approx(x.amount, u.s.atk * bb.atk_scale * u.s.dmgDealtMul, 'atk_scale × ATK');
@@ -880,9 +881,9 @@ test('6_14 流明 S1 沐雨: the next heal gives its target and the allies aroun
     h.step();
     a1.hp = a1.s.maxHp * 0.3; a2.hp = a2.s.maxHp * 0.9; far.hp = far.s.maxHp * 0.9;
     assert.ok(h.runUntil(() => started(h, u).length > 0, 5));
-    h.run(0.5);
     const key = `lumen:rain:${u.id}`;
-    assert.ok(a1.findBuff(key) && a2.findBuff(key), 'target and its neighbour');
+    // the heal flies (§37.558); the rain starts when it lands
+    assert.ok(h.runUntil(() => a1.findBuff(key) && a2.findBuff(key), 5), 'target and its neighbour');
     assert.ok(!far.findBuff(key), 'not a distant ally');
     approx(a1.findBuff(key).duration, bb['aura.projectile_life_time']);
     h.run(1.1);
@@ -954,7 +955,8 @@ test('6_15 仇白 S2 承影: begin arts burst, skill range + ATK +, ground enemi
     approx(skillBuff(u).mods.atkPct, bb.atk);
     assert.ok(h.opened(u));
     const begin = dealt(h, u, (c) => c.dmg.isSkill && c.type === 'arts');
-    assert.ok(begin.every((c) => Math.abs(c.t - t0 - 0.5) < 1e-6), 'the slash 15 frames into the clip it opens with (§37.550)');
+    const slash = clientCast(u.def, u.s.intervalExact).hits[0];
+    assert.ok(begin.every((c) => Math.abs(c.t - t0 - slash) < 1e-6), 'the slash on the tick that reaches the clip’s strike frame (§37.557)');
     assert.equal(begin.length, 2, 'both ground enemies of the 5-tile line');
     for (const x of begin) approx(x.amount, u.s.atk * bb.sword_begin_atk_scale, 'begin');
     h.run(1);

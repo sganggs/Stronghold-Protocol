@@ -95,7 +95,7 @@ test('S3 恳切福音: cast with an injured ally inside the 5-2 only (no heal be
     assert.equal(h.heals.filter((x) => x.t < cast).length, 0, `${id}: no heal before the cast — it was out of her range`);
     assert.equal(u.rangeKeys.length, 18, `${id}: the 5-2`);
     close(u.s.atk, u.base.atk * (1 + atk), `${id}: ATK`);
-    h.run(0.5);
+    assert.ok(h.runUntil(() => h.heals.length >= 2, 3), `${id}: the heal lands (§37.558)`);
     const first = h.heals.filter((x) => x.t === h.heals[0].t);
     assert.ok(first[0].t >= cast, `${id}: the first heal comes with the cast`);
     assert.deepEqual(first.map((x) => x.uid), [2, 2], `${id}: the main heal on the far ally, then the extra on it (the lowest HP ratio of it and its neighbours)`);
@@ -104,8 +104,8 @@ test('S3 恳切福音: cast with an injured ally inside the 5-2 only (no heal be
     // two injured allies: both healed per action
     h.b.loseHp(near, near.hp * 0.2);
     const n0 = h.heals.length;
-    h.runUntil(() => h.heals.length > n0, 5);
-    h.step();
+    assert.ok(h.runUntil(() => h.heals.length > n0, 5), `${id}: the next heal`);
+    h.landed(); // the other target is farther: its shot lands later (§37.558)
     const action = h.heals.slice(n0);
     assert.deepEqual(new Set(action.map((x) => x.uid)), new Set([2, 3]), `${id}: 2 targets`);
     close(action.find((x) => x.uid === 3).amount, u.s.atk * 1, `${id}: no bonus above half HP`);
@@ -208,16 +208,13 @@ test('S2 宛如天启: cast with an injured ally inside the 3-10 only; 30 s on t
     close(tank.s.atk, tank.base.atk, `${id}: not a non-medic`);
     h.b.loseHp(tank2, tank2.hp * 0.3);
     const n0 = h.heals.length;
-    // §37.522: a swing already locked heals only that ally. The next one, started with both hurt, heals both on its strike.
+    // §37.522: a swing already locked heals only that ally. The next one, started with both hurt, heals both;
+    // the two shots land on different ticks (§37.558).
     assert.ok(h.runUntil(() => {
-      const later = h.heals.slice(n0);
-      if (!later.length) return false;
-      const t = later[later.length - 1].t;
-      const ids = new Set(later.filter((x) => x.t === t).map((x) => x.uid));
+      const ids = new Set(h.heals.slice(n0).map((x) => x.uid));
       return ids.has(2) && ids.has(4);
     }, 12), `${id}: 2 targets`);
-    const tHit = h.heals[h.heals.length - 1].t;
-    assert.deepEqual(new Set(h.heals.filter((x) => x.t === tHit).map((x) => x.uid)), new Set([2, 4]), `${id}: 2 targets`);
+    assert.deepEqual(new Set(h.heals.slice(n0).map((x) => x.uid)), new Set([2, 4]), `${id}: 2 targets`);
     h.runUntil(() => !u.skill.active, 35);
     h.step();
     assert.equal(u.rangeKeys.length, 12);

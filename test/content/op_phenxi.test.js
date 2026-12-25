@@ -11,6 +11,8 @@ import { readFileSync } from 'node:fs';
 import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
 import { KITTED_CHARS, OPERATOR_KITS, KITS } from '../../server/sim/content/kits/index.js';
 import { diyPool, validateDiyPicks } from '../../shared/diy.js';
+import { clientCast } from '../../server/sim/skills.js';
+import { TICK } from '../../server/sim/constants.js';
 
 const load = (f) => JSON.parse(readFileSync(new URL(`../../data/${f}.json`, import.meta.url), 'utf8'));
 const CHESS = load('chess');
@@ -212,9 +214,9 @@ test('S2 “你须愧悔” (MANUAL, attack SP 11 / 10, data DEFAULT): the attac
     u.skill.gainSp(999);
     const a0 = u.stats.attacks;
     assert.ok(h.runUntil(() => u.skill.activations === 1, 4), `T${tier}: cast`);
-    // the clip lasts one attack interval (阻回 2.8 s, 方舟测评#4), the shell leaves on its strike frame: 32 of 51 → 52 of 84 (§37.548)
+    // the clip is stretched over the attack interval; the shell leaves on the tick that reaches the scaled strike frame (§37.557)
     const c0 = u.skill.lastStart, t0 = h.castHits(u);
-    assert.equal(Math.round((t0 - c0) * 30), Math.floor(32 * Math.round(u.s.interval * 30) / 51), `T${tier}: the strike frame`);
+    assert.equal(Math.round((t0 - c0) * 30), Math.round(clientCast(u.def, u.s.intervalExact).hits[0] / TICK), `T${tier}: the strike frame`);
     assert.deepEqual([u.stats.attacks, u.swing], [a0, null], `T${tier}: that attack was the cast`);
     h.run(1.6);
     const sk2 = (c) => c.dmg.tags?.includes('phenxi:s2') ? 'end' : c.dmg.tags?.includes('phenxi:mark') ? 'mark' : 'attack';

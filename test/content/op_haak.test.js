@@ -9,6 +9,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
+import { clientCast } from '../../server/sim/skills.js';
 import { KITTED_CHARS, OPERATOR_KITS, KITS } from '../../server/sim/content/kits/index.js';
 import { diyPool, validateDiyPicks } from '../../shared/diy.js';
 
@@ -234,7 +235,9 @@ test('S2 爆发剂·γ型 (MANUAL, data DEFAULT, 30 s): 15 physical hits of 500 
     assert.ok(h.opened(u));
     const shots = h.hooksOf('damaged').filter((c) => c.source === u && c.dmg?.tags?.includes('haak:stim'));
     assert.equal(shots.length, 15, '15 hits');
-    assert.deepEqual(shots.map((c) => Math.round((c.t - cast) * 30)), Array.from({ length: 15 }, (_, i) => Math.round((0.633 + 0.03 * i) * 30)), 'from frame 19 of the clip it opens with, 0.03 s apart (§37.550)');
+    // §37.557: frame 19 of the opening clip is reached a tick later; the 0.03 s volley follows that strike
+    const open = clientCast(u.def, u.s.intervalExact);
+    assert.deepEqual(shots.map((c) => Math.round((c.t - cast) * 30)), open.hits.map((s) => Math.round(s * 30)), 'from the opening clip, 0.03 s apart (§37.550)');
     assert.ok(shots.every((c) => c.target === liskam && c.type === 'phys' && c.dmg.isSkill), '雷蛇, physical skill damage');
     for (const c of shots) approx(c.amount, Math.max(500 - def0, 25), 'max(500 − DEF, 5 %)');
     // 受击回复: +1 SP per hit (雷蛇's own 战术防御 "受到攻击时…回复…1点技力" answers each hit too)

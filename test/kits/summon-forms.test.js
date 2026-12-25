@@ -66,9 +66,10 @@ test('令\'s “弦惊”: the 高级形态 has a body and an attack of its own;
 
 test('电弧: 桑特拉 fights in another stance during her S3, 赛柯 only stands so during her S2; one deployed meanwhile too', () => {
   const a = field('char_4195_radian', 2, [['token_10053_radian_tower3', 10, 4]]);
-  assert.deepEqual([a.ts[0].form, allyWindup(a.h.b, a.ts[0])], [null, frames(a.ts[0], 8, 60)]);
+  // §37.557: both clips strike 0.1 s in (the client's `_preDelay`; 2.6 frames at her interval), not on the spine hit frame
+  assert.deepEqual([a.ts[0].form, allyWindup(a.h.b, a.ts[0])], [null, 2]);
   cast(a.h, a.u);
-  assert.deepEqual([a.ts[0].form, allyWindup(a.h.b, a.ts[0])], ['S3', frames(a.ts[0], 7, 60)]);
+  assert.deepEqual([a.ts[0].form, allyWindup(a.h.b, a.ts[0])], ['S3', 2]);
   assert.ok(a.h.runUntil(() => !a.u.skill.active, 60));
   assert.deepEqual([a.ts[0].form, told(a.h, a.ts[0])], [null, ['S3', null]]);
   done(a.h);

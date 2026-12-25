@@ -4,6 +4,7 @@
 // Installed on Battle.prototype by server/sim/Battle.js (a method container: never instantiated; `this` is the battle).
 
 import { COLS } from '../constants.js';
+import { leaveAttack, resetClock } from '../attackClock.js';
 import { unitInfo } from '../snapshot.js';
 import { fin } from './util.js';
 
@@ -70,8 +71,7 @@ export class BattleDeploy {
     // Its deploySeq remains the identity of this actual deployment for scheduled effects and redeploy checks.
     u.aggroSeq = preBattleAggroSeq ?? u.deploySeq;
     u.deployedAt = this.time;
-    u.atkCd = 0;
-    u.swing = null;
+    resetClock(u, this.tickCount);
     u.lastAttackAt = -Infinity;
     u.elem.burn = u.elem.neural = u.elem.necrosis = u.elem.apoptosis = u.elem.anger = u.elem.erosion = 0;
     u.ground = this.grid.isLow(R0, C0) && !this._elevated?.has(k);
@@ -138,7 +138,7 @@ export class BattleDeploy {
 
   _remove(unit, reason, killer = null, permanent = false, dying = false) {
     this._cutAttackStand(unit);
-    if (unit.side === 'ally') unit.swing = null;   // an operator's swing under way (ai.js updateAlly) goes with it
+    if (unit.side === 'ally') leaveAttack(unit);   // an operator's swing under way (ai.js updateAlly) goes with it
     unit.alive = false;
     unit.removeReason = reason;
     unit.deployed = false;

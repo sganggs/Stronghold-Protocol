@@ -105,6 +105,7 @@ export function composeUnitRecord(identity, unit, form, { skillIndex, moduleId =
     ...(unit.skillCasts ? { skillCasts: unit.skillCasts } : {}),   // … and how its skills are cast (castClipsOf)
     ...(unit.skillLeads ? { skillLeads: unit.skillLeads } : {}),   // … and start
     ...(unit.skillHolds ? { skillHolds: unit.skillHolds } : {}),
+    ...(unit.skillRestarts ? { skillRestarts: unit.skillRestarts } : {}),
   });
   if (golden && equipLevel > 0) {
     out.statsBase = form.stats;

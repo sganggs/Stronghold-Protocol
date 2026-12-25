@@ -42,9 +42,9 @@ test('洛洛 S2 自负此轭: the data matches skill_table (lv 4 / 7), the stun 
   h.run(10.5);
   assert.ok(u.canAct, 'the stun is over after 20 s');
   close(u.skill.sp, 20.5, 0.2);
-  // ready 45 s after the skill end (not 45 s after the stun): cast again then
+  // ready 45 s after the skill end (not 45 s after the stun): the cast replaces her next attack (§37.557)
   assert.equal(u.skill.activations, 1);
-  h.run(25);
+  assert.ok(h.runUntil(() => u.skill.activations >= 2, 25 + u.s.interval), 'recast 45 s after the end of the skill');
   assert.equal(u.skill.activations, 2, 'recast 45 s after the end of the skill');
 });
 

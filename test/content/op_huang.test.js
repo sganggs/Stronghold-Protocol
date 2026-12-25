@@ -125,7 +125,7 @@ test('S2 链锯延伸模块 (AUTO, 持续时间无限): on as soon as its 85 / 8
   }
 });
 
-test('S3 沸腾爆裂 (data DEFAULT, 维持技能状态, 10 s): no normal attack; a cut every second for 8 s on the ground enemies of her 1-1 (not air), ATK / DEF ramp to +45 % / +60 % (full at 8.95 s); at 9 s −25 % max HP (never below 1) and 320 % / 340 % on the 3 × 3 ahead, air too', () => {
+test('S3 沸腾爆裂 (data DEFAULT, 维持技能状态, 10 s): no normal attack; eight cuts from 1.4 s on, one a second (§37.559), on the ground enemies of her 1-1 (not air), ATK / DEF ramp to +45 % / +60 % (full at 8.95 s); at 9 s −25 % max HP (never below 1) and 320 % / 340 % on the 3 × 3 ahead, air too', () => {
   for (const [tier, elite] of [[5, false], [6, true]]) {
     const sk = skillOf(tier, elite, S3);
     const { h, u } = field({ tier, elite, skill: 2 });
@@ -163,7 +163,7 @@ test('S3 沸腾爆裂 (data DEFAULT, 维持技能状态, 10 s): no normal attack
     const D = sk.duration - 1.05;
     for (let k = 1; k <= 8; k++) {
       const c = at[k - 1];
-      approx(c.t, k, `T${tier}: cut ${k} at ${k} s`, 0.05);
+      approx(c.t, k + 0.4, `T${tier}: cut ${k} at ${k + 0.4} s, after the bonus's update at ${k} s`, 0.05);
       approx(c.atk, u.base.atk * (1 + sk.bb.atk * Math.min(1, k / D)), `T${tier}: ATK at cut ${k}`);
       approx(c.def, u.base.def * (1 + sk.bb.def * Math.min(1, k / D)), `T${tier}: DEF at cut ${k}`);
       approx(c.amt, c.atk, `T${tier}: cut ${k} = 100 % ATK`);
@@ -186,7 +186,7 @@ test('S3 沸腾爆裂: the 流失 never takes her below 1 HP; a 晕眩 ends the 
   assert.equal(u.skill.activations, 0, 'DEFAULT: no enemy, no cast');
   const e = h.spawn('enemy_dummy', { pos: [10, 6] });
   assert.ok(h.runUntil(() => u.skill.active, 3));
-  h.run(3.2);
+  h.run(3.6);
   const n0 = hitsBy(h, u).filter((c) => c.target === e).length;
   assert.equal(n0, 3, 'three cuts');
   h.b.applyStatus(u, 'stun', { duration: 2, source: e });
@@ -288,7 +288,7 @@ test('CEN-X (stages 1 and 3): ×1.1 ATK scale on every damage of hers to a block
     const free = h.spawn('enemy_dummy', { pos: [9, 6] });
     u.skill.gainSp(999);
     assert.ok(h.runUntil(() => u.skill.active, 3));
-    h.run(1.1);
+    h.run(1.5);
     const cut = hitsBy(h, u).filter((c) => c.dmg.isSkill);
     approx(cut.find((c) => c.target === blocked).amount, u.s.atk * mul, `${label(f)}: S3 cut on the blocked one`);
     approx(cut.find((c) => c.target === free).amount, u.s.atk, `${label(f)}: S3 cut on the free one`);

@@ -1488,6 +1488,7 @@ test('录武官 S1 触类旁通 (charges): the next heal restores heal_scale × 
     a.hp = a.s.maxHp * 0.6; b.hp = b.s.maxHp * 0.7;
     u.skill.gainSp(1000);
     assert.ok(h.runUntil(() => attacks(h, u, (c) => c.isSkill).length > 0, 5));
+    h.landed(); // §37.558: the heals fly
     const at = attacks(h, u, (c) => c.isSkill)[0];
     assert.equal(at.targets.length, bb.max_target);
     for (const t of [a, b]) approx(heals(h, u, (c) => c.target === t)[0].amount, u.s.atk * bb.heal_scale, t.defId);
@@ -1567,7 +1568,7 @@ test('号角 S1 / 塞雷娅 S1 (自动触发, elite: 2 charges): hits never arm 
     const t1 = u.skill.lastStart;
     assert.ok(h.runUntil(() => h.hooksOf('attack').filter((c) => c.attacker === u && c.isSkill).length >= 2, 2), 'the second shot');
     const shots = h.hooksOf('attack').filter((c) => c.attacker === u && c.isSkill);
-    assert.equal(Math.round((shots[1].t - t1) * 30), 11, 'the shot on frame 11 of its cast');
+    assert.equal(Math.round((shots[1].t - t1) * 30), 12, '§37.557: frame 11 of its cast, reached a tick later');
     assert.ok(Math.round((t1 - starts()[0].t) * 30) >= Math.round(u.s.interval * 30), 'the casts one attack interval apart (her cycle counts from the cast)');
     assert.equal(new Set(shots.slice(0, 2).map((c) => c.t)).size, 2, 'one charge per attack');
     done(h);

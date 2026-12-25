@@ -90,16 +90,17 @@ export class BattleCombat {
   /**
    * Perform an immediate attack with a unit's current profile (content: "立即攻击", extra attacks, counters). It is an
    * attack in every respect (hooks, attack SP, a running ammo skill's bullet) — except with `noAmmo: true`: an extra
-   * attack that spends no ammo (no `ammoUsed`, the skill never ends on it; 圣约送葬人 "不额外消耗弹药").
+   * attack that spends no ammo (no `ammoUsed`, the skill never ends on it; 圣约送葬人 "不额外消耗弹药"). `clip`: the clip it is made with
+   * (ai.js flightOf: how its shot flies), null for none: the profile's own projectile. `mark`: what its heals carry to their landing (`healLanded`).
    * Returns true when an attack was made.
    */
-  forceAttack(u, targets = null, { noAmmo = false } = {}) {
+  forceAttack(u, targets = null, { noAmmo = false, clip = undefined, mark = null } = {}) {
     if (!u || !u.alive || !u.profile) return false;
     const prof = effectiveProfile(u);
     const t = targets ?? acquireTargets(this, u, prof);
     if (!t || !t.length) return false;
     const n0 = u.stats.attacks;
-    performAttack(this, u, prof, t, noAmmo ? { noAmmo: true } : null);
+    performAttack(this, u, prof, t, { noAmmo, clip, mark });
     return u.stats.attacks > n0;
   }
 }

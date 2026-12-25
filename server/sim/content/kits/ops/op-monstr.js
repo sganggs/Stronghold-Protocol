@@ -65,7 +65,7 @@
 
 import { num, talentBb, traitBb, skillRec, batMod, installAura, up } from '../shared/tier1.js';
 import { COLS } from '../../../constants.js';
-import { chainHealNext } from '../../../ai.js';
+import { chainHealNext, restartAttackCycle } from '../../../ai.js';
 
 const S1 = 'skchr_monstr_1';
 const S2 = 'skchr_monstr_2';
@@ -172,7 +172,7 @@ function prostsKit(owner, { atk }) {
 function s2CanAttack(battle, unit) {
   const r = prostsInRange(battle, unit);
   if (!r || battle.injuredAlliesInKeys(unit.rangeKeys, unit).length) return true;
-  if (battle.forceAttack(unit, [r])) unit.atkCd = Math.max(unit.atkCd, unit.s.interval);
+  if (battle.forceAttack(unit, [r])) restartAttackCycle(battle, unit);
   return false;
 }
 
@@ -257,29 +257,22 @@ export default {
         } },
       ],
       install(battle, unit) {
-        // the chain heals: after each heal attack of hers a chain from its target(s); under S3 every attack starts one on her
-        battle.on('attack', (c) => {
-          if (c.attacker !== unit || !unit.alive) return;
-          const prof = battle.effectiveProfile(unit);
-          if (prof.heal && prof.dmgType === 'heal') {
-            const sk = unit.skill;
-            const s1on = !!(sk && sk.id === S1 && sk.active && sk.pending);
-            const s2on = skillOn(unit, S2);
-            const base = unit.s.atk * (prof.atkScale ?? 1) * (prof.healScale ?? 1) * unit.s.atkScaleMul;
-            for (const t of c.targets || []) {
-              if (!t || t.side !== 'ally') continue;
-              chainFrom(battle, unit, t, base, { ...chain, count: s1on ? s1Count : chain.count, mainDone: true });
-              // S2: 0.6 s after her attack healed her 重构体, a second chain on it (her ATK × 1)
-              if (s2on && isProstsOf(t, unit)) {
-                battle.after(S2_EXTRA_DELAY, () => {
-                  if (!unit.alive || !up(t)) return;
-                  chainFrom(battle, unit, t, unit.s.atk * unit.s.atkScaleMul, chain);
-                }, { owner: unit });
-              }
-            }
-          } else if (skillOn(unit, S3) && unit.mem.mHome && !unit.mem.mFatal) {
-            chainFrom(battle, unit, unit, unit.s.atk * num(b3['attack@heal_scale'], 0.5) * unit.s.atkScaleMul, { ...chain, selfFree: true });
+        // the chain heals: as a heal attack of hers lands, a chain from its target(s); under S3 every attack starts one on her
+        battle.on('healLanded', (c) => {
+          if (c.healer !== unit || !unit.alive) return;
+          const t = c.target;
+          chainFrom(battle, unit, t, c.amount, { ...chain, count: c.isSkill && picked === S1 ? s1Count : chain.count, mainDone: true });
+          // S2: 0.6 s after her attack healed her 重构体, a second chain on it (her ATK × 1)
+          if (skillOn(unit, S2) && isProstsOf(t, unit)) {
+            battle.after(S2_EXTRA_DELAY, () => {
+              if (!unit.alive || !up(t)) return;
+              chainFrom(battle, unit, t, unit.s.atk * unit.s.atkScaleMul, chain);
+            }, { owner: unit });
           }
+        }, { owner: unit });
+        battle.on('attack', (c) => {
+          if (c.attacker !== unit || !unit.alive || !skillOn(unit, S3) || !unit.mem.mHome || unit.mem.mFatal) return;
+          chainFrom(battle, unit, unit, unit.s.atk * num(b3['attack@heal_scale'], 0.5) * unit.s.atkScaleMul, { ...chain, selfFree: true });
         }, { owner: unit });
         // S2: her 重构体 inside her range is the heal target
         if (picked === S2) {

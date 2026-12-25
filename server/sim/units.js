@@ -12,6 +12,7 @@
 
 import { aggregateMods } from './buffs.js';
 import { flagsOf } from './snapshot.js';
+import { rescaleClock } from './attackClock.js';
 import { ASPD_MIN, ASPD_MAX, ELEMENT_GAUGE_MAX, ELEMENT_GAUGE_MAX_LEADER, TICK } from './constants.js';
 import { DIR_VEC, normDir } from './dir.js';
 
@@ -92,9 +93,22 @@ export class Unit {
     this.profile = null;        // resolved profession/attack profile
     this.skill = null;          // SkillRuntime
     this.kit = null;
+    // the clock of its ordinary attack (attackClock.js): s to its next one, the tick the one under way is over …
     this.atkCd = 0;
-    // an operator's / summon's swing under way (ai.js updateAlly, §37.522): { at: strike tick, wind, targets, seq, melee, prof }
+    this.atkEnd = -1;
+    this.atkFull = false;
+    this.atkHeld = false;
+    this.altCd = 0;           // … and the interval of the other of its two attacks, where it has another for the enemies it blocks
+    this.fights = false;      // (ai.js changeBlow) it makes that one now
+    this.atkOpen = false;     // an enemy's attack under way was started with nobody blocking it
+    this._cdTick = -1;
+    this.dueAt = -1;          // the last tick its attack was due in (ai.js attackUnused)
+    this.atkFixed = false;    // its timer counts something the attack speed does not change (莱伊's reload)
+    this.loopAt = 0;          // the tick the clip of its attacks began to run on by itself (attackClock.js `loop`)
+    // the swing under way: an operator's / summon's { at: strike tick, wind, T, clip, targets, seq, melee, prof } (ai.js updateAlly,
+    // §37.522), an enemy's { at, targets, clip } (enemyAttack)
     this.swing = null;
+    this.attackAnew = null;   // a kit's: () => s of what a restarted attack begins with (ai.js restartAttack: 莱伊's reload)
     this.lastAttackAt = -Infinity;
     this.lastHitAt = -Infinity;
     this.deployedAt = -Infinity;
@@ -217,6 +231,8 @@ export class Unit {
     // the renderer's pacing hint (server/sim/battle/events.js _emitRateChanges): this unit's own attack interval moved,
     // so a 'rate' event has to go out — set here instead of comparing every unit's stats on every tick
     if (!this._s || Math.abs(this._s.interval - s.interval) > 1e-9) this._rateDirty = true;
+    // the attack under way keeps the share of its interval it has run (§37.557)
+    if (this._s && this._s.intervalExact !== s.intervalExact) rescaleClock(this, this._s.intervalExact, s.intervalExact);
     this._s = s;
     this._flyS = null; // drop the cached answer's reference to the previous stats object
     this._dirty = false;

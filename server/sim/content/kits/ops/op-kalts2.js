@@ -77,6 +77,7 @@ import { num, talentBb, skillRec, batMod, up } from '../shared/tier1.js';
 import { releaseSkillSummon } from '../../tokens.js';
 import { COLS } from '../../../constants.js';
 import { hypot } from '../../../detmath.js';
+import { restartAttackCycle } from '../../../ai.js';
 
 const S1 = 'skchr_kalts2_1';
 const S2 = 'skchr_kalts2_2';
@@ -180,13 +181,13 @@ function s2Burst(battle, unit, target, attackId, b2) {
 /**
  * S2's HealAlly ability: with no enemy to select in her range (blocked ones included) she fires at the lowest-HP-ratio
  * injured ally instead (an attack in every respect: Battle.forceAttack, one bullet). Returns false so the engine's attack
- * loop makes no attack of its own then.
+ * loop makes no attack of its own then. (Asked before the enemies move too — ai.js noteAttackCommit —: she fires in her own turn.)
  */
 function s2CanAttack(battle, unit) {
   const prof = { canHitFly: true };
   if (battle.enemiesInKeys(unit.rangeKeys, unit, prof).length || battle.blockedTargets(unit, prof).length) return true;
-  const ally = battle.injuredAlliesInKeys(unit.rangeKeys, unit)[0];
-  if (ally && battle.forceAttack(unit, [ally])) unit.atkCd = Math.max(unit.atkCd, unit.s.interval);
+  const ally = unit._cdTick === battle.tickCount ? battle.injuredAlliesInKeys(unit.rangeKeys, unit)[0] : null;
+  if (ally && battle.forceAttack(unit, [ally])) restartAttackCycle(battle, unit);
   return false;
 }
 

@@ -22,8 +22,10 @@ test('Yu wall is half a tile ahead of each deployment direction', () => {
   }
 });
 
+/** (Made in an earlier tick: one flies from the tick after it was made on, §37.558.) */
 function flight(b, e, onHit, extra = {}) {
   const p = b.addProjectile({ from: { x: 7, y: 10 }, to: { x: 4, y: 10 }, source: e, speed: 3, onHit, ...extra });
+  p.made = -1;
   for (let i = 0; i < 40 && b.projectiles.list.includes(p); i++) b.projectiles.update(1 / 30);
   return p;
 }

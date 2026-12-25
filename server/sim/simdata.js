@@ -218,6 +218,7 @@ export function normalizeChess(rec) {
     skillCasts: normSkillCasts(rec.skillCasts),   // how its skills are cast (skills.js, SkillSpec `cast: 'client'`)
     skillLeads: normSkillLeads(rec.skillLeads),   // the clip a skill starts with, in s: its 前摇 (skills.js activate)
     skillHolds: normSkillLeads(rec.skillHolds),   // … that only its attacks wait for (skills.js `holding`)
+    skillRestarts: normSkillRestarts(rec.skillRestarts),   // when its ordinary attack begins anew (skills.js `restarts`)
     spine: rec.assets?.spine ?? rec.spine ?? rec.charId ?? null,
     ...(rec.assets?.voice ? { voice: rec.assets.voice } : {}),
     avatar: rec.assets?.avatar ?? rec.avatar ?? rec.charId ?? null,
@@ -257,30 +258,39 @@ export function immuneSet(v, extra = null) {
   return out;
 }
 
+/** The numbers of an attack clip's timing (data: tools/assets/attack-timing.mjs) and what each may be. */
+const SWING_TIMING = Object.freeze({ max: (v) => v === -1 || v >= 0.1, group: (v) => v === 1, delay: (v) => v >= 0, empty: (v) => v === 1,
+  late: (v) => v === 1 || v === 2, shot: (v) => v >= 0, life: (v) => v >= 0, same: (v) => v === 1, fill: (v) => v === 1,
+  lead: (v) => v > 0, loop: (v) => v === 1 });
+
 /**
- * data `attackAnim` → { dur, hit } (hit null = none: half the clip, enemies), or null when malformed / absent; an operator's
- * with the clip it strikes with while it blocks (`blocked`, §37.545).
+ * data `attackAnim` → { dur, hit } (hit null = none: half the clip, enemies) with the client's timing of that attack (SWING_TIMING), or
+ * null when malformed / absent; an operator's with the clip it strikes with while it blocks (`blocked`, §37.545).
  */
 function normAttackAnim(a) {
   const dur = Number(a?.dur);
   if (!(Number.isFinite(dur) && dur > 0)) return null;
   const hit = Number(a.hit);
   const c = { dur, hit: a.hit != null && Number.isFinite(hit) ? Math.min(dur, Math.max(0, hit)) : null };
-  const blow = a.blocked ? normAttackAnim({ dur: a.blocked.dur, hit: a.blocked.hit }) : null;
+  for (const [k, ok] of Object.entries(SWING_TIMING)) if (Number.isFinite(a[k]) && ok(a[k])) c[k] = a[k];
+  const then = a.then && !a.then.then && !a.then.blocked ? normAttackAnim(a.then) : null;
+  if (then) c.then = then;
+  const blow = a.blocked && !a.blocked.blocked ? normAttackAnim(a.blocked) : null;
   return blow ? { ...c, blocked: blow } : c;
 }
 
 /**
- * data `skillAnims` { [skill index]: { clip, dur, hit?, cast?, carried? } } → { dur, hit, cast?, carried? } clips (normAttackAnim; hit
+ * data `skillAnims` { [skill index]: { clip, dur, hit?, cast?, carried?, … } } → { dur, hit, cast?, carried? } clips (normAttackAnim; hit
  * null = the clip has no strike frame: no wind-up while that skill runs; cast = the skill's own cast; carried = its ordinary attacks'
- * as long as that skill is carried), or null when none is valid.
+ * as long as that skill is carried, or the clip those have while the skill is off), or null when none is valid.
  */
 function normSkillAnims(m) {
   if (!m || typeof m !== 'object') return null;
   let out = null;
   for (const [k, a] of Object.entries(m)) {
     const c = normAttackAnim(a);
-    if (c) (out ??= {})[k] = a.cast ? { ...c, cast: true } : a.carried ? { ...c, carried: true } : c;
+    const carried = a?.carried && (a.carried === true || (!a.carried.carried && normAttackAnim(a.carried)));
+    if (c) (out ??= {})[k] = a.cast ? { ...c, cast: true } : carried ? { ...c, carried } : c;
   }
   return out;
 }
@@ -296,9 +306,16 @@ function normSkillCasts(m) {
     const dur = Number(c?.dur);
     if (!(Number.isFinite(dur) && dur > 0)) continue;
     const hits = (Array.isArray(c.hits) ? c.hits : []).map(Number).filter((h) => Number.isFinite(h) && h >= 0);
-    (out ??= {})[k] = { dur, hits, own: !!c.own, opens: !!c.opens, by: c.by === 'clip' ? 'clip' : 'interval', fit: c.fit === 'squeeze' || c.fit === 'stretch' ? c.fit : null, aim: c.aim === 'hit' || c.aim === 'each' ? c.aim : 'cast' };
+    (out ??= {})[k] = { dur, hits, own: !!c.own, opens: !!c.opens, by: c.by === 'clip' ? 'clip' : 'interval', fit: c.fit === 'stretch' ? c.fit : null, ...(c.time > 0 ? { time: Number(c.time) } : null),
+      ...(c.shot >= 0 ? { shot: Number(c.shot) } : c.life >= 0 ? { life: Number(c.life) } : null), aim: c.aim === 'hit' || c.aim === 'each' ? c.aim : 'cast' };
   }
   return out;
+}
+
+/** data `skillRestarts` { [skill index]: 1 | 2 | 4 | 8 | 16 in sum } → the same with numbers checked; null = not known (a record without it). */
+function normSkillRestarts(m) {
+  if (!m || typeof m !== 'object') return null;
+  return Object.fromEntries(Object.entries(m).filter(([, n]) => Number.isInteger(n) && n > 0 && n < 8));
 }
 
 /** data `skillLeads` / `skillHolds` { [skill index]: s } → the same with numbers checked, or null when none is valid. */

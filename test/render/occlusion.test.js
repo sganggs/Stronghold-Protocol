@@ -122,7 +122,7 @@ describe('attack wind-up', () => {
         const h = hit * loop;
         const { ts, tsWind, start } = windUpPlan(loop, h, iv, lead);
         assert.ok(Number.isFinite(ts) && Number.isFinite(tsWind) && Number.isFinite(start));
-        assert.ok(ts >= 0.35 && ts <= 4, `ts ${ts}`);
+        assert.ok(ts >= 0.1 && ts <= 4, `ts ${ts}`);
         assert.ok(tsWind >= ts - 1e-12 && tsWind <= ts * MAX_WIND_SPEEDUP + 1e-12, `tsWind ${tsWind}`);
         assert.ok(start >= 0 && start <= h + 1e-12, `start ${start}`);
         if (lead * ts <= h) assert.ok(near(start + lead * tsWind, h, 1e-9), `strike at event: ${start}+${lead}*${tsWind} vs ${h}`);

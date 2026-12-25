@@ -4,6 +4,8 @@ import { getVersionData } from '../../server/data.js';
 import { DataSource } from '../../server/sim/simdata.js';
 import { setGameData } from '../../server/sim/content/support/index.js';
 import { makeBattle, enemyRec } from '../helpers/battleHarness.js';
+import { clientCast } from '../../server/sim/skills.js';
+import { TICK } from '../../server/sim/constants.js';
 
 const data = getVersionData('act3autochess@V3_1_1');
 const X = 'uniequip_002_thorn2', Y = 'uniequip_003_thorn2';
@@ -27,15 +29,16 @@ function foe(h, pos, motion = 'WALK') {
   return h.spawn('test_foe', { pos, def: enemyRec({ hp: 1e7, atk: 0, def: 0, res: 0, speed: 0, motion }) });
 }
 
-/** The skill cast and its unit thrown: at once with S2, on the clip's strike frame with S1 (18) and S3 (21, §37.547). */
+/** The skill cast and its unit thrown on the client's strike tick (clientCast, §37.557). */
 function cast(h, u) {
   u.skill.gainSp(999, 'test');
   const from = h.b.tickCount;
   assert.ok(u.skill.activate('manual'), u.skill.id);
-  const frame = { skchr_thorn2_1: 18, skchr_thorn2_2: 17, skchr_thorn2_3: 21 }[u.skill.id];
+  const hit = Math.round(clientCast(u.def, u.s.intervalExact).hits[0] / TICK);
   assert.equal((u.mem.zones ?? []).length, 0);
   assert.ok(h.runUntil(() => (u.mem.zones ?? []).length > 0, 1));
-  assert.equal(h.b.tickCount - from, frame + 1, u.skill.id);   // (cast between two ticks: frame 0 is the next one)
+  // activate() sits between ticks, so the strike is seen one tick after clientCast's hit
+  assert.equal(h.b.tickCount - from, hit + 1, u.skill.id);
 }
 
 const vision = u => u.findBuff('thorn2:vision')?.mods.aspd ?? 0;

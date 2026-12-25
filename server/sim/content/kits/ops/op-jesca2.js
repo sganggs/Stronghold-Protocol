@@ -59,6 +59,7 @@ import { num, talentBb, traitBb, moduleOn, skillRec, batMod, up, giveSp, install
 import { offsetTile, dirFromDelta, dirVec } from '../../../dir.js';
 import { isHpLoss } from '../../../attack.js';
 import { hypot } from '../../../detmath.js';
+import { restartAttackCycle } from '../../../ai.js';
 
 const S1 = 'skchr_jesca2_1';
 const S2 = 'skchr_jesca2_2';
@@ -182,7 +183,7 @@ function fireBomb(battle, unit, b3) {
     stun: num(b3['attack@extrabomb.stun'], 5),
   };
   (unit.mem.jescaShells ??= []).push(bomb);
-  unit.atkCd = unit.s.interval;   // the shell is her attack: the timer restarts [ASSUMED]
+  restartAttackCycle(battle, unit);   // the shell is her attack
   battle.fx('bombardShell', { x: bomb.tx, y: bomb.ty, id: unit.id, r: bomb.radius, t: hypot(bomb.tx - bomb.x, bomb.ty - bomb.y) / BOMB_SPEED });
 }
 

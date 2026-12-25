@@ -530,6 +530,7 @@ test('S3 踽踽独行之春 (MANUAL, 20 s, data DEFAULT): ASPD +attack_speed, ev
     }
     assert.deepEqual(u.liveRangeGrid, formOf(tier, elite).rangeGrid, `${label(f)}: 3-18 during S3`);
     h.runUntil(() => !u.skill.active, sk.duration);
+    h.landed(); // §37.558: a skill shot still in flight is not an attack after
     approx(u.s.aspd, 100, `${label(f)}: ASPD back`);
     const n1 = h.hooksOf('damaged').length;
     h.run(5);

@@ -151,7 +151,7 @@ test('S2 分裂射击 (60 s): ATK +45 % / +60 % and two targets per attack (atta
   }
 });
 
-test('S3 雪崩击 (6 / 7 s): harpoons link the 3 heaviest enemies of her range (a flyer too), 束缚 them, and strike each every second — 6 / 7 strikes at ATK +10 % (attacks), no other attack; the binds end with it', () => {
+test('S3 雪崩击 (6 / 7 s): harpoons fly to the 3 heaviest enemies of her range (a flyer too) 0.57 s after the cast (§37.559), 束缚 them, and strike each as they land and every second after — 6 / 7 strikes at ATK +10 % (attacks), no other attack; the binds end with it', () => {
   for (const [tier, elite] of [[5, false], [6, true]]) {
     const sk = skillOf(tier, elite, S3);
     const { h, u } = field({ tier, elite, skill: 2 });
@@ -164,12 +164,15 @@ test('S3 雪崩击 (6 / 7 s): harpoons link the 3 heaviest enemies of her range 
     assert.ok(h.runUntil(() => u.skill.active, 4), `T${tier}: cast`);
     const t0 = h.b.time;
     const linked = [mid, heavy, hfly];
+    h.step(16);
+    assert.ok(linked.every((e) => !e.findBuff('bind')), `T${tier}: not thrown yet`);
+    h.run(0.4);
     for (const e of linked) assert.equal(e.findBuff('bind')?.source, u, `T${tier}: ${e.defId} bound`);
     assert.equal(light.findBuff('bind'), null, `T${tier}: the 4th heaviest is not linked`);
     assert.equal(outside.findBuff('bind'), null, `T${tier}: out of range`);
     approx(u.s.atk, u.base.atk * (1 + studentAtk(tier, elite, null) + 0.1), `T${tier}: ATK +10 %`);
     assert.ok(h.runUntil(() => !u.skill.active, 10), `T${tier}: ends`);
-    approx(h.b.time - t0, sk.duration, `T${tier}: ${sk.duration} s`, 0.02);
+    approx(h.b.time - t0, sk.duration + 17 / 30, `T${tier}: ${sk.duration} s from the throw on`, 0.02);
     const hits = hitsBy(h, u);
     for (const e of linked) {
       const on = hits.filter((c) => c.target === e);

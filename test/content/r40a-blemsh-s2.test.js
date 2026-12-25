@@ -9,7 +9,8 @@ import assert from 'node:assert/strict';
 import { makeBattle, chessRec, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
 import { getDefaultSource } from '../../server/sim/simdata.js';
 import { offsetTile } from '../../server/sim/dir.js';
-import { COLS } from '../../server/sim/constants.js';
+import { COLS, TICK } from '../../server/sim/constants.js';
+import { clientCast } from '../../server/sim/skills.js';
 
 const ds = getDefaultSource();
 const DIRS = ['UP', 'RIGHT', 'DOWN', 'LEFT'];
@@ -132,7 +133,9 @@ for (const id of ['chess_char_3_12_a', 'chess_char_3_12_b']) for (const dir of D
       h.run(0.5 - 2 / 30);
       assert.ok(!e.s.flags.sleep, 'not before the strike of the clip it opens with (§37.550)');
       assert.ok(h.opened(u));
-      assert.equal(Math.round((h.b.time - cast) * 30), 16, 'the strike 15 frames in (0.5 s)');
+      // frame 15 of the opening clip is the 16th tick (clientCast, §37.557); opened() reads the time that step writes, one tick later
+      const strikeTicks = Math.round(clientCast(u.def, u.s.intervalExact).hits[0] / TICK);
+      assert.equal(Math.round((h.b.time - cast) * 30), strikeTicks + 1, 'the strike 15 frames in (0.5 s)');
       const sleep = h.hooksOf('statusApplied').find((c) => c.target === e && c.status === 'sleep');
       assert.equal(sleep?.source, u, 'S2 itself put the enemy to sleep');
       assert.equal(sleep.duration, u.skill.duration);

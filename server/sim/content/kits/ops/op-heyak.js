@@ -48,6 +48,7 @@ import { num, talentBb, traitBb, skillRec, statBuff, batMod, giveSp, onHitBy, up
 import { canTargetEnemy } from '../../../targeting.js';
 import { dirVec, rotateOffset } from '../../../dir.js';
 import { bodyDist, hitRect } from '../../../body.js';
+import { allyWindup, attackDue, restartAttackCycle } from '../../../ai.js';
 
 const S1 = 'skchr_heyak_1';
 const S2 = 'skchr_heyak_2';
@@ -157,13 +158,23 @@ export default {
           kind: 'duration',
           mods: { batPct: batMod(b3.base_attack_time, chess) },
           targeting: { rangeGrid: s3?.rangeGrid ?? R310 },
-          // the attack becomes the whirlwinds (onTick): her attack timer, an enemy of the skill's range, no projectile
+          // the attack becomes the whirlwinds (onTick): her attack timer, an enemy of the skill's range, no projectile; they leave her half a
+          // second into the clip, whoever is left then (`_preDelay` 0.5, `_allowNoTarget`: §37.557)
           attack: { noAttack: true },
+          onStart({ unit }) { unit.mem.heyakBlow = null; },
           onTick({ battle, unit }) {
-            if (unit.atkCd > 0 || !unit.canAct || unit.s.flags.disarm) return;
+            const at = unit.mem.heyakBlow;
+            if (at != null && (!unit.canAct || unit.s.flags.disarm)) unit.mem.heyakBlow = null;   // cut
+            if (!unit.canAct || unit.s.flags.disarm) return;
             const foes = battle.enemiesInKeys(unit.rangeKeys, unit, unit.profile);
-            if (!foes.length) return;
-            unit.atkCd = unit.s.interval;
+            if (at == null) {
+              if (!attackDue(unit, battle.tickCount) || !foes.length) return;
+              restartAttackCycle(battle, unit);
+              unit.mem.heyakBlow = battle.tickCount + allyWindup(battle, unit);
+              return;
+            }
+            if (battle.tickCount < at) return;
+            unit.mem.heyakBlow = null;
             unit.lastAttackAt = battle.time;
             unit.stats.attacks++;
             releaseWinds(battle, unit, unit.mem.heyakWinds);

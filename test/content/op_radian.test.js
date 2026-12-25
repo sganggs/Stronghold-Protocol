@@ -282,8 +282,9 @@ test('桑特拉 协同攻击: when one attacks, another of the field with no tar
   const nb = links.filter((x) => x.source === b).length, na = h.hooksOf('attack').filter((x) => x.attacker === a).length;
   assert.ok(nb <= na && nb >= na - 1, `at most one link per attack of a (b answers when its own attack is ready): ${nb} / ${na}`);
   // b with a target of its own attacks that one instead
+  h.landed();   // (a link shot just before is on its way: §37.558)
   const mine = h.spawn('enemy_dummy', { pos: [12, 6] });
-  const n0 = links.length;
+  const n0 = h.hooksOf('damaged').filter((x) => x.dmg?.tags?.includes('radian:link')).length;
   h.run(4);
   const after = h.hooksOf('damaged').filter((x) => x.dmg?.tags?.includes('radian:link')).slice(n0);
   assert.ok(!after.some((x) => x.source === b), 'b busy with its own target');

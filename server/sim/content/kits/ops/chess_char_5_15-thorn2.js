@@ -85,15 +85,11 @@ function straightRun(battle, r, c) {
   return m.get(r * COLS + c) ?? 0;
 }
 
-/**
- * Her S1 / S3 throws (§37.520): 方舟测评#49 (BV14uqvY5ESv) 7:26 「该技能持续19秒，投掷阻回等于自身攻击间隔，为43帧」, 17:36 「配合攻速提升
- * 带来的阻回下降，可以实现一秒双丢」 — a cast clip as long as her attack interval at the cast (skills.js SkillSpec `cast`): no
- * attack, no other cast and no SP until it ends. The unit leaves her hand on the clip's strike frame, its target chosen then
- * (the client's skchr_thorn2_1 / _3: `_waitForAttackEvent`, `_selectTargetTiming` 1; Skill strikes on frame 18, Skill_3_Loop on
- * 21; §37.547 — at the cast before). S2 (the shop's skill) has no such line and stays a moment.
- */
-const throwCast = (frame) => Object.freeze({ time: ({ unit }) => unit.s.interval, hit: ({ unit }) => Math.min(frame / 30, unit.s.interval) });
-export const S1_THROW = throwCast(18), S3_THROW = throwCast(21);
+// Her S1 / S3 throws (§37.520): 方舟测评#49 (BV14uqvY5ESv) 7:26 「该技能持续19秒，投掷阻回等于自身攻击间隔，为43帧」, 17:36 「配合攻速提升
+// 带来的阻回下降，可以实现一秒双丢」 — the client's 45-frame clips, played faster in a shorter attack interval (`cast: 'client'`): no
+// attack, no other cast and no SP until they end. The unit leaves her hand on the clip's strike frame, its target chosen then
+// (the client's skchr_thorn2_1 / _3: `_waitForAttackEvent`, `_selectTargetTiming` 1; Skill strikes on frame 18, Skill_3_Loop on
+// 21; §37.547 — at the cast before). S2 (the shop's skill) has no such line and stays a moment.
 
 export default {
   // ---------------------------------------------------------------------------------------------------------------
@@ -177,7 +173,7 @@ export default {
       skills: lazySkills({
         skchr_thorn2_1: () => ({
           kind: instantKind(chess, def),
-          cast: S1_THROW,
+          cast: 'client',
           // an AUTO skill (skill_table 自动触发) that throws at an ally: it fires as soon as its SP is full, with or
           // without an enemy — the basic DEFAULT rule waited for an attack, so with no enemy around it sat at 7/7
           // (GitHub #124 「引星棘刺一技能不会在满技力时自动释放」)
@@ -195,7 +191,7 @@ export default {
         }),
         skchr_thorn2_3: () => ({
           kind: instantKind(chess, def),
-          cast: S3_THROW,
+          cast: 'client',
           onCast({ battle, unit }) {
             const ops = battle.allies(unit.ownerId).filter((a) => isOp(a) && a.hp > 0)
               .sort((a, b) => a.s.blockCnt - b.s.blockCnt

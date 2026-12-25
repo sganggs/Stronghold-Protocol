@@ -2,7 +2,7 @@
 // attack at the clip's own speed (faster only when the attacks come quicker than the clip) and then its resting clip —
 // Move while the sim walks it again (server/sim/ai.js attackStand stands it for exactly that clip). It used to stretch
 // the clip over the whole attack interval and loop it for 1.4 intervals, so a ranged enemy seemed to slide while it
-// attacked. Operators retain rhythm scaling but stop after each attack (#506). Headless fake PIXI.
+// attacked. An operator's clip plays at the client's speed too (§37.557) and stops after each attack (#506). Headless fake PIXI.
 
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -92,11 +92,21 @@ test('an attack seen late plays the whole clip from its wind-up when the rhythm 
   assert.ok(Math.abs(track(op).trackTime - 1) < 1e-9);
 });
 
-test('an operator keeps rhythm scaling but stops after this attack recovery instead of swinging twice', () => {
+test('an attack clip is slowed down over a longer interval only as far as the client lets it (`max`, §37.557)', () => {
+  for (const per of [false, true]) for (const [max, ts] of [[undefined, 1], [1.2, 1 / 1.2], [-1, 1 / 2.7]]) {
+    const a = actor(JSHOOT, per);
+    a.roles = { ...a.roles, timing: { Default: { attack: max == null ? {} : { max } } } };
+    a.attack(2.7);
+    assert.ok(Math.abs(track(a).timeScale - ts) < 1e-9, `max ${max}: ${track(a).timeScale}`);
+    a.attack(0.5);
+    assert.equal(track(a).timeScale, 2, 'quicker than the clip: always sped up');
+  }
+});
+
+test('an operator stops after this attack recovery instead of swinging twice', () => {
   const a = actor(JSHOOT, false);
   a.attack(2.7);
   assert.equal(track(a).loop, false);
-  assert.ok(Math.abs(track(a).timeScale - 1 / 2.7) < 1e-9);
   run(a, 2);
   assert.equal(a.current, 'Move', 'no second swing without a second actual attack');
   assert.ok(a.windUp(2.7, 0.2)); run(a, 0.2); const prepared = track(a);

@@ -2,7 +2,9 @@
 //
 // A projectile homes on `target` (a unit) or flies to a fixed point `to` ({x,y}). On arrival `onHit(ctx)` runs
 // with ctx = { battle, projectile, target (null if it died / point shot), x, y }. When a homing target dies
-// mid-flight the projectile fizzles, unless `hitDead: true` (then it lands at the last known position).
+// mid-flight the projectile fizzles, unless `hitDead: true` (then it lands at the last known position). `life` (s) instead of `speed`:
+// it lands that long after it was made, whatever the distance (the client's projectiles that do not fly: 银灰's blades, §37.558).
+// It first moves in the tick after the one it was made in, as the client's do.
 
 import { PROJECTILE_SPEED } from './constants.js';
 import { hypot } from './detmath.js';
@@ -34,6 +36,8 @@ export class ProjectileSystem {
       tx: fin(p.to ? p.to.x : (target ? target.x : fx), fx),
       ty: fin(p.to ? p.to.y : (target ? target.y : fy), fy),
       speed: Number.isFinite(p.speed) && p.speed >= 0 ? p.speed : PROJECTILE_SPEED,
+      life: p.life > 0 ? p.life : 0,
+      made: this.battle.tickCount ?? -1,
       onHit: p.onHit ?? null,
       visual,
       speedChangeable,
@@ -56,6 +60,7 @@ export class ProjectileSystem {
     const moving = this.list;
     this.list = []; // flight hooks may spawn projectiles; those start moving on the next update.
     for (const p of moving) {
+      if (p.made === this.battle.tickCount) { keep.push(p); continue; }
       p.age += dt;
       if (p.target) {
         if (p.target.alive && !p.target.hidden && p.target.deploySeq === p.tseq) { p.tx = fin(p.target.x, p.tx); p.ty = fin(p.target.y, p.ty); }
@@ -64,8 +69,8 @@ export class ProjectileSystem {
       }
       const dx = p.tx - p.x, dy = p.ty - p.y;
       const d = hypot(dx, dy);
-      const step = p.speed * dt;
-      const lands = d <= step || p.age >= p.maxAge;
+      const step = p.life > 0 ? d * Math.min(1, dt / Math.max(dt, p.life - p.age + dt)) : p.speed * dt;
+      const lands = (p.life > 0 ? p.age >= p.life - 1e-5 : d <= step) || p.age >= p.maxAge;
       if (lands) {
         p.x = p.tx; p.y = p.ty;
       } else {

@@ -300,6 +300,7 @@ test('S3 贵客盈门 (AUTO, SP_FULL): range x-4, ATK / DEF +31 % / +37 %, taunt
     // pushes: the target stays, the other enemy of his range is pushed away (radial)
     const a = h.spawn('enemy_dummy', { pos: [10, 6] }), b = h.spawn('enemy_dummy', { pos: [11, 5] });
     assert.ok(h.runUntil(() => h.hooksOf('attack').some((c) => c.attacker === u), 3), `T${tier}: attacks`);
+    h.landed(); // §37.558: S3's hit is `life` s after the strike; the push is on that landing
     const main = h.hooksOf('attack').find((c) => c.attacker === u).targets[0];
     const other = main === a ? b : a;
     assert.ok(Math.hypot(main.x - (main === a ? 6 : 5), main.y - (main === a ? 10 : 11)) < 1e-6, `T${tier}: the target is not pushed`);

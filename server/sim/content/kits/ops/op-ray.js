@@ -58,7 +58,7 @@
 //   阻回 (PRTS 备注 "获得技力效果无视阻回").
 
 import { num, talentBb, traitBb, skillRec, up } from '../shared/tier1.js';
-import { acquireTargets, effectiveProfile, cutSwing } from '../../../ai.js';
+import { acquireTargets, actionClock, cutSwing, effectiveProfile } from '../../../ai.js';
 import { sortEnemyTargets } from '../../../targeting.js';
 import { bodyInRange } from '../../../body.js';
 import { PUSH_DIRECTIONAL_MIN_DIST } from '../../../constants.js';
@@ -109,11 +109,13 @@ export default {
       const s3on = !!(unit.skill && unit.skill.active && unit.skill.id === S3);
       return Math.max(0.05, num(unit.base?.bat, 1.6) + (s3on ? num(b3.reload_interval) : 0));
     };
-    const startReload = (unit) => {
+    /** The reload is an attack of hers with a time of its own (its clip's, stretched over it): the next action follows it at once. */
+    const reload = (battle, unit) => actionClock(unit, battle.tickCount, reloadInterval(unit));
+    const startReload = (battle, unit) => {
       const m = unit.mem;
       m.rayReloading = true;
       if ((unit.trait.ammo ?? 0) <= 0 && extraAdd > 0) m.rayLoadExtra = (m.rayLoadExtra ?? 0) + extraAdd;   // HUN-X
-      unit.atkCd = reloadInterval(unit);
+      reload(battle, unit);
     };
     const finishReload = (unit) => {
       const m = unit.mem;
@@ -132,6 +134,8 @@ export default {
         // 猎手 (PRTS 分支特性信息): her own reload, an action of the attack loop (canAttack runs once the cooldown is over)
         install(battle, unit) {
           resetTrait(unit);
+          // S2 and S3 restart her attack (重置普攻, §37.556): a reload under way starts over
+          unit.attackAnew = () => (unit.mem.rayReloading ? reloadInterval(unit) : 0);
           battle.on('deploy', (ctx) => { if (ctx.unit === unit) resetTrait(unit); }, { owner: unit });
         },
         canAttack(battle, unit) {
@@ -139,10 +143,10 @@ export default {
           if (m.rayReloading) finishReload(unit);
           const max = ammoMax(unit), ammo = unit.trait.ammo ?? 0;
           if (m.rayFill) {   // S3: no attack until the magazine is full
-            if (ammo < max) { startReload(unit); return false; }
+            if (ammo < max) { startReload(battle, unit); return false; }
             m.rayFill = false;
           }
-          if (ammo <= 0 || (ammo < max && !acquireTargets(battle, unit, effectiveProfile(unit)).length)) { startReload(unit); return false; }
+          if (ammo <= 0 || (ammo < max && !acquireTargets(battle, unit, effectiveProfile(unit)).length)) { startReload(battle, unit); return false; }
           return true;
         },
         afterAttack(battle, unit) { unit.trait.ammo = Math.max(0, (unit.trait.ammo ?? 0) - 1); },
@@ -182,14 +186,13 @@ export default {
               if (target && target.alive) battle.applyStatus(target, 'bind', { duration: num(b3['attack@unmove_duration'], 2), source: unit });
             },
           },
-          onStart({ unit }) {
+          onStart({ battle, unit }) {
             const m = unit.mem;
             m.rayFill = true;
             m.rayKilled = false;
-            // 立即停止攻击: a swing under way is cut (§37.522) and the reload starts now (one under way is cut to the new
-            // interval)
+            // 立即停止攻击: a swing under way is cut (§37.522) and the reload starts now (one under way anew, at S3's length)
             cutSwing(unit);
-            unit.atkCd = m.rayReloading ? Math.min(unit.atkCd, reloadInterval(unit)) : 0;
+            if (m.rayReloading) reload(battle, unit); else unit.atkCd = 0;
           },
           onEnd({ unit, reason }) {
             const m = unit.mem;

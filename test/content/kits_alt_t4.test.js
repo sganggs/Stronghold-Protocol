@@ -11,6 +11,8 @@ import { skillSpecSource } from '../../server/sim/content/index.js';
 import { kitCoverage } from '../../tools/kit-coverage.mjs';
 import { canTargetAlly } from '../../server/sim/targeting.js';
 import { aggregateMods } from '../../server/sim/buffs.js';
+import { clientCast } from '../../server/sim/skills.js';
+import { TICK } from '../../server/sim/constants.js';
 
 const ds = getDefaultSource();
 const C = ds.raw.chess;
@@ -104,6 +106,7 @@ test('信仰搅拌机 S1 铳骑主考官 (自动触发 ⇒ DEFAULT: hurt SP, fir
     h.spawn('enemy_hitter', { pos: [9, 5] });
     assert.ok(h.runUntil(() => h.hooksOf('skillStart').some((c) => c.unit === u), 10), `${id} S1 cast with the next attack`);
     assert.ok(h.runUntil(() => h.hooksOf('skillEnd').some((c) => c.unit === u), 10), 'the armed attack happened');
+    h.landed(); // the triple hit flies (§37.558)
     const skillHits = dmgBy(h, u, (c) => c.dmg.isAttack && c.dmg.isSkill);
     assert.equal(skillHits.length, 3, `${id}: triple hit`);
     assert.equal(new Set(skillHits.map((c) => c.dmg.attackId)).size, 1, 'one attack');
@@ -218,7 +221,7 @@ test('莫斯提马 S2 荒时之锁: a channel — no attack of her own; from fra
     assert.ok(u.skill.activate('test', { free: true }));
     const t0 = h.b.time;
     h.runUntil(() => dmgBy(h, u, tagged('timeLock')).length > 0, 2);
-    approx(h.b.time - t0, 17 / 30, 1 / 60, `${id}: the first strike is the attack event of Skill_Begin`);
+    approx(h.b.time - t0, 18 / 30, 1 / 60, `${id}: the first strike is the attack event of Skill_Begin (frame 17, reached on the 18th tick: §37.557)`);
     h.step();
     for (const e of es) assert.ok(e.s.flags.stun, `${id}: enemy in range stunned`);
     assert.ok(!far.s.flags.stun, 'enemy out of range not stunned');
@@ -654,6 +657,12 @@ test('灵知 S3 失温症: ASPD up, 2 targets (unfrozen first), freezes held unt
     const others = [h.spawn('enemy_dummy', { pos: [10, 6] }), h.spawn('enemy_dummy', { pos: [9, 5] })];
     h.b.applyStatus(frozenOne, 'freeze', { duration: 1 });
     assert.ok(u.skill.activate('test', { free: true }));
+    // a chill already in the air can freeze again once it lands (§37.558); the burst itself thaws
+    const thawed = new Set();
+    h.b.on('skillEnd', (c) => {
+      if (c.unit !== u) return;
+      for (const e of h.enemies()) if (!e.findBuff('freeze')) thawed.add(e.id);
+    });
     assert.equal(u.s.aspd, u.base.aspd + bb.attack_speed);
     assert.ok(h.runUntil(() => h.hooksOf('attack').some((c) => c.attacker === u), 5));
     const first = h.hooksOf('attack').find((c) => c.attacker === u);
@@ -667,7 +676,7 @@ test('灵知 S3 失温症: ASPD up, 2 targets (unfrozen first), freezes held unt
     const shatter = dmgBy(h, u, tagged('shatter'));
     assert.ok(shatter.some((c) => c.target === frozenOne), 'end burst on the frozen enemy');
     for (const c of shatter) assert.ok(c.amount >= atkEnd * bb.atk_scale - 1e-6, 'atk_scale arts (× fragile)');
-    for (const c of shatter) assert.ok(!c.target.findBuff('freeze'), 'thawed');
+    for (const c of shatter) assert.ok(thawed.has(c.target.id), 'thawed');
   }
 });
 
@@ -857,8 +866,8 @@ test('星熊 S1 战意 (TAKE_DAMAGE: DEF/ATK up, no thorns) and S3 力之锯 (AT
     approx(u.s.atk, u.base.atk * (1 + b3.atk), 1e-6, 'S3 ATK');
     const talentDef = u.findBuff('hsguma:def') ? D(id, 2).talents[1].bb.def : 0;
     approx(u.s.def, u.base.def * (1 + b3.def + talentDef), 1e-6, 'S3 DEF');
-    h.run(0.5);
-    assert.equal(dmgBy(h, u, tagged('hsguma:s3')).length, 0, `${id}: no cut in the first half-second`);
+    h.step(11);
+    assert.equal(dmgBy(h, u, tagged('hsguma:s3')).length, 0, `${id}: no cut in the first 0.4 s (§37.559)`);
     h.run(0.5);
     const cuts = dmgBy(h, u, tagged('hsguma:s3'));
     assert.equal(cuts.length, es.length, `${id}: one cut on each enemy in front`);
@@ -886,16 +895,16 @@ test('星熊 S3 力之锯: cuts once a second on the front tile, ignores flyers 
   assert.ok(u.skill.activate('test', { free: true }));
   const t0 = h.b.time;
   const saw = () => dmgBy(h, u, tagged('hsguma:s3'));
-  h.run(0.5);
-  assert.equal(saw().length, 0, 'no cut before 1 s');
+  h.step(11);
+  assert.equal(saw().length, 0, 'no cut before 0.4 s (§37.559)');
   h.run(0.5);
   assert.equal(saw().length, 1);
   assert.equal(saw()[0].target, front);
   assert.ok(Math.abs(saw()[0].dmg.amount - u.s.atk) < 1e-4, 'pre-mitigation amount is her ATK');
   assert.ok(saw()[0].amount < saw()[0].dmg.amount - 1, 'DEF reduces the HP lost');
-  assert.ok(Math.abs(saw()[0].t - (t0 + 1)) < 0.05, `first cut at ${saw()[0].t - t0}`);
-  h.run(0.5);
-  assert.equal(saw().length, 1, 'not again at 1.5 s');
+  assert.ok(Math.abs(saw()[0].t - (t0 + 0.4)) < 0.05, `first cut at ${saw()[0].t - t0}`);
+  h.run(0.4);
+  assert.equal(saw().length, 1, 'not again at 1.3 s');
   h.run(0.5);
   assert.equal(saw().length, 2);
   assert.ok(Math.abs(saw()[1].t - saw()[0].t - 1) < 0.05, 'ASPD does not change the 1 s interval');
@@ -913,7 +922,7 @@ test('星熊 S3 力之锯: cuts once a second on the front tile, ignores flyers 
   assert.equal(saw().length, n, 'cuts stop when the skill ends');
   assert.ok(h.runUntil(() => h.hooksOf('attack').some((c) => c.attacker === u && c.t > t0 + u.skill.duration), 3), 'attacks resume');
 
-  // facing LEFT: the front tile is the other way. A stun does not end the channel [ASSUMED: the text is not 维持技能状态].
+  // facing LEFT: the front tile is the other way. A stun ends the channel (PRTS 备注 「属于维持技能状态」).
   const h2 = battle([U(id, 10, 4, 2)]);
   h2.step();
   const u2 = h2.unit(id);
@@ -921,11 +930,13 @@ test('星熊 S3 力之锯: cuts once a second on the front tile, ignores flyers 
   const leftTile = h2.spawn('enemy_dummy', { pos: [10, 3] });
   const rightTile = h2.spawn('enemy_dummy', { pos: [10, 5] });
   assert.ok(u2.skill.activate('test', { free: true }));
-  h2.b.applyStatus(u2, 'stun', { duration: 5 });
   h2.run(1);
   const cuts2 = dmgBy(h2, u2, tagged('hsguma:s3'));
-  assert.deepEqual(cuts2.map((c) => c.target), [leftTile], 'front tile follows facing, and stun does not cancel the tick');
+  assert.deepEqual(cuts2.map((c) => c.target), [leftTile], 'front tile follows facing');
   assert.equal(cuts2.some((c) => c.target === rightTile), false);
+  h2.b.applyStatus(u2, 'stun', { duration: 5 });
+  h2.step(2);
+  assert.equal(u2.skill.active, false, 'the stun ends it');
   checkInvariants(h.b);
   checkInvariants(h2.b);
 });
@@ -1051,7 +1062,8 @@ test('焰尾 S2 “红松林”: +11/12 DP; ≤ 6 enemies around: 2 × atk_scale
     const victims = new Set(hits.map((c) => c.target));
     assert.equal(victims.size, bb.max_target, `${id}: ≤ ${bb.max_target} enemies`);
     assert.equal(hits.length, 2 * bb.max_target, 'two hits each');
-    assert.deepEqual([...new Set(hits.map((c) => Math.round((c.t - t0) * 30)))], [15, 21], 'on the clip’s strike frame and 0.2 s later (§37.548)');
+    const frames = clientCast(u.def, u.s.intervalExact).hits.map((s) => Math.round(s / TICK));
+    assert.deepEqual([...new Set(hits.map((c) => Math.round((c.t - t0) * 30)))], frames, 'on the clip’s strike frame and 0.2 s later (§37.557)');
     for (const c of hits) approx(c.amount, u.s.atk * bb.atk_scale, 1e-6);
     for (const e of victims) assert.ok(e.s.flags.stun);
     for (const a of [u, ally]) {
@@ -1302,7 +1314,11 @@ test('卡涅利安 S3 食噬之印: wider range, ATK ramps to +atk over the skil
     assert.ok(m && m.stacks === 5 && m.source === u, `${id}: marks capped at 5 (${m?.stacks})`);
     const hits = dmgBy(h, u, (c) => c.dmg.isAttack && c.target === e);
     const last = hits[hits.length - 1];
-    approx(last.amount / (u.s.atk), 1 + bb['attack@damage_scale'] * 5, 0.05, '+100 % with 5 marks');
+    // the shot strikes with the atk of its own tick; the ramp has climbed on by the sample (§37.558)
+    const tSkill = h.hooksOf('skillStart').find((c) => c.unit === u).t;
+    const steps = Math.min(20, Math.floor(last.t - tSkill + 1e-9));
+    const atkThen = u.base.atk * (1 + bb.atk * steps / 20);
+    approx(last.amount / atkThen, 1 + bb['attack@damage_scale'] * 5, 0.05, '+100 % with 5 marks');
     h.runUntil(() => !u.skill.active, sk.duration);
     assert.ok(!e.findBuff('billro:mark'), 'marks end with the skill');
     assert.ok(!u.findBuff('billro:s3atk'));

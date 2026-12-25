@@ -30,8 +30,8 @@ function wanqin(_bb, chess, def) {
       },
       onTick({ battle, unit, dt }) {
         tickDp(battle, unit, 'wanqinDp', dt);
-        // [ASSUMED] the heal pulse is once per elapsed second: the text says 每秒 and the blackboard has no heal interval
-        // (wanqin_s_2[cost].interval is the DP drip).
+        // the heal: an attack of the skill's own that lasts 1 s and heals as it ends (mode S2: `_cooldown` 1, no strike frame; §37.559) — the
+        // blackboard's wanqin_s_2[cost].interval is the DP drip's
         unit.mem.wanqinHeal = (unit.mem.wanqinHeal ?? 0) + dt;
         const scale = num(sbb['attack@heal_scale']);
         const g = gridOf(rec);

@@ -9,6 +9,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
+import { swingPlan, startClock, runClock, attackDue } from '../../server/sim/attackClock.js';
+import { TICK } from '../../server/sim/constants.js';
 import { KITTED_CHARS, OPERATOR_KITS, KITS } from '../../server/sim/content/kits/index.js';
 import { diyPool, validateDiyPicks } from '../../shared/diy.js';
 
@@ -28,6 +30,17 @@ const talentOf = (tier, elite, mod, i) => {
   return m?.talentChanges.find((t) => t.talentIndex === i)?.bb ?? formOf(tier, elite).talents.find((t) => t.index === i).bb;
 };
 const approx = (a, b, msg, eps = 1e-6) => assert.ok(Math.abs(a - b) <= eps * Math.max(1, Math.abs(b)), `${msg}: ${a} vs ${b}`);
+/** Seconds from a store's attack check to the next one (§37.557). Her clip is a `group`, so the interval is not the filled one: T rounded up, plus one tick. */
+function storeGap(clip, T) {
+  const clock = { atkCd: 0, atkEnd: -1, atkFull: false, atkHeld: false, altCd: 0, _cdTick: 0 };
+  startClock(clock, 0, T, swingPlan(clip, T));
+  for (let tick = 1; tick < 600; tick++) {
+    const due = attackDue(clock, tick);
+    runClock(clock, tick);
+    if (due) return tick * TICK;
+  }
+  throw new Error(`no store gap for T=${T}`);
+}
 const dummy = (key, o = {}) => enemyRec({ key, hp: 1e9, speed: 0, mass: 0, ...o });
 const ENEMIES = { enemy_dummy: dummy('enemy_dummy'), enemy_fly: dummy('enemy_fly', { motion: 'FLY' }) };
 const FORMS_ALL = [[5, false, null], [6, false, null], ...[5, 6].flatMap((t) => [null, MSCY].map((m) => [t, true, m]))];
@@ -98,7 +111,8 @@ test('trait + T1: with no target her attack check stores one energy (an attack a
     approx(h.b.time - t1, 3 * 100 / 115, `${label(f)}: the next one an attack interval later (set at the store, before MSC-Y)`, 0.03);
     const t2 = h.b.time;
     h.runUntil(() => stored(u).t === 1, 10);
-    approx(h.b.time - t2, 3 * 100 / (115 + msc), `${label(f)}: then at the interval of ASPD ${115 + msc}`, 0.03);
+    // the check that stored the second energy restarted the clock at this ASPD (§37.557)
+    approx(h.b.time - t2, storeGap(u.def.attackAnim, 3 * 100 / (115 + msc)), `${label(f)}: then at the interval of ASPD ${115 + msc}`, 1e-9);
     storeUp(h, u, 1, 0);
     approx(u.s.aspd, 100 + msc, `${label(f)}: a 转置能量: the ASPD +15 goes`);
     approx(u.s.atk, u.base.atk * 1.12, `${label(f)}: ATK +12 %`);

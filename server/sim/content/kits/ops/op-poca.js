@@ -27,8 +27,9 @@
 //   as the base talent].
 // - S1 攻击力强化·γ型 (30 s): ATK +atk. S2 分裂射击 (60 s): ATK +atk, attack@max_target targets.
 // - S3 雪崩击 (6 / 7 s): ATK +atk; at the cast, harpoons link the max_target heaviest enemies of her range (her own target
-//   order); each linked enemy is 束缚 (bind) while linked and takes one attack every hit_interval s, hit_duration /
-//   hit_interval attacks in all, the first as the harpoons land (the tick after the cast) [ASSUMED] — her own attacks (Battle.forceAttack:
+//   order). They leave her 0.566 s after the cast (skchr_poca_3 `_preDelay`) at 10 tiles a second (projectile_chr_poca_s3) and hold for
+//   hit_duration s from then on, the skill with them (§37.559); each enemy they reach is 束缚 (bind) while linked and takes one attack as
+//   its harpoon lands and one every hit_interval s after that — her own attacks (Battle.forceAttack:
 //   every attack rider of hers applies), instant along the links; she makes no other attack meanwhile [ASSUMED: the
 //   strikes are what "每秒受到一次攻击" names]. PRTS 备注: a link breaks when its enemy is knocked out, 离地 (OUT_OF_GROUND —
 //   no enemy of the mode holds it) or 消失 (hidden), every link at once when she is stunned / frozen / silenced, and the
@@ -37,6 +38,8 @@
 import { num, talentBb, moduleBb, moduleOn, traitBb, skillRec, statBuff, onHitBy, enemiesInGrid, up } from '../shared/tier1.js';
 import { hasHp } from '../../../attack.js';
 import { hypot } from '../../../detmath.js';
+import { waitTicks } from '../../../ai.js';
+import { TICK } from '../../../constants.js';
 
 const S1 = 'skcom_atk_up[3]';
 const S2 = 'skchr_poca_2';
@@ -44,6 +47,8 @@ const S3 = 'skchr_poca_3';
 /** 【乌萨斯学生自治团】: character_table teamId `student` (古米, 凛冬, 烈夏, 苦艾, 真理, 早露, 怒潮凛冬); data/chess.json has no team id. */
 const STUDENTS = new Set(['char_196_sunbr', 'char_115_headbr', 'char_194_leto', 'char_405_absin', 'char_195_glassb',
   'char_197_poca', 'char_1051_headb2']);
+/** S3's harpoons: the ticks from the cast to their throw, and their speed (tiles / s). */
+const HARPOON_AT = waitTicks(0.566), HARPOON_SPEED = 10;
 /** PRTS 学生楷模 备注: the SIE-Y extra is re-read every 0.3 s (and at every skill start). */
 const STUDENT_TICK = 0.3;
 const STUDENT_KEY = 'talent:poca:students';
@@ -68,18 +73,13 @@ export default {
     const hidden = moduleBb(chess);
     const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2), b3 = bbOf(chess, S3);
 
-    /** S3: the links of the running cast (unit.mem.pocaS3 = { links: Set, left, timer }). */
+    /** S3: the links of the running cast (unit.mem.pocaS3 = { t: ticks since the cast, links }). */
     const unbind = (battle, unit, e) => {
       const b = e.findBuff('bind');
       if (b && b.source === unit) battle.removeBuff(e, b);
     };
     const linkBroken = (e) => !e.alive || !e.deployed || e.hidden || !!e.s.flags.outOfGround;
-    const strike = (battle, unit, st) => {
-      const targets = [...st.links].filter((e) => !linkBroken(e));
-      if (!targets.length || !unit.canAct || st.left <= 0) return;
-      st.left--;
-      battle.forceAttack(unit, targets);
-    };
+    const strike = (battle, unit, targets) => { if (targets.length && unit.canAct) battle.forceAttack(unit, targets, { clip: null }); };
 
     return {
       skills: {
@@ -92,22 +92,9 @@ export default {
           attack: { noAttack: true, projectile: 'beam' },
           onStart({ battle, unit, skill }) {
             const links = enemiesInGrid(battle, unit, null, { n: count(b3.max_target, 3), priority: 'heaviest', canHitFly: true });
-            const st = { links: new Set(links), left: count(num(b3.hit_duration, skill.duration) / Math.max(0.1, num(b3.hit_interval, 1)), 6), timer: null };
-            unit.mem.pocaS3 = st;
-            for (const e of links) {
-              battle.applyStatus(e, 'bind', { duration: skill.timeLeft, source: unit });
-              battle.fx('harpoon', { x: e.x, y: e.y, id: unit.id, target: e.id });
-            }
-            // the harpoons land on the next tick (after the cast's skillStart handlers — 学生楷模's re-read), then every
-            // hit_interval s
-            st.timer = battle.after(0, () => {
-              if (unit.mem.pocaS3 !== st) return;
-              strike(battle, unit, st);
-              st.timer = battle.every(Math.max(0.1, num(b3.hit_interval, 1)), (b, sc) => {
-                if (unit.mem.pocaS3 !== st || st.left <= 0) { sc.cancel(); return; }
-                strike(battle, unit, st);
-              }, { owner: unit });
-            }, { owner: unit });
+            // enemy → the tick its harpoon reached it in (null: still on its way)
+            unit.mem.pocaS3 = { t: 0, links: new Map(links.map((e) => [e, null])) };
+            skill.extend(HARPOON_AT * TICK);
           },
           onTick({ battle, unit, skill }) {
             const st = unit.mem.pocaS3;
@@ -115,15 +102,25 @@ export default {
             const f = unit.s.flags;
             // PRTS 雪崩击 备注 「链接可被晕眩/冻结/沉默效果打断」: a stun status (not the stun flag 沉睡 / 浮空 also set), freeze, silence
             if (unit.findBuff('stun') || f.freeze || f.silence) { skill.end('interrupted'); return; }
-            for (const e of [...st.links]) if (linkBroken(e)) { st.links.delete(e); unbind(battle, unit, e); }
-            if (!st.links.size) skill.end('unlinked');
+            for (const [e, at] of [...st.links]) if (linkBroken(e)) { st.links.delete(e); if (at != null) unbind(battle, unit, e); }
+            if (!st.links.size) { skill.end('unlinked'); return; }
+            const every = waitTicks(Math.max(0.1, num(b3.hit_interval, 1)));
+            strike(battle, unit, [...st.links].filter(([, at]) => at != null && (battle.tickCount - at) % every === 0).map(([e]) => e));
+            if (++st.t !== HARPOON_AT || unit.mem.pocaS3 !== st) return;
+            for (const e of st.links.keys()) {
+              battle.fx('harpoon', { x: e.x, y: e.y, id: unit.id, target: e.id });
+              battle.addProjectile({ from: unit, target: e, speed: HARPOON_SPEED, visual: 'none', source: unit, onHit: ({ target }) => {
+                if (!target || unit.mem.pocaS3 !== st || !st.links.has(e)) return;
+                st.links.set(e, battle.tickCount);
+                battle.applyStatus(e, 'bind', { duration: skill.timeLeft, source: unit });
+                strike(battle, unit, [e]);
+              } });
+            }
           },
           onEnd({ battle, unit }) {
             const st = unit.mem.pocaS3;
             unit.mem.pocaS3 = null;
-            if (!st) return;
-            if (st.timer) st.timer.cancel();
-            for (const e of st.links) unbind(battle, unit, e);
+            for (const [e, at] of st?.links ?? []) if (at != null) unbind(battle, unit, e);
           },
         },
       },

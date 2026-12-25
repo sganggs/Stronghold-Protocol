@@ -2,6 +2,7 @@
 // Conventions of the tier-6 kits: ../shared/tier6.js; kit contract and rules: ../README.md.
 
 import { COLS } from '../../../constants.js';
+import { attackUnused, restartAttackCycle } from '../../../ai.js';
 import {
   num, bv, tbb, live, onDefaultSkill, instantKind, ABNORMAL, hasAbnormal, cleanseAbnormal,
 } from '../shared/tier6.js';
@@ -66,7 +67,7 @@ function lumen(bb, chess, def) {
       ammo: Math.max(1, Math.floor(num(bb['attack@trigger_time'], 4))),
       mods: { atkPct: num(bb.atk), aspd: num(bb.attack_speed) },
       attack: { healScale: 1 },
-      onHit({ battle, unit, target }) { if (unit.mem.lumenAbn && target) cleanse(battle, target); },
+      onHit({ battle, target, profile }) { if (profile?.cleanses && target) cleanse(battle, target); },
       onAttack(ctx) { // only heals on abnormal targets consume a bullet (engine: ctx.noAmmo — no bullet, no ammoUsed)
         if (!ctx.unit.mem.lumenAbn) ctx.noAmmo = true;
         ctx.unit.mem.lumenAbn = false;
@@ -80,16 +81,16 @@ function lumen(bb, chess, def) {
           const abn = abnormalAllies(battle, unit);
           unit.mem.lumenAbn = abn.length > 0;
           if (abn.length) ctx.targets = [abn[0]];
-          if (ctx.profile && ctx.profile !== unit.profile) ctx.profile.healScale = abn.length ? hs : 1;
+          if (ctx.profile && ctx.profile !== unit.profile) { ctx.profile.healScale = abn.length ? hs : 1; ctx.profile.cleanses = abn.length > 0; }   // (this attack's own copy)
         }, { owner: unit });
         battle.on('tick', () => { // abnormal allies at full HP are healed too
           const sk = unit.skill;
-          if (!sk?.active || !unit.canAct || unit.atkCd > 0 || unit.s.flags.disarm) return;
+          if (!sk?.active || !unit.canAct || !attackUnused(battle, unit) || unit.s.flags.disarm) return;
           if (battle.injuredAlliesInKeys(unit.rangeKeys, unit).length) return;
           const abn = abnormalAllies(battle, unit);
           if (!abn.length) return;
           battle.forceAttack(unit, [abn[0]]);
-          unit.atkCd = unit.s.interval;
+          restartAttackCycle(battle, unit);
         }, { owner: unit });
       } },
       { install(battle, unit) { // 凡人之愿: healed targets gain 抵抗

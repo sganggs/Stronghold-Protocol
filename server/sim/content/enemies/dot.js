@@ -75,13 +75,14 @@ function kitTank(ab, e) {
   const init = Math.min(max, Math.max(0, num(spd && spd.initSp, 0)));
   return [{
     spawn(b, e2, a) { a.sp = init; a.skill = false; e2.profile.canTarget = (u) => !!u.ground && !u.isFlying; },
-    // SP full: this attack is 秽蚀轰击 (a blocked hit lands at once, inside this attack, while `a.skill` is set) — the
-    // client is told its skill slot (castSlot, display only)
+    // SP full: this attack is 秽蚀轰击 — the client is told its skill slot (castSlot, display only). A blocked hit lands at once, inside this
+    // attack, while `a.skill` is set; the shell of a swing that started before the block lands later (`a.shell`: its attack)
     before(c, b, e2, a) { a.skill = a.sp >= max; if (a.skill) castSlot(b, e2, sk); },
-    hitOut(c, b, e2, a) { if (c.dmg.isAttack && !a.skill && c.target === e2.blockedBy) c.dmg.amount *= melee; },
+    hitOut(c, b, e2, a) { if (c.dmg.isAttack && !a.skill && c.dmg.attackId !== a.shell && c.target === e2.blockedBy) c.dmg.amount *= melee; },
     attack(c, b, e2, a) {
       if (!a.skill) { a.sp = Math.min(max, a.sp + 1); return; }
       a.skill = false;
+      a.shell = c.attackId;
       a.sp = 0;
       const t = c.targets[0];
       if (t) pollution(b, e2, t.x, t.y, TANK_ZONE_RADIUS, s.projectile_life_time ?? 0, s.polluted_damage_low ?? 0, s.polluted_damage_high ?? 0);

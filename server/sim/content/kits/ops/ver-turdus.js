@@ -85,11 +85,7 @@ function turdus(_bb, chess) {
         onCast({ battle, unit }) {
           const primary = burstPrimary(battle, unit);
           if (!primary) return;
-          const reached = [];
-          unit.mem.turdusReached = reached;
-          try { battle.forceAttack(unit, [primary]); } finally { unit.mem.turdusReached = null; }
-          const heal = unit.s.atk * healScale;
-          for (const a of reached) if (a.alive && a.deployed) giveBurst(battle, unit, a, dur, heal);
+          battle.forceAttack(unit, [primary], { mark: { dur, heal: unit.s.atk * healScale } });
         },
       };
     }
@@ -106,7 +102,6 @@ function turdus(_bb, chess) {
         battle.heal(unit, to, amount, opts);
       };
       const continueChain = (primary) => {
-        if (!primary) return;
         let count = saved.count;
         if (unit.skill?.active && unit.skill.id === S1) count += s1extra;
         let base = healBase(unit);   // × tScale from the first 乌啾 on
@@ -131,22 +126,17 @@ function turdus(_bb, chess) {
         if (isTurdus(primary)) base *= tScale;
         freeJumps();
         while (k < count - 1 && jump(k + 1)) { k++; freeJumps(); }   // loop-cap: the hops of the trait, S1's too
-        if (unit.mem.turdusReached) unit.mem.turdusReached.push(...reached);
+        return reached;
       };
-      battle.on('beforeAttack', (ctx) => {
-        if (ctx.attacker !== unit) return;
-        unit.mem.turdusChain = !!(ctx.targets && ctx.targets.length);
-      }, { owner: unit, priority: -50 });
-      battle.on('attack', (ctx) => {
-        if (ctx.attacker !== unit || !unit.mem.turdusChain) return;
-        try { continueChain(ctx.targets && ctx.targets[0]); } finally { unit.mem.turdusChain = false; }
+      // the chain goes on as its first heal lands (§37.558); S2's gives everyone it reaches both effects
+      battle.on('healLanded', (ctx) => {
+        if (ctx.healer !== unit) return;
+        const reached = continueChain(ctx.target), m = ctx.mark;
+        if (m) for (const a of reached) if (a.alive && a.deployed) giveBurst(battle, unit, a, m.dur, m.heal);
       }, { owner: unit });
       battle.on('heal', (ctx) => {
         // the chain's first heal (doHeal's own): the hops carry the factor already
-        if (!unit.mem.turdusChain || ctx.source !== unit || !isTurdus(ctx.target)) return;
-        const o = ctx.opts || {};
-        if (o.turdusHop || o.regen || o.turdusHoT) return;
-        ctx.amount *= tScale;
+        if (ctx.source === unit && ctx.opts?.attack && isTurdus(ctx.target)) ctx.amount *= tScale;
       }, { owner: unit });
     },
   };

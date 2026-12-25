@@ -6,7 +6,7 @@
 //   f.of(v)                               the unit's plan and state (resolved once per battle id), or null
 //   f.owns(unitKey, binding)              a TalentFx binding that is a floating unit's look (FunnelFx draws it)
 //   f.castStart(src, tgt, kind, info)     the funnel shot's casts that start with the owner's wind-up
-//   f.attack(src, tgt, kind, time, again, wound) → { skipBody } | null   the owner's 'atk': its units' part
+//   f.attack(src, tgt, kind, time, again, wound, dur) → { skipBody } | null   the owner's 'atk': its units' part
 //   f.damage(v, time, type)               an HP 'dmg' on v: an attached unit's hit lands (its lunge)
 //   f.skill(v, on) / f.simFx(kind, x, y, extra) / f.sync(views) / f.release(v) / f.keys(views) / f.clear()
 //
@@ -293,7 +293,7 @@ export class FunnelFx {
    * b.ev 'atk' of `src` (FxWiring.attack, after the mode's own casts): its units' part (module header). Returns
    * { skipBody } (the body shot of another target of the same attack is not flown), or null for a unit with none.
    */
-  attack(src, tgt, kind, time, again = false, wound = false) {
+  attack(src, tgt, kind, time, again = false, wound = false, dur = this.w._flightTime(src, tgt, kind)) {
     const U = this.active() ? this.of(src) : null;
     if (!U || !tgt || !kind || kind === 'none') return null;
     const mode = this._mode(U, src);
@@ -304,7 +304,7 @@ export class FunnelFx {
       if (!g || again) return { skipBody: false };
       this._casts(U, g, wound ? 'strike' : 'all');
       const proj = g.projectileKey ? this.w.idx.projectiles[g.projectileKey] : null;
-      if (proj) this.w._fly(proj, src, tgt, kind, time, g.mount != null ? { mount: g.mount } : {});
+      if (proj) this.w._fly(proj, src, tgt, kind, time, g.mount != null ? { mount: g.mount, dur } : { dur });
       return { skipBody: false };
     }
     // a mode whose units hit on the kit's 'drone' fx (洛洛 S2, 耶拉 S2): her attack is her own shot only
@@ -314,7 +314,7 @@ export class FunnelFx {
     const j = U.targets.length;
     U.targets.push(tgt);
     const tid = idOf(tgt);
-    const window = this.w._flightTime(src, tgt, kind) + HIT_WINDOW;
+    const window = dur + HIT_WINDOW;
     if (j === 0) {
       // one target: the body hit, then the units' (their count: the hits after it); a normal attack's units
       // (MultiFunnelsNormalAttack) leave with it, a skill mode's with their own hit (its units may be remote: a 'drone'

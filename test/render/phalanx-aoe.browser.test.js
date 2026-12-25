@@ -3,7 +3,8 @@
 // is simulated in Node and its frames are fed to the real field view (public/dev/render-demo.html, real Spine models)
 // the way the client runner does. Each of her attacks strikes every enemy on her range at once (the 阵法术师 group
 // attack, sim/professions.js `rangeAoe`): the field draws a strike line from her to each of the five in the same frame
-// and every one of them shows its damage number.
+// and every one of them shows its damage number. The official effects are off (`fx=off`): where they are extracted they draw her
+// attack in place of the lines.
 //
 // Opt-in (starts Chrome): RENDER_E2E=1 node --test test/render/phalanx-aoe.browser.test.js
 // Chrome path: $CHROME_PATH or the macOS default. Screenshot → test/e2e/out/phalanx-aoe.png.
@@ -66,7 +67,7 @@ describe('阵法术师 group attack in headless Chrome (community report E3)', {
     page.on('response', (r) => { if (r.status() >= 400) problems.push(`HTTP ${r.status()} ${r.url()}`); });
     try {
       await page.setViewport({ width: 1280, height: 720 });
-      await page.goto(`http://127.0.0.1:${srv.port}/dev/render-demo.html?scene=normal-m01&paused=1&panel=0`);
+      await page.goto(`http://127.0.0.1:${srv.port}/dev/render-demo.html?scene=normal-m01&paused=1&panel=0&fx=off`);
       await page.waitForFunction('window.__demo && (window.__demo.ready || window.__demo.error)', { timeout: 30000 });
       await page.evaluate((meta) => {
         const v = window.__demo.view;

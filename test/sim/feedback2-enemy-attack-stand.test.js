@@ -57,8 +57,9 @@ test('data: every enemy with a real attack clip carries it as attackAnim (the cl
   }
   assert.ok(n > 200, `${n} enemies`);
   // the ranged attackers of the report
-  assert.deepEqual(enemies.enemy_1019_jshoot.attackAnim, { clip: 'Attack', dur: 1, hit: 0.533 });
-  assert.deepEqual(enemies.enemy_1168_dumage.attackAnim, { clip: 'Attack', dur: 1.2, hit: 0.633 });
+  // (with the client's timing: its shot flies 10 tiles a second, its blow at a blocker is an attack of its own, §37.557 / §37.558)
+  assert.deepEqual(enemies.enemy_1019_jshoot.attackAnim, { clip: 'Attack', dur: 1, hit: 0.533, shot: 10, blocked: { clip: 'Attack', dur: 1, hit: 0.533, max: 1.1, shot: 0 } });
+  assert.deepEqual(enemies.enemy_1168_dumage.attackAnim, { clip: 'Attack', dur: 1.2, hit: 0.633, shot: 10 });
 });
 
 test('隐形弩手 with an operator in range stands for its 1.0 s Attack clip at every attack (0.533 s wind-up + 0.467 s), then walks', () => {
@@ -83,17 +84,19 @@ test('隐形弩手 with an operator in range stands for its 1.0 s Attack clip at
 test('the stand shortens with the clip when the attacks come quicker than the clip: an enemy attacking every 1 s with a 2 s clip never walks while it has a target', () => {
   const quick = { ...enemyRec({ key: 'enemy_quick', hp: 1e9, atk: 1, range: 2.5, bat: 1, speed: 1 }), attackAnim: { clip: 'Attack', dur: 2, hit: 1 } };
   // §37.522: 1 s hit (30 frames) of a 2 s clip, interval 1 s → floor(30 × 30/60) + 1 = 16 frames; the stand stays the sped
-  // clip (2 / (2/1) = 1 s): the rest after the strike 1 − 16/30 = 14/30. Wind-up + rest = the interval, so it never walks.
+  // clip (2 / (2/1) = 1 s): the rest after the strike 1 − 16/30 = 14/30, and the two ticks until it would walk (§37.557): its next
+  // attack starts first, so it never does.
   const st = attackStand({ def: { attackAnim: { dur: 2, hit: 1 } }, s: { interval: 1 }, profile: {} });
   assert.equal(strikeFrames(1, 2, 1), 16);
   assert.equal(Math.round(st.wind * 30 * 1e6) / 1e6, 16);
-  assert.equal(Math.round(st.rest * 30 * 1e6) / 1e6, 14);
+  assert.equal(Math.round(st.rest * 30 * 1e6) / 1e6, 14 + 2);
   const h = makeBattle({
     defs: { chess: { t_a: chessRec({ id: 't_a', stats: { maxHp: 1e9, atk: 0 } }) }, enemies: { enemy_quick: quick } },
     units: [{ chessId: 't_a', row: 10, col: 6 }], enemies: [{ key: 'enemy_quick', pos: [9, 8] }], content: 'none', autoFinish: false, timeLimit: 60, hooks: ['attack'],
   });
   const { log, atks } = trace(h, 6);
   assert.ok(atks.length >= 5, `${atks.length} attacks`);
+  assert.deepEqual([...new Set(atks.slice(1).map((t, i) => Math.round((t - atks[i]) / TICK)))], [32], 'one attack in its interval and the two ticks between (ATTACK → MOVE → ATTACK)');
   assert.equal(walked(log, atks[0], atks.at(-1)), 0, 'stands from the first attack on');
 });
 
@@ -130,8 +133,8 @@ test('no attack clip known: ATTACK_PAUSE after the strike and no wind-up stand; 
   h.runUntil(() => e.lastAttackAt >= 0, 2);
   assert.ok(Math.abs(e.lastAttackAt - (TICK + 0.5)) < TICK + 1e-6, `struck at the damage frame (${e.lastAttackAt.toFixed(3)})`);
   h.step();
-  // the rest of the 3 s clip after the strike — the strike on frame 16 (the frame after the 0.5 s strike frame, §37.522)
-  assert.ok(Math.abs(e.atkStandUntil - (e.lastAttackAt + 3 - 16 * TICK)) < 1e-6, 'stands the rest of the clip after the strike');
+  // the rest of the 3 s clip after the strike — the strike on frame 16 (the frame after the 0.5 s strike frame, §37.522) —, walking two ticks later
+  assert.ok(Math.abs(e.atkStandUntil - (e.lastAttackAt + 3 - 16 * TICK + 2 * TICK)) < 1e-6, 'stands the rest of the clip after the strike');
   h.run(0.5);
   const x0 = e.x;
   h.b.applyStatus(e, 'stun', { duration: 0.5 });
@@ -171,8 +174,9 @@ test('a ranged enemy with a target in range on a WAIT checkpoint leaves when the
   assert.ok(sniper.attacks >= 2 && quick.attacks >= 5);
   assert.ok(Math.abs(sniper.waited - free.waited) < 1e-9 && Math.abs(quick.waited - free.waited) < 1e-9, `the wait ends at ${free.waited.toFixed(2)} s for all three`);
   // it walks on once the attack clip running at the end of the wait is over (since 0.2.0 the first strike at its 0.5 s
-  // damage frame, the next one 2.7 s later at 3.2 s: its clip until 3.7 s; it used to strike at once — until 3.2 s)
-  assert.ok(sniper.moved > free.moved && sniper.moved <= 3.7 + 2 * TICK, `leaves at ${sniper.moved?.toFixed(2)} s (no target: ${free.moved.toFixed(2)} s)`);
+  // damage frame, the next one 2.7 s later at 3.2 s: its clip until 3.7 s; it used to strike at once — until 3.2 s); an interval longer
+  // than the clip takes a tick more, and it walks two ticks after its attack is over (§37.557)
+  assert.ok(sniper.moved > free.moved && sniper.moved <= 3.7 + 5 * TICK, `leaves at ${sniper.moved?.toFixed(2)} s (no target: ${free.moved.toFixed(2)} s)`);
   assert.equal(quick.moved, null, 'an enemy attacking quicker than its clip stands while the target stays in range');
 });
 

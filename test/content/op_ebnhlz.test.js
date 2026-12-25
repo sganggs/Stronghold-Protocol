@@ -11,7 +11,6 @@ import { readFileSync } from 'node:fs';
 import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
 import { KITTED_CHARS, OPERATOR_KITS, KITS } from '../../server/sim/content/kits/index.js';
 import { diyPool, validateDiyPicks } from '../../shared/diy.js';
-import { frameInterval } from '../../server/sim/units.js';
 
 const load = (f) => JSON.parse(readFileSync(new URL(`../../data/${f}.json`, import.meta.url), 'utf8'));
 const CHESS = load('chess');
@@ -124,8 +123,8 @@ test('trait + T1 强弱法: no target ⇒ one energy per attack interval (an att
     assert.deepEqual([N, E], [mod === MX ? 4 : 3, 1], `${label(f)}: times / times_2`);
     assert.deepEqual(stored(u), { n: 1, e: 0 }, `${label(f)}: the first at once (his attack is ready at deployment)`);
     const first = [h.b.time, u.atkCd];
-    // (the cooldown runs whole frames: units.js frameInterval, §37.521)
-    approx(first[1], frameInterval(u.base.bat * 100 / u.base.aspd), `${label(f)}: then a full interval`, 1e-6);
+    // armed with the exact attack time, before MSC-Y's holding ASPD (§37.557)
+    approx(first[1], u.base.bat * 100 / u.base.aspd, `${label(f)}: then a full interval`, 1e-6);
     const log = [first, ...storeUp(h, u, N, E)];
     assert.equal(log.length, N + E, `${label(f)}: ${N} + ${E} stores`);
     for (let i = 1; i < log.length; i++) approx(log[i][0] - log[i - 1][0], log[i - 1][1], `${label(f)}: store ${i + 1} one interval after the last`, 0.02);

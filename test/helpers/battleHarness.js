@@ -40,7 +40,7 @@
 //   autoFinish    end when all enemies are dead (default: true when any spawn is scheduled, else false so a
 //                 battle without enemies keeps running until its time limit)
 //   hooks         list of hook names to capture (default: all DESIGN events)
-// Returned harness: { battle, b, step(n), run(seconds), runUntil(pred|seconds, maxSeconds), runToEnd(maxSeconds), castHits(u, { clip }), begun(u), opened(u),
+// Returned harness: { battle, b, step(n), run(seconds), runUntil(pred|seconds, maxSeconds), runToEnd(maxSeconds), castHits(u, { clip }), begun(u), opened(u), landed(),
 //   unit(idOrChessIdOrUid), allies(), enemies(), enemy(key), spawn(key, opts), events, eventsOf(kind),
 //   hooks, hooksOf(name), invariants(), result(), snapshot() }
 
@@ -139,6 +139,7 @@ export function chessRec(o = {}) {
     ...(o.attackAnim ? { attackAnim: o.attackAnim } : {}),
     ...(o.skillAnims ? { skillAnims: o.skillAnims } : {}),
     ...(o.skillCasts ? { skillCasts: o.skillCasts } : {}),   // how its skills are cast (SkillSpec `cast: 'client'`)
+    ...(o.skillRestarts ? { skillRestarts: o.skillRestarts } : {}),   // when its attack begins anew (skills.js `restarts`)
     ...(o.skillLeads ? { skillLeads: o.skillLeads } : {}),   // the clip a skill starts with (DESIGN §37.550)
   };
   return rec;
@@ -332,6 +333,13 @@ export function makeBattle(opts = {}) {
       while ((sk.cast?.windup || sk.opening) && !battle.finished) battle.step();
       drain();
       return sk.active;
+    },
+    /** Step until every shot and heal on its way has landed (§37.558: they fly at the client's speeds); returns how many ticks that took. */
+    landed(max = 90) {
+      let n = 0;
+      while (battle.projectiles.list.length && n < max && !battle.finished) { battle.step(); n++; }
+      drain();
+      return n;
     },
     /** Ally lookup: board uid first, then chessId / baseId, then engine id. */
     unit(q) {

@@ -68,8 +68,8 @@
 //   stop there and flies it that far). A timed skill the client opens with a clip of its own (data `skillCasts[].opens`, §37.550) runs
 //   from the cast on, holds its attacks until the clip is over, and does what the clip does (`onOpen`, with `hit` / `hits` / `targets`
 //   as `onCast`) on its strike frames. An ammo skill whose last bullet is spent by an attack stays on after that attack
-//   for the rest of the attack's cycle (SkillSpec `ammoTail`, default 'cycle' = one attack interval from that attack's
-//   swing, less its wind-up since §37.522; s from the strike, or 0 = it ends with that attack) — as a clip: no attack, no
+//   until that attack is over (SkillSpec `ammoTail`, default 'cycle': its clip, or the whole interval where that is no longer —
+//   §37.557; s from the strike, or 0 = it ends with that attack) — as a clip: no attack, no
 //   other cast, no SP, then the end ('ammo'). 方舟测评#70: 凯尔希·思衡托 S2 ends
 //   71 frames after its tenth shot, its shots 86 frames apart and landing 16 frames into their attack; every ammo skill
 //   can be closed by hand once its bullets are gone to cut that 后摇 short (§37.520) — no manual close here, so it plays
@@ -87,7 +87,7 @@
 //   still applied (`active` is already false); they are removed right after it (unless onEnd re-activated the skill).
 
 import { absoluteRangeKeys, canTargetEnemy } from './targeting.js';
-import { acquireTargets, cutSwing, effectiveProfile, performAttack, restartAttackCycle, stillLocked } from './ai.js';
+import { acquireTargets, clipScale, clipTicks, cutSwing, effectiveProfile, performAttack, reachTicks, restartAttack, restartAttackCycle, stillLocked, waitTicks } from './ai.js';
 import { AUTO_OP_COOLDOWN, COLS, ROWS, TICK } from './constants.js';
 import { boundedCount } from '../../shared/plugins/limits.js';
 import { fieldCap } from '../../shared/plugins/officialBounds.js';
@@ -111,21 +111,24 @@ const ANY_ENEMY = Object.freeze({ canHitFly: true });
 
 /**
  * SkillSpec `cast: 'client'` (§37.548): the clip the official client casts `def`'s skill with (data `skillCasts`) at an attack
- * interval of `iv` s → { time, hits (s), aim, own, speed }, or null when the record has none (no clip of its own, a plugin's operator).
- * - `by: 'clip'` (the client's `_timeMode` 1 / 3, 「时间模式为跟随动画」): the clip at its own speed;
- * - else by the attack interval: never longer than it — the clip is cut (引星棘刺 S1: 45 frames in 43, 方舟测评#49) or, with `fit`
- *   "squeeze" (`_maxAnimScale` -1), played faster (贝洛内 S1, 艾丽妮 S2, §37.530 / §37.531); "stretch": as long as it, slower too
- *   (菲亚梅塔 S2: a 阻回 of 2.8 s, 方舟测评#4).
- * The strike frames are the clip's OnAttack frames, whole ones when its speed changes. `aim`: when the client picks the targets
- * (see _castTargets); `own` false: its ability takes the place of an attack and starts the interval again; `speed`: how fast the
- * clip plays (told to the client with the 'skill' event).
+ * time of `T` s → { time, hits (s), aim, own, speed, clip, T }, or null when the record has none (no clip of its own, a plugin's operator).
+ * - `by: 'clip'` (the client's `_timeMode` 1, 「时间模式为跟随动画」): the clip at its own speed; or over the `time` the ability has (2 / 3)
+ *   (塔露拉 S2: 42 frames in 1.3 s — 方舟测评#78: struck on frame 5, over on 40);
+ * - else by the attack interval, as an attack's own clip (attackClock.js clipScale): played faster when the interval is shorter
+ *   (贝洛内 S1, 引星棘刺 S1: 45 frames in 43, 方舟测评#49) and, with `fit` "stretch" (`_maxAnimScale` -1), slower to fill a longer one
+ *   (菲亚梅塔 S2: a 阻回 of 2.8 s, 方舟测评#4; 艾丽妮 S2).
+ * It strikes on the tick that reaches each of the clip's OnAttack frames, as an attack does (莫菲丝 S1: frame 16 → 17, 冻河 S1 11 → 12, 左乐 S3
+ * 6 … 36 → 7 … 37), and a cast of its own is over the tick after its clip (莫菲丝 S1 48 → 49, 塔露拉 S1 36 → 37, S2 39 → 40). `aim`: when the client picks the targets
+ * (see _castTargets); `own` false: its ability takes the place of an attack, and the next one comes when its own timer is over: the
+ * attack time `T`, or its clip's; `speed`: how fast the clip plays (told to the client with the 'skill' event).
  */
-export function clientCast(def, iv) {
+export function clientCast(def, T) {
   const c = def?.skillCasts?.[String(def.skill?.index ?? 0)];
   if (!c) return null;
-  const k = c.by === 'clip' || !c.fit ? 1 : c.fit === 'stretch' ? iv / c.dur : Math.min(1, iv / c.dur);
-  const time = c.by === 'clip' ? c.dur : c.fit === 'stretch' ? iv : Math.min(c.dur, iv);
-  return { time, hits: c.hits.map((h) => Math.min(time, Math.floor(Math.round(h / TICK) * k + 1e-6) * TICK)), aim: c.aim, own: c.own, speed: 1 / k };
+  const byClip = c.by === 'clip', max = c.fit === 'stretch' ? -1 : 1, own = byClip ? c.time ?? c.dur : T;
+  const k = clipScale(c.dur, own, max), ticks = waitTicks(c.dur * k);
+  return { time: (ticks + (c.own ? 1 : 0)) * TICK, hits: c.hits.map((h) => Math.min(ticks, reachTicks(clipTicks(h) * k)) * TICK), aim: c.aim, own: c.own,
+    speed: 1 / k, clip: { dur: c.dur, max, ...(c.shot != null ? { shot: c.shot } : c.life != null ? { life: c.life } : null) }, T: own };
 }
 
 /** ['skill', id, 1] — and the speed its clip plays at when that is not its own (a cast squeezed into, or stretched over, the attack interval). */
@@ -487,7 +490,7 @@ export class SkillRuntime {
     const targets = this._castTargets(c, prof);
     this._call('onCast', { hit, hits: c.hitsAt.length, targets });
     if (prof.fortress) prof._fortressMelee = c.melee;   // the mode its targets were picked in (ai.js strikeIfDue)
-    if (targets.length) performAttack(b, u, prof, targets);
+    if (targets.length) performAttack(b, u, prof, targets, { clip: c.clip });
   }
 
   /**
@@ -512,13 +515,23 @@ export class SkillRuntime {
   _castLocksSp() { return !!this.cast && !this.cast.keepSp; }
 
   /**
-   * A timed skill's state at the start of its 黄条: the duration / ammo / toggle runs and its mods are on. A swing of the
-   * unit's already under way is cut (ai.js cutSwing: no strike, the attack ready again — the next swing is the skill's):
-   * 方舟测评#44 「二三技能开启时都会重置攻击动画和投掷物」 (§37.522). A cast made as the unit is about to attack (DEFAULT)
-   * comes before its swing and cuts nothing.
+   * When the client starts the unit's ordinary attack anew around this skill (重置普攻, ai.js restartAttack; data `skillRestarts`,
+   * §37.556): the sum of 1 as it starts, 2 as it ends, 4 as its cast ends; null = not known (a unit without the client's data).
+   */
+  get restarts() {
+    const m = this.unit.def?.skillRestarts;
+    return m ? m[String(this.unit.def.skill?.index ?? 0)] ?? 0 : null;
+  }
+
+  /**
+   * A timed skill's state at the start of its 黄条: the duration / ammo / toggle runs and its mods are on. One that changes how the unit
+   * attacks restarts its attack (`restarts`: 方舟测评#44 「二三技能开启时都会重置攻击动画和投掷物」); under any other a swing under way
+   * goes on as the attack it is, at the stats of its strike (PRTS 「对于纯粹增加面板类型的技能…」). Not known: with a swing under way as
+   * with a restart, the next one is the skill's (§37.522). A cast made as the unit is about to attack (DEFAULT) comes before its swing.
    */
   _beginTimed() {
-    cutSwing(this.unit);
+    const anew = this.restarts;
+    if (anew == null ? this.unit.swing : anew & 1) restartAttack(this.battle, this.unit);
     this.active = true;
     this.timeLeft = this.kind === 'duration' ? Math.max(0.01, this.duration) : (this.kind === 'ammo' && this.duration > 0 ? this.duration : Infinity);
     this.ammoLeft = this.kind === 'ammo' ? Math.max(1, this.ammo) : 0;
@@ -528,7 +541,7 @@ export class SkillRuntime {
     // 蒂比 takes off): it runs from the cast on, its attacks start when the clip is over (§37.550; ai.js updateAlly). SkillSpec
     // `hold` (s) gives another length
     const u = this.unit, i = String(u.def?.skill?.index ?? 0);
-    const now = this.battle.time, clip = !this.spec.activateOnDeploy && u.def?.skillCasts?.[i]?.opens ? clientCast(u.def, u.s.interval) : null;
+    const now = this.battle.time, clip = !this.spec.activateOnDeploy && u.def?.skillCasts?.[i]?.opens ? clientCast(u.def, u.s.intervalExact) : null;
     const opening = this.spec.activateOnDeploy ? 0 : clip ? clip.time : u.def?.skillHolds?.[i] ?? 0;
     this.holdUntil = now + (this.spec.hold ?? opening);
     // … and what that clip does on its strike frames (SkillSpec `onOpen`: 瑕光 S2's sleep, 阿 S2's shots); with the skill itself when the record has none
@@ -786,7 +799,7 @@ export class SkillRuntime {
       // a cast clip (SkillSpec `cast`): the skill stays on until the clip ends, its effect at the hit frame (_castTick)
       // (`cast: 'client'` with `attack`: that attack is made on the hit frame; without it `cast` belongs to a skill with no attack)
       const client = this.spec.cast === 'client';
-      const c = client ? clientCast(u.def, u.s.interval) : this.spec.cast;
+      const c = client ? clientCast(u.def, u.s.intervalExact) : this.spec.cast;
       if (c && (client || !this.pending)) {
         const castCtx = (typeof c.hits === 'function' || typeof c.hit === 'function' || typeof c.time === 'function')
           ? this._ctx({ reason }) : null;
@@ -796,10 +809,10 @@ export class SkillRuntime {
         // (`time` / `hit` / `hits` may be functions of the cast's ctx: 引星棘刺's throws, 贝洛内 S1's ASPD-scaled clip)
         const len = typeof c.time === 'function' ? +b._safe(() => c.time(castCtx), 'skill.cast.time', u) : +c.time;
         this.cast = { hitsAt: hits.sort((x, y) => x - y), next: 0, until: b.time + Math.max(0, len || 0), keepSp: !!c.keepSp,
-          attack: this.pending, aim: c.aim ?? 'cast', targets: null, speed: c.speed ?? 1,
+          attack: this.pending, aim: c.aim ?? 'cast', targets: null, speed: c.speed ?? 1, clip: c.clip,
           replaces: u.def?.skillCasts?.[String(u.def.skill?.index ?? 0)]?.own === false };
-        cutSwing(u);   // a swing under way is cut: its attack is not made, ready again (§37.522) — before the cycle restarts below or in `onStart`
-        if (client && !c.own) restartAttackCycle(b, u);
+        cutSwing(u);   // a swing under way is cut: its attack is not made (§37.522); its interval runs on, unless one starts below or in `onStart`
+        if (client && !c.own) restartAttackCycle(b, u, c.clip, c.T);
       }
     }
     b._ev(skillOnEvent(u, this.cast?.speed));
@@ -855,10 +868,11 @@ export class SkillRuntime {
       this.ammoLeft--;
       if (b._hooks.ammoUsed) b.emit('ammoUsed', { unit: this.unit, left: this.ammoLeft, skill: this });
       if (this.ammoLeft <= 0) {
-        // SkillSpec `ammoTail` (header Kinds; 'cycle' unless the spec says otherwise): the skill stays on for the rest of
-        // its last attack's cycle — the cycle started with that attack's swing, `windup` s before this strike (§37.522)
-        const ts = this.spec.ammoTail ?? 'cycle';
-        const tail = ts === 'cycle' ? Math.max(0, this.unit.s.interval - windup) : +ts;
+        // SkillSpec `ammoTail` (header Kinds; 'cycle' unless the spec says otherwise): the skill stays on until its last attack
+        // is over (attackClock.js; one that is no swing of the loop, `windup` s before this strike: one attack interval from there)
+        const ts = this.spec.ammoTail ?? 'cycle', u = this.unit;
+        const rest = u.atkEnd > b.tickCount ? (u.atkEnd - b.tickCount) * TICK : Math.max(0, u.s.interval - windup);
+        const tail = ts === 'cycle' ? rest : +ts;
         if (tail > 0 && !this.cast) this.cast = { hitsAt: [], next: 0, until: b.time + tail, tail: true };
         else this.end('ammo');
       }
@@ -893,6 +907,8 @@ export class SkillRuntime {
     // listeners (骑士戒律) clear the new cast and the client would see the skill off while it runs
     if (this.active || this.activations !== n) return;
     this._removeMods();
+    const anew = this.restarts ?? 0;   // the ordinary attack begins anew (at its interval of now: the skill's mods are gone)
+    if (anew & 6) restartAttack(b, u);
     if (b._hooks.skillEnd) b.emit('skillEnd', { unit: u, skill: this, reason });
     if (this.kind !== 'passive') b._ev(['skill', u.id, 0]);
   }

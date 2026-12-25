@@ -13,6 +13,7 @@ import {
   freeAllPrisoners, reborn, frontGuard, faceCrowd, unbalanced, artsBarrier, skill, blinkForward,
 } from './archetypes.js';
 import { hypot, powi } from '../../detmath.js';
+import { resetClock } from '../../attackClock.js';
 import { bbCap } from '../../../../shared/plugins/officialBounds.js';
 import { burstLimit, stepOf, STEP_PER_TICK } from '../../../../shared/plugins/steps.js';
 
@@ -699,7 +700,7 @@ function kitTranslator(ab, e) {
     if (P.form !== 'youling') {
       const melee = P.form === 'fuchou';
       Object.assign(e2.profile, { noAttack: false, melee, dmgType: melee ? 'phys' : 'arts', maxTargets: melee ? 1 : 2 });
-      e2.atkCd = 0;
+      resetClock(e2);
     }
     if (e2.route) e2.route.pts = null;
   };

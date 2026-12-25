@@ -297,7 +297,8 @@ test('S1 停步 (MANUAL, data DEFAULT, 20 s): ASPD +58 / +70; each enemy on the 
     assert.ok(!u.skill.active && ![e, fly, off].some((t) => t.findBuff(haltKey(u))), 'the marks end with the skill');
     assert.equal(u.s.aspd, 100);
     u.skill.gainSp(999);
-    assert.ok(h.runUntil(() => u.skill.activations === 2, 3), 'again');
+    // the skill's end already began an attack, so the next cast waits out that interval (§37.557)
+    assert.ok(h.runUntil(() => u.skill.activations === 2, u.s.interval + 0.2), 'again');
     assert.ok(h.begun(u));
     h.step();
     assert.equal(slugs(e).length, 2, 'a new cast: 停顿 again');

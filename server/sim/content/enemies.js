@@ -125,6 +125,7 @@ import { SPECIAL_KITS } from './enemies/special.js';
 import { LEADER_KITS } from './enemies/leaders.js';
 import { REGULATION_KITS } from './enemies/regulation.js';
 import { hypot } from '../detmath.js';
+import { attackUnused, startAttackClock } from '../ai.js';
 
 export {
   EROSION, EROSION_BURST, HUSK_REBIRTH, nthOf, abOf, attach, T, silenced, canCast, unbalancedNow, elem, hurt, alliesInTiles,
@@ -222,31 +223,27 @@ function onBeforeAttack(b, c) {
  * attack — PRTS 「触发索敌和普通攻击相同」) takes the attack's turn instead of running beside it — PRTS 盐风主教昆图斯, the
  * site's 「关于技能」 rules: 「大多数技能自动触发会占用攻击间隔（即可以攻击时不进行攻击，改为触发技能…）」. When a swing
  * reaches its damage frame and such a skill is ready (cooldown run out), castable and its `cond` holds, the skill is cast
- * and the strike is not made, the attack cooldown restarting as after a strike; no target, no swing, no skill. Several
+ * and the strike is not made, the attack interval running on as after a strike; no target, no swing, no skill. Several
  * ready: the highest data priority, equal ones at random (`b.rng`) — 「同时存在多个可触发的技能时，优先级最高的技能优先
  * 触发，优先级相同则随机触发其中之一」. Its cooldown counts from the end of its clip (`clip`, castNow: 「同一技能的冷却时间
  * 于该技能结束时开始计时」), so 盐风主教昆图斯's third-form 【大潮】 (cooldown 3.5 + its 1.667 s clip, attack interval 3.5)
  * is not ready at the next turn and alternates with the attack — arknights.wiki.gg: never "Great Tide twice in a row"
  * (an interval slowed past 5.167 s gives it every turn: the clip is not stretched by a slow, bosses.js QUINTUS_CLIP).
- * The next swing waits for the skill's clip when that is longer than the attack interval (attackCdAfter: 高准度伦蒂尼姆城防
+ * The next swing waits for the skill's clip when that is longer than the attack interval (attackSlotSkill: 高准度伦蒂尼姆城防
  * 自行炮's 10 s Cannon over its 6 s interval, W's 4.8 s C4 over 4: the official unit is held by its ability's clip and
  * cannot attack inside it; DESIGN §35.54). [ASSUMED] (no source): readiness checked at the damage frame, not when the
  * swing starts (a skill that becomes ready during the wind-up takes that turn; PRTS 「可以攻击时」 reads as the swing's
- * start, where the attack would go ahead and the skill wait one turn), the attack cooldown restarting at the skill (a
- * clip shorter than the interval: the interval as after a strike), the skill's effect at the attack's damage frame (not
+ * start, where the attack would go ahead and the skill wait one turn), the skill's effect at the attack's damage frame (not
  * its own clip's), no attack-clip stand after it (昆图斯 is 自缚).
  */
 function attackSlotSkill(b, e, c) {
   const a = attackTurnSkill(b, e);
   if (!a) return false;
   c.targets = [];
-  e.atkCd = attackCdAfter(e, a);
+  // (the interval runs since the swing's start; the unit is held by the skill's clip when that is longer [ASSUMED: DESIGN §35.54])
+  if (a.clip > 0) e.atkCd = Math.max(e.atkCd, a.clip);
   return true;
 }
-
-/** The attack cooldown of enemy `e` after it cast attack-class skill `a` in the attack's turn: the interval, or the skill's
- *  clip when that is longer [ASSUMED: the unit is held by the clip; DESIGN §35.54]. */
-const attackCdAfter = (e, a) => Math.max(e.s.interval, a.clip > 0 ? a.clip : 0);
 
 /**
  * The attack's turn of enemy `e` has come: cast its ready attack-class skill (`atk`) — the highest priority (`a.pr`, else
@@ -342,13 +339,13 @@ function onTick(b, dt) {
     // 触发」) also takes a turn when the attack is ready and no swing started this tick — the attack has no target (a melee
     // enemy nobody blocks: 卢西恩 past his blocker) —, PRTS 「可以攻击时不进行攻击，改为触发技能」 read as the attack's
     // cooldown being over (DESIGN §35.29). The attack cooldown restarts as after a strike, or at the skill's longer clip
-    // (attackCdAfter, DESIGN §35.54). [ASSUMED] the effect comes at once (no wind-up: no swing), and the refusals of a
+    // (DESIGN §35.54). [ASSUMED] the effect comes at once (no wind-up: no swing), and the refusals of a
     // normal attack hold (恐惧 / 缴械 / 战栗 while blocked); an enemy that makes no normal attack (`profile.noAttack`) has
     // none to give up, its cooldown still running out.
-    if (ab.ownTurn && e.alive && !e.swing && !(e.atkCd > 0)
+    if (ab.ownTurn && e.alive && attackUnused(b, e)
       && !e.s.flags.fear && !e.s.flags.disarm && !(e.s.flags.tremble && e.blockedBy)) {
       const a = attackTurnSkill(b, e, true);
-      if (a) e.atkCd = attackCdAfter(e, a);
+      if (a) startAttackClock(b, e, a.clip > 0 ? a.clip : 0);
     }
   }
 }

@@ -1793,7 +1793,8 @@ describe('规程·序列Ⅰ bonds', { concurrency: 1 }, () => {
     assert.equal(note.blocking.length, 1, 'an unselectable held target still fills the note\'s block capacity');
     assert.deepEqual(acquireTargets(h.b, note, note.profile), [alreadyBlocked],
       'with no available block slot, the remaining valid birth-tile target stays selectable');
-    assert.ok(h.runUntil(() => hits.length >= 2, 3), 'the note still attacks a birth-tile target blocked by an operator');
+    // §37.557: the clip is shorter than the interval, so the next strike is one tick later
+    assert.ok(h.runUntil(() => hits.length >= 2, note.s.interval + 2 / 30), 'the note still attacks a birth-tile target blocked by an operator');
     assert.equal(hits[1], alreadyBlocked, 'the note attacks the local target without taking its block link');
     assert.equal(alreadyBlocked.blockedBy, blocker);
     assert.equal(hits.includes(global), false, 'the higher-priority global target remains unselected while local candidates exist');
@@ -1826,14 +1827,15 @@ describe('规程·序列Ⅰ bonds', { concurrency: 1 }, () => {
     assert.equal(h.b.displace(local, { x: 1, y: 0 }, 1.2), 1.2, 'the local target is moved outside the note\'s attack radius');
     assert.ok(Math.hypot(local.x - note.x, local.y - note.y) > note.profile.attackRangeRadius + 0.1);
     assert.deepEqual(acquireTargets(h.b, note, note.profile), [global], 'after the birth-tile set empties, normal global selection resumes');
-    assert.ok(h.runUntil(() => hits.length >= 2, 3), 'the note attacks the global candidate after local range is empty');
+    // §37.557: the clip is shorter than the interval, so the next strike is one tick later
+    assert.ok(h.runUntil(() => hits.length >= 2, note.s.interval + 2 / 30), 'the note attacks the global candidate after local range is empty');
     assert.equal(hits[1], global);
 
     const lateLocal = tank(h, [12, 8.2]);
     lateLocal.s.flags.unblockable = true;
     assert.deepEqual(acquireTargets(h.b, note, note.profile), [global],
       'a new local enemy after exit does not reactivate birth-tile priority');
-    assert.ok(h.runUntil(() => hits.length >= 3, 3), 'the note continues attacking the global target after a late local spawn');
+    assert.ok(h.runUntil(() => hits.length >= 3, note.s.interval + 2 / 30), 'the note continues attacking the global target after a late local spawn');
     assert.equal(hits[2], global);
     assert.equal(hits.includes(lateLocal), false);
     assert.equal(h.b.errorCount, 0, JSON.stringify(h.b.errors));

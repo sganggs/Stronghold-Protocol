@@ -163,6 +163,12 @@ A normal attack's wind-up (`UnitView.windUp`, started by `app/windup.js` ahead o
 that attack's target with the same rule as `onAttack` (|dx| > 0.1) the moment the clip starts (#869, DESIGN §37.54).
 Operators turn by their own rule below. The clip's start time is unchanged.
 
+An attack the simulation winds up tells when it starts (§37.557): `['swing', id, target, kind, s, 1 for several targets]`. `app/windup.js`
+`swing` starts the clip there from its first frame (`SpineActor.windUp(…, now)`), at the client's speed (`_clipScale`, by the `anims.timing` row
+of the mode the model is in: sped up by a shorter interval, slowed down only as far as that row lets it), and its strike frame comes `s` seconds
+later; the look-ahead leaves that attack's 'atk' alone. It stays for casts, for attacks without a swing and for recordings from before. A shot is
+drawn for the time its 'atk' event carries (the 5th element) and arrives with its damage (§37.558).
+
 Operator attack facing (PR #730 by @Seals-awa, DESIGN §37.329; `render/facing.js`, `UnitView._faceTurn`): an operator's or
 summon's **model** turns toward the target of an attack when that attack starts — the look-ahead's wind-up once
 `SpineActor.windUp` accepted it, or, for an attack no wind-up started (a late batch, a lead too short), its strike in

@@ -98,6 +98,7 @@ test('Horn changing to melee does not remove splash from an already flying shell
   assert.ok(h.runUntil(() => h.hooksOf('attack').some(c => c.attacker === u), 1));
   h.spawn('dummy', { pos: [10, 3] }); h.run(0.4);
   assert.ok(h.hooksOf('attack').filter(c => c.attacker === u).length >= 2, 'a melee attack follows before the shell lands');
+  h.landed(); // the shell flies at the client's speed (§37.558)
   assert.ok(far.hp < far.s.maxHp); assert.equal(side.s.maxHp - side.hp, far.s.maxHp - far.hp);
   checkInvariants(h.b); assert.deepEqual(h.b.errors, []);
 });

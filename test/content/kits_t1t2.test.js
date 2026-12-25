@@ -574,7 +574,9 @@ test('1_17 深靛: 光影迷宫 interval ×0.7, bound enemies take 12 % ATK ever
   const t0 = h.b.time;
   h.run(6);
   const dot = dealt(h, u, (c) => c.t > t0 && (c.dmg.tags || []).includes('dot'));
-  assert.ok(dot.length >= 10 && dot.every((c) => c.target === a || c.target.s.flags.bind));
+  // §37.557: the strike waits out its wind-up, so b's 0.01 s bind is already over and a talent bind (4 s) can land and expire inside this window. A dot counts when its target was bound at the hit, not still bound at the end.
+  const boundAt = (c) => h.hooksOf('statusApplied').some((s) => s.status === 'bind' && s.target === c.target && c.t >= s.t - 1e-9 && c.t < s.t + s.duration);
+  assert.ok(dot.length >= 10 && dot.every((c) => c.target === a || boundAt(c)));
   for (const c of dot.filter((c) => c.target === a)) approx(c.amount, u.s.atk * bb['indigo_s_2[damage].atk_scale']);
   const atks = h.hooksOf('attack').filter((c) => c.attacker === u && c.t > t0);
   assert.ok(atks.length > 0 && atks.every((c) => !c.targets.includes(a)), 'bound enemy never targeted');
@@ -799,8 +801,9 @@ test('2_05 哈洛德: 重症优先 heals the heaviest element load first with ×
   h.step();
   low.hp = low.s.maxHp * 0.3;
   elem.elem.neural = 900;
-  // §37.522: the heal strikes after its wind-up
+  // §37.522: the heal strikes after its wind-up; §37.558: it flies, and the element recovery is on the landing
   assert.ok(h.runUntil(() => h.hooksOf('attack').some((c) => c.attacker === u), 10));
+  h.landed();
   const first = h.hooksOf('attack').find((c) => c.attacker === u);
   assert.equal(first.targets[0], elem, 'element-damaged ally first');
   approx(elem.elem.neural, 900 - u.s.atk * tbOf(id).ep_heal_ratio * bb.trait_scale, 'recovery ×1.6');

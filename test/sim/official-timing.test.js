@@ -1,5 +1,5 @@
 // test/sim/official-timing.test.js — engine timing rules taken from the official client via the 方舟测评 frame charts
-// (DESIGN §37.521): attack intervals rounded to whole frames, natural SP held on the tick a skill that held it ends,
+// (DESIGN §37.521, §37.557): attack intervals rounded to whole frames where the attack fills them, natural SP held on the tick a skill that held it ends,
 // every ammo skill's tail, the 凋亡 burst's per-second effects from the frame after the burst.
 // Run: node --test test/sim/official-timing.test.js
 
@@ -14,7 +14,7 @@ const frames = (s) => Math.round(s * 30);
 const dummy = (o = {}) => enemyRec({ key: 'enemy_dummy', hp: 1e9, speed: 0, mass: 0, ...o });
 const done = (h) => { checkInvariants(h.b); assert.equal(h.b.errors.length, 0, JSON.stringify(h.b.errors[0])); };
 
-test('attack intervals are whole frames, rounded to the nearest (方舟测评#2 澄闪 / #6 艾丽妮, §37.521): 1.3 s at ASPD 121 / 142 is 32 / 27 frames, not 33 / 28; a half frame rounds up; at least one frame', () => {
+test('attack intervals are whole frames, rounded to the nearest (方舟测评#2 澄闪 / #6 艾丽妮, §37.521), when the attack lasts as long; one longer than its clip is seen to be over a frame after it is (§37.557); a half frame rounds up; at least one frame', () => {
   for (const [sec, want] of [[1.3 / 1.21, 32], [1.3 / 1.42, 27], [1.3 / 1.5, 26], [1.3 / 1.2, 33], [1.6 / 1.28, 38], [1, 30], [0.01, 1]]) {
     assert.equal(frames(frameInterval(sec)), want, `${sec.toFixed(4)} s`);
     assert.ok(Math.abs(frameInterval(sec) * 30 - want) < 1e-9, 'a whole number of ticks');

@@ -380,7 +380,8 @@ test('snapshot / event wire format (DESIGN §8.2)', () => {
     ['atkInterval', 'avatar', 'defId', 'dir', 'facing', 'golden', 'id', 'kind', 'maxHp', 'name', 'ownerId', 'side', 'spine', 'tier', 'x', 'y'].sort());
   assert.ok(['UP', 'RIGHT', 'DOWN', 'LEFT'].includes(spawn[1].dir), 'UnitInfo.dir is a direction');
   const atk = allEv.find((e) => e[0] === 'atk');
-  assert.equal(atk.length, 4);
+  assert.equal(atk.length, 5);
+  assert.ok(atk[4] >= 0, 'the seconds until its hit (§37.558)');
   const dmg = allEv.find((e) => e[0] === 'dmg');
   assert.equal(dmg.length, 4);
   assert.ok(['phys', 'arts', 'true', 'burn', 'neural', 'necrosis', 'apoptosis'].includes(dmg[3]));

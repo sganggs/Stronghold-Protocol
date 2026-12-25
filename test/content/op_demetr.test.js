@@ -251,6 +251,7 @@ test('S2 军师的手段 (MANUAL, data ACTIVE_RANGE on its 3-13): 15 / 18 s, ran
     assert.equal(u.s.aspd, 100 + b.attack_speed + (mod ? 10 : 0), `T${tier}: ASPD`);
     const t0 = h.b.time;
     h.run(6);
+    h.landed(); // §37.558: shots at different distances are still one attack
     const per = new Map();
     for (const c of atkHits(h, u).filter((x) => x.t > t0)) {
       per.set(c.dmg.attackId, (per.get(c.dmg.attackId) ?? new Set()).add(c.target));

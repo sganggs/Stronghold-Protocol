@@ -9,6 +9,7 @@ import { hypot, sin, cos } from '../../detmath.js';
 import { ALLY_COLLIDER_RADIUS, PROJECTILE_SPEEDS, MOVE_SCALE } from '../../constants.js';
 import { canTargetAlly, areaSelectable } from '../../targeting.js';
 import { isHpLoss } from '../../attack.js';
+import { attackWindup } from '../../ai.js';
 import {
   hurt, elem, areaAllies, areaAlliesInTiles, fieldAllies, targetsNear, auraAllies, remainingRoute, stayRoute, spawnChildren, nthOf, canCast, BOOM_RADIUS, auraBuff, watchDeaths,
   unbalancedNow, castSlot, stepToward, setForm, directShotPick,
@@ -626,8 +627,7 @@ function kitDfat(ab) {
         const allies = areaAllies(b, e, e.x, e.y, PUNISH_RADIUS);
         if (!allies.length) return;
         a.n = 0;
-        c.targets = [];
-        e.atkCd = e.s.interval;
+        c.targets = [];   // (the interval runs since the swing's start)
         if (sk) castSlot(b, e, sk);
         const atk = e.s.atk;
         for (const u of allies) {
@@ -947,7 +947,7 @@ function kitWinbom(ab) {
         const s = a.spray;
         if (!s) return;
         if (s.pendingCd != null) {
-          e.atkCd = s.pendingCd;
+          e.atkCd = Math.max(0, s.pendingCd - attackWindup(e));   // (from the start of the swing that shot first)
           s.pendingCd = null;
           e.atkStandUntil = Math.max(e.atkStandUntil, s.standUntil);
           return;

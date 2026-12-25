@@ -35,7 +35,7 @@
 //   ≥ 1" after the cast) also stuns the target `stun` s (before the arts hit) and raises every damage she deals until the
 //   attack is done ×judge_s_1_enhance_checker.atk_scale (an 攻击力倍率: atkScaleMul). Every cast spends ALL the SP
 //   (ClearCharacterSp). The moment the SP reaches the 蓄力 mark her attack cycle restarts (judge_s_1[mode] SwitchMode with
-//   restartFSM, "无关乎能否开启技能"; PRTS 备注 "存在可攻击目标且未被控制的情况下切换后会立刻触发技能"): atkCd = 0. The refund of a
+//   restartFSM, "无关乎能否开启技能"; PRTS 备注 "存在可攻击目标且未被控制的情况下切换后会立刻触发技能"): restartAttack. The refund of a
 //   cast whose target died (_recoverSpIfTargetDead) is not modelled [ASSUMED]: a melee cast and its attack resolve in one
 //   tick here.
 // - S2 坚心苦修 (MANUAL; data DEFAULT — the owner's 重装 exception of 2026-10-05, rawRule TAKE_DAMAGE): `duration` s, no
@@ -47,6 +47,7 @@
 //   capped), then `duration` s ATK +atk, attack interval +base_attack_time s (a flat +0.9 on 1.6 s), taunt +taunt_level.
 
 import { num, traitBb, talentBb, skillRec, toggleBuff, batMod, up, enemiesInGrid, holdProtect, PROTECT, byEnemyDamage } from '../shared/tier1.js';
+import { restartAttack } from '../../../ai.js';
 
 const S1 = 'skchr_judge_1';
 const S2 = 'skchr_judge_2';
@@ -168,7 +169,7 @@ export default {
           battle.on('tick', () => {
             const sk = unit.skill;
             const now = !!sk && up(unit) && sk.maxCharges > 1 && sk.charges >= sk.maxCharges;
-            if (now && !full) unit.atkCd = 0;
+            if (now && !full) restartAttack(battle, unit);
             full = now;
           }, { owner: unit });
         }

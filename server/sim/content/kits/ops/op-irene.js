@@ -45,21 +45,10 @@
 //   the skill range is skipped].
 
 import { num, talentBb, traitBb, skillRec, statBuff, toggleBuff, giveSp, onHitBy } from '../shared/tier1.js';
-import { TICK } from '../../../constants.js';
 import { absoluteRangeKeys, sortEnemyTargets } from '../../../targeting.js';
 
 const S1 = 'skchr_irene_1';
 const S2 = 'skchr_irene_2';
-/** S2's Skill_2 skeleton clip in frames (header): the strike on frame 8 of 30. */
-const S2_CLIP = Object.freeze({ dur: 30, hit: 8 });
-/**
- * S2's cast clip: the skeleton clip, squeezed into one attack interval when that is shorter — the strike on the first frame at
- * or after its event (frame 8 at her own pace, no +1: a cast clip, not a swing — §37.519).
- */
-export const S2_CAST = Object.freeze({
-  time: ({ unit }) => Math.min(S2_CLIP.dur * TICK, unit.s.interval),
-  hit: ({ unit }) => Math.ceil(S2_CLIP.hit * Math.min(1, unit.s.interval / (S2_CLIP.dur * TICK)) - 1e-6) * TICK,
-});
 const S3 = 'skchr_irene_3';
 /** PRTS S3 备注: "技能动画为固定时长（3.5秒），不受攻击速度影响". */
 const S3_DURATION = 3.5;
@@ -108,7 +97,7 @@ export default {
           allyTargets: false,
           // the prefab's SkillTrigger (`_minTargetNum` 1, ground selector): a ground enemy she can strike in the 3-12
           castIf: ({ battle, unit }) => battle.enemiesInKeys(keysOf(unit, grid2), unit, GROUND).length > 0,
-          cast: S2_CAST,
+          cast: 'client',   // her clip played over the attack interval, faster and slower (strike frame 8 of 30, §37.557)
           aim({ battle, unit }) {   // as the clip starts
             const list = battle.enemiesInKeys(keysOf(unit, grid2), unit, GROUND);
             sortEnemyTargets(battle, unit, list, null);

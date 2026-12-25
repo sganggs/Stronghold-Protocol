@@ -187,6 +187,7 @@ export default {
           attack: {
             projectile: 'beam',
             atkScale: base2,
+            attackTime: lockIv,   // 攻击间隔固定为0.5s (the client's ability has a time of its own; it hits 0.466 s into each)
             // the hit's scale: base + delta × n (n = the hits already made on the locked target)
             dmgMul: (battle, unit, target) => {
               const L = unit.mem.logosLock;
@@ -207,12 +208,6 @@ export default {
             const L = unit.mem.logosLock;
             // a stun / freeze breaks the lock; so does no attack for LOCK_IDLE past the cadence
             if (L && (!unit.canAct || !L.target.alive || battle.time - unit.mem.logosLockAt > lockIv + LOCK_IDLE + 1e-9)) unlock(battle, unit);
-            if (!unit.canAct) return;
-            // 攻击间隔固定为0.5s: the next attack exactly lockIv after the last one (the engine counts atkCd down right after)
-            const at = unit.mem.logosLockAt;
-            if (at == null) { unit.atkCd = Math.min(unit.atkCd, lockIv); return; }
-            const left = at + lockIv - battle.time;
-            unit.atkCd = left > 1e-6 ? left + battle.dt : 0;
           },
           onEnd({ battle, unit }) { unlock(battle, unit); },
         },

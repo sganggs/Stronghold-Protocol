@@ -49,8 +49,8 @@ export class FxProjectiles {
 
   // ---- projectiles -----------------------------------------------------------------------------------------
 
-  /** b.ev 'atk' visual. src/tgt are views (tgt may be null). */
-  attack(src, tgt, kind) {
+  /** b.ev 'atk' visual. src/tgt are views (tgt may be null). `flight`: the battle s until its hit, null for the kind's own speed. */
+  attack(src, tgt, kind, flight = null) {
     if (!src) return;
     // chain: the source is the previous target of the bounce (sim ai.js), so the arc hops unit to unit
     if (kind === 'chain' || kind === 'chainHeal') { if (tgt && tgt !== src) this._beam(src, tgt, kind === 'chainHeal' ? 0x7dffa8 : 0xc9a2ff, 0.22, 1, true); return; }
@@ -71,7 +71,7 @@ export class FxProjectiles {
     pr.x0 = src.x + ux * hand; pr.y0 = src.y + uy * hand; pr.z0 = bodyZ(cam, src, SHOT_HEIGHT.launch);
     pr.tx = tgt.x; pr.ty = tgt.y; pr.tz = look === 'shell' ? feetZ(tgt) : bodyZ(cam, tgt, SHOT_HEIGHT.aim);
     pr.t = 0; pr.fade = 0; pr.hit = false; pr.emit = Math.random(); pr.ang = Math.atan2(-uy, ux);   // ≈ on screen (rows run up)
-    pr.dur = clamp(dist / projSpeed(kind) / this._ts(), 0.04, 1.5);
+    pr.dur = clamp((flight ?? dist / projSpeed(kind)) / this._ts(), 0.04, 1.5);
     pr.arc = spec.arc ? spec.arc * clamp(0.45 + dist * 0.18, 0.6, 1.8) : 0;
     pr.glow = spec.glow;
     pr.trailTint = spec.trail ?? spec.glow;

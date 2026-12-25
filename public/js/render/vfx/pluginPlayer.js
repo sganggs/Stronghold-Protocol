@@ -71,12 +71,12 @@ export class PluginFxPlayer {
       }
     }
   }
-  attack(src, tgt, kind) {
+  attack(src, tgt, kind, time = null) {
     if (!src || !tgt) return false;
     const cast = this.phase(src, 'attack');
     if (!kind || kind === 'none') return !!cast;
-    // [ASSUMED] Match the generic projectile speed; the event does not carry an authoritative arrival time.
-    const flight = Math.max(0.05, Math.min(3, Math.hypot(tgt.x - src.x, tgt.y - src.y) / Math.max(1, this.speed(kind))));
+    // the event's own flight time (§37.558), else the generic speed of its kind
+    const flight = Math.max(0.05, Math.min(3, time ?? Math.hypot(tgt.x - src.x, tgt.y - src.y) / Math.max(1, this.speed(kind))));
     const projectile = this.phase(src, 'projectile', src, { target: tgt, flight, duration: flight });
     if (this.enabled() && src.alive !== false && !src.destroyed && this.binding(src).hit && this.hitClaims.size < 128) {
       this.hitClaims.set({ src, tgt }, this.time + flight);

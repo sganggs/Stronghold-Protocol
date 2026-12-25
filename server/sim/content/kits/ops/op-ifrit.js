@@ -42,7 +42,8 @@
 //   ticking after she leaves the field. A new 炎爆 on the same enemy restarts both.
 // - S3 灼地 (MANUAL, data DEFAULT, 20 s): a 维持技能状态 — no normal attack. The ability (skchr_ifrit_3: `_triggerDelta` 1,
 //   ground-only selector) strikes first at the attack event of its Begin clip (SCORCH_FIRST: 0.4 s; facing UP / DOWN the
-//   back / down clips, 0.333 s) and then every S3_CADENCE (1) s — a fixed cadence no ASPD change touches: every ground enemy
+//   back / down clips, 0.333 s) and then every second — a fixed cadence no ASPD change touches — while more than 2.4 s are left (its
+//   `_postDelayChecker`: 19 strikes in 20 s, the last ones make way for its End clip, §37.559): every ground enemy
 //   on her range takes atk_scale × ATK arts and the active buff ifrit_s_3, RES +magic_resistance (−7 / −10, flat) for 1 s
 //   (PRTS 备注) — the cut before the damage [ASSUMED order], so the tick it comes with counts it. Her own periodic_damage_by_
 //   hp_ratio buff takes hp_ratio (2 %) of her max HP every second of the skill (the first a second in; a 流失 — it ignores
@@ -50,6 +51,7 @@
 //   the stated 2 %]). 晕眩 / 冻结 (any state that stops her acting) ends it at once (PRTS 维持技能状态).
 
 import { num, talentBb, moduleBb, traitBb, skillRec, up, giveSp } from '../shared/tier1.js';
+import { channelStrikes } from '../shared/channel.js';
 import { stepOf, STEP_PER_TICK } from '../../../../../shared/plugins/steps.js';
 import { bodyInRange } from '../../../body.js';
 import { hasHp } from '../../../attack.js';
@@ -61,8 +63,8 @@ const S3 = 'skchr_ifrit_3';
 /** T1 aura refresh period and buff length (the non-stacking aura convention of the kits). */
 const AURA_IV = 0.25;
 const AURA_DUR = 0.4;
-/** S3 灼地: the ability's `_triggerDelta` (s) — one damage tick per second, "每秒". */
-const S3_CADENCE = 1;
+/** S3 灼地: the ability's `_triggerDelta` — one damage tick per second, "每秒" — and `_postDelayChecker` (s; shared/channel.js). */
+const SCORCH = Object.freeze({ every: 1, tail: 2.4 });
 /** S3 灼地: the first tick at the OnAttack event of Skill_2_Begin (front 0.4 s; the back clip and Skill_Down_2_Begin 0.333 s). */
 const SCORCH_FIRST = Object.freeze({ side: 0.4, vertical: 0.333 });
 /** S3 灼地 RES cut length (ifrit_s_3 lifeTime 1; PRTS 备注 "降低法术抗性的效果持续1秒"). */
@@ -127,19 +129,16 @@ export default {
         [S3]: {
           kind: 'duration',
           attack: { noAttack: true },
-          onStart({ unit }) {
+          onStart({ unit, skill }) {
             unit.mem.scorchAt = 0;
-            unit.mem.scorchNext = unit.dir === 'UP' || unit.dir === 'DOWN' ? SCORCH_FIRST.vertical : SCORCH_FIRST.side;
+            unit.mem.scorch = channelStrikes({ ...SCORCH, hit: unit.dir === 'UP' || unit.dir === 'DOWN' ? SCORCH_FIRST.vertical : SCORCH_FIRST.side, duration: skill.duration });
             unit.mem.scorchLoss = 0;
           },
           onTick({ battle, unit, skill, dt }) {
             // 维持技能状态: a hard control (晕眩 / 冻结 / 浮空 / 睡眠 — the unit cannot act) ends it at once
             if (!unit.canAct) { skill.end('interrupted'); return; }
             const t = (unit.mem.scorchAt = (unit.mem.scorchAt ?? 0) + dt);
-            while (t >= unit.mem.scorchNext - 1e-6 && unit.alive && skill.active) { // loop-cap: constant S3_CADENCE
-              unit.mem.scorchNext += S3_CADENCE;
-              scorch(battle, unit, b3);
-            }
+            if (unit.mem.scorch?.()) scorch(battle, unit, b3);
             const ratio = num(b3.hp_ratio);
             while (ratio > 0 && t >= (unit.mem.scorchLoss + 1) * S3_LOSS_IV - 1e-6 && unit.alive) { // loop-cap: constant S3_LOSS_IV
               unit.mem.scorchLoss++;

@@ -39,6 +39,8 @@ function setup(units, skillIndex = 1) {
   return { h, u, heals, at: (uid) => h.unit(uid) };
 }
 const round = (x) => Math.round(x * 1e4) / 1e4;
+/** What she has healed once everything is there: her heal flies to the first ally (§37.558), the chain goes on from there. */
+const settled = (h, heals) => { h.landed(); return heals; };
 /** The four tiles of a square: every one is next to every other. */
 const SQUARE = [[10, 4], [10, 5], [11, 4], [11, 5]];
 
@@ -52,7 +54,7 @@ test('PRTS\'s examples: she is the chain\'s first, second, third — her heal, o
   for (const [place, chain] of Object.entries(expected)) {
     const { h, heals, u, at } = setup(SQUARE.map(([r, c], i) => [i ? ALLY : TURDUS, r, c, [own[place], 0.1, 0.2, 0.6][i]]));
     h.b.forceAttack(u, [at(chain[0][0])]);
-    assert.deepEqual(heals, chain.map(([uid, x]) => [uid, round(x)]), `place ${place}`);
+    assert.deepEqual(settled(h, heals), chain.map(([uid, x]) => [uid, round(x)]), `place ${place}`);
   }
 });
 
@@ -62,21 +64,21 @@ test('S1 adds a hop with one more falloff; she not reached: three plain heals, n
   assert.equal(u.skill.activate('test'), true);
   assert.ok(h.begun(u));   // (its start clip, §37.550)
   h.b.forceAttack(u, [u]);
-  assert.deepEqual(heals, [[1, UP], [2, UP], [3, UP * FALL], [4, UP * FALL ** 2], [5, UP * FALL ** 3]].map(([uid, x]) => [uid, round(x)]));
+  assert.deepEqual(settled(h, heals), [[1, UP], [2, UP], [3, UP * FALL], [4, UP * FALL ** 2], [5, UP * FALL ** 3]].map(([uid, x]) => [uid, round(x)]));
 
   const far = setup([[TURDUS, 10, 2, 0.1], [ALLY, 10, 5, 0.2], [ALLY, 11, 5, 0.3], [ALLY, 11, 4, 0.4], [ALLY, 10, 4, 0.5]]);
   far.h.b.forceAttack(far.u, [far.at(2)]);
-  assert.deepEqual(far.heals, [[2, 1], [3, FALL], [4, round(FALL ** 2)]]);
+  assert.deepEqual(settled(far.h, far.heals), [[2, 1], [3, FALL], [4, round(FALL ** 2)]]);
 });
 
 test('another 乌啾 the chain reaches triggers both effects too, on top of hers', () => {
   const { h, heals, u, at } = setup([[TURDUS, 10, 4, 0.1], [TURDUS, 10, 5, 0.2], [ALLY, 11, 4, 0.3], [ALLY, 11, 5, 0.4], [ALLY, 10, 6, 0.5]]);
   h.b.forceAttack(u, [at(1)]);
-  assert.deepEqual(heals, [[1, UP], [2, UP ** 2], [3, UP ** 2], [4, UP ** 2 * FALL], [5, UP ** 2 * FALL ** 2]].map(([uid, x]) => [uid, round(x)]));
+  assert.deepEqual(settled(h, heals), [[1, UP], [2, UP ** 2], [3, UP ** 2], [4, UP ** 2 * FALL], [5, UP ** 2 * FALL ** 2]].map(([uid, x]) => [uid, round(x)]));
 
   const only = setup([[TURDUS, 10, 2, 0.9], [TURDUS, 10, 5, 0.1], [ALLY, 11, 5, 0.2], [ALLY, 11, 4, 0.3], [ALLY, 10, 4, 0.4]]);
   only.h.b.forceAttack(only.u, [only.at(2)]);
-  assert.deepEqual(only.heals, [[2, UP], [3, UP], [4, UP * FALL], [5, UP * FALL ** 2]].map(([uid, x]) => [uid, round(x)]), 'she herself is out of reach');
+  assert.deepEqual(settled(only.h, only.heals), [[2, UP], [3, UP], [4, UP * FALL], [5, UP * FALL ** 2]].map(([uid, x]) => [uid, round(x)]), 'she herself is out of reach');
 });
 
 test('S2 is a cast of 1.5 s: the HP is paid at its start, the heal leaves on 0.6 s and picks its target then; no attack in the clip', () => {
@@ -92,7 +94,7 @@ test('S2 is a cast of 1.5 s: the HP is paid at its start, the heal leaves on 0.6
   at(3).hp = at(3).s.maxHp * 0.1;   // now the one in the greatest need
   let n = 0;
   while (!heals.length && n < 60) { h.step(); n++; }   // loop-cap: test guard
-  assert.equal(n, 18, 'frame of the heal');
+  assert.equal(n, 18 + 3, 'it leaves her on frame 18 and flies one tile');
   assert.equal(heals[0][0], 3, 'the target of the moment it leaves her');
   const chain = heals.length;
   for (const uid of [2, 3]) at(uid).hp = at(uid).s.maxHp * 0.1;

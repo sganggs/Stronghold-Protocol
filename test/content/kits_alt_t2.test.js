@@ -97,7 +97,7 @@ test('2_01 送葬人 S1 铳口收束: ATK +atk; the trait multiplier hits every 
     approx(u.s.intervalExact, u.base.bat * 100 / u.s.aspd, 'attack interval unchanged (最终旅程 only)');
     const [front, off] = h.enemies();
     const atks = h.hooksOf('attack').filter((x) => x.attacker === u).length;
-    h.run(0.4);   // (the last shots land; the next swing's do not come yet)
+    h.landed();   // §37.558: a shot of 0 lands with the strike; a fixed wait now crosses the next one (§37.557)
     assert.equal(h.hooksOf('attack').filter((x) => x.attacker === u).length, atks);
     const hits = dealt(h, u, (x) => x.dmg.isAttack);
     assert.equal(hits.length, 2 * atks, 'one hit per enemy and attack');
@@ -118,6 +118,7 @@ test('2_02 赫默 S1 治疗强化·γ型: ATK +atk heals for its duration, no dr
     h.step();
     a.hp = a.s.maxHp * 0.3;
     h.run(1);
+    h.landed(); // §37.558: the heal is still in flight at 1 s
     assert.ok(u.skill.active);
     approx(u.s.atk, u.base.atk * (1 + bb.atk));
     const hh = heals(h, u, (c) => c.target === a);
@@ -187,10 +188,13 @@ test('2_06 莎草 S2 临考发挥: locks the highest-max-HP ally as the only mai
     approx(u.s.intervalExact, (u.base.bat + bb.base_attack_time) * 100 / u.s.aspd, 'base attack time −1.1 s');
     assert.equal(u.profile.heal.count, count0 + bb['attack@chain.extra_value']);
     h.run(u.s.interval * 2.2);
+    h.landed(); // §37.558: the chain lands with the shot, later than the attack hook
     const atks = h.hooksOf('attack').filter((c) => c.attacker === u);
     assert.ok(atks.length >= 2);
     for (const c of atks) assert.equal(c.targets[0], big, 'the locked ally is the only main target');
-    const firstHeals = heals(h, u, (c) => Math.abs(c.t - atks[0].t) < 1e-9 && !(c.opts?.tags || []).length);
+    const plainHeals = heals(h, u, (c) => !(c.opts?.tags || []).length);
+    const t0 = Math.min(...plainHeals.map((c) => c.t));
+    const firstHeals = plainHeals.filter((c) => Math.abs(c.t - t0) < 1e-9);
     assert.equal(firstHeals.length, count0 + bb['attack@chain.extra_value'], 'main target + jumps (one more)');
     // the lock leaves the field ⇒ the skill stops at once; the chain count is restored
     h.b.retreat(big, { reason: 'retreat', permanent: true });
@@ -597,6 +601,7 @@ test('modules: removing the elite module changes the trait / talent behaviour th
       const x = h.unit('t_el'), u = h.unit(id);
       x.elem.neural = 900;
       h.runUntil(() => h.hooksOf('attack').some((c) => c.attacker === u), 5);
+      h.landed(); // §37.558: the element recovery rides the heal
       const r = (900 - x.elem.neural) / u.s.atk;
       done(h);
       return r;

@@ -1,6 +1,7 @@
 // server/sim/content/enemies/times.js — TIMES 频次 kits (hit-count units and the enemies that create them) and their part
 // of KITS (split from content/enemies.js).
 
+import { resetClock } from '../../attackClock.js';
 import { TEA_SPLASH_RADIUS, grantHitShield, T, hurt, areaAllies, spawnChildren } from './helpers.js';
 import { splashAttack, husk, skill, kitTimes, kitDeathSpawn, kitEmber } from './archetypes.js';
 
@@ -42,7 +43,7 @@ function kitBlades(ab) {
       b.removeBuff(e, 'ab:blade'); // 无断刃模式
       a.clearCd = true;
     },
-    tick(b, e, a) { if (a.clearCd) { a.clearCd = false; e.atkCd = 0; } },
+    tick(b, e, a) { if (a.clearCd) { a.clearCd = false; resetClock(e); } },
     death(c, b, e, a) { if (c.reason === 'killed' && key) spawnChildren(b, e, key, Math.max(1, cnt + add * a.used)); },
   }];
 }

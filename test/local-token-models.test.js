@@ -23,6 +23,7 @@ import {
   findLocalTokenModels, localSpineMeta, loadLocalSpines, LOCAL_TOKEN_SPINES_FILE, localTokenSpineGroup, LOCAL_SPINE_ROLES, applyRoleFix,
 } from '../tools/assets/spine.mjs';
 import { roleAnimationNames } from '../tools/assets/anim-roles.mjs';
+import { ATTACK_TIMING } from '../tools/assets/attack-timing.mjs';
 import { indexAudio } from '../tools/assets/audio.mjs';
 import { createAssets, spineEntry, validSpine } from '../public/js/assets.js';
 import { installFakePixi, fakeViewCtx } from './render/fakepixi.js';
@@ -41,6 +42,8 @@ const TOKEN_SPINES = (() => {
   return r.status === 0 ? JSON.parse(r.stdout).tokenSpines.ids : null;
 })();
 const IDS = Object.keys(COMMITTED).sort();
+/** … as data/assets.json has it: with the client's timing of its attack beside its clips (§37.557). */
+const manifestModel = (id) => (ATTACK_TIMING[id] ? { ...COMMITTED[id], anims: { ...COMMITTED[id].anims, timing: ATTACK_TIMING[id] } } : COMMITTED[id]);
 
 /** A data/local-assets.json listing the extracted files of `ids` (extract.py's group layout), minus `drop`. */
 function localManifest(ids, drop = null) {
@@ -116,7 +119,7 @@ describe('the 自选 summon models from the local client are an optional overlay
     const withLocal = Object.keys(MANIFEST.tokens).filter((id) => MANIFEST.tokens[id].spineLocal).sort();
     assert.deepEqual(withLocal, IDS);
     for (const id of IDS) {
-      assert.deepEqual(MANIFEST.tokens[id].spineLocal, { group: `spine/token/${id}`, ...COMMITTED[id] }, `${id}: the committed metadata`);
+      assert.deepEqual(MANIFEST.tokens[id].spineLocal, { group: `spine/token/${id}`, ...manifestModel(id) }, `${id}: the committed metadata`);
       const web = MANIFEST.tokens[id].spine;
       if (id === 'token_10031_swire2_gdtrap') assert.ok(validSpine(web), 'champagne keeps its web skin fallback');
       else assert.equal(web, undefined, `${id}: no web model`);
@@ -167,7 +170,7 @@ describe('client: the official summon model only when data/local-assets.json lis
       assert.equal(e.atlas, `/assets/local/spine/token/${id}/${m.atlas}`);
       assert.deepEqual(e.textures, m.textures.map((t) => `/assets/local/spine/token/${id}/${t}`));
       assert.equal(e.pma, m.pma, 'the committed metadata of the extraction that produced the pages');
-      assert.deepEqual(e.anims, m.anims);
+      assert.deepEqual(e.anims, manifestModel(id).anims);
       assert.equal(e.local, true);
       assert.equal(e.fallback, MANIFEST.tokens[id].spine || null, 'retain the existing web model as fallback');
       assert.equal(spineEntry(MANIFEST, id, { local }), e, 'one entry object per manifest pair');

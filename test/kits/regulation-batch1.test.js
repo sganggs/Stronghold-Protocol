@@ -524,7 +524,7 @@ describe('regulation batch 1 kits', { concurrency: 1 }, () => {
     }, { priority: -100 });
     cast(t2);
     close(t2.hp, full * (1 - s2['turdus_s2[self_damage].hp_ratio']), 0.05, 'turdus s2 self damage');
-    struck(h3, () => pal.s.flags.camou, 0.75);   // the heal on 0.6 s (turdus.test.js), the 迷彩 at its first check 0.1 s later
+    struck(h3, () => pal.s.flags.camou, 1);   // the heal leaves on 0.6 s (turdus.test.js) and flies two tiles (§37.558), the 迷彩 at its first check 0.1 s later
     h3.run(1.2);
     assert.ok(hot.includes(pal.id), 'hot tick');
   });

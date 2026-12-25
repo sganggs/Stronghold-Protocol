@@ -52,7 +52,7 @@ function zebra(_bb, chess, def) {
         kind: chargeKind(rec), cast: S1_CAST,
         trigger: { rule: 'DEFAULT', grid, allies: (battle, unit) => !!pickPatient(battle, unit, grid) },
         onStart({ battle, unit }) {
-          restartAttackCycle(battle, unit);
+          restartAttackCycle(battle, unit, { dur: S1_CAST.time }, S1_CAST.time);   // in place of an attack, with a timer of its clip's length
           const p = pickPatient(battle, unit, grid);
           unit.mem.zebraS1 = p ? { unit: p, seq: p.deploySeq } : null;
         },

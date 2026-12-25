@@ -38,7 +38,7 @@ test('an operator whose target leaves the range grid on the tick the attack come
   assert.equal(roundHalfEven(e.x), 8, 'the centre is past column 7, the collider not yet');
   assert.ok(h.b.enemiesInKeys(u.rangeKeys, u, u.profile).includes(e), 'in range before the leaving step');
   const attacks = u.stats.attacks;
-  u.atkCd = h.b.dt;
+  u.atkCd = 0;   // its interval ran out in the tick before (attackClock.js attackDue)
   h.step();
   assert.ok(e.x - 0.1 > 7.5, 'the collider has left the tile the range covered');
   assert.equal(h.b.enemiesInKeys(u.rangeKeys, u, u.profile).includes(e), false);
@@ -114,15 +114,15 @@ test('a melee swing still hits the ally who left contact before the damage frame
   done(h);
 });
 
-test('a target who dies during the wind-up still ends the attack, and deals no damage', () => {
+test('a target who dies during the wind-up leaves nobody to strike: no attack, no damage, and no interval (空A, §37.557)', () => {
   const { h, e, wall } = swing({ ranged: true });
   assert.ok(h.runUntil(() => e.swing && strikes(h, e).length === 0, 3));
   const taken = wall.stats.taken;
   h.b.kill(wall, null);
   h.run(1);
-  assert.equal(strikes(h, e).length, 1);
-  assert.equal(e.stats.attacks, 1);
+  assert.equal(strikes(h, e).length, 0);
+  assert.equal(e.stats.attacks, 0);
   assert.equal(wall.stats.taken, taken);
-  assert.ok(e.atkCd > 0, 'the interval started');
+  assert.equal(e.atkCd, 0, 'ready for the next one');
   done(h);
 });

@@ -2,6 +2,7 @@
 // Conventions of the tier-4 kits: ../shared/tier4.js; kit contract and rules: ../README.md.
 
 import { TICK } from '../../../constants.js';
+import { channelStrikes } from '../shared/channel.js';
 import {
   AURA, num, tbb, grid, enemiesOnRange, whileDeployed, pulse, spAura, skillActive, isSel, alt, applyModuleRange,
   withDefaults,
@@ -10,9 +11,9 @@ import {
 /**
  * S2 荒时之锁, a 维持技能状态 (the client's skchr_mostma_2; PRTS 备注 「技能期间的逻辑实际为攻击间隔固定为1.0秒（不受攻击速度影响），每次攻击不溅射、
  * 攻击力倍率更改、并造成1秒晕眩」): no ordinary attack while it runs; its first strike is the attack event of its Begin clip (frame 17),
- * the next ones LOCK_CADENCE (`_triggerDelta` 1) s apart.
+ * the next ones a second apart (`_triggerDelta`) while more than one is left (`_postDelayChecker`): seven in its 7 s.
  */
-const LOCK_FIRST = 17 / 30, LOCK_CADENCE = 1, LOCK_STUN = 1;
+const LOCK = { hit: 17 / 30, every: 1, tail: 1 }, LOCK_STUN = 1;
 /**
  * … and one frame more: a status of 1 s ends here in the buffs phase of the tick whose strike renews it, before the enemies act —
  * they would move and strike on that frame each second, where the client keeps them stunned (「攻击范围内的敌人全部晕眩」).
@@ -29,7 +30,7 @@ function shove(battle, e, from, force) {
 export default withDefaults({
   // ===== 莫斯提马 (splashcaster) S3 序时之匙 — ripple hits all in range, +ATK, talent 2 ×3, small knock-back
   //       S1 攻击力强化·γ型; S2 荒时之锁 (no attack; every second 100 %/120 % ATK arts and a stun of 1 s to every
-  //       enemy in range — LOCK_FIRST above); module SPC-X (资深万国信使定制斗篷): 攻击范围扩大
+  //       enemy in range — LOCK above); module SPC-X (资深万国信使定制斗篷): 攻击范围扩大
   chess_char_4_02_a: (bb, chess, def) => {
     const t0 = tbb(def, 0), t1 = tbb(def, 1);
     const g = grid(def.skill?.rangeGrid);
@@ -42,25 +43,20 @@ export default withDefaults({
           kind: 'duration',
           attack: { noAttack: true },
           onStart({ battle, unit, skill }) {
-            unit.mem.timeLock = { t: 0, next: LOCK_FIRST };
+            unit.mem.timeLock = channelStrikes({ ...LOCK, duration: skill.duration });
             battle.fx('zone', { x: unit.x, y: unit.y, id: unit.id, duration: skill.duration, key: `mostma:lock:${unit.id}` });
           },
-          onTick({ battle, unit, skill, dt }) {
-            const L = unit.mem.timeLock;
-            if (!L) return;
+          onTick({ battle, unit, skill }) {
+            if (!unit.mem.timeLock) return;
             if (!unit.canAct) { skill.end('interrupted'); return; }   // 维持技能状态: a hard control ends it at once
-            L.t += dt;
-            while (L.t >= L.next - 1e-6) { // loop-cap: constant LOCK_CADENCE
-              L.next += LOCK_CADENCE;
-              if (unit.s.flags.disarm) continue;   // PRTS 备注 「此攻击会受到缴械制约」
-              // an attack: the enemies she can select — no 隐匿, no 无法选中, no sleeper; air units too
-              for (const e of battle.enemiesInKeys(unit.rangeKeys, unit, unit.profile)) {
-                if (!unit.alive || !skill.active) return;   // (a hit on her for this one knocked her out)
-                battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 1), type: 'arts', isSkill: true, tags: ['skill', 'timeLock'] });
-                if (e.alive) battle.applyStatus(e, 'stun', { duration: LOCK_HOLD, source: unit });
-                // cosmetic fx (round 86): the channel hit on each enemy this second damages
-                battle.fx('fxHit', { x: e.x, y: e.y, id: unit.id, target: e.id, skill: 'mostma:s2' });
-              }
+            if (!unit.mem.timeLock() || unit.s.flags.disarm) return;   // PRTS 备注 「此攻击会受到缴械制约」
+            // an attack: the enemies she can select — no 隐匿, no 无法选中, no sleeper; air units too
+            for (const e of battle.enemiesInKeys(unit.rangeKeys, unit, unit.profile)) {
+              if (!unit.alive || !skill.active) return;   // (a hit on her for this one knocked her out)
+              battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 1), type: 'arts', isSkill: true, tags: ['skill', 'timeLock'] });
+              if (e.alive) battle.applyStatus(e, 'stun', { duration: LOCK_HOLD, source: unit });
+              // cosmetic fx (round 86): the channel hit on each enemy this second damages
+              battle.fx('fxHit', { x: e.x, y: e.y, id: unit.id, target: e.id, skill: 'mostma:s2' });
             }
           },
           onEnd({ battle, unit, reason }) {

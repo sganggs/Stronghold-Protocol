@@ -8,6 +8,14 @@ import { loadData } from '../../server/data.js';
 import { DataSource } from '../../server/sim/simdata.js';
 import { setGameData } from '../../server/sim/content/support/index.js';
 import { makeBattle, checkInvariants, enemyRec } from '../helpers/battleHarness.js';
+import { clientCast } from '../../server/sim/skills.js';
+import { TICK } from '../../server/sim/constants.js';
+
+/** Throw tick, and the tick the cast is over: frame 21 is reached one tick later, a cast of its own ends the tick after its clip (§37.557). */
+function castTicks(u) {
+  const c = clientCast(u.def, u.s.intervalExact);
+  return { throwAt: Math.round(c.hits[0] / TICK), overAt: Math.round(c.time / TICK) };
+}
 
 const source = loadData(fileURLToPath(new URL('../../data/versions/act3autochess-v3_1_1/', import.meta.url)),
   { log: { warn() {}, error() {}, info() {} } });
@@ -40,18 +48,19 @@ function wave({ elite = false, skillIndex = 1, version = source.config.version.i
   return { ...h, u, sk: u.skill, target: h.enemies()[0], hits, starts, shots, zones };
 }
 
-test('Podenco S2 holds SP for the 33-tick clip, throws at +21 and resumes natural SP on the next tick', () => {
+test('Podenco S2 holds SP for the 33-tick clip, throws at the clip’s strike and resumes natural SP on the next tick', () => {
   const h = wave();
   const [start] = h.starts;
+  const { throwAt, overAt } = castTicks(h.u);
   assert.equal(h.b.tickCount, start + 1);
   assert.equal(h.sk.spCost, 32);
-  h.step(20);
+  h.step(throwAt - 1); // the strike is the tick that reaches frame 21 (§37.557)
   assert.equal(h.shots.length, 0);
   assert.equal(h.hits.length, 0);
   h.step();
-  assert.deepEqual(h.shots, [[start + 21, h.target.id]]);
+  assert.deepEqual(h.shots, [[start + throwAt, h.target.id]]);
   assert.equal(h.zones().length, 0);
-  h.step(12);
+  h.step(overAt - (h.b.tickCount - start));
   assert.equal(h.sk.active, false);
   assert.equal(h.sk.spTotal, 0);
   h.step();
@@ -73,8 +82,9 @@ test('no enemy means no cast, and the committed target wins over a new one', () 
   const lock = h.spawn('dummy', { pos: [10, 6] });
   assert.ok(h.runUntil(() => h.starts.length === 1, 0.3));
   h.spawn('dummy', { pos: [10, 5] });
-  h.step(21);
-  assert.deepEqual(h.shots, [[h.starts[0] + 21, lock.id]]);
+  const { throwAt } = castTicks(h.u);
+  h.step(throwAt); // the tick that reaches frame 21 (§37.557)
+  assert.deepEqual(h.shots, [[h.starts[0] + throwAt, lock.id]]);
   lock.x = 7;
   h.step(11);
   assert.equal(h.zones()[0][2], 7);
@@ -89,7 +99,7 @@ test('an out-of-range flyer cannot trigger the throw, an in-range flyer can be h
   assert.equal(h.starts.length, 0);
   flyer.x = 6;
   assert.ok(h.runUntil(() => h.hits.length > 0, 3));
-  assert.deepEqual(h.shots, [[h.starts[0] + 21, flyer.id]]);
+  assert.deepEqual(h.shots, [[h.starts[0] + castTicks(h.u).throwAt, flyer.id]]);
   assert.equal(h.hits[0][1], flyer.id);
   checkInvariants(h.b);
 });
@@ -98,7 +108,7 @@ test('losing a target before or after release keeps the destination, without ret
   for (const inFlight of [false, true]) {
     const h = wave();
     h.target.x = 5.5;
-    h.step(inFlight ? 21 : 20);
+    h.step(inFlight ? 21 : 20); // the bottle is created here; its first move is the next tick (§37.558)
     h.b.kill(h.target);
     h.spawn('dummy', { pos: [10, 5] });
     h.step(12);
@@ -111,7 +121,7 @@ test('losing a target before or after release keeps the destination, without ret
 test('an interruption before release cancels the bottle, after release it survives retreat and redeployment', () => {
   for (const fired of [false, true]) {
     const h = wave();
-    h.step(fired ? 21 : 20);
+    h.step(fired ? 21 : 20); // created on this tick; the shot is seen moving a tick later (§37.558)
     h.b.retreat(h.u);
     h.b.redeploy(h.u);
     h.step(172);
@@ -232,10 +242,11 @@ test('S2 plays the same in every version, mode, round and battle kind; S1 has no
     // two tiles in front of her: a boss field stands its units on its own rows
     const foe = h.spawn('dummy', { pos: [h.u.tileR + 2 * h.u.fwd[0], h.u.tileC + 2 * h.u.fwd[1]] });
     assert.ok(h.runUntil(() => h.starts.length === 1, 1), `${lb}: cast`);
-    h.step(21);
-    assert.deepEqual(h.shots, [[h.starts[0] + 21, foe.id]], `${lb}: thrown on frame 21`);
-    h.step(12);
-    assert.equal(h.sk.active, false, `${lb}: a 33-frame clip`);
+    const { throwAt, overAt } = castTicks(h.u);
+    h.step(throwAt); // the tick that reaches frame 21 (§37.557)
+    assert.deepEqual(h.shots, [[h.starts[0] + throwAt, foe.id]], `${lb}: thrown on the strike tick`);
+    h.step(overAt - (h.b.tickCount - h.starts[0]));
+    assert.equal(h.sk.active, false, `${lb}: over the tick after the 33-frame clip`);
     assert.equal(h.b.errorCount, 0, lb);
     checkInvariants(h.b);
   }

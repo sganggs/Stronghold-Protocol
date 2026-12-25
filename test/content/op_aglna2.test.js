@@ -265,6 +265,7 @@ test('S2 重力自定义 (MANUAL, data ACTIVE_RANGE on 3-10): takes off; 2.5 s �
     approx(u.s.interval, (1.5 + sk.bb.base_attack_time) * 100 / u.s.aspd, `${label(f)}: interval`);
     const n0 = ANY_ATK(h, u).length;
     assert.ok(h.runUntil(() => ANY_ATK(h, u).length > n0, allyWindup(h.b, u) / 30 + u.s.interval + 0.05));
+    h.landed(); // §37.558: the other shots of this attack are still in the air
     const a1 = ANY_ATK(h, u)[n0];
     const one = ANY_ATK(h, u).filter((c) => c.dmg.attackId === a1.dmg.attackId);
     assert.equal(one.length, sk.bb['attack@max_target'], `${label(f)}: ${sk.bb['attack@max_target']} targets`);
@@ -305,6 +306,7 @@ test('S3 酸橙的心事 (MANUAL, data ACTIVE_RANGE on 3-9): 30 / 31 bullets, AT
     h.b.addBuff(f2, { key: 'test:ub', flags: { unblockable: true } });
     const n0 = h.hooksOf('damaged').filter((c) => c.source === u && c.dmg?.isAttack).length;
     assert.ok(h.runUntil(() => ANY_ATK(h, u).length > n0, 3));
+    h.landed(); // §37.558: ground and flying shots of one attack land on different ticks
     const a1 = ANY_ATK(h, u)[n0];
     const one = ANY_ATK(h, u).filter((c) => c.dmg.attackId === a1.dmg.attackId);
     assert.equal(one.filter((c) => !c.target.isFlying).length, 3, `${label(f)}: 3 ground`);

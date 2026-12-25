@@ -30,6 +30,7 @@ import { fileURLToPath } from 'node:url';
 import { buildPlan, ENEMY_SPINE_ALIAS } from '../tools/assets/plan.mjs';
 import { RAW } from '../tools/assets/sources.mjs';
 import { resolveTemplate, collectLeaves } from '../tools/assets/manifest.mjs';
+import { ATTACK_TIMING, addAttackTiming } from '../tools/assets/attack-timing.mjs';
 import { findLocalEnemyModels, localEnemySpineMeta, loadLocalEnemySpines, LOCAL_ENEMY_SPINES_FILE, localEnemySpineGroup } from '../tools/assets/spine.mjs';
 import { indexAudio } from '../tools/assets/audio.mjs';
 import { createAssets, spineEntry, validSpine } from '../public/js/assets.js';
@@ -56,6 +57,9 @@ function plan(localEnemySpines) {
     audio: indexAudio({}), modelsData, extraEnemyIds: SLUGS, localEnemySpines,
   });
 }
+
+/** The committed metadata of `id` as data/assets.json has it: with the client's timing of its attack beside its clips (§37.557). */
+const manifestModel = (id) => (ATTACK_TIMING[id] ? { ...COMMITTED[id], anims: { ...COMMITTED[id].anims, timing: ATTACK_TIMING[id] } } : COMMITTED[id]);
 
 /** A data/local-assets.json listing the extracted files of `ids` (extract.py's group layout). */
 function localManifest(ids, drop = null) {
@@ -115,7 +119,7 @@ describe('D3: the official slug models are an optional overlay of the web alias'
     for (const [id, e] of Object.entries(MANIFEST.enemies)) {
       if (!e.spineLocal) continue;
       assert.ok(COMMITTED[id], id);
-      assert.deepEqual(e.spineLocal, { group: `spine/enemy/${id}`, ...COMMITTED[id] }, `${id}: the committed metadata`);
+      assert.deepEqual(e.spineLocal, { group: `spine/enemy/${id}`, ...manifestModel(id) }, `${id}: the committed metadata`);
       if (!SLUGS.includes(id)) {
         assert.ok(validSpine(spineEntry(MANIFEST, id, { local: localManifest([id]) })), `${id}: official local model`);
         assert.ok(e.icon, `${id}: icon fallback without a local install`);
@@ -123,7 +127,8 @@ describe('D3: the official slug models are an optional overlay of the web alias'
       }
       assert.ok(validSpine(spineEntry(MANIFEST, id)), `${id}: a web model without the local client`);
       assert.equal(MANIFEST.enemies[id].spineAliasOf, 'enemy_1007_slime');
-      assert.deepEqual(spineEntry(MANIFEST, id), MANIFEST.enemies.enemy_1007_slime.spine, `${id}: the plain 源石虫 on the web`);
+      const plain = MANIFEST.enemies.enemy_1007_slime.spine;   // (its model; the timing of the attack is the slug's own)
+      assert.deepEqual(spineEntry(MANIFEST, id), { ...plain, anims: { ...plain.anims, timing: ATTACK_TIMING[id] } }, `${id}: the plain 源石虫 on the web`);
     }
     for (const id of SLUGS) assert.ok(MANIFEST.enemies[id].spineLocal, `${id} has its overlay`);
   });
@@ -147,14 +152,25 @@ describe('D3: the official slug models are an optional overlay of the web alias'
       const mtime = statSync(path.join(dst, 'enemy_1007_slime.atlas')).mtimeMs;
       const { meta, problems } = await localEnemySpineMeta(dir, await findLocalEnemyModels(dir));
       assert.deepEqual(problems, []);
-      const web = MANIFEST.enemies.enemy_1007_slime.spine;
+      const web = MANIFEST.enemies.enemy_1007_slime.spine, webAnims = { ...web.anims };
+      delete webAnims.timing;   // (the manifest's own: addAttackTiming)
       assert.deepEqual(meta.enemy_9999_slime, {
         skel: 'enemy_1007_slime.skel', atlas: 'enemy_1007_slime.atlas', textures: ['enemy_1007_slime.png'], pma: true,
-        anims: web.anims, animations: web.animations, events: web.events, hits: web.hits, bounds: web.bounds,
+        anims: webAnims, animations: web.animations, events: web.events, hits: web.hits, bounds: web.bounds,
       });
       assert.ok(readFileSync(path.join(dst, 'enemy_1007_slime.atlas')).equals(atlasBefore), 'read only');
       assert.equal(statSync(path.join(dst, 'enemy_1007_slime.atlas')).mtimeMs, mtime);
     } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+
+  test('addAttackTiming: an enemy that draws another\'s model attacks in its own time (one model object, two entries)', () => {
+    const model = { skel: 'x.skel', anims: { attack: { loop: 'Attack' }, timing: { stale: true } } };
+    const body = addAttackTiming({ enemies: { plain: { spine: model }, alias: { spine: model, spineAliasOf: 'plain' }, other: { spine: model }, none: { icon: 'x.png' } } },
+      { plain: { Default: { blocked: { shot: 0 } } }, alias: { Default: { attack: { shot: 5 } } } });
+    assert.deepEqual(body.enemies.plain.spine.anims, { attack: { loop: 'Attack' }, timing: { Default: { blocked: { shot: 0 } } } });
+    assert.deepEqual(body.enemies.alias.spine.anims, { attack: { loop: 'Attack' }, timing: { Default: { attack: { shot: 5 } } } });
+    assert.deepEqual(body.enemies.other.spine.anims, { attack: { loop: 'Attack' } }, 'no row: none, and no stale one');
+    assert.deepEqual(body.enemies.none, { icon: 'x.png' });
   });
 
   test('legacy pma: true assets stay pma: true (an extraction from before this change still loads)', async () => {
@@ -252,7 +268,7 @@ describe('D3 client: the official model only when data/local-assets.json lists i
       assert.equal(e.atlas, `/assets/local/spine/enemy/${id}/${id}.atlas`);
       assert.deepEqual(e.textures, [`/assets/local/spine/enemy/${id}/${id}.png`]);
       assert.equal(e.pma, COMMITTED[id].pma, 'the committed metadata of the extraction that produced the pages');
-      assert.deepEqual(e.anims, COMMITTED[id].anims);
+      assert.deepEqual(e.anims, manifestModel(id).anims);
       assert.deepEqual(e.hits, COMMITTED[id].hits);
       assert.equal(e.fallback, web, 'the plain 源石虫 if the official model fails to load');
       assert.equal(spineEntry(MANIFEST, id, { local }), e, 'one entry object per manifest pair');

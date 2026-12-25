@@ -183,7 +183,14 @@ test('澄闪: a drone that self-destructs comes back and leaves with her next at
     open(h, u);
     u.mem.gdStacks = [1, 99];   // the second drone's next attack is a sure blast
     h.run(7);
-    const f = u.profile.funnel, v = volleys(hits(h, u, e));
+    const f = u.profile.funnel;
+    // §37.557: a drone that comes back is sent on her attack clock and strikes one tick after the ones still out
+    const v = [];
+    for (const c0 of hits(h, u, e)) {
+      const g = v.at(-1);
+      if (g && c0.t - g[0].t <= TICK + 1e-6) g.push(c0);
+      else v.push([c0]);
+    }
     assert.equal(h.hooksOf('damaged').filter((x) => x.source === u && x.dmg.tags?.includes('gdglow:blast')).length, 1, `${c.name}: one blast`);
     assert.ok(v.length >= 4);
     v.forEach((hit, k) => {

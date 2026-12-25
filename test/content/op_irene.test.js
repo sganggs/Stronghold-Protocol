@@ -9,6 +9,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
+import { clientCast } from '../../server/sim/skills.js';
 import { KITTED_CHARS, OPERATOR_KITS, KITS } from '../../server/sim/content/kits/index.js';
 import { diyPool, validateDiyPicks } from '../../shared/diy.js';
 
@@ -50,6 +51,8 @@ function field({ tier = 5, elite = false, mod = null, skill = 0, row = 10, col =
   return { h, u: h.unit(1) };
 }
 const hitsBy = (h, u) => h.hooksOf('damaged').filter((c) => c.source === u);
+/** Seconds of a client cast as whole frames (30 a second). */
+const frames = (s) => Math.round(s * 30);
 function done(h) {
   checkInvariants(h.b);
   assert.equal(h.b.errors.length, 0, JSON.stringify(h.b.errors[0]));
@@ -218,7 +221,9 @@ test('S2 裂潮 (MANUAL, 2 charges, data SKILL_RANGE on 3-12): not opened with o
     assert.equal(hitsBy(h, u).length, 0, `${lb}: a 1 s cast clip (方舟测评#6, §37.520): nothing at the cast`);
     assert.ok(h.runUntil(() => !u.skill.cast || u.skill.cast.next > 0, 1));
     const hit = hitsBy(h, u);
-    assert.ok(hit.every((c) => Math.round((c.t - t0) * 30) === 8), `${lb}: the strike on frame 8`);
+    // §37.557: clip frame 8, reached a tick later once the interval scales the clip (clientCast)
+    const strike = frames(clientCast(u.def, u.s.intervalExact).hits[0]);
+    assert.ok(hit.every((c) => frames(c.t - t0) === strike), `${lb}: the strike on frame ${strike}`);
     assert.deepEqual([...new Set(hit.map((c) => c.target))].sort((a, b) => a.id - b.id), [light, heavy].sort((a, b) => a.id - b.id), `${lb}: the ground enemies of 3-12`);
     for (const c of hit) { approx(c.amount, u.s.atk * sk.bb.atk_scale * mul, `${lb}: ${sk.bb.atk_scale * 100} %`); assert.deepEqual([c.type, c.dmg.isSkill], ['phys', true]); }
     assert.ok(!hit.some((c) => c.target === fly || c.target === out), `${lb}: no flyer, nothing outside`);
@@ -241,22 +246,29 @@ test('S2 裂潮 (MANUAL, 2 charges, data SKILL_RANGE on 3-12): not opened with o
 });
 
 test('S2 裂潮: the cast clip speeds up with ASPD once an attack interval is shorter than its 30 frames, and is never slowed (client _timeMode 0, _maxAnimScale −1; §37.531)', () => {
-  // [ASPD on top, clip frames, strike frame]: 1.3 s attacks — 100 ASPD 39 frames, 260 ASPD 15, 400 ASPD 10 (9.75), 50 ASPD 78
-  for (const [extra, clip, strike] of [[0, 30, 8], [160, 15, 4], [300, 10, 3], [-50, 30, 8]]) {
+  // fit stretch: the 30-frame clip follows the attack interval both ways. §37.557 moved the old ends
+  // 30/15/10/30 (strikes 8/4/3/8) — 100 ASPD is 40 frames, strike 11, the own tick included.
+  const ends = [];
+  for (const extra of [0, 160, 300, -50]) {
     const { h, u } = field({ tier: 5, skill: 1 });
     const base = u.s.aspd;
     h.b.addBuff(u, { key: 'test:aspd', mods: { aspd: 100 + extra - base } });
     assert.equal(u.s.aspd, 100 + extra);
+    const cast = clientCast(u.def, u.s.intervalExact);
     h.spawn('enemy_heavy', { pos: [10, 6] });
     u.skill.gainSp(999);
     assert.ok(h.runUntil(() => u.skill.cast, 2), `${100 + extra} ASPD: cast`);
     const t0 = u.skill.lastStart;
-    assert.ok(h.runUntil(() => !u.skill.cast, 2), `${100 + extra} ASPD: the clip ends`);
-    assert.equal(Math.round((h.b.time - t0) * 30) - 1, clip, `${100 + extra} ASPD: a ${clip}-frame clip`);
+    assert.ok(h.runUntil(() => !u.skill.cast, 3), `${100 + extra} ASPD: the clip ends`);
+    // runUntil sees the cast gone one tick after clientCast.time (that time already includes the own tick)
+    assert.equal(frames(h.b.time - t0) - 1, frames(cast.time), `${100 + extra} ASPD: a ${frames(cast.time)}-frame clip`);
     const hit = hitsBy(h, u).filter((c) => c.dmg.isSkill && c.t >= t0 - 1e-9);
-    assert.deepEqual(hit.map((c) => Math.round((c.t - t0) * 30)), [strike], `${100 + extra} ASPD: one strike on frame ${strike}`);
+    assert.deepEqual(hit.map((c) => frames(c.t - t0)), cast.hits.map(frames), `${100 + extra} ASPD: one strike on frame ${frames(cast.hits[0])}`);
+    ends.push(frames(cast.time));
     done(h);
   }
+  assert.ok(ends[1] < ends[0] && ends[2] < ends[1], 'a shorter interval speeds the clip up');
+  assert.ok(ends[3] > ends[0], 'a longer interval stretches it (fit stretch)');
 });
 
 test('S3 判决 (MANUAL, data SKILL_RANGE on x-1): every ground enemy of x-1 takes 250 % ATK and floats 2 / 3 s, then 10 bombardments every 0.3 s on a random enemy of x-1, radius 1.1 (air too) at 200 % / 230 %; 3.5 s, no normal attack', () => {
@@ -275,7 +287,9 @@ test('S3 判决 (MANUAL, data SKILL_RANGE on x-1): every ground enemy of x-1 tak
     h.runUntil(() => !u.skill.active, 5);
     approx(h.b.time - t0, 3.5, `${lb}: 3.5 s`, 0.02);
     const hit = hitsBy(h, u);
-    const lift = t0 + 4 / 30;   // the strike frame of the clip it opens with (§37.550)
+    const open = clientCast(u.def, u.s.intervalExact);
+    const lift = t0 + open.hits[0];   // §37.557: frame 4 of the opening clip is reached a tick later (frame 5)
+    assert.equal(frames(open.hits[0]), 5, `${lb}: opening strike`);
     const opening = hit.filter((x) => Math.abs(x.t - lift) < 1e-6);
     assert.deepEqual(opening.map((x) => x.target), [a], `${lb}: the opening strike on x-1's ground enemies only`);
     approx(opening[0].amount, u.s.atk * sk.bb.atk_scale * mul, `${lb}: 250 %`);

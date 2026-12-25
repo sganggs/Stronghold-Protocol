@@ -48,7 +48,7 @@ function field({ tier = 5, elite = false, skill = 0, anchor = null, others = [],
   const h = makeBattle({
     defs: { enemies: ENEMIES }, timeLimit: 900, autoFinish: false, seed,
     flags: { dpInit: dp, dpPerSec: 0, dpMax: 999 },
-    hooks: ['damaged', 'heal', 'skillStart', 'skillEnd', 'statusApplied', 'death', 'deploy', 'blocked'], captureNoisy: true,
+    hooks: ['damaged', 'heal', 'attack', 'skillStart', 'skillEnd', 'statusApplied', 'death', 'deploy', 'blocked'], captureNoisy: true,
     units: [...units, ...others],
     setup: (b) => {
       b.on('heal', (c) => { if (!c.opts?.regen) log.push({ name: 'heal', ...c, t: b.time }); }, { priority: -1000 });
@@ -289,9 +289,10 @@ test('S3 破梏重生 (MANUAL, data DEFAULT): 35 s, ATK +, attack interval 1.30 
     approx(u.s.atk, u.base.atk * (1 + sk.bb.atk), `${label(f)}: ATK`);
     approx(u.s.intervalExact, 2.85 - 1.55, `${label(f)}: 1.30 s`);
     h.runUntil(() => heals(h, u).length >= n0 + 2, 3);
-    const two = heals(h, u).slice(n0, n0 + 2);   // the cast's heal (same tick) already heals two
+    const two = heals(h, u).slice(n0, n0 + 2);   // the cast's heal already heals two; the shots land apart (§37.558)
     assert.deepEqual(two.map((c) => c.target.id).sort(), [yak.id, tx.id].sort(), `${label(f)}: two targets per heal`);
-    assert.equal(two[0].t, two[1].t, `${label(f)}: in one attack`);
+    const swing = h.hooksOf('attack').find((c) => c.attacker === u && c.targets.includes(yak) && c.targets.includes(tx));
+    assert.ok(swing && two.every((c) => c.t >= swing.t && c.t - swing.t < u.s.intervalExact), `${label(f)}: in one attack`);
     h.run(2);
     assert.deepEqual([u.tileR, u.tileC, u.hidden], [10, 4, false], `${label(f)}: no anchor: no move`);
     h.runUntil(() => !u.skill.active, 40);

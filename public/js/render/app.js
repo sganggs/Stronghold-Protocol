@@ -1941,6 +1941,7 @@ export async function createFieldView(host, options = {}) {
         if (v) { v.onDeploy?.(); if (v.info?.kind !== 'device' && !wiring.deploy(v)) fx.deploy(v); }
         break;
       }
+      case 'swing': lookahead.swing(e, now); break;   // a wound-up attack starts: its clip from the first frame (DESIGN §37.557)
       case 'atk': {
         const src = views.get(e[1]) || battleView(e[1]);
         const tgt = views.get(e[2]) || battleView(e[2]);
@@ -1950,9 +1951,10 @@ export async function createFieldView(host, options = {}) {
         if (e[3] === 'none' || !e[3]) { if (tgt && src) meleePending.set(tgt.id, { src, t: now }); }
         // the unit's official attack (casts, projectile, melee hits — render/vfx/wiring.js) or a chain's bounce (the line of
         // the official shot that opened the chain: wiring.chain), else the procedural one
-        const custom = !CHAIN_KINDS.has(e[3]) && pluginFx.attack(src, tgt, e[3]);
-        const drew = custom || !!src && (CHAIN_KINDS.has(e[3]) ? wiring.chain(src, tgt, e[3], now) : wiring.attack(src, tgt, e[3], now, woundUp.has(e)));
-        if (!drew) fx.attack(src, tgt, e[3]);
+        const flight = Number.isFinite(e[4]) ? e[4] : null;   // battle s until its hit (0: at once; a record from before §37.558 has none)
+        const custom = !CHAIN_KINDS.has(e[3]) && pluginFx.attack(src, tgt, e[3], flight);
+        const drew = custom || !!src && (CHAIN_KINDS.has(e[3]) ? wiring.chain(src, tgt, e[3], now) : wiring.attack(src, tgt, e[3], now, woundUp.has(e), flight));
+        if (!drew) fx.attack(src, tgt, e[3], flight);
         break;
       }
       case 'dmg': {

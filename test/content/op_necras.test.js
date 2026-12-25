@@ -264,7 +264,7 @@ test('S1 噩愿: each 悲叹的仆役 made or upgraded strikes every enemy withi
   done(h);
 });
 
-test('S2 折朽: 12 s; up to 2 enemies of her range sleep while linked and take her ATK × 100 % / 130 % arts every 0.5 s through it; no attack meanwhile; a linked one knocked out ⇒ +2 summons; every link broken ⇒ the skill ends and the sleep with it', () => {
+test('S2 折朽: up to 2 enemies of her range are linked 20 frames after the cast, for 12 s (§37.559): they sleep and take her ATK × 100 % / 130 % arts at once and every 0.5 s through it; no attack meanwhile; a linked one knocked out ⇒ +2 summons; every link broken ⇒ the skill ends and the sleep with it', () => {
   for (const [tier, elite] of [[5, false], [6, true]]) {
     const sk = skillOf(tier, elite, S2);
     assert.deepEqual([sk.duration, sk.bb.atk_scale, sk.bb.max_target, sk.bb.interval, sk.bb.additional_token_cnt], [12, elite ? 1.3 : 1, 2, 0.5, 2], `T${tier}`);
@@ -274,12 +274,14 @@ test('S2 折朽: 12 s; up to 2 enemies of her range sleep while linked and take 
     const c = h.spawn('enemy_dummy', { pos: [11, 5] });
     u.skill.gainSp(999);
     assert.ok(h.runUntil(() => u.skill.active, 3), `T${tier}: cast`);
+    const cast = h.hooksOf('skillStart').at(-1).t;
+    assert.ok(h.runUntil(() => a.findBuff('sleep') || b.findBuff('sleep') || c.findBuff('sleep'), 2), `T${tier}: the links land`);
     const slept = [a, b, c].filter((e) => e.findBuff('sleep'));
     assert.equal(slept.length, 2, `T${tier}: two asleep`);
     assert.deepEqual(u.skill.spec.attack, { noAttack: true });
-    const t0 = h.b.time;
-    h.run(3.01);
-    const ticks = h.hooksOf('damaged').filter((x) => x.source === u && slept.includes(x.target) && x.dmg.tags?.includes('necras:s2') && x.t > t0 - 1e-9);
+    h.run(2.95);
+    const ticks = h.hooksOf('damaged').filter((x) => x.source === u && slept.includes(x.target) && x.dmg.tags?.includes('necras:s2'));
+    assert.deepEqual(ticks.filter((x) => x.target === slept[0]).map((x) => Math.round((x.t - cast) * 30)), [20, 35, 50, 65, 80, 95], `T${tier}: on frame 19 + 1 of its flight, then every 15`);
     assert.equal(ticks.length, 12, `T${tier}: 6 ticks each in 3 s`);
     for (const x of ticks) approx(x.amount, u.s.atk * sk.bb.atk_scale * (1 - x.target.s.res / 100), `T${tier}: ${sk.bb.atk_scale * 100} % arts`, 1e-3);
     assert.ok(ticks.every((x) => x.target.findBuff('sleep')), `T${tier}: through the sleep`);
@@ -299,11 +301,21 @@ test('S2 折朽: 12 s; up to 2 enemies of her range sleep while linked and take 
   const e = h.spawn('enemy_dummy', { pos: [10, 5] });
   u.skill.gainSp(999);
   assert.ok(h.runUntil(() => u.skill.active, 3));
-  assert.ok(e.findBuff('sleep'));
+  assert.ok(h.runUntil(() => e.findBuff('sleep'), 2));
   h.b.applyStatus(u, 'stun', { duration: 1 });
   h.step(3);
   assert.ok(!u.skill.active && !e.findBuff('sleep'), 'stunned: interrupted, the sleep gone');
   done(h);
+  // the whole skill: 24 hits, the links' 12 s from their throw on
+  const w = field({ tier: 6, elite: true, skill: 1 });
+  w.h.spawn('enemy_dummy', { pos: [10, 5], hp: 1e9 });
+  w.u.skill.gainSp(999);
+  assert.ok(w.h.runUntil(() => w.u.skill.active, 3));
+  const from = w.h.b.time;
+  assert.ok(w.h.runUntil(() => !w.u.skill.active, 20));
+  approx(w.h.b.time - from, 12 + 19 / 30, 'the throw and the links\' 12 s', 0.05);
+  assert.equal(w.h.hooksOf('damaged').filter((x) => x.source === w.u && x.dmg.tags?.includes('necras:s2')).length, 24);
+  done(w.h);
 });
 
 test('S3 冠死以冕: the next 悲叹的仆役 is the special form (+200 % HP / ATK, +100 % DEF, +10 RES, +0.7 s, block +1; 怨火缠身 15 SP / 8 s, 120 % ATK / s on its 1-1); the cast (SKILL_RANGE, 3-3 meanwhile): 2 strikes at her attack interval on every enemy of the 3-3 (550 % / 650 %), each consuming a normal summon to upgrade it (twice for an upgraded one; +80 / 80 / 40 %, heal 20 %, 3rd: block +1, 攻击距离 +1)', () => {

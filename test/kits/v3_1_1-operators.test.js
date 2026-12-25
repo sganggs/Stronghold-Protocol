@@ -316,7 +316,7 @@ test('bdhkgt S1 adds attack and attack speed from the blackboard and autos when 
   approx(lost(20000, e), atk, 1e-2, 'the skilled shot');
 });
 
-test('bdhkgt S2 pulses the wheel along her facing, slows, and stops when she leaves', () => {
+test('bdhkgt S2 throws the wheel three tiles ahead (§37.559), hits on its way and once a second, slows, and stops when she leaves', () => {
   const s2 = rec('bdhkgt').skills.find((s) => s.skillId === 'skchr_bdhkgt_2');
   assert.equal(s2.bb.atk_scale, 1);
   assert.equal(s2.bb.projectile_range, 1.3);
@@ -326,9 +326,9 @@ test('bdhkgt S2 pulses the wheel along her facing, slows, and stops when she lea
   const on = foe(h.battle, 9, 7);
   const near = foe(h.battle, 9, 6);
   // Row 8 is not a road on the flat stage, so an enemy spawned there is pushed to the
-  // road edge (about half a tile) and falls inside 1.3. Row 10 col 6 is a road tile,
-  // √2 from the landing tile.
-  const diag = foe(h.battle, 10, 6);
+  // road edge (about half a tile) and falls inside 1.3. Row 10 col 7 is a road tile,
+  // √2 from the landing tile (9, 6).
+  const diag = foe(h.battle, 10, 7);
   const far = foe(h.battle, 9, 1);
   const fly = foe(h.battle, 9, 7, { motion: 'FLY' });
   h.battle.on('battleStart', () => {
@@ -338,14 +338,18 @@ test('bdhkgt S2 pulses the wheel along her facing, slows, and stops when she lea
     assert.ok(open(u));
     assert.equal(u.skill.spec.attack.noAttack, true);
   });
-  h.step();
+  h.step(11);
+  assert.equal(near.hp, 20000, 'thrown 11 frames in');
+  h.step(12);
   const pulse = 632 * 1.1;
-  approx(lost(20000, on), pulse, 1e-2, 'landing tile');
-  approx(lost(20000, near), pulse, 1e-2, 'inside 1.3');
+  approx(lost(20000, on), pulse, 1e-2, 'inside 1.3');
+  approx(lost(20000, near), pulse, 1e-2, 'landing tile: on its way there, not again within a second');
   approx(lost(20000, fly), pulse, 1e-2, 'flying enemy');
   assert.equal(diag.hp, 20000, 'diagonal is outside 1.3');
   assert.equal(far.hp, 20000, 'behind her');
   approx(on.findBuff('slow').mods.moveMul, 0.5, 1e-6, 'slow');
+  h.run(1);
+  approx(lost(20000, near), 2 * pulse, 1e-2, 'once a second');
   const hp = on.hp;
   h.battle.retreat(h.unit(1));
   h.run(1.2);

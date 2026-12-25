@@ -223,7 +223,8 @@ test('烛煌 S3: a burn burst refills 2 ammo but never above the skill\'s ammo (
     h.step();
     u.skill.gainSp(1000);
     assert.ok(h.runUntil(() => u.skill.active, 5));
-    const first = u.skill.ammoLeft;                 // the casting attack already fired one bullet
+    assert.ok(h.runUntil(() => u.skill.ammoLeft <= max - 1, 3)); // §37.557: the first bullet is spent at the strike
+    const first = u.skill.ammoLeft;                 // the casting attack has fired one bullet
     assert.equal(first, max - 1);
     h.b.dealDamage(null, h.enemy('enemy_main'), { type: 'element', element: 'burn', amount: 1000 });
     assert.equal(u.skill.ammoLeft, max, `${id}: +1 only — ${max} is the cap (it was ${first + 2})`);

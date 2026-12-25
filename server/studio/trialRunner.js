@@ -1,6 +1,7 @@
 // One simulation realm per comparison; sandbox uses the same SES adapter and permission flags as match hosts.
 import { scriptExecution, loadScripts } from '../../shared/plugins/scriptLoad.js';
 import { gameplayTrial } from './gameplayTrial.js';
+import { restartAttackCycle } from '../sim/ai.js';
 const quiet = { info() {}, warn() {}, error() {}, log() {} };
 process.on('disconnect', () => process.exit(0));
 process.once('message', async ({ base, set, baseScene, modScene, original, op, request, wizard }) => {
@@ -51,7 +52,7 @@ function recordBattle(set, scene) {
       for (const [i, u] of pair.entries()) if (u.alive && pair[1 - i]?.alive && u.canAct && u.atkCd <= 0 && !u.s.flags.disarm && !u.profile?.noAttack) {
         u.skill?.onAboutToAttack();
         b.forceAttack(u, [pair[1 - i]]);
-        u.atkCd = Math.max(u.atkCd, u.s.interval);
+        restartAttackCycle(b, u);
       }
       if (pair.some(u => !u.alive)) { winner = pair[0]?.alive ? 'left' : pair[1]?.alive ? 'right' : 'draw'; b.forceEnd('forced'); }
     }

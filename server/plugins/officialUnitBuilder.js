@@ -35,15 +35,18 @@ function strikeClip(model, clip, bare = false) {
  * (`anims.skills[i].loop`; not `via: 'attack'`, nor the client's `kind` "plain": an ordinary attack, §37.543) — `hit`
  * absent when that clip has no strike frame (a channelled beam, a stance: 逻各斯 S2, 伊芙利特 S2), `cast` when it is the
  * skill's own cast, played once (its begin clip counted: 莱伊 S1): its blow, not the attacks after it; `carried` when it is
- * the clip of all its ordinary attacks while that skill is the one carried (引星棘刺 S3, 望 S2, 傀影 S2). `attackAnim` is
- * absent when the attack clip has no strike frame.
+ * the clip of all its ordinary attacks while that skill is the one carried (引星棘刺 S3, 望 S2, 傀影 S2), or that clip where those
+ * of the running skill are others. `attackAnim` is absent when the attack clip has no strike frame and the client's timing is not known.
+ * Each clip has the client's timing beside it where it is known (the model's `anims.timing`: tools/assets/attack-timing.mjs — `max`,
+ * `group`, `fill`, `lead`, `loop`, `then`, `delay`, `empty`, `late`, `shot`, `life`; §37.557, §37.558).
  * An operator that strikes with another clip while it blocks an enemy (its mode's `_combat` ability: 银灰's Combat beside his
- * Attack; render/attackVariety.js, the same table the client plays by) has it as `blocked` { clip, dur, hit } where its
- * timing differs (§37.545); of a pool of clips the first counts.
+ * Attack; render/attackVariety.js, the same table the client plays by) has it as `blocked` { clip, dur, hit, … } (§37.545), an
+ * ability of its own with an interval of its own, or with `same` one that shares the interval (号角); of a pool of clips the first counts.
  * Without a strike frame the sim strikes as the swing starts (server/sim/ai.js allyWindup, §37.522). The Back skeleton and
  * the Attack_Down clips are not read (3 of 272 operators differ from the Front one); a clip's later OnAttack events
  * neither (the sim resolves one attack at once).
- * @typedef {{ clip: string, dur: number, hit?: number, cast?: true, carried?: true, blocked?: { clip: string, dur: number, hit: number } }} SwingClip
+ * @typedef {{ max?: number, group?: 1, fill?: 1, lead?: number, loop?: 1, then?: { clip: string, dur: number, hit?: number }, delay?: number, empty?: 1, late?: 1 | 2, shot?: number, life?: number }} SwingTiming
+ * @typedef {{ clip: string, dur: number, hit?: number, cast?: true, carried?: true | SwingClip, blocked?: { clip: string, dur: number, hit?: number, same?: 1 } & SwingTiming } & SwingTiming} SwingClip
  * @param {any} model
  * @param {string|null} [charId] an operator's: its swing rules
  * @param {any} [modes] a summon's modes (render/summonModes.js SUMMON_MODES[id]): the attack clip of each that has one → `formAnims`
@@ -54,12 +57,24 @@ export function attackClipsOf(model, charId = null, modes = null) {
   if (!model || typeof model !== 'object') return out;
   const variety = attackVarietyOf(charId);
   const first = (pick) => (typeof pick === 'string' ? pick : pick?.clips?.[0]);
+  const timing = model.anims?.timing;
+  /** A timing row beside its clip: the clips it names become their lengths. */
+  const timed = ({ first: lead, then, ...how } = {}) => {
+    const s = lead ? model.animations?.[lead] : 0, next = then ? strikeClip(model, then, true) : null;
+    return { ...how, ...(s > 0 ? { lead: s } : null), ...(next ? { then: next } : null) };
+  };
   /** The clip of a swing in `mode` whose role plays `loop`: free, and while it blocks. */
   const swing = (mode, loop, bare = false) => {
     const rule = variety?.[mode]?.[loop];
-    const c = strikeClip(model, first(rule?.free) ?? loop, bare) ?? strikeClip(model, loop, bare);
-    const b = rule?.blocked ? strikeClip(model, first(rule.blocked)) : null;
-    return c && b && (b.dur !== c.dur || b.hit !== c.hit) ? { ...c, blocked: b } : c;
+    const how = timing?.[mode] ?? timing?.Default ?? {};
+    // (the client's own timing says when it strikes: a clip without a strike frame of its own will do)
+    const any = bare || !!how.attack;
+    const c = strikeClip(model, first(rule?.free) ?? loop, any) ?? strikeClip(model, loop, any);
+    if (!c) return null;
+    const b = rule?.blocked ? strikeClip(model, first(rule.blocked), !!how.blocked) : null;
+    if (how.blocked) return { ...c, ...timed(how.attack), blocked: { ...(b ?? c), ...timed(how.blocked) } };
+    const free = { ...c, ...timed(how.attack) };
+    return b && (b.dur !== c.dur || b.hit !== c.hit) ? { ...free, blocked: { ...b, ...timed(how.attack), same: 1 } } : free;
   };
   const a = model.anims?.attack;
   const own = a && a.via !== 'idle';
@@ -73,26 +88,31 @@ export function attackClipsOf(model, charId = null, modes = null) {
       if (JSON.stringify(c) !== JSON.stringify(base)) skills[i] = c;
     }
     if (own && s?.carried?.attack) {   // a stance that is there as long as the skill is carried (引星棘刺 S3, 望 S2, 傀影 S2): its attacks, the skill on or not
-      const c = swing(`S${Number(i) + 1}`, s.carried.attack);
-      if (c) skills[i] = { ...c, carried: true };
+      const c = swing(timing?.[`S${Number(i) + 1}~`] ? `S${Number(i) + 1}~` : `S${Number(i) + 1}`, s.carried.attack);
+      // (`carried` a clip: that stance's, where the skill on has other attacks yet)
+      const on = s.via === 'attack' || s.via === 'idle' || s.kind === 'plain' || s.kind === 'cast' ? null : swing(mode, s.loop, true);
+      if (c) skills[i] = on && JSON.stringify(on) !== JSON.stringify(c) ? { ...on, carried: c } : { ...c, carried: true };
       continue;
     }
     if (!s || s.via === 'attack' || s.via === 'idle' || s.kind === 'plain') continue;
     const c = s.kind === 'cast' ? strikeClip(model, s.loop, true) : swing(mode, s.loop, true);
-    if (!c || (base && c.clip === base.clip && !base.blocked)) continue;
+    if (!c || JSON.stringify(c) === JSON.stringify(base)) continue;
     if (s.kind === 'cast') {
       const begin = model.animations?.[s.begin] || 0;
       c.dur = cleanNum(begin + c.dur);
       if (c.hit != null) c.hit = cleanNum(begin + c.hit);
       c.cast = true;
+      const t = s.timing;
+      if (t) Object.assign(c, t.fit === 'stretch' ? { max: -1 } : null, t.aim === 'hit' ? { late: 1 } : null, t.shot != null ? { shot: t.shot } : t.life != null ? { life: t.life } : null);
     }
     skills[i] = c;
   }
   if (Object.keys(skills).length) out.skillAnims = skills;
   const forms = {};
   for (const [form, m] of Object.entries(modes ?? {})) {
-    const c = m.attack ? strikeClip(model, m.attack) : null;
-    if (c && (c.dur !== base?.dur || c.hit !== base?.hit)) forms[form] = c;   // (as the clip changes nothing of the timing: “打字机” facing down)
+    const clip = m.attack ? strikeClip(model, m.attack) : null;
+    const c = clip && { ...clip, ...timed((timing?.[form] ?? timing?.Default)?.attack) };
+    if (c && JSON.stringify({ ...c, clip: 0 }) !== JSON.stringify({ ...base, clip: 0 })) forms[form] = c;   // (as the clip changes nothing of the timing: “打字机” facing down)
   }
   if (Object.keys(forms).length) out.formAnims = forms;
   return out;
@@ -105,12 +125,16 @@ export function attackClipsOf(model, charId = null, modes = null) {
  * client's other fields.
  * `skillLeads` { [skill index]: s }: the length of the clip a skill starts with (its role's `lead`): it runs, and the operator attacks,
  * only after it (§37.550); `skillHolds` the same where it is a stage of the skill itself (`stage`): only the attacks wait.
+ * `skillRestarts` { [skill index]: n }: when the ordinary attack begins anew (its role's `restart`: 1 as the skill starts, 2 as it
+ * ends, 4 as its cast ends; §37.556). `{}`: known, and none does; absent: not known.
  * @param {any} model
- * @returns {{ skillCasts?: Record<string, { dur: number, hits: number[], own?: 1, by?: 'clip', fit?: 'squeeze' | 'stretch', aim?: 'hit' | 'each', opens?: 1 }>, skillLeads?: Record<string, number>, skillHolds?: Record<string, number> }}
+ * @returns {{ skillCasts?: Record<string, { dur: number, hits: number[], own?: 1, by?: 'clip', fit?: 'stretch', aim?: 'hit' | 'each', opens?: 1 }>, skillLeads?: Record<string, number>, skillHolds?: Record<string, number>, skillRestarts?: Record<string, number> }}
  */
 export function castClipsOf(model) {
   const out = {}, leads = {}, holds = {};
+  let restarts = null;
   for (const [i, s] of Object.entries(model?.anims?.skills ?? {})) {
+    if (s?.restart != null) { restarts ??= {}; if (s.restart) restarts[i] = s.restart; }
     if (s?.lead && model.animations?.[s.begin] > 0) leads[i] = model.animations[s.begin];
     if (s?.stage && model.animations?.[s.begin] > 0) holds[i] = model.animations[s.begin];
     const t = s?.timing;
@@ -124,7 +148,7 @@ export function castClipsOf(model) {
     // the clip it is opened with, not the one it attacks with (望 S3): a skill that lasts holds the attacks for it too (§37.550)
     if (t.own && (s.kind === 'cast' || t.clip === s.begin || t.clip === s.loop)) out[i].opens = 1;
   }
-  return { ...(Object.keys(out).length ? { skillCasts: out } : {}), ...(Object.keys(leads).length ? { skillLeads: leads } : {}), ...(Object.keys(holds).length ? { skillHolds: holds } : {}) };
+  return { ...(Object.keys(out).length ? { skillCasts: out } : {}), ...(Object.keys(leads).length ? { skillLeads: leads } : {}), ...(Object.keys(holds).length ? { skillHolds: holds } : {}), ...(restarts ? { skillRestarts: restarts } : {}) };
 }
 
 export function createOfficialUnitBuilders(warn = () => {}) {

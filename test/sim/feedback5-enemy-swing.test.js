@@ -2,7 +2,8 @@
 // frame cuts the swing (GitHub #187 point 1 「短轴眩晕无法打断敌人攻击，比如：六卡西米尔、异德三、忍冬三」, #170; PRTS 状态机
 // ATTACK / COMBAT "每帧检查异常状态，若有则切换到异常状态的状态", PRTS 异常效果 STUNNED / DISARMED "正在进行的普通攻击将被中断") —
 // server/sim/ai.js updateEnemy / enemyAttack / attackWindup. The damage frame is data/enemies.json `attackAnim.hit` (the
-// clip's strike frame), shortened with the clip when the attacks come quicker than it; no clip known ⇒ no wind-up.
+// clip's strike frame), shortened with the clip when the attacks come quicker than it; no clip known ⇒ no wind-up. Its interval runs
+// from the start of each swing whatever happens to it (§37.557): a cut swing costs the attack, a stun between two costs nothing.
 // Run: node --test test/sim/feedback5-enemy-swing.test.js
 
 import { test } from 'node:test';
@@ -13,6 +14,7 @@ import { attackWindup, strikeFrames } from '../../server/sim/ai.js';
 
 const HIT = 0.4;      // the clip's strike frame
 const BAT = 2;        // attack interval
+const GAP = 61 * TICK;   // … one tick more: it is longer than the 1 s clip (attackClock.js)
 const near = (a, b, msg, ticks = 2) => assert.ok(Math.abs(a - b) <= ticks * TICK + 1e-9, `${msg}: ${a.toFixed(3)} vs ${b.toFixed(3)}`);
 
 /** A wall operator and one enemy (melee on the wall's tile — blocked at once —, or ranged 3 tiles away). */
@@ -61,7 +63,7 @@ test('a blocked enemy swings when its cooldown is over and strikes at the damage
 });
 
 for (const dur of [0.1, 0.2]) {
-  test(`a ${dur} s stun before the damage frame cuts the swing: no strike at that frame, the attack starts again from its wind-up after the stun (卡西米尔 6's pulse, 忍冬 S3)`, () => {
+  test(`a ${dur} s stun before the damage frame cuts the swing: no strike at that frame, the next one an interval later (卡西米尔 6's pulse, 忍冬 S3)`, () => {
     const { h, e } = field();
     assert.ok(h.runUntil(() => strikes(h, e).length === 1, 2));
     const t1 = strikes(h, e)[0];
@@ -70,34 +72,32 @@ for (const dur of [0.1, 0.2]) {
     assert.ok(e.swing, 'swinging');
     const tStun = h.b.time;
     h.b.applyStatus(e, 'stun', { duration: dur });
-    h.run(dur + HIT + 0.3);
+    h.run(GAP + 0.3);
     const s = strikes(h, e);
     assert.equal(s.filter((t) => t > t1 && t < tStun + dur).length, 0, 'the cut swing never struck');
-    near(s[1], tStun + dur + HIT, 'the next strike: the stun, then the whole wind-up again', 3);
-    assert.ok(s[1] > t1 + BAT + dur + 0.1, `later than a mere pause of the countdown (${(t1 + BAT + dur).toFixed(2)})`);
+    near(s[1], t1 + 2 * GAP, 'the next strike: the interval of the cut swing ran on, one attack is lost', 0);
     done(h);
   });
 }
 
-test('a stun during the cooldown (before the swing) only pauses it; 缴械 cuts a swing like a stun; a strike already made stays made (a ranged shot in flight lands)', () => {
-  // the cooldown: a 0.5 s stun 0.5 s after a strike delays the next one by 0.5 s
+test('a stun during the cooldown (before the swing) does not hold it up; 缴械 cuts a swing like a stun; a strike already made stays made (a ranged shot in flight lands)', () => {
+  // the cooldown: a 0.5 s stun 0.5 s after a strike is over before the next swing starts
   const a = field();
   assert.ok(a.h.runUntil(() => strikes(a.h, a.e).length === 1, 2));
   const t1 = strikes(a.h, a.e)[0];
   a.h.run(0.5);
   a.h.b.applyStatus(a.e, 'stun', { duration: 0.5 });
   a.h.run(BAT + 0.3);
-  near(strikes(a.h, a.e)[1], t1 + BAT + 0.5, 'paused by the stun, no new wind-up', 3);
+  near(strikes(a.h, a.e)[1], t1 + GAP, 'the interval ran on under the stun', 0);
   done(a.h);
-  // 缴械 mid-swing: the swing is cut, a new one starts once it ends
+  // 缴械 mid-swing: the swing is cut, the next one an interval after its start
   const b = field();
   assert.ok(b.h.runUntil(() => strikes(b.h, b.e).length === 1, 2));
   const u1 = strikes(b.h, b.e)[0];
   b.h.runUntil(() => b.h.b.time >= u1 + BAT - HIT + 0.2 - 1e-9, 3);
-  const tD = b.h.b.time;
   b.h.b.addBuff(b.e, { key: 'test:disarm', duration: 0.1, flags: { disarm: true } });
-  b.h.run(HIT + 0.5);
-  near(strikes(b.h, b.e)[1], tD + 0.1 + HIT, '缴械 "正在进行的普通攻击将被中断": the whole wind-up after it', 3);
+  b.h.run(GAP + 0.3);
+  near(strikes(b.h, b.e)[1], u1 + 2 * GAP, '缴械 "正在进行的普通攻击将被中断": that attack is lost', 0);
   done(b.h);
   // ranged: stunned just after the strike — the shot flies on and lands
   const c = field({ ranged: true });
@@ -109,7 +109,7 @@ test('a stun during the cooldown (before the swing) only pauses it; 缴械 cuts 
   done(c.h);
 });
 
-test('no attack clip known: no wind-up — it strikes as its swing starts, so a stun only pauses its cooldown (the rule before 0.2.0)', () => {
+test('no attack clip known: no wind-up — it strikes as its swing starts; one that is due under a stun comes right after it', () => {
   const { h, e } = field({ clip: false });
   assert.equal(attackWindup(e), 0);
   h.step();
@@ -118,6 +118,6 @@ test('no attack clip known: no wind-up — it strikes as its swing starts, so a 
   h.runUntil(() => h.b.time >= t1 + BAT - 0.1 - 1e-9, 3);
   h.b.applyStatus(e, 'stun', { duration: 0.1 });
   h.run(0.5);
-  near(strikes(h, e)[1], t1 + BAT + 0.1, 'paused by the stun', 3);
+  near(strikes(h, e)[1], t1 + BAT, 'the interval ran on under the stun', 2);
   done(h);
 });

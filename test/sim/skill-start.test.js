@@ -28,7 +28,8 @@ function field(spec, rec = {}, { sp = 0 } = {}) {
   return { h, u, attacks: () => h.hooksOf('attack').filter((c) => c.attacker === u).map((c) => F(c.t)) };
 }
 const cast = ({ h, u }) => { u.skill.gainSp(999); assert.ok(u.skill.activate('test')); return F(h.b.time); };
-const LEAD = { skillLeads: { 1: 0.5 } };
+// (a mode of its own, as most skills that last have: its attack begins anew with it, §37.556)
+const ANEW = { skillRestarts: { 1: 1 } }, LEAD = { skillLeads: { 1: 0.5 }, ...ANEW };
 
 test('the start clip: the SP is spent and the clip shown at the cast; no attack and no SP under it; the skill, its mods and its time start at its end', () => {
   for (const kind of ['duration', 'toggle', 'ammo']) {
@@ -63,11 +64,11 @@ test('a kit\'s own `windup` takes its place; a skill that starts with the deploy
 });
 
 test('a skill opened with a cast of its own runs from the cast on; its first attack winds up when the clip is over', () => {
-  const OPENS = { skillCasts: { 1: { dur: 0.8, hits: [0.4], own: 1, by: 'clip', opens: 1 } } };
+  const OPENS = { skillCasts: { 1: { dur: 0.8, hits: [0.4], own: 1, by: 'clip', opens: 1 } }, ...ANEW };
   const x = field({ kind: 'duration', mods: { atkPct: 1 } }, OPENS), t0 = cast(x);
   assert.deepEqual([x.u.skill.active, x.u.skill.holding, x.u.s.atk], [true, true, 200]);
   x.h.run(4);
-  assert.equal(x.attacks()[0] - t0, 24 + 10);
+  assert.equal(x.attacks()[0] - t0, 25 + 10);
   const ran = F(x.h.hooksOf('skillEnd')[0].t) - t0;
   assert.ok(ran === 89 || ran === 90, `its 3 s from the cast (${ran})`);   // (cast between two ticks)
   // a swing under way is not made; SkillSpec `hold` says otherwise
@@ -75,7 +76,7 @@ test('a skill opened with a cast of its own runs from the cast on; its first att
   assert.ok(y.h.runUntil(() => y.u.swing, 2));
   const t1 = cast(y);
   y.h.run(2);
-  assert.equal(y.attacks()[0] - t1, 34);
+  assert.equal(y.attacks()[0] - t1, 35);
   const z = field({ kind: 'duration', hold: 0 }, OPENS), t2 = cast(z);
   z.h.run(1);
   assert.equal(z.attacks()[0] - t2, 10);

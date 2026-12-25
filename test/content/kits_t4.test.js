@@ -606,17 +606,21 @@ test('同名效果取最高: two 灵知 never compound 坚冰, two 莱恩哈特 
   const both = g.b.allyUnits.filter((u) => u.def.id === gn);
   assert.equal(both.length, 2, 'two 灵知 on the board');
   const e = g.spawn('enemy_dummy', { pos: [10, 4] });
-  let seen = 0;
+  let seen = 0, sawFreeze = false;
   for (let i = 0; i < 120; i++) { // 4 s: chilled / frozen by both
     g.step();
     const fr = e.buffs.filter((b) => String(b.key).startsWith('gnosis:fragile'));
     assert.ok(fr.length <= 1, `one 坚冰 instance (${fr.map((b) => b.key)})`);
     if (!fr.length) continue;
     seen++;
-    const want = e.s.flags.freeze ? t0.damage_scale_freeze : t0.damage_scale_cold;
-    approx(e.s.dmgTakenMul, fr[0].mods.dmgTakenMul, 1e-9, 'the only damage-taken modifier');
-    assert.ok(e.s.dmgTakenMul <= t0.damage_scale_freeze + 1e-9 && fr[0].mods.dmgTakenMul >= want - 1e-9, `never ${t0.damage_scale_cold}² / ${t0.damage_scale_freeze}² (${e.s.dmgTakenMul})`);
+    const mul = fr[0].mods.dmgTakenMul;
+    approx(e.s.dmgTakenMul, mul, 1e-9, 'the only damage-taken modifier');
+    // §37.558: the hit that freezes lands between the 0.1 s 坚冰 pulses, so the cold-scale buff (0.15 s) is still the one up for that one pulse
+    assert.ok(mul <= t0.damage_scale_freeze + 1e-9, `never ${t0.damage_scale_cold}² / ${t0.damage_scale_freeze}² (${mul})`);
+    if (e.s.flags.freeze && mul >= t0.damage_scale_freeze - 1e-9) sawFreeze = true;
+    else assert.ok(mul >= t0.damage_scale_cold - 1e-9, `cold scale until the aura refreshes (${mul})`);
   }
+  assert.ok(sawFreeze, 'frozen: the freeze scale, once the 0.1 s aura refreshes');
   assert.ok(seen > 30, `坚冰 was up (${seen})`);
   const lh = 'chess_char_4_14_a', bb = D(lh).skill.bb;
   const h = makeBattle({ defs: { enemies: { enemy_dummy: dummy({ res: 50 }) } }, units: [{ chessId: lh, row: 10, col: 3 }, { chessId: lh, row: 11, col: 3 }], timeLimit: 60, hooks: [] });

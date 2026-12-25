@@ -997,9 +997,9 @@ export class SkillFx {
   /**
    * An attack of a unit with stored energies (FxWiring.attack): one projectile per energy leaves its slot's mount point
    * for the target (the store ability's projectile of the current mode, chargePlan onRelease) and the slots go dark.
-   * Returns the number flown.
+   * Returns the number flown. `dur`: the attack's flight (battle s).
    */
-  released(src, tgt, kind, time) {
+  released(src, tgt, kind, time, dur = 0) {
     const U = this.of(src);
     if (!U || !U.charge || !(U.energy > 0) || !tgt || !this.active()) return 0;
     const n = U.energy;
@@ -1009,7 +1009,7 @@ export class SkillFx {
     const proj = pk ? this.w.idx.projectiles[pk] : null;
     let flown = 0;
     for (let i = 0; i < n; i++) {
-      if (proj && kind && kind !== 'none') { this.w._fly(proj, src, tgt, kind, time, { mount: rel.mountTypes?.[i] ?? null }); flown++; }
+      if (proj && kind && kind !== 'none') { this.w._fly(proj, src, tgt, kind, time, { mount: rel.mountTypes?.[i] ?? null, dur }); flown++; }
       for (const h of U.slotLoops[i] || []) h.stop();
       U.slotLoops[i] = null;
     }

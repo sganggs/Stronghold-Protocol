@@ -35,13 +35,15 @@
 //   full (the owner's AUTO rule, kits/README.md checklist 5).
 // - S3 沸腾爆裂 (MANUAL, data DEFAULT): a 维持技能状态 (PRTS 游戏数据基础: no normal attack while it runs; its cadence
 //   follows the animation — no attack speed change touches it — and a hard control (晕眩 / 冻结 …) ends it early).
-//   PRTS 备注 + huang_s_3: every second for the first 8 s the ATK / DEF bonus is updated, then one physical cut hits every
-//   ground enemy of her attack range ("对前方一格内的敌方单位进行切割" — her own 1-1 and the enemies she blocks; 不可对空;
+//   PRTS 备注 + huang_s_3: every second the ATK / DEF bonus is updated; the cuts of the ability (skchr_huang_3: a
+//   ChannelingMeleeAttack, the first 1.4 s after the cast, then one a second while more than 2 s are left — eight, the last at
+//   8.4 s, §37.559) hit every ground enemy of her attack range ("对前方一格内的敌方单位进行切割" — her own 1-1 and the enemies she blocks; 不可对空;
 //   100 % ATK [ASSUMED: no blackboard key — her attack's own damage]); the bonus is atk / def × min(1, t ÷ (duration −
 //   1.05)) at the t-th update (huang_s_3 RemainingRatioToAttributeModifier `_endTime` 1.05: full at 8.95 s; the Terra
 //   Wiki's "reaches maximum after 8.95 seconds"); at 9 s it reaches the maximum and the finish follows (PRTS "9s时…";
 //   Terra "triggered at the 9 seconds mark"; her skeleton, whose Skill_2_* clips are S3's: the 3 s Skill_2_Loop_End's
-//   last OnAttack falls at 9 s of the 10 s run — Begin 1.4 s + the 0.4 s loops to 7 s): the huang_s_3 ON_SKILL_FINISH part, she loses hp_ratio ×
+//   last OnAttack falls at 9 s of the 10 s run — Begin 1.4 s + the 0.4 s loops to 7 s —, and its ThreePartChannelingAnimation tells the skill
+//   its attack is finished `_delaySecond` 2 s into that clip): the huang_s_3 ON_SKILL_FINISH part, she loses hp_ratio ×
 //   MAX HP (DamageViaMaxHpRatio, undeadable — never below 1 HP; PRTS calls it 流失) and then every enemy of the 3 × 3
 //   area ahead (PRTS "前方3×3区域 3-6…碰撞判定，可对空": air units too) takes damage_by_atk_scale × her ATK at that
 //   moment, physical; the state runs on to its 10 s. A run cut short by a hard control finishes at once
@@ -50,6 +52,7 @@
 //   stays DEFAULT.
 
 import { num, talentBb, moduleBb, traitBb, up, onHitBy, onHitOn, toggleBuff, skillRec } from '../shared/tier1.js';
+import { channelStrikes } from '../shared/channel.js';
 import { absoluteRangeKeys } from '../../../targeting.js';
 
 const S1 = 'skchr_huang_1';
@@ -59,7 +62,9 @@ const S3 = 'skchr_huang_3';
 const GRID_3_6 = Object.freeze([[1, 0], [1, 1], [1, 2], [0, 0], [0, 1], [0, 2], [-1, 0], [-1, 1], [-1, 2]]);
 /** huang_s_3 RemainingRatioToAttributeModifier `_endTime`: the ramp is full this long before the run's nominal end. */
 const S3_RAMP_END = 1.05;
-/** S3 updates: eight cuts (1 s apart), then the finish at the ninth (PRTS "9s时"). */
+/** S3's cuts (shared/channel.js). */
+const CUTS = { delay: 1.4, every: 1, tail: 2 };
+/** S3 updates of the bonus, one a second, the finish with the ninth (PRTS "9s时"). */
 const S3_CYCLES = 9;
 const S3_BUFF = 'skill:huang:ramp';
 
@@ -111,8 +116,8 @@ export default {
         [S3]: {
           kind: 'duration',
           attack: { noAttack: true },
-          onStart({ battle, unit }) {
-            unit.mem.huangS3 = { t: 0, k: 0 };
+          onStart({ battle, unit, skill }) {
+            unit.mem.huangS3 = { t: 0, k: 0, cut: channelStrikes({ ...CUTS, duration: skill.duration }) };
             battle.addBuff(unit, { key: S3_BUFF, mods: { atkPct: 0, defPct: 0 }, tags: ['skill'], visible: true });
           },
           onTick({ battle, unit, skill, dt }) {
@@ -125,11 +130,12 @@ export default {
               s.k++;
               setRamp(battle, unit, Math.min(1, s.k / Math.max(1e-6, skill.duration - S3_RAMP_END)));
               if (s.k >= S3_CYCLES) { finish(battle, unit, s); return; }
-              const foes = cutTargets(battle, unit);
-              // cosmetic fx (round 86): `targets` names each enemy the cut hits, so the client plays the hit on them
-              if (foes.length) battle.fx('aoe', { x: unit.x, y: unit.y, radius: 0.6, id: unit.id, skill: 'huang:cut', targets: foes.map((e) => e.id) });
-              for (const e of foes) if (e.alive) battle.dealDamage(unit, e, { amount: unit.s.atk, type: 'phys', isSkill: true, tags: ['skill'] });
             }
+            if (!s.cut()) return;
+            const foes = cutTargets(battle, unit);
+            // cosmetic fx (round 86): `targets` names each enemy the cut hits, so the client plays the hit on them
+            if (foes.length) battle.fx('aoe', { x: unit.x, y: unit.y, radius: 0.6, id: unit.id, skill: 'huang:cut', targets: foes.map((e) => e.id) });
+            for (const e of foes) if (e.alive) battle.dealDamage(unit, e, { amount: unit.s.atk, type: 'phys', isSkill: true, tags: ['skill'] });
           },
           onEnd({ battle, unit, reason }) {
             const s = unit.mem.huangS3;

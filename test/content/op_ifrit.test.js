@@ -147,7 +147,7 @@ test('S2 炎爆 (AUTO, 2 / 3 charges, data DEFAULT): the next attack hits her wh
   }
 });
 
-test('S3 灼地 (MANUAL, data DEFAULT, 20 s, 维持技能状态): no normal attack; from the Begin clip\'s event (0.4 s) every second each ground enemy of her line takes 90 % / 110 % ATK arts and RES −7 / −10 for 1 s; she loses 2 % max HP per s; 20 ticks; a stun ends it at once', () => {
+test('S3 灼地 (MANUAL, data DEFAULT, 20 s, 维持技能状态): no normal attack; from the Begin clip\'s event (0.4 s) every second each ground enemy of her line takes 90 % / 110 % ATK arts and RES −7 / −10 for 1 s; she loses 2 % max HP per s; 19 ticks, the End clip after them (§37.559); a stun ends it at once', () => {
   for (const [tier, elite] of [[5, false], [6, true]]) {
     const sk = skillOf(tier, elite, S3);
     const { h, u } = field({ tier, elite, skill: 2 });
@@ -168,7 +168,8 @@ test('S3 灼地 (MANUAL, data DEFAULT, 20 s, 维持技能状态): no normal atta
     assert.ok(!ticks().some((c) => c.target === fly || c.target === off), `T${tier}: ground enemies of her line only`);
     approx(hp0 - u.hp, u.s.maxHp * 0.02, `T${tier}: 2 % max HP`);
     h.runUntil(() => !u.skill.active, 25);
-    assert.equal(ticks().length, 20, `T${tier}: 20 ticks`);
+    assert.equal(ticks().length, 19, `T${tier}: 19 ticks`);
+    approx(ticks().at(-1).t - cast, 18.4, `T${tier}: none with less than 2.4 s left after the one before`, 0.05);
     const endT = h.hooksOf('skillEnd').at(-1).t;
     assert.equal(atkHits(h, u).filter((c) => c.t < endT).length, n0, `T${tier}: no normal attack meanwhile`);
     // a second cast, cut short by a stun

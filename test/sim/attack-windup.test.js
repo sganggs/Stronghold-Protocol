@@ -1,7 +1,7 @@
 // test/sim/attack-windup.test.js — an operator's / summon's attack strikes after its wind-up (攻击前摇, DESIGN §37.522):
 // the swing starts when its cooldown is over and a target is there, the targets are locked then, and the strike comes on
 // the first frame after the clip's strike frame (data/chess.json `attackAnim` / `skillAnims`, from the Spine skeletons;
-// server/sim/ai.js strikeFrames / allyWindup / updateAlly). Frame data: 方舟测评#44 娜仁图亚, #34 莱伊, #69 怒潮凛冬 S3,
+// server/sim/attackClock.js, ai.js allyWindup / updateAlly). The interval runs on whatever happens to the swing (§37.557). Frame data: 方舟测评#44 娜仁图亚, #34 莱伊, #69 怒潮凛冬 S3,
 // #70 凯尔希·思衡托 S2. Enemies keep their own swing (test/sim/feedback5-enemy-swing.test.js), now on the same frame rule.
 // Run: node --test test/sim/attack-windup.test.js
 
@@ -47,13 +47,14 @@ test('strikeFrames: the first frame after the clip\'s strike frame, the clip pla
 });
 
 test('an operator swings when a target appears and strikes 17 frames later (娜仁图亚\'s clip), then once per interval; faster attacks shorten the wind-up, slower ones do not lengthen it', () => {
-  for (const [aspd, ivF, wF] of [[100, 30, 17], [150, 20, 11], [70, 43, 17]]) {
+  // an interval longer than the clip is seen to be over a tick after it is (42.9 → 44); one the clip fills is the nearest number of ticks
+  for (const [aspd, ivF, wF, gap] of [[100, 30, 17, 30], [150, 20, 11, 20], [70, 43, 17, 44]]) {
     const { h, u, strikes } = field({ stats: { aspd } });
     h.run(5);
     assert.equal(Math.round(u.s.interval * 30), ivF);
     assert.equal(allyWindup(h.b, u), wF);
     assert.equal(strikes[0], SPAWN + wF, `ASPD ${aspd}: the first strike (it used to land in the tick the target appeared)`);
-    assert.ok(strikes.length >= 3 && gaps(strikes).every((g) => g === ivF), `ASPD ${aspd}: gaps ${gaps(strikes)}`);
+    assert.ok(strikes.length >= 3 && gaps(strikes).every((g) => g === gap), `ASPD ${aspd}: gaps ${gaps(strikes)}`);
     done(h);
   }
 });
@@ -69,12 +70,12 @@ test('while it blocks an enemy an operator strikes with the clip it has for that
   near.h.run(4);
   assert.equal(near.u.blocking.length, 1);
   assert.equal(near.strikes[0], SPAWN + 23);
-  assert.ok(gaps(near.strikes).every((g) => g === 45));
+  assert.ok(gaps(near.strikes).every((g) => g === 46), 'an interval of 45 over a clip of 40');
   done(near.h);
   // the records of the data: only a blow whose timing differs is written
   const C = JSON.parse(readFileSync(new URL('../../data/chess.json', import.meta.url), 'utf8'));
   const of = (name) => Object.values(C).find((c) => c.name === name)?.attackAnim;
-  assert.deepEqual(of('银灰'), { clip: 'Attack', dur: 1.333, hit: 0.5, blocked: { clip: 'Combat', dur: 1.333, hit: 0.733 } });
+  assert.deepEqual(of('银灰'), { clip: 'Attack', dur: 1.333, hit: 0.5, max: 1.1, life: 0.22, blocked: { clip: 'Combat', dur: 1.333, hit: 0.733, max: 1.1, shot: 0 } });
   assert.equal(of('能天使').blocked, undefined);
 });
 
@@ -90,7 +91,7 @@ test('attack SP comes with the strike, not with the swing', () => {
   done(h);
 });
 
-test('a stun during the wind-up cuts the swing: no damage, and the next swing starts as soon as the stun is over, with the whole wind-up', () => {
+test('a stun during the wind-up cuts the swing: no damage, and its interval runs on — the next swing when that is over, with the whole wind-up', () => {
   const { h, u, strikes } = field();
   h.step(SPAWN + 5);                    // 5 frames into the first swing
   assert.ok(u.swing, 'swinging');
@@ -100,11 +101,12 @@ test('a stun during the wind-up cuts the swing: no damage, and the next swing st
   h.run(2);
   assert.ok(back != null);
   assert.ok(!strikes.includes(SPAWN + 17), 'the cut swing never struck');
-  assert.equal(strikes[0], back + 17, `the next strike: the whole wind-up from the end of the stun (tick ${back})`);
+  assert.ok(back < SPAWN + 30, `able to act again in tick ${back}`);
+  assert.equal(strikes[0], SPAWN + 31 + 17, 'one interval after the cut swing\'s start (its clip no longer fills it: seen a tick later)');
   done(h);
 });
 
-test('the swing locks its target: one that dies before the strike is a miss (空A) — no attack, and the next swing one interval after the missed one', () => {
+test('the swing locks its target: one that dies before the strike is a miss (空A) — no attack, no interval: the next swing at once', () => {
   const { h, u, strikes } = field();
   h.step(SPAWN + 5);
   const e = h.enemy('enemy_dummy');
@@ -114,7 +116,7 @@ test('the swing locks its target: one that dies before the strike is a miss (空
   h.spawn('enemy_dummy', { pos: [10, 6] });   // another target at once
   h.run(3);
   assert.ok(!strikes.includes(SPAWN + 17), 'no strike at the dead target');
-  assert.equal(strikes[0], SPAWN + 30 + 17, 'the next swing starts when the missed one\'s cycle is over');
+  assert.equal(strikes[0], SPAWN + 17 + 17, 'the next swing starts as the missed one would have struck');
   done(h);
 });
 
@@ -224,10 +226,12 @@ test('a passive\'s deployment window (`skillAnimUntil`) does not pick the skill 
   done(h);
 });
 
-test('an enemy stands exactly its clip: the strike a frame after the strike frame, the rest of the clip after it', () => {
+test('an enemy stands for its clip: the strike a frame after the strike frame, the rest of the clip after it, and two ticks back to walking (one after a blow at its blocker)', () => {
   for (const [interval, clipF] of [[1, 30], [20 * T, 20]]) {
-    const out = attackStand({ def: { attackAnim: { dur: 1, hit: 16 * T } }, s: { interval } });
-    assert.equal(Math.round((out.wind + out.rest) * 30 * 1000) / 1000, clipF, `interval ${interval}`);
+    for (const [blockedBy, back] of [[null, 2], [{}, 1]]) {
+      const out = attackStand({ def: { attackAnim: { dur: 1, hit: 16 * T } }, s: { interval }, blockedBy });
+      assert.equal(Math.round((out.wind + out.rest) * 30 * 1000) / 1000, clipF + back, `interval ${interval}`);
+    }
   }
 });
 

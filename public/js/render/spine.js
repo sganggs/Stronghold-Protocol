@@ -7,12 +7,12 @@
 // Driving (units.js calls these; the sim is authoritative, the actor only visualises):
 //   setBase('idle'|'move'|'stun')        the resting state from the snapshot anim code
 //   attack(interval, once)                one attack happened now (b.ev 'atk'): consumes its wind-up or starts at
-//                                         OnAttack, once; operator timeScale = loopDuration / interval;
+//                                         OnAttack, once, then base — at the client's speed (_clipScale, DESIGN §37.557): its
+//                                         own, faster when the attacks come quicker than the clip, slower only as far as the
+//                                         mode's `anims.timing` `max` lets it (−1: to fill the interval);
 //                                         `once` (a one-off cast, style.js PROJ[kind].once — 暴鸰's bomb drop): the
-//                                         clip plays once at its own speed, then base; `clipPerAttack` (enemies,
-//                                         GitHub #58): every attack plays the clip once — at its own speed, faster
-//                                         only when the attacks come quicker than the clip —, then base (Move while
-//                                         the sim walks it: it stands for that clip, server/sim/ai.js attackStand)
+//                                         clip plays once at its own speed; `clipPerAttack` (enemies, GitHub #58): then
+//                                         Move while the sim walks it (it stands for that clip, server/sim/ai.js attackStand)
 //   setVariety(rules, seed)               the operator's official swing choices (render/attackVariety.js, DESIGN §37.495):
 //                                         the clip a swing plays may be one of a pool (random / in turn) or the blow
 //                                         while it blocks (blockedNow); chosen once per swing — when its wind-up starts,
@@ -67,15 +67,17 @@ const SKILL_CLIP_MIN = 0.2;
 const CAST_BLOW_SLACK = 0.1;
 
 /**
- * Attack clip timing (pure). `loopDur` / `hit` are clip seconds (strike frame at `hit`), `interval` and `lead` game
- * seconds. The clip plays at `ts = loopDur / interval` (one loop per attack); started `lead` before the attack it
+ * Attack clip timing (pure). `loopDur` / `hit` are clip seconds (strike frame at `hit`), `time` (how long the clip takes) and
+ * `lead` game seconds. The clip plays at `ts = loopDur / time`; started `lead` before the attack it
  * reaches the strike frame on time: from `start = hit − lead·ts` at `ts` when little of the wind-up is lost,
- * otherwise from (nearly) the beginning at up to MAX_WIND_SPEEDUP × ts (`tsWind`).
+ * otherwise from (nearly) the beginning at up to MAX_WIND_SPEEDUP × ts (`tsWind`). `now`: the swing starts here, so the clip does,
+ * and `tsWind` brings its strike frame to the strike.
  * @returns {{ ts: number, tsWind: number, start: number }}
  */
-export function windUpPlan(loopDur, hit, interval, lead) {
-  const ts = clampN(loopDur / Math.max(0.08, interval), 0.35, 4);
+export function windUpPlan(loopDur, hit, time, lead, now = false) {
+  const ts = clampN(loopDur / Math.max(0.08, time), 0.1, 4);
   const L = Math.max(0, lead);
+  if (now) return { ts, tsWind: hit > 0 && L > 0 ? clampN(hit / L, 0.1, 10) : ts, start: 0 };
   let start = Math.max(0, hit - L * ts), tsWind = ts;
   if (start > hit * 0.15 && L > 0) {
     tsWind = Math.min(ts * MAX_WIND_SPEEDUP, hit / L);
@@ -586,7 +588,8 @@ export class SpineActor {
     /**
      * Enemies (render/units.js, GitHub #58): each attack plays the attack clip once — at its own speed, faster only when
      * the attacks come quicker than the clip — and then the resting state; the sim stands the enemy for exactly that
-     * clip (server/sim/ai.js attackStand). Off (operators): retain rhythm scaling, but still play each attack once.
+     * clip (server/sim/ai.js attackStand). An operator's plays the same since §37.557 (_clipScale), but for its begin clip
+     * and what a late strike shows (attack).
      */
     this.clipPerAttack = false;
     this.wound = false;           // wound up for the coming attack (windUp → attack)
@@ -771,6 +774,25 @@ export class SpineActor {
     this._lastPick = Object.assign(Object.create(null), prev._lastPick);
     this._seed = prev._seed;
     this.resumeSwing = prev.mode === 'attack' && prev._swing ? prev._swing.loop : null;
+  }
+
+  /**
+   * How the client times the attack of the present mode (the model's `anims.timing`, tools/assets/attack-timing.mjs; DESIGN §37.557): a
+   * carried stance has rows of its own (`S<n>~`), a blow at a blocked (an enemy: at its blocker) one too. {} when it is not known.
+   */
+  _how() {
+    const all = this.roles.timing, mode = this._varietyMode();
+    const rows = all && ((!this.skillOn && all[`${mode}~`]) || all[mode] || all.Default);
+    return (this.blockedNow?.() && rows?.blocked) || rows?.attack || {};
+  }
+
+  /**
+   * How much longer than its own a `loopDur` s long attack clip takes in attacks `iv` s apart: the client's rule, by which the sim
+   * times its strike (server/sim/attackClock.js clipScale).
+   */
+  _clipScale(loopDur, iv) {
+    const max = this._how().max ?? 1, q = iv / Math.max(0.01, loopDur);
+    return Math.max(0.1, max < 0 ? q : Math.min(max, q));
   }
 
   /** The clip a swing of `base` already in flight plays (its committed pick), else the role's own. */
@@ -987,9 +1009,10 @@ export class SpineActor {
   /**
    * An attack is due in `lead` game seconds (the renderer sees it ahead in the snapshot buffer): start the attack
    * clip from its wind-up so the strike frame lands when the attack event is rendered. Returns true once started;
-   * false when it is still too early (call again next frame) or there is nothing to wind up.
+   * false when it is still too early (call again next frame) or there is nothing to wind up. `now`: the sim starts the swing
+   * here ('swing' event) — the clip plays from its first frame (after its begin clip, when the sim counted one in).
    */
-  windUp(interval, lead, once = false) {
+  windUp(interval, lead, once = false, now = false) {
     if (this.dead || this.mode === 'stun' || this.mode === 'die' || this.mode === 'change' || !(lead >= 0)) return false;
     if (this._castBlow(lead)) return false;   // the cast's own clip carries it
     const base = this._attackClip();
@@ -1000,31 +1023,32 @@ export class SpineActor {
     const sameFamily = inFlight === curSwing
       || ((base === this.roles.attack || base === this.roles.attackDown)
         && (inFlight === this._swing?.loop || inFlight === this.roles.attack?.loop || inFlight === this.roles.attackDown?.loop));
-    if (this.mode === 'attack' && sameFamily && (once || this.wound)) return false;
-    // the official choice for this swing (§37.495), planned now and committed only when the wind-up starts below
-    const pick = this._swingPlan(base);
+    if (!now && this.mode === 'attack' && sameFamily && (once || this.wound)) return false;
+    // the official choice for this swing (§37.495), planned now and committed only when the wind-up starts below; a clip of its own for
+    // the attacks that follow one another (`then`: 萨卡兹大剑手; the events of a few ticks come in one batch: app/windup.js BATCH_S)
+    const how = this._how(), follows = now && this.has(how.then) && this.attackUntil > 0 && this.clock <= this.attackUntil + 0.12;
+    const pick = follows ? { key: 'then', loop: how.then, turn: false } : this._swingPlan(base);
     const clip = pick && pick.loop !== base.loop ? { ...base, loop: pick.loop } : base;
     const loopDur = this.dur(clip.loop);
     // a one-off cast plays at the clip's own speed (one loop per clip length), whatever the attack rhythm
     const iv = once ? loopDur : clampN(Number.isFinite(interval) && interval > 0 ? interval : this.interval, 0.08, 8);
-    const hit = this._hitTime(clip.loop, loopDur);
-    // clip per attack: its own speed, sped up only when the attacks come quicker than the clip
-    const plan = windUpPlan(loopDur, hit, this.clipPerAttack && !once ? Math.min(iv, loopDur) : iv, lead);
-    // First-attack begin clip (_beginAnim with _onlyPlayBeginAnimWhenFirstAttack, FIRST_ATTACK_BEGIN_MODES): played
+    const hit = now && how.delay != null ? how.delay : this._hitTime(clip.loop, loopDur);
+    const plan = windUpPlan(loopDur, hit, once ? iv : loopDur * this._clipScale(loopDur, iv), lead, now);
+    // First-attack begin clip (_beginAnim with _onlyPlayBeginAnimWhenFirstAttack: the timing's `first`, FIRST_ATTACK_BEGIN_MODES): played
     // once when entering an attack volley from idle (mode === 'base'), handing over to clip.loop at _beginUntil so the
     // strike lands on time. Enemies (clipPerAttack) and unverified operators never play it.
     const own = base === this.roles.skill;   // a skill's attack clip: its `first`, when the client has one (§37.543)
     const canBegin = !this.clipPerAttack && !once && !this._skipResumeBegin
       && this.mode === 'base' && base !== this.strike
-      && (own ? this.has(base.first) : !!this.beginModes?.includes(this._varietyMode()));
-    const begin = !canBegin ? null : own ? base.first
+      && (this.has(how.first) || (own ? this.has(base.first) : !!this.beginModes?.includes(this._varietyMode())));
+    const begin = !canBegin ? null : own && this.has(base.first) ? base.first
       : this.has(clip.begin) ? clip.begin
-        : (base === this.roles.attackDown && this.has(this.roles.attack?.begin) ? this.roles.attack.begin : null);
+        : (base === this.roles.attackDown && this.has(this.roles.attack?.begin) ? this.roles.attack.begin : this.has(how.first) ? how.first : null);
     const beginDur = begin ? this.dur(begin) : 0;
     const resumeLeft = this._resumeBeginLeft;
-    const playBegin = beginDur > 0 && lead > hit / plan.ts + 1e-6
-      && (resumeLeft != null ? resumeLeft > 1e-6 : lead <= (beginDur + hit) / plan.ts + 1e-6);
-    if (!playBegin && (!(hit > 0) || lead * plan.ts > hit + 1e-6)) return false;
+    const playBegin = beginDur > 0 && lead > (hit + (now ? beginDur / 2 : 0)) / plan.ts + 1e-6
+      && (resumeLeft != null ? resumeLeft > 1e-6 : now || lead <= (beginDur + hit) / plan.ts + 1e-6);
+    if (!playBegin && !now && (!(hit > 0) || lead * plan.ts > hit + 1e-6)) return false;
     this._resumeBeginLeft = null;
     this._skipResumeBegin = false;
     if (!once) this.interval = iv;
@@ -1032,11 +1056,15 @@ export class SpineActor {
     this.skillOpening = null;
     this.mode = 'attack';
     this.attackUntil = this.clock + lead + Math.max(0, loopDur - hit) / plan.ts;
-    // for the official effects that start with the cast (render/vfx/wiring.js castStart): how far into its clip the
-    // wind-up started and when the cast ends, in game s at the clip's own speed — sped up only when the attacks come
-    // quicker than the clip, as the client plays it (this actor may stretch the clip over a slower rhythm)
-    const tsOff = clampN(loopDur / iv, 1, 4);
-    if (playBegin) {
+    // (`windSkip`, `windCastLeft`: for the official effects that start with the cast, render/vfx/wiring.js castStart — how far into
+    // its clip the wind-up started and when the cast ends, in game s at the clip's speed)
+    if (playBegin && now) {
+      const ts = clampN((beginDur + hit) / lead, 0.1, 10);
+      this._play(begin, false, { timeScale: ts, start: 0, mix: 0.06 });
+      this._beginLoop = clip.loop;
+      this._beginUntil = this.clock + beginDur / ts;
+      this._beginTs = ts;
+    } else if (playBegin) {
       const beginStart = resumeLeft != null
         ? clampN(beginDur - Math.min(resumeLeft, lead - hit / plan.ts) * plan.ts, 0, beginDur)
         : Math.max(0, beginDur + hit - lead * plan.ts);
@@ -1051,10 +1079,10 @@ export class SpineActor {
     }
     // [ASSUMED] During a first-attack begin clip (lead > hit / ts, so plan.start === 0), ON_CAST_START effects start
     // with the begin clip rather than waiting for clip.loop (render/vfx/wiring.js does not apply delayIfFirstAttack).
-    this.windSkip = plan.start / tsOff;
+    this.windSkip = plan.start / plan.ts;
     this.windTs = plan.ts;
     this.windUntil = this.clock + lead;
-    this.windCastLeft = lead + Math.max(0, loopDur - hit) / tsOff;
+    this.windCastLeft = lead + Math.max(0, loopDur - hit) / plan.ts;
     this.wound = true;
     return true;
   }
@@ -1078,8 +1106,7 @@ export class SpineActor {
     const clip = (wasAttacking || wasBegin) ? wound : this._commitSwing(base, this._swingPlan(base));
     const loopDur = this.dur(clip.loop);
     const per = this.clipPerAttack && !once;
-    // clip per attack: its own speed (ts 1), faster only when the attacks come quicker than the clip
-    const ts = once ? 1 : per ? clampN(loopDur / Math.min(this.interval, loopDur), 1, 4) : clampN(loopDur / this.interval, 0.35, 4);
+    const ts = once ? 1 : clampN(1 / this._clipScale(loopDur, this.interval), 0.1, 4);
     const hit = this._hitTime(clip.loop, loopDur);
     this.skillOpening = null;
     this.mode = 'attack';
@@ -1224,6 +1251,8 @@ export class SpineActor {
     // (a cast by the client's own table plays its clip once: the attacks after it are ordinary ones, §37.543)
     if (this.skillOn && sk && this.has(sk.loop) && sk.via !== 'attack' && sk.kind !== 'cast' && !this._skillIsBuffOnly()) {
       if (this._skillLoopHeld()) {
+        // A loop the client lets run on by itself (its strike frames are the attacks: 安洁莉娜 S2 / S3, 风絮 S1) is not started over.
+        if (this._how().loop) return null;
         // A dedicated strike clip (焰影苇草 Skill_3_Attack) wins. Otherwise a loop that itself has OnAttack is
         // the strike: return the skill role so windUp / attack scale it and strikePose is that frame. The attack
         // end already returns to the looping loop and skips End. A loop with no OnAttack stays put — returning

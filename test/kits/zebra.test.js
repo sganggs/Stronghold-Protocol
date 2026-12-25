@@ -80,7 +80,8 @@ test('暴雨 S1: a 30-frame clip in the place of the attack, the effect on frame
   assert.ok(h.runUntil(() => !u.skill.cast, 2));
   assert.equal(h.b.tickCount - at, 30, 'the clip has 30 frames');
   assert.ok(h.runUntil(() => u.swing, 2));
-  assert.equal(h.b.tickCount - at, Math.round(u.s.interval * 30), 'the attack it replaced took its interval');
+  // the cast's timer is the clip (1 s), and that clip fills it, so the next swing starts as the clip ends (§37.557)
+  assert.equal(h.b.tickCount - at, 30, 'the attack it replaced took the clip');
   assert.equal(u.stats.attacks, atks);
   const hp = a.hp;
   h.run(1);

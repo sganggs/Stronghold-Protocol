@@ -76,7 +76,7 @@ export default {
         if (!(sc > 0)) return;
         battle.on('heal', (ctx) => {
           if (ctx.source !== unit || ctx.target === unit && ctx.opts?.regen || !(ctx.amount > 0)) return;
-          const bySkill = !!(unit.skill?.active && unit.skill.pending);
+          const bySkill = !!ctx.opts?.attack?.isSkill;   // (S1's heal, in flight or not)
           battle.addBuff(ctx.target, { key: 'papyrs:shield', shield: unit.s.atk * sc * (bySkill ? boost : 1), duration: sd, source: unit, visible: true, tags: ['talent'] });
         }, { owner: unit, priority: -10 });
       } }],

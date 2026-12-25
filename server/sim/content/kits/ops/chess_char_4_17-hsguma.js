@@ -3,12 +3,13 @@
 
 import { AURA, num, tbb, whileDeployed, pulse, toggleBuff, isSel, alt, withDefaults } from '../shared/tier4.js';
 import { byEnemyDamage } from '../shared/tier1.js';
+import { channelStrikes } from '../shared/channel.js';
 import { absoluteRangeKeys } from '../../../targeting.js';
 
-// ChannelingMeleeAttack triggerDelta (fx index skills.skchr_hsguma_3 abilities[0]). The skill blackboard has no
-// atk_scale and the index stores no _preDelay: each tick is 100 % of her current ATK, the first one a second after
-// the cast [ASSUMED], the same cadence as 煌 S3 and 莫斯提马 S2.
-const S3_INTERVAL = 1;
+// S3 力之锯 (the client's skchr_hsguma_3): a ChannelingMeleeAttack — its first cut 0.4 s after the cast, then one a second while more than
+// 0.8 s are left: 25 in its 25 s, each 100 % of her ATK of the moment (`_atkScale` 1). PRTS 备注 「属于维持技能状态，时间模式为跟随动画」: a hard
+// control (晕眩 / 冻结 …) ends it.
+const SAW = { delay: 0.4, every: 1, tail: 0.8 };
 // 前方一格, authored facing RIGHT. Her 1-1 grid also contains her own tile; the skill text does not, and rangeId is
 // null. rangeExtend is not applied [ASSUMED]. Ground only: damageType 1 matches her physical melee, a protector
 // cannot hit flyers, and the index stores no selector.
@@ -21,7 +22,7 @@ function sawTargets(battle, unit) {
 
 export default withDefaults({
   // ===== 星熊 (protector) S2 荆棘 (passive) — DEF +13 %, answers every enemy damage instance with 65 % ATK phys on its source; talents
-  //       S1 战意 (TAKE_DAMAGE: DEF/ATK up); S3 力之锯 (ATK/DEF up; every 1 s, 100 % ATK phys to ground enemies on the
+  //       S1 战意 (TAKE_DAMAGE: DEF/ATK up); S3 力之锯 (ATK/DEF up; a cut a second, 100 % ATK phys to ground enemies on the
   //       one tile in front — the channel replaces her attacks); module PRO-X (护身符): DEF +20 % while blocking
   chess_char_4_17_a: (bb, chess, def) => {
     const t0 = tbb(def, 0), t1 = tbb(def, 1);
@@ -35,22 +36,18 @@ export default withDefaults({
           mods: { atkPct: num(bb.atk), defPct: num(bb.def) },
           // The channel is the attack (ChannelingMeleeAttack). attackOverride applies noAttack only while it is active.
           attack: { noAttack: true },
-          onStart({ battle, unit }) {
-            unit.mem.hsgumaSaw = { acc: 0 };
+          onStart({ battle, unit, skill }) {
+            unit.mem.hsgumaSaw = channelStrikes({ ...SAW, duration: skill.duration });
             battle.fx('overclock', { x: unit.x, y: unit.y, id: unit.id });
           },
-          onTick({ battle, unit, dt }) {
-            const s = unit.mem.hsgumaSaw;
-            if (!s) return;
-            s.acc += dt;
-            while (s.acc + 1e-9 >= S3_INTERVAL) { // loop-cap: one-second step
-              s.acc -= S3_INTERVAL;
-              for (const e of sawTargets(battle, unit)) {
-                if (!e.alive) continue;
-                battle.dealDamage(unit, e, { amount: unit.s.atk, type: 'phys', isSkill: true, tags: ['skill', 'hsguma:s3'] });
-                // cosmetic fx (round 86)
-                battle.fx('fxHit', { x: e.x, y: e.y, id: unit.id, target: e.id, skill: 'hsguma:s3' });
-              }
+          onTick({ battle, unit, skill }) {
+            if (!unit.canAct) { skill.end('interrupted'); return; }
+            if (!unit.mem.hsgumaSaw?.()) return;
+            for (const e of sawTargets(battle, unit)) {
+              if (!e.alive) continue;
+              battle.dealDamage(unit, e, { amount: unit.s.atk, type: 'phys', isSkill: true, tags: ['skill', 'hsguma:s3'] });
+              // cosmetic fx (round 86)
+              battle.fx('fxHit', { x: e.x, y: e.y, id: unit.id, target: e.id, skill: 'hsguma:s3' });
             }
           },
           onEnd({ unit }) { unit.mem.hsgumaSaw = null; },

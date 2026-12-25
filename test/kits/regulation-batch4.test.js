@@ -337,7 +337,8 @@ test('风絮: liftoff heal, extra airborne ally, splash', (t) => {
   assert.equal(w.skill.activate('manual'), true);
   near(w.s.atk, 368 * 1.8);
   assert.equal(w.s.flags.liftoff, true);
-  assert.ok(s2.runUntil(() => s2.hooksOf('heal').some((c) => c.source === w && c.target === primary), 4));
+  // the three shots land on different ticks (§37.558)
+  assert.ok(s2.runUntil(() => [primary, flyer, splash].every((tgt) => s2.hooksOf('heal').some((c) => c.source === w && c.target === tgt)), 4));
   const primaryHeal = s2.hooksOf('heal').find((c) => c.source === w && c.target === primary);
   const flyerHeal = s2.hooksOf('heal').find((c) => c.source === w && c.target === flyer);
   const splashHeal = s2.hooksOf('heal').find((c) => c.source === w && c.target === splash);

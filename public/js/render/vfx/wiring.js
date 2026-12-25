@@ -26,7 +26,7 @@
 //   const w = new FxWiring(ofx, { unitKey: (info) => string|string[]|null, record: (info) => data record,
 //                                 view: (id) => view, speed: (kind) => tiles per game s })
 //   await w.begin(infos)          preload the battle's units' effects (prep → battle); w.more(infos) those who join later
-//   w.castStart(src, tgt, kind, { skip, left, skillOn }) / w.attack(src, tgt, kind, time, wound) / w.chain(prev, next,
+//   w.castStart(src, tgt, kind, { skip, left, skillOn }) / w.attack(src, tgt, kind, time, wound, flight) / w.chain(prev, next,
 //   kind, time) / w.damage(v, type, src, time) / w.heal(v, time) / w.status(v, name, on) / w.death(v) / w.deploy(v) /
 //   w.skill(v, on) / w.enemyCast(v, slot) / w.sync(views) / w.simFx(kind, x, y, extra) / w.clear()
 //
@@ -915,9 +915,10 @@ export class FxWiring {
    * until the drawn hit]; a direct ranged attack (no projectile of its own: 能天使's, a 阵法术师's beam) is drawn by its
    * official rows alone when it has any (R4); a 'mortar' (帝国炮火先兆者's delayed shell, #143) plays its casts only —
    * the kit's 'bombardShell' / 'bombard' place its projectile's effects at the sim's times (skills.js EMPPNT_SHELL).
+   * `flight`: the battle s from this strike to its hit, as the sim flies it ('atk' element 5, DESIGN §37.558; null: by the kind).
    * Returns true when the unit's official attack was drawn (the procedural shot is skipped).
    */
-  attack(src, tgt, kind, time, wound = false) {
+  attack(src, tgt, kind, time, wound = false, flight = null) {
     if (!this.ofx.active || !src || !this.idx) return false;
     kind = this._combatKind(src, tgt, kind);
     const u = this.unitOf(src);
@@ -932,7 +933,8 @@ export class FxWiring {
     if (tgt) this.lastTargets.set(id, tgt);
     // the 驭械术士's floating units (render/vfx/funnelfx.js): they leave home and hit with the attack, or fly the funnel
     // shot from their point; the body shot of another target of the same attack is not flown (`skipBody`)
-    const fun = this.funnels.attack(src, tgt, kind, time, again, wound);
+    let dur = tgt ? this._flightTime(src, tgt, kind, flight) : 0;
+    const fun = this.funnels.attack(src, tgt, kind, time, again, wound, dur);
     if (!a && !sk) return !!fun;
     this.castFrame.set(id, this.skills.frame);
     const phase = wound ? 'strike' : 'all';
@@ -969,13 +971,13 @@ export class FxWiring {
       // 能天使 S2/S3, 录武官, 烛煌 S3 have only rows), its hit groups on the damage
       const shot = sk?.projectile ? sk.shot : set?.shot;
       const mount = this._shotMount(shot, id, nth);
-      const fo = { hits: grouped ? [] : hits };
+      if (display) dur = this._displayTime(proj, src, tgt);
+      const fo = { hits: grouped ? [] : hits, dur };
       if (mount != null) fo.mount = mount;
-      if (display) fo.dur = this._displayTime(proj, src, tgt);
       const hitAt = this._fly(proj, src, tgt, kind, time, fo);
-      if (!again) this._followUps(shot, pk, src, tgt, kind, time, mount);
-      this.skills.released(src, tgt, kind, time);
-      if (grouped) { rec.hits = []; rec.window = (fo.dur || this._flightTime(src, tgt, kind)) + ARRIVAL_WINDOW; this.melee.set(tid, rec); }
+      if (!again) this._followUps(shot, pk, src, tgt, kind, dur, mount);
+      this.skills.released(src, tgt, kind, time, dur);
+      if (grouped) { rec.hits = []; rec.window = dur + ARRIVAL_WINDOW; this.melee.set(tid, rec); }
       // a chain lightning's shot: its bounces (the sim's 'chain' / 'chainHeal' events) draw its line from here (chain())
       const line = projectileParts(proj).chain;
       if (line && tid != null) this.chains.set(tid, { proj, rows: fo.hits, src, line, at: this.ofx.time + hitAt, until: this.ofx.time + hitAt + CHAIN_WINDOW });
@@ -990,7 +992,7 @@ export class FxWiring {
     // lands after its own flight; its official rows stand for the attack when it has any (no procedural shot over them) —
     // not when its projectile is missing from the index (the procedural shot stands for that one)
     if (tgt && (hits.length || grouped)) {
-      rec.window = this._flightTime(src, tgt, kind) + ARRIVAL_WINDOW;
+      rec.window = dur + ARRIVAL_WINDOW;
       this.melee.set(tid, rec);
     }
     return !pk && this._drawable(a, sk, src, nth);
@@ -1078,22 +1080,22 @@ export class FxWiring {
    * A multi attack's follow-up shots (index v3 `additionalTimes`, every `triggerDelta` s, flying `additionalProjectile(s)`
    * else the attack's own): drawn only — the sim deals all of the attack's hits with the attack (its 'dmg' events) [ASSUMED].
    */
-  _followUps(shot, pk, src, tgt, kind, time, mount) {
+  _followUps(shot, pk, src, tgt, kind, dur, mount) {
     if (!shot || !(shot.times > 0)) return;
     for (let i = 1; i <= shot.times; i++) {
       const key = shot.additional[i - 1] || pk;
       const proj = key ? this.idx.projectiles[key] : null;
       if (!proj) continue;
-      const go = () => { if (tgt && !tgt.destroyed && tgt.alive !== false && src && !src.destroyed) this._fly(proj, src, tgt, kind, this.ofx.time, mount != null ? { mount, later: shot.delta > 0, followUp: true } : { later: shot.delta > 0, followUp: true }); };
+      const go = () => { if (tgt && !tgt.destroyed && tgt.alive !== false && src && !src.destroyed) this._fly(proj, src, tgt, kind, this.ofx.time, { ...(mount != null ? { mount } : null), later: shot.delta > 0, followUp: true, dur }); };
       if (!(shot.delta > 0)) go();
       else setTimeout0(this.ofx, { stop: go }, shot.delta * i, true);
     }
   }
 
-  /** The sim's flight time of a shot of `kind` from src to tgt (battle s). */
-  _flightTime(src, tgt, kind) {
+  /** The sim's flight time of a shot of `kind` from src to tgt (battle s): `flight` as the event gives it, else by the kind's speed. */
+  _flightTime(src, tgt, kind, flight = null) {
     const speed = this.opts.speed ? this.opts.speed(kind) : 12;
-    return Math.max(0.04, Math.min(3, Math.hypot(tgt.x - src.x, tgt.y - src.y) / Math.max(0.1, speed)));
+    return Math.max(0.04, Math.min(3, flight ?? Math.hypot(tgt.x - src.x, tgt.y - src.y) / Math.max(0.1, speed)));
   }
 
   /**

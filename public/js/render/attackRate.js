@@ -76,14 +76,14 @@ export function nextAtkInterval(prev, measured, hasMeasured, opts = {}) {
 }
 
 /** A b.ev batch shares one timestamp. [ASSUMED] Pace it with the last interval recorded for each unit;
- * send that value before its first attack and retain every other event's order. */
+ * send that value before its first swing or attack and retain every other event's order. */
 export function attackRateEvents(events) {
   const rates = new Map();
   for (const e of events) if (Array.isArray(e) && e[0] === 'rate') rates.set(e[1], e);
   if (!rates.size) return events;
   const sent = new Set(), out = [];
   for (const e of events) {
-    if (e?.[0] === 'atk' && rates.has(e[1]) && !sent.has(e[1])) {
+    if ((e?.[0] === 'atk' || e?.[0] === 'swing') && rates.has(e[1]) && !sent.has(e[1])) {
       out.push(rates.get(e[1]));
       sent.add(e[1]);
     }

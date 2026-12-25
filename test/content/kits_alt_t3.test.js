@@ -527,7 +527,8 @@ test('3_10 松果 S1 RMA长钉 (charges): an immediate extra shot ×atk_scale ig
     assert.ok(wind > 0 && h.runUntil(() => h.hooksOf('attack').slice(n0).some((c) => c.attacker === u && !c.isSkill), 5));
     const at = h.hooksOf('attack').slice(n0).filter((c) => c.attacker === u);
     assert.ok(at.some((c) => c.isSkill) && at.some((c) => !c.isSkill), 'skill shot + the normal attack');
-    assert.deepEqual([at.find((c) => c.isSkill), at.find((c) => !c.isSkill)].map((c) => Math.round((c.t - t0) * 30)), [14, 39 + wind], 'the spike, then the normal strike');
+    // §37.557: frame 14 of the cast, and the strike after the 39-frame clip, are each reached a tick later
+    assert.deepEqual([at.find((c) => c.isSkill), at.find((c) => !c.isSkill)].map((c) => Math.round((c.t - t0) * 30)), [15, 39 + wind + 1], 'the spike, then the normal strike');
     h.run(0.5);
     const sk = atkHits(h, u, true);
     const main = sk.find((c) => c.target.defId === 'enemy_d');

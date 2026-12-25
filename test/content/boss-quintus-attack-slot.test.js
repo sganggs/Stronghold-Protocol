@@ -19,6 +19,8 @@ import { makeBattle, chessRec } from '../helpers/battleHarness.js';
 import * as enemiesMod from '../../server/sim/content/enemies.js';
 import * as bossesMod from '../../server/sim/content/bosses.js';
 import { QUINTUS_CLIP, templateOf } from '../../server/sim/content/bosses.js';
+import { foeDue, swingPlan, startClock, runClock } from '../../server/sim/attackClock.js';
+import { TICK } from '../../server/sim/constants.js';
 
 const E = JSON.parse(fs.readFileSync(new URL('../../data/enemies.json', import.meta.url), 'utf8'));
 const W = JSON.parse(fs.readFileSync(new URL('../../data/waves.json', import.meta.url), 'utf8'));
@@ -68,6 +70,28 @@ function actions(h, e, secs) {
 }
 
 const sk = (p) => W[TPL].overrides[KEY].skills.find((x) => x.prefabKey === p);
+/**
+ * Seconds from the start of one attack slot to the next (§37.557). `hold`: a skill clip kept at the strike
+ * (【大潮】 is 1.667 s — longer than what is left of a short interval, so that next slot starts later).
+ */
+function slotGap(anim, T, hold = 0) {
+  const e = { atkCd: 0, atkEnd: -1, atkFull: false, atkHeld: false, altCd: 0, _cdTick: 0, swing: null };
+  const plan = swingPlan(anim, T, true);
+  startClock(e, 0, T, plan);
+  e.swing = { at: plan.wind };
+  for (let tick = 1; tick < 800; tick++) {
+    const due = foeDue(e, tick);
+    runClock(e, tick);
+    if (e.swing && tick >= e.swing.at) {
+      e.swing = null;
+      if (hold > 0) e.atkCd = Math.max(e.atkCd, hold);
+    }
+    if (!e.swing && due) return tick * TICK;
+  }
+  throw new Error(`no slot gap for T=${T}`);
+}
+/** A tide `turns` attack slots after the last one: the slot the tide itself holds, then ordinary ones. */
+const tideGap = (e, turns) => slotGap(e.def.attackAnim, e.s.intervalExact, QUINTUS_CLIP.Tidewater) + (turns - 1) * slotGap(e.def.attackAnim, e.s.intervalExact);
 /** The actions that take an attack's turn: the normal attack and every 昆图斯 skill (DESIGN §35.19 / §35.55). */
 const TURN = /^(ATTACK|Tidewater|Rockfall|SummonTentac|Doom)/;
 /** The tides after a gap with no other skill in it (崩坍, 断裂生殖, 物种爆发 move the tide by a turn). */
@@ -105,10 +129,12 @@ test('昆图斯 third form: 【大潮】 takes an attack slot — never twice in
   // so a tide every other attack slot at most: ≥ 2 attack intervals apart (until the fix: every 3.5 s)
   for (let i = 1; i < tides.length; i++) assert.ok(tides[i].t - tides[i - 1].t >= 2 * iv - 1e-6, `tide gap ${(tides[i].t - tides[i - 1].t).toFixed(3)} at ${tides[i].t.toFixed(3)}`);
   tideRule(log);
-  // with nothing else in the way: exactly every other turn (3.5 + 1.667 s ready, the turn after at 2 × 3.5 = 7 s)
+  // with nothing else in the way: exactly every other turn. 3.5 + 1.667 s ready, so the turn after next;
+  // each slot is the client clock's gap, not the raw 3.5 s (§37.557)
   const plain = plainTides(log, tides);
   assert.ok(plain.length >= 4, `${plain.length} tide gaps without another skill`);
-  for (const x of plain) { const prev = tides[tides.indexOf(x) - 1]; assert.ok(Math.abs(x.t - prev.t - 2 * iv) < 0.06, `gap ${(x.t - prev.t).toFixed(3)} at ${x.t.toFixed(3)}`); }
+  const everyOther = tideGap(e, 2);
+  for (const x of plain) { const prev = tides[tides.indexOf(x) - 1]; assert.ok(Math.abs(x.t - prev.t - everyOther) < 0.06, `gap ${(x.t - prev.t).toFixed(3)} at ${x.t.toFixed(3)}`); }
   // one action per slot: the tide, 崩坍, 断裂生殖 and the normal attack share the attack's turn (DESIGN §35.55)
   const slot = log.filter((a) => TURN.test(a.what));
   assert.ok(slot.some((a) => /^SummonTentac/.test(a.what)), '断裂生殖 among the turns');
@@ -153,10 +179,11 @@ test('昆图斯 third form at attack interval 2.0 (attack speed +75): a tide eve
   const log = actions(h, e, 70);
   const tides = tideRule(log);
   assert.ok(tides.length >= 8, `${tides.length} tides`);
-  // 3.5 + 1.667 s from the cast: not ready at the 2nd turn (4 s), ready at the 3rd (6 s)
+  // 3.5 + 1.667 s from the cast: not ready at the 2nd turn, ready at the 3rd. The seconds are the clock's three slots (§37.557)
   const plain = plainTides(log, tides);
   assert.ok(plain.length >= 5, `${plain.length} tide gaps without another skill`);
-  for (const x of plain) { const prev = tides[tides.indexOf(x) - 1]; assert.ok(Math.abs(x.t - prev.t - 3 * iv) < 0.06, `gap ${(x.t - prev.t).toFixed(3)} at ${x.t.toFixed(3)}`); }
+  const everyThird = tideGap(e, 3);
+  for (const x of plain) { const prev = tides[tides.indexOf(x) - 1]; assert.ok(Math.abs(x.t - prev.t - everyThird) < 0.06, `gap ${(x.t - prev.t).toFixed(3)} at ${x.t.toFixed(3)}`); }
 });
 
 test('昆图斯 third form under 寒冷 (interval 5.0): still alternating; 寒冷 plus any further attack-speed cut: a tide at every turn, no normal attack', () => {
@@ -176,7 +203,8 @@ test('昆图斯 third form under 寒冷 (interval 5.0): still alternating; 寒�
   assert.ok(cold.filter((a) => a.what === 'ATTACK').length >= 2, 'normal attacks between the tides');
   const plain = plainTides(cold, coldTides);
   assert.ok(plain.length >= 3, `${plain.length} tide gaps without another skill`);
-  for (const x of plain) { const prev = coldTides[coldTides.indexOf(x) - 1]; assert.ok(Math.abs(x.t - prev.t - 2 * e.s.interval) < 0.06, `寒冷: gap ${(x.t - prev.t).toFixed(3)} at ${x.t.toFixed(3)}`); }
+  const coldGap = tideGap(e, 2); // §37.557: two slots of the slowed interval, not 2 × 5.0 s
+  for (const x of plain) { const prev = coldTides[coldTides.indexOf(x) - 1]; assert.ok(Math.abs(x.t - prev.t - coldGap) < 0.06, `寒冷: gap ${(x.t - prev.t).toFixed(3)} at ${x.t.toFixed(3)}`); }
   h.b.addBuff(e, { key: 'test:vision', persist: true, mods: { aspd: -5 } });
   h.run(2 * e.s.interval);
   const iv = e.s.interval;

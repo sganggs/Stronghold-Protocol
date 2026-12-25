@@ -58,7 +58,7 @@
 
 import { num, traitBb, skillRec, batMod, up, giveSp, holdProtect } from '../shared/tier1.js';
 import { COLS } from '../../../constants.js';
-import { effectiveProfile, acquireTargets, performAttack } from '../../../ai.js';
+import { acquireTargets, attackDue, effectiveProfile, performAttack, restartAttackCycle } from '../../../ai.js';
 
 const S1 = 'skchr_shu_1';
 const S2 = 'skchr_shu_2';
@@ -216,13 +216,13 @@ export default {
               battle.fx('teleport', { x: m.c, y: m.r, id: e.id, src: unit.id });
             }
             // no enemy to attack: her attack heals the most injured allied unit of her range (herself included)
-            if (unit.atkCd > 0 || !unit.canAct || unit.s.flags.disarm || !unit.profile) return;
+            if (!attackDue(unit, battle.tickCount) || !unit.canAct || unit.s.flags.disarm || !unit.profile) return;
             const prof = effectiveProfile(unit);
             if (acquireTargets(battle, unit, prof).length) return;
             const a = healTarget(battle, unit, false);
             if (!a) return;
             performAttack(battle, unit, { ...prof, dmgType: 'heal', heal: { mode: 'single' }, atkScale: 1, healScale: 1, projectile: 'none', splashRadius: 0, chain: null, hits: 1 }, [a]);
-            unit.atkCd = Math.max(unit.atkCd, unit.s.interval);
+            restartAttackCycle(battle, unit);
           },
           onEnd({ unit }) { unit.mem.shuMarks = null; },
         },

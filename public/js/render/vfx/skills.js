@@ -1508,8 +1508,8 @@ export const FX_BINDINGS = Object.freeze({
       cover: ['tide'],
     }),
   }),
-  // 截云 S2 掷旧尘 (ver-bdhkgt.js onStart: one 'zone' on the farthest attack-range tile she faces,
-  // id = her, dur = projectile_delay_time, skill 'bdhkgt:wheel'). index.json skchr_bdhkgt_2's only
+  // 截云 S2 掷旧尘 (ver-bdhkgt.js: one 'zone' as the wheel leaves her, on the tile three ahead,
+  // id = her, dur = its flight and projectile_delay_time, skill 'bdhkgt:wheel'). index.json skchr_bdhkgt_2's only
   // ability is ProjectileToTileAbility of projectile_chr_bdhkgt_s2 (mount MUZZLE, AdvancedMovement
   // speed 11, lifeTime 10, main bdhkgt_skill_02_trail_01, onReached the looping wheel
   // bdhkgt_skill_02_loop_01 at GROUND_CENTER, onHit bdhkgt_skill_02_hit_01). Not an attack, so the
@@ -1517,11 +1517,9 @@ export const FX_BINDINGS = Object.freeze({
   // plays at the skill start (plan.start). The debuff loop bdhkgt_skill_02_dubuff_01 is the ability's
   // _activeBuffs on targets (plan.targets) and is not this area. `fly` throws the trail from her
   // muzzle (wiring._fly's default mount). `arrive` holds the wheel until that flight lands, for the
-  // fx's dur — the kit's projectile_delay_time, 15 s in the record — measured from the throw
-  // (承曦格雷伊 / Miss.Christine). The hit still plays once at landing.
+  // fx's dur, measured from the throw (承曦格雷伊 / Miss.Christine). The hit still plays once at landing.
   // [ASSUMED] the wheel stays for that fx dur, not the projectile's lifeTime 10
-  // (_clearReachedEffectWhenStop). The kit's first damage pulse is immediate and does not wait out
-  // the flight; the sim is unchanged.
+  // (_clearReachedEffectWhenStop). The sim flies it at the same speed and hits on its way (DESIGN §37.559).
   skchr_bdhkgt_2: Object.freeze({
     zone: binding({
       owner: 'id',
@@ -1702,8 +1700,8 @@ export const FX_BINDINGS = Object.freeze({
   skchr_rmixer_2: Object.freeze({
     shield: binding({ owner: 'id', keys: ['rmixer_skill_02_start_02'], hold: 'skill', during: true, tag: 'rmixer:s2', claim: true }),
   }),
-  // Miss.Christine S2 狂饮之宴 (ver-christ.js onStart, cosmetic fx round 86: 'zone' at the anchor tile, id = her,
-  // dur = the spirit's window, skill 'christ:spirit'). index.json skchr_christ_2's only ability is
+  // Miss.Christine S2 狂饮之宴 (ver-christ.js, cosmetic fx round 86: 'zone' at the anchor tile as the spirit leaves her, id = her,
+  // dur = its flight and window, skill 'christ:spirit'). index.json skchr_christ_2's only ability is
   // ProjectileToTileAbility of projectile_chr_christ_s2 (Paracurve speed 8, main christ_skill_02_trail_01, onReached
   // christ_skill_02_range looping spawn GROUND, onHit christ_skill_02_hit_02). Not an attack, so nothing flew it.
   // `fly` flies the trail at the throw. `arrive` holds christ_skill_02_range until that flight lands

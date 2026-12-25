@@ -52,6 +52,7 @@ import { num, up, traitBb, talentBb, skillRec, batMod, giveSp, protectMods } fro
 import { absoluteRangeKeys } from '../../../targeting.js';
 import { COLS } from '../../../constants.js';
 import { hypot } from '../../../detmath.js';
+import { attackUnused, restartAttackCycle } from '../../../ai.js';
 
 const S1 = 'skchr_haruka_1';
 const S2 = 'skchr_haruka_2';
@@ -198,8 +199,8 @@ export default {
           battle.on('attack', (c) => { if (c.attacker === unit && up(unit)) grant(battle, unit); }, { owner: unit });
           // no target to attack or heal but an ally to bubble: the attack becomes the bubble (ShieldOnly)
           battle.on('tick', () => {
-            if (!up(unit) || !unit.canAct || unit.s.flags.disarm || unit.atkCd > 0 || unit.trait.hadTarget !== false) return;
-            if (grant(battle, unit) > 0) unit.atkCd = Math.max(unit.atkCd, unit.s.interval);
+            if (!up(unit) || !unit.canAct || unit.s.flags.disarm || !attackUnused(battle, unit) || unit.trait.hadTarget !== false) return;
+            if (grant(battle, unit) > 0) restartAttackCycle(battle, unit);
           }, { owner: unit });
           battle.on('damaged', (c) => {
             const a = c.target, src = c.source;

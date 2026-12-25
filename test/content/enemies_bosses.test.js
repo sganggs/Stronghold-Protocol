@@ -960,7 +960,8 @@ test(`${nm('enemy_10122_uacann_2')}: each hit leaves a burning zone (${tb('enemy
   h.step();
   const e = put(h, 'enemy_10122_uacann_2', [10, 9]);
   h.runUntil(() => e.stats.attacks >= 1, 10);
-  h.run(2);
+  h.landed(); // §37.558: the shell (shot 4) is still in the air at the strike
+  h.run(1);   // the burning zone's first tick is 1 s after it is laid
   assert.ok(h.eventsOf('fx').some((f) => f[1] === 'zone' && f[4].kind === 'burning'));
   assert.ok(h.unit('t_wall').stats.taken >= e.s.atk + tb('enemy_10122_uacann_2', 'ProjectileBoomRange.attack@value') - 1e-6);
 });
@@ -2470,6 +2471,7 @@ test(`${nm('enemy_1516_jakill')}: 狱警 — RES +${tb('enemy_1516_jakill', 'enh
   const t0 = h2.b.time;
   const pierce = skb('enemy_1516_jakill', 'armorpiercing');
   h2.runUntil(() => k.stats.attacks >= pierce.spCost + 1, 60);
+  h2.landed(); // §37.558: the killer form's blow (shot 10) lands after the strike; both pierce hits come with it
   const d = h2.hooksOf('damaged').filter((c) => c.source === k && c.t > t0);
   assert.ok(d.every((c) => c.dmg.type === 'phys'));
   const atk = k.s.atk, pen = pierce.bb.def_penetrate;
@@ -2991,9 +2993,9 @@ test('“斩胄之剑” / “破胄之锤” 初始模式 attack: every ally in
   for (const [key, scale] of [['enemy_9014_acstma', 1], ['enemy_9015_acstmb', 1.5]]) {
     const h = bossArena({ units: [{ chessId: 't_wall', row: 10, col: 9 }, { chessId: 't_wall2', row: 10, col: 7 }] });
     h.step();
-    put(h, key, [3, 8], { tag: 'part' });
-    // (the first attack: its 0.8 / 0.867 s wind-up, then the shots — since 0.2.0 an attack strikes at its damage frame)
-    h.runUntil(() => h.unit('t_wall').stats.taken > 0 && h.unit('t_wall2').stats.taken > 0, 3);
+    const e = put(h, key, [3, 8], { tag: 'part' });
+    // §37.557: a clip with max −1 is stretched to the attack interval, so the 0.8 s strike frame lands later
+    assert.ok(h.runUntil(() => h.unit('t_wall').stats.taken > 0 && h.unit('t_wall2').stats.taken > 0, attackWindup(e) + 0.2), key);
     approx(h.unit('t_wall').stats.taken, E[key].stats.atk * scale, 1e-6, key);
     approx(h.unit('t_wall2').stats.taken, E[key].stats.atk * scale, 1e-6, key);
   }
@@ -3492,6 +3494,8 @@ test('盐风主教昆图斯: 2 highest-DEF targets + neural; 崩坍 / 大潮 / �
   h.run(0.5);
   approx(e.s.atk, atk0 * (1 + tb('enemy_1521_dslily', 'atkup2.atk')));
   h.run(6 + e.s.interval);
+  // §37.557: 物种爆发 waits out the attack under way, and the LP loss is 4 s after that cast
+  assert.ok(h.runUntil(() => h.hooksOf('lpLoss').length > 0, 1), '物种爆发');
   assert.equal(h.hooksOf('lpLoss')[0].amount, 100);
   assert.equal(h.result().lpLoss ?? h.b.result().lpLoss ?? 100, 100);
 });
@@ -3746,7 +3750,7 @@ test(`${nm('enemy_2008_flking')}: unblocked, a ranged attack at ${tb('enemy_2008
   eb.atkCd = 0;
   const n0 = hb.hooksOf('damaged').length;
   hb.runUntil(() => hb.hooksOf('damaged').slice(n0).some((c) => c.source === eb && c.dmg.isAttack), 10);
-  hb.run(1);
+  // §37.557: atkCd was cleared while that swing ran, so the next one has already started; this hit is the blocked blow
   const hits = hb.hooksOf('damaged').slice(n0).filter((c) => c.source === eb);
   assert.deepEqual(hits.map((c) => [c.target.defId, c.dmg.isAttack]), [['t_wall', true]], 'blocked: its blocker only');
   approx(hits[0].amount, eb.s.atk);

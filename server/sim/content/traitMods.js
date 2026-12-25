@@ -190,8 +190,8 @@ export function traitAttackSpeedRule(def) {
 /**
  * Apply a def's trait attack-speed line to an operator: the stat is on exactly while its condition holds. Called once
  * per operator from `BattlePlayers._setupUnit` (after `kit.install`). Evaluated on the engine's `tick` hook (one step =
- * constants.TICK) so entering / leaving the condition changes the real attack cadence — ai.js `updateAlly` sets
- * `u.atkCd = u.s.interval`, and `unit.s.interval = bat × 100 / aspd` (units.js stat aggregation). The buff is `refresh:'keep'` — a
+ * constants.TICK) so entering / leaving the condition changes the real attack cadence: the interval is bat × 100 / aspd
+ * (units.js stat aggregation, attackClock.js). The buff is `refresh:'keep'` — a
  * re-check can never extend or blank the stat, and the engine drops non-`persist` buffs on death, while the
  * `deploy` / `battleStart` checks put it back on the next deployment.
  * @param {object} battle

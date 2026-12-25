@@ -12,6 +12,8 @@ import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.
 import { KITTED_CHARS, OPERATOR_KITS, KITS } from '../../server/sim/content/kits/index.js';
 import { diyPool, validateDiyPicks } from '../../shared/diy.js';
 import { allyWindup } from '../../server/sim/ai.js';
+import { clientCast } from '../../server/sim/skills.js';
+import { TICK } from '../../server/sim/constants.js';
 
 const load = (f) => JSON.parse(readFileSync(new URL(`../../data/${f}.json`, import.meta.url), 'utf8'));
 const CHESS = load('chess');
@@ -122,10 +124,11 @@ test('S2 点题 (MANUAL, 2 charges, data SKILL_RANGE on 3-1): an enemy 3 tiles a
     assert.ok(h.runUntil(() => u.skill.activations === 1, 1), `T${tier}: cast for the enemy on 3-1`);
     const tc = u.skill.lastStart;
     assert.deepEqual(u.liveRangeGrid, formOf(tier, elite).rangeGrid, `T${tier}: the card keeps 3-6`);
-    // a shot of its own clip: the strike (then the arrow) on its frame 16 (§37.548)
+    // a shot of its own clip: frame 16 is the 17th tick (clientCast, §37.557); the arrow lands after that
     assert.ok(h.runUntil(() => h.hooksOf('attack').some((c) => c.attacker === u) && from(h, u).length >= 2, 3));
     const atk = h.hooksOf('attack').filter((c) => c.attacker === u);
-    assert.equal(Math.round((atk[0].t - tc) * 30), 16, `T${tier}: 立即`);
+    const strikeTicks = Math.round(clientCast(u.def, u.s.intervalExact).hits[0] / TICK);
+    assert.equal(Math.round((atk[0].t - tc) * 30), strikeTicks, `T${tier}: 立即`);
     assert.equal(atk[0].isSkill, true);
     const dodged = h.hooksOf('dodge').filter((c) => c.source === u);
     const hits = from(h, u);

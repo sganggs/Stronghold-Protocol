@@ -16,7 +16,7 @@
 //     (PRTS 耶拉 S2 / 澄闪 S3 备注 「其攻击力倍率不会继承到下一次技能」).
 // Their hits are arts 技能直接伤害: no normal attack, no 附加伤害. 荒芜拉普兰德's skills pick their enemies otherwise: her own kit.
 
-import { acquireTargets, attackCountdown, restartAttackCycle, stillLocked } from '../../../ai.js';
+import { acquireTargets, attackCountdown, attackDue, restartAttackCycle, stillLocked } from '../../../ai.js';
 
 const RAMP = Object.freeze({ init: 0.2, delta: 0.15, max: 1.1 });
 
@@ -83,7 +83,7 @@ export function releasedDrones({ n = 1, tag, onHit = null, shotless = false }) {
       }
       // the skill ticks before the attack countdown of its step: this tick is what is left of a cycle that ends now. On the
       // skill's last tick the attack that is due is her ordinary one again (the skill is over by the attack check)
-      if (!shotless || !unit.canAct || unit.s.flags.disarm || unit.atkCd > dt + 1e-9) return;
+      if (!shotless || !unit.canAct || unit.s.flags.disarm || !attackDue(unit, battle.tickCount)) return;
       if (unit.skill.kind === 'duration' && unit.skill.timeLeft <= dt + 1e-9) return;
       const t = acquireTargets(battle, unit, unit.profile)[0];
       if (!t) return;

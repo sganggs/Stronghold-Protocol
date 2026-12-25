@@ -14,6 +14,7 @@ import { diyPool, validateDiyPicks } from '../../shared/diy.js';
 import { SANDBEAST, SPECIAL_TAG } from '../../server/sim/content/kits/ops/op-ray.js';
 import { PUSH_TILES } from '../../server/sim/constants.js';
 import { allyWindup } from '../../server/sim/ai.js';
+import { swingPlan, attackDue, startClock, runClock } from '../../server/sim/attackClock.js';
 
 const load = (f) => JSON.parse(readFileSync(new URL(`../../data/${f}.json`, import.meta.url), 'utf8'));
 const CHESS = load('chess');
@@ -58,6 +59,23 @@ const atkHits = (h, u) => h.hooksOf('damaged').filter((c) => c.source === u && c
 function done(h) {
   checkInvariants(h.b);
   assert.equal(h.b.errors.length, 0, JSON.stringify(h.b.errors[0]));
+}
+/** Strike-to-strike gaps (s) her attack clock makes for `n` shots at attack time `T` (§37.557). */
+function clockGaps(anim, T, n, tick) {
+  const u = { atkCd: 0, atkEnd: -1, atkFull: false, atkHeld: false, atkFixed: false, _cdTick: -1, altCd: 0 };
+  const strikes = [];
+  for (let t = 1; strikes.length < n && t < 5000; t++) {
+    let due = attackDue(u, t);
+    let chained = due && t === u.atkEnd;
+    runClock(u, t);
+    if (due) u.atkCd = 0;
+    if (u.swing && t >= u.swing.at) { strikes.push(t); u.swing = null; due = chained = u.atkCd <= 0; }
+    if (!due || u.swing) continue;
+    const plan = swingPlan(anim, T, !chained);
+    startClock(u, t, T, plan);
+    u.swing = { at: t + plan.wind };
+  }
+  return strikes.slice(1).map((t, i) => (t - strikes[i]) * tick);
 }
 /** Record (time, ammo) every time her magazine changes. */
 function ammoLog(h, u) {
@@ -116,7 +134,9 @@ test('trait 猎手: 8 bullets, one per attack at ×1.2 (HUN-Y ×1.33); empty ⇒
     const hx = elite && mod === HX;
     assert.ok(h.runUntil(() => h.hooksOf('attack').filter((c) => c.attacker === u).length >= 12, 30), 'more shots');
     const ts = h.hooksOf('attack').filter((c) => c.attacker === u).map((c) => c.t);
-    for (let i = 1; i < 8; i++) approx(ts[i] - ts[i - 1], iv, `${mod}: the magazine at ${iv.toFixed(2)} s`, 0.05);
+    // §37.557: the begin clip shortens only the first gap, and a time that is not whole ticks rounds up plus one
+    const gaps = clockGaps(u.def.attackAnim, u.s.intervalExact, 8, h.TICK);
+    for (let i = 1; i < 8; i++) approx(ts[i] - ts[i - 1], gaps[i - 1], `${mod}: the magazine at ${iv.toFixed(2)} s`, 0.05);
     approx(ts[8] - ts[7], iv + 1.6, `${mod}: cooldown + a 1.6 s reload (never shortened)`, 0.05);
     if (hx) {
       approx(ts[9] - ts[8], iv, 'HUN-X: the second bullet of that reload', 0.05);
@@ -135,6 +155,24 @@ test('trait 猎手: 8 bullets, one per attack at ×1.2 (HUN-Y ×1.33); empty ⇒
     assert.ok(h.b.time - tFull > 5 && u.trait.ammo === 8, 'stops at 8');
     done(h);
   }
+});
+
+test('a reload under way when S2 comes on starts over (重置普攻), still in its own time: ASPD does not change it, and the next action follows at once (§37.556)', () => {
+  const { h, u } = field({ tier: 5, elite: true, skill: 1 });
+  const hold = h.b.addBuff(u, { key: 'test:noSp', flags: { noSp: true } });
+  h.spawn('enemy_dummy', { pos: [10, 5] });
+  assert.ok(h.runUntil(() => u.mem.rayReloading, 30), 'the magazine is empty');
+  h.step(10);
+  h.b.removeBuff(u, hold);
+  u.skill.gainSp(u.skill.spCost);
+  assert.ok(h.runUntil(() => u.skill.active, 1), 'S2 on by itself at full SP');
+  const at = h.b.tickCount;
+  assert.ok(u.mem.rayReloading && u.atkFixed, 'her reload, in its own time');
+  h.step(5);
+  h.b.addBuff(u, { key: 'test:fast', mods: { aspd: 100 } });
+  assert.ok(h.runUntil(() => !u.mem.rayReloading, 5));
+  assert.ok(Math.abs(h.b.tickCount - at - 48) <= 1, `1.6 s from S2's start: ${h.b.tickCount - at} ticks`);
+  done(h);
 });
 
 test('莱伊 shoots air units (猎手 "可对空"): a flyer in her range is her target; physical arrows', () => {
@@ -187,8 +225,9 @@ test('S1 脱身矢 (MANUAL, 2 charges, data DEFAULT): a special bullet at once (
       const e = h.spawn('enemy_dummy', { pos: [11, 5] });
       u.skill.gainSp(999);
       assert.ok(h.runUntil(() => u.skill.activations === 1, 3), `T${tier}: cast`);
-      // §37.522: the normal attack spends its bullet at the strike; the special bullet spends none
-      assert.ok(h.runUntil(() => u.trait.ammo === 7, 2), `T${tier}: the normal strike`);
+      // §37.522: the normal attack spends its bullet at the strike; the special bullet spends none.
+      // §37.557: her cast clip holds that attack, so the normal strike is after the clip, not within 2 s of the cast
+      assert.ok(h.runUntil(() => u.trait.ammo === 7, u.s.interval * 2), `T${tier}: the normal strike`);
       const ammo0 = u.trait.ammo;
       h.run(0.6);
       const special = atkAt.filter(([c]) => c.dmg.tags?.includes(SPECIAL_TAG));

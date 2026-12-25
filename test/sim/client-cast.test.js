@@ -1,5 +1,6 @@
-// test/sim/client-cast.test.js — SkillSpec `cast: 'client'` and `aim` (DESIGN §37.548): a skill cast on the clip the official client
-// plays (data `skillCasts`): how long it lasts, when it hits, whom it hits, what becomes of the attacks beside it.
+// test/sim/client-cast.test.js — SkillSpec `cast: 'client'` and `aim` (DESIGN §37.548, §37.557): a skill cast on the clip the official
+// client plays (data `skillCasts`): how long it lasts, when it hits (the tick that reaches the strike frame: frame 12 → the 13th), whom
+// it hits, what becomes of the attacks beside it.
 // Run: node --test test/sim/client-cast.test.js
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,16 +13,16 @@ const frames = (c) => [F(c.time), c.hits.map(F)];
 const ROW = [[0, 0], [0, 1], [0, 2], [0, 3]];
 const dummy = (key) => enemyRec({ key, hp: 1e7, speed: 0, atk: 0, def: 0, res: 0 });
 
-test('clientCast: the clip at its own speed, cut at the attack interval, squeezed into it or stretched over it', () => {
-  const at = (row, iv) => frames(clientCast({ skill: { index: 1 }, skillCasts: { 1: { dur: 1, hits: [0.5], by: 'interval', fit: null, ...row } } }, iv));
+test('clientCast: the clip at its own speed, played faster in a shorter attack interval, stretched over a longer one where the client does', () => {
+  const at = (row, iv) => frames(clientCast({ skill: { index: 1 }, skillCasts: { 1: { dur: 1, hits: [0.5], ...row } } }, iv));
   // by the clip: whatever the interval
-  assert.deepEqual([at({ by: 'clip', fit: 'squeeze' }, 0.5), at({ by: 'clip', fit: 'squeeze' }, 2)], [[30, [15]], [30, [15]]]);
-  // by the interval: a longer one leaves the clip as it is (引星棘刺 S1), a shorter one ends it there, its strike frame unmoved
-  assert.deepEqual([at({}, 2), at({}, 0.8), at({}, 0.4)], [[30, [15]], [24, [15]], [12, [12]]]);
-  // `_maxAnimScale` -1: a shorter interval plays it faster (贝洛内 S1), whole frames
-  assert.deepEqual([at({ fit: 'squeeze' }, 2), at({ fit: 'squeeze' }, 0.8)], [[30, [15]], [24, [12]]]);
-  // a three-part clip that is not held to its speed: as long as the interval both ways (菲亚梅塔 S2)
-  assert.deepEqual([at({ fit: 'stretch' }, 2), at({ fit: 'stretch' }, 0.5)], [[60, [30]], [15, [7]]]);
+  assert.deepEqual([at({ by: 'clip' }, 0.5), at({ by: 'clip' }, 2)], [[30, [16]], [30, [16]]]);
+  // by the interval: a longer one leaves the clip as it is, a shorter one plays it faster (引星棘刺 S1, 贝洛内 S1)
+  assert.deepEqual([at({}, 2), at({}, 0.8), at({}, 0.4)], [[30, [16]], [24, [13]], [12, [7]]]);
+  // `_maxAnimScale` -1: as long as the interval both ways (菲亚梅塔 S2)
+  assert.deepEqual([at({ fit: 'stretch' }, 2), at({ fit: 'stretch' }, 0.5)], [[60, [31]], [15, [8]]]);
+  // a cast of its own is over the tick after its clip (莫菲丝 S1: 48 → 49)
+  assert.deepEqual([at({ own: 1 }, 2), at({ own: 1, by: 'clip' }, 0.5)], [[31, [16]], [31, [16]]]);
   assert.equal(clientCast({ skill: { index: 0 }, skillCasts: { 1: { dur: 1, hits: [] } } }, 1), null, 'another skill\'s');
   assert.equal(clientCast({ skill: { index: 1 } }, 1), null, 'a record without any');
 });
@@ -58,10 +59,10 @@ test('a CastSkill is a cast beside the attacks: the cooldown runs on, no attack 
   const { h, u, log, attacks } = field((L) => ({ cast: 'client', onCast: ({ battle, hit, hits }) => L.push([F(battle.time), hit, hits]) }), OWN);
   h.run(3);
   const t0 = F(h.hooksOf('skillStart')[0].t);
-  assert.deepEqual(log[0], [t0 + 12, 0, 1], 'on the strike frame');
+  assert.deepEqual(log[0], [t0 + 13, 0, 1], 'on the strike frame');
   // the attack it was cast before: ready all along, its swing (9 + 1 frames) starts as the clip ends
-  assert.equal(attacks()[0].f, t0 + 24 + 10);
-  assert.equal(F(h.hooksOf('skillEnd')[0].t), t0 + 24);
+  assert.equal(attacks()[0].f, t0 + 25 + 10);
+  assert.equal(F(h.hooksOf('skillEnd')[0].t), t0 + 25);
   // cast from outside right after an attack: the cooldown goes on under the clip
   const b = field(() => ({ cast: 'client', trigger: 'NEVER' }), OWN);
   assert.ok(b.h.runUntil(() => b.attacks().length === 1, 2));
@@ -76,18 +77,24 @@ test('a ReplacementSkill takes an attack\'s place: its interval starts at the ca
   const { h, attacks } = field((L) => ({ cast: 'client', onCast: ({ battle }) => L.push(F(battle.time)) }), { ...OWN, own: undefined });
   h.run(3);
   const t0 = F(h.hooksOf('skillStart')[0].t);
-  assert.equal(attacks()[0].f, t0 + 30 + 10, 'the next swing one interval after the cast, not at the clip\'s end');
+  // (a clip shorter than the interval: a tick after it is over)
+  assert.equal(attacks()[0].f, t0 + 31 + 10, 'the next swing one interval after the cast, not at the clip\'s end');
 });
 
-test('opened in the middle of a swing: that attack is not made; it is ready again after a CastSkill, a ReplacementSkill takes its interval', () => {
-  for (const [own, next] of [[1, 24 + 10], [undefined, 30 + 10]]) {
+test('opened in the middle of a swing: that attack is not made, its interval runs on under a CastSkill; a ReplacementSkill sets its own', () => {
+  for (const own of [1, undefined]) {
     const { h, u, attacks } = field(() => ({ cast: 'client', trigger: 'NEVER' }), { ...OWN, own });
-    assert.ok(h.runUntil(() => u.swing, 2), 'a swing under way');
+    let swung = null;
+    h.b.on('tick', () => { if (swung == null && u.swing) swung = F(h.b.time); });
+    assert.ok(h.runUntil(() => swung != null, 2), 'a swing under way');
     h.step(4);   // 4 of its 10 frames
     assert.ok(u.skill.activate('test', { free: true }));
     const t0 = F(u.skill.lastStart);
     h.run(2);
-    assert.equal(attacks()[0].f - t0, next, own ? 'the next swing as the clip ends' : 'one interval after the cast');
+    const from = own ? swung : t0;
+    assert.ok(own ? from + 31 > t0 + 25 : true, 'the clip is over before the interval');
+    // (cast between two ticks: the interval counts from the tick to come)
+    assert.equal(attacks()[0].f, from + 31 + 10, own ? 'one interval after the cut swing\'s start' : 'one interval after the cast');
   }
 });
 
@@ -118,9 +125,9 @@ test('with an attack of its own: made on the strike frame at the skill\'s number
   const { h, u, log, attacks } = field((L) => ({ cast: 'client', attack: { atkScale: 3 }, onCast: ({ targets }) => L.push(targets.length) }), OWN);
   h.run(3);
   const t0 = F(h.hooksOf('skillStart')[0].t);
-  assert.deepEqual(attacks().slice(0, 2), [{ f: t0 + 12, skill: true }, { f: t0 + 24 + 10, skill: false }]);
+  assert.deepEqual(attacks().slice(0, 2), [{ f: t0 + 13, skill: true }, { f: t0 + 25 + 10, skill: false }]);
   assert.equal(h.hooksOf('damaged').find((c) => c.source === u).amount, 300);
-  assert.deepEqual([log, F(h.hooksOf('skillEnd')[0].t)], [[1], t0 + 24]);
+  assert.deepEqual([log, F(h.hooksOf('skillEnd')[0].t)], [[1], t0 + 25]);
   // a stun over the strike frame loses it; the clip runs out all the same
   const s = field(() => ({ cast: 'client', attack: { atkScale: 3 } }), OWN);
   assert.ok(s.h.runUntil(() => s.u.skill.cast, 2));
@@ -128,7 +135,7 @@ test('with an attack of its own: made on the strike frame at the skill\'s number
   s.h.b.applyStatus(s.u, 'stun', { duration: 0.5, force: true });
   s.h.run(2.5);
   assert.ok(s.attacks().every((a) => !a.skill), 'no strike');
-  assert.equal(F(s.h.hooksOf('skillEnd')[0].t), c0 + 24);
+  assert.equal(F(s.h.hooksOf('skillEnd')[0].t), c0 + 25);
 });
 
 test('缴械 over the strike frame stops ordinary attacks only: a CastSkill\'s blow comes, one that takes an attack\'s place (ReplacementSkill) is lost', () => {
@@ -165,7 +172,7 @@ test('the \'skill\' event tells the client how fast the clip plays when that is 
     return h.eventsOf('skill')[0].slice(2);
   };
   assert.deepEqual(on({}), [1]);
-  assert.deepEqual(on({ dur: 2, fit: 'squeeze' }), [1, 2], 'twice as fast');
+  assert.deepEqual(on({ dur: 2 }), [1, 2], 'twice as fast');
   assert.deepEqual(on({ dur: 0.5, hits: [0.2], fit: 'stretch' }), [1, 0.5], 'half as fast');
-  assert.deepEqual(on({ dur: 2, by: 'clip', fit: 'squeeze' }), [1]);
+  assert.deepEqual(on({ dur: 2, by: 'clip' }), [1]);
 });

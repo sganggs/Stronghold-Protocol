@@ -602,7 +602,7 @@ test('glassb S2 hits three targets including the tile behind her', () => {
   assert.equal(hadBehind, false);
   assert.equal(h.unit(1).rangeKeys.length, 21);
   assert.ok(h.unit(1).rangeKeySet.has(tileKey(9, 3)));
-  h.run(0.5);
+  struck(h, () => [behind, mid, front].every((e) => e.hp < 10000)); // the three shots land after the wind-up (§37.558)
   for (const e of [behind, mid, front]) approx(lost(10000, e), 436 * 1.25, 1e-4, `target @${e.x}`);
 });
 

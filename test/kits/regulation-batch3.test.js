@@ -11,6 +11,8 @@ import { moduleBb, num, skillBbOf, skillRec, talentBb, traitBb } from '../../ser
 import { descOf } from '../../server/sim/content/kits/shared/version.js';
 import { textCount } from '../../shared/plugins/textNumber.js';
 import { chessRec, enemyRec, makeBattle } from '../helpers/battleHarness.js';
+import { clientCast } from '../../server/sim/skills.js';
+import { TICK } from '../../server/sim/constants.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const QUIET = Object.freeze({ warn() {}, error() {}, info() {} });
@@ -674,10 +676,11 @@ test('吉星: unique enemies, S1 stack lands with the arrow, S2 cycles one contr
     });
     const u = h.unit(1);
     assert.ok(h.runUntil(() => u.stats.attacks >= 1, 3));
-    assert.equal(of(outs, u).length, 0);
+    // shot: 0 — the hit comes with the strike, before 「每次攻击后」 adds the stack (§37.558)
+    const firstHit = of(outs, u, (o) => o.isAttack);
+    assert.equal(firstHit.length, 1);
     close(u.findBuff('kichi:s1atk').mods.atkPct, num(s1.atk));
-    assert.ok(h.runUntil(() => of(outs, u, (o) => o.isAttack).length >= 1, 3));
-    close(of(outs, u, (o) => o.isAttack)[0].amount, u.s.atk * u.profile.frontScale);
+    close(firstHit[0].amount, u.base.atk * u.profile.frontScale);
     assert.ok(h.runUntil(() => (u.mem.kichiS1 || 0) >= cap, 20));
     close(u.findBuff('kichi:s1atk').mods.atkPct, num(s1.atk) * cap);
     assert.ok(h.runUntil(() => !u.skill.active, 40));
@@ -740,7 +743,9 @@ test('阿米娅（医疗）: aura, S1 grid heal, S2 volley then two true-damage 
     const cast = u.skill.lastStart;
     assert.equal(of(outs, u, (o) => o.tags.includes('amiya3:open')).length, 0, 'the volley waits for its frame of the opening clip');
     assert.ok(h.opened(u));
-    assert.equal(Math.round((h.b.time - cast) * 30), 34, 'the volley 33 frames in (§37.550)');
+    const strike = Math.round(clientCast(u.def, u.s.intervalExact).hits[0] / TICK);
+    // sampled after the strike step, so one tick past the frame the clip reaches (§37.557)
+    assert.equal(Math.round((h.b.time - cast) * 30), strike + 1, 'the volley on the clip’s strike frame (§37.557)');
     assert.equal(of(outs, u, (o) => o.type === 'true').length, 0);
     const open = of(outs, u, (o) => o.tags.includes('amiya3:open'));
     assert.equal(open.length, 3);

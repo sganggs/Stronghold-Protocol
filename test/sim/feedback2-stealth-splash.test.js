@@ -24,6 +24,7 @@ import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.
 import { hasGeneratedData } from '../../server/sim/simdata.js';
 import { areaSelectable, auraSelectable } from '../../server/sim/targeting.js';
 import { areaAllies } from '../../server/sim/content/enemies.js';
+import { attackWindup } from '../../server/sim/ai.js';
 import fs from 'node:fs';
 
 const WAVES_E = JSON.parse(fs.readFileSync(new URL('../../data/enemies.json', import.meta.url), 'utf8'));
@@ -318,7 +319,8 @@ test('#32.6 review: the 斩胄之剑 / 破胄之锤 hover attack skips 隐匿 an
     const blade = h.spawn(key, { pos: [3, 8], routeIndex: 0, mods: { speedMul: 0 }, tag: 'part' });
     const hit = [];
     h.b.on('damaged', (c) => { if (c.source === blade) hit.push(c.target); }, { priority: 1000 });
-    h.run(3);
+    // the swing starts the next tick; max −1 stretches the sword’s strike out to its interval (§37.557)
+    h.run(attackWindup(blade) + 1 / 30);
     assert.ok(hit.includes(h.unit(JF)), `${key}: hits the plain operator`);
     assert.ok(!hit.includes(h.unit(GM)) && !hit.includes(h.unit(HD)), `${key}: not the 隐匿 or the 迷彩 one (in 0.1.1 it hit all three)`);
     done(h);

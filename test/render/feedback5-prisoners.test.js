@@ -112,6 +112,7 @@ test('tools/assets/spine.mjs PREFAB_SPINE_ROLES: the committed manifest is what 
     const sp = assets.enemies[id].spine;
     const out = applyRoleFix(resolveRoles(Object.keys(sp.animations), { skillIndices: [0], durations: sp.animations }), PREFAB_SPINE_ROLES[id], sp.animations);
     assert.deepEqual(out.missing, []);
-    assert.deepEqual(out.roles, sp.anims, id);
+    const { timing: _timing, ...roles } = sp.anims;   // (the client's attack timing comes from a table of its own, §37.557)
+    assert.deepEqual(out.roles, roles, id);
   }
 });

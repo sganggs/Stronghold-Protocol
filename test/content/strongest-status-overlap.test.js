@@ -36,7 +36,9 @@ test('Dorothy, Pozëmka, and Schwarz DEF reductions fall back to the strongest u
   h.step();
   assert.equal(schwarz.skill.active, true, 'Schwarz S3 guarantees her armor-piercing talent');
   schwarz.atkCd = 100;
-  h.run(2.1 - h.b.time);
+  // §37.557: S3 restarts the swing (2-tick wind-up). §37.558: the shot (10 tiles/s) then lands at 2.1 s.
+  assert.ok(h.runUntil(() => h.b.projectiles.list.some((p) => p.source === schwarz), 1), 'Schwarz S3 shot leaves');
+  h.landed();
 
   const reductions = h.hooksOf('statusApplied').filter((event) => event.target === enemy && event.status === 'defDown');
   assert.deepEqual(reductions.map(({ source, value, duration }) => [source.id, value, duration]), [
@@ -44,7 +46,7 @@ test('Dorothy, Pozëmka, and Schwarz DEF reductions fall back to the strongest u
     [typewriter.id, 0.25, 5],
     [schwarz.id, 0.2, 5],
   ]);
-  for (const [index, expectedTime] of [[0, TRAP_WINDUP], [1, 1], [2, 2]]) {
+  for (const [index, expectedTime] of [[0, TRAP_WINDUP], [1, 1], [2, 2.1]]) {
     assert.ok(Math.abs(reductions[index].t - expectedTime) < 0.1, `reduction ${index + 1} lands near ${expectedTime}s`);
   }
   assert.equal(enemy.s.def, 700, 'weaker applications do not reduce the active strength');
@@ -55,7 +57,8 @@ test('Dorothy, Pozëmka, and Schwarz DEF reductions fall back to the strongest u
   assert.equal(enemy.s.def, 750, 'the typewriter reduction survives Dorothy S1 expiring');
   h.run(6.1 - h.b.time);
   assert.equal(enemy.s.def, 800, 'Schwarz reduction survives the typewriter reduction expiring');
-  h.run(7.1 - h.b.time);
+  // her shot lands at 2.1 s (§37.558), so the 5 s runs out one tick after the old 7.1 s sample
+  h.run(7.1 + 1 / 30 - h.b.time);
   assert.equal(enemy.s.def, 1000, 'DEF returns to its base value after the final application expires');
   assert.deepEqual(h.b.errors, []);
   h.invariants();

@@ -1,6 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBattle, chessRec, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
+import { swingPlan } from '../../server/sim/attackClock.js';
+import { TICK } from '../../server/sim/constants.js';
+
+/** Seconds between two strikes: the interval to the nearest tick when the clip fills it, otherwise rounded up plus one (§37.557). */
+function attackGap(u) {
+  const T = u.s.intervalExact;
+  const ticks = swingPlan(u.def.attackAnim, T).full ? Math.round(T / TICK) : Math.ceil(T / TICK - 1e-9) + 1;
+  return ticks * TICK;
+}
 const GUARDIANS = [
   { chessId: 'chess_char_5_11_b', skillIndex: 0 },
   { diy: { slot: 6, charId: 'char_2025_shu', skillIndex: 0 }, elite: true },
@@ -41,7 +50,8 @@ for (const entry of GUARDIANS) {
       h.run(4);
       const times = h.hooksOf('heal').filter(c => c.source === u).map(c => c.t);
       assert.ok(times.length >= 3);
-      for (let i = 1; i < times.length; i++) assert.ok(Math.abs(times[i] - times[i - 1] - u.s.interval) < 1e-9);
+      const gap = attackGap(u); // not the whole-tick interval: a short clip waits one tick more (§37.557)
+      for (let i = 1; i < times.length; i++) assert.ok(Math.abs(times[i] - times[i - 1] - gap) < 1e-9);
       checkInvariants(h.b);assert.deepEqual(h.b.errors, []);
     }
   });

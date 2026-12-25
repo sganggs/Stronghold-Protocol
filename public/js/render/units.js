@@ -1016,9 +1016,9 @@ export class UnitView {
             downModes: attackDownModesOf(charId),
             beginModes: firstAttackBeginModesOf(charId),
           });
-          actor.blockedNow = () => !!(this.flags & UF.BLOCKED);
           actor.downNow = () => this._attackDown;
         }
+        actor.blockedNow = () => !!(this.flags & UF.BLOCKED);
         actor.setRunMode(this.moveFast);
         // enemies play their attack clip once per attack, then walk on (GitHub #58: the sim stands them for that clip)
         actor.clipPerAttack = this.isEnemy;
@@ -1822,9 +1822,9 @@ export class UnitView {
    * so the strike frame lines up with the attack. True once started (then stop calling for that attack). `kind` = the
    * 'atk' projKind (a one-off cast winds up at the clip's own speed). `target` = that attack's view: the model faces
    * it as the clip starts — an enemy by onAttack's rule, an operator by _faceTurn; `area` = the attack's batch hit more
-   * than one distinct target (no operator turn).
+   * than one distinct target (no operator turn); `now` = the sim starts this swing now: the clip from its first frame.
    */
-  windUp(lead, kind, castSlot = null, interval = this.atkInterval, target = null, area = false) {
+  windUp(lead, kind, castSlot = null, interval = this.atkInterval, target = null, area = false, now = false) {
     if (!this.alive || !this.actor || !this.spineReady) return false;
     this._attackForm(kind);
     this.actor.castStrike?.(this._strikeClip(castSlot));
@@ -1832,7 +1832,7 @@ export class UnitView {
     const iv = clampAtkInterval(interval);
     const prevDown = this._attackDown;
     if (this.face) this._attackDown = this._isAttackDown(target, area);
-    const ok = this.actor.windUp(iv, lead, once);
+    const ok = this.actor.windUp(iv, lead, once, now);
     if (!ok) {
       this._attackDown = prevDown;
       this.actor.castStrike?.(null);

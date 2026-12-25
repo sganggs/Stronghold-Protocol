@@ -11,6 +11,8 @@ import { readFileSync } from 'node:fs';
 import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
 import { KITTED_CHARS, OPERATOR_KITS, KITS } from '../../server/sim/content/kits/index.js';
 import { diyPool, validateDiyPicks } from '../../shared/diy.js';
+import { clientCast } from '../../server/sim/skills.js';
+import { TICK } from '../../server/sim/constants.js';
 
 const load = (f) => JSON.parse(readFileSync(new URL(`../../data/${f}.json`, import.meta.url), 'utf8'));
 const CHESS = load('chess');
@@ -160,10 +162,10 @@ test('S2 惊吓盒子 (AUTO, data DEFAULT, 11 / 10 SP): the next attack plants a
     u.skill.gainSp(999);
     const n0 = from(h, u).length;
     assert.ok(h.runUntil(() => u.skill.activations === 1, 4), `T${tier}: cast`);
-    // in place of an attack: the mine on frame 8 of the skill's 84-frame clip, her next attack one interval after the cast (§37.548)
+    // in place of an attack: the mine on the tick that reaches frame 8 of the skill's clip (§37.557), her next attack one interval after the cast
     const atks0 = u.stats.attacks, t0 = u.skill.lastStart;
     const tCast = h.castHits(u);   // the mine is armed now
-    assert.equal(Math.round((tCast - t0) * 30), 8, `T${tier}: frame 8`);
+    assert.equal(Math.round((tCast - t0) * 30), Math.round(clientCast(u.def, u.s.intervalExact).hits[0] / TICK), `T${tier}: frame 8`);
     assert.deepEqual([from(h, u).length, u.stats.attacks, u.swing], [n0, atks0, null], `T${tier}: that attack made no hit`);
     const [m] = minesOf(h, u);
     assert.ok(m && m.alive, `T${tier}: a mine`);

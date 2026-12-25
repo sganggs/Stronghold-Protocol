@@ -40,7 +40,8 @@
 //   the skill's toggle at SP ratio 1 puts vvana_s_1[mode] — mode 1, range 3-2 — whose ON_SKILL_START clears the SP and
 //   ON_SKILL_FINISH ends it; S1_Attack, `_additionalTimes` 2 on 3-2, needs its mark): with both charges stored her own range is
 //   3-2 (the DEFAULT trigger's initial range and the card follow it) until the next end of the skill; a cast then hits
-//   S1_CHARGED_HITS times and spends every charge, a cast below that spends one charge.
+//   S1_CHARGED_HITS times and spends every charge, a cast below that spends one charge. The switch to that mode restarts her attack
+//   (`_restartFSM`, as 斥罪 S1's: 「切换后会立刻触发技能」, §37.556).
 // - S2 烛燃影息 (MANUAL, data DEFAULT, 28 / 30 s; mode 2): ATK +atk, DEF +def, block +block_cnt, every attack hits all the
 //   enemies she blocks; each attack picks Attack_Once / Attack_Twice (attack@prob_once / attack@prob_twice: one roll per
 //   attack), the double hit at attack@atk_scale_twice × ATK carrying vvana_s_2[steal] (ON_BEFORE_TARGET_APPLY_MODIFIER of each
@@ -62,6 +63,7 @@
 import { num, talentBb, traitBb, skillRec, up, batMod } from '../shared/tier1.js';
 import { isElite, elementDmg, enemiesIn } from '../shared/tier6.js';
 import { hasHp, damageApplyWay } from '../../../attack.js';
+import { restartAttack } from '../../../ai.js';
 
 const S1 = 'skchr_vvana_1';
 const S2 = 'skchr_vvana_2';
@@ -239,6 +241,7 @@ export default {
             if (!up(unit) || unit.mem.vvanaCharged || !sk || !(sk.maxCharges > 1) || sk.charges < sk.maxCharges) return;
             unit.mem.vvanaCharged = true;
             setGrid(battle, unit, RANGE_3_2);
+            if (!sk.active) restartAttack(battle, unit);
           }, { owner: unit });
           battle.on('skillEnd', (c) => { if (c.unit === unit && c.skill.id === S1 && unit.mem.vvanaCharged) leave(); }, { owner: unit });
           battle.on('deploy', (c) => { if (c.unit === unit) leave(); }, { owner: unit });

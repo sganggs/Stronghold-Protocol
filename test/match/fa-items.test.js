@@ -66,7 +66,7 @@ test('§37.67: the boss rehearsal counts the leader damage of each own operator;
     const lead = ps._botFaLead?.lead;
     assert.ok(lead instanceof Map && lead.size > 0 && ps._botFaLead.round === m.round, 'leader damage per piece uid');
     for (const [uid, v] of lead) assert.ok(ps.find(uid) && v > 0, 'own operators only');
-    // the shop shows 叙拉古正装 (ASPD +15: the same share for every 100-ASPD carrier), every refresh after it 坚守盾牌
+    // the shop shows 叙拉古正装 (ASPD +15), every refresh after it 坚守盾牌
     ps.shop.slots = [slot(m, 'chess_item_3_01_e_a')];
     ps.rollShop = () => { ps.shop.slots = [slot(m, 'chess_item_1_02_e_a')]; };
     ps.funds = 0;
@@ -77,9 +77,10 @@ test('§37.67: the boss rehearsal counts the leader damage of each own operator;
     assert.ok(ps.allChess().length < owned, 'the bench is sold');
     assert.ok(bench.every(handBond) && bench.some((p) => p.uid === seer.uid), 'but not a member of a bond that counts the hand (远见)');
     assert.ok(carrierOf(ps, 'chess_item_1_01_e_a'), 'the held damage item is equipped after the layout');
-    const dealers = [...ps.board.values()].filter((p) => p.kind === 'chess' && ps.gd.chess(p.id).stats.aspd === 100 && lead.has(p.uid));
-    const top = dealers.sort((a, b) => lead.get(b.uid) - lead.get(a.uid))[0];
-    assert.equal(carrierOf(ps, 'chess_item_3_01_e_a')?.uid, top.uid, 'the bought one: the 100-ASPD operator with the most leader damage');
+    // (ASPD +15 is a larger share of a slower one's attacks: 蕾缪安 at 100 against 远牙's 105)
+    const gain = (p) => lead.get(p.uid) * 15 / ps.gd.chess(p.id).stats.aspd;
+    const top = [...ps.board.values()].filter((p) => p.kind === 'chess' && lead.has(p.uid)).sort((a, b) => gain(b) - gain(a))[0];
+    assert.equal(carrierOf(ps, 'chess_item_3_01_e_a')?.uid, top.uid, 'the bought one: the operator whose leader damage gains the most');
     assert.ok(ps.funds < 2, 'the funds are spent on refreshes');
   } finally { h.dispose?.(); }
 });

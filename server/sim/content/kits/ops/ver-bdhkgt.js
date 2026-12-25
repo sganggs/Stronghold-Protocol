@@ -4,29 +4,29 @@
 // 初出荒野: the ATK bonus is the first deployment of this life only. [ASSUMED] runtime_cost has no battle
 // effect — this mode does not charge a deploy fee the talent can reduce (same reading as 历阵锐枪芬).
 // Module 小石头: trait.bb.def_penetrate_fixed is flat DEF ignore while the key is present (陨星).
-// 掷旧尘 stops her attacks and pulses a wheel. [ASSUMED] There is no travel-speed key, so the wheel
-// appears on the farthest tile of her current attack range along her facing (one tile ahead when the
-// range is empty) and ends when the skill ends or she leaves. It does not keep spinning after her.
+// 掷旧尘 stops her attacks and throws a wheel (skchr_bdhkgt_2, projectile_chr_bdhkgt_s2; §37.559): it leaves her 0.367 s after the cast for the
+// middle of the tile three ahead, less near the map's edge (PRTS 备注 「飞轮始终以截云正前方第3格地块（因靠近地图边界而距离不足时相应缩进）
+// 中心为目标被掷出，并停留在该格中心」), at 11 tiles a second, and stays there for projectile_delay_time s, the skill with it. All the
+// way it slows, then hits every enemy within its 1.3 tiles, each once a second (「飞轮会每秒对敌人施加持续1秒的减速BUFF与伤害」). It ends when
+// the skill ends or she leaves.
 
-import { num, statBuff, talentBb, traitBb, up } from '../shared/tier1.js';
-import { COLS, kitSkills, posDur } from '../shared/version.js';
+import { num, statBuff, talentBb, traitBb } from '../shared/tier1.js';
+import { kitSkills, posDur } from '../shared/version.js';
+import { waitTicks } from '../../../ai.js';
+import { TICK } from '../../../constants.js';
 
 const S1 = 'skchr_bdhkgt_1';
 const S2 = 'skchr_bdhkgt_2';
 
-function wheelTile(unit) {
-  const fr = unit.fwd?.[0] ?? 0;
-  const fc = unit.fwd?.[1] ?? 1;
-  let best = null;
-  let bestAlong = 0;
-  for (const k of unit.rangeKeys || []) {
-    const r = Math.floor(k / COLS);
-    const c = k % COLS;
-    const along = (r - unit.tileR) * fr + (c - unit.tileC) * fc;
-    if (along > bestAlong) { bestAlong = along; best = [r, c]; }
-  }
-  if (best) return best;
-  return [unit.tileR + fr, unit.tileC + fc];
+/** The wheel: the ticks from the cast to its throw, its speed (tiles / s) and how far it goes (tiles). */
+const WHEEL_AT = waitTicks(0.367), WHEEL_SPEED = 11, WHEEL_REACH = 3;
+
+function wheelTile(battle, unit) {
+  const fr = unit.fwd?.[0] ?? 0, fc = unit.fwd?.[1] ?? 1, { r0, r1, c0, c1 } = battle.rect;
+  let n = WHEEL_REACH;
+  const at = (k) => [unit.tileR + fr * k, unit.tileC + fc * k];
+  while (n > 0 && !(at(n)[0] >= r0 && at(n)[0] <= r1 && at(n)[1] >= c0 && at(n)[1] <= c1)) n--; // loop-cap: WHEEL_REACH
+  return at(n);
 }
 
 function bdhkgt(_bb, chess, def) {
@@ -40,31 +40,28 @@ function bdhkgt(_bb, chess, def) {
     if (id === S2) return {
       kind: 'duration', duration: posDur(rec),
       attack: { noAttack: true },
-      onStart({ battle, unit }) {
-        const life = num(sbb.projectile_delay_time, rec?.duration);
-        const radius = num(sbb.projectile_range, 1.3);
-        const iv = Math.max(0.05, num(sbb.interval, 1));
-        const scale = num(sbb.atk_scale, 1);
-        const slow = Math.abs(num(sbb.move_speed));
-        const slowDur = num(sbb.slow_down_duration, 1);
-        const [r, c] = wheelTile(unit);
-        const x = c;
-        const y = r;
-        const born = battle.time;
-        battle.fx('zone', { x, y, radius, dur: life, id: unit.id, skill: 'bdhkgt:wheel' });
-        battle.every(iv, (b, sc) => {
-          if (!up(unit) || !unit.skill?.active || unit.skill.id !== S2 || b.time > born + life + 1e-9) {
-            sc.cancel();
-            return;
-          }
-          const amount = unit.s.atk * scale;
-          for (const e of b.foesInRadius(x, y, radius, true)) {
-            if (!e.alive) continue;
-            b.dealDamage({ source: unit, target: e, amount, type: 'phys', isSkill: true, tags: ['skill'] });
-            if (slow > 0 && e.alive) b.applyStatus(e, 'slow', { value: slow, duration: slowDur, source: unit });
-          }
-        }, { owner: unit, immediate: true });
+      // wheel: { t (ticks since the cast), shot (the projectile, x / y where it is), hits (enemy id → the tick it was last hit in) }
+      onStart({ unit }) { unit.mem.bdhkgtWheel = { t: 0, shot: null, hits: new Map() }; },
+      onTick({ battle, unit, skill }) {
+        const st = unit.mem.bdhkgtWheel;
+        if (!st) return;
+        const life = num(sbb.projectile_delay_time, rec?.duration), radius = num(sbb.projectile_range, 1.3);
+        if (++st.t === WHEEL_AT) {
+          const [y, x] = wheelTile(battle, unit), far = Math.abs(x - unit.x) + Math.abs(y - unit.y);
+          battle.fx('zone', { x, y, radius, dur: far / WHEEL_SPEED + life, id: unit.id, skill: 'bdhkgt:wheel' });
+          st.shot = battle.addProjectile({ from: unit, to: { x, y }, speed: WHEEL_SPEED, visual: 'none', source: unit,
+            onHit: () => { if (unit.mem.bdhkgtWheel === st) skill.extend(st.t * TICK); } });
+        }
+        if (!st.shot) return;
+        const every = waitTicks(Math.max(0.05, num(sbb.interval, 1))), slow = Math.abs(num(sbb.move_speed));
+        for (const e of battle.foesInRadius(st.shot.x, st.shot.y, radius, true)) {
+          if (!e.alive || battle.tickCount - (st.hits.get(e.id) ?? -Infinity) < every) continue;
+          st.hits.set(e.id, battle.tickCount);
+          if (slow > 0) battle.applyStatus(e, 'slow', { value: slow, duration: num(sbb.slow_down_duration, 1), source: unit });
+          if (e.alive) battle.dealDamage({ source: unit, target: e, amount: unit.s.atk * num(sbb.atk_scale, 1), type: 'phys', isSkill: true, tags: ['skill'] });
+        }
       },
+      onEnd({ unit }) { unit.mem.bdhkgtWheel = null; },
     };
     return { kind: 'instant' };
   });

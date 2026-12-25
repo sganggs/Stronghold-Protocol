@@ -44,15 +44,15 @@ test('流泪小子 numbers (enemy_database / its Spine clip): 0.8 move speed, 2.
   assert.equal(d.stats.bat, 2);
   assert.equal(d.applyWay, 'MELEE');
   assert.equal(d.talents.bb['Combat.attack@stun'], 3.5);
-  assert.deepEqual(d.attackAnim, { clip: 'Attack', dur: 1.567, hit: 0.767 });
+  assert.deepEqual(d.attackAnim, { clip: 'Attack', dur: 1.567, hit: 0.767, shot: 0 });
   const h = arena([]);
   h.step();
   const e = h.spawn(DOG, { routeIndex: 0 });
   // §37.522: the clip's OnAttack stays at 0.767 s (23 frames). The strike is the next frame: 24 frames = 24/30; the stand
-  // stays the 1.567 s clip (47 frames), so the rest after the strike is 23 frames.
+  // stays the 1.567 s clip (47 frames), so the rest after the strike is 23 frames, and it walks the tick after that (§37.557).
   assert.equal(strikeFrames(0.767, 1.567, 2), 24);
   assert.ok(Math.abs(attackWindup(e) - 24 * TICK) < 1e-9);
-  assert.ok(Math.abs(attackStand(e).rest - (1.567 - 24 * TICK)) < 1e-9);
+  assert.ok(Math.abs(attackStand(e).rest - (47 - 24 + 1) * TICK) < 1e-9);
   assert.equal(e.findBuff('ab:stealth').data.stealthRestore, 0);
 });
 
@@ -105,8 +105,8 @@ test('a plain melee enemy whose strike knocks out its blocker stands for the res
   h.step();
   const e = h.spawn(ENVOY, { routeIndex: 0 });
   const rest = attackStand(e).rest;
-  // the rest of the 2.133 s clip after the strike, which is the frame after the 0.733 s strike frame (§37.522)
-  assert.ok(Math.abs(rest - (2.133 - attackWindup(e))) < 1e-9);
+  // the rest of the 2.133 s clip (64 frames) after the strike, which is the frame after the 0.733 s strike frame (§37.522), and a tick (§37.557)
+  assert.ok(Math.abs(rest - (65 * TICK - attackWindup(e))) < 1e-9);
   untilStrike(h, e);
   assert.ok(!h.unit('weak').alive && !e.blockedBy, 'the blocker is knocked out');
   const x0 = e.x;

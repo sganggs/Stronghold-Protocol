@@ -13,6 +13,7 @@ import { alliesInGridOf, batMod, num, statBuff, talentBb, traitBb } from '../sha
 import { ABNORMAL, cleanseAbnormal } from '../shared/tier6.js';
 import { descOf, kitSkills, posDur } from '../shared/version.js';
 import { hypot } from '../../../detmath.js';
+import { attackUnused, restartAttackCycle } from '../../../ai.js';
 
 const S1 = 'skchr_acrbot_1';
 
@@ -77,12 +78,12 @@ function acrbot(_bb, chess, def) {
         if (next.length) ctx.targets = next.slice(0, n);
       }, { owner: unit });
       battle.on('tick', () => {
-        if (!unit.alive || !unit.deployed || unit.atkCd !== 0 || !unit.canAct || unit.s.flags.disarm) return;
+        if (!unit.alive || !unit.deployed || !attackUnused(battle, unit) || !unit.canAct || unit.s.flags.disarm) return;
         const sk = unit.skill;
         if (!sk?.active || sk.id !== S1) return;
         const allies = alliesNear(battle, unit, []).slice(0, swingCount(unit));
         if (!allies.length) return;
-        if (battle.forceAttack(unit, allies)) unit.atkCd = unit.s.interval;
+        if (battle.forceAttack(unit, allies)) restartAttackCycle(battle, unit);
       }, { owner: unit });
       battle.on('death', (ctx) => {
         if (ctx.unit !== unit || ctx.reason !== 'killed') return;
