@@ -263,6 +263,8 @@ instances precede additions at the existing projectile impact; consecutive hits 
 that only buffs or retargets the normal attack keeps the body; `isSkill` is not the switch. `funnelBodyHits === 0`
 is drone-only (荒芜拉普兰德 S2): the ramp stays inside those hits.
 
+耶拉 checks for strictly more than `cnt` lowland tiles in range on deployment. At equality she keeps the lower ATK bonus.
+
 Funnel ramps return to the initial scale on a normal deployment, including automatic revival against the same living
 target (§30.25). The reset clears the current target, the scale and any per-target ramp map, and leaves other trait
 state alone. A free move (`moveRedeploy`, the same carry as a 秘术师's stored energy and 乌尔比安 S3) keeps the ramp.

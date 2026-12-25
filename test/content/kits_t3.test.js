@@ -802,6 +802,21 @@ test('3_17 流星 / 3_19 伺夜 with their 特质 弱点伤害: kit damage is re
   done(g);
 });
 
+test('耶拉: 低眉 requires more than two lowland tiles for the higher ATK bonus', () => {
+  for (const [id, key] of [['chess_char_3_20_a', 'talent:kjera_brow'], ['chess_char_4_03_a', 'kjera:t1']]) {
+    const t = TB(id, 0);
+    assert.equal(t.cnt, 2);
+    for (const count of [1, 2, 3]) {
+      const h = makeBattle({ units: [{ chessId: id, row: 10, col: 4 }], autoFinish: false });
+      // Only the first 1, 2 or 3 tiles directly ahead are lowland.
+      h.b.grid.isLow = (r, c) => r === 10 && c > 4 && c <= 4 + count;
+      h.step();
+      const u = h.unit(id);
+      approx(u.findBuff(key).mods.atkPct, count === 3 ? t['kjera_t_1[high].atk'] : t.atk);
+    }
+  }
+});
+
 test('3_20 耶拉: 低眉 ATK (ground tiles in range); 心随意动 +1 drone, ATK +, cold procs; the drone ramp', () => {
   const id = 'chess_char_3_20_a', bb = BB(id), t0 = TB(id, 0);
   const h = makeBattle({
