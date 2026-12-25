@@ -288,8 +288,8 @@ Each domain file `server/sim/content/{tokens,bonds,garrisons,items,bands,enemies
   忍冬's 追凶 adds arts damage on the first qualifying instance too; the per-enemy window starts on that instance,
   and repeated hits do not extend it. The addition keeps its own tag and re-entrancy guard (§30.3).
   克莱门莎 S2 removes dead, hidden, self-bound / teleport-immune and unreachable passengers before checking new
-  boarding in the same tick. Each released passenger gives back the load it took at boarding and frees its slot
-  (§28.27); neither corpses nor failed carries reserve capacity. Per the PRTS 备注 (history §37.435): no 巨型单位
+  boarding in the same tick. The slots and load they took stay spent until the cabin's trip ends
+  (`clemnt_s2[sync_passenger_info]` only adds). Per the PRTS 备注 (history §37.435): no 巨型单位
   boards, riders are 放逐 (无法行动 + 无敌 + 不可阻挡) and only a rider behind the cabin is moved onto it.
 - bonds: 23 (battle + meta), exact per-layer formulas from research 02.
   规程 奥术's RES cut (−1 per hit, down to −30 − 0.05 × the battle's max layers) only adds to RES under the 0–100 clamp,

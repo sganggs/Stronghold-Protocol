@@ -666,10 +666,9 @@ characters, §1).
 黑键's 旧日残影 is a device and cannot be targeted by normal attacks. Its proximity trigger still runs.
 
 克莱门莎 S2's kit stores its cabin in `unit.mem.clemntCabin`. Before boarding each tick, it removes passengers
-that died, became hidden / uncarryable or cannot path to the next cabin position, removes their carry buff and
-gives back the load each took at boarding (`load`, never the current `weight`). The same tick's count and weight
-limits use that cleaned list and budget (DESIGN §28.27). A 巨型单位 (`hitArea`) never boards; a rider holds 放逐 —
-`exile` (the unit derives `stun`; no 晕眩 icon) + `invulnerable` + `untargetable` + `unblockable` — and is moved
+that died, became hidden / uncarryable or cannot path to the next cabin position and removes their carry buff.
+Count and weight are cumulative over the trip: releasing a rider does not refund either limit. A 巨型单位
+(`hitArea`) never boards; a rider holds 放逐 — `exile` (the unit derives `stun`; no 晕眩 icon) + `invulnerable` + `untargetable` + `unblockable` — and is moved
 onto the cabin only once it is behind it (history §37.435). This is local to the kit, not a change to general
 displacement.
 
