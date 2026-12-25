@@ -311,6 +311,15 @@ test(`${nm('enemy_9008_acbunn')}: its 3 hidden targets come from its normal atta
   assert.ok(!t.includes(outside), 'the one 2.3 away is out of reach');
 });
 
+test('深池伙友卫队: the shadowblade check extends beyond the ASPD aura', () => {
+  const h = arena({ units: [{ chessId: 't_wall', row: 10, col: 5 }] });
+  h.step();
+  put(h, 'enemy_1174_duholy', [10, 6]);
+  put(h, 'enemy_1175_dushdo_2', [10, 7.25]);
+  h.run(0.6);
+  assert.equal(h.unit('t_wall').s.aspd, 70);
+});
+
 test(`${nm('enemy_1175_dushdo_2')}: stealth; next to 深池伙友卫队精英 its attack interval drops by traitAbility.base_attack_time`, () => {
   const h = arena();
   h.step();

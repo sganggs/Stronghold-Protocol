@@ -25,7 +25,8 @@ function kitHolyGuard(ab) {
   return [...kitRefraction(ab), {
     iv: 0.5,
     tick(b, e) {
-      const on = b.enemiesInRadius(e.x, e.y, r).some((o) => /enemy_1175_dushdo/.test(o.defId));
+      // PRTS 深池伙友卫队: scan 1.4 tiles for the partner, independently of the aura.
+      const on = b.enemiesInRadius(e.x, e.y, 1.4).some((o) => /enemy_1175_dushdo/.test(o.defId));
       if (!on) return;
       // a buff aura (auraAllies): no 隐匿 operator, the blocker included (PRTS 作战机制 §隐匿与Buff的关系 — no 无视 note on
       // its page), but an airborne 起飞 one still [ASSUMED, as §21.22's ground-enemy auras]
