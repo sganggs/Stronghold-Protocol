@@ -702,9 +702,10 @@ function kitDsfull(ab) {
 }
 
 /**
- * “左手”泰特斯: reborn() plus a silenced ATK cut on the highest-ATK ally. The cut shows on that operator as the 'weaken'
- * status icon (round 83: a report said it did not seem to work — it did, with nothing drawn on the operator; the official
- * skill keeps wind_buff_01 on its target meanwhile). Its value stays the additive atkPct of the blackboard.
+ * 锋盔骑士团学徒 / “左手”泰特斯: reborn() plus a silenced ATK cut on the highest-ATK ally. The cut shows on that operator
+ * as the 'weaken' status icon (round 83: a report said it did not seem to work — it did, with nothing drawn on the
+ * operator; the official skill keeps wind_buff_01 on its target meanwhile). lfkght_s[weaken] is a FINAL_SCALER modifier:
+ * it scales the ATK left after the percentage bonuses.
  */
 function kitLfkght(ab) {
   const sk = ab.sk.AtkDesWeaken;
@@ -717,7 +718,7 @@ function kitLfkght(ab) {
         if (!best || u.s.atk > best.s.atk || (u.s.atk === best.s.atk && u.id < best.id)) best = u;
       }
       if (!best) return;
-      b.addBuff(best, { key: 'reg:weaken', duration: bb(sk, 'duration', 25), mods: { atkPct: bb(sk, 'atk', -0.5) }, visible: true, status: 'weaken' });
+      b.addBuff(best, { key: 'reg:weaken', duration: bb(sk, 'duration', 25), mods: { atkMul: 1 + bb(sk, 'atk', -0.5) }, visible: true, status: 'weaken' });
       // cosmetic fx (round 87): enemy_lfkght_skill_01_hit on that ally. No state and no RNG.
       b.fx('lfkghtHit', { x: best.x, y: best.y, id: e.id, target: best.id });
     }, { sil: true }),
