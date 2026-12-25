@@ -29,10 +29,13 @@ export class BattleEconomy {
    * under BOND_LAYER_CAP (999, shared/constants.js) on the live copy — the client's AddBondCount `min(L + n, 999)`; the
    * `layerGain` hook (魔王's +1 …) runs first, then the clamp; a bond already at the cap gains 0 (no hook, no event).
    * Without a live copy of the bond (a partial PlayerBattleInput) the battle's own gains count; the match's settle
-   * clamps the persistent count the same way.
+   * clamps the persistent count the same way. Once the leader's pool is empty nothing is gained.
    */
   addLayers(playerId, bondId, n, reason = '', opts = {}) {
     if (!this.flags.layerGainsEnabled || !(n > 0) || !Number.isFinite(n) || playerId == null) return 0;
+    // The blow that empties the leader's pool ends the battle, and its layers never reach the player's count (in-game
+    // tests, solo). Co-op and the Hidden Core follow the same rule [ASSUMED].
+    if (this.sharedBoss && this.sharedBoss.hp <= 0) return 0;
     if ((this.data.regulationLayers && this.data.rawBond?.(bondId)?.noStack)) return 0;
     const pp = this._pp(playerId);
     if (!pp) return 0;

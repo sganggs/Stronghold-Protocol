@@ -7,7 +7,7 @@ import { GameData } from '../../server/match/gamedata.js';
 import { bossLayerGainsEnabled } from '../../server/match/finalAssault.js';
 import { commitBattleLayerGains } from '../../server/match/match/common.js';
 import { validateClientResult } from '../../server/match/fields.js';
-import { buildBattleSpec } from '../../server/sim/spec.js';
+import { buildBattleSpec, LocalBossPool } from '../../server/sim/spec.js';
 import { Battle } from '../../server/sim/Battle.js';
 import { setGameData } from '../../server/sim/content/support/index.js';
 import { makeBattle } from '../helpers/battleHarness.js';
@@ -80,6 +80,38 @@ test('a live boss battle raises permanent layers when the flag is on, and not wh
   const hidden = makeBattle({ kind: 'hidden', content: 'none', bonds, flags: { layerGainsEnabled: true }, autoFinish: false });
   assert.equal(hidden.b.addLayers('p1', 'yanShip', 6, 'talent'), 6);
   assert.equal(hidden.b.getPlayer('p1').bonds.yanShip.layers, 16);
+});
+
+test('the kill that empties the leader pool adds no layers, an earlier kill in the same fight does', () => {
+  setGameData(RAW);
+  try {
+    for (const kind of ['boss', 'hidden']) {
+      const pool = new LocalBossPool(1000);
+      const h = makeBattle({
+        data: RAW, kind, sharedBoss: pool, flags: { layerGainsEnabled: true }, autoFinish: false,
+        players: [{
+          playerId: 'p1', seat: 0, side: 'L', colOffset: 0,
+          bonds: { lethaniaShip: { layers: 10, count: 3, active: true, tier: 1 } },
+          units: [{ uid: 1, kind: 'chess', chessId: 'chess_char_4_01_b', row: 3, col: 5 }],
+        }],
+      });
+      h.step();
+      const op = h.unit('chess_char_4_01_b');
+      const mob = h.spawn('enemy_1007_slime', { pos: [3, 7] });
+      const leader = h.spawn('enemy_1007_slime', { pos: [3, 7], tag: 'boss' });
+      assert.equal(leader.bossPool, pool);
+      h.b.dealDamage({ source: op, target: mob, amount: 1e6, type: 'true' });
+      assert.equal(h.b.getPlayer('p1').bonds.lethaniaShip.layers, 12, `${kind}: 黑键 +2 for the mob`);
+      h.b.dealDamage({ source: op, target: leader, amount: 1000, type: 'true' });
+      assert.equal(pool.hp, 0);
+      h.step();
+      assert.equal(h.b.finished, true);
+      assert.equal(h.b.getPlayer('p1').bonds.lethaniaShip.layers, 12, `${kind}: nothing for the leader`);
+      assert.equal(h.result().perPlayer.p1.layerGains.lethaniaShip, 2);
+    }
+  } finally {
+    setGameData(null);
+  }
 });
 
 test('a client report is accepted on a regulation boss field and rejected when the flag is off', () => {
