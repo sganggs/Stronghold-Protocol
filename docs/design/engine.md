@@ -416,6 +416,7 @@ the hook-depth guard on scaled hit-count HP; the guard remains unchanged for oth
   new deployment.
 - Bard continuous regeneration, including 浊心斯卡蒂's replacement trait, continues through stun; leaving the field
   stops refreshing its aura. Stun still prevents attacks and skill use.
+  艾丝黛尔's 自愈能力 sets `ignoreHealFree` only on the heal triggered by a nearby enemy death.
 - 黄沙罗盘 SP ignores both an active skill's recovery lock and `noSp`, including the caster and other 萨尔贡 recipients
   of the 浓茶 combination. Other SP gifts retain their existing restrictions.
 - 克莱门莎's 崇高牺牲 strategy requires 阿戈尔 to be active before a knock-out grants layers.

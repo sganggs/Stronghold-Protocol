@@ -401,6 +401,19 @@ test('1_11 地灵 (hidden): ATK +atk; elite 地质勘探 lengthens the trait 停
   done(h2);
 });
 
+test('艾丝黛尔: 自愈能力 ignores healFree without removing it', () => {
+  const id = 'chess_char_1_12_a';
+  const h = run({ defs: { enemies: { e: dummy('e') } }, units: [{ chessId: id, row: 9, col: 5 }] });
+  h.step();
+  const u = h.unit(id);
+  u.hp = 100;
+  h.b.addBuff(u, { key: 'test:healFree', flags: { healFree: true } });
+  h.b.kill(h.spawn('e', { pos: [9, 6] }), null);
+  approx(u.hp - 100, u.s.maxHp * tal(id).hp_ratio);
+  assert.equal(h.b.heal(u, u, 100, { self: true }), 0, 'ordinary self-healing stays blocked');
+  done(h);
+});
+
 test('1_12 艾丝黛尔: 舍身突击 ATK +atk and no healing from others; 自愈能力 heals on nearby kills; elite phys −20 % above 50 %', () => {
   const id = 'chess_char_1_12_a', bb = bbOf(id), t = tal(id);
   const h = run({ defs: { enemies: { e: dummy('e') } }, units: [{ chessId: id, row: 9, col: 5, carryState: READY }], enemies: [{ key: 'e', pos: [9, 6] }] });
