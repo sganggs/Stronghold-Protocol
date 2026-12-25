@@ -419,6 +419,7 @@ the hook-depth guard on scaled hit-count HP; the guard remains unchanged for oth
 - 克莱门莎's 崇高牺牲 strategy requires 阿戈尔 to be active before a knock-out grants layers.
 - 隐秘核心 铳 takes 20% physical/arts damage while another gun or spring remains. The condition is checked on each hit
   as well as by its aura tick, including the first hit and immediately after the last companion leaves.
+- 假想敌：铳 clears its ASPD stacks on a new target, and that first attack already counts as one stack.
 
 Sources and the feedback items requiring no simulation change are recorded in [§28.25](../history/0.2.3.md#2825-community-feedback-of-2026-10-10).
 

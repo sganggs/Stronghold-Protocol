@@ -3007,10 +3007,12 @@ test('假想敌：铳: unblockable, targets the highest DEF in range, ASPD ramps
   const e = put(h, 'enemy_9017_achunt', [3, 10], { tag: 'boss' });
   assert.ok(e.s.flags.unblockable);
   assert.equal(e.s.aspd, 20, 'data ASPD 0 → floor 20');
+  assert.ok(h.runUntil(() => e.stats.attacks === 1, 120));
+  assert.equal(e.s.aspd, tb('enemy_9017_achunt', '2.attack_speed'));
   h.runUntil(() => e.stats.attacks >= 3, 120);
   assert.equal(h.unit('t_wall').stats.taken, 0);
   assert.ok(h.unit('t_wall2').stats.taken > 0);
-  assert.equal(e.s.aspd, 2 * tb('enemy_9017_achunt', '2.attack_speed'));
+  assert.equal(e.s.aspd, 3 * tb('enemy_9017_achunt', '2.attack_speed'));
   assert.ok(h.unit('t_wall2').elem[EROSION] > 0);
 });
 
