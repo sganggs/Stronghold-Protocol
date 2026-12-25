@@ -226,7 +226,8 @@ leaves, on its tile and facing as it did; `Battle.onArrival` gives it the bonds,
 Command-enabled `PlayerBattleInput` adds `commandEffectId` (the live band effect), `commandMarks` (uid/tile targets,
 tag effect, or persistent treasure id/enemy id/coin), `commandReserves` (bench units with `commandReserveFor`), and
 `bondEffectOverrides` (original effect id → replacement effect id). `commandLayerCapBonus` on a unit raises its finite
-per-battle garrison cap. Temporary elite/equipment changes are applied to input copies, never to owned pieces.
+per-battle garrison cap after any `max_factor` percentage is applied (multiply the original cap first, round up, then
+add the flat bonus). Temporary elite/equipment changes are applied to input copies, never to owned pieces.
 `content/bands/commands.js` installs targeted revival, shield, fear, reserve and treasure effects. Bond installers can
 use `content/support/index.js:playerBondRecord(battle, playerId, bondId)` to resolve per-player replacement records.
 Replacement bodies remain the responsibility of the bond module.
