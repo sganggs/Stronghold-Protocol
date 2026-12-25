@@ -736,7 +736,7 @@ test('hbound S2 hits a heavy enemy harder and only slows that one', () => {
   });
   h.step();
   h.castHits(h.unit(1));
-  h.step();
+  h.run(1);
   approx(lost(10000, light), 373 * 0.14, 1e-4, 'light');
   approx(lost(10000, heavy), 373 * 0.14 + 373 * 1.2, 1e-4, 'heavy');
   assert.equal(light.findBuff('slow'), null);
@@ -1035,4 +1035,21 @@ test('acrbot S1 opens with an enemy in range before any hit, in a battle and in 
   idle.battle.on('battleStart', () => idle.unit(1).skill.gainSp(9999, 'test'));
   idle.run(6);
   assert.equal(idle.unit(1).skill.active, false);
+});
+
+test('hbound S2 rolls the first heavy hit separately from the base hit', () => {
+  const h = battle([op(1, ID.hbound, 5, 1)]);
+  const e = foe(h.battle, 9, 6, { mass: 5, atk: 0 });
+  h.battle.on('battleStart', () => { h.unit(1).atkCd = 999; });
+  h.step();
+  const u = h.unit(1);
+  const rolls = [0.2, 0.7];
+  h.battle.rng = Object.assign(() => rolls.shift() ?? 0.5, h.battle.rng);
+  assert.ok(open(u));
+  h.castHits(u);
+  approx(lost(10000, e), 0);
+  h.run(0.4);
+  approx(lost(10000, e), 373 * 0.14);
+  h.run(0.5);
+  approx(lost(10000, e), 373 * (0.14 + 1.2));
 });

@@ -3,6 +3,7 @@
 // [ASSUMED: the unit lands at once, as 锡人]. 潜水作业 cuts the hit rate of a ground enemy standing in one;
 // weight ≥ value uses the heavy cut, and the harsher overlapping zone wins [ASSUMED]. Flyers are not rolled.
 
+import { TICK } from '../../../constants.js';
 import { cancelDamage } from '../../../attack.js';
 import { enemiesInGrid, makeZone, moduleBb, num, spTimeBonus, talentBb } from '../shared/tier1.js';
 import { chargeKind, kitSkills } from '../shared/version.js';
@@ -67,18 +68,40 @@ function throwZone(battle, unit, sbb, talent, id) {
   const slow = Math.abs(num(sbb.move_speed));
   // `skill` is payload for the client binding (FX_BINDINGS skchr_hbound_1 / _2). The sim still lands the unit
   // at once; the drawn flight is the client's (history §37.202).
+  // [ASSUMED] Losing eligibility discards the corresponding timer.
+  const timers = new Map();
+  const damage = (b, e, mul) => b.dealDamage({
+    source: null, credit: unit, target: e, amount: atk * mul,
+    type: 'arts', attackType: 'BUFF', calculation: 'precomputed', isSkill: true, tags: ['dot', 'zone'],
+  });
   makeZone(battle, unit, {
-    x, y, radius, duration: delay, interval, skill: id,
+    x, y, radius, duration: delay, interval: heavySkill ? TICK : interval, skill: id,
     onPulse(b) {
-      for (const e of b.foesInRadius(x, y, radius, true)) {
-        if (!e.alive || e.isFlying || e.s.flags.untargetable) continue;
-        const heavy = heavySkill && (e.weight ?? 0) >= heavyAt;
-        b.dealDamage({
-          source: null, credit: unit, target: e, amount: atk * scale + (heavy ? atk * heavyScale : 0),
-          type: 'arts', attackType: 'BUFF', calculation: 'precomputed', isSkill: true, tags: ['dot', 'zone'],
-        });
-        if ((heavySkill ? heavy : slow > 0) && e.alive && slow > 0) {
-          b.applyStatus(e, 'slow', { value: slow, duration: interval + 0.25, source: unit });
+      const inside = b.foesInRadius(x, y, radius, true).filter((e) => e.alive && !e.isFlying && !e.s.flags.untargetable);
+      for (const e of timers.keys()) if (!inside.includes(e)) timers.delete(e);
+      for (const e of inside) {
+        if (!heavySkill) {
+          damage(b, e, scale);
+          if (e.alive && slow > 0) b.applyStatus(e, 'slow', { value: slow, duration: interval + 0.25, source: unit });
+          continue;
+        }
+        // hbound_s_2[buff] and [heavy_damage] independently roll their first interval per enemy.
+        if (!timers.has(e)) timers.set(e, { base: b.time + b.rng(), check: b.time });
+        const t = timers.get(e);
+        if (b.time + 1e-9 >= t.check) {
+          t.check += 0.1; // [weight_detector]
+          if (e.weight >= heavyAt) {
+            t.heavy ??= b.time + b.rng();
+            if (slow > 0) b.applyStatus(e, 'slow', { value: slow, duration: 0.1 + TICK, source: unit });
+          } else t.heavy = null;
+        }
+        if (b.time + 1e-9 >= t.base) {
+          t.base += interval;
+          damage(b, e, scale);
+        }
+        if (e.alive && t.heavy != null && b.time + 1e-9 >= t.heavy) {
+          t.heavy += interval;
+          damage(b, e, heavyScale);
         }
       }
     },
