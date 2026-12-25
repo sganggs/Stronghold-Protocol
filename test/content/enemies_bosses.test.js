@@ -1544,6 +1544,17 @@ for (const key of ['enemy_1425_lrcmra', 'enemy_1425_lrcmra_2']) {
   });
 }
 
+test('愧悔魂灵圣杯 splits the damage remaining after DEF', () => {
+  const h = arena();
+  h.step();
+  const cup = put(h, 'enemy_1430_lrrook', [10, 7], { route: 2 });
+  const target = put(h, 'enemy_1007_slime', [10, 6]);
+  h.b.addBuff(target, { key: 'armor', mods: { defFlat: 600 - target.s.def } });
+  h.b.dealDamage(null, target, { amount: 1000, type: 'phys' });
+  approx(cup.s.maxHp - cup.hp, 380);
+  approx(target.s.maxHp - target.hp, 20);
+});
+
 test(`${nm('enemy_1430_lrrook')}: a nearby ground enemy keeps ${tb('enemy_1430_lrrook', 'takeDmg.damage_scale') * 100} % of its damage, the chalice takes the rest as true damage`, () => {
   const h = arena();
   h.step();
