@@ -1426,12 +1426,18 @@ test(`${nm('enemy_1302_ymtro_2')}: only blockers with block ≥4`, () => {
 });
 
 for (const key of ['enemy_1329_cbshld', 'enemy_1329_cbshld_2']) {
-  test(`${nm(key)}: DEF/RES drop with every damage instance (−${-tb(key, 'def_reduce.def')} DEF over ${tb(key, 'def_reduce.max_stack_cnt')} hits)`, () => {
+  test(`${nm(key)}: DEF/RES drop with every damage instance from the second on (−${-tb(key, 'def_reduce.def')} DEF over ${tb(key, 'def_reduce.max_stack_cnt')} hits)`, () => {
     const h = arena();
     h.step();
     const e = put(h, key, [10, 7]);
-    for (let i = 0; i < 10; i++) h.b.dealDamage(null, e, { amount: 1, type: 'true' });
     const max = tb(key, 'def_reduce.max_stack_cnt');
+    const { def, res } = E[key].stats;
+    for (let i = 0; i < 10; i++) {
+      const layers = i < 2 ? 0 : i;
+      approx(e.s.def, def + layers * tb(key, 'def_reduce.def') / max);
+      approx(e.s.res, res + layers * tb(key, 'def_reduce.magic_resistance') / max);
+      h.b.dealDamage(null, e, { amount: 1, type: 'true' });
+    }
     approx(e.s.def, E[key].stats.def + (10 * tb(key, 'def_reduce.def')) / max);
     for (let i = 0; i < max + 10; i++) h.b.dealDamage(null, e, { amount: 1, type: 'true' });
     assert.equal(e.s.def, Math.max(0, E[key].stats.def + tb(key, 'def_reduce.def')));
