@@ -794,7 +794,7 @@ function kitAcblk(ab) {
     {
       tick(b, e) {
         for (const u of auraAllies(b, e, e.x, e.y, radius)) {
-          if (u.kind !== 'op') continue;
+          if (u.kind !== 'op' && u.kind !== 'token') continue;
           auraBuff(b, u, 'reg:blockdown', 0.25, { blockCnt: block }, null, true);
         }
       },
