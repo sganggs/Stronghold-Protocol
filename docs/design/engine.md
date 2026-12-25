@@ -407,6 +407,8 @@ extension.
 same call, retaining the earned attack value and the lethal-hit pulse. [ASSUMED] This local order avoids exhausting
 the hook-depth guard on scaled hit-count HP; the guard remains unchanged for other recursive handlers.
 
+泡泡's 尖刺盾 can debuff a selectable flying attacker even though her basic attack is ground-only.
+
 ### Community corrections (2026-10-10, §28.25)
 
 - A normal enemy attack's post-hit status belongs to the target's deployment at the strike. If lethal damage

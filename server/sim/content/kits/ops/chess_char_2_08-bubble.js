@@ -33,8 +33,8 @@ export default {
         battle.addBuff(unit, { key: 'bubble:spikeObserver', persist: true, allowDead: true, observeInjury(ctx) {
           if (!byEnemyDamage(ctx) || !unit.alive) return;
           const src = ctx.source;
-          // Native bubble_t_1 verifies target selection; S2's direct counter has no such filter.
-          if (num(t.atk) < 0 && canTargetEnemy(unit, src, unit.profile)) battle.addBuff(src, { key: 'bubble:spike', duration: num(t.duration, 5), mods: { atkPct: num(t.atk) }, refresh: 'extend', source: unit });
+          // bubble_t_1 verifies selection with targetMotion ALL; S2's direct counter has no such filter.
+          if (num(t.atk) < 0 && canTargetEnemy(unit, src, { canHitFly: true })) battle.addBuff(src, { key: 'bubble:spike', duration: num(t.duration, 5), mods: { atkPct: num(t.atk) }, refresh: 'extend', source: unit });
         } });
         if (num(tb.def)) toggleBuff(battle, unit, 'bubble:guard', () => unit.blocking.length > 0, { defPct: num(tb.def) });
       } }],
