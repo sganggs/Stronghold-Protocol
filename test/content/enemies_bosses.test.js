@@ -2205,6 +2205,24 @@ test(`${nm('enemy_1513_dekght')}: 蓄力攻击 — ${skb('enemy_1513_dekght', 'C
   assert.equal(blow('t_wall3').length, 0, 'two tiles away');
 });
 
+test(`${nm('enemy_1513_dekght')}: 蓄力攻击 is cancelled mid-charge by brief stun or levitate`, () => {
+  for (const cc of ['stun', 'levitate', 'freeze']) {
+    const h = arena({ units: [{ chessId: 't_wall', row: 10, col: 5 }, { chessId: 't_wall2', row: 11, col: 5 }], captureNoisy: true, hooks: ['damaged'] });
+    h.step();
+    const e = put(h, 'enemy_1513_dekght', [10, 5]);
+    const s = skb('enemy_1513_dekght', 'ChargeAttack');
+    h.runUntil(() => casts(e, 'ChargeAttack') > 0, s.initCooldown + 2 * e.s.interval + 1);
+    assert.ok(e.findBuff('ab:charging'), `${cc}: charging started`);
+    h.run(1.0);
+    // Apply a brief CC that ends well before the 4 s charge would have finished
+    h.b.applyStatus(e, cc, { duration: 0.8, source: h.unit('t_wall') });
+    assert.equal(e.findBuff('ab:charging'), null, `${cc}: charging cleared immediately`);
+    h.run(s.bb.duration + 0.5);
+    const blow = h.hooksOf('damaged').filter((c) => c.source === e && !c.dmg.isAttack);
+    assert.equal(blow.length, 0, `${cc}: cancelled charge never explodes`);
+  }
+});
+
 test(`${nm('enemy_1513_dekght_2')}: 爆炸箭 — 3 targets, ${skb('enemy_1513_dekght_2', 'TripleAttack').bb['dekght_2[aoe].interval']} s later ATK×${skb('enemy_1513_dekght_2', 'TripleAttack').bb['dekght_2[aoe].atk_scale']} arts on each cross`, () => {
   const h = arena({ units: [{ chessId: 't_wall', row: 10, col: 6 }, { chessId: 't_wall2', row: 11, col: 7 }, { chessId: 't_wall3', row: 9, col: 8 }, { chessId: 't_wall4', row: 12, col: 4 }] });
   h.step();
