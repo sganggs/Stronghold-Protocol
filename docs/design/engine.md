@@ -551,6 +551,8 @@ See [§37.444](../history/0.4.0.md#37444-规程亡语子体计入漏怪pr-1035) 
 Its 最终攻势 fields override `blockVolume` to 2. 【非命】 (once, below half HP) adds `Overload.block_volume` 1, so it then
 takes 3 slots and an operator without that room lets it go (`enemy_dyjsfg_t[overload]` AddEnemyBlockVolume).
 
+异光体饲育者 adds the configured movement bonus to the offspring’s base speed (+200% gives three times base speed).
+
 ### Regulation companion abilities
 
 The companions the round-83 audit left on their stats follow their PRTS pages and buff templates

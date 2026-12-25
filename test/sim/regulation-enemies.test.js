@@ -751,14 +751,14 @@ test('碎铳之簧 9019 and 9020 are silenced while the shield regenerates and t
   assert.equal(h.b.errors.length, 0);
 });
 
-test('蕴核饲育者 children keep move_speed as a multiplier', () => {
+test('蕴核饲育者 children gain move_speed on top of base speed', () => {
   const h = fight();
   const e = put(h, 'enemy_1437_dsfull', [9, 8]);
   h.step(1);
   h.b.kill(e, null);
   const kids = h.enemies().filter((u) => u.alive);
   assert.equal(kids.length, 1);
-  assert.ok(near(kids[0].s.moveSpeed, kids[0].base.moveSpeed * V.enemies['enemy_1437_dsfull'].talents.bb['0.move_speed']));
+  assert.ok(near(kids[0].s.moveSpeed, kids[0].base.moveSpeed * (1 + V.enemies['enemy_1437_dsfull'].talents.bb['0.move_speed'])));
   assert.equal(h.b.errors.length, 0);
 });
 

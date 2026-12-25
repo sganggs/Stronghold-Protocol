@@ -680,7 +680,8 @@ function kitDkmage(ab) {
 function kitDsfull(ab) {
   const p1 = tv(ab, '0.prob1', 0.2);
   const p2 = tv(ab, '0.prob2', 0.5);
-  const mul = tv(ab, '0.move_speed', 2);
+  // dsfull_tr_1[speed_up]: a MULTIPLIER modifier, so move_speed 2 is +200% on the child.
+  const mul = 1 + tv(ab, '0.move_speed', 2);
   const cnt = tv(ab, '0.cnt', 1);
   return [{
     death(c, b, e) {
