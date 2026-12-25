@@ -952,6 +952,17 @@ for (const key of ['enemy_1272_nhtank', 'enemy_1272_nhtank_2']) {
   });
 }
 
+test('蚀裂 poison keeps its source without hit SP', () => {
+  const h = arena({ units: [{ chessId: 't_wall', row: 10, col: 5 }] });
+  h.step();
+  const u = h.unit('t_wall'), e = put(h, 'enemy_9006_actoxi', [10, 6]);
+  const ticks = [];
+  h.b.on('damaged', c => { if (c.target === u) ticks.push([c.source?.id, c.dmg.noSp, c.amount]); });
+  h.b.kill(e, u);
+  h.run(1.5);
+  assert.deepEqual(ticks, [[e.id, true, 60]]);
+});
+
 test(`${nm('enemy_9006_actoxi')}: when knocked out it throws a poison cloud at its killer (arts ATK×0.15/s)`, () => {
   const h = arena({ units: [{ chessId: 't_gun', row: 11, col: 4 }] });
   h.step();

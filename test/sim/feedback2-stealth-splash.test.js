@@ -258,7 +258,7 @@ test('#32.6 review: 蚀裂\'s 毒雾 and the buff auras of 深池伙友卫队 / 
     h.run(10);
     assert.ok(ticks.get(jf) >= 8, `the cloud ticks on 角峰 (${ticks.get(jf)})`);
     if (mode === 'stealth') assert.equal(ticks.get(gm), 0, '隐匿 古米: no tick (in 0.1.1 every one)');
-    else assert.equal(ticks.get(gm), ticks.get(jf), 'airborne 古米: every tick (a sourceless cloud selects no ground enemy, §21.22)');
+    else assert.equal(ticks.get(gm), ticks.get(jf), 'airborne 古米: the cloud selects independently of its ground caster (§21.22)');
     done(h);
   }
   // 深池伙友卫队's field (with 影刃 next to it) and 扎罗's 远古威慑 (during its 重生): 角峰 plain, 古米 隐匿, 红豆 起飞
