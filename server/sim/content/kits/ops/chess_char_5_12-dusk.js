@@ -78,6 +78,13 @@ export default {
           }, { owner: unit });
         } },
         { install(battle, unit) { // 点睛
+          // PRTS 点睛: her summons leave with her, even if S3 extended their lifetime.
+          battle.on('death', (c) => {
+            if (c.unit !== unit) return;
+            for (const x of battle.allyUnits) {
+              if (x.ownerUnit === unit && x.defId === tokenId && x.alive) battle.retreat(x, { permanent: true });
+            }
+          }, { owner: unit });
           battle.on('deploy', (c) => { if (c.unit === unit) unit.mem.duskSummoned = false; }, { owner: unit });
           battle.on('attack', (c) => {
             if (c.attacker !== unit || unit.mem.duskSummoned) return;

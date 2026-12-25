@@ -250,6 +250,8 @@ In 规程, 渡桥's **樱桃三号** is her single reinforcement. A placed piece
 car's talent and skill effects. Without a piece the kit selects a tactical point. Wrecks are separate non-attacking
 remnants and never count as the active car.
 
+When 夕 leaves the field, her active 小自在 leave with her even before their normal expiry.
+
 ---
 
 Unreleased funnel drones deal additional arts damage alongside the ordinary attack (PRTS 分支特性信息 驭械术师, §30.24).
