@@ -75,6 +75,7 @@ import {
 import { collectLeaves, downloadLeaves, resolveTemplate, totalBytes, contentHash, droppedEntries, MANIFEST_VERSION } from './assets/manifest.mjs';
 import { fontJobs, buildFonts } from './assets/fonts.mjs';
 import { statsTemplateJobs } from './assets/stats-template.mjs';
+import { addAttackTiming } from './assets/attack-timing.mjs';
 import { skelParserAvailable } from './assets/skel.mjs';
 import { SourceVerifier } from './assets/source-verifier.mjs';
 import { versionAssetData, presentationUnion, addManifestEntries, versionAudioData, seasonMusicSpec, seasonMusicFiles } from './assets/versions.mjs';
@@ -542,6 +543,7 @@ async function main() {
     };
     files(body);
   }
+  addAttackTiming(body);
   const bytes = totalBytes(ASSETS, resolved.files);
   const manifest = {
     version: MANIFEST_VERSION,

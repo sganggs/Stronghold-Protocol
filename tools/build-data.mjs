@@ -2056,7 +2056,13 @@ function enemyAttackAnim(manifest, spineId) {
   if (!(typeof dur === 'number' && dur > 0)) return null;
   const h = sp.hits?.[a.loop];
   const hit = Array.isArray(h) && Number.isFinite(h[0]) ? Math.min(dur, Math.max(0, h[0])) : null;
-  return hit != null ? { clip: a.loop, dur, hit } : { clip: a.loop, dur };
+  // the client's timing of its attack, and of its blow at its blocker where that is an ability of its own (§37.557)
+  const clip = (name) => (sp.animations?.[name] > 0 ? { clip: name, dur: sp.animations[name], ...(sp.hits?.[name]?.length ? { hit: sp.hits[name][0] } : null) } : null);
+  const timed = ({ first, then, ...how }) => ({ ...how, ...(clip(first) ? { lead: clip(first).dur } : null), ...(clip(then) ? { then: clip(then) } : null) });
+  const { attack, blocked } = sp.anims.timing?.Default ?? {};
+  const free = { clip: a.loop, dur, ...(hit != null ? { hit } : null) };
+  const own = blocked && attack && JSON.stringify(blocked) !== JSON.stringify(attack) ? { blocked: { ...free, ...timed(blocked) } } : null;
+  return { ...free, ...(attack || blocked ? timed(attack ?? blocked) : null), ...own };
 }
 
 /** The handbook's 「不停止移动」 attack (“十字路口”量产型's 四向攻击) → enemies.json `attackMoves`: it never stops to attack. */

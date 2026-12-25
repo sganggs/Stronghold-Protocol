@@ -25,9 +25,17 @@ export const OPERATOR_CLIPS = Object.freeze(JSON.parse(readFileSync(new URL('./o
  * How the client times the skills that play one clip once (DESIGN §37.548; the fields: tools/local-extract/skill_clips.py, --casts):
  * character id → a row per skill, null where it does not. The skill role carries it as `timing`: the data build turns it into the
  * record's `skillCasts` (server/plugins/officialUnitBuilder.js castClipsOf), the simulation casts by it.
- * @type {Readonly<Record<string, ReadonlyArray<{ clip: string, begin?: string, own?: 1, by?: 'clip', fit?: 'squeeze' | 'stretch', aim?: 'hit' | 'each', events?: 1, more?: [number, number] } | null>>>}
+ * @type {Readonly<Record<string, ReadonlyArray<{ clip: string, begin?: string, own?: 1, by?: 'clip', fit?: 'stretch', aim?: 'hit' | 'each', events?: 1, more?: [number, number] } | null>>>}
  */
 export const OPERATOR_CASTS = Object.freeze(JSON.parse(readFileSync(new URL('./operator-casts.json', import.meta.url), 'utf8')));
+
+/**
+ * When the client starts the ordinary attack anew (重置普攻, DESIGN §37.556; skill_clips.py --restarts): character id → a number per
+ * skill, the sum of 1 as it starts, 2 as it ends, 4 as its cast ends (null: no prefab found). The skill role carries it as `restart`,
+ * the record as `skillRestarts`.
+ * @type {Readonly<Record<string, ReadonlyArray<number | null>>>}
+ */
+export const OPERATOR_RESTARTS = Object.freeze(JSON.parse(readFileSync(new URL('./operator-restarts.json', import.meta.url), 'utf8')));
 
 /**
  * One skill's role from its row, on a skeleton whose own name for a clip `find` gives (null: it has none); null when the
@@ -72,9 +80,13 @@ export function operatorSkillRoles(roles, charId, durations) {
   const lower = new Map(Object.keys(durations || {}).map((n) => [n.toLowerCase(), n]));
   const find = (name) => (typeof name !== 'string' ? null
     : Object.hasOwn(durations || {}, name) ? name : lower.get(name.toLowerCase()) ?? lower.get(`${name.toLowerCase()}_up`) ?? null);
-  const casts = OPERATOR_CASTS[charId];
+  const casts = OPERATOR_CASTS[charId], restarts = OPERATOR_RESTARTS[charId];
   const plain = roles.attack ? { begin: null, loop: roles.attack.loop, end: null, via: 'attack', idle: null } : null;
   const of = (role) => {
+    const r = timed(role), n = role ? restarts?.[role.index] : null;
+    return r && n != null ? { ...r, restart: n } : r;
+  };
+  const timed = (role) => {
     const r = shown(role), t = role && casts?.[role.index];
     if (!r || !t || !find(t.clip)) return r;
     // a cast of its own on the ordinary attack's clip (流星 S2, 华法琳 S2) is one all the same: the clip plays as it is cast

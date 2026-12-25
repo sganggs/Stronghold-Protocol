@@ -39,17 +39,28 @@ prefab found, the name rules stay):
   { "clip": clip, "begin"?: clip,
     "own": 1            the client's CastSkill: a cast of its own, the attack's cooldown goes on beside it (absent: a
                         ReplacementSkill, in place of an attack and its interval),
-    "by": "clip"        `_timeMode` 1 / 3: the ability lasts its clip at its own speed (absent: 0, by the attack interval),
-    "fit": "squeeze"    `_maxAnimScale` -1: the clip is sped up when the interval is shorter than it
-         | "stretch"    … and slowed down when it is longer (a three-part clip without `_fixAnimWhenCooldownSlow`),
+    "by": "clip"        `_timeMode` 1: the ability lasts its clip at its own speed (the client puts the clip's length in place of its
+                        `_cooldown`; absent: 0, by the attack interval), or
+    "time": s           as long as this: 2, its `_cooldown`; 3, the skill's own number of the name `_cooldownKey` (塔露拉 S2),
+    "fit": "stretch"    the clip is slowed down when the interval is longer than it, to its length (`_maxAnimScale` -1; a three-part
+                        clip without `_fixAnimWhenCooldownSlow`; absent: never slowed down). Every one is sped up when it is shorter,
     "aim": "hit"        `_selectTargetTiming` 1: the targets are picked on the strike frame (absent: as the clip starts)
          | "each"       … 2: anew for every hit (陈 S3),
     "events": 1         `_waitAttackEventForAllAttacks`: a hit on every strike frame of the clip (absent: on the first one only),
-    "more": [n, s]      `_additionalTimes` without it: n more hits, s seconds (`_triggerDelta`) apart }
+    "more": [n, s]      `_additionalTimes` without it: n more hits, s seconds (`_triggerDelta`) apart,
+    "shot": v | "life": s   its projectile's speed in tiles / s (0: it has none), or the time it takes whatever the distance }
+
+--restarts writes a third table, one number per skill (DESIGN §37.556; null: no prefab): when the client starts the operator's
+ordinary attack anew (重置普攻: the attack under way and the rest of its interval are dropped) — the sum of
+  1   as the skill starts: it switches the unit's mode (a `SwitchMode` node at the start of a buff of its own, config/
+      buff_template_holder.ab; `_switchToMode` of a toggle), and the attack ability of the mode it
+      comes to is a new one, ready at once — with `_restartFSM` or without,
+  2   as it ends: the same as the mode goes back,
+  4   as its cast ends: `_resetAbilityCooldownWhenCastEnd`.
 
 Usage:
   .venv-extract/bin/python -I tools/local-extract/skill_clips.py --out tools/assets/operator-clips.json [--raw <file>]
-      [--casts tools/assets/operator-casts.json]
+      [--casts tools/assets/operator-casts.json] [--restarts tools/assets/operator-restarts.json]
       [--game <install or AB root>] [--only char_010_chen,…]
 --raw also writes what each row came from. Needs UnityPy + lz4 (tools/local-extract/requirements.txt); never writes game files.
 """
@@ -99,6 +110,8 @@ def tree(objects, transform):
                     fields['#own'] = 0                 # class names sit in another bundle)
                 elif '_switchToState' in body:
                     fields['#own'] = 1
+                if '_affectedBySlowDown' in body and not any(k in body for k in ('_atkScale', '_isHpRatio', '_actions')):
+                    fields['#empty'] = 1   # an EmptyAnimatedAbility: a placeholder that hits nobody
                 rows.append((here, f'@{pid}', fields))
         for child in node['m_Children']:
             walk(objects[child['m_PathID']].read_typetree(), here)
@@ -116,6 +129,30 @@ def roots(env):
             node = obj.read_typetree()
             if not node['m_Father']['m_PathID']:
                 yield file.objects[node['m_GameObject']['m_PathID']].read_typetree()['m_Name'], file.objects, node
+
+
+def projectiles(root, load):
+    """{projectile key in lower case: {'shot': tiles / s} | {'life': s}} of every projectile prefab."""
+    out = {}
+    for bundle in bundle_paths.glob_bundles(root / 'battle/prefabs', '[[]uc[]]projectiles*.ab'):
+        for name, objects, node in roots(load(bundle)):
+            if not name.lower().startswith('projectile'):
+                continue
+            rows = [f for _, _, f in tree(objects, node)]
+            own = next((f for f in rows if '_lifeTimeType' in f or '_hitNumType' in f), {})
+            speed = next((f['_speed'] for f in rows if f.get('_speed') and ('_rotateToTarget' in f or '_comeBackSpeedScale' in f or '_forceReachedWhenTimeup' in f)), None)
+            timed = next((f for f in rows if f.get('_time') and ('_startDuration' in f or '_yAnimateSpeed' in f)), None)
+            at_once = next((f for f in rows if f.get('_immediatelyReach') and f.get('_checkReached')), None)
+            if speed:
+                how = {'shot': round(speed, 3)}
+            elif timed:   # (AmiyaS2Movement, AmiyaDefaultMovement: as long whatever the distance)
+                how = {'life': round(timed['_time'] + timed.get('_startDuration', 0), 3)}
+            elif at_once:
+                how = {'life': round(at_once.get('_delayToStart', 0) + (at_once.get('_delayTime', 0) if at_once.get('_delayAfterReached') else 0), 3)}
+            else:
+                how = {'life': round(own.get('_lifeTime', 0), 3)}
+            out[name.lower()] = how
+    return out
 
 
 def duration_keys(value, out):
@@ -330,7 +367,7 @@ def skill_row(comps, slot, modes, keys, between, values):
     closing = final[0][1] if final else None
     casts = [x for x in casts if x not in final] or casts
     evidence = {'begin': begin, 'hold': hold, 'opening': opening, 'finale': finale, 'casts': casts, 'modes': [f'{i} {modes[i][0]}' for i in picked],
-                'mode': in_mode, 'base': base, 'around': [into, out_of, closing, ends]}
+                'mode': in_mode, 'base': base, 'around': [into, out_of, closing, ends], 'main': main}
     row = {}
     if finale and in_mode and in_mode['idle'] != base['idle']:
         row = {'begin': begin or next((c for _, c in casts), None), 'hold': in_mode['idle'], 'closing': finale[0], 'end': finale[2]}
@@ -413,6 +450,7 @@ def skill_row(comps, slot, modes, keys, between, values):
         row = {'cast': casts[0][1]}
     if name in CARRIED:
         held = next((f['_defaultModeIndex'] for _, _, f in comps if (f.get('_defaultModeIndex') or -1) >= 0), main)
+        evidence['held'] = held
         stance, usual = mode_clips(modes[held], keys), {'attack': base['attack'][0], 'idle': base['idle']}
         stance = {'attack': next(iter(stance['attack']), None), 'idle': stance['idle']}
         if not row.get('hold'):   # (安洁莉娜 keeps the clips of the skill itself; 望's clip is his pieces' order: CastTokenSkill)
@@ -427,7 +465,7 @@ def skill_row(comps, slot, modes, keys, between, values):
     return row or ('mode' if picked else 'attack'), evidence
 
 
-def cast_row(comps, keys):
+def cast_row(comps, keys, shots, numbers):
     """The --casts row of one skill, or None. The first ability with a clip that waits for its strike frame is the cast (an enemy's
     and an empty tile's variant play the same one: 锡人 S2)."""
     clip = lambda key: keys.get(key) if key else None  # noqa: E731
@@ -441,16 +479,76 @@ def cast_row(comps, keys):
         shown = clip(f.get('_animKey')) or clip(parts.get('_oneshotAnim'))
         if not shown:
             continue
-        row = {'clip': shown, 'begin': clip(parts.get('_beginAnim')), 'own': own, 'by': 'clip' if f.get('_timeMode') in (1, 3) else None}
-        if f.get('_maxAnimScale') == -1.0:
-            row['fit'] = 'stretch' if parts and not parts.get('_fixAnimWhenCooldownSlow') else 'squeeze'
+        mode = f.get('_timeMode')
+        row = {'clip': shown, 'begin': clip(parts.get('_beginAnim')), 'own': own, 'by': 'clip' if mode else None}
+        if mode in (2, 3):
+            row['time'] = round((numbers.get(f['_cooldownKey']) if mode == 3 else None) or f.get('_cooldown') or 0, 3)
+        if (not row['by'] or row.get('time')) and f.get('_maxAnimScale') == -1.0 and not parts.get('_fixAnimWhenCooldownSlow'):
+            row['fit'] = 'stretch'
         row['aim'] = {1: 'hit', 2: 'each'}.get(f.get('_selectTargetTiming'))
         if f.get('_waitAttackEventForAllAttacks'):
             row['events'] = 1
         elif f.get('_additionalTimes'):
             row['more'] = [f['_additionalTimes'], round(f.get('_triggerDelta', 0), 3)]
-        return {k: v for k, v in row.items() if v}
+        row = {k: v for k, v in row.items() if v}
+        if f.get('_projectileKey'):
+            row.update(shots.get(f['_projectileKey'].lower(), {}))
+        elif own == 0 or '_atkScaleKey' in f:
+            row['shot'] = 0
+        return row
     return None
+
+
+# when a skill starts the ordinary attack anew (--restarts)
+AT_START, AT_END, AT_CAST_END = 1, 2, 4
+
+
+def template_switches(root, load):
+    """{buff template: AT_START | AT_END}: the templates that switch the unit's mode, by the event."""
+    from fx import BUFF_EVENTS, BUFF_TEMPLATES, event_name, graph_nodes
+    when = {'ON_BUFF_START': AT_START, 'ON_BUFF_FINISH': AT_END, 'ON_BUFF_DISABLE': AT_END, 'ON_SKILL_FINISH': AT_END}
+    out = {}
+    holder = bundle_paths.resolve(root, BUFF_TEMPLATES)
+    if holder is None:
+        raise SystemExit(f'no {BUFF_TEMPLATES} in this client')
+    for obj in load(holder).objects:
+        if obj.type.name != 'MonoBehaviour':
+            continue
+        for t in obj.read_typetree().get('_templates') or []:
+            for item in ((t.get('eventToActions') or {}).get('_items') or []):
+                bit = when.get(event_name(BUFF_EVENTS, item.get('key')))
+                for kind, n in graph_nodes((item.get('value') or {}).get('SerializedState')) if bit else []:
+                    if kind == 'SwitchMode':
+                        # (a buff that starts by putting the usual mode, 0, back marks the skill's end: 歌蕾蒂娅 S3)
+                        usual = n.get('_restoreDefault') or not (n.get('_loadModeFromBlackboard') or n.get('_modeIndex'))
+                        out[t['templateKey']] = out.get(t['templateKey'], 0) | (AT_END if usual else bit)
+    return out
+
+
+def restart_bits(comps, templates):
+    """The --restarts number of one skill."""
+    bits = 0
+
+    def walk(value):
+        nonlocal bits
+        if isinstance(value, dict):
+            if 'token' in str(value.get('buffKey', '')):   # the mode of the operator's summons (白铁 S1)
+                return
+            bits |= templates.get(value.get('templateKey') or value.get('buffKey'), 0)
+            for key, v in value.items():
+                if key != '_unmanagedBuffsWhenToggleOn':   # a stance of the full SP bar, not of the skill (斥罪, 薇薇安娜, 锏 S1)
+                    walk(v)
+        elif isinstance(value, list):
+            for v in value:
+                walk(v)
+
+    for path, _, f in comps:
+        walk(f)
+        if '/' not in path and f.get('_switchToMode', 0) > 0:
+            bits |= AT_START | AT_END   # a toggle's own mode (山 S2, 乌有 S2)
+        if f.get('_resetAbilityCooldownWhenCastEnd'):
+            bits |= AT_CAST_END
+    return bits
 
 
 def game_table(name):
@@ -475,6 +573,7 @@ def main():
     ap.add_argument('--out', type=Path, required=True)
     ap.add_argument('--raw', type=Path, help='also write what each row came from')
     ap.add_argument('--casts', type=Path, help='also write how each cast is timed')
+    ap.add_argument('--restarts', type=Path, help='also write when each skill starts the ordinary attack anew')
     args = ap.parse_args()
     base = locate_client(args.game)
     if not base:
@@ -488,34 +587,40 @@ def main():
         wanted = {c: wanted[c] for c in args.only.split(',')}
     table = game_table('skill_table.json')
     values = lambda skill_id: {b['key']: b['value'] for b in ((table.get(skill_id) or {}).get('levels') or [{}])[-1].get('blackboard', [])}  # noqa: E731
-    out, raw, casts, missing = {}, {}, {}, []
+    out, raw, casts, restarts, missing = {}, {}, {}, {}, []
     with client_bundles(base, log=lambda msg: print(msg, file=sys.stderr)) as root:
         skills = {}
         for bundle in bundle_paths.glob_bundles(root / 'battle/prefabs', '[[]uc[]]skills*.ab'):
             for name, objects, node in roots(load(bundle)):
                 skills.setdefault(name, tree(objects, node))
+        templates = template_switches(root, load) if args.restarts else {}
+        shots = projectiles(root, load) if args.casts else {}
         for char_id, ids in wanted.items():
             modes = character_modes(root, char_id, load)
             keys, between = skin_tables(root, char_id, load)
             if not modes or not keys:
                 missing.append(char_id)
                 continue
-            rows, timed = [], []
+            rows, timed, anew = [], [], []
             for slot, skill_id in enumerate(ids):
                 comps = skills.get(skill_id) or skills.get(re.sub(r'\[\d+\]$', '', skill_id or ''))
                 row, evidence = skill_row(comps, slot, modes, keys, between, values(skill_id)) if comps else (None, None)
                 if comps is None:
                     missing.append(skill_id)
                 rows.append(row)
-                timed.append(cast_row(comps, keys) if comps else None)
+                timed.append(cast_row(comps, keys, shots, values(skill_id)) if comps else None)
+                anew.append(restart_bits(comps, templates) if comps else None)
                 raw[f'{char_id}/{slot}'] = {'skill': skill_id, 'row': row, **(evidence or {})}
             out[char_id] = rows
             if any(timed):
                 casts[char_id] = timed
+            restarts[char_id] = anew
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text('{\n' + ',\n'.join(f'"{c}": {json.dumps(r, ensure_ascii=False)}' for c, r in out.items()) + '\n}\n', encoding='utf-8')
     if args.casts:
         args.casts.write_text('{\n' + ',\n'.join(f'"{c}": {json.dumps(r, ensure_ascii=False)}' for c, r in casts.items()) + '\n}\n', encoding='utf-8')
+    if args.restarts:
+        args.restarts.write_text('{\n' + ',\n'.join(f'"{c}": {json.dumps(r)}' for c, r in restarts.items()) + '\n}\n', encoding='utf-8')
     if args.raw:
         args.raw.write_text(json.dumps(raw, ensure_ascii=False, indent=0) + '\n', encoding='utf-8')
     print(f'{len(out)} characters, {sum(len(r) for r in out.values())} skills; without a prefab: {", ".join(dict.fromkeys(filter(None, missing))) or "none"}')
