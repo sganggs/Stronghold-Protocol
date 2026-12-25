@@ -185,6 +185,9 @@ rear-only effect classification. Other weights and unrecorded rear angles use th
   the target (same-key buffs override each other, `disableOverride` false, as 庇护). [ASSUMED] Include self, use current centre
   distance and suspend hidden or carried sources. No warning mark provider was found in either act3 dataset,
   so pursuit remains inactive [ASSUMED]. The separate `_2` variant is unchanged.
+- **水遁忍者** (`enemy_10116_ymgtop`) 漩涡形态: each tick deals 100% ATK physical. The hit buff `ymgtop_m1_t[rotate_attack]` reads a
+  plain `atk_scale` (absent, default 1); `RotateDamage.attack@atk_scale` 1.2 belongs to the ability borrowed to select targets,
+  so PRTS's 120% is not used (two in-game rounds match 100%).
 - **Leak**: an enemy reaching its goal is removed, counted as leaked for its field owner (`sourcePlayerId` for unite). LP accounting is done by the match, not the battle.
 - **Results**: `damageDealt` / a unit's `dmg` count only HP removed from the other side — a unit's own drain or 流失 and friendly damage are the target's `taken` only (§21.12).
 - **End**: all spawns done and no enemies alive ⇒ `cleared`; `time ≥ timeLimit` ⇒ `timeout` (remaining enemies = leaked). Boss battles end when the shared boss pool reaches 0 (victory) or the match forces an end (team LP 0). A pool holding less than 1 HP is empty (`constants.js BOSS_POOL_MIN_HP`: the hit, or the per-player credit, that would leave less takes the rest; §20.5).

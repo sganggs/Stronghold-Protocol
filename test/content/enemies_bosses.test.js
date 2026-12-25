@@ -1699,13 +1699,17 @@ test(`${nm('enemy_10097_crshd')}: neural damage to its blocker every second`, ()
   approx(h.unit('t_wall').elem.neural, 2 * e.s.atk * tb('enemy_10097_crshd', 'block.ep_damage_ratio'));
 });
 
-test(`${nm('enemy_10116_ymgtop')}: spinning phase deals ATK×${tb('enemy_10116_ymgtop', 'RotateDamage.attack@atk_scale')} physical around it every second; 失衡 stops it`, () => {
+test(`${nm('enemy_10116_ymgtop')}: spinning phase deals ATK×1 physical around it every second; 失衡 stops it`, () => {
   const h = arena({ units: [{ chessId: 't_wall', row: 10, col: 6 }] });
   h.step();
   const e = put(h, 'enemy_10116_ymgtop', [10, 7]);
-  h.run(skb('enemy_10116_ymgtop', 'SwitchModeTrigger').initCooldown + 3.05);
   const w = h.unit('t_wall');
-  assert.ok(w.stats.taken >= 2 * e.s.atk * tb('enemy_10116_ymgtop', 'RotateDamage.attack@atk_scale') - 1e-6);
+  const hits = [];
+  h.b.on('damaged', (c) => { if (c.target === w && c.source === e) hits.push(c.amount); });
+  h.run(skb('enemy_10116_ymgtop', 'SwitchModeTrigger').initCooldown + 3.05);
+  assert.ok(hits.length >= 2);
+  // The hit buff reads its own atk_scale (absent, default 1); attack@atk_scale 1.2 is RotateAttack's, which never strikes.
+  for (const dealt of hits) approx(dealt, e.s.atk);
   // pushed towards the wall (to x 6.8): still in reach, not in contact (0.8 > block radius 0.71: the wall would
   // block it)
   h.b.displace(e, { x: -1, y: 0 }, 0.2, { force: 3 });
