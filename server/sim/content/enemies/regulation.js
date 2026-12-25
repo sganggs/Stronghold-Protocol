@@ -74,9 +74,10 @@ function nearestAlly(b, src, from, range, seen) {
 
 // --- CRITIC ----------------------------------------------------------------------------------------------
 
-/** 战线推进者: the first attack after each block has ATK ×sheltr ×(1+atk), before DEF. PowerHit is not a cooldown. */
+/** 战线推进者: PowerHit raises ATK before DEF on the first hit after each block.
+ *  enemy_chghmr_t gates DmgUp.sheltr_atk_scale on the target's trap_sheltr_mode_0[effect] (PRTS: 封阻物 / 作战专用掩体).
+ *  [ASSUMED] No such cover in the official pools. Custom cover mechanics are outside this kit. */
 function kitChghmr(ab) {
-  const sheltr = tv(ab, 'DmgUp.sheltr_atk_scale', 2.5);
   const atk = bb(ab.sk.PowerHit, 'atk', 0.8);
   return [{
     sil: true,
@@ -84,7 +85,7 @@ function kitChghmr(ab) {
     hitOut(c, b, e, a) {
       if (!a.armed || !c.dmg || !c.dmg.isAttack) return;
       a.armed = false;
-      c.dmg.amount *= sheltr * (1 + atk);
+      c.dmg.amount *= 1 + atk;
     },
   }];
 }

@@ -1008,6 +1008,8 @@ calculation; `precomputed` skips source calculation but retains target calculati
 calculation events and DEF/RES. Precomputed does not mean source-less, undodgeable or immune to target effects.
 Fixed DEF/RES penetration is subtracted and clamped at zero before percentage penetration.
 
+战线推进者 scales its first strike by `1 + PowerHit.atk` before DEF. A blocking operator does not qualify for `sheltr_atk_scale`.
+
 HP damage follows guards (including sleep/selectability), legacy `hit`, permitted calculation events, numerical
 calculation, `damageOutput`, `damageBeforeApply`, `damageApplying`, the mode hit-limit check, ordered injury
 processing, `hpDamage`/transfer reservations, then final HP bookkeeping. The hit-limit position is [ASSUMED].
