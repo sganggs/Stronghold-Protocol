@@ -36,9 +36,9 @@
 //                            element shield (phys+arts ×0.1, broken by its own element burst; every (spCost+1)-th attack a
 //                            bouncing erosion shot) / 5-hit count shield (every (spCost+1)-th attack a ten-hit combo); always
 //                            unblockable (PRTS 能力修正: also without the shield); shield back 25 s after breaking. It passes
-//                            on as 无来源 HP loss to the highest-hatred 铳 (PART_TRANSFER) and, split, the other springs: the
-//                            arts variant every applied modifier — damage, heals, element (actrpa_passive ON_APPLIED_MODIFIER)
-//                            —, the others the damage they take at their injury stage (§35.34).
+//                            on as 无来源 HP loss to the highest-hatred 铳 (PART_TRANSFER): the arts variant every applied
+//                            modifier — damage, heals, element (actrpa_passive ON_APPLIED_MODIFIER) —, the others the
+//                            damage they take at their injury stage (§35.34).
 //   boss_3/10 假想敌：管     summons 余音 (dark) every 40 s (20 s < 50 %); normal attacks strike dark 余音 (their pulse hurts
 //                            operators); 裂管之奏 3 strikes on every dark 余音 (AoE arts + apoptosis). boss_10 + 假想敌：弦
 //                            (invulnerable, gold 余音, 断弦之奏 AoE + flips them dark; leaves with 管).
@@ -144,8 +144,8 @@ const ROCKFALL_DELAY = 1, ROCKFALL_TARGETS = [2, 4, 8], DOOM_DELAY = 4;
 const ASPD_FLOOR = 20, CHARGE_RADIUS = 0.35;
 /** 盲信之誓 link half-width (PRTS 0.5). */
 const LINK_WIDTH = 0.5;
-/** 碎铳之簧 bullet bounce falloff / reach [ASSUMED], combo = 十连击; tag of the damage share passed between springs. */
-const SPRING_BOUNCE_FALLOFF = 0.85, SPRING_BOUNCE_RANGE = 2, SPRING_COMBO_HITS = 10, SPRING_SHARE_TAG = 'springShare';
+/** 碎铳之簧 bullet bounce falloff / reach [ASSUMED], combo = 十连击. */
+const SPRING_BOUNCE_FALLOFF = 0.85, SPRING_BOUNCE_RANGE = 2, SPRING_COMBO_HITS = 10;
 /**
  * Leaders that are 自缚 and cannot be blocked — the 天赋 line of every 巨型单位 page (PRTS 假想敌：胄 (both copies) "自缚、
  * 不可阻挡", 假想敌：管 (+ 隐秘核心) / 盐风主教昆图斯 / 阿利斯泰尔，帝国余晖 / “萨米的意志” "自缚 … 无法被阻挡"). 自缚 (PRTS
@@ -803,18 +803,14 @@ function kitSpring(ab, e) {
     }
   };
   const transfer = (b, c) => {
-    if (!(c.amount > 0) || c.cancelled || isHpLoss(c.dmg) || c.dmg?.tags?.includes(SPRING_SHARE_TAG)) return;
+    if (!(c.amount > 0) || c.cancelled || isHpLoss(c.dmg)) return;
     const credited = c.source || c.credit;
     const credit = credited?.side === 'ally' ? credited : null;
-    // 仇恨值最高 (PRTS): the official BossSelector's logic is not in our data, so the hatred order is the engine's targeting
-    // one (targeting.js aggroCmp: taunt, then the latest arrival) applied to the guns — [ASSUMED] for enemy guns and ties.
+    // 仇恨值最高 (PRTS): the official BossSelector (`_enemyKey` enemy_9017_achunt, `_maxNum` 1) picks a single 铳 and
+    // never splits HP loss to other springs; hatred order uses the engine's targeting order (targeting.js aggroCmp) [ASSUMED].
     const g = b.enemies.filter(o => o.alive && isGun(o)).sort(aggroCmp)[0];
     const amount = c.amount * PART_TRANSFER;
     if (g) b.dealHPLose({ source: null, credit, target: g, amount, origin: c.dmg });
-    // [ASSUMED] Preserve the project's equal split to other springs; PRTS explicitly specifies only the gun.
-    const others = b.enemies.filter(o => o.alive && o !== e && isSpring(o));
-    for (const target of others) b.dealHPLose({ source: null, credit, target, amount: amount / others.length,
-      origin: c.dmg, tags: [SPRING_SHARE_TAG] });
   };
   const sk = ab.sk['1'];
   return [
