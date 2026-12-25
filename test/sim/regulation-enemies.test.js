@@ -261,7 +261,9 @@ test('鳍 ShieldGen waits for an attack under way (CheckUnitInCombatState), and 
   assert.equal(e.findBuff('reg:shield'), null);
   h.step(1);
   assert.ok(e.findBuff('reg:shield') && e.findBuff('ab:channel'), 'on the tick that reaches frame 26');
-  h.step(23);
+  h.step(22);
+  assert.ok(e.findBuff('ab:channel') && e.s.flags.disarm, 'it stands to the last of the 50 ticks');
+  h.step(1);
   assert.equal(e.findBuff('ab:channel'), null, 'the clip is over');
 });
 

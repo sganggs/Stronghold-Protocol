@@ -13,6 +13,7 @@ import {
   freeAllPrisoners, reborn, frontGuard, faceCrowd, unbalanced, artsBarrier, skill, blinkForward,
 } from './archetypes.js';
 import { hypot, powi } from '../../detmath.js';
+import { startAttackClock } from '../../ai.js';
 import { resetClock } from '../../attackClock.js';
 import { bbCap } from '../../../../shared/plugins/officialBounds.js';
 import { burstLimit, stepOf, STEP_PER_TICK } from '../../../../shared/plugins/steps.js';
@@ -201,7 +202,8 @@ function kitLeaderMisc(key, ab, e) {
           b.addBuff(e2, { key: 'ab:charging', duration: dur, visible: true, flags: { disarm: true } });
           b.fx('telegraph', { x: cc, y: r, r: 1, dur, kind: 'chargeAttack', tiles: 'plus', id: e2.id });
           // a hard control ends the charge at once (`_immuneStunWhenAffecting` 0), however short it is; its cooldown runs from the charge's end,
-          // cut or not (the client's EnemySkill._OnCastFinish; PRTS 「同一技能的冷却时间于该技能结束时开始计时」)
+          // cut or not (the client's EnemySkill._OnCastFinish; PRTS 「同一技能的冷却时间于该技能结束时开始计时」), and so does the interval of
+          // its ordinary attack (`_resetMainAbilityCdWhenCastEnd` 1)
           let hook = null, timer = null;
           const end = () => {
             if (hook) b.off(hook);
@@ -209,6 +211,7 @@ function kitLeaderMisc(key, ab, e) {
             hook = timer = null;
             b.removeBuff(e2, 'ab:charging');
             if (a && a.cd != null) a.left = Math.max(a.left, a.cd);
+            if (e2.alive) startAttackClock(b, e2);
           };
           hook = b.on('statusApplied', (c) => { if (hook && c.target === e2 && HARD_CONTROL.has(c.status)) end(); }, { owner: e2 });
           timer = b.after(dur, () => {

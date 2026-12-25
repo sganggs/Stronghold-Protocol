@@ -7,7 +7,7 @@
 // Official numbers come from the built enemy record (talents / skills). Points with no blackboard are marked [ASSUMED].
 
 import { reachTicks, waitTicks } from '../attackClock.js';
-import { COLS, TICK } from '../constants.js';
+import { COLS } from '../constants.js';
 import { DIR_VEC } from '../dir.js';
 import { hypot } from '../detmath.js';
 import {
@@ -554,8 +554,8 @@ function kitEel(ab) {
         const free = !e2.blockedBy && !e2.swing && b.time >= e2.atkStandUntil - 1e-6;
         if (++a.polls % EEL_POLL === 0 && free && a.cast == null && !e2.findBuff('reg:shield') && canCast(e2, false, b)) {
           a.cast = 0;
-          // (it stands through the channel buff, not `noMove`: ai.js updateEnemy)
-          b.addBuff(e2, { key: 'ab:channel', duration: EEL_SHIELD_END * TICK, flags: { disarm: true } });
+          // (it stands through the channel buff, not `noMove`: ai.js updateEnemy; until endCast, which comes after the enemies' moves of the last tick)
+          b.addBuff(e2, { key: 'ab:channel', persist: true, flags: { disarm: true } });
           if (shield) castSlot(b, e2, shield);
         }
         if (!(weatherIv > 0)) return;

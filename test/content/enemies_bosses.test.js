@@ -2218,6 +2218,9 @@ test(`${nm('enemy_1513_dekght')}: a hard control ends 蓄力攻击 at once, howe
     if (!cc) {
       h.runUntil(() => !e.findBuff('ab:charging'), s.bb.duration + 1);
       assert.ok(left(e) > s.cooldown - 0.1, `a whole one after a completed charge: ${left(e)}`);
+      const from = h.b.time, n = e.stats.attacks;
+      h.runUntil(() => e.stats.attacks > n, 10);
+      assert.ok(h.b.time - from >= e.s.interval, `its next blow a whole interval and a wind-up after it: ${h.b.time - from}`);
       continue;
     }
     h.run(1.0);
