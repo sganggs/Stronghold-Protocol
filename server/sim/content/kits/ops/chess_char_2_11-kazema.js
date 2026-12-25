@@ -1,7 +1,8 @@
 // server/sim/content/kits/ops/chess_char_2_11-kazema.js — 风丸 (char_4016_kazema) kit, tier 2.
 // Conventions of the tier-2 kits: ../shared/tier2.js; kit contract and rules: ../README.md.
 
-import { num, talentBb, traitBb, up, cheb, freeTileAround } from '../shared/tier1.js';
+import { num, talentBb, traitBb, up, cheb, freeTileAround, summonTileFree } from '../shared/tier1.js';
+import { canTargetEnemy, sortEnemyTargets } from '../../../targeting.js';
 
 export default {
   // ---------------------------------------------------------------------------------------------------------------
@@ -35,7 +36,14 @@ export default {
         onStart({ battle, unit }) {
           const loss = unit.hp * num(bb.hp_ratio);
           if (loss > 0 && unit.hp - loss >= 1) battle.loseHp(unit, loss, { source: unit });
-          const tile = freeTileAround(battle, unit, (r, c) => battle.grid.canStand(r, c));
+          // PRTS 纸艺·双影: try the tile containing an enemy's center first.
+          const foes = battle.enemies.filter((e) => canTargetEnemy(unit, e, unit.profile));
+          // [ASSUMED] Use her normal priority to break ties between occupied tiles.
+          sortEnemyTargets(battle, unit, foes, null);
+          const tile = foes.map((e) => [Math.round(e.y), Math.round(e.x)]).find(([r, c]) =>
+            Math.max(Math.abs(r - unit.tileR), Math.abs(c - unit.tileC)) === 1 &&
+            summonTileFree(battle, r, c) && battle.grid.canStand(r, c))
+            ?? freeTileAround(battle, unit, (r, c) => battle.grid.canStand(r, c));
           if (!tile) return;
           const doll = battle.spawnToken(unit, tokId, tile[0], tile[1], {});
           if (!doll) return;

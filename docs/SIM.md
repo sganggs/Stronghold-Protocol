@@ -1736,6 +1736,8 @@ and its token kit withdraws it after 10 s. A kit whose summon is not a hand piec
 oldest one, except the skill summons of `tokens.js SKILL_SUMMON_UNCAPPED`, whose data limit is a hand count the skill
 ignores: 维娜 S3 places a 黄金盟誓 on every free deployable melee tile of her talent-1 area, fences included.)
 
+风丸's 纸艺·双影 prefers a free adjacent tile containing an enemy center before trying the normal placement order.
+
 **6. AUTO heal skill — 古米 `chess_char_1_10_a` 备用军粮** (自动触发, bb `heal_scale 1.15`; PRTS 备注: cast once a
 healable ally of the skill range is injured — no enemy needed — then her next normal attack heals that ally):
 ```js
