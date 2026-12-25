@@ -278,8 +278,14 @@ function applyStackMax(battle, it) {
     if (!global && !S.onKeys(t, keys)) continue;
     for (const inst of battle._garInstances || []) {
       if (inst.unit !== t || !Number.isFinite(inst.cap)) continue;
-      if (flat) inst.cap += S.num(it.bb.max_add, 0);
-      else if (factor) inst.cap = Math.floor(inst.cap * (1 + S.num(it.bb.max_factor, 0)));
+      // The percentage part scales the original cap only; flat command / max_add bonuses are added afterwards
+      // (PRTS 帮助 v2: 多个提升叠层上限效果叠加时，优先进行乘算; the percentage rounds up).
+      if (flat) inst._capAdd = (inst._capAdd || 0) + S.num(it.bb.max_add, 0);
+      if (factor) inst._capFactor = (inst._capFactor || 0) + S.num(it.bb.max_factor, 0);
+      const scaled = inst._capFactor && inst._capBase > 0
+        ? Math.ceil(inst._capBase * (1 + inst._capFactor) - 1e-9)
+        : inst._capBase;
+      inst.cap = Math.max(0, scaled) + (inst._capAdd || 0);
     }
   }
 }
