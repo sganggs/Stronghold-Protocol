@@ -2197,6 +2197,8 @@ open normally. Ordinary cosmetic callbacks do not receive this flag. Regulation'
 remaining route and position at death, uses this flag for positive delays and spawns zero-delay replacements
 immediately. See [the source record](research/sarkaz-death-spawns-20261113.md).
 
+新硎 scatters its remaining spearheads inside a one-tile square within 0.7 s of death. 沉沙 retains its original placement.
+
 ### Salt cannon passenger projectiles
 
 `content/saltCannon.js` uses the existing Projectiles manager. On impact, the shot deals Physical splash damage

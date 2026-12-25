@@ -480,6 +480,7 @@ for (const key of ['enemy_1207_sfji', 'enemy_1207_sfji_2']) {
     assert.ok(h.b.time - tLast < e.s.interval / 2);
     const child = E[key].talents.bbStr['DeadSpawn.enemy_key'];
     killed(h, e, null);
+    h.run(0.8);
     assert.equal(alive(h, child).length, 1, 'no blade left: still one 矛头');
     // killed after two attacks: the two unspent blades; untouched: all four
     const h2 = arena({ units: [{ chessId: 't_wall', row: 9, col: 5 }] });
@@ -487,12 +488,25 @@ for (const key of ['enemy_1207_sfji', 'enemy_1207_sfji_2']) {
     const e2 = put(h2, key, [9, 5]);
     h2.runUntil(() => e2.stats.attacks >= 2, 20);
     killed(h2, e2, null);
+    h2.run(0.8);
     assert.equal(alive(h2, child).length, cnt + tb(key, 'DeadSpawn.cnt_add') * 2);
     const h3 = arena();
     h3.step();
     const e3 = put(h3, key, [10, 7]);
     killed(h3, e3, null);
+    if (key === 'enemy_1207_sfji_2') {
+      assert.equal(alive(h3, child).length, 0);
+      h3.run(0.8);
+      assert.ok(alive(h3, child).some((u) => u.y !== e3.y));
+    }
     assert.equal(alive(h3, child).length, cnt);
+    // the last enemy of the battle: the field stays open for its 矛头
+    const h4 = arena({ autoFinish: true, enemies: [{ key, pos: [10, 7], time: 0, mods: { speedMul: 0 } }] });
+    assert.ok(h4.runUntil(() => alive(h4, key).length > 0, 5));
+    killed(h4, alive(h4, key)[0], null);
+    h4.run(0.8);
+    assert.equal(alive(h4, child).length, cnt);
+    assert.equal(h4.b.finished, false);
   });
 }
 
