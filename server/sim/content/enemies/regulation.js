@@ -849,6 +849,49 @@ function kitAcrefd(ab) {
   ];
 }
 
+// PRTS 聆风猎手: a future-reachable tile has a path to the exit, even across separate route segments.
+function hunterLanding(b, e, source) {
+  const [er, ec] = remainingRoute(e).end;
+  let best = null, distance = Infinity;
+  // [ASSUMED] Measure from the attacker's tile center, breaking ties in row order.
+  const row = Math.round(source.y), col = Math.round(source.x);
+  const valid = (r, c) => !(r === er && c === ec) && !(r === Math.round(e.y) && c === Math.round(e.x))
+    && b.grid.groundPassable(r, c) && b.grid.tile(r, c).key !== 'tile_end' && b.grid.findPath(r, c, er, ec);
+  if (valid(row, col)) return [row, col];
+  for (let r = 0; r < b.grid.rows; r++) for (let c = 0; c < b.grid.cols; c++) {
+    const dy = r - row, dx = c - col;
+    const d = dy * dy + dx * dx;
+    if (d >= distance || !valid(r, c)) continue;
+    best = [r, c];
+    distance = d;
+  }
+  return best;
+}
+
+function kitShkrbt(ab) {
+  const sk = ab.sk.Blink;
+  return [{
+    taken({ source }, b, e, a) {
+      if (!source?.alive || source.side !== 'ally' || e.blockedBy || e.hp <= 0 || !canCast(e, false, b)) return;
+      if (b.time < (a.ready ?? 0)) return;
+      const tile = hunterLanding(b, e, source);
+      if (!tile) return;
+      a.ready = b.time + sk.cd;
+      castSlot(b, e, sk);
+      // enemy_shkrbt_blink (BlinkNode): 0.25 s to vanish, 0.25 s to appear on the landing tile, protected throughout.
+      b.addBuff(e, { key: 'reg:hunterBlink', duration: 0.5,
+        flags: { noMove: true, noDisplace: true, disarm: true, invulnerable: true, unblockable: true } });
+      b.after(0.25, () => {
+        if (!e.alive) return;
+        const fx = e.x, fy = e.y;
+        [e.y, e.x] = tile;
+        if (e.route) e.route.pts = null;
+        b.fx('blink', { x: e.x, y: e.y, id: e.id, fx, fy });
+      }, { owner: e });
+    },
+  }];
+}
+
 /** “模拟宝藏”: a hostage when the enemy record itself is spawned. It does not attack (applyWay NONE)
  *  and does not move. The command deploys an ally device instead (content/bands/commands.js): enemy
  *  contact and the survival coin live there, so this kit is not the payoff. */
@@ -1687,6 +1730,7 @@ export const REGULATION_KITS = Object.freeze({
   enemy_1104_lfkght: same(kitLfkght),
   enemy_1103_wdkght_2: kitWdkght,
   enemy_1133_harchn: kitHarchn,
+  enemy_2135_shkrbt: kitShkrbt,
   enemy_1133_harchn_2: same(kitHarchn),
   enemy_1131_sbeast: same(kitHarchn),
   enemy_1131_sbeast_2: same(kitHarchn),

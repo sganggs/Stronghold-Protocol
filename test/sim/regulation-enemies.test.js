@@ -1502,6 +1502,40 @@ test('畸变恶性瘤 (enemy_1138_tumor): blocking reduces blocker ASPD by ×0.2
   assert.equal(h.b.errors.length, 0);
 });
 
+test('聆风猎手 blinks to the only reachable landing tile, never the exit', () => {
+  const h = fight({ units: [{ chessId: 't_gun', row: 10, col: 6 }], defs: { enemies: V11.enemies, chess: CHESS } });
+  h.step();
+  const u = h.unit('t_gun');
+  u.atkCd = 999;
+  const e = h.spawn('enemy_2135_shkrbt', {
+    pos: [10, 9], route: { motion: 'WALK', start: [10, 9], end: [10, 5], steps: [{ t: 'wait', s: 60 }] },
+  });
+  for (let r = 9; r <= 11; r++) for (let c = 4; c <= 7; c++) {
+    if (r !== 10 || (c !== 5 && c !== 6)) h.b.grid.setObstacle(r, c, true);
+  }
+  h.b.dealDamage(null, e, { type: 'true', amount: 10 });
+  h.run(0.9);
+  assert.equal(e.x, 9);
+  h.b.dealDamage(u, e, { type: 'phys', amount: 1000, isAttack: true });
+  h.run(0.9);
+  assert.deepEqual([e.y, e.x], [10, 6]);
+  assert.ok(!e.s.flags.invulnerable);
+  h.b.grid.setObstacle(10, 7, false);
+  h.b.dealDamage(u, e, { type: 'true', amount: 10 });
+  assert.ok(!e.findBuff('reg:hunterBlink'), 'on cooldown');
+});
+
+test('聆风猎手 does not blink while blocked', () => {
+  const units = [{ chessId: 't_wall', row: 10, col: 9 }, { chessId: 't_gun', row: 10, col: 6 }];
+  const h = fight({ units, defs: { enemies: V11.enemies, chess: CHESS } });
+  h.step();
+  const e = put(h, 'enemy_2135_shkrbt', [10, 9]);
+  assert.ok(h.runUntil(() => e.blockedBy, 1));
+  h.b.dealDamage(h.unit('t_gun'), e, { type: 'true', amount: 10 });
+  h.run(0.9);
+  assert.equal(e.x, 9);
+});
+
 test('畸变恶性瘤: a block that ends without a kill (block count drop, push) lifts the ×0.2 before the blocker swings (§37.514)', () => {
   const h = fight({
     defs: { enemies: V11.enemies, chess: CHESS },
