@@ -259,7 +259,7 @@ export default {
             v.e -= fromE; spend -= fromE;
             v.n -= Math.min(v.n, spend);
             for (const [r, c] of tiles.slice(0, count)) {
-              const t = battle.spawnToken(unit, REMNANT, r, c, { kit: remnantKit(unit) });
+              const t = battle.spawnToken(unit, REMNANT, r, c, { untargetable: true, kit: remnantKit(unit) });
               if (t) battle.fx('summon', { x: t.x, y: t.y, id: t.id, token: REMNANT });
             }
           },

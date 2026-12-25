@@ -663,6 +663,8 @@ walking the ground path). `deploySeq` counts deployments (and identifies one: `s
 `aggroSeq` is the aggro order (= deploySeq, except the summons of the initial deployment and prepared 外勤医疗 map
 characters, §1).
 
+黑键's 旧日残影 is a device and cannot be targeted by normal attacks. Its proximity trigger still runs.
+
 克莱门莎 S2's kit stores its cabin in `unit.mem.clemntCabin`. Before boarding each tick, it removes passengers
 that died, became hidden / uncarryable or cannot path to the next cabin position, removes their carry buff and
 gives back the load each took at boarding (`load`, never the current `weight`). The same tick's count and weight

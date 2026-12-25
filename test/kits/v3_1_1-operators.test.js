@@ -532,6 +532,24 @@ test('星极 merges at 2 on the chess id that version gives her; 瑰盐 stays 3'
   assert.deepEqual(V3.config.economy.mergeCountOverrides, { chess_char_2_19_a: 2 });
 });
 
+test('Ebenholz S2 remnants cannot be picked by ranged enemies', () => {
+  const h = makeBattle({
+    data: new DataSource(V31), autoFinish: false, seed: 1,
+    units: [{ chessId: 'chess_char_4_01_a', row: 10, col: 4, uid: 1, carryState: { sp: 999 } }],
+  });
+  h.step();
+  const remnant = () => h.b.allyUnits.find((x) => x.defId === 'token_10024_ebnhlz_rcube' && x.alive);
+  assert.ok(h.runUntil(remnant, 3));
+  const t = remnant();
+  const pos = [t.tileR, t.tileC + 2];
+  const e = h.spawn('enemy_1213_mtrsnp', { pos, route: { motion: 'WALK', start: pos, end: pos, steps: [{ t: 'wait', s: 60 }] } });
+  const hits = [];
+  h.b.on('damaged', (c) => { if (c.source === e && c.target === t) hits.push(c.amount); });
+  h.run(5);
+  assert.deepEqual(hits, []);
+  assert.ok(t.alive);
+});
+
 test('莫菲丝 is a legal 自选 pick the kitted gate keeps; 卡尔顿 lives on the backup token table', () => {
   assert.equal(PENDING_NEW_DIY_CHARS.includes('char_4152_morphs'), false);
   assert.ok(V31.backups.diy.ownedPool.includes('char_4152_morphs'));
