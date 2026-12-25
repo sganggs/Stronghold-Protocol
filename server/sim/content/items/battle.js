@@ -683,6 +683,8 @@ const BY_BUFF = {
     if (!(sp > 0)) return;
     S.on('death', (c) => {
       const v = c.unit;
+      // act3autochess_equip_acarm134_buff: FilterDeathReason HP_ZERO / HP_ZERO_WITH_NO_SOURCE ('killed') or FALLDOWN
+      if (c.reason !== 'killed' && c.reason !== 'falldown') return;
       if (!v || v === u || !onField(u) || !u.skill || !inAttackRange(u, v)) return;
       u.skill.gainSp(sp, 'item');
     });
