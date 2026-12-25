@@ -115,12 +115,10 @@ function kitSteal(ab) {
     hitOut(c, b, e) {
       if (!c.dmg.isAttack) return;
       const t = c.target;
-      // 攻击时尝试夺走目标1发弹药，若无法夺走弹药则造成高额物理伤害
+      // hlegle_a[steal] reads skill ammo only (AssignAmmoSkillRemainingCountToBB).
       if (t.skill && t.skill.active && t.skill.kind === 'ammo' && t.skill.ammoLeft > 0) {
         t.skill.ammoLeft = Math.max(0, t.skill.ammoLeft - n);
         if (t.skill.ammoLeft <= 0) t.skill.end('ammo');
-      } else if ((t.trait && t.trait.ammo) > 0) {
-        t.trait.ammo = Math.max(0, t.trait.ammo - n);
       } else return;
       c.dmg.cancel = true;
       b.fx('steal', { x: t.x, y: t.y, id: t.id, from: e.id });

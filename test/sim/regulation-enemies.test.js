@@ -497,6 +497,17 @@ test('each new kit can spawn for a short step without a handler error', () => {
   }
 });
 
+test('“萨科塔之眼” does not steal trait ammo in place of physical damage', () => {
+  const h = fight({ units: [{ chessId: 't_gun', row: 9, col: 6 }] });
+  h.step();
+  const u = h.unit('t_gun');
+  u.trait.ammo = 3;
+  const e = put(h, 'enemy_10084_hlegle', [9, 5], 'FLY');
+  assert.ok(h.runUntil(() => u.trait.ammo < 3 || u.hp < u.s.maxHp, 5));
+  assert.equal(u.trait.ammo, 3);
+  assert.equal(u.s.maxHp - u.hp, e.s.atk);
+});
+
 test('刺胄之弹 / 余音 hits leave out the 补给线 share where the season excludes them (规程), keep it on 下半', () => {
   const D = getData();
   const mods = { hpMul: 2, atkMul: 1, speedMul: 1, supplyHpMul: 1.6 };
