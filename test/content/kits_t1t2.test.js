@@ -1197,6 +1197,20 @@ test('2_16 拉普兰德: 狼魂 arts on one extra target without the ranged ×0.
   done(h2);
 });
 
+test('折桠: 简易包扎 ignores healFree without removing it', () => {
+  const id = 'chess_char_2_17_a';
+  const h = run({ units: [{ chessId: id, row: 9, col: 5 }] });
+  h.step();
+  const u = h.unit(id);
+  u.hp = 100;
+  h.b.addBuff(u, { key: 'test:healFree', flags: { healFree: true } });
+  assert.ok(u.skill.activate('test', { free: true }));
+  assert.ok(h.runUntil(() => !u.skill.active, 20));
+  approx(u.hp - 100, u.s.maxHp * tal(id).hp_ratio);
+  assert.equal(h.b.heal(u, u, 100, { self: true }), 0, 'ordinary self-healing stays blocked');
+  done(h);
+});
+
 test('2_17 折桠: 生存决心 trembles ground enemies around, ATK/DEF up, hits all blocked; 简易包扎 heal at the end; elite −15 %', () => {
   const id = 'chess_char_2_17_a', bb = bbOf(id), t = tal(id);
   // the blocked enemy and the ranged one next to her can attack (atk > 0), so 战栗 is observable

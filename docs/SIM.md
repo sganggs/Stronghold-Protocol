@@ -1039,6 +1039,8 @@ buffs for regeneration attributes. Healing emits `hpChanged` only for actual HP 
 also emits `modifierApplied` with both modifier amount and `hpRestored`. Gauge healing directly changes gauges.
 The following healing options and legacy positional form remain supported.
 
+折桠's 简易包扎 sets `ignoreHealFree` on its skill-end heal without clearing the healing lock.
+
 `battle.heal(source, target, amount, { overheal=false, self, silent, regen, ignoreHealFree })`: no-op on `noHeal` targets
 (unless self — 禁疗 / 孤立 summons carry the flag, §3) and on `healFree` ones, self included (史尔特尔's 余烬), unless `regen`
 (an HP-regen attribute tick) or `ignoreHealFree` (a heal that "无视禁疗"); a healer whose profile names the target in
