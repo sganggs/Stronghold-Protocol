@@ -404,7 +404,7 @@ export class SkillRuntime {
   }
 
   /** Add SP (fires the `spGain` hook). Ignored while a duration/ammo/toggle skill runs (its bar shows the skill). */
-  // ignoreLock is reserved for explicitly documented exceptions (黄沙罗盘), not ordinary SP gifts.
+  // ignoreLock is reserved for explicitly documented exceptions (黄沙罗盘, 迅捷, 迅捷作战粮), not ordinary SP gifts.
   gainSp(amount, reason = 'time', silent = false, { ignoreLock = false } = {}) {
     if (this.noSkill || this.kind === 'passive' || !(amount > 0)) return 0;
     if (((this.active && this.isTimed) || this._castLocksSp()) && reason !== 'init' && !ignoreLock) return 0;

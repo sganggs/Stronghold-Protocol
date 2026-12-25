@@ -415,7 +415,8 @@ the hook-depth guard on scaled hit-count HP; the guard remains unchanged for oth
 - Bard continuous regeneration, including 浊心斯卡蒂's replacement trait, continues through stun; leaving the field
   stops refreshing its aura. Stun still prevents attacks and skill use.
 - 黄沙罗盘 SP ignores both an active skill's recovery lock and `noSp`, including the caster and other 萨尔贡 recipients
-  of the 浓茶 combination. Other SP gifts retain their existing restrictions.
+  of the 浓茶 combination. 迅捷's skill-end SP and 迅捷作战粮's deployment SP are forced grants too
+  (`_forceFlag` in their buff templates) and ignore both. Other SP gifts retain their existing restrictions.
 - 克莱门莎's 崇高牺牲 strategy requires 阿戈尔 to be active before a knock-out grants layers.
 - 隐秘核心 铳 takes 20% physical/arts damage while another gun or spring remains. The condition is checked on each hit
   as well as by its aura tick, including the first hit and immediately after the last companion leaves.
