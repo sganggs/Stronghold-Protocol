@@ -117,6 +117,33 @@ function kitLtnclr(ab) {
   }];
 }
 
+/**
+ * 残党乐团鼓手 / 巫王乐团鼓手 (enemy_1376_ltndru / _2): every third attack turn is the skill `aoeAttack` (`spCost` 2, +1 SP per
+ * normal attack, silenceable), cast on the damage frame of its swing. Its ordinary attack is a projectile; the skill has none
+ * and puts the buff enemy_ltndru[AOE] on the drummer, which ends `lifeTime` 0.2 s later in an AOEDamage around it: radius 2,
+ * arts, ground and air. A full charge is kept through silence, as 圆号手 (kitLtnhor). [ASSUMED] No concert variation signal in
+ * act1 or act3: Default mode ([AOE_enthu]'s radius 3 is not used); a drummer gone within the 0.2 s deals no damage.
+ */
+const LTNDRU_AOE_RADIUS = 2, LTNDRU_AOE_DELAY = 0.2;
+function kitLtndru(ab) {
+  const sk = ab.sk.aoeAttack;
+  const n = nthOf(sk);
+  return [{
+    silAware: true,
+    n: 0,
+    before(c, b, e, a) {
+      if (a.n < n - 1 || e.s.flags.silence) return;
+      a.n = 0;
+      c.targets = [];   // (the interval runs since the swing's start)
+      castSlot(b, e, sk);
+      b.after(LTNDRU_AOE_DELAY, () => {
+        for (const u of areaAllies(b, e, e.x, e.y, LTNDRU_AOE_RADIUS)) hurt(b, e, u, e.s.atk, 'arts');
+      }, { owner: e });
+    },
+    attack(c, b, e, a) { a.n = Math.min(n - 1, a.n + 1); },
+  }];
+}
+
 /** Target tile plus its orthogonal neighbours. The handbook cross has no radius. [ASSUMED] plus-1. */
 function plusTiles(r, c, n) {
   const out = [[r, c]];
@@ -1624,6 +1651,8 @@ const same = (kit) => kit;
 
 export const REGULATION_KITS = Object.freeze({
   enemy_1406_chghmr: kitChghmr,
+  enemy_1376_ltndru: kitLtndru,
+  enemy_1376_ltndru_2: same(kitLtndru),
   enemy_1375_ltnclr: kitLtnclr,
   enemy_1375_ltnclr_2: same(kitLtnclr),
   enemy_1385_winbom: kitWinbom,

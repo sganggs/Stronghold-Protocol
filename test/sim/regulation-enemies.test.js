@@ -569,6 +569,34 @@ test('沙地兽 and 岩蛛 death-split the pinned child and count; silence stops
   assert.equal(living(silenced, 'enemy_1137_plasm').length, 0);
 });
 
+test('乐团鼓手: every third attack turn is an area hit around it, 0.2 s after the damage frame', () => {
+  for (const key of ['enemy_1376_ltndru', 'enemy_1376_ltndru_2']) {
+    const h = fight({ units: [5, 6, 8].map(col => ({ uid: col, chessId: 't_wall', row: 9, col })) });
+    h.step();
+    const e = put(h, key, [9, 5]);
+    const taken = (uid) => h.unit(uid).stats.taken / e.s.atk;
+    assert.ok(h.runUntil(() => taken(5) === 2, 10));
+    assert.equal(taken(6), 0);
+    const casts = () => h.b.drainEvents().some((ev) => ev[0] === 'cast' && ev[1] === e.id);
+    casts();
+    assert.ok(h.runUntil(casts, 10));
+    const at = h.b.tickCount;
+    assert.ok(h.runUntil(() => taken(6) === 1, 1));
+    assert.equal(h.b.tickCount - at, 6);
+    assert.equal(taken(5), 3);
+    assert.equal(taken(8), 0);
+    // two more attacks fill the charge; silenced attacks stay single and keep it
+    assert.ok(h.runUntil(() => taken(5) === 5, 10));
+    h.b.applyStatus(e, 'silence', { duration: 60 });
+    assert.ok(h.runUntil(() => taken(5) === 7, 10));
+    assert.equal(taken(6), 1);
+    h.b.removeStatus(e, 'silence');
+    assert.ok(h.runUntil(() => taken(5) === 8, 10));
+    assert.equal(taken(6), 2);
+    assert.equal(h.b.errors.length, 0);
+  }
+});
+
 test('雪怪小队 deals atkup.atk_scale only against a frozen target', () => {
   const KEY = 'enemy_1064_snsbr';
   const scale = V.enemies[KEY].talents.bb['atkup.atk_scale'];
