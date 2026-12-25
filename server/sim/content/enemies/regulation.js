@@ -778,7 +778,7 @@ function kitAcpara(ab) {
       if (c.reason !== 'killed' || !v || v === e || v.side !== 'enemy' || !key) return;
       if (v.defId === key) return;
       if (hypot(v.x - e.x, v.y - e.y) > radius + 1e-9) return;
-      spawnChildren(b, e, key, 1, { pos: [v.y, v.x], route: remainingRoute(e) });
+      spawnChildren(b, e, key, 1, { pos: [v.y, v.x], route: remainingRoute(v) });
     },
   }];
 }

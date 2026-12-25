@@ -529,6 +529,8 @@ until they fire; immediate punisher replacement has no artificial one-second del
 silence does not suppress these death talents. Sources, exact ids and retained placement assumptions:
 [Regulation death-summon investigation](../research/sarkaz-death-spawns-20261113.md).
 
+萨卡兹子裔寄生者 spawns offspring at the fallen host and follows the host’s remaining route.
+
 ### Regulation death-spawn accounting
 
 Walking runtime children use their spawned enemy record for `counted`: death replacements, the parasite's nearby-death

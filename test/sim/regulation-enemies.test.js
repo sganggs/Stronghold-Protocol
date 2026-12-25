@@ -244,6 +244,16 @@ test('矩兽 alone: escorts walking past it are not 退场ed, and nothing reache
   assert.equal(u.hp, start, '尚同 is a radius-1.6 area, not 全场');
 });
 
+test('萨卡兹子裔寄生者: the child follows the fallen host at a fork', () => {
+  const h = fight();
+  h.step();
+  const spawn = (key, col) => h.spawn(key, { pos: [9, 7], route: { motion: 'WALK', start: [9, 7], end: [9, col], checkpoints: [] } });
+  spawn('enemy_9030_acpara', 12);
+  h.b.kill(spawn('enemy_1000_gopro_2', 3), null);
+  const [child] = living(h, 'enemy_1221_dzomg');
+  assert.equal(child.route.legs.at(-1).c, 3);
+});
+
 test('寄生者 summons one 大君之赐 per nearby knock-down and does not chain off the gift', () => {
   const GIFT = 'enemy_1221_dzomg';
   const PARA = 'enemy_9030_acpara';
