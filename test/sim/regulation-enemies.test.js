@@ -788,7 +788,7 @@ test('规程 3.1.2 co-op 终极 follows the 2026-12-23 adjustment: the measured 
   for (const [mode, m] of Object.entries(V12.config.modes)) if (mode !== 'mode_multi_abyss') assert.deepEqual(m.enemyScale, V11.config.modes[mode].enemyScale, mode);
 });
 
-test('第三期下半 solo 规程等级20 follows the server list of 20 live solo matches; 规程等级15–19 keep the stack table (#1015)', () => {
+test('第三期下半 solo 规程等级15–20 follow measured live solo server lists; 规程等级1–14 and 3.1.0 keep the stack table (#1015)', () => {
   // GitHub #1015 (2026-12-12): global_effects of 20 CN solo 规程等级20 matches on 2.8.01, one list whatever the map:
   // 7, 7, —, 7, 2_3, 7, 11, —, 16, 38, 7, 2_3, 27, 27, 2
   const scales = V11.config.modes.mode_single_20.enemyScale;
@@ -811,12 +811,59 @@ test('第三期下半 solo 规程等级20 follows the server list of 20 live sol
     else assert.ok(near(r.supplyHp, supply[i]), `R${i + 1} supply ${r.supplyHp}`);
   }
   assert.ok(scales[14].hp < abyss[14].hp - 1, 'HP is not co-op 终极 (R14 ×8.89 against ×10.36)');
-  // the stack table stays where no list was measured, and 第三期上半 keeps its own
-  for (const id of ['mode_single_15', 'mode_single_19']) {
-    assert.deepEqual(V11.config.modes[id].enemyScale, V.config.modes[id].enemyScale, id);
-    assert.ok(near(V11.config.modes[id].enemyScale[14].hp, 3.583181), id);
+  // Solo 规程等级15–19 measured R1–R15 server global_effects (no move speed, no ASPD)
+  const measured = {
+    mode_single_15: {
+      excludeEffect: 'aceffect_enemy_31',
+      hp: [0.8, 0.96, 0.96, 1.152, 1.24416, 1.343693, 1.451188, 1.741426, 2.089711, 2.256888, 2.708266, 3.249919, 3.899902, 3.899902, 4.211895],
+      atk: [0.95, 1.045, 1.045, 1.1495, 1.1495, 1.1495, 1.206975, 1.206975, 1.267324, 1.267324, 1.394056, 1.533462, 1.686808, 1.855489, 1.855489],
+      supplyHp: [null, null, null, null, 1.08, 1.1664, 1.259712, 1.259712, 1.259712, 1.360489, 1.360489, 1.360489, 1.360489, 1.360489, 1.469328],
+    },
+    mode_single_16: {
+      excludeEffect: 'aceffect_enemy_23',
+      hp: [0.8, 0.96, 0.96, 1.152, 1.24416, 1.343693, 1.451188, 1.741426, 2.089711, 2.256888, 2.708266, 3.249919, 3.737406, 3.737406, 4.036399],
+      atk: [1.1, 1.21, 1.21, 1.331, 1.331, 1.4641, 1.4641, 1.4641, 1.4641, 1.61051, 1.771561, 1.771561, 1.948717, 2.143589, 2.143589],
+      supplyHp: [null, null, null, null, 1.08, 1.1664, 1.259712, 1.259712, 1.259712, 1.360489, 1.360489, 1.360489, 1.360489, 1.360489, 1.469328],
+    },
+    mode_single_17: {
+      excludeEffect: 'aceffect_enemy_33',
+      hp: [0.85, 1.02, 1.02, 1.224, 1.3464, 1.454112, 1.744934, 2.006675, 2.408009, 2.64881, 3.178573, 3.814287, 4.38643, 4.605752, 4.974212],
+      atk: [1.1, 1.21, 1.21, 1.331, 1.331, 1.4641, 1.4641, 1.4641, 1.4641, 1.61051, 1.771561, 1.771561, 1.948717, 2.143589, 2.143589],
+      supplyHp: [null, null, null, null, 1.1, 1.188, 1.4256, 1.4256, 1.4256, 1.56816, 1.56816, 1.56816, 1.56816, 1.56816, 1.693613],
+    },
+    mode_single_18: {
+      excludeEffect: 'aceffect_enemy_36',
+      hp: [0.9, 1.08, 1.08, 1.296, 1.5552, 1.679616, 2.015539, 2.217093, 2.771366, 3.048503, 3.658204, 4.389844, 4.828829, 5.07027, 5.475892],
+      atk: [1.1, 1.21, 1.21, 1.331, 1.331, 1.4641, 1.4641, 1.4641, 1.4641, 1.61051, 1.771561, 1.771561, 1.948717, 2.143589, 2.143589],
+      supplyHp: [null, null, null, null, 1.2, 1.296, 1.296, 1.296, 1.62, 1.62, 1.62, 1.62, 1.62, 1.62, 1.7496],
+    },
+    mode_single_19: {
+      excludeEffect: 'aceffect_enemy_7',
+      hp: [1.2, 1.44, 1.44, 1.728, 1.9008, 2.052864, 2.217093, 2.549657, 3.187071, 3.824486, 4.589383, 5.507259, 6.057985, 6.663784, 7.196886],
+      atk: [1.1, 1.21, 1.21, 1.331, 1.331, 1.4641, 1.4641, 1.4641, 1.4641, 1.61051, 1.771561, 1.771561, 1.948717, 2.143589, 2.143589],
+      supplyHp: [null, null, null, null, 1.1, 1.188, 1.28304, 1.28304, 1.6038, 1.6038, 1.6038, 1.92456, 1.92456, 1.92456, 2.078525],
+    },
+  };
+  for (const [id, exp] of Object.entries(measured)) {
+    const modeScales = V11.config.modes[id].enemyScale;
+    assert.equal(Object.keys(modeScales).length, 15, id);
+    for (let i = 0; i < 15; i++) {
+      const r = modeScales[i + 1];
+      assert.ok(near(r.hp, exp.hp[i]), `${id} R${i + 1} HP: ${r.hp}`);
+      assert.ok(near(r.atk, exp.atk[i]), `${id} R${i + 1} ATK: ${r.atk}`);
+      assert.equal(r.speed, 1, `${id} R${i + 1} speed`);
+      assert.equal(r.aspdAdd, 0, `${id} R${i + 1} aspdAdd`);
+      assert.equal(r.excludeEffect, exp.excludeEffect, `${id} R${i + 1} excludeEffect`);
+      if (exp.supplyHp[i] == null) assert.equal(r.supplyHp, undefined, `${id} R${i + 1} supplyHp`);
+      else assert.ok(near(r.supplyHp, exp.supplyHp[i]), `${id} R${i + 1} supplyHp: ${r.supplyHp}`);
+    }
+    assert.deepEqual(V12.config.modes[id].enemyScale, modeScales, `${id} inherited by 3.1.2`);
   }
-  assert.ok(near(V.config.modes.mode_single_20.enemyScale[14].hp, 3.583181));
+  // the stack table stays where no list was measured (1–14), and 规程 3.1.0 keeps its own
+  assert.deepEqual(V11.config.modes.mode_single_14.enemyScale, V.config.modes.mode_single_14.enemyScale, 'mode_single_14');
+  for (const id of ['mode_single_15', 'mode_single_19', 'mode_single_20']) {
+    assert.ok(near(V.config.modes[id].enemyScale[14].hp, 3.583181), `3.1.0 ${id}`);
+  }
   // the scale reaches the match: a normal R10 spawn and the leader round's escorts / ATK
   const gd = new GameData(V11, 'mode_single_20');
   assert.ok(near(gd.enemyScale(10).hpMul, 4.6656));

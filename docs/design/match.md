@@ -205,9 +205,10 @@ measured after the 2026-12-23 change (§37.551). [ASSUMED] 同盟标准 (14 roun
 绝境 use the same fold of the 路标档案馆 spawn preview's added-effect lists
 (https://www.lubiao.wiki/tools/garrison-spawn-preview, data script https://www.lubiao.wiki/_nuxt/DQTTtovG.js, key
 `seq1`). Those three add no attack speed and no move-speed effect; a round with no new effect keeps the previous
-cumulative scale. The preview's 第二期下半 co-op 终极 list matches research 01 A3. 3.1.1 and 3.1.2 solo 规程等级20 folds its
-own server list: the `global_effects` of 20 CN solo matches on 2.8.01, one list on every map (GitHub #1015, history
-§37.510) — ATK as 3.1.1's co-op 终极 in every round, lower HP, no move or attack speed. The other solo levels stay on the 下半
+cumulative scale. The preview's 第二期下半 co-op 终极 list matches research 01 A3. 3.1.1 and 3.1.2 solo 规程等级15–20 fold
+their own measured server lists (GitHub #1015, history §37.510): level 20 from 20 CN solo matches on 2.8.01 (ATK as
+3.1.1's co-op 终极 in every round, lower HP, no move or attack speed) and levels 15–19 from live 2.8.01 solo matches
+(no move or attack speed; level 16 also verified unchanged after the 2026-12-23 update). Solo 规程等级1–14 stay on the 下半
 stack table: no list for them, and a shared `level_event_*` does not give one (绝境 and 终极 both use `level_event_2`
 and still differ; solo 规程等级15–20 share `level_event_1` with co-op 险境/标准). The cumulative HP,
 ATK and movement multipliers and the additive ASPD bonus travel with eligible spawns. The leader's shared HP pool is
