@@ -184,17 +184,85 @@ test('茧 consumes skipped thresholds together and never re-arms them after heal
   assert.equal(e.s.dodgePhys, 0.5);
 });
 
-test('鳍 holds a damage cut while it is not blocked', () => {
+test('鳍 raises its damage-cut shield after ShieldGen 0.1 s poll and Skill2 wind-up', () => {
   const h = fight();
   const e = put(h, EEL, [9, 8]);
-  h.step(1);
+  h.run(0.5);
+  assert.ok(near(e.s.physTakenMul, 1), 'no shield before Skill2 OnAttack completes');
+  assert.ok(e.findBuff('ab:channel'), 'holds position during Skill2');
+  h.run(0.6);
   assert.ok(near(e.s.physTakenMul, 0.6));
   assert.ok(near(e.s.artsTakenMul, 0.6));
+  h.run(0.8);
+  assert.equal(e.findBuff('ab:channel'), null, 'free to walk after the Skill2 clip');
+
   const h2 = fight();
   const e2 = put(h2, EEL_2, [9, 8]);
-  h2.step(1);
+  h2.run(0.5);
+  assert.ok(near(e2.s.physTakenMul, 1));
+  h2.run(0.6);
   assert.ok(near(e2.s.physTakenMul, 0.3));
   assert.ok(near(e2.s.artsTakenMul, 0.3));
+});
+
+test('鳍 ShieldGen: hard CC cancels mid-cast, silence does not, and unblocking requires a fresh wind-up', () => {
+  // 1. Mid-cast levitate (Eel is stun/freeze/sleep immune, not levitate immune; weight > 3 halves levitate to 0.5 s) cancels Skill2 on the same frame.
+  const h = fight();
+  const e = put(h, EEL_2, [9, 8]);
+  h.run(0.5);
+  assert.ok(e.findBuff('ab:channel'));
+  h.b.applyStatus(e, 'levitate', { duration: 1.0 });
+  assert.equal(e.findBuff('ab:channel'), null, 'levitate cancels ShieldGen on the same frame');
+  h.run(1.0);
+  assert.equal(e.findBuff('reg:shield'), null, 'not yet shielded during fresh wind-up after levitate');
+  h.run(0.6);
+  assert.ok(near(e.s.physTakenMul, 0.3));
+
+  // 2. Silence does not block or interrupt ShieldGen (_ignoreSilence: 1).
+  const h2 = fight();
+  const e2 = put(h2, EEL_2, [9, 8]);
+  h2.b.applyStatus(e2, 'silence', { duration: 5.0 });
+  h2.run(1.1);
+  assert.ok(near(e2.s.physTakenMul, 0.3), 'silence does not prevent ShieldGen');
+
+  // 3. Blocking drops shield on the same frame; non-KO unblock (retreat) does not restore shield instantaneously.
+  const h3 = fight({ units: [{ uid: 1, chessId: 't_wall', row: 9, col: 8 }] });
+  h3.step(1);
+  const wall = h3.unit(1);
+  const e3 = put(h3, EEL_2, [9, 10]);
+  h3.run(1.1);
+  assert.ok(near(e3.s.physTakenMul, 0.3));
+  e3.x = 8;
+  h3.step(1);
+  assert.equal(e3.blockedBy, wall);
+  assert.ok(near(e3.s.physTakenMul, 1), 'shield drops immediately on block');
+  h3.b.retreat(wall, { reason: 'retreat', permanent: true });
+  h3.step(1);
+  assert.equal(e3.blockedBy, null);
+  assert.ok(near(e3.s.physTakenMul, 1), 'non-KO unblock does not restore shield immediately');
+  h3.run(1.1);
+  assert.ok(near(e3.s.physTakenMul, 0.3), 'shield returns after poll + Skill2 wind-up');
+});
+
+test('鳍 ShieldGen waits for an attack under way (CheckUnitInCombatState), and is cast on the tick of its poll: up 27 ticks later, over after 50', () => {
+  const h = fight({ units: [{ uid: 1, chessId: 't_wall', row: 9, col: 8 }] });
+  h.step(1);
+  const wall = h.unit(1), e = put(h, EEL, [9, 8]);
+  assert.ok(h.runUntil(() => !!e.swing, 5), 'it attacks its blocker');
+  const due = e.swing.at;
+  h.step(5);
+  h.b.retreat(wall, { reason: 'retreat', permanent: true });
+  h.step(6);
+  assert.ok(e.swing && !e.findBuff('ab:channel'), 'two polls later: still in its attack');
+  h.runUntil(() => !!e.findBuff('ab:channel'), 5);
+  const from = h.b.tickCount;
+  assert.ok(from >= due && from <= due + 40, `once that is over: ${from - due}`);
+  h.step(26);
+  assert.equal(e.findBuff('reg:shield'), null);
+  h.step(1);
+  assert.ok(e.findBuff('reg:shield') && e.findBuff('ab:channel'), 'on the tick that reaches frame 26');
+  h.step(23);
+  assert.equal(e.findBuff('ab:channel'), null, 'the clip is over');
 });
 
 test('矩兽 tramples on its interval, overloads below half health, and 后兽 drops untargetable when 矩兽 dies', () => {
