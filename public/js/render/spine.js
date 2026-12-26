@@ -1046,7 +1046,9 @@ export class SpineActor {
         : (base === this.roles.attackDown && this.has(this.roles.attack?.begin) ? this.roles.attack.begin : this.has(how.first) ? how.first : null);
     const beginDur = begin ? this.dur(begin) : 0;
     const resumeLeft = this._resumeBeginLeft;
-    const playBegin = beginDur > 0 && lead > (hit + (now ? beginDur / 2 : 0)) / plan.ts + 1e-6
+    // (`now`: nearer the first swing's strike — both clips in one interval, attackClock.js swingPlan — than that of the others)
+    const least = now ? (hit / plan.ts + (beginDur + hit) * this._clipScale(clip.loop, beginDur + loopDur, iv)) / 2 : hit / plan.ts;
+    const playBegin = beginDur > 0 && lead > least + 1e-6
       && (resumeLeft != null ? resumeLeft > 1e-6 : now || lead <= (beginDur + hit) / plan.ts + 1e-6);
     if (!playBegin && !now && (!(hit > 0) || lead * plan.ts > hit + 1e-6)) return false;
     this._resumeBeginLeft = null;
