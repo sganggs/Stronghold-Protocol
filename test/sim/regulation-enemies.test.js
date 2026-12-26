@@ -1424,6 +1424,26 @@ test('萨卡兹子裔责罚者: a silence over the first two strikes does not de
   assert.equal(h.b.errors.length, 0);
 });
 
+test('逐腐兽: the attack is lethal but its source-less arts bleed leaves one HP', () => {
+  const h = fight({ units: [{ chessId: 't_wall', row: 9, col: 6 }] });
+  h.step();
+  const u = h.unit('t_wall');
+  u.hp = 600;
+  const e = put(h, 'enemy_1270_nhstlk', [9, 6]);
+  assert.ok(h.runUntil(() => u.findBuff('ab:bleed'), 6));
+  assert.equal(u.hp, 50);
+  const ticks = [];
+  h.b.on('damaged', (c) => { if (c.target === u && c.dmg.tags?.includes('bleed')) ticks.push(c); });
+  h.run(1.1);
+  assert.ok(u.alive);
+  assert.equal(u.hp, 1);
+  assert.equal(ticks.length, 1);
+  assert.equal(ticks[0].source, null);
+  assert.equal(ticks[0].type, 'arts');
+  assert.ok(!ticks[0].dmg.noSp);
+  assert.ok(h.runUntil(() => !u.alive && e.stats.attacks >= 2, 6));
+});
+
 test('畸变恶性瘤 (enemy_1138_tumor): blocking reduces blocker ASPD by ×0.2 directly, non-stacking across tumors, cleared when last tumor dies', () => {
   const h = fight({
     defs: { enemies: V11.enemies, chess: CHESS },
