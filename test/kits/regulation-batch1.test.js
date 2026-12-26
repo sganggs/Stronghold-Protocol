@@ -578,6 +578,30 @@ describe('regulation batch 1 kits', { concurrency: 1 }, () => {
     close(high.findBuff('sluggish').duration ?? 0, s2['attack@debuff_duration'], 0.05, 'alga sluggish');
   });
 
+  test('奥尔佳 S2: the taunt moves to her newest target, and hits on a target still under the effect do not renew it', (t) => {
+    const h = field(t, [{ charId: 'char_4245_alga', row: 10, col: 5, skillIndex: 1 }]);
+    const u = h.unit(1), dur = skillBb('char_4245_alga', 'skchr_alga_2')['attack@debuff_duration'];
+    const a = foe(h, [10, 6], { hpMul: 80 }), b = foe(h, [10, 7], { hpMul: 80 });
+    h.step();
+    cast(u);
+    u.atkCd = 1e9;
+    const hit = (target) => u.skill.spec.attack.onHit({ battle: h.battle, unit: u, target });
+    const taunted = () => [a, b].map((e) => !!e.findBuff('taunt'));
+    hit(a);
+    assert.deepEqual(taunted(), [true, false]);
+    h.run(dur / 2);
+    hit(b);
+    assert.deepEqual(taunted(), [false, true]);
+    assert.ok(a.findBuff('sluggish'), 'the 停顿 stays on the first target');
+    hit(a);
+    assert.deepEqual(taunted(), [false, true], 'the first target is still under the effect');
+    h.run(dur / 2);
+    hit(b);
+    h.run(dur / 2 + 0.1);
+    assert.deepEqual(taunted(), [false, false], 'over debuff_duration after it began');
+    assert.ok(b.findBuff('sluggish'));
+  });
+
   test('all nine fight for 60s without an exception', (t) => {
     const seats = [
       ['char_347_jaksel', 10, 4],

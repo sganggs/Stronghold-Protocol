@@ -4,7 +4,8 @@
 // that grid means she is one of the 干员 (the words say 周围8格). [ASSUMED] a token is not a 干员.
 // [ASSUMED] 精英及领袖 is an elite-rank enemy, a boss-rank enemy, or a boss tag. [ASSUMED] two of them at
 // the same ATK: the smaller id. [ASSUMED] S1 连续攻击两次 is the same attack's second hit (no times key);
-// both hits use atk_scale.
+// both hits use atk_scale. S2's hits put alga_2 on the target (EXTEND: a hit on a target still under it only prolongs it);
+// as it starts it ends this 奥尔佳's alga_2[taunt] on every enemy, then puts one on the target, for debuff_duration.
 
 import { absoluteRangeKeys } from '../../../targeting.js';
 import { installAura, num, talentBb, talentGrid } from '../shared/tier1.js';
@@ -12,6 +13,7 @@ import { COLS, chargeKind, gridOf, kitSkills, posDur } from '../shared/version.j
 
 const S1 = 'skchr_alga_1';
 const S2 = 'skchr_alga_2';
+const S2_MARK = 'alga:s2';
 
 function covers(unit, grid, ally) {
   if (!grid) return false;
@@ -58,7 +60,15 @@ function alga(_bb, chess) {
           onHit({ battle, unit, target }) {
             if (!target?.alive) return;
             if (dur > 0) battle.applyStatus(target, 'sluggish', { duration: dur, source: unit });
-            if (taunt) battle.applyStatus(target, 'taunt', { value: taunt, duration: dur > 0 ? dur : undefined, source: unit });
+            if (!taunt) return;
+            const held = target.findBuff(S2_MARK);
+            battle.addBuff(target, { key: S2_MARK, duration: dur > 0 ? dur : Infinity, refresh: 'extend', source: unit });
+            if (held) return;
+            for (const e of battle.enemies) {
+              const b = e.findBuff('taunt');
+              if (b && b.source === unit) battle.removeBuff(e, b);
+            }
+            battle.applyStatus(target, 'taunt', { value: taunt, duration: dur > 0 ? dur : undefined, source: unit });
           },
         },
       };
