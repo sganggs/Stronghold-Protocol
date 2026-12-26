@@ -361,6 +361,33 @@ test('浊心斯卡蒂: S3 = true damage in her + 海嗣 ranges, 鼓舞 +65 % of 
   checkInvariants(h.b);
 });
 
+test('浊心斯卡蒂 S3: each enemy takes the damage on its own clock — 0.9 s after it came in (0.85 s from a 海嗣), then every second', () => {
+  const h = battle({
+    units: [{ chessId: 'chess_char_6_04_a', row: 11, col: 4, carryState: { sp: 38 } }, { kind: 'token', tokenId: 'token_10017_skadi2_dedant', row: 10, col: 8, ownerUid: 1 }],
+    enemies: [{ key: 'enemy_dummy', pos: [11, 5] }, { key: 'enemy_dummy2', pos: [9, 9] }],
+  });
+  const u = h.unit('chess_char_6_04_a');
+  assert.ok(h.runUntil(() => u.skill.active, 5));
+  const t0 = h.b.time, times = new Map();
+  h.b.on('damaged', (c) => { if (c.dmg?.tags?.includes('tide')) times.set(c.target, [...(times.get(c.target) ?? []), Math.round((h.b.time - t0) * 30)]); });
+  const own = enemyAt(h, 'enemy_dummy'), far = enemyAt(h, 'enemy_dummy2');
+  h.run(0.4);
+  const late = h.spawn('enemy_dummy', { pos: [11, 5] });
+  const from = Math.round((h.b.time - t0) * 30);
+  h.run(3);
+  const near1 = (a, b) => a.length === b.length && a.every((x, i) => Math.abs(x - b[i]) <= 1);
+  assert.ok(near1(times.get(own), [27, 57, 87]), `her range: ${times.get(own)}`);
+  assert.ok(near1(times.get(far), [26, 56, 86]), `the 海嗣's range: ${times.get(far)}`);
+  assert.ok(near1(times.get(late).map((x) => x - from), [27, 57, 87]), `came in at ${from}: ${times.get(late)}`);
+  own.x = 0; own.y = 0;
+  h.run(0.2);
+  const n = times.get(own).length;
+  own.x = 5; own.y = 11;
+  h.run(0.6);
+  assert.equal(times.get(own).length, n, 'leaving drops the clock');
+  checkInvariants(h.b);
+});
+
 test('浊心斯卡蒂 S3: the drain empties her whatever the offset of the cast from the trait pulse (issue #1030)', () => {
   // The drain rides a 0.5 s pulse aligned to deployment. Casts that started and ended on a pulse drained 19 times and left
   // her on 5 %. Shift the cast across one pulse period in 0.05 s steps: every full cast must still drain her to 0.
