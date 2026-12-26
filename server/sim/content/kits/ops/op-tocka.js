@@ -27,8 +27,10 @@
 //   attack@projectile_range of it (a 中点判定 like the profession splash [ASSUMED]) take the arrow's damage (its attack
 //   scale, physical splash; an S3 attack's stun too [ASSUMED: an attack's on-hit stun reaches its whole area]), and everyone
 //   it hits gets 虚弱 −attack@t2_atk (the catalogue status: 同名效果取最高) for attack@t2_buff_duration s and
-//   t2_magic_atk_scale × her current ATK as arts damage every second meanwhile (BUFF damage, not dodgeable; first tick at
-//   1 s, ticking on after she leaves, one per 冻河 [ASSUMED]); an arrow that fizzles spends it [ASSUMED]. The attack is
+//   t2_magic_atk_scale × her ATK at the arrow's launch (projectile_chr_tocka_t2_logic CacheAtkToBBBehaviour) as arts damage
+//   every second meanwhile (BUFF damage, not dodgeable; first tick at 1 s, ticking on after she leaves; one per 冻河:
+//   T2Attack's tocka_mx_a[t2_dot] has `independentCharacterSource`, `overrideType` DEFAULT — laid again it waits for the one
+//   before it, laySnow); an arrow that fizzles spends it [ASSUMED]. The attack is
 //   chosen at launch: every target of each of her attacks queues a shot record (`mem.tockaShots`, one FIFO per enemy as
 //   黑键's stored energies, op-ebnhlz.js), shifted when that arrow lands (profile onEachHit).
 // - S1 一无所有之人 (AUTO, bb shield_atk_scale / shield_time / stun / max_target): "对范围内2名干员施加触发型效果（只选择未持有该
@@ -327,8 +329,33 @@ export default {
       if (applied && up(tocka)) battle.addBuff(tocka, { key: SNOW_READY, tags: ['talent'] });
     }
 
-    /** 雪的印痕's burst where one arrow of the armed attack landed on `main` (`hc`: resolveHit's per-victim context). */
-    const snowBurst = (battle, unit, main, hc) => {
+    /** The running 雪的印痕 DoT of `unit` on `e`, `time` s long; `next`: the end times of the ones waiting behind it. */
+    const runSnow = (battle, unit, e, amount, time, next) => battle.addBuff(e, {
+      key: SNOW_DOT + unit.id, duration: time, interval: 1, source: unit, tags: ['talent', 'dot'], data: { amount, next },
+      onTick: ({ battle: b, unit: t, buff }) => b.dealDamage({ source: unit, target: t, amount: num(buff.data.amount), type: 'arts',
+        attackType: 'BUFF', dodgeMode: 'ignore', tags: ['talent', 'dot', 'tocka:snow'] }),
+      onExpire: ({ battle: b, unit: t, buff }) => {
+        const left = buff.data.next.filter((end) => end > b.time + 1e-6);
+        if (left.length) runSnow(b, unit, t, buff.data.amount, left[0] - b.time, left.slice(1));
+      },
+    });
+    /**
+     * One 雪的印痕 DoT on `e`. A target runs one of hers at a time: a later one waits with its own time running down
+     * [ASSUMED] and starts its 1 s clock anew when the one before it ends [ASSUMED]; every one of them deals the highest
+     * value (tocka_mx_a[t2_dot] AssignBuffBlackboard MAX, `_includeDisableBuffs`).
+     */
+    const laySnow = (battle, unit, e, amount) => {
+      const cur = e.findBuff(SNOW_DOT + unit.id);
+      if (!cur || !(cur.timeLeft > 1e-6)) { runSnow(battle, unit, e, amount, weakDur, []); return; }
+      cur.data.amount = Math.max(cur.data.amount, amount);
+      cur.data.next.push(battle.time + weakDur);
+    };
+
+    /**
+     * 雪的印痕's burst where one arrow of the armed attack landed on `main` (`hc`: resolveHit's per-victim context, `atk`: her
+     * ATK when the arrow left).
+     */
+    const snowBurst = (battle, unit, main, hc, atk) => {
       const s3 = !!hc.isSkill && unit.skill?.id === S3; // an S3 attack: its scale and its stun
       const scale = (s3 ? num(b3['attack@atk_scale'], 1) : 1) * unit.s.atkScaleMul;
       const type = unit.profile?.dmgType === 'arts' ? 'arts' : 'phys';
@@ -344,23 +371,7 @@ export default {
       }
       for (const e of hit) {
         if (weakVal > 0 && weakDur > 0) battle.applyStatus(e, 'weaken', { duration: weakDur, value: weakVal, source: unit });
-        if (dotScale > 0 && weakDur > 0) {
-          // buff template tocka_mx_a[t2_dot]: the tick value is fixed at the buff's start (cached ATK × t2_magic_atk_scale) and a
-          // reapply EXTENDs it, keeping the higher value (AssignBuffBlackboard MAX) — round 107 kit audit: it read her live ATK
-          const amount = unit.s.atk * dotScale;
-          const cur = e.findBuff(SNOW_DOT + unit.id);
-          if (cur && cur.timeLeft > 1e-6) {
-            cur.timeLeft = Math.max(cur.timeLeft, weakDur);
-            cur.duration = Math.max(cur.duration, weakDur);
-            cur.data.amount = Math.max(num(cur.data.amount), amount);
-          } else {
-            battle.addBuff(e, {
-              key: SNOW_DOT + unit.id, duration: weakDur, interval: 1, source: unit, tags: ['talent', 'dot'], data: { amount },
-              onTick: ({ battle: b, unit: t, buff }) => b.dealDamage({ source: unit, target: t, amount: num(buff.data.amount), type: 'arts',
-                attackType: 'BUFF', dodgeMode: 'ignore', tags: ['talent', 'dot', 'tocka:snow'] }),
-            });
-          }
-        }
+        if (dotScale > 0 && weakDur > 0) laySnow(battle, unit, e, atk * dotScale);
         // [ASSUMED] the attack's on-hit stun reaches every victim of its area (the main target has it from the attack)
         if (s3 && e !== main) battle.applyStatus(e, 'stun', { duration: num(b3['attack@stun']), source: unit });
       }
@@ -417,7 +428,7 @@ export default {
             const q = unit.mem.tockaShots ?? (unit.mem.tockaShots = new Map());
             for (const t of targets) {
               if (!q.has(t.id)) q.set(t.id, []);
-              q.get(t.id).push({ snow, t: battle.time });
+              q.get(t.id).push({ snow, t: battle.time, atk: unit.s.atk });
             }
           }, { owner: unit });
           battle.on('death', ({ unit: e }) => { if (e.side === 'enemy') unit.mem.tockaShots?.delete(e.id); }, { owner: unit });
@@ -432,7 +443,7 @@ export default {
           while (q.length && q[0].t < battle.time - SHOT_MAX_AGE) q.shift(); // loop-cap: shrinks the queue
           const shot = q.shift();
           if (!q.length) shots.delete(victim.id);
-          if (shot && shot.snow) snowBurst(battle, unit, victim, hc);
+          if (shot && shot.snow) snowBurst(battle, unit, victim, hc, shot.atk);
         },
       },
       install(battle, unit) {

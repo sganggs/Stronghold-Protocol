@@ -344,6 +344,36 @@ test('T2 雪的印痕: after she places an effect her next attack bursts on its 
   }
 });
 
+test('T2 雪的印痕: its arts damage takes her ATK as the arrow leaves; laid again, the next one waits for the one before it and starts its own second then', () => {
+  const { h, u } = field({ tier: 5, skill: 0 });
+  const t1 = talentOf(5, false, 1), scale = t1['attack@t2_magic_atk_scale'], dur = t1['attack@t2_buff_duration'];
+  h.b.addBuff(u, { key: 'test:noSp', flags: { noSp: true } });
+  const e = h.spawn('dummy', { pos: [10, 7] });
+  h.step();
+  u.atkCd = 1e9;
+  const shoot = () => { h.b.addBuff(u, { key: 'tocka:snow' }); assert.equal(h.b.forceAttack(u), true); };
+  const lands = () => h.hooksOf('statusApplied').filter((c) => c.status === 'weaken' && c.target === e);
+  const ticks = () => h.hooksOf('damaged').filter((c) => c.target === e && c.dmg.tags?.includes('tocka:snow') && c.type === 'arts');
+  shoot();
+  const atk = u.s.atk;
+  h.b.addBuff(u, { key: 'test:atk', mods: { atkPct: 1 } });   // while the arrow flies
+  assert.equal(lands().length, 0);
+  assert.ok(h.runUntil(() => lands().length === 1, 1));
+  h.b.removeBuff(u, 'test:atk');
+  h.run(0.5); shoot();
+  h.run(1.5); shoot();
+  h.run(dur + 3);
+  assert.equal(lands().length, 3);
+  for (const c of ticks()) approx(c.amount, atk * scale, 'her ATK at the launch');
+  // the first runs its whole time; the second ends before a second of its own; the third takes over there and ticks once
+  const [l1, l2] = lands().map((c) => c.t), at = (s) => Math.round(s * 30);
+  const got = ticks().map((c) => at(c.t - l1));
+  assert.deepEqual(got.slice(0, dur), Array.from({ length: dur }, (_, i) => 30 * (i + 1)));
+  assert.equal(got.length, dur + 1);
+  assert.ok(Math.abs(got[dur] - at(l2 - l1 + dur + 1)) <= 1, `${got[dur]} vs ${at(l2 - l1 + dur + 1)}`);
+  done(h);
+});
+
 test('S2 意欲呼啸之心 (AUTO): at full SP the effect goes on the latest created ally operator of the field — not her, not one casting, holding it or her ASPD, with a passive or no skill; nobody legal ⇒ no cast', () => {
   for (const f of FORMS_ALL) {
     const [tier, elite] = f;
