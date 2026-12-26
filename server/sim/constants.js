@@ -166,8 +166,11 @@ export const COLD_FREEZE_DURATION = 3;
 export const LEVITATE_HALF_WEIGHT = 3;
 /** 抵抗 (ba.buffres): default share of a resisted status's duration that is removed (0.5 = 减半). */
 export const RESIST_DEFAULT = 0.5;
-/** 抵抗: a resisting unit loses one 麻痹 stack every RESIST_PALSY_DECAY seconds ("麻痹等状态每5秒流失1层"). */
-export const RESIST_PALSY_DECAY = 5;
+/**
+ * 抵抗: a unit with 麻痹 and 抵抗 loses a stack every PALSY_RESIST_INTERVAL × (1 − 抵抗) s (`palsy_resistance_timer.interval` of the
+ * buff table's palsy[stack]; 5 s at the usual 50 %, "麻痹等状态每5秒流失1层").
+ */
+export const PALSY_RESIST_INTERVAL = 10;
 export const COLD_ASPD = -30;
 export const FREEZE_RES_DOWN = 15;
 

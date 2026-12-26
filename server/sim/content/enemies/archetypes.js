@@ -119,7 +119,7 @@ function pathKeysAhead(e) {
 const noAirTargets = () => ({ spawn(b, e) { e.profile.canTarget = (u) => !u.isFlying; } });
 
 /**
- * 抵抗 (ba.buffres, the engine `resist` status: control durations halved, 麻痹 loses 1 stack every 5 s) + optional
+ * 抵抗 (ba.buffres, the engine `resist` status: control durations halved, 麻痹 loses stacks over time) + optional
  * immunities. Value from the talent's `Buff.one_minus_status_resistance` when present (−0.5 ⇒ half).
  */
 const resist = (immune = []) => ({

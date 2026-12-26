@@ -327,7 +327,6 @@ export class BattleStatus {
       return { ...kept, tail: after(tail.tail, kept.until) };
     };
     const make = (v, dur, tail, s = null) => ({
-      ...(tpl.buff || null),   // extra buff fields of the status (抵抗: the 麻痹 decay tick)
       key, duration: dur, refresh: 'replace', mods: tpl.mods(v), flags: tpl.flags || null, status: tpl.plain ? null : key,
       visible: !tpl.plain, source,
       data: entry(v, s, { tail }),

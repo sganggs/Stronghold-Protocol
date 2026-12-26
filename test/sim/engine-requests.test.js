@@ -238,19 +238,31 @@ test('resist: halves control statuses (not stat debuffs), never compounds, keeps
   checkInvariants(h.b);
 });
 
-test('resist: a resisting enemy loses one 麻痹 stack every 5 s; the value scales the cut', () => {
+test('resist: with 抵抗 v an enemy loses one 麻痹 stack every 10 × (1 − v) s from the moment it has both; the value scales the cut', () => {
   const h = makeBattle({ defs: { enemies: { enemy_dummy: dummy() } }, units: [], content: 'none', autoFinish: false });
   h.step();
+  /** The ticks from now to each loss of a stack, until the 麻痹 is gone. */
+  const losses = (x) => {
+    const out = [];
+    for (let i = 1, n = x.findBuff('palsy').stacks; n > 0 && i < 1200; i++) {
+      h.step();
+      const left = x.findBuff('palsy')?.stacks ?? 0;
+      if (left < n) out.push(i);
+      n = left;
+    }
+    return out;
+  };
+  const half = h.spawn('enemy_dummy', { pos: [10, 7] });
+  h.b.applyStatus(half, 'palsy', { value: 3 });
+  h.run(12);
+  assert.equal(half.findBuff('palsy').stacks, 3, 'none lost without 抵抗');
+  h.b.applyStatus(half, 'resist', { value: 0.5 });
+  assert.deepEqual(losses(half), [150, 300, 450], 'every 5 s at the usual half');
   const e = h.spawn('enemy_dummy', { pos: [10, 5] });
   h.b.applyStatus(e, 'resist', { value: 0.25 });
+  h.run(3);
   h.b.applyStatus(e, 'palsy', { value: 3 });
-  assert.equal(e.findBuff('palsy').stacks, 3);
-  h.run(5.05);
-  assert.equal(e.findBuff('palsy').stacks, 2);
-  h.run(5);
-  assert.equal(e.findBuff('palsy').stacks, 1);
-  h.run(5);
-  assert.equal(e.findBuff('palsy'), null);
+  assert.deepEqual(losses(e), [225, 450, 675], 'every 7.5 s at a quarter, not from when the 抵抗 came');
   h.b.applyStatus(e, 'cold', { duration: 4 });
   approx(e.findBuff('cold').timeLeft, 3, 1e-9, 'value 0.25 ⇒ ×0.75');
   h.b.applyStatus(e, 'resist', { value: 0.5, duration: 1 }); // stronger: takes over, the weaker one resumes after

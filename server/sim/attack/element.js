@@ -44,7 +44,7 @@
 // = "一次等同于自身最大元素值的全类型元素损伤治疗"). Sleeping units (沉睡: 无敌) take no damage unless the attacker's profile
 // has `hitSleep` or the damage carries `ignoreSleep`.
 
-import { MIN_DAMAGE_RATIO, ELEMENT, ELEMENT_ORDER, PALSY_MAX, TICK } from '../constants.js';
+import { MIN_DAMAGE_RATIO, ELEMENT, ELEMENT_ORDER, PALSY_MAX, PALSY_RESIST_INTERVAL, TICK } from '../constants.js';
 import { hasHp, sleepBlocks, liftoffEvades } from './helpers.js';
 
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -258,10 +258,30 @@ function resolveBurst(battle, source, target, el, credit) {
   }
 }
 
+/**
+ * 抵抗 takes the stacks of a 麻痹 off one by one: the template's `palsy_resistance_timer` starts once the unit has both, takes its interval
+ * from the 抵抗 as it starts and after each stack, and ends when it runs out with the 抵抗 gone. [ASSUMED] the interval's formula.
+ */
+function resistedPalsyDecay({ battle, unit, buff, dt }) {
+  const resist = battle.resistOf(unit);
+  const interval = () => Math.max(TICK, PALSY_RESIST_INTERVAL * (1 - resist));
+  if (!buff._decayEvery) {
+    if (!(resist > 0)) return;
+    buff._decayEvery = interval();
+    buff._acc = 0;
+  }
+  buff._acc += dt;
+  if (buff._acc < buff._decayEvery - 1e-9) return;
+  if (!(resist > 0)) { buff._decayEvery = 0; return; }
+  buff._acc -= buff._decayEvery;
+  buff._decayEvery = interval();
+  if (--buff.stacks <= 0) battle.removeBuff(unit, buff); else unit.markDirty();
+}
+
 /** Add `n` 麻痹 stacks (at most PALSY_MAX). */
 export function palsyBuff(n) {
   const stacks = Math.max(1, Math.min(PALSY_MAX, Math.floor(Number.isFinite(n) ? n : 1)));
-  return { key: 'palsy', refresh: 'stack', stacks, maxStacks: PALSY_MAX, visible: true, status: 'palsy' };
+  return { key: 'palsy', refresh: 'stack', stacks, maxStacks: PALSY_MAX, visible: true, status: 'palsy', onTick: resistedPalsyDecay };
 }
 
 /**
