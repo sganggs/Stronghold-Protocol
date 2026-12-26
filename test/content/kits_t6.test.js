@@ -247,6 +247,21 @@ test('圣聆初雪: S3 诱导 — enemies in range become unblockable and WALK (
   checkInvariants(h.b);
 });
 
+test('圣聆初雪: S3 lures to her own tile or the four next to it, not to a diagonal one', () => {
+  const h = battle({
+    units: [{ chessId: 'chess_char_6_02_a', row: 10, col: 4, carryState: { sp: 56 } }],
+    enemies: [{ key: 'enemy_walker', pos: [11, 5], route: { motion: 'WALK', start: [11, 5], end: [11, 9], checkpoints: [] } }],
+  });
+  const u = h.unit('chess_char_6_02_a');
+  assert.ok(h.runUntil(() => u.skill.active, 2));
+  const { r, c } = enemyAt(h, 'enemy_walker').findBuff('attract').data.attract;
+  assert.equal(Math.abs(r - 10) + Math.abs(c - 4), 1, `[${r}, ${c}]`);
+  h.run(4);
+  const e = enemyAt(h, 'enemy_walker');
+  assert.ok(Math.hypot(e.x - u.x, e.y - u.y) <= 1 + 1e-6, 'she draws it to a side of her tile');
+  checkInvariants(h.b);
+});
+
 test('圣聆初雪: S3 180 % group arts attacks; 圣山的祝福 prevents death once and freezes range', () => {
   const h = battle({
     units: [{ chessId: 'chess_char_6_02_a', row: 10, col: 4, carryState: { sp: 55 } }],
