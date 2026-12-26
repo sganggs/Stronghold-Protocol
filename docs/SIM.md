@@ -743,6 +743,9 @@ one of n and a half counts as n + 1.
 - An operator with a blow of its own for the enemies it blocks (`blocked` without `same`: 银灰's Combat, DESIGN §37.545) keeps two intervals
   (`changeBlow`, `altCd`).
 
+Moments a kit times itself, all from the client's prefabs and templates:
+- 车尔尼 S2 stops attacking `interval` s (18.6) into the skill and deals its closing burst 0.5 s later; the ATK stacks stay until the skill ends at 20 s.
+
 The clip is the model's (data `attackAnim`, or `skillAnims[index]` while that skill runs — an instant skill's "next attack" until that attack is made;
 not a passive, not the client's 0.5 s skill window: tools/build-data.mjs from the Spine skeletons, server/plugins/officialUnitBuilder.js
 attackClipsOf), with the client's timing beside it (docs/ASSETS.md "Attack timing"). Which clip a skill attacks with is the client's own data

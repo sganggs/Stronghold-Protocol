@@ -672,8 +672,30 @@ test('pianst S2 stacks and bursts the enemy on his tile', () => {
   h.battle.dealDamage({ source: e, target: u, amount: 100, type: 'phys' });
   approx(lost(hp, u), 10, 1e-4, 'two minimum hits');
   approx(u.s.atk, 700, 1e-4, 'two stacks');
+  const from = u.skill.lastStart;
+  e.atkCd = 999;
+  h.run(from + 19 - h.battle.time);
+  const before = e.hp;   // (his own attacks end as the closing blow starts, 18.6 s into the skill)
+  struck(h, () => e.hp < before);
+  const at = h.battle.time - from;
+  assert.ok(at > 19.09 && at < 19.17, `18.6 s, then 0.5 s of the blow: ${at}`);
+  assert.ok(u.skill.active, 'the skill runs on to 20 s');
+  approx(lost(before, e), 700 * 1.7, 1e-4, 'burst');
+  assert.ok(h.runUntil(() => !u.skill.active, 1));
+  approx(lost(before, e), 700 * 1.7, 1e-4, 'one burst');
+});
+
+test('pianst S2 ended before its closing blow has none', () => {
+  const h = battle([op(1, ID.pianst, 5, 1)]);
+  const e = foe(h.battle, 9, 5, { atk: 0, hp: 20000 });
+  h.battle.on('battleStart', () => { h.unit(1).atkCd = 999; });
+  h.step();
+  const u = h.unit(1);
+  assert.ok(open(u));
+  h.step();
   u.skill.stop();
-  approx(lost(20000, e), 700 * 1.7, 1e-4, 'burst');
+  h.run(1 / 30);
+  assert.equal(e.hp, 20000);
 });
 
 test('pianst elite trait adds 10% ATK arts when he is hit', () => {
