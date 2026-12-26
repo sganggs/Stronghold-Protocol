@@ -317,7 +317,6 @@ test('风絮: liftoff heal, extra airborne ally, splash', (t) => {
 
   const s2 = fight('char_4222_taraxa', {
     skill: 1, capture: true, enemies: false, col: 4,
-    // She is airborne and inside her own range, so she must not be the first ally the extra-target scan sees.
     before: [ally(2, 'char_195_glassb', 9, 3, 0.2)],
     allies: [
       ally(3, 'char_195_glassb', 11, 5, 0.7),
@@ -325,7 +324,7 @@ test('风絮: liftoff heal, extra airborne ally, splash', (t) => {
     ],
     setup(b) {
       b.on('deploy', (ctx) => {
-        if (ctx.unit.uid === 2) b.addBuff(ctx.unit, { key: 'test:fly', flags: { liftoff: true } });
+        if (ctx.unit.uid === 2) b.addBuff(ctx.unit, { key: 'test:fly', flags: { liftoff: true, blockFly: true } });
       });
     },
   });
@@ -348,6 +347,26 @@ test('风絮: liftoff heal, extra airborne ally, splash', (t) => {
   // the splash heal flies from the healed ally at 5 tiles/s: 1 tile is 6 ticks, and it first moves the tick after it was made
   const ticks = (a, b) => Math.round((b.t - a.t) * 30);
   assert.equal(ticks(primaryHeal, splashHeal), 7);
+});
+
+test('风絮 S2: allies that block flyers come first, and a heal of one brings a second heal of the most injured other', (t) => {
+  use(t);
+  /** The allies her first S2 heal attack is aimed at. */
+  const picked = (allies, flying) => {
+    const h = fight('char_4222_taraxa', { skill: 1, enemies: false, col: 4, allies,
+      setup(b) { b.on('deploy', (ctx) => { if (flying.includes(ctx.unit.uid)) b.addBuff(ctx.unit, { key: 'test:fly', flags: { liftoff: true, blockFly: true } }); }); } });
+    began(h);
+    const w = h.unit(1);
+    let got = null;
+    h.b.on('attack', (c) => { if (c.attacker === w && c.isSkill) got ??= c.targets.map((a) => a.uid); });
+    assert.equal(w.skill.activate('manual'), true);
+    assert.ok(h.runUntil(() => got, 4));
+    return got;
+  };
+  const three = [ally(2, 'char_195_glassb', 9, 5, 0.6), ally(3, 'char_195_glassb', 11, 5, 0.4), ally(4, 'char_195_glassb', 10, 5, 0.2)];
+  assert.deepEqual(picked(three, [2]), [2, 4], 'the one in the air first, then the most injured on the ground');
+  assert.deepEqual(picked(three, []), [4], 'nobody blocks flyers: one heal');
+  assert.deepEqual(picked(three.slice(0, 1), [2]), [2], 'nobody else is injured: one heal');
 });
 
 /** 罗比菈塔 at (10, 7) facing right, with 造型仪 on the board: [row, col, dir]. */
