@@ -748,7 +748,12 @@ not a passive, not the client's 0.5 s skill window: tools/build-data.mjs from th
 attackClipsOf), with the client's timing beside it (docs/ASSETS.md "Attack timing"). Which clip a skill attacks with is the client's own data
 (DESIGN §37.543): a skill without one swings its ordinary clip — in the time of its own ability when that makes the attack (`ReplacementSkill`: 能天使 S1, 银灰 S1) —, and a clip that plays once for the cast (`cast`) is the next attack's only. The strike
 is the attack the swing started — its profile then: a skill attack stays one if the skill ends during the wind-up, a "next attack" cast meanwhile waits
-for the next swing; the unit's stats are read at the hit. Kit-made attacks (`forceAttack`) strike at once; a kit's own attack loop asks
+for the next swing; the unit's stats are read at the hit. An operator's attack of several hits (`hits`, `hitsFn`: 陈, 风笛 S3, 至简 S2 …) makes
+each on its own strike frame of the clip (`attackAnim` / `skillAnims` `more`) or `gap` s after the one before (`unit.volley`, `volleyTick`), on
+the targets of the first that still stand; without either they come at once. How many they are is settled with the first hit; they share the attack's id and damage
+rolls. The `attack` hook, its SP and bullet come with the first hit (a "next attack": with the last, as its skill ends); statuses, splash,
+chain, `onEachHit` and `onHit` once, with the last hit or the one the target falls to [ASSUMED]. What breaks the attack off — a stun, 缴械,
+a cast, another mode — costs the hits still to come. Kit-made attacks (`forceAttack`) strike at once; a kit's own attack loop asks
 `attackDue` / `attackUnused` and starts the interval with `restartAttackCycle`. SkillSpec `attack.attackTime` (s) gives a skill's attacks a time of their
 own that the attack speed does not change (逻各斯 S2).
 
@@ -1595,6 +1600,7 @@ Element conventions of the kits (user playtest #5 #3; official term dictionary: 
   attack: { dmgType, atkScale, healScale, splashRadius, splashScale, hits, funnelMul, funnelBodyHits, projectile, maxTargets, dmgMul,
             chain: {count, falloff, radius, sluggish}, heal: {mode, count, falloff, hpAtMost /* targets at or below this HP ratio only */}, onHitStatus: {key, duration, value},
             onHit(ctx),                           // once per attack (main target; target may be null for a splash landing)
+            onStrike(ctx),                        // after each of the `hits` on the main target, ctx += { strike: 0 … }
             onEachHit(ctx) },                     // per victim: main, every splash / chain victim — ctx += { dealt, kind:'main'|'splash'|'chain', isSplash, isChain, main, attackId }
                                                   // (overrides the profession profile while active; profiles may define onEachHit(b, u, victim, hctx) too)
   onStart(ctx), onEnd(ctx) /* mods & range still applied */, onHit(ctx), onAttack(ctx) /* ctx.noAmmo */, onTick(ctx),
@@ -1915,8 +1921,8 @@ Unknown subprofessions fall back to the profession default (test `professions.te
   心虚设计师 publishes (`mem.publishFacing`): the model applies the older snapshot's sign while it is not sliding.
 - `drainEvents()` tuples: `['spawn', UnitInfo]` (first appearance), `['deploy', id]` (every (re)deploy and 【移动】 — the
   client plays the deploy and its interpolation snaps instead of sliding), `['swing', src, tgt, projKind, s, 1?]` (display only: a wound-up
-  attack starts and strikes in `s` s, the last element for several targets — the page plays its clip from here, DESIGN §37.557), `['atk', src, tgt, projKind, s]`
-  (`s`: the seconds until its hit, 0 at once, DESIGN §37.558; `none|arrow|bolt|bomb|lob|orb|drone|enemy|boomerang|droneBomb|chain|chainHeal`; a boomerang's way back has no event —
+  attack starts and strikes in `s` s, the last element for several targets — the page plays its clip from here, DESIGN §37.557), `['atk', src, tgt, projKind, s, 1?]`
+  (`s`: the seconds until its hit, 0 at once, DESIGN §37.558; the last element: a later shot of an attack of several hits; `none|arrow|bolt|bomb|lob|orb|drone|enemy|boomerang|droneBomb|chain|chainHeal`; a boomerang's way back has no event —
   the renderer flies it back to the thrower at `BOOMERANG_RETURN_SPEED`; an enemy's `profile.shot` may name another
   kind, e.g. `mortar` for 帝国炮火先兆者, for which the renderer flies no projectile (官方特效: its cast row only) — its fx
   `bombardShell` is the shell, its `bombard` the landing), `['dmg', tgt,

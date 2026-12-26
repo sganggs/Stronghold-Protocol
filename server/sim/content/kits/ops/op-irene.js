@@ -81,12 +81,9 @@ export default {
           kind: num(skillRec(chess, S1)?.maxChargeTime, 1) > 1 ? 'charges' : 'instant',
           attack: {
             atkScale: num(b1.atk_scale, 1),
-            hits: 1, // the first strike; the follow-up below (Skill_1 clip: two OnAttack)
-            onEachHit({ battle, unit, target, kind, attackId }) {
-              if (kind !== 'main' || !target || target.side !== 'enemy' || !target.alive) return;
-              levitate(battle, unit, target, num(b1.levitate));
-              if (!target.alive || !unit.alive) return;
-              battle.dealDamage(unit, target, { amount: unit.s.atk * num(b1.atk_scale, 1) * unit.s.atkScaleMul, type: 'phys', isAttack: true, isSkill: true, attackId, tags: ['skill'] });
+            hits: 2, // the clip's two strike frames (Skill_1): the first sends the target up, the second finds it there
+            onStrike({ battle, unit, target, strike }) {
+              if (strike === 0 && target.side === 'enemy') levitate(battle, unit, target, num(b1.levitate));
             },
           },
         },

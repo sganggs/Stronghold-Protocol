@@ -548,6 +548,7 @@ describe('regulation batch 1 kits', { concurrency: 1 }, () => {
     cast(u);
     u.atkCd = 0;
     struck(h, () => e.hp < hp0 - 0.5);
+    struck(h, () => !u.skill.active);   // (the second hit)
     const mul = e.blockedBy === u ? 1 : (u.profile.unblockedScale ?? 1);
     close(hp0 - e.hp, u.s.atk * s1.atk_scale * mul * 2, 0.05, 'alga s1');
 

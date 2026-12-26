@@ -1285,6 +1285,7 @@ test('山 S3 震地碎岩击: BAT +0.7 s, ATK +, double hits on up to 3 enemies,
     assert.ok(h.runUntil(() => attacks(h, u, (c) => c.isSkill).length > 0, 5));
     const a = attacks(h, u, (c) => c.isSkill)[0];
     assert.equal(a.targets.length, bb['attack@max_target']);
+    h.run(0.5);   // (the second hit, which pushes)
     for (const t of a.targets) assert.equal(dealt(h, u, (c) => c.target === t && c.dmg.isSkill).length, 2, 'double hit');
     const moved = h.b.enemies.filter((e, i) => Math.hypot(e.x - pos0[i][0], e.y - pos0[i][1]) > 0.4);
     assert.equal(moved.length, bb['attack@max_target'], 'pushed');

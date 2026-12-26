@@ -5,7 +5,7 @@
 // data build turns it into the records' attack clips (server/plugins/officialUnitBuilder.js attackClipsOf) and the page plays by it.
 import { readFileSync } from 'node:fs';
 
-/** @typedef {{ max?: number, group?: 1, fill?: 1, first?: string, begin?: string, then?: string, loop?: 1, delay?: number, empty?: 1, late?: 1 | 2, shot?: number, life?: number, same?: 1 }} AttackTiming */
+/** @typedef {{ max?: number, group?: 1, fill?: 1, first?: string, begin?: string, then?: string, loop?: 1, delay?: number, empty?: 1, late?: 1 | 2, shot?: number, life?: number, next?: 1, gap?: number, same?: 1 }} AttackTiming */
 /** @type {Readonly<Record<string, Record<string, { attack?: AttackTiming, blocked?: AttackTiming }> & { speed?: Record<string, number> }>>} */
 export const ATTACK_TIMING = Object.freeze(JSON.parse(readFileSync(new URL('./attack-timing.json', import.meta.url), 'utf8')));
 

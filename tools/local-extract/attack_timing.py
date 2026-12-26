@@ -20,6 +20,8 @@ of its own (`_combat`); beside the modes "speed": { clip: n }, the clips its ani
   "late": 1    its targets are picked as it strikes (`_selectTargetTiming` 1, 3; 2: only when the one it had is gone), not as it starts
   "shot": v    its projectile flies v tiles per second; 0: it has none, the hit comes with the strike
   "life": s    … it does not fly: the hit comes s seconds after the strike, whatever the distance
+  "next": 1    an attack of several hits (`_additionalTimes`): each further one waits for the clip's next strike frame (`_waitAttackEventForAllAttacks`)
+  "gap": s     … or comes s seconds after the one before (`_triggerDelta`; absent for 0: they come together)
   "same": 1    (of "blocked") the same ability picks between the two: one interval for both
 (nothing for an attack that is none: an aura, an ability without a clip)
 
@@ -72,6 +74,15 @@ def leaf_row(leaf, parts, grouped, shots, clip):
     return row
 
 
+def further_hits(leaf):
+    """When the hits after the first come (see the header), of an ability that has any."""
+    if not leaf.get('_additionalTimes'):
+        return {}
+    if leaf.get('_waitAttackEventForAllAttacks'):
+        return {'next': 1}
+    return {'gap': round(leaf['_triggerDelta'], 3)} if leaf.get('_triggerDelta') else {}
+
+
 def attack_rows(ref, rows, shots, clip):
     """{'attack': row, 'blocked'?: row} of one attack ability; {} when it is none."""
     fields, paths = {pid: f for _, pid, f in rows}, {pid: p for p, pid, _ in rows}
@@ -89,7 +100,8 @@ def attack_rows(ref, rows, shots, clip):
         return {'attack': row(free), 'blocked': {**row(blow), 'same': 1}}
     # (one with a clip before a helper without: 桑特拉's group first tells the operator whom it is linked to)
     first = row(next((p for p in leaves if fields[p].get('_animKey')), leaves[0])) if leaves else None
-    return {'attack': first} if first is not None else {}
+    # (of a group too, whose usual attack hits once: 仇白's second blow, 罗小黑's double one)
+    return {'attack': {**first, **next((m for m in map(further_hits, (fields[p] for p in leaves)) if m), {})}} if first is not None else {}
 
 
 def modes_of(objects, node):

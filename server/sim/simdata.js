@@ -261,7 +261,7 @@ export function immuneSet(v, extra = null) {
 /** The numbers of an attack clip's timing (data: tools/assets/attack-timing.mjs) and what each may be. */
 const SWING_TIMING = Object.freeze({ max: (v) => v === -1 || v >= 0.1, group: (v) => v === 1, delay: (v) => v >= 0, empty: (v) => v === 1,
   late: (v) => v === 1 || v === 2, shot: (v) => v >= 0, life: (v) => v >= 0, same: (v) => v === 1, fill: (v) => v === 1,
-  lead: (v) => v > 0, loop: (v) => v === 1 });
+  lead: (v) => v > 0, loop: (v) => v === 1, gap: (v) => v > 0 });
 
 /**
  * data `attackAnim` → { dur, hit } (hit null = none: half the clip, enemies) with the client's timing of that attack (SWING_TIMING), or
@@ -275,6 +275,8 @@ function normAttackAnim(a) {
   for (const [k, ok] of Object.entries(SWING_TIMING)) if (Number.isFinite(a[k]) && ok(a[k])) c[k] = a[k];
   const then = a.then && !a.then.then && !a.then.blocked ? normAttackAnim(a.then) : null;
   if (then) c.then = then;
+  const more = Array.isArray(a.more) ? a.more.map(Number).filter((h) => h >= c.hit && h <= dur) : [];
+  if (c.hit != null && more.length) c.more = more;
   const blow = a.blocked && !a.blocked.blocked ? normAttackAnim(a.blocked) : null;
   return blow ? { ...c, blocked: blow } : c;
 }

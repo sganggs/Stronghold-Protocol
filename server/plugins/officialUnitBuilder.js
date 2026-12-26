@@ -48,14 +48,14 @@ function strikeClip(model, clip, bare = false) {
  * the clip of all its ordinary attacks while that skill is the one carried (引星棘刺 S3, 望 S2, 傀影 S2), or that clip where those
  * of the running skill are others. `attackAnim` is absent when the attack clip has no strike frame and the client's timing is not known.
  * Each clip has the client's timing beside it where it is known (the model's `anims.timing`: tools/assets/attack-timing.mjs — `max`,
- * `group`, `fill`, `lead`, `loop`, `then`, `delay`, `empty`, `late`, `shot`, `life`; §37.557, §37.558).
+ * `group`, `fill`, `lead`, `loop`, `then`, `delay`, `empty`, `late`, `shot`, `life`; §37.557, §37.558),
+ * with the hits after the first of an attack that makes several: `more` [s, …] on the clip's later strike frames, or `gap` s apart.
  * An operator that strikes with another clip while it blocks an enemy (its mode's `_combat` ability: 银灰's Combat beside his
  * Attack; render/attackVariety.js, the same table the client plays by) has it as `blocked` { clip, dur, hit, … } (§37.545), an
  * ability of its own with an interval of its own, or with `same` one that shares the interval (号角); of a pool of clips the first counts.
  * Without a strike frame the sim strikes as the swing starts (server/sim/ai.js allyWindup, §37.522). The Back skeleton and
- * the Attack_Down clips are not read (3 of 272 operators differ from the Front one); a clip's later OnAttack events
- * neither (the sim resolves one attack at once).
- * @typedef {{ max?: number, group?: 1, fill?: 1, lead?: number, loop?: 1, then?: { clip: string, dur: number, hit?: number }, delay?: number, empty?: 1, late?: 1 | 2, shot?: number, life?: number }} SwingTiming
+ * the Attack_Down clips are not read (3 of 272 operators differ from the Front one).
+ * @typedef {{ max?: number, group?: 1, fill?: 1, lead?: number, loop?: 1, then?: { clip: string, dur: number, hit?: number }, delay?: number, empty?: 1, late?: 1 | 2, shot?: number, life?: number, more?: number[], gap?: number }} SwingTiming
  * @typedef {{ clip: string, dur: number, hit?: number, cast?: true, carried?: true | SwingClip, blocked?: { clip: string, dur: number, hit?: number, same?: 1 } & SwingTiming } & SwingTiming} SwingClip
  * @param {any} model
  * @param {string|null} [charId] an operator's: its swing rules
@@ -68,10 +68,14 @@ export function attackClipsOf(model, charId = null, modes = null) {
   const variety = attackVarietyOf(charId);
   const first = (pick) => (typeof pick === 'string' ? pick : pick?.clips?.[0]);
   const timing = model.anims?.timing;
+  /** The strike frames of a clip after its first, `begin` s after the start of the attack. */
+  const later = (clip, begin = 0) => { const h = model.hits?.[clip]; return h?.length > 1 ? { more: h.slice(1).map((s) => cleanNum(begin + clipTime(model, clip, s))) } : null; };
+  /** … and those of a skill's one attack on it, `begin` s after its start (the role's `timing`: castClipsOf). */
+  const castLater = (t, begin = 0) => (!t || t.own ? null : t.events ? later(t.clip, begin) : t.more?.[1] > 0 ? { gap: t.more[1] } : null);
   /** A timing row beside its clip: the clips it names become their lengths. */
-  const timed = ({ first: lead, then, ...how } = {}) => {
+  const timed = ({ first: lead, then, next: each, ...how } = {}, clip = null) => {
     const s = lead ? clipTime(model, lead, model.animations?.[lead]) : 0, next = then ? strikeClip(model, then, true) : null;
-    return { ...how, ...(s > 0 ? { lead: s } : null), ...(next ? { then: next } : null) };
+    return { ...how, ...(s > 0 ? { lead: s } : null), ...(next ? { then: next } : null), ...(each ? later(clip) : null) };
   };
   /** The clip of a swing in `mode` whose role plays `loop`: free, and while it blocks. */
   const swing = (mode, loop, bare = false) => {
@@ -82,15 +86,15 @@ export function attackClipsOf(model, charId = null, modes = null) {
     const c = strikeClip(model, first(rule?.free) ?? loop, any) ?? strikeClip(model, loop, any);
     if (!c) return null;
     const b = rule?.blocked ? strikeClip(model, first(rule.blocked), !!how.blocked) : null;
-    if (how.blocked) return { ...c, ...timed(how.attack), blocked: { ...(b ?? c), ...timed(how.blocked) } };
-    const free = { ...c, ...timed(how.attack) };
-    return b && (b.dur !== c.dur || b.hit !== c.hit) ? { ...free, blocked: { ...b, ...timed(how.attack), same: 1 } } : free;
+    if (how.blocked) return { ...c, ...timed(how.attack, c.clip), blocked: { ...(b ?? c), ...timed(how.blocked, (b ?? c).clip) } };
+    const free = { ...c, ...timed(how.attack, c.clip) };
+    return b && (b.dur !== c.dur || b.hit !== c.hit) ? { ...free, blocked: { ...b, ...timed(how.attack, b.clip), same: 1 } } : free;
   };
   /** The timing of a cast's row (OPERATOR_CASTS) as a swing has it. */
   const castTiming = (t) => ({ ...(t.fit === 'stretch' ? { max: -1 } : t.max ? { max: t.max } : null), ...(t.delay ? { delay: t.delay } : null), ...(t.empty ? { empty: 1 } : null), ...(t.aim ? { late: t.aim === 'lost' ? 2 : 1 } : null),
     ...(t.shot != null ? { shot: t.shot } : t.life != null ? { life: t.life } : null) });
   /** The swing of a cast that takes an attack's place on the attack's own clip. */
-  const castSwing = (t) => { const c = strikeClip(model, t.clip, true); return c && { ...c, ...castTiming(t) }; };
+  const castSwing = (t) => { const c = strikeClip(model, t.clip, true); return c && { ...c, ...castLater(t), ...castTiming(t) }; };
   const a = model.anims?.attack;
   const own = a && a.via !== 'idle';
   const base = own ? swing('Default', a.loop) : null;
@@ -119,7 +123,7 @@ export function attackClipsOf(model, charId = null, modes = null) {
       c.dur = cleanNum(begin + c.dur);
       if (c.hit != null) c.hit = cleanNum(begin + c.hit);
       c.cast = true;
-      if (s.timing) Object.assign(c, castTiming(s.timing));
+      Object.assign(c, castLater(s.timing, begin), s.timing ? castTiming(s.timing) : null);
     }
     skills[i] = c;
   }

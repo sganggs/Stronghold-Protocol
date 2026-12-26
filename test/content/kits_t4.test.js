@@ -246,7 +246,7 @@ test('寒芒克洛丝 S2: 2-shot, 4-shot after 40 hits; 中的 crits ×1.5 + 0.2
   h.runUntil(() => !u.skill.active, 40);
   const hits = dmgBy(h, u).slice(n0);
   const groups = new Map();
-  for (const c of hits) groups.set(c.t, (groups.get(c.t) ?? 0) + 1);
+  for (const c of hits) groups.set(c.dmg.attackId, (groups.get(c.dmg.attackId) ?? 0) + 1);
   const sizes = [...groups.values()];
   assert.equal(sizes[0], 2, 'double shot');
   assert.ok(sizes.includes(4), 'quad shot after 40 hits');
@@ -271,7 +271,7 @@ test('风笛 S2: next attack 145 % twice; 精密填弹 extra target ×1.3; 军�
   h.run(30);
   const atk = u.s.atk;
   const byAttack = new Map();
-  for (const c of dmgBy(h, u)) (byAttack.get(c.t) ?? byAttack.set(c.t, []).get(c.t)).push(c);
+  for (const c of dmgBy(h, u)) (byAttack.get(c.dmg.attackId) ?? byAttack.set(c.dmg.attackId, []).get(c.dmg.attackId)).push(c);
   const sk = [...byAttack.values()].filter((l) => l.some((c) => c.dmg.isSkill));
   assert.ok(sk.length >= 2, 'skill attacks');
   for (const l of sk) {

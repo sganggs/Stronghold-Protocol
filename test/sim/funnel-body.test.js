@@ -146,6 +146,8 @@ test('Minimalist charged S2: two body hits and two drone additions share one tal
     const { h, u } = field({ chessId: id });
     u.skill.gainSp(999);
     h.run(2);
+    assert.ok(h.runUntil(() => !u.volley, 1));
+    h.run(0.2);   // (the last one's second shot lands)
     const vs = volleys(h, u).filter((v) => v[0].dmg.isSkill);
     assert.ok(vs.length > 0);
     for (const v of vs) {
@@ -317,8 +319,8 @@ test('Minimalist S2: one charge and one talent roll for all four arts instances'
     let talentRolls = 0;
     h.b.rng.chance = (p) => { talentRolls++; return original(p); };
     u.skill.gainSp(999);
-    h.run(0.7);
-    const hits = mine(h, u);
+    h.run(1);
+    const hits = mine(h, u).filter((c) => c.dmg.isSkill);
     assert.equal(hits.length, 4);
     assert.ok(hits.every((c) => c.type === 'arts' && c.dmg.isSkill));
     assert.equal(new Set(hits.map((c) => c.dmg.attackId)).size, 1);

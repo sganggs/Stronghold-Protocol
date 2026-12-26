@@ -174,7 +174,7 @@ test('S2 虔修对决 (PASSIVE, 部署后): for 18 / 21 s from every deployment 
     approx(h.b.time, sk.duration, `T${tier}: the window ends ${sk.duration} s after the deployment`, 0.05);
     const inWin = new Map();
     for (const c of atkHits(h, u).filter((x) => x.t > t0)) inWin.set(c.dmg.attackId, (inWin.get(c.dmg.attackId) ?? 0) + 1);
-    assert.ok(inWin.size >= 2 && [...inWin.values()].every((n) => n === 2), `T${tier}: two strikes per attack (${[...inWin.values()]})`);
+    assert.ok(inWin.size >= 2 && [...inWin.values()].slice(0, -1).every((n) => n === 2), `T${tier}: two strikes per attack (${[...inWin.values()]})`);
     const t1 = h.b.time;
     assert.deepEqual([u.skill.active, allyWindup(h.b, u)], [false, 15], `T${tier}: over, his ordinary attack again`);
     h.run(5);

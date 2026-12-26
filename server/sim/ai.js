@@ -199,10 +199,33 @@ function strikeIfDue(b, u) {
   let targets = known ? c.late === 1 : prof.rangeAoe || prof.allInRange;
   targets = targets ? acquireTargets(b, u, prof) : sw.targets.filter((t, i) => t.deploySeq === sw.seqs[i] && stillLocked(b, u, prof, t));
   if (!targets.length && c?.late === 2) targets = acquireTargets(b, u, prof);
-  if (targets.length) performAttack(b, u, prof, targets, { windup: sw.wind * TICK, clip: c });
+  if (targets.length) performAttack(b, u, prof, targets, { windup: sw.wind * TICK, clip: c, later: sw.later });
   else if (!c?.empty) { leaveAttack(u); u.atkCd = 0; }
   return true;
 }
+
+/**
+ * The hits after the first of an attack that makes several (performAttack: 陈's two blows, 风笛 S3's three shots …) that are due: each on its own
+ * strike frame of the clip, or a fixed time after the one before (attackClock.js swingPlan `later`), on the targets of the first that still
+ * stand. True once there is none to come. An attack that is broken off — 晕眩 …, 缴械, another mode — loses those it had not made (leaveAttack).
+ */
+function volleyTick(b, u) {
+  const v = u.volley;
+  while (u.volley === v && v.next < v.count && b.tickCount >= v.tick + laterTicks(v.later, v.next)) {   // loop-cap: `count` hits (PLUGIN_TIMES_MAX)
+    const k = v.next++;
+    for (const s of v.shots) if (k < s.count && stands(s)) v.hit(s, k);
+  }
+  if (u.volley !== v) return true;
+  if (v.shots.some((s) => v.next < s.count && stands(s))) return false;
+  u.volley = null;
+  v.over();
+  return true;
+}
+
+/** Ticks from the first hit of an attack to its hit `k`; hits beyond the clip's strike frames come with the last of them [ASSUMED]. */
+const laterTicks = (later, k) => (typeof later === 'number' ? later * k : later[Math.min(k, later.length) - 1]);
+/** Is the target of one of those hits still the one the attack started on? */
+const stands = (s) => s.target.alive && s.target.deploySeq === s.seq && !s.target.s.flags.untargetable;
 
 export function updateAlly(b, u, _dt) {
   if (u.blocking.length) enforceBlockCapacity(b, u);
@@ -215,6 +238,10 @@ export function updateAlly(b, u, _dt) {
   // a rangeExtend change (buff added / expired) rebuilds the range — also for units that never attack (auras)
   if (b.rangeChanged(u)) b._refreshRange(u);
   const sk = u.skill;
+  if (u.volley) {
+    if (u.s.flags.disarm || (sk && ((sk.cast && !sk.cast.tail) || sk.holding))) cutSwing(u);
+    else if (!volleyTick(b, u) || !u.alive || !u.canAct) return;
+  }
   let prof = effectiveProfile(u);
   // no attack now — nor the rest of a swing under way (cutSwing). A skill's cast clip (SkillSpec `cast`, skills.js
   // header) or the one a skill that lasts is opened with (`holding`): no attack until it ends
@@ -259,7 +286,7 @@ export function updateAlly(b, u, _dt) {
   u.atkFixed = prof.attackTime != null;   // (its own time: 逻各斯 S2's 0.5 s)
   if (!plan.wind) performAttack(b, u, prof, targets, { clip });   // no attack clip known: the strike as the swing starts (the rule before §37.522)
   else {
-    u.swing = { at: b.tickCount + plan.wind, wind: plan.wind, clip, targets: targets.slice(), seqs: seqsOf(targets), seq: u.deploySeq, melee: !!prof._fortressMelee, prof };
+    u.swing = { at: b.tickCount + plan.wind, wind: plan.wind, later: plan.later, clip, targets: targets.slice(), seqs: seqsOf(targets), seq: u.deploySeq, melee: !!prof._fortressMelee, prof };
     swingStarts(b, u, targets, shotKind(prof, flightOf(prof, clip)), plan.wind);
   }
 }
@@ -467,7 +494,7 @@ const flightTime = (f, u, t) => (!f ? 0 : Math.round((f.life ?? hypot(t.x - u.x,
 /**
  * Perform an attack/heal with profile `prof` against `targets`. opts: { noAmmo } (Battle.forceAttack), { windup } (s: the
  * strike of a swing that started that long ago — skills.js onAttackPerformed counts an ammo skill's tail from its start), { clip }
- * (the clip it is made with: flightOf; default the unit's attack clip), { mark } (a kit's own: what a heal attack carries to its landing).
+ * (the clip it is made with: flightOf; default the unit's attack clip), { later } (when its hits after the first come: volleyTick; default all at once), { mark } (a kit's own: what a heal attack carries to its landing).
  */
 export function performAttack(b, u, prof, targets, opts = null) {
   const isSkill = !!prof.isSkill;
@@ -495,6 +522,13 @@ export function performAttack(b, u, prof, targets, opts = null) {
   const energy = !isHeal && prof.releaseEnergy ? prof.releaseEnergy(b, u) : 0;
   // what a heal tells the kits when it lands: it is the attack it left with (流明 S1's "next heal" is over by then)
   const cure = isHeal ? { attackId, isSkill, mark: opts?.mark ?? null, onHit: (u.skill?.active && u.skill.spec.onHit) || null } : null;
+  // an attack of several hits, one after another (volleyTick): how many on each target is settled now
+  const later = !isHeal && prof.projectile !== 'boomerang' ? opts?.later : null, shots = [];
+  const fire = (t, info) => {
+    if (flight) b.addProjectile({ from: u, target: t, ...flight, visual: vis, source: u, hitDead: prof.splashRadius > 0,
+      onHit: (c) => resolveHit(b, u, prof, c.target, info, c.x, c.y) });
+    else resolveHit(b, u, prof, t, info, t.x, t.y);
+  };
   for (let i = 0; i < targets.length; i++) {
     const t = targets[i];
     b._ev(['atk', u.id, t.id, vis, flightTime(flight, u, t)]);
@@ -508,18 +542,40 @@ export function performAttack(b, u, prof, targets, opts = null) {
     const foe = t.side === 'enemy' || b.isAllyTarget(t);
     if (flight && foe && prof.projectile === 'boomerang') {
       throwBoomerang(b, u, prof, t, info);
+    } else if (later && foe && attackHits(b, u, prof, info) > 1) {
+      const count = Math.max(info.hits, prof.funnelMul && i === 0 ? bodyHitsOf(prof) : 0), roll = { count };
+      shots.push({ target: t, seq: t.deploySeq, count, info: { ...info, roll } });
+      fire(t, { ...info, roll, k: 0 });
     } else if (flight && foe) {
-      // projectiles land even if the shooter died meanwhile (damage is credited to it)
-      b.addProjectile({ from: u, target: t, ...flight, visual: vis, source: u, hitDead: prof.splashRadius > 0,
-        onHit: (c) => resolveHit(b, u, prof, c.target, info, c.x, c.y) });
+      fire(t, info);   // projectiles land even if the shooter died meanwhile (damage is credited to it)
     } else {
       resolveHit(b, u, prof, t, info, t.x, t.y);
     }
   }
-  if (b._hooks.attack) b.emit('attack', { attacker: u, targets, isSkill, attackId });
-  if (u.skill) u.skill.onAttackPerformed(targets, isSkill, !!(opts && opts.noAmmo), +(opts && opts.windup) || 0);
-  if (prof.afterAttack) b._safe(() => prof.afterAttack(b, u, targets), 'profile.afterAttack', u);
+  const made = () => {
+    if (b._hooks.attack) b.emit('attack', { attacker: u, targets, isSkill, attackId });
+    if (u.skill) u.skill.onAttackPerformed(targets, isSkill, !!(opts && opts.noAmmo), +(opts && opts.windup) || 0);
+    if (prof.afterAttack) b._safe(() => prof.afterAttack(b, u, targets), 'profile.afterAttack', u);
+  };
+  // a "next attack" is spent, and its skill over, with its last hit; any other attack counts from its first
+  const spends = isSkill && !!u.skill?.pending && !u.skill.isTimed;
+  if (shots.length) {
+    const seq = u.deploySeq;
+    u.volley = { tick: b.tickCount, later, next: 1, count: shots.reduce((n, s) => Math.max(n, s.count), 0), shots,
+      hit(s, k) {
+        if (flight) b._ev(['atk', u.id, s.target.id, vis, flightTime(flight, u, s.target), 1]);
+        fire(s.target, { ...s.info, k });
+      },
+      over() { if (spends && u.alive && u.deploySeq === seq && u.skill.pending) made(); } };
+  }
+  if (!spends || !shots.length) made();
 }
+
+/** The hits of one attack on its main target (settled once: `info.hits`). A count from a kit, a trait or text is capped here too: an attack of a
+ * target that takes no damage would otherwise loop as often as it says — DESIGN §32.5; official counts stay far below PLUGIN_TIMES_MAX. */
+const attackHits = (b, u, prof, info) => (info.hits ??= Math.min(PLUGIN_TIMES_MAX, prof.hitsFn ? prof.hitsFn(b, u, info) : Math.max(1, prof.hits || 1)));
+/** … and those of a drone master's own body beside its drone's (`funnelBodyHits`). */
+const bodyHitsOf = (prof) => (prof.funnelBodyHits === 0 ? 0 : Math.min(PLUGIN_TIMES_MAX, Math.max(1, prof.funnelBodyHits > 0 ? prof.funnelBodyHits : 1)));
 
 /**
  * 回环射手 boomerang (projectile 'boomerang', professions.js loopshooter): it flies out to the target at
@@ -566,6 +622,10 @@ function throwBoomerang(b, u, prof, t, info) {
 
 /** Apply one attack hit (called on impact for projectiles). `target` may be null (splash on a dead target's spot). */
 export function resolveHit(b, u, prof, target, info, x, y) {
+  // one hit (`k`) of an attack whose hits come one after another: they share the attack's damage rolls; the rest of the attack — its
+  // statuses, splash, chain and the kits' callbacks — comes once, with the last hit or the one the target falls to [ASSUMED]
+  const roll = info.roll ?? null;
+  if (roll?.over) return;
   const atk = u.s.atk;
   const scale = (prof.atkScale ?? 1) * u.s.atkScaleMul;
   let dealtTotal = 0;
@@ -584,8 +644,10 @@ export function resolveHit(b, u, prof, target, info, x, y) {
   } : null;
   if (target && target.alive) {
     let mulT = skillMul;
-    if (prof.dmgMul) { const m = typeof prof.dmgMul === 'function' ? prof.dmgMul(b, u, target) : prof.dmgMul; if (Number.isFinite(m)) mulT *= m; }
-    const funnelMul = prof.funnelMul ? prof.funnelMul(b, u, target) : 1;
+    if (roll?.mul != null) mulT = roll.mul;
+    else if (prof.dmgMul) { const m = typeof prof.dmgMul === 'function' ? prof.dmgMul(b, u, target) : prof.dmgMul; if (Number.isFinite(m)) mulT *= m; }
+    const funnelMul = roll?.funnel ?? (prof.funnelMul ? prof.funnelMul(b, u, target) : 1);
+    if (roll) { roll.mul = mulT; roll.funnel = funnelMul; }
     // Unreleased drones are additional damage on the caster's attack (PRTS 驭械术师), including a skill that only
     // buffs or retargets that attack. `info.isSkill` is set for every attack or targeting override, so it must not
     // decide this. `funnelBodyHits === 0` is the drone-only opt-out (the ramp stays inside the hits, no body).
@@ -593,31 +655,34 @@ export function resolveHit(b, u, prof, target, info, x, y) {
     // [ASSUMED] Body instances precede additions at the existing projectile impact; a multi-hit volley keeps one ramp.
     const attachedFunnel = !!prof.funnelMul && prof.funnelBodyHits !== 0;
     if (!attachedFunnel) mulT *= funnelMul;
-    // (a count from a kit, a trait or text is capped here too: an attack of a target that takes no damage would otherwise
-    // loop as often as it says — DESIGN §32.5; official counts stay far below PLUGIN_TIMES_MAX)
-    const hits = Math.min(PLUGIN_TIMES_MAX, prof.hitsFn ? prof.hitsFn(b, u, info) : Math.max(1, prof.hits || 1));
+    const total = attackHits(b, u, prof, info), from = roll ? info.k : 0, to = (n) => (roll ? Math.min(n, info.k + 1) : n);
     // `hitDmgMul` (professions.js header): each instance's 伤害倍率 — the DamageInfo `mul`, after DEF / RES — and only the
     // first instance may give 受击回复 (砾's two 50 % hits, PRTS 砾 特性备注)
     const split = Number.isFinite(prof.hitDmgMul) && prof.hitDmgMul > 0 ? prof.hitDmgMul : null;
-    let dealtMain = 0;
+    let dealtMain = roll?.dealt ?? 0;
     if (attachedFunnel && info.index === 0) {
-      const bodyHits = Math.min(PLUGIN_TIMES_MAX, Math.max(1, prof.funnelBodyHits > 0 ? prof.funnelBodyHits : 1));
-      for (let h = 0; h < bodyHits && target.alive; h++) { // loop-cap: funnelBodyHits ≤ PLUGIN_TIMES_MAX
+      for (let h = from; h < to(bodyHitsOf(prof)) && target.alive; h++) { // loop-cap: funnelBodyHits ≤ PLUGIN_TIMES_MAX
         dealtMain += b.dealDamage(u, target, { amount: atk * scale * mulT, type: baseType,
           isAttack: true, isSkill: info.isSkill, tags: prof.tags || [], attackId });
       }
     }
-    for (let h = 0; h < hits && target.alive; h++) { // loop-cap: hits ≤ PLUGIN_TIMES_MAX
+    for (let h = from; h < to(total) && target.alive; h++) { // loop-cap: hits ≤ PLUGIN_TIMES_MAX
       const d = { amount: atk * scale * mulT * (attachedFunnel ? funnelMul : 1), type: baseType,
         isAttack: !attachedFunnel, isSkill: info.isSkill, tags: attachedFunnel ? [...(prof.tags || []), 'addition', 'funnel'] : (prof.tags || []), attackId };
       if (split != null) { d.mul = split; if (h > 0) d.noSp = true; }
       dealtMain += b.dealDamage(u, target, d);
+      if (prof.onStrike && target.alive) b._safe(() => prof.onStrike({ battle: b, unit: u, target, strike: h }), 'skill.attack.onStrike', u);
+    }
+    if (roll) {
+      roll.dealt = dealtMain;
+      if (info.k < roll.count - 1 && target.alive) return;
     }
     dealtTotal += dealtMain;
     if (prof.onHitStatus && target.alive) b.applyStatus(target, prof.onHitStatus.key, { duration: prof.onHitStatus.duration, source: u, value: prof.onHitStatus.value });
     if (each) each(target, dealtMain, 'main');
     x = target.x; y = target.y;
   }
+  if (roll) roll.over = true;
   // splash: a 中点判定 radius around the target's position — a huge enemy counts by its 判定中心 (Battle.enemiesInRadius)
   if (prof.splashRadius > 0 && (!info.fortressMelee || prof.fortressMeleeSplash)) {
     const r = prof.splashRadius;
