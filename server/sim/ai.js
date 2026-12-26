@@ -254,7 +254,7 @@ export function updateAlly(b, u, _dt) {
   }
   // the swing starts (抬手): its interval runs from now, and it strikes `wind` ticks later at the targets locked now (strikeIfDue) —
   // PRTS 作战机制 §AOE伤害判定 「在抬手时选取…目标」; a stun before then cuts it (cutSwing)
-  const clip = allyClip(b, u), T = prof.attackTime ?? u.s.intervalExact, plan = swingPlan(clip, T, !chained, b.tickCount - u.loopAt);
+  const plain = allyClip(b, u), clip = u.swingWith ? u.swingWith(plain) : plain, T = prof.attackTime ?? u.s.intervalExact, plan = swingPlan(clip, T, !chained, b.tickCount - u.loopAt);
   startClock(u, b.tickCount, T, plan);
   u.atkFixed = prof.attackTime != null;   // (its own time: 逻各斯 S2's 0.5 s)
   if (!plan.wind) performAttack(b, u, prof, targets, { clip });   // no attack clip known: the strike as the swing starts (the rule before §37.522)

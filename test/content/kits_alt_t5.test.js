@@ -193,6 +193,30 @@ test('圣约送葬人 受选之人: the second strike comes 2 ticks after the fi
   }
 });
 
+test('圣约送葬人 受选之人: a double attack strikes first on its own clip — 2 ticks sooner in S2', () => {
+  for (const [skillId, inSkill, once, twice] of [['skchr_excu2_1', false, 10, 10], ['skchr_excu2_2', true, 15, 13], ['skchr_excu2_3', true, 9, 9]]) {
+    const id = pair('01')[0];
+    for (const [lucky, wind] of [[false, once], [true, twice]]) {
+      const h = run({
+        defs: { enemies: { enemy_dummy: dummy('enemy_dummy') } },
+        units: [entry(id, skillId, { row: 10, col: 4 })], enemies: [{ key: 'enemy_dummy', pos: [10, 5] }],
+      });
+      const u = sel(h, id, skillId);
+      if (inSkill) cast(h, u); else mute(h, u);
+      h.run(1);
+      let rolls = 0;
+      h.b.rng.chance = () => { rolls++; return lucky; };
+      assert.ok(h.runUntil(() => !u.swing, 3) && h.runUntil(() => u.swing, 3));
+      assert.equal(u.swing.wind, wind, `${skillId}, ${lucky ? 'double' : 'single'}`);
+      const t0 = h.b.time;
+      h.run(wind / 30 + 0.2);
+      assert.equal(attacks(h, u, (c) => c.t > t0).length, lucky ? 2 : 1);
+      assert.equal(rolls, 1, `${skillId}: one roll an attack`);
+      done(h);
+    }
+  }
+});
+
 test('圣约送葬人 S3: a stun cuts the closing blow', () => {
   const id = pair('01')[0];
   const h = run({

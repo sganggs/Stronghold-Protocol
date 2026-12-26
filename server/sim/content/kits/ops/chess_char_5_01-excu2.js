@@ -18,9 +18,10 @@ const FINAL = 'excu2:final', FINAL_TIME = 1, FINAL_WIND = reachTicks(clipTicks(0
  */
 const DOUBLE = { dur: 1.3, hits: [0.3, 0.3667] };
 const DOUBLES = { skchr_excu2_2: { dur: 1.3, hits: [0.4, 0.5333] }, skchr_excu2_3: { dur: 1.6333, hits: [0.2667, 0.3667], max: 1.2 } };
+const doubleOf = (unit) => (unit.skill?.active && DOUBLES[unit.skill.id]) || DOUBLE;
 /** Ticks between its two strikes: the clip follows the interval as his attack's does. */
 function doubleGap(unit) {
-  const c = (unit.skill?.active && DOUBLES[unit.skill.id]) || DOUBLE, k = clipScale(c.dur, unit.s.intervalExact, c.max);
+  const c = doubleOf(unit), k = clipScale(c.dur, unit.s.intervalExact, c.max);
   const [a, b] = c.hits.map((t) => reachTicks(clipTicks(t) * k));
   return Math.max(1, b - a);
 }
@@ -111,10 +112,23 @@ export default {
           // PRTS 备注: "触发时可额外回复1点攻击回复技力，不额外消耗弹药" — the extra attack is an attack (attack SP, trait
           // heal) but consumes no ammo (engine forceAttack `noAmmo`: no bullet, no ammoUsed for any listener — the
           // 7-bullet 特质 counter, items, bonds and the prob_add counter above). It strikes doubleGap ticks after the first
+          const roll = () => {
+            const p = num(t0.prob) + (unit.skill?.active ? num(t0.prob_add) * spent : 0);
+            return p > 0 && battle.rng.chance(Math.min(1, p));
+          };
+          // … and is rolled as the swing starts: the first strike is that of the _B clip
+          let double = null;
+          unit.swingWith = (clip) => {
+            double = roll();
+            if (!double || clip?.hit == null) return clip;
+            const { dur, hits, max } = doubleOf(unit);
+            return { ...clip, dur, hit: hits[0], ...(max ? { max } : null) };
+          };
           battle.on('attack', (c) => {
             if (c.attacker !== unit || unit.mem.extraAttack || !on(unit)) return;
-            const p = num(t0.prob) + (unit.skill?.active ? num(t0.prob_add) * spent : 0);
-            if (!(p > 0) || !battle.rng.chance(Math.min(1, p))) return;
+            const twice = double ?? roll();   // (an attack made without a swing rolls as it strikes)
+            double = null;
+            if (!twice) return;
             const dep = unit.deploySeq;
             battle.after(doubleGap(unit) * TICK, () => {
               if (!on(unit) || unit.deploySeq !== dep || !unit.canAct || unit.s.flags.disarm) return;
