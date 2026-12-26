@@ -515,11 +515,11 @@ test('§37.45 昆图斯: the cell goes to the highest-tier single normal operato
 // copy's tile (board.js mergeTile), else to the hand; the destroyed carrier's tile is no copy's. The returned cell is
 // stowed before the elite's summon card (it would be lost in temp at the deadline).
 
-test('#4 the gain completes a merge with deployed copies: the elite takes the first deployed copy\'s tile, never the carrier\'s; the cell is returned before the elite\'s summon card', () => {
+test('#4 the gain completes a merge with deployed copies: the elite takes a deployed copy\'s tile, never the carrier\'s; the cell is returned before the elite\'s summon card', () => {
   const s = setup({ seed: 32 });
   const { m, ps } = s;
   forceRoll(m, 3, VIGIL);
-  // the carrier deploys FIRST: its tile leads the deploy order (under the 0.1.1 WA rule the elite took it)
+  // the carrier is equipped: its tile would lead the order (under the 0.1.1 WA rule the elite took it)
   const t2 = plainOf(m, 2)[0];
   const carrier = give(m, ps, t2, 'board', legalTileFor(m, ps, t2));
   const ct = ps.find(carrier.uid).key;
@@ -529,13 +529,13 @@ test('#4 the gain completes a merge with deployed copies: the elite takes the fi
   copies[1].dir = 'DOWN';
   for (const c of copies) ps.removeTokensOf(c.uid); // keep the hand count exact
   const copyTiles = copies.map((c) => ps.find(c.uid).key);
-  assert.equal(mergeTile([ct, ...copyTiles].map((key) => ({ key }))).key, ct, 'the carrier\'s tile is the first in deploy order');
+  assert.equal(mergeTile([ct, ...copyTiles].map((key) => ({ key, equipped: key === ct }))).key, ct, 'the carrier\'s tile is the first in order');
   assert.deepEqual(equip(m, giveItem(m, ps, CELL), carrier), OK);
   fillHand(m, ps, 1);
   battleResult(m, ps);
   const want = mergeTile(copyTiles.map((key) => ({ key })));
   const elite = ps.board.get(want.key);
-  assert.ok(elite && elite.id === m.gd.goldenIdOf(VIGIL), 'the elite 伺夜 stands on the first deployed copy\'s tile');
+  assert.ok(elite && elite.id === m.gd.goldenIdOf(VIGIL), 'the elite 伺夜 stands on the right copy\'s tile');
   assert.equal(elite.dir, want.key === copyTiles[0] ? 'UP' : 'DOWN', 'with that copy\'s facing');
   assert.ok(!ps.board.has(ct), 'the carrier\'s tile is empty');
   assert.equal(ps.deployCount, 1, 'carrier + two copies deployed → the elite alone');

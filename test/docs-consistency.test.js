@@ -541,15 +541,16 @@ test('user playtest #6 follow-up: a merge consuming a deployed copy puts the eli
   const official = /若消耗已部署至作战区的干员，则发送至作战区对应位置/;
   assert.ok(!/1 elite goes to the hand, not to a board tile\.\*\*/.test(R01), 'research 01 A1 row 7 is corrected');
   assert.match(R01, /\| 7 \| promotion reward[^\n]*to that copy's board position/);
-  // its machine-readable companion too (not read by build-data; the tile among several deployed copies is assumed)
+  // its machine-readable companion too (not read by build-data; the tile among several deployed copies is measured, two cases assumed)
   const promo = JSON.parse(doc('docs/research/01-core-data.json'))._criticAddendum.promotion;
   assert.match(promo.eliteGoesTo, official, '01-core-data.json promotion.eliteGoesTo quotes PRTS');
   assert.notEqual(promo.eliteGoesTo, 'hand');
-  assert.equal(promo.eliteTileAmongSeveralDeployed?.assumed, true);
+  assert.match(promo.eliteTileAmongSeveralDeployed?.rule, /equipped, then the top row \(row desc\), then the right column \(col desc\)/);
+  assert.match(promo.eliteTileAmongSeveralDeployed?.assumed, /two equipped copies/);
   for (const [name, text] of [['research 01', R01], ['00-INDEX', INDEX], ['META', META], ['SIM', SIM], ['PlayerState', PS]]) assert.match(text.replace(/\s+|\/\/\s/g, ''), official, `${name} quotes PRTS`);
   assert.match(INDEX, /to \*\*that copy's board position\*\*/);
-  // the deployment order is by column since 0.1.3 (Battle.start; DESIGN §23.23), so is the merge's tile among several copies
-  assert.match(META, /of several, the one that deploys first \(col asc, then row desc; `board\.js mergeTile`/);
+  // the merge's tile among several copies: an equipped one's first, then top row, then right column
+  assert.match(META, /of several, an equipped copy\'s first, then row desc, then col desc \(`board\.js mergeTile`/);
   assert.ok(!/it takes a freed\s+board tile of a consumed copy only when the hand and temp are both full/.test(META), 'META: the old fallback-only wording is gone');
   assert.ok(!/only with the hand and temp both full does it take a/.test(PS), 'PlayerState header: the old fallback-only wording is gone');
   assert.match(PLAYING, /精锐会直接出现在\*\*那名干员的位置\*\*/);

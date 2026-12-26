@@ -2,7 +2,7 @@
 // official game): "官方就是合成精锐时，如果消耗了场上的干员，精锐会出现在场上那个位置". PRTS 卫戍协议/帮助 §干员的获得与精锐化:
 // "不获得第3名干员，销毁已有的2名初始干员，发送1名【精锐】状态的该干员至手牌区（若消耗已部署至作战区的干员，则发送至作战区
 // 对应位置）". Remake (server/match/player/acquire.js _mergeChess, board.js mergeTile): the elite takes the tile and facing of the
-// consumed copy that deploys first (row desc, col asc — [ASSUMED] when several stood on the board); a 突变细胞 carrier is
+// consumed copy (of several an equipped one's first, then row desc, col desc); a 突变细胞 carrier is
 // destroyed before its gain, so its tile never counts; with no deployed copy it goes to the hand (overflow temp).
 // Equipment returns to the hand ("干员晋级后已配发装备会回收至整备区"), the copies' summons are removed and the elite on
 // the board gets its own stack (its loadout), the deploy count never grows, the reward offer is unchanged — for buys,
@@ -16,6 +16,7 @@ import { canPlace, placeClass, tileKey, mergeTile } from '../../server/match/boa
 import { makeCtx } from '../../server/match/effectsMeta.js';
 import { attachAudit } from '../../server/match/audit.js';
 import { botPrep } from '../../server/match/bot.js';
+import { mergeTarget } from '../../public/js/ui/gameLogic/shop.js';
 
 const chess = (id) => (Object.hasOwn(DATA.chess, id) ? DATA.chess[id] : null);
 const SILENCE = 'chess_char_2_02_a'; // 赫默: S2 (default) makes the 医疗探机 hand card, S1 none
@@ -86,12 +87,11 @@ test('buy: one deployed copy + one hand copy → the elite takes the deployed co
   m.dispose();
 });
 
-test('buy: two deployed copies → the copy that deploys first (col asc, then row desc: by column from the left) gives its tile and facing, in either placement order', () => {
+test('buy: two bare deployed copies on one row → the right one gives its tile and facing, in either placement order', () => {
   for (const order of ['first-placed-first', 'first-placed-last']) {
     const { m, ps } = prep({ seed: 42 });
     const [id] = meleeTier1(m);
-    // two legal tiles, the first of them in deploy order (legalTileFor walks the top row left to right: on one row, the
-    // deploy order)
+    // two legal tiles of one row, left to right
     const t1 = legalTileFor(m, ps, id);
     const t2 = legalTileFor(m, ps, id, new Set([tileKey(...t1)]));
     const [early, late] = order === 'first-placed-first' ? [t1, t2] : [t2, t1];
@@ -102,30 +102,72 @@ test('buy: two deployed copies → the copy that deploys first (col asc, then ro
     stock(m, ps, id);
     assert.deepEqual(m.handle('p_0', { t: 'g.buy', slot: 0 }), { ok: true });
     const want = mergeTile([t1, t2].map((t) => ({ key: tileKey(...t) })));
-    assert.equal(want.key, tileKey(...t1), 'the first in deploy order');
+    assert.equal(t1[0], t2[0], 'one row');
+    assert.equal(want.key, tileKey(...t2), 'the right one');
     const elite = ps.board.get(want.key);
     assert.ok(elite && m.gd.isGolden(elite.id), `${order}: the elite on ${want.key}`);
     assert.equal(elite.dir, want.key === tileKey(...early) ? 'UP' : 'LEFT', `${order}: the facing of the copy that stood there`);
-    assert.ok(!ps.board.has(tileKey(...t2)), `${order}: the other copy's tile is free`);
+    assert.ok(!ps.board.has(tileKey(...t1)), `${order}: the other copy's tile is free`);
     assert.equal(ps.deployCount, 1, `${order}: two deployed copies → one deployed elite`);
     checkInvariants(m);
     m.dispose();
   }
 });
 
-test('a deployed operator transformed into the third copy (突变细胞) → the first deployed COPY\'s tile, never the carrier\'s (destroyed first)', () => {
+test('mergeTile: an equipped copy first, then the top row, then the right column; illegal tiles are skipped', () => {
+  const at = (key, equipped = false) => ({ key, equipped });
+  const pick = (tiles, legal) => mergeTile(tiles, legal)?.key ?? null;
+  // each pair is one seen in the official game
+  assert.equal(pick([at('11,5'), at('9,4')]), '11,5', 'the higher row');
+  assert.equal(pick([at('10,4'), at('9,5')]), '10,4', 'the row before the column');
+  assert.equal(pick([at('10,4'), at('10,5')]), '10,5', 'one row: the right one');
+  assert.equal(pick([at('10,4', true), at('10,5')]), '10,4', 'the equipped one, though on the left');
+  assert.equal(pick([at('11,4'), at('10,3', true)]), '10,3', 'the equipped one, though lower');
+  // [ASSUMED] both equipped: the same row / column order
+  assert.equal(pick([at('9,5', true), at('10,3', true)]), '10,3');
+  assert.equal(pick([at('10,4', true), at('10,5')], (r, c) => c !== 4), '10,5', 'an illegal tile is skipped, equipped or not');
+  assert.equal(pick([]), null);
+});
+
+test('buy: one of two deployed copies is equipped → the elite takes its tile and facing, the equipment returns to the hand; the client marks the same tile', () => {
+  for (const right of [false, true]) {
+    const { m, ps } = prep({ seed: 42 });
+    const audit = attachAudit(m);
+    const [id] = meleeTier1(m);
+    const pair = [deploy(m, ps, id, 'UP'), deploy(m, ps, id, 'DOWN')]; // left, right on one row
+    const worn = pair[right ? 1 : 0];
+    const tile = keyOf(ps, worn);
+    const item = giveItem(m, ps, 'chess_item_1_01_e_a');
+    assert.deepEqual(m.handle('p_0', { t: 'g.equip', itemUid: item.uid, targetUid: worn.uid }), { ok: true });
+    stock(m, ps, id);
+    const shown = mergeTarget(ps.privateView(), id, chess);
+    assert.deepEqual(m.handle('p_0', { t: 'g.buy', slot: 0 }), { ok: true });
+    const elite = eliteOf(ps, id);
+    assert.equal(keyOf(ps, elite), tile, 'the equipped copy\'s tile');
+    assert.equal(elite.dir, right ? 'DOWN' : 'UP', 'with its facing');
+    assert.deepEqual(elite.items, []);
+    assert.equal(ps.find(item.uid).area, 'hand', 'the equipment came off');
+    assert.equal(`${shown.row},${shown.col}`, tile, 'the client marks it');
+    assert.equal(shown.dir, elite.dir);
+    assert.deepEqual(audit.violations, []);
+    checkInvariants(m);
+    m.dispose();
+  }
+});
+
+test('a deployed operator transformed into the third copy (突变细胞) → a deployed COPY\'s tile, never the carrier\'s (destroyed first)', () => {
   const { m, ps } = prep({ seed: 43 });
   const [id, other] = meleeTier1(m);
-  // the carrier deploys first: under the 0.1.1 WA rule its tile won; the official destroy-then-gain frees it instead
-  const carrier = deploy(m, ps, other, 'UP');
+  // the carrier's tile leads the order: under the 0.1.1 WA rule it won; the official destroy-then-gain frees it instead
   const c1 = deploy(m, ps, id, 'LEFT');
   const c2 = deploy(m, ps, id, 'DOWN');
+  const carrier = deploy(m, ps, other, 'UP');
   const [ct, t1, t2] = [carrier, c1, c2].map((p) => keyOf(ps, p));
-  assert.equal(mergeTile([ct, t1, t2].map((key) => ({ key }))).key, ct, 'the carrier\'s tile is the first in deploy order');
+  assert.equal(mergeTile([ct, t1, t2].map((key) => ({ key }))).key, ct, 'the carrier\'s tile is the first in order');
   const elite = ps.transformChess(carrier, id);
   assert.ok(elite && elite.id === chess(id).goldenId, 'the gain completed the merge');
   const want = mergeTile([t1, t2].map((key) => ({ key })));
-  assert.equal(keyOf(ps, elite), want.key, 'the elite takes the first deployed copy\'s tile');
+  assert.equal(keyOf(ps, elite), want.key, 'the elite takes the right copy\'s tile');
   assert.equal(elite.dir, want.key === t1 ? 'LEFT' : 'DOWN', 'with that copy\'s facing');
   assert.ok(!ps.board.has(ct), 'the carrier\'s tile is empty');
   assert.equal(ps.deployCount, 1, 'carrier + two copies deployed → the elite alone');
@@ -203,7 +245,7 @@ test('equipment with a full visible bench: all four returned items remain in the
   assert.ok(ps.acquireChess(id, { source: 'grant' }), 'a gained copy completes the merge');
   m.log.warn = warn;
   const elite = ps.board.get(want);
-  assert.ok(elite && m.gd.isGolden(elite.id), 'the elite took the first deployed copy\'s tile');
+  assert.ok(elite && m.gd.isGolden(elite.id), 'the elite took the right copy\'s tile');
   assert.deepEqual(elite.items, []);
   for (const item of its) assert.equal(ps.find(item.uid).piece, item);
   assert.equal(ps.temp.length, 9);
@@ -453,7 +495,7 @@ test('audit.js passes transformations that complete a merge (突变细胞 ctx.tr
       const loc = ps.find(got.uid);
       if (carrierTile) assert.ok(!ps.board.has(carrierTile), `${label}: the carrier's tile is empty`);
       if (want) {
-        assert.equal(loc.key, want.key, `${label}: the elite on the first deployed copy's tile`);
+        assert.equal(loc.key, want.key, `${label}: the elite on mergeTile's tile`);
         assert.equal(loc.piece.dir, dirOf.get(want.key), `${label}: with that copy's facing`);
         assert.equal(ps.deployCount, 1, `${label}: ${before} deployed → 1`);
       } else {

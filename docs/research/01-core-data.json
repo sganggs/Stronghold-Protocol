@@ -9562,8 +9562,8 @@
   "promotion": {
    "eliteGoesTo": "hand; when a consumed copy was deployed, that copy's board position (PRTS 卫戍协议/帮助 '发送1名【精锐】状态的该干员至手牌区（若消耗已部署至作战区的干员，则发送至作战区对应位置）'; user-confirmed after playtest #6)",
    "eliteTileAmongSeveralDeployed": {
-    "rule": "the consumed deployed copy that deploys first (board col asc, then row desc — the deployment order since 0.1.3; mirrored on the right boss half), with its facing",
-    "assumed": true
+    "rule": "the consumed deployed copy that is equipped, then the top row (row desc), then the right column (col desc), with its facing — measured in the official game: 10 merges with one equipped copy, 60 with none",
+    "assumed": "two equipped copies, and the right boss half (same board order)"
    },
    "equipmentReturnsTo": "hand",
    "reward": "shop temporarily shows 3 ops of tier min(shopLevel+1,6) at price 0; take 1; no refresh/freeze; expires at round end",
