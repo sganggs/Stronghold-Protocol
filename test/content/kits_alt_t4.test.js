@@ -1254,7 +1254,13 @@ test('百炼嘉维尔 S2 链锯强袭: wider range, ATK/DEF up, unblocked enemie
     h.begun(u);
     approx(u.s.atk, u.base.atk * (1 + bb.atk + D(id, 1).talents[0].bb.atk), 1e-6, 'ATK (+ 战地巨斧)');
     assert.ok(h.runUntil(() => dmgBy(h, u).length > 0, 5), `${id}: reaches 2 tiles ahead`);
-    assert.ok(e.x < 6 - 0.4, `pulled (${e.x})`);
+    assert.equal(e.x, 6, 'the hook is on its way');
+    h.step(5);
+    assert.equal(e.x, 6, 'for 2 tiles at 10 tiles/s');
+    h.step(3);
+    assert.ok(e.x < 6, `pulled (${e.x})`);
+    h.run(1);
+    assert.ok(e.x < 6 - 0.4, `to her front (${e.x})`);
   }
 });
 

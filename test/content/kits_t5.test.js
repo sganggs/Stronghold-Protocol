@@ -831,7 +831,12 @@ test('百炼嘉维尔 S2: drags unblocked enemies in front of her; T1 ATK/DEF +1
   assert.equal(h.hooksOf('skillStart').find((c) => c.unit === u)?.reason, 'ACTIVE_RANGE');
   approx(u.s.atk, u.base.atk * (1 + t0.atk + bb.atk));
   h.b.dealDamage(null, near, { amount: 1e9, type: 'true' });
-  h.run(1.5);
+  let hit = 0;
+  h.b.on('damaged', ({ source, target }) => { if (source === u && target === far) hit ||= h.b.tickCount; });
+  assert.ok(h.runUntil(() => hit > 0, 2));
+  h.step(4);
+  assert.equal(far.x, 6, 'the hook flies 2 tiles at 10 tiles/s');
+  h.run(1);
   assert.ok(far.x < 5.6, `dragged in front of her by the extended skill range (x=${far.x})`);
   clean(h);
 });
