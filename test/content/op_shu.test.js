@@ -30,6 +30,7 @@ const dummy = (key, o = {}) => enemyRec({ key, hp: 1e9, speed: 0, mass: 0, ...o 
 const ENEMIES = {
   enemy_dummy: dummy('enemy_dummy'), enemy_fly: dummy('enemy_fly', { motion: 'FLY' }),
   enemy_walk: enemyRec({ key: 'enemy_walk', hp: 1e9, speed: 1, mass: 0 }),
+  enemy_2124_dyjsfg: enemyRec({ key: 'enemy_2124_dyjsfg', hp: 1e9, speed: 1, mass: 0 }),   // 矩兽's key, a plain walker
 };
 const ally = (id, o = {}) => chessRec({ id, skill: null, ...o, stats: { maxHp: 10000, atk: 0, def: 0, blockCnt: 0, respawnTime: 5, ...(o.stats || {}) } });
 const ALLIES = {
@@ -260,6 +261,26 @@ test('S3 离离枯荣: a ground enemy on a sown tile ⇒ the operators of her ra
     assert.ok(reachedGoal, `T${tier}: it walks on`);
     done(h);
   }
+});
+
+test('S3 离离枯荣: 矩兽 (immune_shu_blink) takes no mark and is never put back; it still counts for the ATK / ASPD', () => {
+  const { h, u } = field({ tier: 5, elite: false, skill: 2, others: [{ uid: 2, chessId: 't_a', row: 11, col: 7 }] });
+  const a = h.unit(2);
+  h.b.relocate(a, 9, 7);
+  h.b.heal(u, a, 1);
+  h.b.relocate(a, 11, 7);
+  a.hp = a.s.maxHp * 0.5;
+  u.skill.gainSp(999, 'init');
+  assert.ok(h.runUntil(() => u.skill.active, 1));
+  const w = h.spawn('enemy_2124_dyjsfg', { routeIndex: 0 });
+  assert.ok(h.runUntil(() => sownOf(u).has(key(Math.round(w.y), Math.round(w.x))), 15));
+  h.step(2);
+  assert.ok(a.findBuff('skill:shu:harvest'));
+  assert.equal(u.mem.shuMarks.size, 0, 'no mark');
+  const far = skillOf(5, false, S3).bb.max_distance;
+  assert.ok(h.runUntil(() => Math.round(w.x) <= 8 - far, 15), 'it walks past max_distance');
+  assert.ok(u.skill.active && !h.eventsOf('fx').some((x) => x[1] === 'teleport'));
+  done(h);
 });
 
 test('T1 百谷长青: her heals sow the healed unit\'s tile and the 4 next to it (walkable / deployable tiles only); units on them regenerate 75 / s (85 GUA-X stage 3) and take 12 % (17 %) 庇护 — a 无法被治疗 unit and summons too; all gone when she leaves; GUA-X stage 3 sows her tile at the deployment', () => {

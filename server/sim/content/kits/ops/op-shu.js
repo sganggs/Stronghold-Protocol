@@ -51,8 +51,8 @@
 //   e_max_stack_cnt)); a ground enemy that enters a sown tile is marked with that tile (once) and each time it then enters
 //   a tile at a Manhattan distance ≥ max_distance from it, it is put back on that tile's centre (unblocked, its route
 //   re-planned from there; waypoints already passed stay passed), stealth or 无敌 notwithstanding; a 消失 (hidden) enemy loses
-//   its mark and every mark ends with the skill (the client attaches it to shu_s_3). No enemy of the mode holds
-//   免疫传送 (data otherImmunities). Trigger: the data's — her own row TRY_SEARCH_ALLY_SKILL (PRTS "技能范围内存在可治疗的我方
+//   its mark and every mark ends with the skill (the client attaches it to shu_s_3). An enemy that carries
+//   immune_shu_blink takes no mark (BLINK_IMMUNE: 矩兽). Trigger: the data's — her own row TRY_SEARCH_ALLY_SKILL (PRTS "技能范围内存在可治疗的我方
 //   单位时释放技能"), which tools/build-data.mjs (TRIGGER_ALLY_RULES) writes as the engine's SKILL_RANGE + `allies` on the
 //   skill range x-2 (an injured, healable allied unit there, herself included; 古米 S1's option).
 
@@ -65,6 +65,8 @@ const S2 = 'skchr_shu_2';
 const S3 = 'skchr_shu_3';
 /** S3's 前摇 (header): the 黄条 on frame 5 of the cast. */
 export const S3_WINDUP = 5 / 30;
+/** The enemies S3 never marks: their prefab holds immune_shu_blink (矩兽, 规程第三期). */
+const BLINK_IMMUNE = new Set(['enemy_2124_dyjsfg']);
 /** The skill ranges when the data carries none: x-4 (S1, 周围), x-1 (S2), x-2 (S3) — range_table. */
 const X4 = Object.freeze([[1, -1], [1, 0], [1, 1], [0, -1], [0, 0], [0, 1], [-1, -1], [-1, 0], [-1, 1]]);
 const X1 = Object.freeze([[2, 0], [1, -1], [1, 0], [1, 1], [0, -2], [0, -1], [0, 0], [0, 1], [0, 2], [-1, -1], [-1, 0], [-1, 1], [-2, 0]]);
@@ -201,7 +203,7 @@ export default {
               if (!e.alive || e.hidden) { if (m) marks.delete(e.id); continue; }
               const k = tileKey(e);
               if (!m) {
-                if (!e.isFlying && tiles.has(k)) marks.set(e.id, { r: Math.round(e.y), c: Math.round(e.x), last: k });
+                if (!e.isFlying && tiles.has(k) && !BLINK_IMMUNE.has(e.defId)) marks.set(e.id, { r: Math.round(e.y), c: Math.round(e.x), last: k });
                 continue;
               }
               if (k === m.last) continue;
