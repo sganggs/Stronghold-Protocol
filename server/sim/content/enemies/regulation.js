@@ -485,18 +485,23 @@ function kitDthrowDeath(ab) {
   return [{ death(c, b, e) { if (c.reason === 'killed') replaceLater(b, e, key, delay); } }];
 }
 
+/** Blast radius of the 萨卡兹子裔轰击者 / 毁击者 shell: its collider. A projectile takes a radius from the blackboard only as
+ *  `projectile_range`; the record's `attack@projectile_radius` 1.1 is read by nothing [ASSUMED]. */
+const DTHROW_RADIUS = 1;
+
 /**
- * 萨卡兹子裔轰击者 / 毁击者: PRTS 萨卡兹子裔轰击者 「攻击发射高爆弹，抵达目标位置后延迟4s引爆，对半径1.1范围内的我方单位造成物理伤害」.
+ * 萨卡兹子裔轰击者 / 毁击者: PRTS 萨卡兹子裔轰击者 「攻击发射高爆弹，抵达目标位置后延迟4s引爆，对半径1.1范围内的我方单位造成物理伤害」;
+ * the shell's own collider (projectile_enemy_dthrow, a CircleCollider2D) has radius 1, DTHROW_RADIUS.
  * The attack is the engine's (cooldown, stand, the 'atk' event of kind 'bomb'); its shell (projectile_enemy_dthrow: a
  * ParacurveMovement at `_speed` 8 = PROJECTILE_SPEEDS.bomb, `_delayTime` 4) flies to where the target stood, then blows up
  * `Attack.attack@projectile_delay_time` s later on every ally its area selection takes within
- * `Attack.attack@projectile_radius` — whoever stands there then, the dead thrower's shell too (the projectile is not
+ * DTHROW_RADIUS — whoever stands there then, the dead thrower's shell too (the projectile is not
  * managed by its source). [ASSUMED] 100 % of the ATK at the throw (no multiplier in the data or the PRTS line). The death
  * replacement stays kitDthrowDeath's.
  */
 function kitDthrow(ab) {
   const delay = tv(ab, 'Attack.attack@projectile_delay_time', 4);
-  const radius = tv(ab, 'Attack.attack@projectile_radius', 1.1);
+  const radius = DTHROW_RADIUS;
   const blast = (b, e, atk, x, y) => {
     b.fx('explode', { x, y, r: radius, kind: 'dthrowShell' });
     for (const u of areaAllies(b, e, x, y, radius)) hurt(b, e, u, atk, 'phys', { isSkill: false, tags: ['shell'] });

@@ -1211,16 +1211,19 @@ test('新生血裔: melee arts at ATK × (1 + 0.2 × the enemies its target bloc
 test('萨卡兹子裔轰击者 / 毁击者: the shell lands where the target stood and blows up 4 s later on every ally within 1.1 (PRTS)', () => {
   for (const key of ['enemy_1361_dthrow', 'enemy_1361_dthrow_2']) {
     const rec = V.enemies[key];
+    // the table's 1.1 goes unread: the blast is the shell's collider, 1 tile
     assert.deepEqual([rec.talents.bb['Attack.attack@projectile_delay_time'], rec.talents.bb['Attack.attack@projectile_radius']], [4, 1.1], key);
     const h = fight({
       units: [
         { chessId: 't_gun', row: 9, col: 7, uid: 1 },   // the target (nearest)
         { chessId: 't_gun', row: 10, col: 7, uid: 2 },  // 1.0 from it
         { chessId: 't_gun', row: 11, col: 7, uid: 3 },  // 2.0 from it, out of the dthrow's reach too
+        { chessId: 't_gun', row: 9, col: 6, uid: 4 },   // moved to 1.05 from it below
       ],
       hooks: ['damaged'], captureNoisy: true,
     });
     h.step(1);
+    byUid(h, 4).x = 5.95;
     const e = put(h, key, [9, 8.5]);
     assert.equal(h.runUntil(() => h.eventsOf('atk').some((ev) => ev[1] === e.id), 5), true, key);
     const t0 = h.b.time;
@@ -1230,6 +1233,8 @@ test('萨卡兹子裔轰击者 / 毁击者: the shell lands where the target sto
     h.runUntil(() => h.b.time >= t0 + 4.5, 2);
     for (const uid of [1, 2]) assert.ok(near(byUid(h, uid).stats.taken, rec.stats.atk), `${key} uid ${uid}: ${byUid(h, uid).stats.taken}`);
     assert.equal(byUid(h, 3).stats.taken, 0, key);
+    assert.equal(byUid(h, 4).stats.taken, 0, `${key}: 1.05 from the impact`);
+    assert.deepEqual(h.eventsOf('fx').filter((f) => f[1] === 'explode' && f[4].kind === 'dthrowShell').map((f) => f[4].r), [1], key);
     assert.equal(h.b.errors.length, 0, key);
   }
 });
