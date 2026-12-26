@@ -12,7 +12,7 @@ import { isHpLoss } from '../../attack.js';
 import { attackWindup } from '../../ai.js';
 import {
   hurt, elem, areaAllies, areaAlliesInTiles, fieldAllies, targetsNear, auraAllies, remainingRoute, stayRoute, spawnChildren, nthOf, canCast, BOOM_RADIUS, auraBuff, watchDeaths,
-  unbalancedNow, castSlot, stepToward, setForm, directShotPick,
+  unbalancedNow, castSlot, stepToward, setForm, directShotPick, byPriority,
 } from './helpers.js';
 import { skill, stealth, ep, refraction, reborn, deathBoom, blockWeight, noAirTargets } from './archetypes.js';
 
@@ -1069,6 +1069,41 @@ function kitGunsho(ab) {
 }
 
 /**
+ * 破城者 (enemy_10123_uareap), skill SkyProjectile (`cooldown` 10, `initCooldown` 5, `atk_scale` 0.7): client prefab, a
+ * MultiRangedAttack on F_Skill, `_triggerDelta` 0.2, whose selector (its attack range, ground units) leaves out the units
+ * already shot at. Buff template uareap_s[assign_addition_cnt]: 3 missiles, 6 with enemy_uacomd_extra_power — the
+ * commander's order, which nothing gives in this mode. projectile_enemy_uareap_skill stays on its target (AttachToTarget
+ * `_delayToStart` 0.6), then hits every ground unit within 1.1. An attack-class skill: it takes the attack's turn (as
+ * kitGunsho). [ASSUMED] The first missile leaves at the cast; with every unit in range already shot at, the rest go to the
+ * first in the usual order; a stun or its death cancels the missiles not yet launched.
+ */
+const UAREAP_SHOTS = 3, UAREAP_GAP = 0.2, UAREAP_CLIP = 2.233, UAREAP_FLIGHT = 0.6, UAREAP_RADIUS = 1.1;
+
+function kitUareap(ab) {
+  const sk = ab.sk.SkyProjectile;
+  const scale = bb(sk, 'atk_scale', 0.7);
+  const targets = (b, e) => byPriority(e, targetsNear(b, e, e.base.rangeRadius).filter((u) => !u.isFlying));
+  return [skill(sk, (b, e) => {
+    const shot = new Set();
+    b.addBuff(e, { key: 'reg:uareapSkill', duration: UAREAP_CLIP, flags: { noMove: true } });
+    const shoot = () => {
+      if (!e.alive || e.hidden || e.s.flags.stun) return;
+      const list = targets(b, e);
+      const t = list.find((u) => !shot.has(u)) ?? list[0];
+      if (!t) return;
+      shot.add(t);
+      const atk = e.s.atk * scale;
+      b.after(UAREAP_FLIGHT, () => {
+        b.fx('explode', { x: t.x, y: t.y, r: UAREAP_RADIUS, kind: 'bomb' });
+        for (const u of areaAllies(b, e, t.x, t.y, UAREAP_RADIUS)) if (!u.isFlying) hurt(b, e, u, atk, 'phys', { tags: ['splash'] });
+      });
+    };
+    shoot();
+    for (let i = 1; i < UAREAP_SHOTS; i++) b.after(UAREAP_GAP * i, shoot, { owner: e });
+  }, { cond: (b, e) => targets(b, e).length > 0, turn: { atk: true, clip: UAREAP_CLIP, own: true } })];
+}
+
+/**
  * 无畏掷弹兵 (PRTS: 「仅一次，未受沉默影响且未被阻挡时，受到伤害后进入掷弹模式；掷弹模式下无法攻击/被阻挡」; 投弹 [掷弹模式]
  * 「向自身上/下/左/右方向各发射一个炸弹（炸弹为直击弹道），每个炸弹接触到首个我方单位时爆炸，对1.1半径范围内我方单位造成攻击力200%的物理
  * 伤害 ※技能结束后退出掷弹模式，移动速度+0.7，重量-2 ※此技能仅能触发一次，不可沉默，触发技能不需要目标」). Template
@@ -1657,6 +1692,7 @@ export const REGULATION_KITS = Object.freeze({
   enemy_1224_dsuply_2: same(kitDsuply),
   enemy_1403_gunsho: kitGunsho,
   enemy_1403_gunsho_2: same(kitGunsho),
+  enemy_10123_uareap: kitUareap,
   enemy_1405_boomer_2: kitBoomer,
   enemy_1309_mhboar_2: kitMhboar,
   enemy_10163_mnctur_2: kitMnctur,
