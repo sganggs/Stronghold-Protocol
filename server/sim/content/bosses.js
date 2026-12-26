@@ -204,6 +204,25 @@ export const ATTACK_SKILL_CLIP = Object.freeze({
   enemy_9032_aclionk: { equip: 3.667, equipA: 3.667, Suicide: 5.667 },
   enemy_9033_acdeer: { Lasso: 0, Doom: 2.667 },
 });
+/** Damage frame (s into the clip above) of the two whole-field skills, whose damage waits for their clip's attack event. */
+const FIELD_STRIKE_AT = Object.freeze({ Suicide: 4.3, Doom: 2 });
+/**
+ * The strike of a skill `at` s into its clip: `strike.begin(b)` at the cast, `hit(b, e)` at the frame, on the targets of that
+ * moment. A leader that cannot act before it (stunned, 失衡 …) or falls loses the strike; `held`: nothing but its fall stops it.
+ */
+function clipStrike(at, hit, { held = false } = {}) {
+  let due = null;
+  return {
+    begin(b) { due = b.time + at; },
+    tick(b, e) {
+      if (due == null) return;
+      if (!held && !canCast(e, false, b)) { due = null; return; }
+      if (b.time < due - 1e-6) return;
+      due = null;
+      hit(b, e);
+    },
+  };
+}
 /** The `atk` / `clip` fields of attack-class skill `prefabKey` of enemy `e` (ATTACK_SKILL_CLIP). */
 const atkSkill = (e, prefabKey) => ({ atk: true, clip: ATTACK_SKILL_CLIP[e.defId]?.[prefabKey] ?? 0 });
 
@@ -1248,7 +1267,12 @@ function kitLion(ab, e, b) {
       b2.kill(q, null);
     }
   };
+  // 【斥退】 "对场上所有我方单位…": every operator it can select (fieldAllies) at its clip's damage frame
+  const repel = su && clipStrike(FIELD_STRIKE_AT.Suicide, (b2, e2) => {
+    for (const u of fieldAllies(b2, e2)) hurt(b2, e2, u, e2.s.atk * (su.bb.atk_scale ?? 0), 'arts');
+  });
   return [
+    repel,
     {
       tick(b2, e2, a, dt) {
         if (!P.adv && e2.hpRatio <= (T(ab, 'advance.hp_ratio') ?? 0)) { // ≤50 %: DEF +100 %, RES +45, animate two
@@ -1280,9 +1304,9 @@ function kitLion(ab, e, b) {
     },
     su && {
       cd: su.cd, icd: su.icd, sk: su, ...atkSkill(e, 'Suicide'),
-      fire(b2, e2) { // 【斥退】 "对场上所有我方单位…": every operator it can select (fieldAllies)
-        b2.fx('telegraph', { x: e2.x, y: e2.y, r: 99, kind: 'repel', id: e2.id });
-        for (const u of fieldAllies(b2, e2)) hurt(b2, e2, u, e2.s.atk * (su.bb.atk_scale ?? 0), 'arts');
+      fire(b2, e2) {
+        b2.fx('telegraph', { x: e2.x, y: e2.y, r: 99, dur: FIELD_STRIKE_AT.Suicide, kind: 'repel', id: e2.id });
+        repel.begin(b2);
         lpLoss(b2, Math.abs(su.bb.value ?? 0), 'repel', e2);
       },
     },
@@ -1301,7 +1325,12 @@ function kitDeer(ab, e) {
   const atkN = T(ab, 'Madness.enemy_smdeer_mad[attack].max_cnt') ?? 1, skN = T(ab, 'Madness.enemy_smdeer_mad[skill].max_target') ?? 1;
   const lasso = ab.sk.Lasso, doom = ab.sk.Doom;
   const P = { low: false, acc: Infinity, heldUntil: 0 };   // like engine attacks, the first 冰凌 comes as soon as it has a target
+  // Doom strikes everyone it can select at its clip's damage frame; the leader cannot be stunned while it casts it
+  const doomHit = doom && clipStrike(FIELD_STRIKE_AT.Doom, (b, e2) => {
+    for (const u of fieldAllies(b, e2)) hurt(b, e2, u, e2.s.atk * (doom.bb.atk_scale ?? 0), 'arts');
+  }, { held: true });
   return [
+    doomHit,
     {
       spawn(b, e2) { e2.profile.noAttack = true; },
       tick(b, e2, a, dt) {
@@ -1349,8 +1378,8 @@ function kitDeer(ab, e) {
     doom && {
       cd: doom.cd, icd: doom.icd, sk: doom, ...atkSkill(e, 'Doom'),
       fire(b, e2) {
-        b.fx('telegraph', { x: e2.x, y: e2.y, r: 99, kind: 'samiDoom', id: e2.id });
-        for (const u of fieldAllies(b, e2)) hurt(b, e2, u, e2.s.atk * (doom.bb.atk_scale ?? 0), 'arts');
+        b.fx('telegraph', { x: e2.x, y: e2.y, r: 99, dur: FIELD_STRIKE_AT.Doom, kind: 'samiDoom', id: e2.id });
+        doomHit.begin(b);
         lpLoss(b, Math.abs(doom.bb.value ?? 0), 'samiDoom', e2);
       },
     },

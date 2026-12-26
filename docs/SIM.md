@@ -468,6 +468,10 @@ the projectile, cannot be targeted or damaged, and self-destructs on impact. A p
 the already launched projectile continues flying. 逻各斯 S3 slows it as an enemy bullet and can clear it; if its locked
 target leaves, it bursts at the last known position without damage [ASSUMED].
 
+阿利斯泰尔's 斥退 and “萨米的意志”'s Doom strike at the damage frame of their own clip, 4.3 s and 2 s after the cast
+(`content/bosses.js clipStrike`), every operator they can select at that moment. A stun or 失衡 before the frame breaks 斥退;
+Doom is only stopped by the fall of its caster.
+
 Crates (stage devices with
 role `crate`, 100 HP) are ground obstacles; an enemy forced through one is blocked by it and destroys it. A device is
 present when data/stages.json says `active: true` (this wins over the level file's `hidden`: act1 m02's crates);
