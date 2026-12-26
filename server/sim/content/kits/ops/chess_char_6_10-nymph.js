@@ -48,6 +48,7 @@ function nymph(bb, chess, def) {
     cast: 'client',   // a shot of its own beside her attacks (§37.548)
     attack: {
       atkScale: num(bb.atk_scale, 1),
+      stopWithSource: true,   // projectile_chr_nymph_s2 `_stopWhenSourceInvalid`
       onHit({ battle, unit, target, x, y }) {   // fear and the main hit at the impact, the radius 10 frames later (§37.520)
         if (target && target.alive && num(bb.fear) > 0) battle.applyStatus(target, 'fear', { duration: num(bb.fear), source: unit });
         battle.fx('shockBlast', { x: target ? target.x : unit.x, y: target ? target.y : unit.y, id: unit.id });

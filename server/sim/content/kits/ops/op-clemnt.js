@@ -170,7 +170,7 @@ export default {
           if (hasHp(t)) battle.dealDamage(unit, t, { amount: atk * num(b3.ep_damage_scale), type: 'elemental', element: 'erosion',
             canDodge: false, isSkill: true, tags: ['skill', 'clemnt:bomb'] });
         }
-      }, { owner: unit, holdsBattle: true });
+      }, { owner: unit, holdsBattle: true, stopWithSource: true });   // projectile_chr_clemnt_s3 `_stopWhenSourceInvalid`
       skill.ammoLeft--;
       battle.emit('ammoUsed', { unit, left: skill.ammoLeft, skill });
       return true;

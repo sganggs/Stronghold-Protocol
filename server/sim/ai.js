@@ -480,13 +480,15 @@ function targetCount(u, prof) {
 /**
  * How an attack with the clip `c` goes from its strike to its target (§37.558) → { speed } tiles / s, { life } s whatever the distance,
  * or null: the hit comes with the strike. The client's own data where the clip has it (`shot`, `life`: many a 狙击 or 术师 fires no
- * projectile at all, 领主 and a few others throw one, a healer's heal flies too); else by the profile's projectile kind.
+ * projectile at all, 领主 and a few others throw one, a healer's heal flies too); else by the profile's projectile kind. It lands though the
+ * shooter died meanwhile, but for a shot the client ends with its source (attack `stopWithSource`).
  */
 function flightOf(prof, c) {
   if (prof._fortressMelee) return null;
-  if (c && (c.shot != null || c.life != null)) return c.shot > 0 ? { speed: c.shot } : c.life > 0 ? { life: c.life } : null;
+  const ends = prof.stopWithSource ? { stopWithSource: true } : null;
+  if (c && (c.shot != null || c.life != null)) return c.shot > 0 ? { speed: c.shot, ...ends } : c.life > 0 ? { life: c.life, ...ends } : null;
   const flies = prof.attack === 'ranged' && prof.projectile && prof.projectile !== 'none' && prof.projectile !== 'beam' && prof.dmgType !== 'heal';
-  return flies ? { speed: PROJECTILE_SPEEDS[prof.projectile] ?? PROJECTILE_SPEED } : null;
+  return flies ? { speed: PROJECTILE_SPEEDS[prof.projectile] ?? PROJECTILE_SPEED, ...ends } : null;
 }
 
 /** What the page draws an attack as ('atk' / 'swing' event): the profile's projectile; a shot of an attack it knows none of flies as an arrow, or a bolt. */
