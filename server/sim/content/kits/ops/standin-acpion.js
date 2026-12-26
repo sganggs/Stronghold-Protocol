@@ -18,7 +18,7 @@ const SLASH_END_CLIP = 0.233;
 /** S3's buff while it plays: 无敌, 无法阻挡, no normal attack (the skill clip plays) — stun / freeze refused by a hook. */
 const FRAGRANCE_KEY = 'acpion:fragrance';
 
-/** Enemies S3 slashes: every selectable enemy on the x-1 skill range, air units included (PRTS 备注 "※可对空"). */
+/** Enemies S3 may pick: the selectable ones on the x-1 skill range, air units included (PRTS 备注 "※可对空"). */
 const SLASH_PROFILE = Object.freeze({ canHitFly: true });
 
 export default {
@@ -33,10 +33,15 @@ export default {
   //   S2 迅瞬 (10 s): ASPD +attack_speed, ignores def_penetrate of the target's DEF, and "逐渐获得" trig_cnt × cost DP: one
   //      every `interval` s from the cast (6 × 1.6 s / 7 × 1.4 s, all inside the 10 s) [ASSUMED: none at the cast, and the
   //      DP not yet given is lost if the skill ends early].
-  //   S3 只余芬芳 (instant): +cost DP, then `times` slashes on the enemies around her (the x-1 skill range), each ATK ×
-  //      atk_scale physical ignoring def_penetrate (50 %) of DEF, timed by her Spine clip (SLASH_*). PRTS 郁金香 (the 集成战略
-  //      character char_513_apionr, whose S1 只余芬芳 has the same text, blackboard and x-1 range) 备注: "※可对空" and
-  //      "※技能生效期间，持有效果：无敌，无法阻挡，眩晕免疫，冻结免疫" [ASSUMED: the 卫戍 copy skchr_acpion_3 behaves the same].
+  //   S3 只余芬芳 (instant): +cost DP, then `times` slashes on one enemy around her (the x-1 skill range), each ATK ×
+  //      atk_scale physical ignoring def_penetrate (50 %) of DEF, timed by her Spine clip (SLASH_*). One target: the
+  //      client's selector (prefab skchr_acpion_3) has _limitTargetNum 1 and _maxNum 1 unless the blackboard has
+  //      `max_target`, which S1 has (2) and S3 lacks. The skill's ability has _selectTargetTiming 2 (reselect if the
+  //      target is dead) and _allowNoTarget 0: the first slash picks, the next ones keep that enemy even out of the range,
+  //      a dead one is replaced, and a slash that finds nobody ends the skill [ASSUMED: its effects end with it]. PRTS
+  //      郁金香 (the 集成战略 character char_513_apionr, whose S1 只余芬芳 has the same text, blackboard and x-1 range) 备注:
+  //      "※可对空" and "※技能生效期间，持有效果：无敌，无法阻挡，眩晕免疫，冻结免疫" [ASSUMED: the 卫戍 copy skchr_acpion_3
+  //      behaves the same].
   //   Module SOL-X (elite, trait override): "阻挡敌人时攻击力和防御力各+8％" — while she blocks (none during S3: 无法阻挡).
   //   Triggers (data, nothing set here): S1 / S2 DEFAULT; S3 SKILL_RANGE on its x-1 (any enemy in it, air units too).
   char_608_acpion: (bb, chess) => {
@@ -89,11 +94,9 @@ export default {
       const times = Math.min(bbCap('times'), Math.max(1, Math.floor(num(b3.times, 8)))), scale = num(b3.atk_scale, 1), pen = num(b3.def_penetrate, 0);
       const grid = r3.rangeGrid?.length ? r3.rangeGrid : null;
       const lastAt = SLASH_FIRST + (times - 1) * SLASH_GAP;
-      const slash = (battle, unit) => {
+      const pick = (battle, unit) => {
         const keys = grid ? absoluteRangeKeys(grid, unit.tileR, unit.tileC, unit.dir, 0) : unit.rangeKeys || [];
-        const v = battle.enemiesInKeys(keys, unit, SLASH_PROFILE);
-        if (v.length) battle.fx('slash', { x: unit.x, y: unit.y, id: unit.id, n: v.length });
-        for (const e of v) battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'phys', defIgnorePct: pen, isSkill: true, tags: ['skill', 'slash'] });
+        return sortEnemyTargets(battle, unit, battle.enemiesInKeys(keys, unit, SLASH_PROFILE), null)[0] ?? null;
       };
       skills[S3] = {
         kind: 'instant',
@@ -105,9 +108,18 @@ export default {
             flags: { invulnerable: true, noBlock: true, disarm: true }, visible: true, source: unit, tags: ['skill'],
           });
           battle.releaseBlocked(unit);
+          let target = null, ended = false;
           for (let i = 0; i < times; i++) {
             battle.after(SLASH_FIRST + i * SLASH_GAP, () => {
-              if (up(unit) && unit.deploySeq === seq) slash(battle, unit);
+              if (ended || !up(unit) || unit.deploySeq !== seq) return;
+              if (!target?.alive) target = pick(battle, unit);
+              if (!target) {
+                ended = true;
+                battle.removeBuff(unit, FRAGRANCE_KEY);
+                return;
+              }
+              battle.fx('slash', { x: unit.x, y: unit.y, id: unit.id, n: 1 });
+              battle.dealDamage(unit, target, { amount: unit.s.atk * scale, type: 'phys', defIgnorePct: pen, isSkill: true, tags: ['skill', 'slash'] });
             }, { owner: unit });
           }
         },
