@@ -228,3 +228,14 @@ test('伊芙利特: the RES cuts of 精神融解 and 灼地 and the DEF cut and 
   close(s3.e.s.res, (80 + 2 * s3.a.skill.bb.magic_resistance) * (1 + melt) ** 2, '灼地 ×2');
   done(s3.h);
 });
+
+test('慕斯 S1: each copy\'s ATK cut counts', (t) => {
+  const id = regulationChess('char_185_frncat');
+  const h = field([{ uid: 1, chessId: id, row: 10, col: 3, skillIndex: 0 }, { uid: 2, chessId: id, row: 10, col: 5, dir: 'LEFT', skillIndex: 0 }], { regulation: t });
+  const [a, b] = [h.unit(1), h.unit(2)], e = foe(h, 10, 4, { atk: 1000 }), cut = a.skill.bb['frncat_s_1[debuff].atk'];
+  strike(h, a);
+  close(e.s.atk, 1000 * (1 + cut), 'one cut');
+  strike(h, b);
+  close(e.s.atk, 1000 * (1 + 2 * cut), 'both cuts');
+  done(h);
+});
