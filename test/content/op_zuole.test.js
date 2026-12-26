@@ -109,10 +109,11 @@ test('S1 破虏 (AUTO, 2 charges, data DEFAULT): the next attack at 145 % / 160 
       u.hp = u.s.maxHp * ratio;
       const e = h.spawn('enemy_dummy', { pos: [10, 6] });
       assert.ok(h.runUntil(() => u.skill.activations === 1, 2), `T${tier}: cast`);
-      // §37.522: the extra strikes are the same attack, and they land with its strike
+      // the extra strikes are the same attack, 0.1 s apart
       assert.ok(h.runUntil(() => hitsBy(h, u).filter((c) => c.dmg.isSkill).length >= strikes, 2), `T${tier}: the strike`);
       const sk1 = hitsBy(h, u).filter((c) => c.dmg.isSkill);
       assert.equal(sk1.length, strikes, `T${tier} at ${ratio * 100} % HP: ${strikes} strike(s)`);
+      assert.deepEqual(sk1.map((c) => Math.round((c.t - sk1[0].t) * 30)), [0, 3, 6].slice(0, strikes), `T${tier}: 3 frames apart`);
       for (const c of sk1) {
         assert.equal(c.target, e);
         approx(c.amount, u.s.atk * sk.bb.atk_scale, `T${tier}: ${sk.bb.atk_scale * 100} %`);
@@ -122,6 +123,23 @@ test('S1 破虏 (AUTO, 2 charges, data DEFAULT): the next attack at 145 % / 160 
       done(h);
     }
   }
+});
+
+test('S1 破虏: a 晕眩 after the first strike loses the ones still to come', () => {
+  const { h, u } = field({ tier: 6, elite: true, skill: 0 });
+  noSp(h, u);
+  u.skill.sp = 0;
+  u.skill.charges = 1;
+  u.hp = u.s.maxHp * 0.49;
+  h.spawn('enemy_dummy', { pos: [10, 6] });
+  const slashes = () => hitsBy(h, u).filter((c) => c.dmg.isSkill).length;
+  assert.ok(h.runUntil(() => slashes() === 1, 4), 'the first strike');
+  h.step(3);
+  assert.equal(slashes(), 2, 'the second one');
+  h.b.applyStatus(u, 'stun', { duration: 1 });
+  h.step(6);
+  assert.equal(slashes(), 2, 'no third');
+  done(h);
 });
 
 test('S2 行险 (MANUAL, 12 s, data DEFAULT): −50 % current HP (never below 1), a barrier of 75 % / 90 % max HP stacking to 2× max HP, ATK +110 % / +140 %, block 2, every blocked enemy struck; once over the barrier loses 200 per second', () => {
