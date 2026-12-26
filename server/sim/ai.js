@@ -1211,21 +1211,11 @@ function enemyAttack(b, e, due) {
     b.emit('enemyAttackStart', { enemy: e, targets });
     if (!e.alive || e.s.flags.stun) return false;
   }
-  // 麻痹 (ba.palsy): each stack interrupts one normal attack. The `palsyTrigger` hook { enemy, buff, keep } fires as it
-  // does (PRTS 真言 备注: "触发麻痹时" = the attack interrupted by 麻痹, not a stack gained): a handler may set `keep` — the
-  // stack is not consumed (真言 噤声限域 "触发麻痹时有N%概率不消耗麻痹层数") — or deal damage (the enemy may die there)
-  const palsy = e.buffs.length ? e.findBuff('palsy') : null;
-  if (palsy) {
-    let keep = false;
-    if (b._hooks.palsyTrigger) {
-      keep = !!b.emit('palsyTrigger', { enemy: e, buff: palsy, keep: false }).keep;
-      if (!e.alive) return false;
-    }
-    if (!keep) { if (--palsy.stacks <= 0) b.removeBuff(e, palsy); else e.markDirty(); }
+  if (triggerPalsy(b, e)) {
+    if (!e.alive) return false;
     // (its interval runs on: Ability.FinishIfNot PALSY)
     // the interrupted attack ends its clip: the old short stand after it (PRTS 异常效果 麻痹: 0.5 s 麻痹震颤 — not modelled)
     if (!e.blockedBy && radius > 0 && !(e.profile?.attackMoves ?? def.attackMoves)) e.atkStandUntil = b.time + ATTACK_PAUSE;
-    b.fx('palsy', { x: e.x, y: e.y, id: e.id });
     return false;
   }
   if (!targets.length && !sw.clip?.empty) {   // 空A: no interval; one that nobody blocks is back to walking first (foeDue)
@@ -1281,6 +1271,25 @@ function enemyAttack(b, e, due) {
   // displacement (失衡) ends it (updateEnemy, advanceRoute, Battle.displace)
   e.atkStandUntil = b.time + attackStand(e, STAND).rest;
   return false;
+}
+
+/**
+ * 麻痹 (ba.palsy): each stack interrupts one normal attack, or one skill cast in an attack's place that runs PALSY_CAST_WAIT s
+ * (content/enemies/helpers.js playClip). The `palsyTrigger` hook { enemy, buff, keep } fires as it does (PRTS 真言 备注:
+ * "触发麻痹时" = the attack interrupted by 麻痹, not a stack gained): a handler may set `keep` — the stack is not consumed (真言
+ * 噤声限域 "触发麻痹时有N%概率不消耗麻痹层数") — or deal damage (the enemy may die there). False: enemy `e` has no 麻痹.
+ */
+export function triggerPalsy(b, e) {
+  const palsy = e.buffs.length ? e.findBuff('palsy') : null;
+  if (!palsy) return false;
+  let keep = false;
+  if (b._hooks.palsyTrigger) {
+    keep = !!b.emit('palsyTrigger', { enemy: e, buff: palsy, keep: false }).keep;
+    if (!e.alive) return true;
+  }
+  if (!keep) { if (--palsy.stacks <= 0) b.removeBuff(e, palsy); else e.markDirty(); }
+  b.fx('palsy', { x: e.x, y: e.y, id: e.id });
+  return true;
 }
 
 /** An attack of `e` that is not a swing of enemyAttack (a skill in its place, a heal): its interval runs from now, at least `least` s. */

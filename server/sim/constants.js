@@ -113,6 +113,8 @@ export const ELEMENT = Object.freeze({
 export const ELEMENT_ORDER = Object.freeze(['neural', 'erosion', 'burn', 'apoptosis', 'anger', 'necrosis']);
 /** 麻痹 (ba.palsy): each stack cancels one normal attack of an enemy; at most 3 stacks, lasts until consumed. */
 export const PALSY_MAX = 3;
+/** A skill cast in an attack's place under 麻痹 and still running this long after its start is interrupted (s). */
+export const PALSY_CAST_WAIT = 2;
 
 /**
  * Push / pull (位移; user playtest #6 item 14). The 受力等级 is the source's 力度 minus the target's current 重量等级

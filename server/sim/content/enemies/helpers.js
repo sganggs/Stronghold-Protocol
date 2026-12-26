@@ -3,7 +3,8 @@
 // attach / dispatch, T, canCast …) and the selection and damage helpers (elem, hurt, areaAllies & friends, zone,
 // spawnChildren, setForm, lpLoss, expose …).
 
-import { ELEMENT, TICK } from '../../constants.js';
+import { ELEMENT, PALSY_CAST_WAIT, TICK } from '../../constants.js';
+import { triggerPalsy } from '../../ai.js';
 import { clipTicks, reachTicks, SLOW_MIN, waitTicks } from '../../attackClock.js';
 import { canTargetAlly, sortAllyTargets, areaSelectable, auraSelectable } from '../../targeting.js';
 import { hypot } from '../../detmath.js';
@@ -231,15 +232,18 @@ export const clipSpeed = (e, steady = false) => (steady ? 1 : Math.max(SLOW_MIN,
  * Enemy `e` plays a skill's own clip, `clip` s long (at clipSpeed): it stands and makes no attack (the `ab:channel` buff: ai.js updateEnemy), and
  * `fire` comes on the first tick after the clip's strike frame, `wind` s in, or as the clip is over when it has none (`wind` =
  * `clip`). A stun / freeze / sleep / 浮空, 失衡, 恐惧, leaving the field or (`sil`) a silence cuts it: no effect if it had none yet.
+ * `turn`: the skill takes an attack's place; one begun under 麻痹 loses it a stack and is cut PALSY_CAST_WAIT s in (ai.js triggerPalsy).
  * `done(cut)`: the clip is over, or was cut.
  */
-export function playClip(b, e, { wind, clip, steady = false, sil = false, fire, done = null }) {
+export function playClip(b, e, { wind, clip, steady = false, sil = false, turn = false, fire, done = null }) {
   const speed = clipSpeed(e, steady), at = b.tickCount, end = waitTicks(clip / speed);
   const strike = wind < clip ? Math.min(end, reachTicks(clipTicks(wind) / speed)) : end;
   const stand = b.addBuff(e, { key: 'ab:channel', duration: clip / speed, flags: { disarm: true } });
+  const palsyAt = turn && e.findBuff('palsy') ? waitTicks(PALSY_CAST_WAIT) : Infinity;
   let fired = false;
   const h = b.every(TICK, () => {
-    const cut = !canCast(e, sil, b) || !!e.s.flags.fear;
+    let cut = !canCast(e, sil, b) || !!e.s.flags.fear;
+    if (!cut && b.tickCount - at === palsyAt && palsyAt < end) cut = triggerPalsy(b, e);
     if (!cut && !fired && b.tickCount - at >= strike) { fired = true; safe(b, e, fire); }
     if (!cut && b.tickCount - at < end) return;
     h.cancel();
