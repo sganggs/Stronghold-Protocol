@@ -77,3 +77,7 @@ test('银灰 S1 plays its one clip at the enemy he blocks too, and stays in his 
   assert.ok(Math.abs(cd - u.atkCd - swing.wind / 30) < 0.04, 'on the interval it started');
   assert.equal(u.fights, true);
 });
+
+test('耀骑士临光 S3 (an attack whose ability only plays its clip) is slowed down with her interval as her other attacks are', () => {
+  assert.deepEqual(frames([['耀骑士临光', 3]]), { '耀骑士临光 S3': '16 / 31' });
+});

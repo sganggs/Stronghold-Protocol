@@ -106,9 +106,17 @@ def modes_of(objects, node):
     return out
 
 
+def pose_row(ref, rows):
+    """The row of an attack that only plays its clip, its damage dealt by something else (EmptyAnimatedAbility: 耀骑士临光 S3): how far the
+    clip is slowed down is still its own."""
+    f = next((f for _, pid, f in rows if pid == ref), {})
+    scale = f.get('_maxAnimScale', 1)
+    return {'attack': {'max': -1 if scale < 0 else round(scale, 3)}} if '#empty' in f and f.get('_animKey') and scale != 1 else {}
+
+
 def mode_row(mode, shots, clip=lambda key: key):
     _, attack, blocked, rows = mode
-    out = attack_rows(attack, rows, shots, clip) if attack else {}
+    out = (attack_rows(attack, rows, shots, clip) or pose_row(attack, rows)) if attack else {}
     if blocked and blocked != attack:
         out['blocked'] = attack_rows(blocked, rows, shots, clip).get('attack')
     return {k: v for k, v in out.items() if v is not None}

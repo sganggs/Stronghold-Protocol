@@ -4,7 +4,7 @@
 "char_017_huang": {"Default": {"attack": {"max": 2.0, "shot": 0}}, "S2": {"attack": {"max": 2.0, "shot": 0}}},
 "char_1012_skadi2": {"Default": {}, "S1": {}, "S2": {}, "S3": {}},
 "char_1013_chen2": {"Default": {"attack": {"late": 1, "shot": 0}}, "S1": {"attack": {"late": 1, "shot": 0}}, "S2": {"attack": {"group": 1, "late": 1, "shot": 0}}, "S3": {"attack": {"group": 1, "late": 1, "shot": 0}}},
-"char_1014_nearl2": {"Default": {"attack": {"max": -1, "shot": 0}}, "S1": {"attack": {"max": -1, "shot": 0}}, "S2": {"attack": {"max": -1, "shot": 0}}, "S3": {}},
+"char_1014_nearl2": {"Default": {"attack": {"max": -1, "shot": 0}}, "S1": {"attack": {"max": -1, "shot": 0}}, "S2": {"attack": {"max": -1, "shot": 0}}, "S3": {"attack": {"max": -1}}},
 "char_1015_aglna2": {"Default": {"attack": {"shot": 10.0}}, "S1": {"attack": {"late": 1, "shot": 10.0}}, "S2": {"attack": {"late": 1, "shot": 10.0}}, "S3": {"attack": {"late": 1, "shot": 10.0}, "blocked": {"late": 1, "shot": 10.0}}},
 "char_1016_agoat2": {"Default": {"attack": {"shot": 7.0}}, "S1": {"attack": {"late": 1, "shot": 7.0}}, "S3": {"attack": {"empty": 1, "late": 1, "shot": 0}}},
 "char_1019_siege2": {"Default": {"attack": {"shot": 0}}, "S2": {"attack": {"shot": 0}}, "S3": {"attack": {"late": 1, "shot": 0}}},
