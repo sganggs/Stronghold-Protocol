@@ -50,7 +50,8 @@
 //   hits gives `hits` [s, …] instead of `hit` (左乐 S3's 7 slashes, §37.519): `onCast` runs at each, its ctx `hit` = the
 //   hit's index and `hits` = their count. The attack it was cast before is not made (its cooldown stays ready for the
 //   clip's end). A unit that cannot act at a hit (晕眩 / 冻结 …) loses that hit [ASSUMED: as an enemy swing cut before
-//   its damage frame, GitHub #187]; the clip still runs out. 缴械 only loses the hits of a cast that takes the place of an
+//   its damage frame, GitHub #187]; the clip still runs out. SkillSpec `uninterruptible`
+//   (the client's CastSkill `_uninterruptibleOnAbilityPredelay`) keeps the hit: 凛御银灰 S2 slashes though stunned in its wind-up. 缴械 only loses the hits of a cast that takes the place of an
 //   attack (`_castHit`). `cast.time`, `cast.hit` and `cast.hits` may be functions of
 //   the cast's ctx (引星棘刺's throws: 「投掷阻回等于自身攻击间隔」; 贝洛内 S1 scales with ASPD). `cast.keepSp` makes a clip that holds attacks and casts but
 //   not SP (方舟测评#62 凛御银灰 S1's 1 s release 「期间可以回复技力，即没有阻回」, §37.520).
@@ -80,7 +81,7 @@
 //   attack {dmgType, atkScale, splashRadius, splashScale, hits, projectile, maxTargets, dmgMul, onHit, heal…},
 //   heal (bool: heal-type skill for the trigger rule), allyTargets (bool: the skill acts on a registered ally target — see
 //   `allyTargetsOk`), castIf(ctx) (the skill's own cast condition: see `activate`), cast { time, hit | hits, keepSp, aim } | 'client' and
-//   aim(ctx), aimAs (see Kinds), windup (s or (ctx) => s, timed skills: see Kinds), ammoTail ('cycle' or s: see Kinds), onStart(ctx), onCast(ctx), onOpen(ctx),
+//   aim(ctx), aimAs, uninterruptible (see Kinds), windup (s or (ctx) => s, timed skills: see Kinds), ammoTail ('cycle' or s: see Kinds), onStart(ctx), onCast(ctx), onOpen(ctx),
 //   onEnd(ctx), onHit(ctx), onAttack(ctx), onTick(ctx).
 // ctx passed to spec callbacks: { battle, unit, skill, bb, target?, dealt?, targets?, dt?, reason? }; onAttack's ctx
 //   also carries `noAmmo` (set it to true: this attack spends no ammo). onEnd runs while the skill's mods / range are
@@ -456,7 +457,7 @@ export class SkillRuntime {
 
   /**
    * A SkillSpec `cast` clip (header, Kinds): `onCast` at each hit frame — not for a unit that cannot act then (晕眩 /
-   * 冻结 …: that hit is lost [ASSUMED]) — and the skill's end when the clip runs out. Runs first in the skill tick, before
+   * 冻结 …: that hit is lost [ASSUMED], but for an `uninterruptible` one) — and the skill's end when the clip runs out. Runs first in the skill tick, before
    * the unit's attack check of the same tick (lifecycle `allies`): the clip's end frame is free to attack or cast again.
    */
   _castTick() {
@@ -465,7 +466,7 @@ export class SkillRuntime {
     // loop-cap: one pass per hit of the clip (`next` only grows)
     while (this.cast === c && c.next < c.hitsAt.length && b.time + 1e-9 >= c.hitsAt[c.next]) {
       const hit = c.next++;
-      if (this.unit.alive && this.unit.canAct) this._castHit(c, hit);
+      if (this.unit.alive && (this.unit.canAct || this.spec.uninterruptible)) this._castHit(c, hit);
     }
     if (this.cast === c && b.time + 1e-9 >= c.until) {
       this.cast = null;
