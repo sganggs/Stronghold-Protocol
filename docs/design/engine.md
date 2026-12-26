@@ -351,6 +351,12 @@ pauses its clock. [ASSUMED] The bomb keeps the position and ATK of its release; 
 Every third attack strikes two targets in its range (`attackTwoTarget`, spCost 2, +1 per normal attack); a full charge
 is kept through silence and fires after it. [ASSUMED] No 激昂变奏 signal in these modes: the attacks stay physical.
 
+### Regulation / act1 · 残党乐团鼓手 / 巫王乐团鼓手
+
+Every third attack turn is `aoeAttack` (spCost 2, +1 per normal attack): no projectile, and 0.2 s after the swing's damage
+frame ATK arts damage to everyone within 2 of the drummer. A full charge is kept through silence and fires after it.
+[ASSUMED] No 激昂变奏 signal in these modes: the radius stays 2.
+
 ### Regulation · 赏金猎人“骑士” (§37.526, PR #1105)
 
 In both halves, `enemy_1413_mmstck` starts a rush when unblocked (`listener[b]`) and then gains +50% move
