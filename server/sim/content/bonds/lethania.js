@@ -9,6 +9,8 @@ import { hypot } from '../../detmath.js';
 
 const EPS = 1e-9;
 const TILE_INSET = 1e-6;
+/** `_searchCoolDown` of the tracing ability on both summons: seconds between two choices of an enemy to walk to. */
+const TRACE_SEARCH_COOLDOWN = 1;
 const FOUR_WAYS = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 
 /** Build the inline spawn options while preserving enemy-record combat values on an ally token. */
@@ -82,7 +84,7 @@ function summonKit({ ranged, radius, doubleAfter = 0 }) {
           }
         }, { owner: unit, priority: -1000 });
       }
-      battle.on('tick', ({ dt }) => moveTowardTarget(battle, unit, dt), { owner: unit });
+      battle.on('tick', ({ dt }) => moveTowardTarget(battle, unit, dt, { trace: true }), { owner: unit });
     },
   };
 }
@@ -202,11 +204,12 @@ function findAttackPosition(battle, unit, targets) {
   return goals.size ? findGroundRoute(battle, unit, goals) : null;
 }
 
-function findIdleRoute(battle, unit, target) {
-  const row = Math.round(target.y), col = Math.round(target.x);
+/** A route to the center of one tile: an idle point (`enemy` null) or the tile of a traced enemy. */
+function findTileRoute(battle, unit, row, col, enemy = null) {
   if (!battle.grid.groundPassable(row, col)) return null;
-  const goal = row * COLS + col;
-  return findGroundRoute(battle, unit, new Map([[goal, null]]), { idle: true });
+  const route = findGroundRoute(battle, unit, new Map([[row * COLS + col, enemy]]), { idle: !enemy });
+  if (route) route.toTile = true;
+  return route;
 }
 
 /** Capture one unit's center-of-tile idle point when the visible field becomes empty. */
@@ -229,6 +232,44 @@ function updateEmptyFieldTarget(battle, unit) {
     unit.mem.lethaniaRoute = null;
   }
   return false;
+}
+
+/**
+ * The enemy a summon walks to: the highest taunt level, then the shortest way left to its goal, then the earliest on the
+ * field. The prefab field `_postFilter` 4 (HATRED_DES) sorts by hatred; how an enemy's hatred follows the way left to its
+ * goal is not in the prefab [ASSUMED].
+ */
+function frontEnemy(battle, targets) {
+  let best = null, bestTaunt = 0, bestLeft = 0;
+  for (const enemy of targets) {
+    const taunt = enemy.s.taunt || 0, left = battle.remainingDistance(enemy);
+    const ahead = !best || taunt > bestTaunt || (taunt === bestTaunt
+      && (left < bestLeft || (left === bestLeft && enemy.spawnSeq < best.spawnSeq)));
+    if (ahead) { best = enemy; bestTaunt = taunt; bestLeft = left; }
+  }
+  return best;
+}
+
+/**
+ * Walk to the tile of the front enemy, whatever is in attack range on the way. The enemy is chosen again once
+ * TRACE_SEARCH_COOLDOWN has passed, and at once when it can no longer be selected or its tile is reached.
+ */
+function traceFrontEnemy(battle, unit, targets, dt) {
+  const mem = unit.mem;
+  let route = mem.lethaniaRoute;
+  if (route && (route.idle || !targets.includes(route.target) || route.version !== battle.grid.version)) route = null;
+  if (!route || battle.time >= mem.lethaniaSearchAt - EPS) {
+    const enemy = frontEnemy(battle, targets);
+    const row = enemy ? Math.round(enemy.y) : 0, col = enemy ? Math.round(enemy.x) : 0;
+    if (!enemy) route = null;
+    else if (!route || route.target !== enemy || route.goalKey !== row * COLS + col) {
+      const next = findTileRoute(battle, unit, row, col, enemy);
+      if (next && route?.target !== enemy) mem.lethaniaSearchAt = battle.time + TRACE_SEARCH_COOLDOWN;
+      route = next ?? route;   // an enemy that cannot be reached leaves the way it was on
+    }
+  }
+  if (route) walkPath(battle, unit, route, dt);
+  mem.lethaniaRoute = route && route.index < route.path.length ? route : null;
 }
 
 function canEnter(battle, r, c) { return battle.grid.groundPassable(r, c); }
@@ -254,7 +295,7 @@ function walkPath(battle, unit, route, dt) {
   let guard = ROWS * COLS + 2;
   while (budget > EPS && guard-- > 0) { // loop-cap: ROWS * COLS route tiles plus at most 2 alignment/terminal steps
     if (route.index >= route.path.length) {
-      if (route.idle) break;
+      if (route.toTile) break;
       if (!inAttackRange(unit, route.target, unit.x, unit.y)) {
         const [r, c] = route.path[route.path.length - 1];
         const [px, py] = attackPointInTile(unit, route.target, r, c);
@@ -308,12 +349,12 @@ function walkPath(battle, unit, route, dt) {
   unit.moving = moved;
 }
 
-/** Four-way ground pursuit. Leithania summons and the 谢拉格 giant both call this. */
+/** The 谢拉格 giant's ground pursuit: the shortest way to an enemy in attack range, where it stops. */
 export function pursueGroundEnemy(battle, unit, dt) {
   moveTowardTarget(battle, unit, dt);
 }
 
-function moveTowardTarget(battle, unit, dt) {
+function moveTowardTarget(battle, unit, dt, { trace = false } = {}) {
   unit.moving = false;
   if (!unit.alive || !unit.deployed) return;
   // Record empty-field transitions before status / attack-animation gates, so a stun at that instant cannot defer
@@ -326,6 +367,7 @@ function moveTowardTarget(battle, unit, dt) {
   if (birthLocal) { unit.mem.lethaniaRoute = null; return; }
 
   const targets = targetableEnemies(battle, unit);
+  if (trace && hasLivingEnemy) { traceFrontEnemy(battle, unit, targets, dt); return; }
   if (targets.some((e) => inAttackRange(unit, e, unit.x, unit.y))) {
     unit.mem.lethaniaRoute = null;
     return;
@@ -345,7 +387,7 @@ function moveTowardTarget(battle, unit, dt) {
       const [nr, nc] = route.path[route.index] ?? [];
       if (nr != null && (nr !== unit.tileR || nc !== unit.tileC) && !canEnter(battle, nr, nc)) route = null;
     }
-    if (!route) route = findIdleRoute(battle, unit, idle);
+    if (!route) route = findTileRoute(battle, unit, Math.round(idle.y), Math.round(idle.x));
     unit.mem.lethaniaRoute = route;
     if (route) walkPath(battle, unit, route, dt);
     return;
