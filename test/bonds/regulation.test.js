@@ -10,6 +10,7 @@ import { setGameData } from '../../server/sim/content/support/index.js';
 import { acquireTargets } from '../../server/sim/ai.js';
 import { enemyStealthed } from '../../server/sim/targeting.js';
 import { COLS } from '../../server/sim/constants.js';
+import { SLOWDOWN, slowdownMods } from '../../server/sim/buffs.js';
 import { makeBattle, chessRec, enemyRec } from '../helpers/battleHarness.js';
 import { payKjeragIce, tempBondLayers, EFFECT_KEYED_BONDS } from '../../server/sim/content/bonds/regulation.js';
 import { bondBb } from '../../server/sim/content/bonds/addon/battle.js';
@@ -160,8 +161,8 @@ function physLoss(h, source, target, extra = {}) {
   return hp - target.hp;
 }
 function slowMul(e) {
-  const b = e.findBuff && e.findBuff('bond:sargon:slow');
-  return b && b.mods ? b.mods.moveMul : null;
+  const b = e.findBuff('slowdown');
+  return b ? b.mods.moveMul : null;
 }
 function place(e, r, c) {
   e.x = c;
@@ -363,7 +364,7 @@ describe('规程·序列Ⅰ bonds', { concurrency: 1 }, () => {
     h.step();
     const e = tank(h, [10, 4]);
     h.run(1.1);
-    assert.equal(e.findBuff('bond:sargon:slow'), null, 'standing in range is not sand before a cast');
+    assert.equal(slowMul(e), null, 'standing in range is not sand before a cast');
     const u = h.unit('reg_sar');
     assert.ok(u.skill.activate('test', { free: true }));
     for (const id of ['reg_sar', 'reg_sar_b']) {
@@ -389,7 +390,7 @@ describe('规程·序列Ⅰ bonds', { concurrency: 1 }, () => {
     assert.equal(stacks.length, 1);
     close(stacks[0].mods.aspd, old.base_attack_speed, '盟约 aspd');
     h.run(1.1);
-    assert.equal(e.findBuff('bond:sargon:slow'), null);
+    assert.equal(slowMul(e), null);
   });
 
   test('萨尔贡_2 流沙: 开技能前没有，最近可走格，离开后停止', (t) => {
@@ -416,6 +417,7 @@ describe('规程·序列Ⅰ bonds', { concurrency: 1 }, () => {
     assert.equal(slowMul(off), null, 'the nearer tile is not walkable, so it is not sand');
     assert.equal(slowMul(farther), null, 'one cast lays one tile');
     u.skill.end('test');
+    h.step(2);
     close(slowMul(on), 0.8, 'skill end restores the single slow');
     const hp1 = on.hp;
     h.run(4.8);
@@ -425,7 +427,7 @@ describe('规程·序列Ⅰ bonds', { concurrency: 1 }, () => {
     close(hp1 - on.hp, 5000, 'magic at 5s');
     assert.equal(!!on.s.flags.bind, true, 'bind lands with the 5s hit');
     place(on, 10, 5);
-    h.step();
+    h.step(2);
     assert.equal(slowMul(on), null, 'leaving the sand tile clears the slow');
     assert.equal(!!on.s.flags.bind, true, 'a bind already applied keeps running');
     const hp2 = on.hp;
@@ -453,13 +455,16 @@ describe('规程·序列Ⅰ bonds', { concurrency: 1 }, () => {
     close(slowMul(e4), 0.6, 'first cast sands (10,4)');
     assert.equal(slowMul(e5), null);
     a.skill.end('test');
+    h.step(2);
     close(slowMul(e4), 0.8, 'tile stays sand after the skill');
     assert.ok(a.skill.activate('test', { free: true }));
     close(slowMul(e5), 0.6, 'second cast sands the next walk tile (10,5)');
     a.skill.end('test');
+    h.step(2);
     assert.ok(a.skill.activate('test', { free: true }));
     assert.equal(slowMul(e6), null, 'a third cast lays nothing once every walk tile is sand');
     a.skill.end('test');
+    h.step(2);
     assert.ok(b.skill.activate('test', { free: true }));
     close(slowMul(e8), 0.6, 'B doubles only the sand inside B range');
     close(slowMul(e4), 0.8, 'A is not casting, so (10,4) stays at the single slow');
@@ -472,6 +477,7 @@ describe('规程·序列Ⅰ bonds', { concurrency: 1 }, () => {
     assert.equal(e5.hp, hp5);
     close(hp8 - e8.hp, 800, 'per-second magic on sand inside the casting range');
     b.skill.end('test');
+    h.step(2);
     assert.ok(a.skill.activate('test', { free: true }));
     close(slowMul(e4), 0.6, 'A casting doubles sand inside A range');
     close(slowMul(e8), 0.8, 'B sand is outside A range');
@@ -499,11 +505,13 @@ describe('规程·序列Ⅰ bonds', { concurrency: 1 }, () => {
     const low = at(800);
     close(slowMul(low.e), 0.2, 'L800 doubled after the cap', 0.01);
     low.u.skill.end('test');
+    low.h.step(2);
     close(slowMul(low.e), 0.6, 'L800 without the aura is the capped 0.4 slow', 0.01);
     // L=2000: capped at 0.6, then doubled to 1.2 → moveMul 0. A second cap would leave 0.4.
     const high = at(2000);
     close(slowMul(high.e), 0, 'L2000 doubled is not capped again', 0.01);
     high.u.skill.end('test');
+    high.h.step(2);
     close(slowMul(high.e), 0.4, 'L2000 without the aura stays at slow_max', 0.01);
   });
 
@@ -547,6 +555,7 @@ describe('规程·序列Ⅰ bonds', { concurrency: 1 }, () => {
     const u = h.unit('reg_sar_h');
     assert.ok(u.skill.activate('test', { free: true }));
     u.skill.end('test');
+    h.step(2);
     close(slowMul(huge), 0.8, 'the rectangle covers the sand tile');
     assert.equal(slowMul(point), null, 'the position tile (10,6) is not sand');
     close(slowMul(fly), 0.8, 'a flyer standing on the sand tile is slowed');
@@ -562,6 +571,7 @@ describe('规程·序列Ⅰ bonds', { concurrency: 1 }, () => {
     const u = h.unit('reg_sar_r');
     assert.ok(u.skill.activate('test', { free: true }));
     u.skill.end('test');
+    h.step(2);
     assert.equal(slowMul(e), null);
     place(e, 10, 4);
     h.step();
@@ -570,7 +580,7 @@ describe('规程·序列Ⅰ bonds', { concurrency: 1 }, () => {
     h.run(4.8);
     assert.equal(e.hp, hp, 'no pulse 4.8s after entry');
     place(e, 10, 6);
-    h.step();
+    h.step(2);
     assert.equal(slowMul(e), null);
     h.run(1.2);
     assert.equal(e.hp, hp, 'the original deadline does not fire after leaving');
@@ -581,6 +591,33 @@ describe('规程·序列Ⅰ bonds', { concurrency: 1 }, () => {
     h.run(0.5);
     close(hp - e.hp, 5000, 'one pulse after the new 5s');
     assert.equal(!!e.s.flags.bind, true);
+  });
+
+  test('萨尔贡_2 流沙: 迟钝同时降低移速、攻速和动作速度，和其他迟钝取最强', (t) => {
+    const h = fight(t, {
+      bonds: { sargonShip: bond(6, 0) },
+      pieces: [sarPiece('reg_sar_sl', { col: 3, rangeGrid: [[0, 1]] })],
+    });
+    h.step();
+    const e = tank(h, [10, 4]);
+    const own = tank(h, [10, 6]);
+    const u = h.unit('reg_sar_sl');
+    const slows = () => [e.s.moveSpeed / own.s.moveSpeed, e.s.aspd / own.s.aspd, e.s.slowDown];
+    for (const x of [e, own]) h.b.addBuff(x, { key: 'test:walk', duration: Infinity, mods: { moveFlat: 1 } });
+    assert.ok(u.skill.activate('test', { free: true }));
+    for (const v of slows()) close(v, 0.6, '迟钝 40 % while the skill runs');
+    u.skill.end('test');
+    h.step(2);
+    for (const v of slows()) close(v, 0.8, '迟钝 20 % after it');
+    h.b.applyStrongest(e, SLOWDOWN, { duration: 1, value: 0.5, mods: slowdownMods });
+    h.step(2);
+    for (const v of slows()) close(v, 0.5, 'a stronger 迟钝 applies alone');
+    h.run(1.1);
+    for (const v of slows()) close(v, 0.8, 'the sand again when it ends');
+    place(e, 10, 6);
+    h.step(2);
+    for (const v of slows()) close(v, 1, 'off the sand');
+    assert.equal(h.b.errorCount, 0);
   });
 
   test('萨尔贡_2 流沙: 联防列偏移后落在战场格', (t) => {
