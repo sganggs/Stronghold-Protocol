@@ -236,3 +236,21 @@ test('假想敌：管 / 弦: the shots of an attack and of 裂管之奏 / 断弦
     assert.equal(h.b.errors.length, 0);
   }
 });
+
+test('盐风主教昆图斯: the two highest-DEF operators as the swing starts are hit, 0.4 s after the strike, by the attack of that moment', () => {
+  const h = field({ units: [{ chessId: 't_wall', row: 9, col: 3 }, { chessId: 't_def', row: 9, col: 5 }, { chessId: 't_def2', row: 11, col: 5 }] });
+  const e = put(h, 'enemy_1521_dslily', [9, 10]), [low, a, b] = h.allies(), hits = [];
+  h.b.on('damaged', (c) => { if (c.source === e && c.dmg.isAttack) hits.push([c.target.id, h.b.tickCount, c.amount]); });
+  ticks(h, () => !!e.swing);
+  h.b.addBuff(low, { key: 'test', persist: true, mods: { defFlat: 5000 } });   // the highest, after the swing began
+  ticks(h, () => e.stats.attacks === 1);
+  const at = h.b.tickCount - 1;
+  assert.equal(hits.length, 0, 'nothing on the strike frame');
+  h.b.addBuff(e, { key: 'test', persist: true, mods: { atkPct: 1 } });
+  h.run(0.5);
+  assert.deepEqual(hits.map((x) => x[0]).sort(), [a.id, b.id].sort());
+  assert.ok(hits.every((x) => x[1] - at === 12), `${hits.map((x) => x[1] - at)}`);
+  assert.ok(Math.abs(hits.find((x) => x[0] === a.id)[2] - (e.s.atk - 500)) < 1e-6);
+  assert.ok(a.elem.neural > 0 || a.elem.burst, 'the 神经损伤 comes with the hit');
+  assert.equal(h.b.errors.length, 0);
+});

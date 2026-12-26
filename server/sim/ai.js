@@ -1172,8 +1172,9 @@ function enemyAttack(b, e, due) {
     if (!due) return false;   // the interval runs
     // A swing locks the allies it had when it started. Losing every current target does not cut it. (A clip that runs on by itself, `loop`,
     // begins with an enemy's attack: no phase.)
-    const found = attackTargets(b, e, radius, reach, own);
+    let found = attackTargets(b, e, radius, reach, own);
     if (!found.length) return false;
+    if (e.profile?.pick) found = e.profile.pick(found);   // its own choice among them (昆图斯: the two highest DEF)
     const c = enemyClip(e), T = e.s.intervalExact, plan = swingPlan(c, T, !(e.atkEnd >= 0 && b.tickCount <= e.atkEnd + 1));
     startClock(e, b.tickCount, T, plan);
     e.atkOpen = !!c && !e.blockedBy;

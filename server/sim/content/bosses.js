@@ -1098,10 +1098,20 @@ function kitQuintus(ab, e, b, tpl) {
     return a;
   };
   const list = [{
-    spawn(b2, e2) { P.t0 = b2.time; P.stageAt = b2.time; e2.profile.maxTargets = 2; },
-    before(c, b2, e2) { // 同时攻击防御最高的两个单位
-      const l = targetsNear(b2, e2, e2.base.rangeRadius || 99).sort((p, q) => q.s.def - p.s.def || aggroCmp(p, q));
-      if (l.length) c.targets = l.slice(0, 2);
+    spawn(b2, e2) {
+      P.t0 = b2.time; P.stageAt = b2.time;
+      // 同时攻击防御最高的两个单位, chosen as the swing starts (`_selectTargetTiming` 0); its strike lays dslily_attack[damage] on them
+      e2.profile.maxTargets = 2;
+      e2.profile.pick = (found) => found.sort((p, q) => q.s.def - p.s.def || aggroCmp(p, q)).slice(0, 2);
+      e2.profile.deferHit = true; e2.profile.shot = 'enemy';
+    },
+    attack(c, b2, e2) {
+      for (const t of c.targets) {
+        const seq = c.targetDeployments.get(t);
+        b2.after(QUINTUS_HIT_DELAY, () => {
+          if (t.alive && t.deploySeq === seq) b2.dealDamage(e2, t, { amount: e2.s.atk, type: 'phys', isAttack: true, attackId: c.attackId });
+        }, { owner: e2 });
+      }
     },
     dealt(c, b2, e2) { elem(b2, e2, c.target, 'neural', e2.s.atk * atkRatio); },
     iv: 0.25,
@@ -1124,6 +1134,8 @@ function kitQuintus(ab, e, b, tpl) {
   return list;
 }
 
+/** 昆图斯's attack hits this long (s) after its strike: the buff dslily_attack[damage] waits its `triggerInterval`, then deals the damage once. */
+const QUINTUS_HIT_DELAY = 0.4;
 /** 昆图斯's skills whose trigger is the attack's (「触发索敌和普通攻击相同」: MeleeAttack); 断裂生殖 / 物种爆发 trigger on their own. */
 const QUINTUS_ATTACK_SKILLS = new Set(['Tidewater', 'Rockfall']);
 /**
