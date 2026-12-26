@@ -373,6 +373,27 @@ test('meteo talent is one roll per attack', () => {
   approx(shot(0.99), 680, 1e-4, 'no proc');
 });
 
+test('meteo talent adds to her other ATK bonuses, on the attack and on the S2 burst', () => {
+  const buffed = (b, u) => { b.addBuff(u, { key: 'test:atk', mods: { atkPct: 0.5, atkFlat: 20 }, persist: true }); u.atkCd = 999; };
+  const want = (680 + 20) * (1 + 0.5 + 0.6);
+  const h = battle([op(1, ID.meteo, 5, 0)]);
+  const e = foe(h.battle, 9, 6);
+  h.battle.on('battleStart', () => { buffed(h.battle, h.unit(1)); pin(h.battle, 0); });
+  h.step();
+  h.unit(1).atkCd = 0;
+  h.run(0.5);
+  approx(lost(10000, e), want, 1e-4, 'attack');
+
+  const s2 = battle([op(1, ID.meteo, 5, 1)]);
+  const f = foe(s2.battle, 9, 6, { hp: 20000 });
+  s2.battle.on('battleStart', () => { buffed(s2.battle, s2.unit(1)); });
+  s2.step();
+  pin(s2.battle, 0);
+  assert.ok(open(s2.unit(1)));
+  struck(s2, () => f.hp < 20000);
+  approx(lost(20000, f), want * s2.unit(1).skill.bb.atk_scale, 1e-4, 'S2 burst');
+});
+
 test('meteo S1 splash hits a second enemy two tiles away', () => {
   const h = battle([op(1, ID.meteo, 5, 0)]);
   const nearE = foe(h.battle, 9, 6);
