@@ -675,7 +675,9 @@ function kitGun(ab, e, b) {
       before(c, b2, e2) { const l = targetsNear(b2, e2, range()); if (l.length) c.targets = [l.sort((p, q) => q.s.def - p.s.def || aggroCmp(p, q))[0]]; }, // 优先攻击防御力最高的单位
       attack(c, b2) {
         const t = c.targets[0];
-        if (t === P.last) P.n = Math.min(maxN, P.n + 1); else { P.last = t; P.n = 0; }
+        // a new target clears the stacks, then this attack adds its own (PRTS 假想敌：铳; client talent 2, BrownbTalent_1)
+        P.n = Math.min(maxN, t === P.last ? P.n + 1 : 1);
+        P.last = t;
         setAspd(b2);
       },
       dealt(c, b2, e2) { elem(b2, e2, c.target, 'erosion', e2.s.atk * (T(ab, '1.ep_damage_ratio') ?? 0)); }, // 攻击时附带侵蚀损伤
