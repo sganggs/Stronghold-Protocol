@@ -1107,6 +1107,27 @@ test('无畏掷弹兵: once, the first damage while not silenced and not blocked
   assert.equal(h.b.errors.length + blocked.b.errors.length, 0);
 });
 
+test('内测版自助出餐终端: a moving helper at 3 s and another at 8 s', () => {
+  const h = fight({ defs: { enemies: V11.enemies, chess: CHESS } });
+  h.step();
+  h.spawn('enemy_10077_mpbarr', { pos: [9, 12], route: { motion: 'WALK', start: [9, 12], end: [9, 2], steps: [{ t: 'wait', s: 30 }] } });
+  const cars = [];
+  h.b.on('enemySpawn', ({ enemy }) => { if (enemy.defId === 'enemy_10073_mpcar') cars.push(enemy); });
+  h.run(2.9);
+  assert.equal(cars.length, 0);
+  h.run(0.2);
+  assert.equal(cars.length, 1);
+  h.run(5);
+  assert.equal(cars.length, 2);
+  assert.ok(cars[0].x < 12, 'the helper does not take the terminal\'s wait');
+  h.b.applyStatus(living(h, 'enemy_10077_mpbarr')[0], 'silence', { duration: 6 });
+  h.run(5.5);
+  assert.equal(cars.length, 2, 'silence stops the skill');
+  h.run(1);
+  assert.equal(cars.length, 3);
+  assert.equal(h.b.errors.length, 0);
+});
+
 test('萨卡兹子裔补给车: each 重生造物 gets ATK +10 % per cart of a kind (5 at most) and that many 10 % 凋亡 riders on its attacks; 改装 counts apart; silence stops a cart (PRTS)', () => {
   const CART = 'enemy_1224_dsuply', CART_2 = 'enemy_1224_dsuply_2', TOUCH = 'enemy_1220_dzoms';
   const bb = V.enemies[CART].talents.bb;

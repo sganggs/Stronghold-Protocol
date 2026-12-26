@@ -1499,6 +1499,21 @@ function kitNsbomb(ab) {
   }];
 }
 
+/**
+ * 内测版自助出餐终端 (enemy_10077_mpbarr): skill Spawn (`initCooldown` 3, `cooldown` 5, silenceable) puts one 迷茫的修理小助手
+ * (`enemy_key`) on its spot, blocked or not. The helper takes the terminal's remaining route without its waits (buff
+ * template enemy_mpbarr_summon: IgnoreAllButMoveCp). [ASSUMED] The helper appears at the cast, not on the clip's event.
+ */
+function kitMpbarr(ab) {
+  const sk = ab.sk.Spawn;
+  const key = sv(sk && sk.bs, 'enemy_key');
+  return [skill(sk, (b, e) => {
+    const route = remainingRoute(e);
+    if (route.steps) route.steps = route.steps.filter((s) => s.t !== 'wait');
+    if (key) spawnChildren(b, e, key, 1, { route });
+  }, { sil: true })];
+}
+
 /** 赏金猎人“骑士” (enemy_mmstck_t_listener[a/b], enemy_mmstck_t_atk). Neither talent is silenceable.
  * Blocking gates starting a rush (`listener[b]`), not stacking once started (`trigger` has no block check,
  * same structure as 萨卡兹穿刺手 `kitRush`). Only stun / bind clear the rush (`STUNNED` / `UNMOVABLE`).
@@ -1652,6 +1667,7 @@ export const REGULATION_KITS = Object.freeze({
   enemy_1361_dthrow: kitDthrow,
   enemy_1361_dthrow_2: same(kitDthrow),
   enemy_1363_spnshd_2: kitSpnshd,
+  enemy_10077_mpbarr: kitMpbarr,
   enemy_1360_dfello: kitDfello,
   enemy_1224_dsuply: kitDsuply,
   enemy_1224_dsuply_2: same(kitDsuply),
