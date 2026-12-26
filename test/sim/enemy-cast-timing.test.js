@@ -208,3 +208,31 @@ test('诡核 / 异光体集养者: the split comes as its 1.833 s clip ends, wit
     assert.equal(h.b.errors.length + s.b.errors.length, 0);
   }
 });
+
+test('假想敌：管 / 弦: the shots of an attack and of 裂管之奏 / 断弦之奏 leave on the clip\'s strike frame and fly at 10 tiles per s: three from 管, 8 ticks apart, one from 弦', () => {
+  for (const [key, form, wind, skill, n] of [['enemy_9021_acduml', 'dark', 26, 47, 3], ['enemy_9022_acdumm', 'gold', 16, 62, 1]]) {
+    const h = field(), e = put(h, key, [9, 11]);
+    const echo = put(h, 'enemy_9023_acdums', [9, 6]);
+    if (form === 'gold') bossesMod.setEchoForm(h.b, echo, form);
+    const a = skillOf(e, '1'), from = h.b.tickCount, pulses = [], bursts = [];
+    let at = from;
+    const fx = h.b.fx.bind(h.b);
+    h.b.fx = (kind, o) => {
+      if (o?.x !== echo.x) return fx(kind, o);   // (another 余音 it summoned)
+      if (o?.kind === 'echoPulse') pulses.push(h.b.tickCount - at);
+      if (o?.kind === 'pipeStrike' || o?.kind === 'stringStrike') bursts.push(h.b.tickCount - at);
+      return fx(kind, o);
+    };
+    h.run(5);
+    const shots = (w) => Array.from({ length: n }, (_, k) => w + 8 * k + Math.ceil((e.x - echo.x) * 3));   // a third of a tile per tick
+    assert.deepEqual(pulses, shots(wind), key);
+    assert.equal(e.stats.attacks, 1);
+    if (form === 'dark') echo.mem.ab.strikes = 0;
+    ticks(h, () => (a.casts ?? 0) === 1);
+    at = h.b.tickCount - 1;
+    bursts.length = 0;
+    h.run(5);
+    assert.deepEqual(bursts, shots(skill), `${key}: skill`);
+    assert.equal(h.b.errors.length, 0);
+  }
+});

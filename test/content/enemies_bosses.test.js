@@ -3392,7 +3392,7 @@ test('假想敌：管: strikes dark 余音 (their pulse hurts operators); 裂管
   assert.ok(h.unit('t_wall').stats.taken > 0 && h.unit('t_wall').elem.apoptosis > 0);
   // 裂管之奏 takes a strike's turn (DESIGN §35.29): the first one on a dark echo after its initial cooldown
   assert.ok(h.runUntil(() => castsOf(e, '1') > 0, skb('enemy_9021_acduml', '1').initCooldown - h.b.time + e.s.interval + 0.2));
-  h.run(1.2);
+  h.run(3);   // the shots leave 1.533, 1.8 and 2.067 s into its clip and fly at 10 tiles per s
   const strikes = h.eventsOf('fx').filter((f) => f[1] === 'explode' && f[4].kind === 'pipeStrike').length;
   assert.ok(strikes >= 3 && strikes % 3 === 0, `three strikes per dark echo (${strikes})`);
   assert.ok(alive(h, 'enemy_9023_acdums').length >= 2, 'summoned');

@@ -70,9 +70,10 @@
 // fx kinds: 'beam' 'shell' 'explode' 'telegraph' 'charge' 'link' 'dash' 'column' 'tide' 'rockfall' 'tentacle' 'equip'
 //   'sword' 'vest' 'blink' 'summon' 'grow' 'phase' 'lpLoss' (x, y + extra {id, r, tiles, kind, tx, ty …}).
 
-import { MOVE_SCALE, MAX_ALIVE_ENEMIES } from '../constants.js';
+import { MOVE_SCALE, MAX_ALIVE_ENEMIES, TICK } from '../constants.js';
 import { aggroCmp, areaSelectable } from '../targeting.js';
-import { compileRoute } from '../ai.js';
+import { attackWindup, compileRoute } from '../ai.js';
+import { clipTicks, reachTicks, waitTicks } from '../attackClock.js';
 import { normalizeRoute } from '../simdata.js';
 import {
   ensureInstalled, abOf, attach, T, elem, hurt, targetsNear, allTargets, byPriority, areaAllies, areaAlliesInTiles, fieldAllies,
@@ -134,8 +135,12 @@ const ECHO_PULSE_RADIUS = 1.6;
 const ECHO_ENSEMBLE_RADIUS = Object.freeze({ gold: 0.8, dark: 1.6 });
 /** "只能被阻挡数大于等于2的单位阻挡". */
 const ECHO_BLOCK_WEIGHT = 2;
-/** 裂管之奏 strike spacing (s). */
-const PIPE_STRIKE_GAP = 0.4;
+/**
+ * 管 / 弦's shots (projectile_enemy_acduml / _acdumm): 10 tiles per s. 管 fires three (PRTS 「攻击为三连击」; MultiRangedAttack
+ * `_additionalTimes` 2) `PIPE_SHOT_GAP` s (`_triggerDelta`) apart, 弦 one; the first leaves on the clip's OnAttack: of the attack's clip
+ * (enemies.json `attackAnim.hit`), or `PIPE_SKILL_WIND` / `STRING_SKILL_WIND` s into the clip Skill of 裂管之奏 / 断弦之奏.
+ */
+const PIPE_SHOT_SPEED = 10, PIPE_SHOT_GAP = 0.25, PIPE_SKILL_WIND = 1.533, STRING_SKILL_WIND = 2.033;
 /** 断裂生殖 tentacle: stun duration and reach around its device tile [ASSUMED]. */
 const TENTACLE_STUN = 5, TENTACLE_RADIUS = 1;
 /** 崩坍 delay (PRTS 1 s), targets per growth stage (PRTS 2/4/8) and 物种爆发 delay (PRTS 4 s). */
@@ -943,13 +948,30 @@ function kitEcho(ab, e) {
   ];
 }
 
-/** 管 / 弦 core: summon loop, strikes on its own form of 余音, skill. */
-function pipeCore(ab, e, b, tpl, { form, prefix }) {
+/** 管 / 弦's attack loop: `acc` s since the last summon, `atk` s since the last attack, no attack before `heldUntil`, `cut`: how often it was stopped. */
+const pipeState = () => ({ acc: 0, atk: Infinity, heldUntil: 0, cut: 0 });   // first strike as soon as an echo of its form exists (engine attack rule)
+
+/**
+ * `n` shots of `e` at each of `targets`, the first `wind` ticks from now; `land(target)` as one arrives, `first()` as the first goes out.
+ * What cuts an attack (canCast) loses the shots still to come; one in flight at an echo that goes is lost.
+ */
+function pipeShots(b, e, P, { targets, wind, n, land, first = null }) {
+  const { cut } = P;
+  for (let k = 0; k < n; k++) b.after((wind + k * waitTicks(PIPE_SHOT_GAP)) * TICK, () => {
+    if (!e.alive || P.cut !== cut) return;
+    if (first && !k) first();
+    for (const t of targets) if (t.alive) {
+      b.addProjectile({ from: e, target: t, speed: PIPE_SHOT_SPEED, visual: 'enemy', source: e, onHit: (c) => { if (c.target) land(c.target); } });
+    }
+  }, { owner: e });
+}
+
+/** 管 / 弦 core: summon loop, `shots` strikes per attack on its own form of 余音, skill. */
+function pipeCore(ab, e, b, tpl, P, { form, prefix, shots }) {
   // ON_BUFF_TRIGGER filters HP GE literal 0 (prefix null), so the template's low_hp branch never runs.
   // Both interval keys and 1.hp_ratio still describe this switch; collapsing to always-40 would drop low_hp.
   const hi = T(ab, `1.${prefix}_t_1[high_hp].interval`) ?? 40, lo = T(ab, `1.${prefix}_t_1[low_hp].interval`) ?? hi, thr = T(ab, '1.hp_ratio') ?? 0;
   const key = ab.tS['1.enemy_key'] ?? ECHO_KEY;
-  const P = { acc: 0, atk: Infinity, heldUntil: 0 };   // first strike as soon as an echo of its form exists (engine attack rule)
   const summon = (b2, e2) => {
     const got = branchSpawn(b2, tpl, 'summon_enemy', 0, { mods: summonMods(b2), at: { x: e2.x, y: e2.y }, fallback: () => [b2.spawnEnemy(key, { pos: [e2.y, e2.x], route: toGoal(b2, e2.x, e2.y), mods: summonMods(b2) })].filter(Boolean) });
     for (const u of got) if (u.defId === ECHO_KEY && form === 'gold') setEchoForm(b2, u, 'gold');
@@ -960,7 +982,7 @@ function pipeCore(ab, e, b, tpl, { form, prefix }) {
     tick(b2, e2, a, dt) {
       P.acc += dt;
       if (P.acc >= (e2.hpRatio < thr ? lo : hi)) { P.acc = 0; summon(b2, e2); }
-      if (!canCast(e2, false, b2)) return;
+      if (!canCast(e2, false, b2)) { P.cut++; return; }
       P.atk += dt;
       // the attack interval is whole frames (units.js frameInterval, §37.521): within 1e-9 of it is it, as attackCountdown
       // (ai.js) — thirty additions of 1/30 fall a few ulps short of 1 s, and the strike came a frame late
@@ -976,8 +998,10 @@ function pipeCore(ab, e, b, tpl, { form, prefix }) {
       }
       e2.lastAttackAt = b2.time;
       e2.stats.attacks++;
-      b2.fx('beam', { x: e2.x, y: e2.y, from: e2.id, to: t.id, kind: `${prefix}Strike` });
-      echoHit(b2, t);
+      pipeShots(b2, e2, P, {
+        targets: [t], n: shots, wind: Math.round(attackWindup(e2) / TICK), land: (o) => echoHit(b2, o),
+        first: () => b2.fx('beam', { x: e2.x, y: e2.y, from: e2.id, to: t.id, kind: `${prefix}Strike` }),
+      });
     },
   };
 }
@@ -990,8 +1014,9 @@ function kitPipe(ab, e, b, tpl) {
   // 假想敌：管 「自身生命值低于50%时，获得10%物理和法术闪避」. A dodge buff like boss:evade (true and element damage
   // are not dodged). 弦 (acdumm_t_1) has no Evade node.
   const EVADE_BELOW = 0.5, evadeProb = T(ab, '1.prob') ?? 0;
+  const P = pipeState();
   return [
-    pipeCore(ab, e, b, tpl, { form: 'dark', prefix: 'acduml' }),
+    pipeCore(ab, e, b, tpl, P, { form: 'dark', prefix: 'acduml', shots: 3 }),
     evadeProb > 0 && {
       tick(b2, e2) {
         if (e2.hpRatio < EVADE_BELOW) {
@@ -1008,31 +1033,30 @@ function kitPipe(ab, e, b, tpl) {
       cd: s.cd, icd: s.icd, sk: s, ...atkSkill(e, '1'), cond: (b2) => echoesOf(b2, 'dark').length > 0,
       fire(b2, e2) { // 【裂管之奏】 three strikes on every dark echo
         const r = s.bb.range_radius ?? 0, ep = s.bb.ep_damage_ratio ?? 0;
-        for (const echo of echoesOf(b2, 'dark')) for (let k = 0; k < 3; k++) b2.after(k * PIPE_STRIKE_GAP, () => {
-          if (!e2.alive || !echo.alive) return;
+        pipeShots(b2, e2, P, { targets: echoesOf(b2, 'dark'), wind: reachTicks(clipTicks(PIPE_SKILL_WIND)), n: 3, land(echo) {
           b2.fx('explode', { x: echo.x, y: echo.y, r, kind: 'pipeStrike' });
           for (const u of areaAllies(b2, e2, echo.x, echo.y, r)) { hurt(b2, e2, u, e2.s.atk, 'arts'); elem(b2, e2, u, 'apoptosis', e2.s.atk * ep); }
           echoHit(b2, echo);
-        }, { owner: e2 });
+        } });
       },
     },
   ];
 }
 
 function kitString(ab, e, b, tpl) {
-  const s = ab.sk['1'];
+  const s = ab.sk['1'], P = pipeState();
   return [
-    pipeCore(ab, e, b, tpl, { form: 'gold', prefix: 'acdumm' }),
+    pipeCore(ab, e, b, tpl, P, { form: 'gold', prefix: 'acdumm', shots: 1 }),
     { spawn(b2, e2) { b2.addBuff(e2, { key: 'boss:eternal', persist: true, flags: { invulnerable: true, untargetable: true } }); } }, // 永久无敌
     s && {
       cd: s.cd, icd: s.icd, sk: s, ...atkSkill(e, '1'), cond: (b2) => echoesOf(b2, 'gold').length > 0,
       fire(b2, e2) { // 【断弦之奏】 AoE on every gold echo, which then turns dark
         const r = s.bb.range_radius ?? 0, ep = s.bb.ep_damage_ratio ?? 0;
-        for (const echo of echoesOf(b2, 'gold')) {
+        pipeShots(b2, e2, P, { targets: echoesOf(b2, 'gold'), wind: reachTicks(clipTicks(STRING_SKILL_WIND)), n: 1, land(echo) {
           b2.fx('explode', { x: echo.x, y: echo.y, r, kind: 'stringStrike' });
           for (const u of areaAllies(b2, e2, echo.x, echo.y, r)) { hurt(b2, e2, u, e2.s.atk, 'arts'); elem(b2, e2, u, 'apoptosis', e2.s.atk * ep); }
           setEchoForm(b2, echo, 'dark');
-        }
+        } });
       },
     },
   ];
