@@ -553,11 +553,11 @@ test('凯瑟琳 S1 岁月锻打: passive ATK/DEF up for her and every operator h
     approx(u.s.atk, u.base.atk * (1 + bb.s1_atk), 1e-6, `${id} own ATK`);
     approx(u.s.def, u.base.def * (1 + bb.s1_def), 1e-6, 'own DEF');
     for (const a of [hs, ins]) {
-      const f = a.findBuff(`cathy:forge:${u.id}`);
+      const f = a.findBuff('cathy:forge');
       assert.equal(!!f, !!a.findBuff('cathy:shield'), `${a.name}: forge buff iff device shield`);
       if (f) approx(f.mods.atkPct, bb.s1_atk, 1e-9);
     }
-    assert.ok(hs.findBuff(`cathy:forge:${u.id}`), 'the shielded blocker gets it');
+    assert.ok(hs.findBuff('cathy:forge'), 'the shielded blocker gets it');
   }
   // the module changes how many devices she carries (none 3, CRA-X 4); the hand gets the deploy limit (2) either way
   // (PRTS 卫戍协议/帮助 "根据召唤物部署数量上限（非初始持有量），发送等量召唤物至手牌区")

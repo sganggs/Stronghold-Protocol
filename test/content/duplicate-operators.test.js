@@ -168,3 +168,17 @@ test('烈夏: one ASPD bonus per 乌萨斯学生自治团 operator, the higher o
   assert.deepEqual(bonus(), [], 'gone with her');
   done(h);
 });
+
+test('凯瑟琳 S1 岁月锻打: an operator with a device shield holds one ATK / DEF bonus, the first copy\'s even beside an elite; the other\'s takes over', () => {
+  const h = field([{ uid: 1, chessId: 'chess_char_4_11_a', row: 10, col: 3, skillIndex: 0 }, { uid: 2, chessId: 'chess_char_4_11_b', row: 9, col: 3, skillIndex: 0 }, { uid: 3, chessId: 'chess_char_1_02_a', row: 10, col: 6 }]);
+  const [a, b, x] = [h.unit(1), h.unit(2), h.unit(3)];
+  h.b.addBuff(x, { key: 'cathy:shield', shield: 1e6 });
+  h.run(0.5);
+  const bonus = () => held(x, 'cathy:forge').map((y) => [y.source, y.mods.atkPct]);
+  assert.ok(b.skill.bb.s1_atk > a.skill.bb.s1_atk);
+  assert.deepEqual(bonus(), [[a, a.skill.bb.s1_atk]]);
+  h.b.retreat(a);
+  h.step();
+  assert.deepEqual(bonus(), [[b, b.skill.bb.s1_atk]]);
+  done(h);
+});
