@@ -52,7 +52,8 @@ function meteo(_bb, chess, def) {
             const dur = num(sbb.duration);
             if (defCut && dur > 0) {
               for (const e of victims) {
-                if (e.alive) battle.addBuff(e, { key: 'meteo:def', duration: dur, mods: { defFlat: defCut }, source: unit });
+                // meteo_s_2: `independentCharacterSource`
+                if (e.alive) battle.addBuff(e, { key: `meteo:def:${unit.id}`, duration: dur, mods: { defFlat: defCut }, source: unit });
               }
             }
           },

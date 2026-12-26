@@ -447,6 +447,22 @@ test('meteo S2 blast reaches 1.2 tiles from its target', () => {
   assert.equal(out.hp, 20000, '1.25 tiles away');
 });
 
+test('meteo S2: the DEF cut of each of two copies counts', () => {
+  const h = battle([op(1, ID.meteo, 5, 1), op(2, ID.meteo, 5, 1, 10)]);
+  const e = foe(h.battle, 9, 6, { def: 1000, hp: 1e6 });
+  h.battle.on('battleStart', () => { for (const n of [1, 2]) h.unit(n).atkCd = 999; });
+  h.step();
+  const cut = h.unit(1).skill.bb.def;
+  assert.ok(cut < 0);
+  for (const n of [1, 2]) {
+    const u = h.unit(n);
+    assert.ok(open(u));
+    h.castHits(u);
+    h.run(0.5);
+    approx(e.s.def, 1000 + n * cut, 1e-4, `${n} cut(s)`);
+  }
+});
+
 test('meteo elite ignores 100 DEF', () => {
   assert.equal(rec('meteoE').trait.bb.def_penetrate_fixed, 100);
   assert.equal(rec('meteoE').stats.atk, 864);
