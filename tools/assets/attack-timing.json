@@ -201,7 +201,7 @@
 "char_4179_monstr": {"Default": {"attack": {"shot": 10.0}}, "S2": {"attack": {"shot": 10.0}}, "S3": {"attack": {"shot": 0}, "blocked": {"shot": 0}}},
 "char_4191_tippi": {"Default": {"attack": {"shot": 10.0}}, "S1": {"attack": {"shot": 10.0}}, "S2": {"attack": {"shot": 10.0, "next": 1}}},
 "char_4193_lemuen": {"Default": {"attack": {"fill": 1, "first": "Attack_Begin", "max": -1, "shot": 12.0}}, "S1": {"attack": {"max": -1, "shot": 12.0}}, "S2": {"attack": {"fill": 1, "loop": 1, "group": 1, "shot": 12.0}}, "S3": {"attack": {"fill": 1, "max": -1, "delay": 0.1, "late": 1, "life": 0}}},
-"char_4194_rmixer": {"Default": {"attack": {"max": -1, "shot": 10.0}}, "S2": {"attack": {"max": -1, "shot": 10.0}}, "S3": {"attack": {"fill": 1, "max": -1, "delay": 0, "empty": 1, "shot": 0}}},
+"char_4194_rmixer": {"Default": {"attack": {"max": -1, "first": "Attack_Begin", "shot": 10.0}}, "S2": {"attack": {"max": -1, "shot": 10.0}}, "S3": {"attack": {"fill": 1, "max": -1, "delay": 0, "empty": 1, "shot": 0}}},
 "char_4195_radian": {"Default": {"attack": {"shot": 10.0}}, "S1": {"attack": {"shot": 10.0}}, "S2": {"attack": {"shot": 10.0}}, "S3": {"attack": {"shot": 10.0}}},
 "char_4196_reckpr": {"Default": {"attack": {"max": -1, "shot": 10.0}}, "S2": {"attack": {"max": -1, "shot": 10.0}}},
 "char_4198_christ": {"Default": {"attack": {"shot": 10.0}}, "S1": {"attack": {"shot": 10.0}}, "S2": {}},

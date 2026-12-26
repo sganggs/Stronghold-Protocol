@@ -61,7 +61,7 @@ const BEGINS = {
   char_1041_angel2: [1.3, 12, 8], char_010_chen: [1.3, 20, 12], char_340_shwaz: [1.6, 7, 2], char_362_saga: [1.05, 8, 5], char_1052_kalts2: [2.85, 25, 18],
   char_2014_nian: [1.5, 14, 4], char_4055_bgsnow: [1.6, 15, 5], char_4117_ray: [1.6, 15, 12], char_4121_zuole: [1.2, 18, 15], char_4228_closur: [1, 16, 13],
   char_4244_tocka: [2.1, 6, 2], char_367_swllow: [1, 6, 3], char_133_mm: [1, 9, 2], 'char_279_excu S2': [2.3, 20, 4], 'char_188_helage S3': [1.2, 14, 10],
-  'char_2014_nian S2': [1.5, 45, 45], 'char_133_mm S2': [1, 6, 1],
+  'char_2014_nian S2': [1.5, 45, 45], 'char_133_mm S2': [1, 6, 1], char_4194_rmixer: [1.2, 14, 1],
 };
 
 test('a begin clip and the attack after it play in one interval: the first strike of every operator that has one', () => {

@@ -11,7 +11,7 @@ of its own (`_combat`); beside the modes "speed": { clip: n }, the clips its ani
   "max": n     `_maxAnimScale`: the clip is slowed down to at most n times its length as the attack interval gets longer (-1: always as
                long as the interval; absent: 1, never slowed down). It is always sped up as the interval gets shorter
   "fill": 1    the ability has no clip of its own (`_animKey`): it lasts the whole interval, whatever plays meanwhile — begin / shot / end
-               clips (`ThreePartOneshotAnimation`: "first": the begin clip, before the first attack after a pause only; "begin": before every one),
+               clips (`ThreePartOneshotAnimation`: "first": the begin clip, before the first attack after a pause only, also beside a clip of the ability's own; "begin": before every one),
                a clip without its start for every attack but the first ("then": 萨卡兹大剑手),
                or, with "loop", a clip that runs on by itself: it strikes on the next strike frame that passes
   "group": 1   the attack is a group of abilities: its interval has no half-frame allowance (`_resetCdStrategy`)
@@ -58,6 +58,10 @@ def leaf_row(leaf, parts, grouped, shots, clip):
         elif leaf.get('_waitForAttackEvent'):
             row['loop'] = 1
             scale = 1
+    else:   # (a begin clip beside the ability's own: 信仰搅拌机)
+        begin = next((f['_beginAnim'] for f in parts if f.get('_oneshotAnim') and f.get('_beginAnim') and f.get('_onlyPlayBeginAnimWhenFirstAttack')), None)
+        if begin:
+            row['first'] = clip(begin)
     if scale != 1:
         row['max'] = -1 if scale < 0 else round(scale, 3)
     if grouped:

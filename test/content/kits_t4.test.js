@@ -43,6 +43,21 @@ test('tier4: all 52 kits (normal + elite) fight a mixed wave without content err
 
 // ---------------------------------------------------------------------------------------------------------------
 
+test('信仰搅拌机: the begin clip plays before the first attack after a pause, so that strike comes later in its interval', () => {
+  const h = makeBattle({
+    defs: { enemies: { enemy_far: dummy({ key: 'enemy_far', atk: 0 }) } },
+    units: [{ chessId: 'chess_char_4_01_a', row: 9, col: 5 }], timeLimit: 60, hooks: ['damaged'], captureNoisy: true,
+  });
+  const u = h.unit('chess_char_4_01_a');
+  h.step();
+  h.spawn('enemy_far', { pos: [9, 6] });
+  const hits = () => h.hooksOf('damaged').filter((c) => c.source === u).map((c) => Math.round(c.t * 30));
+  assert.ok(h.runUntil(() => hits().length >= 3, 10));
+  const [a, b, c] = hits();
+  assert.ok(b - a <= c - b - 10, `${b - a} ticks from the first, whose strike waited for the begin clip, then ${c - b}`);
+  assert.equal(h.b.errorCount, 0);
+});
+
 test('信仰搅拌机 S3: stops attacking, counters only when hit, 30 ammo; +HP/ATK/DEF; idle shield; DEF stacks', () => {
   const id = 'chess_char_4_01_a', bb = D(id).skill.bb, t0 = D(id).talents[0].bb, t1 = D(id).talents[1].bb;
   const h = makeBattle({
