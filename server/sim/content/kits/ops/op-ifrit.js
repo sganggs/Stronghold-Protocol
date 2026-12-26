@@ -22,9 +22,8 @@
 //   OUTPUT_DAMAGE, every MAGICAL damage of hers) — 8 % of the HP damage dealt as 灼燃损伤 (`type: 'element'`, docs/SIM.md §7.2
 //   element conventions), the 灼伤 too while she stands. Stage 3 also changes T1 (below).
 // - T1 精神融解 "攻击范围内的敌军法术抗性-40%" (full potential: −44 %; magic_resistance −0.44: a ratio; charpack ifrit_t_1, removed
-//   when the enemy leaves): RES ×0.56 on every enemy on her range, refreshed every AURA_IV s; several 伊芙利特 keep one
-//   (applyStrongest — the mode's "同名效果取最高" convention; [ASSUMED] the client's independentCharacterSource flag would let
-//   two stack, which a lone base-game 伊芙利特 never shows). BLA-D stage 2+ "若攻击目标处于灼燃损伤爆发期间，攻击对其额外造成
+//   when the enemy leaves): RES ×0.56 on every enemy on her range, refreshed every AURA_IV s; the cuts of two 伊芙利特
+//   multiply (`independentCharacterSource`, as on ifrit_s_2 and ifrit_s_3 below: each copy's effects are its own). BLA-D stage 2+ "若攻击目标处于灼燃损伤爆发期间，攻击对其额外造成
 //   相当于攻击力50%的元素伤害" (the module's hidden talent element_atk_scale; ifrit_e_003_ele: IsTargetInEPBreakRecovery FIRE
 //   ⇒ ELEMENT damage, attack type BUFF, 持续伤害): every hit of her attack abilities — normal attacks and the 灼地 ticks
 //   (the equip adds it to the abilities of `_targetFamilyMask` 31, [ASSUMED] every family: 1 / 3 mark the narrower equips)
@@ -37,9 +36,9 @@
 // - S1 狂热 (MANUAL, data DEFAULT, 20 s): ATK +atk, ASPD +attack_speed.
 // - S2 炎爆 (AUTO, 可充能 2 / 3 次, data DEFAULT — the "next attack" waits for her attack): the next attack hits her whole line
 //   (ground and air: its selector's targetMotion ALL) for atk_scale × ATK; every enemy it hits gets the buff ifrit_s_2
-//   (template burn): DEF +def (−100 / −200, "同名效果取最高") for `duration` (3.01) s and the 灼伤 — burn.atk_scale (33 %) × her
+//   (template burn): DEF +def (−100 / −200) for `duration` (3.01) s and the 灼伤 — burn.atk_scale (33 %) × her
 //   CURRENT ATK arts every second of it (triggerInterval 1, the first a second in: 3 ticks), a 持续伤害 (no dodge) that keeps
-//   ticking after she leaves the field. A new 炎爆 on the same enemy restarts both.
+//   ticking after she leaves the field. A new 炎爆 of hers on the same enemy restarts both.
 // - S3 灼地 (MANUAL, data DEFAULT, 20 s): a 维持技能状态 — no normal attack. The ability (skchr_ifrit_3: `_triggerDelta` 1,
 //   ground-only selector) strikes first at the attack event of its Begin clip (SCORCH_FIRST: 0.4 s; facing UP / DOWN the
 //   back / down clips, 0.333 s) and then every second — a fixed cadence no ASPD change touches — while more than 2.4 s are left (its
@@ -71,6 +70,7 @@ const SCORCH_FIRST = Object.freeze({ side: 0.4, vertical: 0.333 });
 const S3_RES_TIME = 1;
 /** S3 灼地 self 流失 period (periodic_damage_by_hp_ratio triggerInterval 1). */
 const S3_LOSS_IV = 1;
+/** On an enemy: + her id. */
 const MELT_KEY = 'ifrit:meltdown';
 const S2_DEF_KEY = 'ifrit:pyroDef';
 const S2_BURN_KEY = 'ifrit:pyroBurn';
@@ -87,11 +87,11 @@ function pyroclasm(battle, unit, e, b2) {
   if (!e || !e.alive || e.side !== 'enemy') return;
   const dur = num(b2.duration, 3);
   const d = num(b2.def);
-  if (d) battle.applyStrongest(e, S2_DEF_KEY, { duration: dur, value: d, mods: defCut, source: unit });
+  if (d) battle.applyStrongest(e, `${S2_DEF_KEY}:${unit.id}`, { duration: dur, value: d, mods: defCut, source: unit });
   const sc = num(b2['burn.atk_scale']);
   if (!(sc > 0)) return;
   battle.addBuff(e, {
-    key: S2_BURN_KEY, duration: dur, interval: 1, source: unit, tags: ['dot'],
+    key: `${S2_BURN_KEY}:${unit.id}`, duration: dur, interval: 1, source: unit, tags: ['dot'],
     // "伊芙利特当前攻击力": her ATK at each tick; it ticks on after she leaves the field (PRTS 备注)
     onTick: ({ battle: b, unit: tgt }) => b.dealDamage(unit, tgt, { amount: unit.s.atk * sc, type: 'arts', isSkill: true, canDodge: false, tags: ['dot', 'skill', 'ifrit:burn'] }),
   });
@@ -102,7 +102,7 @@ function scorch(battle, unit, b3) {
   const scale = num(b3.atk_scale), mr = num(b3.magic_resistance);
   const victims = battle.enemiesInKeys(unit.rangeKeys, unit, { canHitFly: false });
   for (const e of victims) {
-    if (mr) battle.applyStrongest(e, S3_RES_KEY, { duration: S3_RES_TIME, value: mr, mods: resCut, source: unit });
+    if (mr) battle.applyStrongest(e, `${S3_RES_KEY}:${unit.id}`, { duration: S3_RES_TIME, value: mr, mods: resCut, source: unit });
     if (e.alive && scale > 0) battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'arts', isSkill: true, tags: ['skill', SCORCH_TAG] });
   }
   battle.fx('flame', { x: unit.x, y: unit.y, id: unit.id, n: victims.length, skill: SCORCH_TAG });
@@ -155,7 +155,7 @@ export default {
               if (!up(unit) || !unit.rangeKeySet) return;
               for (const e of battle.enemies) {
                 if (!e.alive || e.hidden || !bodyInRange(e, unit.rangeKeySet)) continue;
-                battle.applyStrongest(e, MELT_KEY, { duration: AURA_DUR, value: v, mods: resCut, source: unit });
+                battle.applyStrongest(e, `${MELT_KEY}:${unit.id}`, { duration: AURA_DUR, value: v, mods: resCut, source: unit });
               }
             }, { owner: unit, immediate: true });
           }

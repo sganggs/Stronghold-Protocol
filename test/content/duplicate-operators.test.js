@@ -205,3 +205,26 @@ test('艾雅法拉 S2 点燃: each copy\'s RES cut counts', () => {
   close(e.s.res, 50 * (1 + mr) ** 2, 'her own is refreshed, not added');
   done(h);
 });
+
+test('伊芙利特: the RES cuts of 精神融解 and 灼地 and the DEF cut and 灼伤 of 炎爆 are each copy\'s own', () => {
+  const pair = (skill) => {
+    const pick = diy('char_134_ifrit', skill);
+    const h = field([{ uid: 1, diy: pick, row: 10, col: 3 }, { uid: 2, diy: pick, row: 10, col: 2 }]);
+    return { h, a: h.unit(1), b: h.unit(2), e: foe(h, 10, 4, { res: 80, def: 1000 }) };
+  };
+  const { h, a, b, e } = pair(1), melt = a.def.talents[0].bb.magic_resistance, bb = a.skill.bb;
+  h.run(0.5);
+  close(e.s.res, 80 * (1 + melt) ** 2, '精神融解 ×2');
+  strike(h, a);
+  strike(h, b);
+  close(e.s.def, 1000 + 2 * bb.def, '炎爆 DEF cut ×2');
+  h.run(1.5);
+  assert.deepEqual(new Set(damageOf(h, 'ifrit:burn').map((c) => c.source)), new Set([a, b]), 'both 灼伤 tick');
+  done(h);
+
+  const s3 = pair(2);
+  for (const u of [s3.a, s3.b]) { assert.ok(u.skill.activate('test', { free: true })); s3.h.begun(u); }
+  assert.ok(s3.h.runUntil(() => [s3.a, s3.b].every((u) => damageOf(s3.h, 'ifrit:scorch').some((c) => c.source === u)), 3));
+  close(s3.e.s.res, (80 + 2 * s3.a.skill.bb.magic_resistance) * (1 + melt) ** 2, '灼地 ×2');
+  done(s3.h);
+});
