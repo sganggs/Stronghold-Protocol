@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
 import { KITTED_CHARS, OPERATOR_KITS, KITS } from '../../server/sim/content/kits/index.js';
 import { diyPool, validateDiyPicks } from '../../shared/diy.js';
-import { dreadKey, DREAD_TAG, addDread } from '../../server/sim/content/kits/ops/op-ascln.js';
+import { DREAD_KEY, DREAD_TAG, addDread } from '../../server/sim/content/kits/ops/op-ascln.js';
 
 const load = (f) => JSON.parse(readFileSync(new URL(`../../data/${f}.json`, import.meta.url), 'utf8'));
 const CHESS = load('chess');
@@ -118,7 +118,7 @@ test('T1 死亡拘审: every hit of her attacks adds a layer (≤ 3, the duratio
     noSkill(h, u);
     const e = h.spawn('enemy_dummy', { pos: [10, 6] });
     h.b.addBuff(e, { key: 'test:dodge', mods: { dodgePhys: 1, dodgeArts: 1 } });
-    const key = dreadKey(u);
+    const key = DREAD_KEY;
     // a dodged attack lands nothing and adds nothing
     h.run(4);
     assert.equal(e.findBuff(key), null, `${label([tier, elite, mod])}: dodged hits add no layer`);
@@ -183,8 +183,8 @@ test('S1 追袭 (AUTO, 2 / 3 charges, data DEFAULT): the next attack strikes eve
     const hits = atkHits(h, u).filter((c) => c.dmg.isSkill);
     assert.equal(hits.length, 4, `T${tier}: 2 enemies × 2 strikes`);
     for (const c of hits) approx(c.amount, u.s.atk * sk.bb.atk_scale, `T${tier}: ×${sk.bb.atk_scale}`);
-    assert.deepEqual([a.findBuff(dreadKey(u)).data.n, b.findBuff(dreadKey(u)).data.n], [2, 2], `T${tier}: two layers each`);
-    assert.notEqual(a.findBuff(dreadKey(u)).data.fx, true, `T${tier}: talent dread does not start the S2 visual`);
+    assert.deepEqual([a.findBuff(DREAD_KEY).data.n, b.findBuff(DREAD_KEY).data.n], [2, 2], `T${tier}: two layers each`);
+    assert.notEqual(a.findBuff(DREAD_KEY).data.fx, true, `T${tier}: talent dread does not start the S2 visual`);
     assert.equal(h.eventsOf('fx').some((e) => e[1] === 'asclnDread' || e[1] === 'asclnDreadEnd'), false);
     assert.equal(u.skill.charges, u.skill.maxCharges - 1, 'one charge spent');
     done(h);
@@ -214,12 +214,12 @@ test('S2 恩赐 (MANUAL, 35 s, data DEFAULT): ATK +50 % / +90 %; every enemy of 
     // the knock-out: one layer on the ground enemy next to it; the flyer and the far one get none
     h.b.removeBuff(weak, 'test:dodge');
     assert.ok(h.runUntil(() => !weak.alive, 10), 'knocked out');
-    assert.equal(near.findBuff(dreadKey(u))?.data.n, 1, `T${tier}: a layer on the ground enemy within 1.3`);
-    assert.equal(near.findBuff(dreadKey(u)).data.fx, true, `T${tier}: the kill's layer carries the visual`);
-    assert.equal(fly.findBuff(dreadKey(u)), null, 'never a flyer');
-    assert.equal(out.findBuff(dreadKey(u)), null, 'not beyond 1.3');
+    assert.equal(near.findBuff(DREAD_KEY)?.data.n, 1, `T${tier}: a layer on the ground enemy within 1.3`);
+    assert.equal(near.findBuff(DREAD_KEY).data.fx, true, `T${tier}: the kill's layer carries the visual`);
+    assert.equal(fly.findBuff(DREAD_KEY), null, 'never a flyer');
+    assert.equal(out.findBuff(DREAD_KEY), null, 'not beyond 1.3');
     const dreadFx = h.eventsOf('fx').filter((e) => e[1] === 'asclnDread');
-    assert.ok(dreadFx.length >= 1 && dreadFx.every((e) => e[4].target === near.id && e[4].skill === 'ascln:dread' && e[4].duration === near.findBuff(dreadKey(u)).duration), `T${tier}: one visual per kill-circle enemy`);
+    assert.ok(dreadFx.length >= 1 && dreadFx.every((e) => e[4].target === near.id && e[4].skill === 'ascln:dread' && e[4].duration === near.findBuff(DREAD_KEY).duration), `T${tier}: one visual per kill-circle enemy`);
     // a talent refresh of that same dread neither restarts nor re-sends the visual (one event per kill application)
     const tb = (elite ? formOf(tier, true) : formOf(tier, elite)).talents.find((t) => t.index === 0).bb;
     addDread(h.b, u, near, tb);
@@ -305,7 +305,7 @@ test('AMB-Y “阿斯卡纶的眼睛”: 65 % dodge (stages 1 and 3); stage 3 ad
     noSkill(h, u);
     if (y3) assert.equal(modOf(6, AY).talentChanges.find((t) => t.talentIndex === 0).bb.hp_ratio, 0.1);
     const e = h.spawn('enemy_dummy', { pos: [10, 6] });
-    assert.ok(h.runUntil(() => e.findBuff(dreadKey(u)), 6), 'marked');
+    assert.ok(h.runUntil(() => e.findBuff(DREAD_KEY), 6), 'marked');
     u.hp = 100;
     const h0 = h.hooksOf('heal').filter((c) => c.target === u).length;
     h.b.kill(e, null);   // knocked out by anybody
@@ -320,4 +320,29 @@ test('AMB-Y “阿斯卡纶的眼睛”: 65 % dodge (stages 1 and 3); stage 3 ad
     assert.equal(h.hooksOf('heal').filter((c) => c.target === u).length - h0, y3 ? 1 : 0);
     done(h);
   }
+});
+
+test('T1 死亡拘审 of two 阿斯卡纶: one effect on an enemy, three layers in all, at the first one\'s ATK; it leaves with her', () => {
+  const other = { uid: 2, diy: { slot: SLOT[5], charId: ASC, skillIndex: 0, uniEquipId: null }, elite: false, row: 11, col: 5 };
+  const { h, u } = field({ others: [other] });
+  const v = h.unit(2);
+  for (const a of [u, v]) { noSkill(h, a); a.atkCd = 1e9; }
+  h.b.addBuff(v, { key: 'test:atk', mods: { atkPct: 1 } });
+  const tb = formOf(5, false).talents.find((t) => t.index === 0).bb;
+  const e = h.spawn('enemy_walkslow', { pos: [10, 6] });
+  h.step();
+  const dread = () => e.buffs.filter((b) => b.key.startsWith('ascln:dread'));
+  for (const a of [u, v, u, v, u, v]) addDread(h.b, a, e, tb);
+  assert.deepEqual(dread().map((b) => [b.source, b.data.n]), [[u, 3]], 'three layers in all');
+  approx(e.s.moveSpeed / e.base.moveSpeed, 1 - 3 * Math.abs(tb.move_speed), 'the slow of three layers');
+  const n0 = h.hooksOf('damaged').length;
+  h.run(1.01);
+  const ticks = h.hooksOf('damaged').slice(n0).filter((c) => c.dmg.tags?.includes(DREAD_TAG));
+  assert.deepEqual(ticks.map((c) => c.source), [u], 'one tick a second');
+  approx(ticks[0].amount, u.s.atk * tb.atk_ratio * 3, 'at the first one\'s ATK');
+  h.b.kill(u, null);
+  assert.equal(dread().length, 0, 'gone with the first one');
+  addDread(h.b, v, e, tb);
+  assert.deepEqual(dread().map((b) => [b.source, b.data.n]), [[v, 1]], 'then the other\'s own');
+  done(h);
 });
