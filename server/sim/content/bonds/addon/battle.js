@@ -689,8 +689,10 @@ export function install(battle) {
         // up to 19 % of a co-op leader's pool and 88 % of a solo one went unattributed, DESIGN §20.10)
         const d = battle.makeDamage({ amount: num(bb.base_damage_value) + num(bb.damage_value_per_stack) * L(battle, st, ID.stead), type: 'arts', canDodge: false, sourceless: true });
         d.steadThorn = true;
+        // act1autochess_bond_eff_stead[ex]: CreateBuffById weak[limit], then FixedValueDamage — the 脆弱 already raises
+        // this hit
+        if (bb.damage_scale != null) battle.applyStatus(src, 'fragile', { duration: num(bb['weak[limit]'], 5), value: num(bb.damage_scale, 1) - 1, source: t });
         battle.dealDamage(t, src, d);
-        if (src.alive && bb.damage_scale != null) battle.applyStatus(src, 'fragile', { duration: num(bb['weak[limit]'], 5), value: num(bb.damage_scale, 1) - 1, source: t });
         return;
       }
       if (!arcane || t.side !== 'enemy' || !t.alive) return;

@@ -32,7 +32,8 @@ export class PlayerRound {
     this.ready = false;
     // summon stacks removed from temp at the last prep deadline come back (PRTS 卫戍协议/帮助 §手牌区); full hand ⇒ temp
     for (const p of [...this.board.values()]) if (p.kind === 'chess') this.grantTokensFor(p);
-    this.rollShop({ keepFrozen: true });
+    // A garrison's 「下次刷新」 waits for the player's own refresh: the round start does not spend it (rollShop)
+    this.rollShop({ keepFrozen: true, skipBondRefresh: true });
     const restocked = !this.shop.frozen;
     this.shop.frozen = false;
     for (const s of this.shop.slots) if (s) s.frozen = false;

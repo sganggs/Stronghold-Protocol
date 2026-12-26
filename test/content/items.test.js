@@ -367,12 +367,13 @@ test('灼燃维式重锤: arts damage also deals 10 % of it as 灼燃损伤 (phy
   }
 });
 
-test('浓缩嗅盐: above 70 % / 40 % HP immune to stun, freeze, sleep, levitate (寒冷 still applies)', () => {
+test('浓缩嗅盐: above 70 % / 40 % HP immune to stun, freeze, sleep, levitate, silence (寒冷 and 麻痹 still apply)', () => {
   for (const [id, thr] of [[A('4_10'), 0.7], [B('4_10'), 0.4]]) {
     const h = fight({ units: [{ chessId: 't_op', row: 10, col: 4, items: [id] }] });
     h.step(1);
     const u = h.unit('t_op');
-    for (const k of ['stun', 'freeze', 'sleep', 'levitate']) assert.equal(h.b.applyStatus(u, k, { duration: 1 }), false, `${id} ${k}`);
+    for (const k of ['stun', 'freeze', 'sleep', 'levitate', 'silence']) assert.equal(h.b.applyStatus(u, k, { duration: 1 }), false, `${id} ${k}`);
+    assert.equal(h.b.applyStatus(u, 'palsy', { value: 1 }), true, `${id}: 麻痹 is not in the list`);
     assert.equal(h.b.applyStatus(u, 'cold', { duration: 1 }), true, `${id}: 寒冷 is not a control state (regression)`);
     assert.equal(h.b.applyStatus(u, 'cold', { duration: 1 }), true);
     assert.equal(u.findBuff('freeze'), null, 'the freeze of a second 寒冷 is cancelled');
