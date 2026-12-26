@@ -48,8 +48,9 @@
 //   伺夜's conditional casts): spends every
 //   stored energy (elite ones first: 备注 "可以消耗并优先消耗第一天赋储存的额外能量") and places energies + 1 旧日残影 on free
 //   placeable tiles of his attack range (部署位置 全部位), in the 备注's order: tiles holding a selectable ground enemy (the
-//   best of them first by his target order — 仇恨值 [ASSUMED: the engine's default operator order]), then the tiles nearest
-//   another selectable ground enemy, then the rest at random (battle.rng); fewer free tiles than energies + 1 ⇒ fewer
+//   best of them first by his target order — 仇恨值 [ASSUMED: the engine's default operator order]), then for each selectable
+//   ground enemy of his range the one tile nearest to it, then the rest at random (battle.rng; the skill prefab's TileSelector
+//   `_alwaysRandomInTheEnd`); fewer free tiles than energies + 1 ⇒ fewer
 //   energies spent; no free tile ⇒ no cast (备注 "攻击范围内不存在可部署位时，技能不会被触发": the charge is given back).
 // - 旧日残影 (its kit below): no normal attack; 闪回 — once a selectable ground enemy (备注 "不对空") is within 1.35 of it, after
 //   0.93 s (备注 "技能伤害与“拖拽”在激活0.93s后生效"; sktok_ebnhlz_token _preDelay) every selectable ground enemy within 1.35
@@ -107,8 +108,9 @@ function hasRemnantTile(battle, unit) {
 
 /**
  * The tiles 荒芜回响 may place 旧日残影 on (PRTS 备注 order): free deployable tiles of `unit`'s attack range — first those
- * holding a selectable ground enemy, by the best of them in his target order; then by the distance to the nearest
- * selectable ground enemy; then (no such enemy) at random.
+ * holding a selectable ground enemy, by the best of them in his target order; then for each selectable ground enemy of
+ * his range, in range order [ASSUMED], the tile nearest to it (the first of equals in range order [ASSUMED]) unless it is
+ * taken already; then the rest at random.
  */
 function remnantTiles(battle, unit) {
   const tiles = [];
@@ -119,13 +121,21 @@ function remnantTiles(battle, unit) {
   if (!tiles.length) return tiles;
   const foes = battle.enemies.filter((e) => canTargetEnemy(unit, e, GROUND));
   sortEnemyTargets(battle, unit, foes, null);
-  const rank = new Map();
-  foes.forEach((e, i) => { const k = Math.round(e.y) * COLS + Math.round(e.x); if (!rank.has(k)) rank.set(k, i); });
-  battle.rng.shuffle(tiles);   // the random order of the last group, and of equal distances [ASSUMED]
-  const dist = (r, c) => { let d = Infinity; for (const e of foes) d = Math.min(d, hypot(e.x - c, e.y - r)); return d; };
-  const keyed = tiles.map(([r, c], i) => ({ r, c, i, on: rank.get(r * COLS + c) ?? Infinity, d: dist(r, c) }));
-  keyed.sort((a, b) => a.on - b.on || a.d - b.d || a.i - b.i);
-  return keyed.map((x) => [x.r, x.c]);
+  const keyOf = (e) => Math.round(e.y) * COLS + Math.round(e.x);
+  const free = new Map(tiles.map((t) => [t[0] * COLS + t[1], t]));
+  const order = new Set();
+  for (const e of foes) { const t = free.get(keyOf(e)); if (t) order.add(t); }
+  for (const k of unit.rangeKeys) {
+    for (const e of foes) {
+      if (keyOf(e) !== k) continue;
+      let near = tiles[0], best = Infinity;
+      for (const t of tiles) { const d = hypot(e.x - t[1], e.y - t[0]); if (d < best) { best = d; near = t; } }
+      order.add(near);
+    }
+  }
+  const rest = tiles.filter((t) => !order.has(t));
+  battle.rng.shuffle(rest);
+  return [...order, ...rest];
 }
 
 /**
