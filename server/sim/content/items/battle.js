@@ -687,8 +687,9 @@ const BY_BUFF = {
       u.skill.gainSp(sp, 'item');
     });
   },
-  // 可靠怀表: skill cost × sp_cost_scale (floor, at least sp_cost_min). [ASSUMED] copies stack by multiplying the
-  // cost, and attack_speed −0.25 is that fraction of base ASPD during the skill, not −0.25 ASPD.
+  // 可靠怀表: skill cost × sp_cost_scale (floor, at least sp_cost_min). During the skill attack_speed −0.25 is a multiplier of
+  // the whole ASPD, its bonuses included (AttributeModifierWithBB ATTACK_SPEED, `_formulaType` MULTIPLIER). [ASSUMED] copies
+  // stack by multiplying both.
   act3autochess_equip_acarm137_global_buff(battle, u, p, S) {
     if (!u.skill || !(u.skill.baseSpCost > 0)) return;
     const scale = num(p.sp_cost_scale, 1);
@@ -703,7 +704,7 @@ const BY_BUFF = {
     if (!frac) return;
     const key = S.key('slow');
     S.every(0.5, () => {
-      if (u.skill && u.skill.active) S.buff(u, { key, duration: 0.6, mods: { aspd: num(u.base.aspd, 100) * frac }, refresh: 'replace' });
+      if (u.skill && u.skill.active) S.buff(u, { key, duration: 0.6, mods: { aspdMul: Math.max(0, 1 + frac) }, refresh: 'replace' });
       else battle.removeBuff(u, key);
     }, { immediate: true });
   },
