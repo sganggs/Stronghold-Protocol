@@ -504,6 +504,9 @@ function kitWeb(ab) {
 // ---------------------------------------------------------------------------------------------------------------
 // 假想敌：鳍
 
+/** Discharge on its clip Skill1 (2.933 s, OnAttack at 2.433 s), in the attack's turn; the attack interval runs from the clip's end. */
+const EEL_DISCHARGE = Object.freeze({ atk: true, own: true, clip: 2.933, wind: 2.433, resets: true });
+
 function kitEel(ab) {
   const ratio = tv(ab, 'Passive.attack@ep_damage_ratio', 0.4);
   const chainScale = tv(ab, 'Charge.attack@chain.atk_scale', 0);
@@ -512,9 +515,11 @@ function kitEel(ab) {
   const dr = bb(shield, 'damage_resistance', 0.4);
   const nextScale = bb(shield, 'damage_scale', 1.5);
   const weatherIv = tv(ab, 'Weather.interval', 0);
+  const inCircle = (b, e2) => areaAllies(b, e2, e2.x, e2.y, bb(ab.sk.Discharge, 'range_radius', 1.5));
+  let boosted = () => false;   // the 蓄势 attack on its blocker (PowerAtk, priority 90) goes before Discharge (80)
   return [
     {
-      spawn(b, e2, a) { a.stacks = {}; },
+      spawn(b, e2, a) { a.stacks = {}; boosted = () => !!a.boost && !!e2.blockedBy; },
       tick(b, e2, a, dt) {
         if (e2.blockedBy) {
           if (e2.findBuff('reg:shield')) {
@@ -569,16 +574,20 @@ function kitEel(ab) {
       },
     },
     ratio > 0 ? { dealt(c, b, e2) { elem(b, e2, c.target, 'neural', e2.s.atk * ratio); } } : null,
-    timed(ab.sk.Discharge, (b, e2) => {
+    timed(ab.sk.Discharge, (b, e2, a) => {
       const sk = ab.sk.Discharge;
-      const r = bb(sk, 'range_radius', 1.5);
       const scale = bb(sk, 'atk_scale', 1.25);
       const ep = bb(sk, 'ep_damage_ratio', ratio);
-      for (const u of areaAllies(b, e2, e2.x, e2.y, r)) {
+      for (const [u, seq] of a.aimed ?? []) {
+        if (!u.alive || u.deploySeq !== seq) continue;
         hurt(b, e2, u, e2.s.atk * scale, 'arts');
         if (ep > 0) elem(b, e2, u, 'neural', e2.s.atk * ep);
       }
-    }, { sil: true }),
+    }, {
+      sil: true, cond: (b, e2) => !boosted() && inCircle(b, e2).length > 0,
+      // who stands in the circle as it is cast is struck
+      turn: { ...EEL_DISCHARGE, aim: (b, e2) => inCircle(b, e2).map((u) => [u, u.deploySeq]) },
+    }),
   ];
 }
 

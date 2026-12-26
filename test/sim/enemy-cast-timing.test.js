@@ -73,3 +73,38 @@ test('变异巨岩蛛: SummonToken waits for an attack under way, and a stun or 
   ticks(h, () => h.enemies().length === 2, 18);
   assert.equal(h.b.errors.length, 0);
 });
+
+test('假想敌：鳍: Discharge needs an operator in its circle, strikes those of its cast on frame 73 of a clip it stands for, and the attack interval runs from the clip\'s end', () => {
+  for (const key of ['enemy_9037_aceel', 'enemy_9037_aceel_2']) {
+    const h = field({ units: [{ chessId: 't_wall', row: 9, col: 7 }, { chessId: 't_def', row: 10, col: 7 }] });
+    const e = put(h, key, [9, 7]), side = h.allies()[1], sk = skillOf(e, 'Discharge');
+    const hits = [];
+    h.b.on('damaged', (c) => { if (c.source === e && !c.dmg.isAttack && c.target === side) hits.push(h.b.tickCount); });
+    ticks(h, () => sk.casts === 1);
+    const at = h.b.tickCount, attacks = e.stats.attacks;
+    hits.length = 0;   // (its attack's chain, before)
+    assert.ok(h.b.time >= sk.icd - 1e-6 && e.swing === null, key);
+    ticks(h, () => hits.length > 0);
+    assert.equal(hits[0] - at, 73, key);
+    ticks(h, () => !!e.swing);
+    assert.equal(e.stats.attacks, attacks);
+    assert.ok(Math.abs((h.b.tickCount - at) / 30 - 2.933 - e.s.interval) < 0.07, `${key}: ${(h.b.tickCount - at) / 30}`);
+    assert.equal(h.b.errors.length, 0);
+    // nobody in the circle: it waits
+    const far = field({ units: [{ chessId: 't_wall', row: 9, col: 2 }] });
+    const e2 = put(far, key, [9, 7]);
+    far.run(26);
+    assert.equal(skillOf(e2, 'Discharge').casts ?? 0, 0, key);
+  }
+});
+
+test('假想敌：鳍: a silence before the strike frame cuts Discharge', () => {
+  const h = field({ units: [{ chessId: 't_def', row: 10, col: 7 }] });
+  const e = put(h, 'enemy_9037_aceel', [9, 7]), sk = skillOf(e, 'Discharge'), [u] = h.allies();
+  ticks(h, () => sk.casts === 1);
+  h.run(2);
+  h.b.applyStatus(e, 'silence', { duration: 0.2, source: null });
+  h.run(2);
+  assert.equal(u.stats.taken, 0);
+  assert.ok(sk.left > sk.cd - 2.1 && sk.left < sk.cd);
+});
