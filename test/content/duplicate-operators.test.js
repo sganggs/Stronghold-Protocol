@@ -264,3 +264,16 @@ test('迷迭香 感知稳定: a caster picked by two copies holds both ATK bonus
   close(sum(h.unit(2)), atk, 'herself');
   done(h);
 });
+
+test('冻河 S1 一无所有之人: a hit fires the effects of both copies; the two barriers add up', () => {
+  const pick = diy('char_4244_tocka', 0);
+  const h = field([{ uid: 1, diy: pick, row: 10, col: 3 }, { uid: 2, diy: pick, row: 9, col: 3 }, { uid: 3, chessId: 'chess_char_1_02_a', row: 10, col: 5 }]);
+  const [a, b, x] = [h.unit(1), h.unit(2), h.unit(3)];
+  x.hp = x.s.maxHp * 0.5;
+  for (const u of [a, b]) { u.skill.setSpTotal(999); assert.ok(h.runUntil(() => x.findBuff(`tocka:s1:${u.id}`), 5)); }
+  h.b.dealDamage(foe(h, 10, 9), x, { amount: 1, type: 'true' });
+  const shields = held(x, 'tocka:s1:barrier');
+  assert.deepEqual(shields.map((y) => y.source), [a, b]);
+  for (const y of shields) close(y.shield, y.source.s.atk * y.source.skill.bb.shield_atk_scale, 'her own barrier');
+  done(h);
+});

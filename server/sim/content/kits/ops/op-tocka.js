@@ -41,7 +41,8 @@
 //   The barrier = her ATK when it fires × shield_atk_scale ("根据触发时（而非施加时）冻河的攻击力计算"), losing initial /
 //   shield_time every second ("固定为初始屏障量/10"; tocka_s1[shield] triggerInterval 1, waitFirstTriggerInterval, minus
 //   dynamic_dec_per_sec); firing again "会先清除原有的此
-//   技能屏障…新的屏障量在原有屏障量与新计算的屏障量间取高" — one S1 barrier per holder whatever 冻河 gave it [ASSUMED]. The
+//   技能屏障…新的屏障量在原有屏障量与新计算的屏障量间取高" — one S1 barrier of hers per holder, beside another 冻河's
+//   (tocka_s1[shield]: `independentCharacterSource`, the old one looked up by its source). The
 //   hit that fires it is not absorbed by it [ASSUMED]. The source is stunned `stun` s unless it is missing, dead or ours.
 // - S2 意欲呼啸之心 (AUTO, bb attack_speed / buff_duration / max_target): "对全场1名干员施加触发型效果" — PRTS "优先选择场上创建
 //   时间最晚、未开启技能且非自身的我方干员…不会选择已持有冻河提供的此攻击速度加成的干员…技能类型为“被动”或未携带技能的干员":
@@ -101,8 +102,8 @@ export const S1_CAST = Object.freeze({ time: 36 / 30, hit: 12 / 30 });
 export const S2_CAST = Object.freeze({ time: 65 / 30, hit: 24 / 30 });
 /** S3's 前摇 (header): the 黄条 on frame 24 of the cast. */
 export const S3_WINDUP = 24 / 30;
-/** The S1 barrier: one per holder whatever 冻河 gave it ("此技能屏障", PRTS S1 备注) [ASSUMED]. */
-const BARRIER = 'tocka:s1:barrier';
+/** The S1 barrier on its holder (+ her id: "此技能屏障", PRTS S1 备注). */
+const BARRIER = 'tocka:s1:barrier:';
 /** S2's ASPD and S3's ATK bonus on a unit: + her id (two 冻河 never share them). */
 const ASPD = 'tocka:s2:aspd:', ATK = 'tocka:s3:atk:';
 /** 雪的印痕: her armed next attack (on her), and its arts DoT on an enemy (+ her id). */
@@ -209,17 +210,17 @@ function installShared(battle) {
 }
 
 /**
- * S1's barrier on `holder`: max(its S1 barrier left, `amount`) — the old one cleared first (PRTS S1 备注) — losing a fixed
+ * S1's barrier on `holder`: max(what is left of `source`'s S1 barrier, `amount`) — the old one cleared first (PRTS S1 备注) — losing a fixed
  * initial / `dur` every second until it is gone (tocka_s1[shield] triggerInterval 1).
  */
 function barrier(battle, holder, amount, dur, source) {
-  const old = holder.findBuff(BARRIER);
+  const old = holder.findBuff(BARRIER + source.id);
   const total = Math.max(amount, old ? old.shield : 0);
   if (old) battle.removeBuff(holder, old);
   if (!(total > 0)) return;
   const step = dur > 0 ? total / dur : 0;
   battle.addBuff(holder, {
-    key: BARRIER, shield: total, duration: dur > 0 ? dur : Infinity, source, tags: ['skill'],
+    key: BARRIER + source.id, shield: total, duration: dur > 0 ? dur : Infinity, source, tags: ['skill'],
     interval: step > 0 ? 1 : 0,
     onTick: step > 0 ? ({ battle: b, unit, buff }) => {
       buff.shield = Math.max(0, buff.shield - step);
