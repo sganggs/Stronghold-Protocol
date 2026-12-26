@@ -12,7 +12,7 @@
 // wisdel_s_2[switch] / [overload_start], wisdel_s_3[trigger_spawn], wisdel_s_3_token[add_sp]).
 // - Trait (投掷手) "攻击对小范围的地面敌人造成两次物理伤害（第二次为余震，伤害降低至攻击力的一半）": the bombarder profile — a
 //   ground-only splash of SPLASH (PRTS 溅射半径一览 投掷手 0.9) at full damage, then 余震 (aftershocks) on the same spot
-//   SHOCK_GAP s apart (the engine's spacing [ASSUMED there]) at attack@append_atk_scale × the attack's ATK — her 3-9,
+//   SHOCK_DELAY s after the hit, all together, at attack@append_atk_scale × the attack's ATK — her 3-9,
 //   blocks 1, never targets air units (data canHitFly false), ground enemies target her. The kit replaces the profile's
 //   aftershock (`afterHit`) to carry 好礼 and the skills' changes. Module BOM-X “‘祖宗发射器’” "三次物理伤害（后两次为余震…）"
 //   (trait bb attack@enable_third_attack 1): two aftershocks; ATK / 攻击速度 in the stats; stage 3 changes 好礼 (below).
@@ -74,8 +74,10 @@ const SPLASH = 0.9;
 /** PRTS S1 备注 "溅射半径1.1" / S3 备注 "攻击溅射半径2.5". */
 const S1_SPLASH = 1.1;
 const S3_SPLASH = 2.5;
-/** Seconds between two aftershocks (professions.js bombarder's spacing) [ASSUMED there]. */
-const SHOCK_GAP = 0.3;
+/** Seconds from a hit to its aftershocks: her projectile sets them off as it stops, `_delayAfterReached` after it landed. */
+const SHOCK_DELAY = 0.15;
+/** S1's two extra aftershocks are projectiles of their own (projectile_chr_wisdel_s1_shock / _shock2 `_delayAfterReached`). */
+const S1_SHOCK_DELAYS = Object.freeze([0.5, 0.65]);
 /** "最多存在3个魂灵之影" (the token's maxDeployCount 3). */
 const SHADOW_CAP = 3;
 /** 过载 from the second half of the skill (ba.overdrive). */
@@ -113,14 +115,14 @@ function detonate(battle, unit, e, bomb) {
 }
 
 /**
- * The aftershocks of one hit (the profile's `afterHit`): `count` shocks SHOCK_GAP s apart on the hit's spot, each
+ * The aftershocks of one hit (the profile's `afterHit`): `count` shocks SHOCK_DELAY s later on the hit's spot, one more per `extra` (s), each
  * hitting every targetable ground enemy within `radius` for `atkScale` × `shockScale` × ATK (×`mainScale` on the main
  * target), stunning them `stun` s, and rolling 好礼 on each marked survivor (`prob`).
  */
-function shocks({ count, atkScale, shockScale, radius, prob, stun, mainScale, bomb }) {
+function shocks({ count, extra = [], atkScale, shockScale, radius, prob, stun, mainScale, bomb }) {
   return (battle, unit, target, hctx) => {
-    for (let i = 1; i <= count; i++) {
-      battle.after(SHOCK_GAP * i, () => {
+    for (const delay of [...Array(count).fill(SHOCK_DELAY), ...extra]) {
+      battle.after(delay, () => {
         for (const e of battle.foesInRadius(hctx.x, hctx.y, radius, true)) {
           if (e.isFlying) continue; // 余震: 地面敌人
           const boost = e === target ? mainScale : 1;
@@ -253,7 +255,7 @@ export default {
               const d = num(b1.stun_duration);
               if (d > 0 && target && target.side === 'enemy' && hasHp(target)) battle.applyStatus(target, 'stun', { duration: d, source: unit });
             },
-            afterHit: shocks({ ...base, count: count + 2, shockScale: num(b1.append_atk_scale, shockScale), radius: S1_SPLASH, stun: num(b1.stun_duration) }),
+            afterHit: shocks({ ...base, extra: S1_SHOCK_DELAYS, shockScale: num(b1.append_atk_scale, shockScale), radius: S1_SPLASH, stun: num(b1.stun_duration) }),
           },
         },
         [S2]: {

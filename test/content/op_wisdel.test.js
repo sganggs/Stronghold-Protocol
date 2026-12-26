@@ -80,7 +80,7 @@ test('维什戴尔 in every 自选 form: her kit (all three skills authored), th
   assert.equal(validateDiyPicks({ [SLOT[6]]: { charId: WD, skillIndex: 2, uniEquipId: BOM } }, { data, kitted: KITTED_CHARS }).ok, true);
 });
 
-test('trait 投掷手 + T1 好礼: the main target ×1.15 (BOM-X stage 3 ×1.25), the 0.9 splash in full, then 0.3 s later an aftershock at 50 % ATK on the spot (×1.15 on the main one); BOM-X: two; flyers never hit; her 残影 on the main target', () => {
+test('trait 投掷手 + T1 好礼: the main target ×1.15 (BOM-X stage 3 ×1.25), the 0.9 splash in full, then 0.15 s later an aftershock at 50 % ATK on the spot (×1.15 on the main one); BOM-X: two at once; flyers never hit; her 残影 on the main target', () => {
   for (const f of FORMS_ALL) {
     const [tier, elite, mod] = f;
     const t0 = t0Of(tier, elite, mod);
@@ -106,7 +106,7 @@ test('trait 投掷手 + T1 好礼: the main target ×1.15 (BOM-X stage 3 ×1.25)
     const shockHits = from(h, u).filter((c) => plain(c) && tag(c, 'aftershock') && c.t <= t + 0.75);
     assert.equal(shockHits.filter((c) => c.target === main).length, shocks, `${label(f)}: ${shocks} aftershock(s)`);
     for (const c of shockHits) approx(c.amount, atk * 0.5 * (c.target === main ? ms : 1), `${label(f)}: 50 %`);
-    assert.ok(Math.abs(shockHits[0].t - t - 0.3) < 0.04, `${label(f)}: 0.3 s later`);
+    for (const c of shockHits) assert.ok(Math.abs(c.t - t - 0.15) < 0.04, `${label(f)}: 0.15 s later, together`);
     assert.deepEqual([on(h, out).length, on(h, fly).length], [0, 0], `${label(f)}: 1.25 away and the flyer untouched`);
     assert.ok(main.findBuff(markKey(u)) || on(h, main).some((c) => tag(c, 'wisdel:bomb')), `${label(f)}: marked (or the mark went off)`);
     done(h);
@@ -268,11 +268,14 @@ test('S1 定点清算 (AUTO, attack SP 4 / 3, data DEFAULT): the next attack spl
     u.skill.gainSp(999);
     assert.ok(h.runUntil(() => u.skill.activations === 1, 4), `${label(f)}: cast on her next attack`);
     const n = (elite && mod ? 2 : 1) + 2;
-    // §37.522: the last aftershock is 0.3 s × n after the strike, just past 2 s from the cast
     assert.ok(h.runUntil(() => from(h, u).filter((c) => !tag(c, 'wisdel:bomb') && c.dmg.isSkill && c.target === main && tag(c, 'aftershock')).length >= n, 4), `${label(f)}: the aftershocks`);
     const atk = u.s.atk;
     const hits = from(h, u).filter((c) => !tag(c, 'wisdel:bomb') && c.dmg.isSkill);
-    assert.equal(hits.filter((c) => c.target === main && tag(c, 'aftershock')).length, n, `${label(f)}: ${n} aftershocks`);
+    const struck = hits.find((c) => c.target === main).t;
+    const delays = hits.filter((c) => c.target === main && tag(c, 'aftershock')).map((c) => c.t - struck);
+    const want = [...Array(n - 2).fill(0.15), 0.5, 0.65];
+    assert.equal(delays.length, n, `${label(f)}: ${n} aftershocks`);
+    delays.forEach((d, i) => assert.ok(Math.abs(d - want[i]) < 0.04, `${label(f)}: aftershock ${i + 1} after ${want[i]} s`));
     for (const c of hits.filter((x) => tag(x, 'aftershock'))) approx(c.amount, atk * sk.bb.append_atk_scale * (c.target === main ? t0['attack@main_atk_scale'] : 1), `${label(f)}: ${sk.bb.append_atk_scale * 100} %`);
     assert.ok(hits.some((c) => c.target === sp && !tag(c, 'aftershock')), `${label(f)}: the 1.1 splash`);
     const stuns = h.hooksOf('statusApplied').filter((c) => c.source === u && c.status === 'stun' && c.target === sp);
