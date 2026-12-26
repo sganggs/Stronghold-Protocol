@@ -15,6 +15,7 @@ import {
   unbalancedNow, castSlot, stepToward, setForm, directShotPick,
 } from './helpers.js';
 import { skill, stealth, ep, refraction, reborn, deathBoom, blockWeight, noAirTargets } from './archetypes.js';
+import { playClip } from './helpers.js';
 
 const num = (v, d) => {
   if (typeof v === 'number' && Number.isFinite(v)) return v;
@@ -1352,31 +1353,37 @@ function kitMnctur(ab) {
  * dsdivi_tr_1 / [2] (summon the skill's `enemy_key` on its own route, ±`offset_bound` around its tile's centre, WALK_ONLY,
  * the split mark at once, dsdivi_tr_1[copy_hp] copying the HP ratio; `_delayTime` 0). Each damage instance it survives —
  * a 流失 too — is a modifier; the offset is two draws of the battle rng (x, then y). The runtime child counts for
- * leaks and kills, but not the scheduled wave counter. [ASSUMED] a stun does not stop the forced trigger, the parent
- * does not stand for the Skill clip;
- * the talent's `0.interval` / `0.offset_bound` are not used (the summon has no delay; PRTS's 0.6 square is the skill's
+ * leaks and kills, but not the scheduled wave counter. Skills/0 plays the clip Skill (1.833 s, no OnAttack) at once — an attack
+ * under way is lost (`_interruptCurAbilityUnlessItIsExpectedAbility`), and it stands — and splits as the clip is over, with the HP
+ * ratio of that moment; one cast a life: a clip cut short splits nothing. While it cannot cast (晕眩 …) the trigger fails and
+ * waits for the next modifier.
+ * The talent's `0.interval` / `0.offset_bound` are not used (the summon has no delay; PRTS's 0.6 square is the skill's
  * `offset_bound` 0.3). Round 84 §37.318 had kept it out (the listener's filter reads a literal 0); PRTS's 50 % is the
  * talent's `0.hp_ratio`.
  */
+const DSDIVI_CLIP = 1.833;
 function kitDsdivi(ab) {
   const sk = ab.sk['0'];
   const ratio = tv(ab, '0.hp_ratio', 0.5);
   const bound = bb(sk, 'offset_bound', 0.3);
   const childKey = sv(sk && sk.bs, 'enemy_key');
+  const split = (b, e) => {
+    const ox = (b.rng() * 2 - 1) * bound;
+    const oy = (b.rng() * 2 - 1) * bound;
+    const pos = [Math.round(e.y) + oy, Math.round(e.x) + ox];
+    const kids = spawnChildren(b, e, childKey || e.defId, 1, { pos, route: remainingRoute(e) });
+    for (const k of kids) {
+      k.mem.dsdiviSplit = true;
+      k.hp = Math.min(k.s.maxHp, k.s.maxHp * e.hpRatio);
+    }
+  };
   return [{
     taken(c, b, e, a) {
       if (a.done || e.mem.dsdiviSplit || !e.alive || e.hidden || !(e.hp > 0)) return;
-      if (e.s.flags.silence || !(e.hpRatio < ratio)) return;
+      if (!(e.hpRatio < ratio) || !canCast(e, true, b)) return;
       a.done = true;
-      const ox = (b.rng() * 2 - 1) * bound;
-      const oy = (b.rng() * 2 - 1) * bound;
-      const pos = [Math.round(e.y) + oy, Math.round(e.x) + ox];
-      if (sk) castSlot(b, e, sk);
-      const kids = spawnChildren(b, e, childKey || e.defId, 1, { pos, route: remainingRoute(e) });
-      for (const k of kids) {
-        k.mem.dsdiviSplit = true;
-        k.hp = Math.min(k.s.maxHp, k.s.maxHp * e.hpRatio);
-      }
+      if (sk) castSlot(b, e, sk, DSDIVI_CLIP);
+      playClip(b, e, { wind: DSDIVI_CLIP, clip: DSDIVI_CLIP, sil: true, fire: () => split(b, e) });
     },
   }];
 }

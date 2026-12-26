@@ -1313,6 +1313,7 @@ test('诡核 / 异光体集养者: below half HP after a hit, one split of its o
     h.b.dealDamage(null, e, { amount: e.s.maxHp * 0.3, type: 'true' });
     assert.equal(h.enemies().length, 1, `${key}: still above half`);
     h.b.dealDamage(null, e, { amount: e.s.maxHp * 0.3, type: 'true' });
+    h.run(1.9);   // its 1.833 s clip
     const kids = h.enemies().filter((o) => o !== e);
     assert.equal(kids.length, 1, key);
     const k = kids[0];
@@ -1334,6 +1335,7 @@ test('诡核 / 异光体集养者: below half HP after a hit, one split of its o
   s.run(1.2);
   assert.equal(s.enemies().length, 1, 'no new modifier yet');
   s.b.dealDamage(null, e, { amount: 1, type: 'true' });
+  s.run(1.9);
   assert.equal(s.enemies().length, 2, 'the next hit after the silence splits it');
   assert.equal(s.b.errors.length, 0);
 });

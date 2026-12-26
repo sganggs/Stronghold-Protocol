@@ -178,3 +178,33 @@ test('“复仇者”: 冲锋 — it stands for a 17-frame clip, then the speed 
     assert.equal(h.b.errors.length, 0);
   }
 });
+
+test('诡核 / 异光体集养者: the split comes as its 1.833 s clip ends, with the HP ratio of that moment; it stands and does not attack meanwhile; a stun cuts it for good, and one that is stunned waits for the next hit', () => {
+  const half = (h, e) => h.b.dealDamage(null, e, { amount: e.s.maxHp * 0.6, type: 'true' });
+  for (const key of ['enemy_1436_dsdivi', 'enemy_1436_dsdivi_2']) {
+    const kids = (h, e) => h.enemies().filter((o) => o !== e);
+    const h = field({ units: [{ chessId: 't_wall', row: 9, col: 6 }] });
+    const e = put(h, key, [9, 7]);
+    ticks(h, () => !!e.swing);
+    half(h, e);
+    h.run(1);
+    h.b.dealDamage(null, e, { amount: e.s.maxHp * 0.2, type: 'true' });
+    assert.equal(30 + ticks(h, () => kids(h, e).length > 0), 1 + 55, key);   // (the hit came before the first of them)
+    assert.ok(Math.abs(kids(h, e)[0].hpRatio - e.hpRatio) < 1e-9 && e.hpRatio < 0.21, key);
+    assert.equal(e.stats.attacks, 0, key);
+    const s = field();
+    const o = put(s, key, [9, 7]);
+    s.b.applyStatus(o, 'stun', { duration: 0.3, source: null });
+    half(s, o);
+    s.run(2.5);
+    assert.equal(kids(s, o).length, 0, 'stunned: not triggered');
+    s.b.dealDamage(null, o, { amount: 1, type: 'true' });
+    s.run(1);
+    s.b.applyStatus(o, 'stun', { duration: 0.3, source: null });
+    s.run(1.5);
+    s.b.dealDamage(null, o, { amount: 1, type: 'true' });
+    s.run(2);
+    assert.equal(kids(s, o).length, 0, 'cut: spent');
+    assert.equal(h.b.errors.length + s.b.errors.length, 0);
+  }
+});

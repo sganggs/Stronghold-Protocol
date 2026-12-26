@@ -308,6 +308,7 @@ for (const rulesVersion of [version, 'act3autochess@V3_1_1']) {
             h.b.kill(parent, null);
           } else if (trigger === 'split') {
             h.b.dealDamage(null, parent, { amount: parent.s.maxHp * 0.6, type: 'true' });
+            h.run(1.9);   // it splits as its 1.833 s clip ends
           } else {
             assert.ok(h.runUntil(() => h.enemies().some(e => e !== parent), 6), key);
             h.b.leak(parent);
