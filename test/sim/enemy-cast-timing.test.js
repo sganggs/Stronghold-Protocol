@@ -133,3 +133,19 @@ test('假想敌：械: 洪流攻势 takes the attack\'s turn and its gears come 
     assert.equal(h.b.errors.length + n.b.errors.length, 0);
   }
 });
+
+test('高准度伦蒂尼姆城防自行炮: the shell of its 10 s cast goes up at 4.033 s; a shot every 0.5 s from then on, its damage 0.2 s after it, by the attack of that moment', () => {
+  const h = field({ units: [{ chessId: 't_wall', row: 9, col: 5 }] });
+  const e = put(h, 'enemy_1273_stmgun_2', [9, 7]), sk = skillOf(e, 'Cannon'), shots = [], hits = [];
+  ticks(h, () => sk.casts === 1);
+  const at = h.b.tickCount - 1, fx = h.b.fx.bind(h.b);
+  h.b.fx = (kind, o) => { if (kind === 'explode' && o.kind === 'cannon') shots.push(h.b.tickCount - at); return fx(kind, o); };
+  h.b.on('damaged', (c) => { if (c.source === e) hits.push([h.b.tickCount - at, c.amount]); });
+  while (shots.length < 5) h.step();
+  h.b.addBuff(e, { key: 'test', persist: true, mods: { atkPct: 1 } });
+  while (h.b.tickCount - at < 300) h.step();   // the clip
+  assert.deepEqual(shots, Array.from({ length: 10 }, (_, i) => 122 + 15 * (i + 1)));
+  assert.deepEqual(hits.map((x) => x[0]), shots.map((t) => t + 6), 'no attack during the cast either');
+  assert.ok(hits[4][1] > hits[3][1] * 1.9, 'the fifth shot was out as the attack rose');
+  assert.equal(h.b.errors.length, 0);
+});

@@ -26,9 +26,10 @@ import { stepOf, STEP_PER_TICK } from '../../../../shared/plugins/steps.js';
 const CHIMERA_AURA_RADIUS = 1.2, CHIMERA_AURA_EVERY = 0.5;
 
 /** 自行炮 Cannon (PRTS 高准度伦蒂尼姆城防自行炮 技能 "以攻击范围内生命上限最高的我方单位为中心，生成9格的炮击区域，6s内每0.5s对炮击
- *  区域中生命比例最高的我方单位进行攻击…(最多进行10次攻击)"): shot interval (s), shot cap; 3 shots 1 s apart [ASSUMED] until
- *  0.1.1. 备注: during the skill animation 失衡免疫 + 晕眩 / 冻结 / 浮空 / 沉睡免疫 — held over the bombardment [ASSUMED length]. */
-const CANNON_EVERY = 0.5, CANNON_SHOTS = 10;
+ *  区域中生命比例最高的我方单位进行攻击…(最多进行10次攻击)"): shot interval (s), shot cap. The shell goes up on the OnAttack of the clip
+ *  Skill (`CANNON_WIND` s into its 10 s), its first shot an interval later (`_waitFirstPeriod`); a shot lays the buff enemy_stmgun_s on its
+ *  target, whose one trigger is the damage `CANNON_DELAY` s later. 备注: during the skill animation 失衡免疫 + 晕眩 / 冻结 / 浮空 / 沉睡免疫. */
+const CANNON_EVERY = 0.5, CANNON_SHOTS = 10, CANNON_WIND = 4.033, CANNON_DELAY = 0.2;
 
 const CANNON_IMMUNE = Object.freeze(['stun', 'freeze', 'cold', 'levitate', 'sleep']);
 
@@ -339,26 +340,34 @@ export const SPECIAL_KITS = Object.freeze({
   enemy_1273_stmgun_2: (ab) => {                                     // 高准度伦蒂尼姆城防自行炮 · locks the highest max-HP unit in range, bombards the highest HP% on its 9 tiles
     // the allies in its range (the engine's ranged reach: radius + the ally collider)
     const inRange = (b, e) => allTargets(b, e).filter((a) => hypot(a.x - e.x, a.y - e.y) <= (e.base.rangeRadius || 0) + ALLY_COLLIDER_RADIUS + 1e-9);
-    return [skill(ab.sk.Cannon, (b, e) => {
-      const lock = inRange(b, e).sort((p, q) => q.s.maxHp - p.s.maxHp)[0];
-      if (!lock) return;
-      const r0 = Math.round(lock.y), c0 = Math.round(lock.x);
-      const dur = CANNON_SHOTS * CANNON_EVERY;
-      b.fx('telegraph', { x: c0, y: r0, r: 1.5, dur, kind: 'cannon' });
-      b.addBuff(e, { key: 'ab:cannon', duration: dur, flags: { noDisplace: true } });
-      const ab2 = e.mem.ab;
-      const had = new Set(ab2.immune || []);
-      ab2.immune = new Set([...had, ...CANNON_IMMUNE]);
+    return [skill(ab.sk.Cannon, (b, e, a) => {
+      const { r0, c0 } = a.aimed;
       for (let i = 1; i <= CANNON_SHOTS; i++) b.after(i * CANNON_EVERY, () => {
         if (!e.alive) return;
-        if (i === CANNON_SHOTS) ab2.immune = had;
         // each shot picks inside the 9-tile zone (格子判定): an area selection — a 迷彩 ally may be shot, an unblocking 隐匿
         // one not (areaSelectable; it used to skip 迷彩 like a normal attack)
-        const t = b.allies().filter((a) => areaSelectable(e, a) && Math.abs(Math.round(a.y) - r0) <= 1 && Math.abs(Math.round(a.x) - c0) <= 1)
+        const t = b.allies().filter((u) => areaSelectable(e, u) && Math.abs(Math.round(u.y) - r0) <= 1 && Math.abs(Math.round(u.x) - c0) <= 1)
           .sort((p, q) => q.hpRatio - p.hpRatio)[0];
-        if (t) { b.fx('explode', { x: t.x, y: t.y, r: 0.5, kind: 'cannon' }); hurt(b, e, t, e.s.atk * (ab.sk.Cannon.bb.atk_scale ?? 0), 'arts'); }
+        if (!t) return;
+        b.fx('explode', { x: t.x, y: t.y, r: 0.5, kind: 'cannon' });
+        b.after(CANNON_DELAY, () => { if (t.alive) hurt(b, e, t, e.s.atk * (ab.sk.Cannon.bb.atk_scale ?? 0), 'arts'); }, { owner: e });
       }, { owner: e });
-    }, { cond: (b, e) => inRange(b, e).length > 0, turn: attackSkillOf('enemy_1273_stmgun_2', 'Cannon') })];   // the attack's turn (DESIGN §35.52)
+    }, {
+      cond: (b, e) => inRange(b, e).length > 0,
+      turn: {   // the attack's turn (DESIGN §35.52)
+        ...attackSkillOf('enemy_1273_stmgun_2', 'Cannon'), wind: CANNON_WIND,
+        aim(b, e, a) {
+          const lock = inRange(b, e).sort((p, q) => q.s.maxHp - p.s.maxHp)[0];
+          const r0 = Math.round(lock.y), c0 = Math.round(lock.x), ab2 = e.mem.ab;
+          b.fx('telegraph', { x: c0, y: r0, r: 1.5, dur: a.clip, kind: 'cannon' });
+          b.addBuff(e, { key: 'ab:cannon', persist: true, flags: { noDisplace: true } });
+          a.had = ab2.immune;
+          ab2.immune = new Set([...(a.had || []), ...CANNON_IMMUNE]);
+          return { r0, c0 };
+        },
+        over(b, e, a) { b.removeBuff(e, 'ab:cannon'); e.mem.ab.immune = a.had; },
+      },
+    })];
   },
   // 萨卡兹骸骨拷打者 · heals + ATK stack when a unit within Attack.range_radius is knocked out; leaves 2 血珀 on death — they
   // stay where it fell, uncounted, and bleed out (enemy_1367_dseed). This mode has no 唤血祭坛 to pulse them.

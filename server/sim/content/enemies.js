@@ -290,7 +290,8 @@ function onEnemyTurn(b, c) {
 /**
  * Cast content skill `a` of enemy `e` now: its cooldown restarts — counted from the end of its clip when the kit gives
  * its length (`a.clip`, s: PRTS 「同一技能的冷却时间于该技能结束时开始计时」), else from the cast —, then it fires: at once, or
- * with `a.wind` on its clip's strike frame (helpers.js playClip). `a.aim`: what it picks as the cast starts (`a.aimed` for `fire`).
+ * with `a.wind` on its clip's strike frame (helpers.js playClip). `a.aim`: what it picks as the cast starts (`a.aimed` for `fire`);
+ * `a.over`: the clip is over, or was cut.
  */
 function castNow(b, e, a) {
   a.left = Math.max(TICK, a.cd + (a.clip > 0 ? a.clip : 0));
@@ -304,6 +305,7 @@ function castNow(b, e, a) {
     wind: a.wind, clip: a.clip, sil: a.sil, fire: () => a.fire(b, e, a),
     done(cut) {
       if (cut) a.left = Math.max(TICK, a.cd);
+      if (a.over) a.over(b, e, a);
       if (a.resets) startAttackClock(b, e);
     },
   });
