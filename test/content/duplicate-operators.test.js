@@ -294,3 +294,27 @@ test('夜莺 S2 法术护盾: the RES bonuses of two copies add up; each goes wi
   close(x.s.res, res + bb.magic_resistance, 'the first copy\'s gone with her barrier');
   done(h);
 });
+
+test('佩佩, 赫德雷, 铸铁, 星极: what their auras give is gone two ticks after they leave the field', (t) => {
+  const leave = (h, u, x, prefixes) => {
+    h.run(1);
+    for (const p of prefixes) assert.ok(held(x, p).length, `${p} held`);
+    h.b.retreat(u);
+    h.step(2);
+    for (const p of prefixes) assert.deepEqual(held(x, p), [], `${p} gone`);
+    done(h);
+  };
+  const guard = 'chess_char_1_08_a';
+  const p = field([{ uid: 1, chessId: 'chess_char_6_06_a', row: 10, col: 3 }, { uid: 2, chessId: 'chess_char_5_19_a', row: 9, col: 3 }]);
+  leave(p, p.unit(1), p.unit(2), ['pepe:lotus']);
+
+  const r = field([{ uid: 1, diy: { ...diy('char_4088_hodrer', 0, 'uniequip_002_hodrer'), slot: 'chess_char_6_diy1_a' }, elite: true, row: 10, col: 4 }, { uid: 2, chessId: guard, row: 10, col: 3 }]);
+  leave(r, r.unit(1), r.unit(2), ['protect', 'talent:hodrer:dmgUp']);
+
+  for (const charId of ['char_333_sidero', 'char_274_astesi']) {
+    const h = field([{ uid: 1, chessId: regulationChess(charId, true), row: 10, col: 4 }], { regulation: t });
+    const e = foe(h, 10, 4);
+    assert.ok(h.runUntil(() => e.blockedBy === h.unit(1), 3), `${charId} blocks`);
+    leave(h, h.unit(1), e, ['artsFragile']);
+  }
+});

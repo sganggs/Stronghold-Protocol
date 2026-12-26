@@ -1,12 +1,10 @@
 // server/sim/content/kits/ops/ver-astesi.js — 星极 (char_274_astesi), 规程·序列Ⅰ.
 
-import { num, talentBb, traitBb, up } from '../shared/tier1.js';
+import { num, talentBb, traitBb, up, PROTECT_TICK_HOLD } from '../shared/tier1.js';
 import { kitSkills, posDur } from '../shared/version.js';
 
 const S1 = 'skchr_astesi_1';
 const S2 = 'skchr_astesi_2';
-// AFT-Y renewal, the same timings as 薇薇安娜 (the trait text gives the strength, not the refresh).
-const FRAGILE_IV = 0.2, FRAGILE_DUR = 0.3;
 
 function astesi(_bb, chess, def) {
   const tb = traitBb(chess);
@@ -58,13 +56,14 @@ function astesi(_bb, chess, def) {
           if (gained) apply(unit.mem.astesiN);
         }, { owner: unit });
       }
-      // [ASSUMED] the 10% 法术脆弱 is refreshed like 薇薇安娜's AFT-Y: every 0.2s for 0.3s, on enemies she is blocking.
+      // the 10% 法术脆弱 of the enemies she is blocking (astesi_e_002_trait: a derived buff, it ends with the block):
+      // renewed every tick, gone in the next one
       const scale = num(tb.damage_scale);
       if (scale > 1) {
         const value = scale - 1;
-        battle.every(FRAGILE_IV, () => {
+        battle.on('tick', () => {
           if (!up(unit)) return;
-          for (const e of unit.blocking) if (e?.alive) battle.applyStatus(e, 'artsFragile', { duration: FRAGILE_DUR, value, source: unit });
+          for (const e of unit.blocking) if (e?.alive) battle.applyStatus(e, 'artsFragile', { duration: PROTECT_TICK_HOLD, value, source: unit });
         }, { owner: unit });
       }
     },

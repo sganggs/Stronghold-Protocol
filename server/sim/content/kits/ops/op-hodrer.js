@@ -29,7 +29,8 @@
 //   hodrer_equip[damage_scale_up] (ON_OUTPUT_DAMAGE PHYSICAL ×damage_scale) to the same targets, ally side, any motion, removed when
 //   they leave): 庇护 (ba.protect "受到的物理和法术伤害降低相应比例（同名效果取最高）") = phys / artsTakenMul 1 − value — the shared
 //   庇护 of every source (tier1.js holdProtect: damage_resistance[inf] is the common key) — and physDealtMul ×damage_scale (its own one
-//   instance per ally), renewed every PROTECT_IV s on the allies of the grid while he is deployed.
+//   instance per ally), held on the allies of the grid while he is deployed (renewed every tick:
+//   gone in the next one once he or they leave).
 // - S1 重锋不熄 (AUTO, hit SP: INCREASE_WHEN_ATTACK, data DEFAULT): the next attack (every enemy he blocks) at atk_scale × ATK;
 //   hodrer_s[heal] (ON_ABILITY_SPELL_ON, HealViaMaxHpRatio) heals hp_ratio of his max HP once for that attack.
 // - S2 余烬重荷 (MANUAL, data DEFAULT): "被动效果：攻击力+16%" (atk; the skill's extra ability hodrer_s_2[passive]) while it is
@@ -45,7 +46,7 @@
 //   then on it takes attack@damage 无来源 true damage (NoSourceDamage PURE: attack.js periodicDamage, credited to him) every
 //   second of its own (triggerInterval 1 s from its mark) until the skill ends (a derived buff of the skill's).
 
-import { num, talentBb, talentGrid, moduleBb, traitBb, skillRec, statBuff, up, batMod, alliesInGridOf, holdProtect } from '../shared/tier1.js';
+import { num, talentBb, talentGrid, moduleBb, traitBb, skillRec, statBuff, up, batMod, alliesInGridOf, holdProtect, PROTECT_TICK_HOLD } from '../shared/tier1.js';
 import { periodicDamage } from '../../../attack.js';
 
 const S1 = 'skchr_hodrer_1';
@@ -53,7 +54,6 @@ const S2 = 'skchr_hodrer_2';
 const S3 = 'skchr_hodrer_3';
 /** 余火之氅's grid when the data carries none: his tile and the one behind him (range b-1). */
 const BEHIND = Object.freeze([Object.freeze([0, -1]), Object.freeze([0, 0])]);
-const PROTECT_IV = 0.25;
 /** CRU-X stage 3's 物理伤害 + (hodrer_equip[damage_scale_up]): one instance per ally (the 庇护 is the shared key). */
 const DMG_UP_KEY = 'talent:hodrer:dmgUp';
 const S2_PASSIVE_KEY = 'skill:hodrer:s2passive';
@@ -145,11 +145,11 @@ export default {
           const give = () => {
             if (!up(unit)) return;
             for (const a of alliesInGridOf(battle, unit, grid)) {
-              holdProtect(battle, a, dr, PROTECT_IV + 0.1, unit);
-              if (ds !== 1) battle.applyStrongest(a, DMG_UP_KEY, { duration: PROTECT_IV + 0.1, value: ds, mods: (v) => ({ physDealtMul: v }), source: unit });
+              holdProtect(battle, a, dr, PROTECT_TICK_HOLD, unit);
+              if (ds !== 1) battle.applyStrongest(a, DMG_UP_KEY, { duration: PROTECT_TICK_HOLD, value: ds, mods: (v) => ({ physDealtMul: v }), source: unit });
             }
           };
-          battle.every(PROTECT_IV, give, { owner: unit });
+          battle.on('tick', give, { owner: unit });
           battle.on('battleStart', give, { owner: unit });
           battle.on('deploy', (c) => { if (c.unit === unit && battle.started) give(); }, { owner: unit });
         } },
