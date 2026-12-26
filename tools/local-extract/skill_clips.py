@@ -47,6 +47,7 @@ prefab found, the name rules stay):
     "max": n            … or at most n times its length (瑕光 S1, 梅 S1),
     "aim": "hit"        `_selectTargetTiming` 1: the targets are picked on the strike frame (absent: as the clip starts)
          | "each"       … 2: anew for every hit (陈 S3),
+    "delay": s          (a ReplacementSkill) it strikes this long after its start (`_preDelay`), whatever its clip has (伊芙利特 S2),
     "empty": 1          (a ReplacementSkill) it strikes with no target left too, as an attack with `_allowNoTarget` (夕 S1),
     "events": 1         `_waitAttackEventForAllAttacks`: a hit on every strike frame of the clip (absent: on the first one only),
     "more": [n, s]      `_additionalTimes` without it: n more hits, s seconds (`_triggerDelta`) apart,
@@ -485,7 +486,9 @@ def cast_row(comps, keys, shots, numbers):
     if own is None:
         return None
     for path, _, f in comps:
-        if not f.get('_waitForAttackEvent') or not ('_cooldownKey' in f):
+        # (or, in an attack's place, one that strikes a time of its own after it starts: 伊芙利特 S2)
+        delay = 0 if own or f.get('_waitForAttackEvent') else round(f.get('_preDelay') or 0, 3)
+        if not (f.get('_waitForAttackEvent') or delay) or not ('_cooldownKey' in f):
             continue
         parts = next((g for p, _, g in comps if p == path and clip(g.get('_oneshotAnim'))), {})
         shown = clip(f.get('_animKey')) or clip(parts.get('_oneshotAnim'))
@@ -500,6 +503,7 @@ def cast_row(comps, keys, shots, numbers):
         elif not row['by'] and f.get('_maxAnimScale', 1) not in (1, -1):
             row['max'] = round(f['_maxAnimScale'], 3)
         row['aim'] = {1: 'hit', 2: 'each'}.get(f.get('_selectTargetTiming'))
+        row['delay'] = delay
         if not own and f.get('_allowNoTarget'):
             row['empty'] = 1
         if f.get('_waitAttackEventForAllAttacks'):

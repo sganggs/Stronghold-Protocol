@@ -147,6 +147,22 @@ test('S2 炎爆 (AUTO, 2 / 3 charges, data DEFAULT): the next attack hits her wh
   }
 });
 
+test('S2 炎爆 takes an attack\'s place for its clip (1.3 s) and hits 1.25 s after it starts, whatever her ASPD; the next attack starts as the clip is over', () => {
+  for (const aspd of [-50, 0, 100]) {
+    const { h, u } = field({ tier: 6, elite: true, skill: 1 });
+    h.b.addBuff(u, { key: 't:aspd', mods: { aspd } });
+    h.spawn('enemy_dummy', { pos: [10, 6] });
+    u.skill.sp = u.skill.spCost;
+    assert.ok(h.runUntil(() => u.skill.activations === 1, 6));
+    const f = (t) => Math.round(t * 30), t0 = f(h.hooksOf('skillStart').at(-1).t);
+    u.skill.sp = 0; u.skill.charges = 0;
+    h.runUntil(() => u.swing, 4);
+    assert.equal(f(h.b.time) - t0, 40, `ASPD ${100 + aspd}: the next attack starts in tick 39 (the clock is read after it)`);
+    assert.deepEqual(atkHits(h, u).filter((c) => f(c.t) >= t0).map((c) => [f(c.t) - t0, c.dmg.isSkill]), [[38, true]], `ASPD ${100 + aspd}`);
+    done(h);
+  }
+});
+
 test('S3 灼地 (MANUAL, data DEFAULT, 20 s, 维持技能状态): no normal attack; from the Begin clip\'s event (0.4 s) every second each ground enemy of her line takes 90 % / 110 % ATK arts and RES −7 / −10 for 1 s; she loses 2 % max HP per s; 19 ticks, the End clip after them (§37.559); a stun ends it at once', () => {
   for (const [tier, elite] of [[5, false], [6, true]]) {
     const sk = skillOf(tier, elite, S3);

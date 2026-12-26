@@ -118,7 +118,7 @@ const ANY_ENEMY = Object.freeze({ canHitFly: true });
  *   (贝洛内 S1, 引星棘刺 S1: 45 frames in 43, 方舟测评#49) and, with `fit` "stretch" (`_maxAnimScale` -1), slower to fill a longer one
  *   (菲亚梅塔 S2: a 阻回 of 2.8 s, 方舟测评#4; 艾丽妮 S2), or with `max` at most that many times its length (瑕光 S1, 梅 S1: 2).
  * It strikes on the tick that reaches each of the clip's OnAttack frames, as an attack does (莫菲丝 S1: frame 16 → 17, 冻河 S1 11 → 12, 左乐 S3
- * 6 … 36 → 7 … 37), and a cast of its own is over the tick after its clip (莫菲丝 S1 48 → 49, 塔露拉 S1 36 → 37, S2 39 → 40). `aim`: when the client picks the targets
+ * 6 … 36 → 7 … 37), or `delay` s after its start (伊芙利特 S2: 1.25), and a cast of its own is over the tick after its clip (莫菲丝 S1 48 → 49, 塔露拉 S1 36 → 37, S2 39 → 40). `aim`: when the client picks the targets
  * (see _castTargets); `own` false: its ability takes the place of an attack, and the next one comes when its own timer is over: the
  * attack time `T`, or its clip's; `speed`: how fast the clip plays (told to the client with the 'skill' event).
  */
@@ -127,8 +127,9 @@ export function clientCast(def, T) {
   if (!c) return null;
   const dur = clipTicks(c.dur) * TICK, byClip = c.by === 'clip', max = c.fit === 'stretch' ? -1 : c.max ?? 1, own = byClip ? c.time ?? dur : T;
   const k = clipScale(dur, own, max), ticks = waitTicks(dur * k);
-  return { time: (ticks + (c.own ? 1 : 0)) * TICK, hits: c.hits.map((h) => Math.min(ticks, reachTicks(clipTicks(h) * k)) * TICK), aim: c.aim, own: c.own,
-    speed: 1 / k, clip: { dur: c.dur, ...(c.hits.length ? { hit: c.hits[0] } : null), max, ...(c.shot != null ? { shot: c.shot } : c.life != null ? { life: c.life } : null) }, T: own };
+  const hits = c.delay ? [waitTicks(c.delay * k)] : c.hits.map((h) => reachTicks(clipTicks(h) * k));
+  return { time: (ticks + (c.own ? 1 : 0)) * TICK, hits: hits.map((h) => Math.min(ticks, h) * TICK), aim: c.aim, own: c.own,
+    speed: 1 / k, clip: { dur: c.dur, ...(c.delay ? { delay: c.delay } : c.hits.length ? { hit: c.hits[0] } : null), max, ...(c.shot != null ? { shot: c.shot } : c.life != null ? { life: c.life } : null) }, T: own };
 }
 
 /** ['skill', id, 1] — and the speed its clip plays at when that is not its own (a cast squeezed into, or stretched over, the attack interval). */

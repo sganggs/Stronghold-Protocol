@@ -1314,7 +1314,7 @@ flag alters movement or 失衡.
   and, with `fit` "stretch", slower to fill a longer one (菲亚梅塔 S2's 阻回 of 2.8 s; `max`: at most that many times its length, 瑕光 S1). It strikes on the tick that reaches each strike frame and,
   when it is a cast of its own (`own`), is over the tick after its clip; a row without `own` is a `ReplacementSkill`: the next ordinary attack comes when
   its own interval is over (DESIGN §37.557). Beside `attack` it makes that attack on the strike frame, a blow of the skill's own instead of the unit's next one (泥岩 S2,
-  重岳 S1 / S3, 莱伊 S1), `onCast` right before it. The rows measured from videos keep their numbers. `test/kits/client-casts.test.js` lists the ticks of all of them. A skill whose ability has no clip (skcom_charge_cost, 望
+  重岳 S1 / S3, 莱伊 S1, 伊芙利特 S2 — hers 1.25 s after the start, `delay`), `onCast` right before it. The rows measured from videos keep their numbers. `test/kits/client-casts.test.js` lists the ticks of all of them. A skill whose ability has no clip (skcom_charge_cost, 望
   S1 / S2) keeps the moment.
   Whom a cast strikes is picked when the client picks them (its ability's `_selectTargetTiming`, §37.547): SkillSpec `aim(ctx)`
   returns them, asked as the clip starts (0: 号角 S1, 重岳 S2, 艾丽妮 S2, 灵知 S2 …), on its first strike frame (1: 流星 S2, 陈's

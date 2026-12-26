@@ -25,7 +25,7 @@ export const OPERATOR_CLIPS = Object.freeze(JSON.parse(readFileSync(new URL('./o
  * How the client times the skills that play one clip once (DESIGN §37.548; the fields: tools/local-extract/skill_clips.py, --casts):
  * character id → a row per skill, null where it does not. The skill role carries it as `timing`: the data build turns it into the
  * record's `skillCasts` (server/plugins/officialUnitBuilder.js castClipsOf), the simulation casts by it.
- * @type {Readonly<Record<string, ReadonlyArray<{ clip: string, begin?: string, own?: 1, by?: 'clip', fit?: 'stretch', max?: number, aim?: 'hit' | 'each', empty?: 1, events?: 1, more?: [number, number] } | null>>>}
+ * @type {Readonly<Record<string, ReadonlyArray<{ clip: string, begin?: string, own?: 1, by?: 'clip', fit?: 'stretch', max?: number, aim?: 'hit' | 'each', delay?: number, empty?: 1, events?: 1, more?: [number, number] } | null>>>}
  */
 export const OPERATOR_CASTS = Object.freeze(JSON.parse(readFileSync(new URL('./operator-casts.json', import.meta.url), 'utf8')));
 
@@ -90,7 +90,7 @@ export function operatorSkillRoles(roles, charId, durations) {
     const r = shown(role), t = role && casts?.[role.index];
     if (!r || !t || !find(t.clip)) return r;
     // a cast of its own on the ordinary attack's clip (流星 S2, 华法琳 S2) is one all the same: the clip plays as it is cast
-    if (t.own && r.kind === 'plain') return { ...r, begin: find(t.begin), loop: find(t.clip), end: null, idle: null, kind: 'cast', stay: true, via: undefined, timing: t };
+    if ((t.own || t.delay) && r.kind === 'plain') return { ...r, begin: find(t.begin), loop: find(t.clip), end: null, idle: null, kind: 'cast', stay: true, via: undefined, timing: t };
     return { ...r, timing: t };
   };
   const shown = (role) => {

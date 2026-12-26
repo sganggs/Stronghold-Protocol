@@ -23,6 +23,7 @@
 "char_126_shotst": [{"clip": "Attack", "fit": "stretch", "shot": 8.0}, {"clip": "Attack", "own": 1, "fit": "stretch", "aim": "hit", "shot": 6.0}],
 "char_129_bluep": [{"clip": "Attack", "fit": "stretch", "shot": 10.0}, null],
 "char_133_mm": [{"clip": "Attack_Loop", "max": 2.0, "shot": 0}, null],
+"char_134_ifrit": [null, {"clip": "Attack", "by": "clip", "aim": "hit", "delay": 1.25, "empty": 1, "shot": 0}, null],
 "char_135_halo": [{"clip": "Skill_1", "shot": 8.0}, null],
 "char_147_shining": [null, {"clip": "Attack", "shot": 0}, null],
 "char_171_bldsk": [{"clip": "Attack", "shot": 0}, {"clip": "Attack", "own": 1}],
