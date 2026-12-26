@@ -131,7 +131,7 @@ test('圣约送葬人 S1 遗嘱执行: 8-round ammo (+1 Laterano: himself), skil
   }
 });
 
-test('圣约送葬人 S3 圣约决裁: BAT +0.5 s, ATK + and +attack@atk per bullet, reaper heal ×2, the end hits every attacked enemy for 200 %', () => {
+test('圣约送葬人 S3 圣约决裁: BAT +0.5 s, ATK + and +attack@atk per bullet, reaper heal ×2, the closing blow hits every attacked enemy for 200 %', () => {
   for (const id of pair('01')) {
     const h = run({
       defs: { enemies: { enemy_dummy: dummy('enemy_dummy') } },
@@ -153,13 +153,43 @@ test('圣约送葬人 S3 圣约决裁: BAT +0.5 s, ATK + and +attack@atk per bul
     let endAtk = 0;
     h.b.on('ammoUsed', (c) => { if (c.unit === u && c.left <= 0) endAtk = u.s.atk; }, { priority: -50 });
     assert.ok(h.runUntil(() => !u.skill.active, 60));
+    const n = attacks(h, u).length;
+    h.step(12);
+    assert.equal(tagged(h, u, 'verdict').length, 0, 'not before its strike frame');
+    h.step();
     const fin = tagged(h, u, 'verdict');
     assert.equal(new Set(fin.map((c) => c.target)).size, 2, 'both attacked enemies');
     for (const c of fin) approx(c.amount, endAtk * bb['attack@final_atk_scale'], 'final 200 %');
     assert.equal(u.profile.selfHeal, heal0, 'heal restored');
+    approx(u.s.atk, endAtk, 'its ATK stays until the clip is over');
+    h.step(16);
+    assert.equal(attacks(h, u).length, n, 'no attack meanwhile');
+    assert.equal(u.skill.sp, 0, 'no SP either');
+    h.step(3);
+    approx(u.s.atk, atk0, 'back to normal');
     assert.equal(u.findBuff('excu2:verdict'), null, 'stacks reset');
+    assert.ok(h.runUntil(() => attacks(h, u).length > n, 1.5), 'and he attacks again');
     done(h);
   }
+});
+
+test('圣约送葬人 S3: a stun cuts the closing blow', () => {
+  const id = pair('01')[0];
+  const h = run({
+    defs: { enemies: { enemy_dummy: dummy('enemy_dummy') } },
+    units: [entry(id, 'skchr_excu2_3', { row: 10, col: 4 })], enemies: [{ key: 'enemy_dummy', pos: [10, 5] }],
+  });
+  const u = sel(h, id, 'skchr_excu2_3');
+  h.step();
+  const atk0 = u.s.atk;
+  cast(h, u);
+  assert.ok(h.runUntil(() => !u.skill.active, 60));
+  h.step(5);
+  h.b.applyStatus(u, 'stun', { duration: 1 });
+  h.run(1);
+  assert.equal(tagged(h, u, 'verdict').length, 0);
+  approx(u.s.atk, atk0, 'its ATK is gone');
+  done(h);
 });
 
 test('圣约送葬人 module REA-Y (已知悉): ASPD +12 with ≥ 2 enemies in range (the default REA-X has no such rider)', () => {

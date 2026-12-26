@@ -6,6 +6,10 @@ import {
 } from '../shared/tier5.js';
 
 import { damageApplyWay } from '../../../attack.js';
+import { clipTicks, reachTicks } from '../../../ai.js';
+
+/** S3's closing blow (S3_End, clip Skill_3_End): its length in s and the ticks to its strike. */
+const FINAL = 'excu2:final', FINAL_TIME = 1, FINAL_WIND = reachTicks(clipTicks(0.4));
 
 const isLaterano = (u) => inFaction(u, 'lateranoShip', ['laterano']);
 
@@ -15,7 +19,8 @@ export default {
   // T1 受选之人: extra attack chance (+prob_add per ammo spent in the skill). T2 铳弹共感: +ammo per Laterano op.
   // S1 遗嘱执行 (ammo 8, attack SP): skill range, ATK +, ignores def_penetrate_fixed DEF.
   // S3 圣约决裁 (ammo 16): skill range, BAT +0.5 s, ATK +; +attack@atk ATK per bullet spent (≤ attack@max_stack_cnt),
-  // reaper self-heal ×trait_ratio; at the end every enemy attacked during the skill takes attack@final_atk_scale × ATK phys.
+  // reaper self-heal ×trait_ratio; as it ends, a closing blow of its own clip (1 s; no attack, no SP, its ATK kept until then)
+  // hits every enemy attacked during the skill for attack@final_atk_scale × ATK phys on frame 12; a stun or 缴械 cuts it.
   // Module REA-Y (elite): ASPD +12 with ≥ 2 enemies in range.
   chess_char_5_01_a: (bb, chess, def) => {
     const t0 = talent(chess, 0), t1 = talent(chess, 1), tm = talent(chess, -1);
@@ -54,17 +59,25 @@ export default {
             // 特性的回复生命效果提高至2倍 (the reaper profile reads profile.selfHeal on every attack)
             if (unit.profile) { unit.mem.verdictHeal0 ??= num(unit.profile.selfHeal, 50); unit.profile.selfHeal = unit.mem.verdictHeal0 * num(bb.trait_ratio, 1); }
           },
-          onEnd({ battle, unit }) {
+          onEnd({ battle, unit, reason }) {
             const hit = unit.mem.verdict;
             unit.mem.verdict = null;
             if (unit.profile && unit.mem.verdictHeal0 != null) unit.profile.selfHeal = unit.mem.verdictHeal0;
-            if (hit && unit.alive) {
-              for (const e of hit) {
-                if (e.alive) battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb['attack@final_atk_scale']), type: 'phys', isSkill: true, tags: ['skill', 'verdict'] });
-              }
-              battle.fx('aoe', { x: unit.x, y: unit.y, id: unit.id, r: 1.5, skill: 'excu2' });
-            }
-            battle.removeBuff(unit, 'excu2:verdict');
+            const able = () => unit.canAct && !unit.s.flags.disarm;
+            if (reason === 'death' || !hit || !able()) { battle.removeBuff(unit, 'excu2:verdict'); return; }
+            const at = battle.tickCount + FINAL_WIND;
+            battle.addBuff(unit, {
+              key: FINAL, duration: FINAL_TIME, mods: mods({ atkPct: num(bb.atk) }), flags: { noSp: true }, tags: ['skill'],
+              onTick({ buff }) {
+                if (!able()) { battle.removeBuff(unit, buff); battle.removeBuff(unit, 'excu2:verdict'); return; }
+                if (battle.tickCount !== at) return;
+                for (const e of hit) {
+                  if (e.alive) battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb['attack@final_atk_scale']), type: 'phys', isSkill: true, tags: ['skill', 'verdict'] });
+                }
+                battle.fx('aoe', { x: unit.x, y: unit.y, id: unit.id, r: 1.5, skill: 'excu2' });
+              },
+              onExpire() { battle.removeBuff(unit, 'excu2:verdict'); },
+            });
           },
         }),
       }),
@@ -112,6 +125,7 @@ export default {
         // (server/sim/content/traitMods.js, applied from battle/players.js _setupUnit for every operator) — a second
         // implementation here would count the same 12 points twice.
         if (sid === 'skchr_excu2_3') { // S3: +attack@atk ATK per bullet spent
+          unit.attackAnew = () => (unit.findBuff(FINAL) ? FINAL_TIME : 0);   // the next attack follows its closing blow
           battle.on('ammoUsed', (c) => {
             if (c.unit !== unit || !unit.skill?.active) return;
             battle.addBuff(unit, { key: 'excu2:verdict', refresh: 'stack', maxStacks: Math.max(1, num(bb['attack@max_stack_cnt'], 30)), mods: mods({ atkPct: num(bb['attack@atk']) }) });
