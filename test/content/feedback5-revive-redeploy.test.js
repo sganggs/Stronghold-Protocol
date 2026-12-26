@@ -13,12 +13,12 @@ const REAL = { skip: !hasGeneratedData() };
 const GRAVEL = 'chess_char_2_12_a';   // 砾: <部署时>已激活的【卡西米尔】+1, <被击倒时>已激活的【不屈】+2
 const BLEMISH = 'chess_char_3_12_a';  // 瑕光: <部署时>自身已激活的盟约 +4 (每场作战至多12层)
 
-function setup({ band = 'band_ermengard', items = {} } = {}) {
+function setup({ band = 'band_ermengard', items = {}, indomTier = 1 } = {}) {
   const h = makeBattle({
     units: [{ chessId: GRAVEL, row: 9, col: 4, items: items[GRAVEL] }, { chessId: BLEMISH, row: 11, col: 4, items: items[BLEMISH] }],
     bonds: {
       kazimierzShip: { count: 3, layers: 1, active: true, tier: 1 },
-      indomShip: { count: 2, layers: 1, active: true, tier: 1 },
+      indomShip: { count: 2, layers: 1, active: true, tier: indomTier },
       raidShip: { count: 2, layers: 1, active: true, tier: 1 },
     },
     bandId: band,
@@ -77,4 +77,17 @@ test('M3茧甲: the same 复活 — a knock-out (砾 不屈 +2) and a deployment
   assert.ok(u.alive);
   assert.equal(sum(GRAVEL, 'indomShip'), 2);
   assert.equal(sum(GRAVEL, 'kazimierzShip'), 2);
+});
+
+test('不屈 tier 2: the fallen operator gets none of the +5 SP, though 埃芒加德 has already stood it up', REAL, () => {
+  const { h, kill } = setup({ indomTier: 2 });
+  const other = h.unit(BLEMISH);
+  const before = other.skill.sp;
+  const fallen = h.unit(GRAVEL), gains = [];
+  const gainSp = fallen.skill.gainSp;
+  fallen.skill.gainSp = function (n, src, ...rest) { gains.push([n, src]); return gainSp.call(this, n, src, ...rest); };
+  kill(GRAVEL);
+  assert.ok(fallen.alive, 'standing again before 不屈 gives its SP');
+  assert.equal(other.skill.sp - before, 5, 'the others on the field');
+  assert.deepEqual(gains.filter(([, src]) => src === 'bond'), [], 'nothing for the fallen one');
 });
