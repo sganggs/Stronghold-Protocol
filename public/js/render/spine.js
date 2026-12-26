@@ -778,10 +778,11 @@ export class SpineActor {
 
   /**
    * How the client times the attack of the present mode (the model's `anims.timing`, tools/assets/attack-timing.mjs; DESIGN §37.557): a
-   * carried stance has rows of its own (`S<n>~`), a blow at a blocked (an enemy: at its blocker) one too. {} when it is not known.
+   * carried stance has rows of its own (`S<n>~`), a blow at a blocked (an enemy: at its blocker) one too, an enemy's form the row
+   * of its prefab's mode (`timingMode`: units.js FORMS). {} when it is not known.
    */
   _how() {
-    const all = this.roles.timing, mode = this._varietyMode();
+    const all = this.roles.timing, mode = this.roles.timingMode ?? this._varietyMode();
     const rows = all && ((!this.skillOn && all[`${mode}~`]) || all[mode] || all.Default);
     return (this.blockedNow?.() && rows?.blocked) || rows?.attack || {};
   }

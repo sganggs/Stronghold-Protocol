@@ -1,0 +1,110 @@
+// test/sim/enemy-form-attack.test.js — an enemy whose model took another form attacks with that form's clip
+// (data/enemies.json `attackAnim.forms`, shared/enemyForms.js; server/sim/ai.js formAttack / attackWindup / attackStand).
+// Run: node --test test/sim/enemy-form-attack.test.js
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { makeBattle, chessRec } from '../helpers/battleHarness.js';
+import { TICK } from '../../server/sim/constants.js';
+import { attackStand, attackWindup } from '../../server/sim/ai.js';
+import * as enemiesMod from '../../server/sim/content/enemies.js';
+import * as bossesMod from '../../server/sim/content/bosses.js';
+import { FORM_ATTACKS, STEALTH_FORMS } from '../../shared/enemyForms.js';
+import { FORMS } from '../../public/js/render/units.js';
+
+const read = (p) => JSON.parse(readFileSync(new URL(`../../data/${p}`, import.meta.url), 'utf8'));
+const FILES = ['enemies.json', ...readdirSync(new URL('../../data/versions', import.meta.url)).map((v) => `versions/${v}/enemies.json`)];
+const DATA = FILES.map(read);
+const ENEMIES = Object.assign({}, ...DATA);
+const WALL = chessRec({ id: 't_wall', profession: 'TANK', stats: { atk: 0, maxHp: 1e9, def: 0, res: 0, blockCnt: 3 }, rangeGrid: [[0, 0]], skill: null });
+
+/** A wall that never attacks and one enemy of the data, standing still. */
+function field(key, pos = [9, 5]) {
+  const h = makeBattle({
+    content: 'generic', extraContent: [enemiesMod, bossesMod], seed: 7, autoFinish: false, timeLimit: 600,
+    defs: { chess: { t_wall: WALL }, enemies: { [key]: ENEMIES[key] } }, kits: { t_wall: () => ({ trait: { noAttack: true } }) },
+    units: [{ chessId: 't_wall', row: 9, col: 5 }], hooks: ['attack'], captureNoisy: true,
+  });
+  h.step();
+  return { h, e: h.spawn(key, { pos, routeIndex: 0, mods: { speedMul: 0 } }) };
+}
+const ticks = (s) => Math.round(s / TICK);
+const wind = (e) => ticks(attackWindup(e));
+/** The wind-ups of the next `n` attacks. */
+function winds(h, e, n) {
+  const out = [];
+  let from = null;
+  for (let i = 0; i < 900 && out.length < n; i++) {
+    const made = e.stats.attacks;
+    h.step();
+    if (e.swing) from ??= h.b.tickCount;
+    if (e.stats.attacks > made) { out.push(h.b.tickCount - from); from = null; }
+  }
+  return out;
+}
+
+test('data: the attack of every form that is timed otherwise is in `attackAnim.forms`; the page draws the same clips', () => {
+  for (const [id, forms] of Object.entries(FORMS)) {
+    if (!id.startsWith('enemy_')) continue;
+    for (const [form, { roles }] of Object.entries(forms)) {
+      if (!roles.attack?.loop || form === 'reborn') continue;   // (it does not attack while it is reborn)
+      assert.equal(FORM_ATTACKS[id]?.[form]?.clip, roles.attack.loop, `${id} ${form}`);
+      assert.equal(roles.timingMode, String(FORM_ATTACKS[id][form].mode), `${id} ${form}`);
+    }
+  }
+  DATA.forEach((enemies, i) => {
+    for (const [k, r] of Object.entries(enemies)) {
+      for (const [form, c] of Object.entries(r.attackAnim?.forms ?? {})) assert.equal(c.clip, FORM_ATTACKS[r.spine][form].clip, `${FILES[i]} ${k}`);
+    }
+  });
+  assert.deepEqual(ENEMIES.enemy_1535_wlfmster.attackAnim.forms, { form2: { clip: 'B_Attack', dur: 2, hit: 0.633, max: -1, shot: 0 } });
+  assert.equal(ENEMIES.enemy_1116_liprr.attackAnim.forms, undefined, '普通囚犯: its three collars are timed alike');
+});
+
+test('the wind-up follows the form: 扎罗 39 frames instead of 15, 杰斯顿 69 instead of 29; the stand its clip', () => {
+  for (const [key, form, before, after] of [
+    ['enemy_1535_wlfmster', 'form2', 15, 39], ['enemy_1516_jakill', 'form2', 29, 69], ['enemy_1525_blkswb', 'form2', 15, 15],
+    ['enemy_1172_dugago', 'fly', 26, 24], ['enemy_1388_wingnt', 'thrown', 18, 15],
+  ]) {
+    const { h, e } = field(key);
+    e.blockedBy = h.unit('t_wall');
+    e.form = null;
+    assert.equal(wind(e), before, key);
+    e.form = form;
+    assert.equal(wind(e), after, `${key} ${form}`);
+  }
+  const { e } = field('enemy_1535_wlfmster', [9, 8]);
+  e.form = 'form2';
+  const st = attackStand(e);
+  assert.equal(ticks(st.wind + st.rest), 120 + 1, 'its clip slowed down to the whole interval');
+});
+
+test('假想敌：骨刺: Attack_A while hidden, Attack_B once revealed or blocked', () => {
+  const { h, e } = field('enemy_9008_acbunn', [9, 8]);
+  h.step();
+  assert.equal(wind(e), 17);
+  e.blockedBy = h.unit('t_wall');
+  assert.equal(wind(e), 23);
+  e.blockedBy = null;
+});
+
+test('咸鳞汁推荐者: the barrel blow on Attack, the later ones on B_Attack', () => {
+  const { h, e } = field('enemy_10044_wintun');
+  assert.equal(e.form, null);
+  assert.deepEqual(winds(h, e, 3), [22, 15, 15]);
+  assert.equal(e.form, 'poured');
+  assert.equal(h.eventsOf('fx').filter((f) => f[4]?.form === 'poured').length, 1);
+});
+
+test('寻路者阵地破坏者 and 寻路者信使 shoot on Attack_B while they carry ammo (two rounds, one), then strike on Attack_A at their blocker only', () => {
+  for (const [key, want] of [['enemy_1216_cansld', [41, 41, 26, 26]], ['enemy_1219_mtrbty', [13, 16, 16]]]) {
+    const { h, e } = field(key);
+    assert.equal(e.form, 'loaded');
+    assert.deepEqual(winds(h, e, want.length), want, key);
+    assert.equal(e.form, null);
+    const far = field(key, [9, 7]);
+    far.h.run(30);
+    assert.equal(far.e.stats.attacks, key === 'enemy_1216_cansld' ? 2 : 1, `${key}: out of ammo it no longer shoots`);
+  }
+});

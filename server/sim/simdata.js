@@ -265,7 +265,8 @@ const SWING_TIMING = Object.freeze({ max: (v) => v === -1 || v >= 0.1, group: (v
 
 /**
  * data `attackAnim` → { dur, hit } (hit null = none: half the clip, enemies) with the client's timing of that attack (SWING_TIMING), or
- * null when malformed / absent; an operator's with the clip it strikes with while it blocks (`blocked`, §37.545).
+ * null when malformed / absent; an operator's with the clip it strikes with while it blocks (`blocked`, §37.545), an enemy's with the
+ * attacks of its other forms (`forms`).
  */
 function normAttackAnim(a) {
   const dur = Number(a?.dur);
@@ -278,7 +279,9 @@ function normAttackAnim(a) {
   const more = Array.isArray(a.more) ? a.more.map(Number).filter((h) => h >= c.hit && h <= dur) : [];
   if (c.hit != null && more.length) c.more = more;
   const blow = a.blocked && !a.blocked.blocked ? normAttackAnim(a.blocked) : null;
-  return blow ? { ...c, blocked: blow } : c;
+  if (blow) c.blocked = blow;
+  if (a.forms) c.forms = Object.fromEntries(Object.entries(a.forms).map(([form, f]) => [form, normAttackAnim(f)]).filter(([, f]) => f));
+  return c;
 }
 
 /**

@@ -1032,6 +1032,7 @@ for (const key of ['enemy_1172_dugago', 'enemy_1172_dugago_2']) {
     assert.ok(!e.blockedBy);
     assert.equal(e.hp, hp, 'no second refill when it takes off');
     assert.ok(h.runUntil(() => e.stats.attacks > 0, 10), '飞行模式 attacks at range');
+    h.run(0.5);   // (its bolt flies)
     assert.ok(h.unit('t_gun').stats.taken + h.unit('t_wall').stats.taken > 0, 'an operator in its radius');
     assert.ok(h.hooksOf('damaged').filter((c) => c.source === e && c.dmg.isAttack).every((c) => c.dmg.type === 'arts'), 'arts damage');
     killed(h, e, null);

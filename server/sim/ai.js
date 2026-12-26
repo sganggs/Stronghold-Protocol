@@ -43,10 +43,11 @@
 import { ATTACK_PAUSE, ALLY_COLLIDER_RADIUS, MOVE_SCALE, PROJECTILE_SPEEDS, PROJECTILE_SPEED, BOOMERANG_RETURN_SPEED, COLS, CHAIN_RADIUS, TICK } from './constants.js';
 import { attackDue, foeDue, leaveAttack, runClock, startClock, swingPlan, waitTicks } from './attackClock.js';
 export { attackCountdown, attackDue, clipScale, clipTicks, intervalOver, leaveAttack, reachTicks, startClock, strikeFrames, swingPlan, waitTicks } from './attackClock.js';
-import { sortEnemyTargets, sortAllyTargets, canTargetEnemy, canTargetAlly, tileKeyOf, birthLocalTargets } from './targeting.js';
+import { sortEnemyTargets, sortAllyTargets, canTargetEnemy, canTargetAlly, tileKeyOf, birthLocalTargets, enemyStealthed } from './targeting.js';
 import { straightClear } from './grid.js';
 import { moveFeared, endFear } from './fear.js';
 import { hypot, powi } from './detmath.js';
+import { STEALTH_FORMS } from '../../shared/enemyForms.js';
 import { PLUGIN_TIMES_MAX } from '../../shared/plugins/limits.js';
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -167,7 +168,7 @@ function changeBlow(u) {
  * under way when its block starts or ends is played out first (PRTS 状态机: an enemy's ATTACK / COMBAT state looks at no blocker).
  */
 function changeFoeBlow(e, tick) {
-  const fights = !!(e.def?.attackAnim?.blocked && e.blockedBy);
+  const fights = !!(e.blockedBy && formAttack(e)?.blocked);
   if (fights === e.fights || e.swing || tick < e.atkEnd) return;
   e.fights = fights;
   const other = e.altCd;
@@ -1149,10 +1150,7 @@ function portalPickup(b, e) {
  * asset manifest (tools/build-data.mjs) — as it plays in its interval (attackClock.js swingPlan): the wind-up before the strike (attackWindup)
  * and the rest of it after; a tick later it is back in the MOVE state, and it walks from the tick after that on (one that was blocked as it
  * struck: a tick earlier; foeDue). An enemy in
- * another form (掠海漂移体's crawl, 转译基底's forms, 杰斯顿's second form) stands for its base clip [ASSUMED]; known
- * mismatches: 扎罗's second form stands 1.433 s (A_Attack) though its B_Attack lasts 2.0 s (2.5 s interval: ~0.4 s of
- * walking during the recovery), 转译基底's 特战术师 stands 2.0 s (B_Attack) though its D_Attack lasts 1.667 s — a per-form
- * clip needs the client's FORMS mapping (render/units.js) in shared data.
+ * another form (扎罗's second form, 转译基底's 特战术师) stands for that form's clip (formAttack).
  * Returns the wind-up and rest (s) into `out`: an enemy with no attack clip known stands ATTACK_PAUSE after the strike
  * (the old rule), a 「不停止移动」 one (`attackMoves`: data or content) never stops. `c`: the clip of the attack.
  */
@@ -1168,13 +1166,21 @@ export function attackStand(e, out = { wind: 0, rest: 0 }, c = enemyClip(e)) {
 }
 const STAND = { wind: 0, rest: 0 };
 
+/** The attack of the form an enemy is in now (data/enemies.json `attackAnim`, its `forms` where that form's is timed otherwise), or null. */
+function formAttack(e) {
+  const a = e.def?.attackAnim;
+  if (!a?.forms) return a;
+  const seen = STEALTH_FORMS[e.def.spine];
+  return a.forms[seen && !enemyStealthed(e) ? seen : e.form] ?? a;
+}
+
 /**
  * The clip of an enemy's attack starting now (data/enemies.json `attackAnim`; its blow at its blocker where that is an attack of its own,
  * `blocked`: 碎骨 throws a grenade on Attack and strikes its blocker on Combat_NoPre), or null.
  * One whose strike frame is not known strikes in the middle of it, as the client's own frames mostly are.
  */
 function enemyClip(e) {
-  const a = e.def?.attackAnim;
+  const a = formAttack(e);
   if (!a || !(a.dur > 0)) return null;
   const c = a.blocked && e.blockedBy ? a.blocked : a;
   return c.hit != null || c.delay != null ? c : { ...c, hit: c.dur / 2 };

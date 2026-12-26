@@ -89,6 +89,7 @@
 import { progressLabel } from '../itemProgress.js';
 import { MoteRing } from './motes.js';
 import { UF, ANIM } from '../../../shared/constants.js';
+import { FORM_ATTACKS, STEALTH_FORMS } from '../../../shared/enemyForms.js';
 import { SpineActor } from './spine.js';
 import { attackVarietyOf, attackDownModesOf, firstAttackBeginModesOf, varietyClips } from './attackVariety.js';
 import { MANIFOLD, isManifold, manifoldCopyForm, manifoldAttackForm } from './manifold.js';
@@ -363,7 +364,7 @@ export const WOLF_PIPS = Object.freeze({ size: 0.1, min: 5, max: 9, gap: 2, pad:
  * not blocked, not revealed) instead of a sim fx, per Spine id: the FORMS kind drawn while the bit is OFF; the manifest's
  * clips while it is on. Switched at once (UnitView.sync, and for a model loaded later the load callback).
  */
-export const STEALTH_FORMS = Object.freeze({ enemy_9008_acbunn: 'revealed' });
+export { STEALTH_FORMS };
 const loop = (name, via = null) => Object.freeze(via ? { begin: null, loop: name, end: null, via } : { begin: null, loop: name, end: null });
 const clipSet = (idle, move, die, attack = null) => Object.freeze({
   idle, deploy: idle, die, move: loop(move),
@@ -407,7 +408,13 @@ const summonForms = (modes) => Object.freeze(Object.fromEntries(Object.entries(m
   change, ...(leave ? { leave } : {}),
   roles: Object.freeze({ ...poses, ...(attack ? { attack: loop(attack), attackDown: null } : {}), ...(stun ? { stun: loop(stun) } : {}) }),
 })])));
-export const FORMS = Object.freeze({
+/** 寻路者阵地破坏者 / 寻路者信使 with ammo: their shot; the body is the same. */
+const LOADED = Object.freeze({ loaded: Object.freeze({ change: null, roles: Object.freeze({ attack: loop('Attack_B', 'attackAny') }) }) });
+/** An enemy's attacks in a form are those of its prefab's mode for it: its row of the client's timing (`timingMode`, spine.js _how). */
+const timedForms = (all) => Object.fromEntries(Object.entries(all).map(([id, forms]) => [id, !FORM_ATTACKS[id] ? forms
+  : Object.freeze(Object.fromEntries(Object.entries(forms).map(([form, f]) => [form, FORM_ATTACKS[id][form]
+    ? Object.freeze({ ...f, roles: Object.freeze({ ...f.roles, timingMode: String(FORM_ATTACKS[id][form].mode) }) }) : f])))]));
+export const FORMS = Object.freeze(timedForms({
   ...Object.fromEntries(Object.entries(SUMMON_MODES).map(([id, modes]) => [id, summonForms(modes)])),
   [MANIFOLD]: Object.freeze({
     Default: Object.freeze({ roles: { ...clipSet('Idle_1', null, 'Stun', 'Attack'), deploy: 'Start', stun: loop('Stun') } }),
@@ -428,6 +435,10 @@ export const FORMS = Object.freeze({
     changed: Object.freeze({ change: null, roles: Object.freeze({ idle: 'Skill_3_Idle', attack: loop('Skill_3_Loop_A'), attackDown: null,
       skill: Object.freeze({ begin: null, loop: 'Skill_3_Charged', end: null, idle: null, kind: 'cast', stay: true, index: 2 }) }) }),
   }),
+  enemy_1216_cansld: LOADED,
+  enemy_1219_mtrbty: LOADED,
+  // [ASSUMED] 咸鳞汁推荐者: B_* is the set without its barrel (its first attack pours it out). No change clip.
+  enemy_10044_wintun: Object.freeze({ poured: Object.freeze({ change: null, roles: clipSet('B_Idle', 'B_Move', 'B_Die', 'B_Attack') }) }),
   enemy_1388_wingnt: WINGNT,
   enemy_1388_wingnt_2: WINGNT,
   enemy_1040_bombd: Object.freeze({
@@ -484,7 +495,7 @@ export const FORMS = Object.freeze({
   enemy_1118_lidbox_2: PRISONER_COLOURED,
   enemy_1121_lifbos: PRISONER_COLOURED,
   enemy_1121_lifbos_2: PRISONER_COLOURED,
-});
+}));
 
 /**
  * The clips a unit can play, clip name → true for a one-off clip (GitHub #542: its impostor box is sized from them,

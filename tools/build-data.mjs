@@ -59,6 +59,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { DEPLOY_REFUSED_TILES } from '../server/sim/grid.js';
 import { validateReferences } from '../shared/plugins/validate.js';
 import { attackVarietyOf } from '../public/js/render/attackVariety.js';
+import { FORM_ATTACKS } from '../shared/enemyForms.js';
 import { computeGroundPaths } from '../server/sim/groundPaths.js';
 import { bandBondIds } from '../shared/bandBonds.js';
 import { statusKey, composeUnitRecord } from '../shared/standIn.js';
@@ -2047,6 +2048,7 @@ const MIRRORED_PREFABS = new Set(['enemy_1196_msfyin']);
  * never reads client files; an enemy whose model the manifest lacks gets none (the sim falls back to ATTACK_PAUSE).
  * `blocked`: its blow at its blocker where that is an ability of its own (the client's `_combat`), with an interval of its own and
  * the clip it plays (render/attackVariety.js ENEMY_ATTACK_VARIETY, the table the page plays by; of a pool of clips the first counts).
+ * `forms` { form: clip }: its attack in its other model forms (shared/enemyForms.js FORM_ATTACKS), where that is timed otherwise.
  */
 function enemyAttackAnim(manifest, spineId) {
   const model = manifest?.enemies?.[spineId];
@@ -2065,7 +2067,16 @@ function enemyAttackAnim(manifest, spineId) {
   const free = first(rule?.free) ?? clip(a.loop);
   if (!free) return null;
   const own = blocked && attack ? { blocked: { ...(first(rule?.blocked) ?? free), ...timed(blocked) } } : null;
-  return { ...free, ...(attack || blocked ? timed(attack ?? blocked) : null), ...own };
+  const base = { ...free, ...(attack || blocked ? timed(attack ?? blocked) : null), ...own };
+  const forms = {};
+  const times = (c) => JSON.stringify(c, (k, v) => (k === 'clip' ? undefined : v));
+  for (const [form, f] of Object.entries(FORM_ATTACKS[spineId] ?? {})) {
+    const how = sp.anims.timing?.[f.mode] ?? {}, swing = clip(f.clip);
+    if (!swing) continue;
+    const c = { ...swing, ...timed(how.attack ?? how.blocked ?? {}), ...(how.attack && how.blocked ? { blocked: { ...swing, ...timed(how.blocked) } } : null) };
+    if (times(c) !== times(base)) forms[form] = c;
+  }
+  return { ...base, ...(Object.keys(forms).length ? { forms } : null) };
 }
 
 /** The handbook's 「不停止移动」 attack (“十字路口”量产型's 四向攻击) → enemies.json `attackMoves`: it never stops to attack. */

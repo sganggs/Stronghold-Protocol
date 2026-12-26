@@ -222,18 +222,37 @@ function kitKrgrg(ab) {
   ];
 }
 
-/** 寻路者信使: one headshot (handbook ammo cap; no ammo key), then melee. */
+/**
+ * 寻路者阵地破坏者: ranged while it carries ammo (「携带弹药时变为远程攻击…弹药上限：2」; no ammo key; the prefab's mode HeadShot, form
+ * 'loaded'), then melee.
+ */
+const CANSLD_AMMO = 2;
+function kitCansld() {
+  return [{
+    spawn(b, e) { setForm(b, e, 'loaded'); },
+    attack(c, b, e, a) {
+      a.shots = (a.shots ?? 0) + 1;
+      if (a.shots !== CANSLD_AMMO) return;
+      e.profile.melee = true;
+      setForm(b, e, null);
+    },
+  }];
+}
+
+/** 寻路者信使: one headshot (handbook ammo cap; no ammo key), form 'loaded', then melee. */
 function kitMtrbty(ab) {
   const scale = tv(ab, 'shotbuff.attack@headshot_atk_scale', 1.5);
   const disarm = tv(ab, 'shotbuff.attack@headshot_disarmed_duration', 15);
   const sp = tv(ab, 'shotbuff.attack@headshot_sp', -1);
   const trap = tv(ab, 'shotbuff.attack@headshot_trapdamage', 5000);
   return [{
+    spawn(b, e) { setForm(b, e, 'loaded'); },
     hitOut(c, b, e, a) {
       if (a.spent || !c.dmg || !c.dmg.isAttack) return;
       a.spent = true;
       c.dmg.mul *= scale;
       e.profile.melee = true;
+      setForm(b, e, null);
     },
     dealt(c, b, e, a) {
       if (a.paid || !c.target) return;
@@ -1635,6 +1654,7 @@ export const REGULATION_KITS = Object.freeze({
   enemy_1064_snsbr: kitSnsbr,
   enemy_1067_snslime_2: kitSnslime,
   enemy_1219_mtrbty: kitMtrbty,
+  enemy_1216_cansld: kitCansld,
   enemy_1409_bdguad_2: kitBdguad,
   enemy_1429_lrwzrd: kitLrwzrd,
   enemy_1429_lrwzrd_2: same(kitLrwzrd),
