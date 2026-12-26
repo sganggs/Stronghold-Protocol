@@ -29,7 +29,8 @@
 //   (hpRegenRatio — 备注 "生命回复的效果为增加“生命回复速度（百分比）”属性，不受治疗加成和禁疗影响": no heal, 禁疗 does not stop it).
 // - S1 极速送达 (被动 ON_DEPLOY, 56 s): a timed deployment skill (activateOnDeploy, trigger NEVER): she takes off at each
 //   deployment for its duration — range 3-6, ATK +atk, attacks 2 targets (attack@max_target) — and lands when it ends
-//   (aglna2_s_1[switch_mode] → S1_Landing; the landing clip's length is not modelled).
+//   (aglna2_s_1[switch_mode] → S1_Landing). After each of her skills the landing takes 1 s without attacks (S1/S2/S3_Landing:
+//   Skill_1/2/3_End, time mode "clip"); [ASSUMED] 起飞 itself ends with the skill.
 // - S2 重力自定义 (MANUAL, 22 s, data ACTIVE_RANGE on its 3-10): she takes off at once; for chant_duration (2.5) s she glides
 //   (吟唱: no attack, 无敌, the control statuses refused — 备注 "持有无敌、不可阻挡、晕眩/冻结/小睡/沉睡免疫，一减状态抵抗率×0")
 //   while a sweep released from her tile along her direction (备注 "宽3.0×厚1.3、飞行速度6.0的弹道…终点位于前方至多4.0格"; it
@@ -101,7 +102,9 @@ function takeOff(battle, unit) {
   battle.releaseBlocked(unit);   // 起飞 "不阻挡地面敌人": the ground enemies she held walk on
   battle.fx('takeoff', { x: unit.x, y: unit.y, id: unit.id });
 }
-function land(battle, unit) { battle.releaseBlocked(unit); }   // the flyers she held
+function land(battle, unit) { battle.releaseBlocked(unit); unit.mem.aglnaLanding = true; }   // the flyers she held
+/** The clip she lands in as any of her skills ends (Skill_1/2/3_End, s): no attack until it is over. */
+const LANDING = 1;
 
 /** “一会儿见！”'s kit: 无敌, 孤立, not selectable by enemies, blocks nothing, no attack, no skill. */
 function markerKit() {
@@ -308,6 +311,11 @@ export default {
       ],
       install(battle, unit) {
         const sid = unit.skill?.id;
+        unit.attackAnew = () => {   // asked as the skill ends, onEnd first
+          const s = unit.mem.aglnaLanding ? LANDING : 0;
+          unit.mem.aglnaLanding = false;
+          return s;
+        };
         // the 吟唱 (S2) and the flight (S3) refuse every control status (一减状态抵抗率×0)
         battle.on('beforeStatus', (ctx) => {
           if (ctx.target !== unit || !RESIST_STATUSES.has(ctx.status) || (ctx.source && ctx.source.side === 'ally')) return;

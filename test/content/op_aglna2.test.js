@@ -369,3 +369,24 @@ test('S3 move: blocking nothing, she flies (2 tiles/s, 无敌, disarmed) to the 
     done(h);
   }
 });
+
+test('landing: 1 s without attacks after each of her skills, then the next attack at once', () => {
+  for (const skill of [0, 1, 2]) {
+    const { h, u } = field({ skill });
+    h.spawn('enemy_dummy', { pos: [10, 5] });
+    h.step();
+    if (skill > 0) {
+      u.skill.gainSp(1000);
+      if (!u.skill.active && !u.skill.cast) assert.ok(u.skill.activate('test'), `S${skill + 1}`);
+      h.begun(u);
+    }
+    assert.ok(u.skill.active, `S${skill + 1} runs`);
+    h.run(3);
+    h.b.addBuff(u, { key: 'test:mute', flags: { silence: true } });
+    u.skill.end('test');
+    let n = 0;
+    while (!u.swing && n < 90) { h.step(); n++; }
+    assert.ok(n >= 30 && n <= 31, `S${skill + 1}: the next swing ${n} ticks after its end`);
+    done(h);
+  }
+});
