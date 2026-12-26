@@ -149,3 +149,32 @@ test('高准度伦蒂尼姆城防自行炮: the shell of its 10 s cast goes up a
   assert.ok(hits[4][1] > hits[3][1] * 1.9, 'the fifth shot was out as the attack rose');
   assert.equal(h.b.errors.length, 0);
 });
+
+test('“复仇者”: 冲锋 — it stands for a 17-frame clip, then the speed comes; a stun cuts the clip, but not after its 重生', () => {
+  for (const reborn of [false, true]) {
+    const h = field({ units: [{ chessId: 't_wall', row: 9, col: 5 }] });
+    const e = h.spawn('enemy_1539_reid', { pos: [9, reborn ? 9 : 12], route: { motion: 'WALK', start: [9, reborn ? 9 : 12], end: [9, 1] } });
+    const sk = skillOf(e, 'Rush'), fast = () => !!e.findBuff('ab:rush');
+    if (reborn) {
+      h.b.dealDamage(null, e, { amount: 1e9, type: 'true' });
+      h.run(e.mem.ab.t['Reborn.duration'] + (e.mem.ab.t['Reborn.invincible'] ?? 0));
+      if (fast()) ticks(h, () => !fast());
+    }
+    const n = sk.casts ?? 0;
+    ticks(h, () => (sk.casts ?? 0) > n);
+    const { x } = e;
+    h.run(0.3);
+    assert.equal(e.x, x, 'it stands');
+    assert.equal(h.b.applyStatus(e, 'stun', { duration: 0.1, source: null }) === false, reborn);
+    if (reborn) {
+      assert.equal(9 + ticks(h, fast), 17);
+      assert.notEqual(h.b.applyStatus(e, 'stun', { duration: 0.1, source: null }), false, 'over with the clip');
+    } else {
+      h.run(1);
+      assert.equal(fast(), false, 'cut');
+      ticks(h, () => sk.casts > n + 1);
+      assert.equal(ticks(h, fast), 17);
+    }
+    assert.equal(h.b.errors.length, 0);
+  }
+});

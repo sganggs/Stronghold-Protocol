@@ -2005,7 +2005,7 @@ test(`${nm('enemy_1539_reid')}: ATK up below half; first KO ⇒ ${tb('enemy_1539
     hh.step();
     if (status) for (const u of hh.allies()) hh.b.applyStatus(u, status, { duration: 99, source: u });
     const r = put(hh, 'enemy_1539_reid', [9, 8], { move: true });   // route 0 walks row 9 towards (9, 2)
-    hh.step(2);
+    hh.step(20);   // (the 17-frame clip before the speed)
     return r;
   };
   const r = charge([{ chessId: 't_wall', row: 9, col: 5 }]);      // on its path, 3 tiles ahead

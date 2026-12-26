@@ -229,18 +229,28 @@ function kitLeaderMisc(key, ab, e) {
       // it may select (targetsNear: no 隐匿 / 迷彩 / 起飞 / untargetable operator) within RUSH_RADIUS standing on its own path to
       // the next checkpoint (its tile included) ⇒ move speed ×(1+move_speed) for `duration` s. It walks that path anyway, so
       // the re-aim at the target's tile is not a separate move. Until 0.1.3: any unit within the blackboard's 1.5, 隐匿 / 迷彩
-      // ones included, off its path too.
-      const rush = ab.sk.Rush;
+      // ones included, off its path too. It stands for the clip Skill_Begin first (0.567 s) and the speed comes as that ends; a stun
+      // cuts it, but for the reborn form's (Modes/Reborn/Skills/Rush `_immuneStunWhenAffecting`: 晕眩免疫 during the clip).
+      const rush = ab.sk.Rush, RUSH_CLIP = 0.567;
+      let revived = false;
       const prey = (b, e2) => {
         const keys = pathKeysAhead(e2);
         return targetsNear(b, e2, RUSH_RADIUS).filter((u) => u.ground && keys.has(u.tileR * COLS + u.tileC));
       };
       return [lowHpBuff(T(ab, 'atkup.hp_ratio') ?? 0.5, { atkPct: T(ab, 'AtkUp.atk', 'atkup.atk') ?? 0 }),
-        reborn({ dur: T(ab, 'Reborn.duration') ?? 0, hpRatio: T(ab, 'Reborn.hp_ratio') ?? 0.5, invincible: T(ab, 'Reborn.invincible') ?? 0 }),
+        reborn({ dur: T(ab, 'Reborn.duration') ?? 0, hpRatio: T(ab, 'Reborn.hp_ratio') ?? 0.5, invincible: T(ab, 'Reborn.invincible') ?? 0,
+          onReborn() { revived = true; } }),
         skill(rush, (b, e2) => {
           b.addBuff(e2, { key: 'ab:rush', duration: rush.bb.duration ?? 0, refresh: 'replace', visible: true, mods: { moveMul: 1 + (rush.bb.move_speed ?? 0) } });
           b.fx('charge', { x: e2.x, y: e2.y, id: e2.id, kind: 'avengerRush' });
-        }, { cond: (b, e2) => !e2.blockedBy && prey(b, e2).length > 0 })];
+        }, {
+          cond: (b, e2) => !e2.blockedBy && prey(b, e2).length > 0,
+          turn: {
+            clip: RUSH_CLIP, wind: RUSH_CLIP,
+            aim(b, e2, a) { a.had = e2.mem.ab.immune; if (revived) e2.mem.ab.immune = new Set([...(a.had || []), 'stun']); },
+            over(b, e2, a) { e2.mem.ab.immune = a.had; },
+          },
+        })];
     }
     case 'enemy_2003_rockman': {
       const s = ab.sk.StunAttack;
