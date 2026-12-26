@@ -220,6 +220,25 @@ test('S1 一锤定音 (AUTO, data DEFAULT): the next attack adds 160 % / 180 % A
   }
 });
 
+test('S1 一锤定音: with the 蓄力 full her ordinary attacks strike on frame 10 too (a 沉默 keeps the skill)', () => {
+  const { h, u } = field({ tier: 6, elite: true, skill: 0 });
+  h.b.applyStatus(u, 'silence', { duration: 60 });
+  /** Ticks from the start of her next swing to its strike. */
+  const wind = () => {
+    assert.ok(h.runUntil(() => !u.swing, 3) && h.runUntil(() => u.swing, 3));
+    return u.swing.wind;
+  };
+  h.spawn('enemy_dummy', { pos: [u.tileR, u.tileC + 1] });
+  u.skill.setSpTotal(0);
+  assert.equal(wind(), 18, 'no 蓄力');
+  u.skill.setSpTotal(2 * u.skill.spCost);
+  assert.equal(u.skill.charges, 2);
+  h.step();   // (her attack cycle restarts)
+  assert.equal(wind(), 10, 'the 蓄力 full');
+  assert.equal(u.skill.activations, 0);
+  done(h);
+});
+
 test('S2 坚心苦修 (data DEFAULT): 20 s without attacks, 40 % / 50 % 庇护, 90 % / 110 % ATK arts to every ground enemy on her x-4 at 0.9 s and every second after (20 pulses), barrier gains ×1.6 / ×1.8 meanwhile', () => {
   for (const [tier, elite] of [[5, false], [6, true]]) {
     const sk = skillOf(tier, elite, S2);
