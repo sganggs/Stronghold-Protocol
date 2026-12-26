@@ -389,6 +389,38 @@ test('烛煌 S2 沸血燎原: BAT +0.9 s, ATK +, 3 targets, −5 % max HP per at
   }
 });
 
+test('烛煌 S2 沸血燎原: the burning ground hits an enemy as it steps on, then every second of its own; stepping off ends it', () => {
+  const id = 'chess_char_5_03_a';
+  const h = run({
+    defs: { enemies: { enemy_dummy: dummy('enemy_dummy') } },
+    units: [entry(id, 'skchr_blaze2_2', { row: 10, col: 4 })],
+    enemies: [{ key: 'enemy_dummy', pos: [10, 5] }],
+  });
+  const u = sel(h, id, 'skchr_blaze2_2'), a = h.b.enemies[0];
+  h.step();
+  cast(h, u);
+  const arts = (e) => tagged(h, u, 'blazeGround', e).filter((c) => c.type === 'arts').map((c) => c.t);
+  assert.ok(h.runUntil(() => arts(a).length > 0, 8));
+  h.b.addBuff(u, { key: 'test:disarm', flags: { disarm: true } });   // no further tiles
+  h.run(0.4);
+  const b = h.spawn('enemy_dummy', { pos: [10, 8] });
+  h.run(0.3);
+  assert.equal(arts(b).length, 0, 'off the fire');
+  const on = (e, col) => { e.x = col; return h.b.time; };
+  const t0 = on(b, 5);
+  h.run(2.1);
+  const near = (got, want) => { assert.equal(got.length, want.length, `${got}`); got.forEach((t, i) => assert.ok(Math.abs(t - want[i]) < 0.05, `${t} vs ${want[i]}`)); };
+  near(arts(b), [t0, t0 + 1, t0 + 2]);
+  near(arts(a), [0, 1, 2, 3].map((k) => arts(a)[0] + k).filter((t) => t <= h.b.time + 1e-9));
+  on(b, 8);
+  h.run(1.3);
+  assert.equal(arts(b).length, 3, 'off it: no hit');
+  const t1 = on(b, 5);
+  h.run(0.2);
+  near(arts(b).slice(3), [t1]);
+  done(h);
+});
+
 test('烛煌 / 妮芙 module PRI-Y: SP +0.2/s while an enemy in range is in an element burst, and no ×1.1 burst damage', () => {
   for (const [id, moduleId] of [['chess_char_5_03_b', 'uniequip_003_blaze2'], ['chess_char_5_22_b', 'uniequip_003_nymph']]) {
     const h = run({

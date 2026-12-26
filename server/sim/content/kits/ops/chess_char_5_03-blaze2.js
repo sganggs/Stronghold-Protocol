@@ -2,11 +2,11 @@
 // Conventions of the tier-5 kits: ../shared/tier5.js; kit contract and rules: ../README.md.
 
 import { COLS } from '../../../constants.js';
-import { bodyInKeys } from '../../../body.js';
+import { bodyKeys } from '../../../body.js';
 import { holdEffect, releaseEffect } from '../shared/heldAura.js';
 import {
-  AURA_IV, num, on, talent, traitBb, skillGrid, batPct, mods, isOp, selectedId, lazySkills, instantKind,
-  skillRange, burstSpUp, elementHit, whileOn, burstDamageUp,
+  num, on, talent, traitBb, skillGrid, batPct, mods, isOp, selectedId, lazySkills, instantKind,
+  skillRange, burstSpUp, elementHit, burstDamageUp,
 } from '../shared/tier5.js';
 
 /** 烛煌 绝处重燃 "使附近的敌人晕眩" radius (tiles). PRTS 备注: 1.7. */
@@ -35,10 +35,11 @@ export default {
   // every `interval` s the enemies within range_radius of it take atk_scale × her ATK (as it was when the aura went on) arts +
   // element_multiplier × that damage as 灼燃损伤. S2 沸血燎原 (duration): skill range, BAT +0.9 s, ATK +, 3 targets; each attack costs
   // attack@hp_ratio of her max HP and leaves a burning tile under every target: ground enemies on it move −50 % and take
-  // atk_scale × ATK arts + element_damage_scale × that as 灼燃损伤 per second (the tiles burn until the skill ends
-  // [ASSUMED: no duration in the data]). Two 烛煌: one aura per carrier, a second cast extends the first (blaze2_s_1:
-  // `overrideType` EXTEND); one burning ground per enemy, the first tile's owner slows and burns it (blaze2_s_2[on_tile]).
-  // Module PRI-Y (elite): SP +0.2/s while an enemy in range is in an element burst.
+  // atk_scale × ATK arts + element_damage_scale × that as 灼燃损伤 as they step on one and every second from there, each on
+  // its own clock (blaze2_s_2[on_tile] sits on the enemy; [ASSUMED] the next burning tile starts it anew) (the tiles burn
+  // until the skill ends [ASSUMED: no duration in the data]). Two 烛煌: one aura per carrier, a second cast extends the
+  // first (blaze2_s_1: `overrideType` EXTEND); one burning ground per enemy, the first tile's owner slows and burns it
+  // (blaze2_s_2[on_tile]). Module PRI-Y (elite): SP +0.2/s while an enemy in range is in an element burst.
   chess_char_5_03_a: (bb, chess, def) => {
     const t0 = talent(chess, 0), t1 = talent(chess, 1), tb = traitBb(chess), tm = talent(chess, -1);
     const talentBbs = (chess?.talents || []).map((t) => t?.bb).filter((b) => b && typeof b === 'object');
@@ -48,16 +49,19 @@ export default {
     const rally = talentBbs.find((b) => b.damage_scale != null && b.ep_damage_ratio != null && b.sp != null) ?? {};
     const sid = selectedId(chess, def);
     const lose = num(bb.lose_hp_scale);
-    const burnTiles = (battle, unit) => {
-      const tiles = unit.mem.blazeTiles;
-      if (!tiles || !tiles.size) return;
-      unit.mem.blazeAcc2 = (unit.mem.blazeAcc2 ?? 0) + AURA_IV;
-      const dmgTick = unit.mem.blazeAcc2 >= 1 - 1e-9;
-      if (dmgTick) unit.mem.blazeAcc2 -= 1;
+    /** S2's burning ground: the slow while an enemy is on it, a hit at once on the tile it steps on, then every second while it stays. */
+    const burnGround = (battle, unit) => {
+      const tiles = unit.mem.blazeTiles, clocks = unit.mem.blazeOn;
+      if (!tiles || !clocks) return;
       for (const e of battle.enemies) {
-        if (!e.alive || e.hidden || e.isFlying || !bodyInKeys(e, tiles)) { releaseEffect(battle, unit, e, GROUND_KEY); continue; }
-        holdEffect(battle, unit, e, GROUND_KEY, { mods: { moveMul: Math.max(0, 1 + num(bb.move_speed)) } });
-        if (!dmgTick || e.findBuff(GROUND_KEY)?.source !== unit) continue;
+        const keys = tiles.size && e.alive && !e.hidden && !e.isFlying ? bodyKeys(e).filter((k) => tiles.has(k)) : [];
+        if (keys.length) holdEffect(battle, unit, e, GROUND_KEY, { mods: { moveMul: Math.max(0, 1 + num(bb.move_speed)) } });
+        else releaseEffect(battle, unit, e, GROUND_KEY);
+        if (!keys.length || e.findBuff(GROUND_KEY)?.source !== unit) { clocks.delete(e.id); continue; }
+        let st = clocks.get(e.id);
+        if (!st || !keys.includes(st.tile)) clocks.set(e.id, st = { tile: keys[0], next: battle.time });
+        if (battle.time < st.next - 1e-9) continue;
+        st.next += 1;
         const d = battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale), type: 'arts', isSkill: true, tags: ['skill', 'blazeGround'] });
         if (d > 0 && e.alive) battle.dealDamage(unit, e, { type: 'element', element: 'burn', amount: d * num(bb.element_damage_scale), tags: ['skill', 'blazeGround'] });
       }
@@ -92,7 +96,8 @@ export default {
               if (target && target.side === 'enemy') unit.mem.blazeTiles?.add(Math.round(target.y) * COLS + Math.round(target.x));
             },
           },
-          onStart({ unit }) { unit.mem.blazeTiles = new Set(); unit.mem.blazeAcc2 = 0; },
+          onStart({ unit }) { unit.mem.blazeTiles = new Set(); unit.mem.blazeOn = new Map(); },
+          onTick({ battle, unit }) { burnGround(battle, unit); },
           onAttack({ battle, unit }) { battle.loseHp(unit, unit.s.maxHp * num(bb['attack@hp_ratio']), { source: unit }); },
           onEnd({ battle, unit }) {
             unit.mem.blazeTiles = null;
@@ -179,7 +184,6 @@ export default {
       install(battle, unit) {
         burstDamageUp(battle, unit, num(tb.damage_scale));
         burstSpUp(battle, unit, 'blaze2:module', num(tm.sp_recovery_per_sec));
-        if (sid === 'skchr_blaze2_2') whileOn(battle, unit, AURA_IV, () => burnTiles(battle, unit));
         if (sid && sid !== 'skchr_blaze2_3') return;
         // S3: each hit of her skill attack (main and splash) on an enemy in a burn burst deals the bonus first (PRTS 备注).
         // Gated on the attack's own isSkill (captured when the bolt was fired), not on the live skill: her bolts land after
