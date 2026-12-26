@@ -43,7 +43,12 @@ function lumen(bb, chess, def) {
       kind: instantKind(def),
       heal: true,
       cast: 'client',   // the heal on the clip's strike frame, on the allies picked as it starts (§37.548)
-      onStart({ unit, skill }) { unit.mem.lumenFull = skill.maxCharges > 1 && skill.charges >= skill.maxCharges - 1; }, // (this cast already spent one)
+      onStart({ unit, skill }) {
+        unit.mem.lumenFull = skill.maxCharges > 1 && skill.charges >= skill.maxCharges - 1; // (this cast already spent one)
+        // 蓄力 "任何时候开启均消耗全部技力" (gamedata_const `ba.charged`; the client's lumen_s_2_enhance_judge: ClearCharacterSp)
+        skill.charges = 0;
+        skill.sp = 0;
+      },
       aim({ battle, unit }) {
         const inj = battle.injuredAlliesInKeys(unit.rangeKeys, unit);
         const abn = unit.mem.lumenFull ? abnormalAllies(battle, unit).filter((a) => !inj.includes(a)) : [];
