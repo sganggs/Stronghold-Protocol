@@ -957,7 +957,8 @@ const BY_EFFECT = {
           if (unitBonds(a).some((b) => mine.includes(b))) n++;
         }
       }
-      u.skill.gainSp(each * (1 + n), 'item');
+      // act1autochess_acarm051_buff sets _forceFlag even under an SP lock.
+      u.skill.gainSp(each * (1 + n), 'item', false, { ignoreLock: true });
     });
   },
   // 歌利亚头盔 (chess_item_3_06_e): HP +init_max_hp; deploy with no operator on the tile in front ⇒ HP +ex_max_hp (until it leaves)
