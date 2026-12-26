@@ -432,6 +432,21 @@ test('meteo S2 bursts the near enemy and cuts its DEF', () => {
   approx(far.s.def, 200, 1e-4, 'far def');
 });
 
+test('meteo S2 blast reaches 1.2 tiles from its target', () => {
+  const h = battle([op(1, ID.meteo, 5, 1)]);
+  const primary = foe(h.battle, 9, 6, { hp: 20000 });
+  const edge = foe(h.battle, 9, 7.15, { hp: 20000 }), out = foe(h.battle, 9, 7.25, { hp: 20000 });
+  h.battle.on('battleStart', () => { h.unit(1).atkCd = 999; });
+  h.step();
+  const u = h.unit(1);
+  assert.ok(open(u));
+  h.castHits(u);
+  h.run(0.5);
+  assert.ok(primary.hp < 20000, 'the target');
+  assert.ok(edge.hp < 20000, '1.15 tiles away');
+  assert.equal(out.hp, 20000, '1.25 tiles away');
+});
+
 test('meteo elite ignores 100 DEF', () => {
   assert.equal(rec('meteoE').trait.bb.def_penetrate_fixed, 100);
   assert.equal(rec('meteoE').stats.atk, 864);

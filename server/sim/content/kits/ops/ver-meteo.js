@@ -9,6 +9,8 @@ import { chargeKind, kitSkills } from '../shared/version.js';
 
 const S1 = 'skchr_meteo_1';
 const S2 = 'skchr_meteo_2';
+/** S2's blast (projectile_meteo_s2 Range `m_Radius`), wider than her attacks' splash. */
+const S2_SPLASH = 1.2;
 const S1_SPLASH = 2;
 /** S2's shell (projectile_meteo_s2 `_speed`, tiles/s): it bursts where it arrives. */
 const S2_SPEED = 8;
@@ -40,8 +42,7 @@ function meteo(_bb, chess, def) {
         battle.addProjectile({
           from: unit, target: primary, speed: S2_SPEED, visual: 'bomb', source: unit, hitDead: true,
           onHit({ x, y }) {
-            const radius = unit.profile.splashRadius || 1.1;
-            const victims = battle.foesInRadius(x, y, radius, true).slice();
+            const victims = battle.foesInRadius(x, y, S2_SPLASH, true).slice();
             const proc = prob > 0 && battle.rng() < prob;
             const amount = unit.s.atk * num(sbb.atk_scale, 1) * (proc ? withAtkPct(unit, bonus) : 1);
             for (const e of victims) {
