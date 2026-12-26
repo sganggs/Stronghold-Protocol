@@ -656,6 +656,36 @@ test('械 洪流攻势: one 量变之械 on each walkable side of the highest-bl
   }
 });
 
+test('械 洪流攻势: a 量变之械 walks to the operator it was made for before it goes to the end; one made for a high-ground operator goes to the end', () => {
+  const GEAR = 'enemy_9028_acfncb';
+  const make = (row, col, chessId, o = {}) => {
+    const h = fight({ ...o, units: [{ chessId, row, col }], hooks: ['blocked'], timeLimit: 60 });
+    put(h, MECH_2, [9, 12]);
+    h.runUntil(() => living(h, GEAR).length > 0, 32);
+    const gears = living(h, GEAR);
+    assert.ok(gears.length >= 2, 'gears');
+    return { h, gears, u: h.allies()[0] };
+  };
+  {
+    const { h, gears, u } = make(9, 8, 't_wall');
+    // the end is on the left (column 2): the gear on the operator's left turns back to it
+    const left = gears.find((g) => g.x < u.x - 0.5);
+    assert.ok(left, 'a gear on the left side');
+    assert.ok(h.runUntil(() => !!left.blockedBy, 10), 'it walks into the operator');
+    assert.equal(left.blockedBy, u);
+    assert.deepEqual([left.route.legs.at(-1).r, left.route.legs.at(-1).c], h.b.grid.specialTiles('end')[0], 'and has the end as its last leg');
+    assert.equal(h.b.errors.length, 0);
+  }
+  {
+    // the same field with one high-ground tile, (10, 8)
+    const stage = flatStage({ rows: { 10: '##hrrrrrhrfrrrrrrrf##' } });
+    const { h, gears } = make(10, 8, 't_gun', { stage });
+    assert.ok(!h.b.grid.walkable(10, 8), 'the operator stands on high ground');
+    for (const g of gears) assert.equal(g.route.legs.filter((l) => !l.final).length, 0, 'straight to the end');
+    assert.equal(h.b.errors.length, 0);
+  }
+});
+
 test('管 below half HP gains talent 1.prob (10 %) physical and arts dodge; 弦 does not', () => {
   const gun = { chessId: 't_gun', row: 1, col: 1 };
   for (const key of ['enemy_9021_acduml', 'enemy_9021_acduml_2']) {

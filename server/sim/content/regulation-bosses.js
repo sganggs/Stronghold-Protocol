@@ -129,9 +129,17 @@ function squadTargets(b, cap) {
 /** Up, right, down, left of a tile (rows grow upward on the field: tiles.js deploy order). */
 const SQUAD_SIDES = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 
-function spawnGear(b, boss, at, key) {
+/**
+ * A 量变之械 on (at.x, at.y): it walks to the tile `via` ([row, col]) of the operator it was made for first, then to the end.
+ * An operator's tile that cannot be reached on foot (a high-ground one) is left out of its route.
+ */
+function spawnGear(b, boss, at, key, via = null) {
   if (!key || !at) return null;
-  return b.spawnEnemy(key, partOpts(boss, [at.y, at.x], toEnd(b, at.y, at.x, 'WALK')));
+  const route = toEnd(b, at.y, at.x, 'WALK');
+  if (via && b.grid.walkable(via[0], via[1]) && b.grid.waypoints(Math.round(at.y), Math.round(at.x), via[0], via[1])) {
+    route.steps = [{ t: 'move', p: via }];
+  }
+  return b.spawnEnemy(key, partOpts(boss, [at.y, at.x], route));
 }
 
 function spawnArmorPair(b, boss) {
@@ -341,7 +349,7 @@ function kitMech(ab) {
         for (const [dr, dc] of SQUAD_SIDES.slice(0, squadSides)) {
           const r = r0 + dr, c = c0 + dc;
           if (!b.grid.walkable(r, c)) continue;                 // 对应地块不可通行时取消该地块的召唤
-          spawnGear(b, e, { x: c, y: r }, key);
+          spawnGear(b, e, { x: c, y: r }, key, [r0, c0]);
         }
       }
     }, {
