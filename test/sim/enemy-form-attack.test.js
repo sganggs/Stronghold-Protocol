@@ -109,6 +109,33 @@ test('寻路者阵地破坏者 and 寻路者信使 shoot on Attack_B while they 
   }
 });
 
+test('寻路者阵地破坏者: both shells hit the operators on the 3×3 around the target, its blows only its blocker', () => {
+  const at = [[9, 5], [10, 6], [10, 5], [9, 3], [10, 4]];   // the target, its corner, its side, two tiles off, another corner (隐匿)
+  const key = 'enemy_1216_cansld';
+  const h = makeBattle({
+    content: 'generic', extraContent: [enemiesMod, bossesMod], seed: 7, autoFinish: false, timeLimit: 600,
+    defs: { chess: { t_wall: WALL }, enemies: { [key]: ENEMIES[key] } }, kits: { t_wall: () => ({ trait: { noAttack: true } }) },
+    units: at.map(([row, col], i) => ({ uid: i + 1, chessId: 't_wall', row, col })), captureNoisy: true,
+  });
+  h.step();
+  const units = at.map((_, i) => h.unit(i + 1));
+  h.b.addBuff(units[4], { key: 'test:stealth', persist: true, flags: { stealth: true } });
+  const e = h.spawn(key, { pos: [9, 5], routeIndex: 0, mods: { speedMul: 0 } });
+  const taken = () => units.map((u) => u.stats.taken / e.s.atk);
+  assert.ok(h.runUntil(() => e.stats.attacks === 1, 10));
+  h.run(1);
+  assert.equal(e.blockedBy, units[0]);
+  assert.deepEqual(taken(), [1, 1, 1, 0, 0], 'the first shell');
+  assert.ok(h.runUntil(() => e.stats.attacks === 2, 10));
+  assert.equal(e.form, null, 'the second one leaves it without ammo');
+  h.run(1);
+  assert.deepEqual(taken(), [2, 2, 2, 0, 0], 'the second shell');
+  assert.ok(h.runUntil(() => e.stats.attacks === 3, 10));
+  h.run(1);
+  assert.deepEqual(taken(), [3, 2, 2, 0, 0], 'a blow');
+  assert.equal(h.b.errors.length, 0);
+});
+
 /** 扎罗 in its second form (past its invincible time) next to a wall; `hits`: [tick, amount] of what it deals. */
 function wolf() {
   const { h, e } = field('enemy_1535_wlfmster', [9, 6]);

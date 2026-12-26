@@ -224,7 +224,8 @@ function kitKrgrg(ab) {
 
 /**
  * 寻路者阵地破坏者: ranged while it carries ammo (「携带弹药时变为远程攻击…弹药上限：2」; no ammo key; the prefab's mode HeadShot, form
- * 'loaded'), then melee.
+ * 'loaded'), then melee. A shell (projectile_enemy_cansld, a 3×3 box) deals its damage to the allies on the 8 tiles around the target
+ * too, 迷彩 ignored; the melee blows are no projectiles and hit one.
  */
 const CANSLD_AMMO = 2;
 function kitCansld() {
@@ -235,6 +236,12 @@ function kitCansld() {
       if (a.shots !== CANSLD_AMMO) return;
       e.profile.melee = true;
       setForm(b, e, null);
+    },
+    hitOut(c, b, e) {
+      const t = c.target;
+      if (!c.dmg.isAttack || !c.dmg.isProjectile || !t) return;
+      b.fx('explode', { x: t.x, y: t.y, r: 1.5, kind: 'splash', tiles: 'box' });
+      for (const u of areaAlliesInTiles(b, e, t.tileR, t.tileC, 'box', 1)) if (u !== t) hurt(b, e, u, e.s.atk, c.dmg.type, { isSkill: false, tags: ['splash'] });
     },
   }];
 }
