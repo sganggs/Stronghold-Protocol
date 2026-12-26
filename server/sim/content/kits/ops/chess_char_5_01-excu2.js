@@ -6,10 +6,24 @@ import {
 } from '../shared/tier5.js';
 
 import { damageApplyWay } from '../../../attack.js';
-import { clipTicks, reachTicks } from '../../../ai.js';
+import { clipScale, clipTicks, reachTicks } from '../../../ai.js';
+import { TICK } from '../../../constants.js';
 
 /** S3's closing blow (S3_End, clip Skill_3_End): its length in s and the ticks to its strike. */
 const FINAL = 'excu2:final', FINAL_TIME = 1, FINAL_WIND = reachTicks(clipTicks(0.4));
+
+/**
+ * 受选之人's double attack plays the _B clip of his attack (ProbReplaceNextAtkTalent → MultiMeleeAttack), which strikes twice: { dur, hits, max? } —
+ * ordinary attacks and S1 on Attack_B, S2 on Skill_2_Attack_B, S3 on Skill_3_Attack_B.
+ */
+const DOUBLE = { dur: 1.3, hits: [0.3, 0.3667] };
+const DOUBLES = { skchr_excu2_2: { dur: 1.3, hits: [0.4, 0.5333] }, skchr_excu2_3: { dur: 1.6333, hits: [0.2667, 0.3667], max: 1.2 } };
+/** Ticks between its two strikes: the clip follows the interval as his attack's does. */
+function doubleGap(unit) {
+  const c = (unit.skill?.active && DOUBLES[unit.skill.id]) || DOUBLE, k = clipScale(c.dur, unit.s.intervalExact, c.max);
+  const [a, b] = c.hits.map((t) => reachTicks(clipTicks(t) * k));
+  return Math.max(1, b - a);
+}
 
 const isLaterano = (u) => inFaction(u, 'lateranoShip', ['laterano']);
 
@@ -96,13 +110,13 @@ export default {
           battle.on('ammoUsed', (c) => { if (c.unit === unit) spent++; }, { owner: unit });
           // PRTS 备注: "触发时可额外回复1点攻击回复技力，不额外消耗弹药" — the extra attack is an attack (attack SP, trait
           // heal) but consumes no ammo (engine forceAttack `noAmmo`: no bullet, no ammoUsed for any listener — the
-          // 7-bullet 特质 counter, items, bonds and the prob_add counter above)
+          // 7-bullet 特质 counter, items, bonds and the prob_add counter above). It strikes doubleGap ticks after the first
           battle.on('attack', (c) => {
             if (c.attacker !== unit || unit.mem.extraAttack || !on(unit)) return;
             const p = num(t0.prob) + (unit.skill?.active ? num(t0.prob_add) * spent : 0);
             if (!(p > 0) || !battle.rng.chance(Math.min(1, p))) return;
             const dep = unit.deploySeq;
-            battle.after(0, () => {
+            battle.after(doubleGap(unit) * TICK, () => {
               if (!on(unit) || unit.deploySeq !== dep || !unit.canAct || unit.s.flags.disarm) return;
               unit.mem.extraAttack = true;
               let hit = false;

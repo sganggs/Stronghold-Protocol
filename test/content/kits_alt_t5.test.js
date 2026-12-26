@@ -173,6 +173,26 @@ test('圣约送葬人 S3 圣约决裁: BAT +0.5 s, ATK + and +attack@atk per bul
   }
 });
 
+test('圣约送葬人 受选之人: the second strike comes 2 ticks after the first, 4 in S2 and in S3 (its clip slowed with his interval)', () => {
+  for (const [skillId, gap, inSkill] of [['skchr_excu2_1', 2], ['skchr_excu2_1', 2, true], ['skchr_excu2_2', 4, true], ['skchr_excu2_3', 4, true]]) {
+    const id = pair('01')[0];
+    const h = run({
+      defs: { enemies: { enemy_dummy: dummy('enemy_dummy') } },
+      units: [entry(id, skillId, { row: 10, col: 4 })], enemies: [{ key: 'enemy_dummy', pos: [10, 5] }],
+    });
+    const u = sel(h, id, skillId);
+    if (inSkill) cast(h, u); else mute(h, u);
+    h.run(1);
+    h.b.rng.chance = () => true;
+    const t0 = h.b.time;
+    h.run(4);
+    const ticks = attacks(h, u, (c) => c.t > t0).map((c) => Math.round(c.t * 30));
+    assert.ok(ticks.length >= 4, `${skillId}: ${ticks}`);
+    for (let i = 0; i + 1 < ticks.length; i += 2) assert.equal(ticks[i + 1] - ticks[i], gap, `${skillId}: ${ticks}`);
+    done(h);
+  }
+});
+
 test('圣约送葬人 S3: a stun cuts the closing blow', () => {
   const id = pair('01')[0];
   const h = run({
