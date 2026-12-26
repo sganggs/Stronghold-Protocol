@@ -172,7 +172,7 @@ for (const outcome of ['killed', 'survived', 'no-follow-up']) test(`S1 native ta
     h.step();
     const count = talentOf(tier, elite, mod, 0).emit_count ?? 1;
     assert.equal(victim.alive, outcome === 'survived');
-    assert.equal(rolls, outcome === 'survived' ? 0 : count, 'roll on successful execution even without another target');
+    assert.equal(rolls, outcome === 'survived' ? 0 : 1, 'one roll on successful execution even without another target');
     const follow = tagged(h, u, 'logosPerish');
     assert.equal(follow.length, target ? 1 : 0);
     if (target) {
@@ -354,7 +354,7 @@ test('S3 延异视阈 slows a self-destructing 枯朽之种 as a bullet, which �
   done(h);
 });
 
-test('T1 语汇演化: 40 % per attacked target for an extra 65 % ATK arts hit on a random enemy of his range + 停顿 0.8 s; CCR-Δ stage 3: 60 % and 60 % ATK 元素伤害 on a target in its 凋亡 burst; CCR-Y stage 3: two executions at 70 %', () => {
+test('T1 语汇演化: 40 % per attacked target for an extra 65 % ATK arts hit on a random enemy of his range + 停顿 0.8 s; CCR-Δ stage 3: 60 % and 60 % ATK 元素伤害 on a target in its 凋亡 burst; CCR-Y stage 3: one roll for two shots at 70 %', () => {
   for (const f of [[5, false, null], [5, true, CCRD], [6, true, CCRD], [6, true, CCRY]]) {
     const [tier, elite, mod] = f;
     const t = talentOf(tier, elite, mod, 0);
@@ -371,6 +371,11 @@ test('T1 语汇演化: 40 % per attacked target for an extra 65 % ATK arts hit o
       assert.ok(es.includes(c.target), `${label(f)}: an enemy of his range (air too)`);
       const marked = h.hooksOf('damaged').some((d) => d.source === u && d.target === c.target && d.dmg?.isAttack && d.t <= c.t && c.t - d.t <= 5);
       approx(c.amount, u.s.atk * t.atk_scale + (marked ? 165 : 0), `${label(f)}: ${t.atk_scale * 100} % ATK (+ 剜魂具辞 on a marked one)`, 1e-4);
+    }
+    if (emit > 1) {   // both shots or none (one target per attack)
+      const at = new Map();
+      for (const c of extra) at.set(c.t, (at.get(c.t) ?? 0) + 1);
+      assert.deepEqual([...new Set(at.values())], [emit], `${label(f)}: one roll for the ${emit} shots`);
     }
     const slug = h.hooksOf('statusApplied').filter((c) => c.source === u && c.status === 'sluggish');
     assert.ok(slug.length >= extra.length * 0.95 && slug.every((c) => Math.abs(c.duration - t.sluggish) < 1e-9), `${label(f)}: 停顿 ${t.sluggish} s`);
