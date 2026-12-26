@@ -431,23 +431,18 @@ function installSargon2(battle, pid, effectId, members) {
   const sand = new Set();
   const tracked = new Map();
   // [ASSUMED] skip a tile that is already sand; if every in-range walk tile is sand, the cast lays nothing.
-  // [ASSUMED] nearest is squared Euclidean from the operator tile, then the smaller row, then the smaller col.
-  // The operator's own tile is eligible. FindNearestTileInRangeToBB's metric is not in the tables.
+  // [ASSUMED] nearest is by rows + columns from the operator tile; of equally near tiles, the first one the attack range
+  // lists (range_table order). FindNearestTileInRangeToBB's metric is not in the tables. The operator's own tile is eligible.
   // [ASSUMED] non-WALK terrain and hard blocks are skipped; a crate stays eligible (grid.walkable).
   function nearestSandTile(unit) {
-    const keys = unit.rangeKeySet;
-    if (!keys || !keys.size || unit.tileR == null || unit.tileC == null) return null;
-    const ur = unit.tileR;
-    const uc = unit.tileC;
-    let best = null;
-    for (const k of keys) {
+    if (unit.tileR == null || unit.tileC == null) return null;
+    let best = null, bestD = Infinity;
+    for (const k of unit.rangeKeys ?? []) {
       const r = (k / COLS) | 0;
       const c = k - r * COLS;
       if (sand.has(k) || !battle.grid.walkable(r, c)) continue;
-      const dr = r - ur;
-      const dc = c - uc;
-      const d = dr * dr + dc * dc;
-      if (!best || d < best.d || (d === best.d && (r < best.r || (r === best.r && c < best.c)))) best = { r, c, k, d };
+      const d = Math.abs(r - unit.tileR) + Math.abs(c - unit.tileC);
+      if (d < bestD) { best = k; bestD = d; }
     }
     return best;
   }
@@ -521,7 +516,7 @@ function installSargon2(battle, pid, effectId, members) {
   battle.on('skillStart', ({ unit }) => {
     if (!set.has(unit) || !S.onField(unit)) return;
     const picked = nearestSandTile(unit);
-    if (picked) sand.add(picked.k);
+    if (picked != null) sand.add(picked);
     if (sand.size) scan();
   });
   battle.on('tick', () => { if (sand.size) scan(); });

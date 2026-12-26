@@ -515,21 +515,18 @@ describe('规程·序列Ⅰ bonds', { concurrency: 1 }, () => {
     close(slowMul(high.e), 0.4, 'L2000 without the aura stays at slow_max', 0.01);
   });
 
-  test('萨尔贡_2 流沙: 欧氏距离而不是切比雪夫的更小行', (t) => {
-    // From (11,4): (11,6) is dist^2 4, (9,6) is dist^2 8. Chebyshev ties at 2 and the lower row would win.
-    const h = fight(t, {
-      bonds: { sargonShip: bond(6, 0) },
-      pieces: [sarPiece('reg_sar_d', { row: 11, col: 4, rangeGrid: [[0, 2], [-2, 2]] })],
-    });
-    h.step();
-    const near = tank(h, [11, 6]);
-    const far = tank(h, [9, 6]);
-    h.run(1.1);
-    assert.equal(slowMul(near), null);
-    assert.equal(slowMul(far), null);
-    assert.ok(h.unit('reg_sar_d').skill.activate('test', { free: true }));
-    close(slowMul(near), 0.6, 'nearest squared-Euclidean tile');
-    assert.equal(slowMul(far), null, 'the tied Chebyshev tile is not sand');
+  test('萨尔贡_2 流沙: 落在横竖格数相加最近的一格，一样近时取攻击范围里排在前面的', (t) => {
+    // from (11,4): the sand tile of one cast with each range
+    const laid = (id, rangeGrid) => {
+      const h = fight(t, { bonds: { sargonShip: bond(6, 0) }, pieces: [sarPiece(id, { row: 11, col: 4, rangeGrid })] });
+      h.step();
+      const at = rangeGrid.map(([r, c]) => tank(h, [11 + r, 4 + c]));
+      assert.ok(h.unit(id).skill.activate('test', { free: true }));
+      return rangeGrid.filter((_, i) => slowMul(at[i]) != null);
+    };
+    assert.deepEqual(laid('reg_sar_d1', [[-2, 2], [0, 3]]), [[0, 3]], '3 tiles against 2 + 2, though (-2, 2) is nearer in a straight line');
+    assert.deepEqual(laid('reg_sar_d2', [[0, 2], [-1, 1]]), [[0, 2]], '2 against 1 + 1: the first in the range');
+    assert.deepEqual(laid('reg_sar_d3', [[-1, 1], [0, 2]]), [[-1, 1]], 'and in the other order');
   });
 
   test('萨尔贡_2 流沙: 巨型身体压到流沙格，飞行单位站上同样生效', (t) => {
