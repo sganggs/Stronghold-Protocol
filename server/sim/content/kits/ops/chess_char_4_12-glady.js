@@ -12,9 +12,15 @@ import { abyssalOf } from '../shared/tier5.js';
 /** 深海猎人 (character_table groupId "abyssal"): the list of the loaded data (../shared/tier5.js abyssalOf). */
 export const isAbyssal = (u) => u?.def?.raw?.groupId === 'abyssal' || abyssalOf().has(u?.def?.charId ?? u?.def?.raw?.charId);
 
+/**
+ * S3's 捕网 pulls this long (s) after the skill time is over. skchr_glady_3 raises the tornado 0.367 s into Skill_3_Startup (0.5 s), her S3
+ * mode then lasts the skill time, and Skill_3_Begin throws the net 0.367 s in: 0.133 + 8 + 0.367 s after the tornado [ASSUMED: the parts add up].
+ */
+export const NET_DELAY = 0.5;
+
 export default withDefaults({
   // ===== 歌蕾蒂娅 (hookmaster) S3 缺水的碎漩狂舞 — bind a far target, tornado (r 1.5): slow, 85 % arts pulses + pull,
-  //       final pull (the 捕网, r 1); no normal attack while it runs (the S3 mode of her prefab has no attack ability)
+  //       final pull (the 捕网, r 1, NET_DELAY after the end); no normal attack while it runs (the S3 mode of her prefab has no attack ability)
   //       S1 缺水的大洋裂断 (charges: next attack pulls the target to her front, 150 %/180 %); S2 缺水的掌握怒海 (BAT +0.5 s,
   //       wider range, ≤ 2 targets — blocked first — at 135 %/150 % and pulled to her front); module HOK-Y (淡金坠饰):
   //       a pull towards herself of an enemy farther than 2.5 tiles is one force level stronger
@@ -82,8 +88,12 @@ export default withDefaults({
           const T = unit.mem.tornado;
           unit.mem.tornado = null;
           if (!T || reason === 'death' || !unit.alive) return;
-          for (const e of battle.foesInRadius(T.x, T.y, NET_R)) pullSelf(battle, unit, e, force);   // the 捕网
-          battle.fx('pull', { x: T.x, y: T.y, id: unit.id });
+          const seq = unit.deploySeq;
+          battle.after(NET_DELAY, () => {   // the 捕网
+            if (!unit.canAct || unit.deploySeq !== seq) return;
+            for (const e of battle.foesInRadius(T.x, T.y, NET_R)) pullSelf(battle, unit, e, force);
+            battle.fx('pull', { x: T.x, y: T.y, id: unit.id });
+          }, { owner: unit });
         },
       },
       talents: [

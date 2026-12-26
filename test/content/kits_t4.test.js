@@ -462,6 +462,7 @@ test('歌蕾蒂娅 S3: binds the farthest target, tornado pulses 85 % ATK arts e
   approx(far.findBuff(`glady:slow:${u.id}`).mods.moveMul, 1 + bb.move_speed, 1e-9);
   const x0 = far.x;
   h.runUntil(() => !u.skill.active, 20);
+  h.run(0.6);   // (the net)
   const pulses = dmgBy(h, u, (c) => c.dmg?.tags?.includes('tornado') && c.target === far).slice(1);   // after the one at once
   assert.equal(pulses.length, Math.floor(D(id).skill.duration / bb.interval + 1e-9), 'one pulse every 1.5 s');
   approx(pulses[0].amount, u.s.atk * bb.atk_scale, 1e-6);
@@ -485,7 +486,7 @@ test('歌蕾蒂娅 S3: the skill-end 捕网 has radius 1, the tornado 1.5 (PRTS 
   for (const e of [inner, outer]) assert.ok(e.findBuff(`glady:slow:${u.id}`), 'both inside the tornado (slowed)');
   const p0 = [inner.x, inner.y, outer.x, outer.y];
   u.skill.end('test');
-  h.run(0.6);
+  h.run(1.1);
   assert.ok(Math.hypot(inner.x - p0[0], inner.y - p0[1]) > 0.3, 'the net pulls the enemy 0.9 from the centre');
   assert.deepEqual([outer.x, outer.y], [p0[2], p0[3]], 'the one 1.25 from the centre stays: outside the net');
   checkInvariants(h.b);
@@ -505,6 +506,25 @@ test('歌蕾蒂娅 S3: the tornado pulls at once, then every 1.5 s: 6 times', ()
   const pulses = dmgBy(h, u, (c) => c.dmg?.tags?.includes('tornado') && c.target === e);
   assert.equal(pulses.length, 6);
   pulses.forEach((c, i) => assert.ok(Math.abs(c.t - t0 - D(id).skill.bb.interval * i) < 0.04, `pull ${i + 1} at ${c.t - t0} s`));
+});
+
+test('歌蕾蒂娅 S3: the net pulls 0.5 s after the skill time is over, and not when she is stunned then', () => {
+  const id = 'chess_char_4_12_a';
+  for (const stunned of [false, true]) {
+    const h = makeBattle({ defs: { enemies: { enemy_dummy: dummy() } }, units: [{ chessId: id, row: 10, col: 3 }], timeLimit: 200, autoFinish: false });
+    h.step();
+    const u = h.unit(id);
+    const e = h.spawn('enemy_dummy', { pos: [10, 6] });
+    h.step();
+    assert.ok(u.skill.activate('test', { free: true }));
+    const t0 = h.b.time;
+    assert.ok(h.runUntil(() => !u.skill.active, 20));
+    const x0 = e.x;
+    if (stunned) h.b.applyStatus(u, 'stun', { duration: 2 });
+    const pulled = h.runUntil(() => e.x < x0 - 0.01, 2);
+    assert.equal(pulled, !stunned);
+    if (pulled) assert.ok(Math.abs(h.b.time - t0 - (D(id).skill.duration + 0.5)) < 0.07, `the net after ${h.b.time - t0} s`);
+  }
 });
 
 test('歌蕾蒂娅 S3: no normal attack while it runs', () => {
