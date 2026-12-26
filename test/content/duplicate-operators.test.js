@@ -77,3 +77,21 @@ test('深巡 细胞活性抑制剂: one DoT per enemy; the other copy\'s hit ext
   assert.ok(ticks.every((c) => c.source === a));
   done(h);
 });
+
+test('玛恩纳 S3 未照耀的荣光: one mark per enemy — a Kazimierz attack sets off one true damage; the other\'s takes over when his skill ends', () => {
+  const id = 'chess_char_5_19_a';
+  const h = field([{ uid: 1, chessId: id, row: 10, col: 3 }, { uid: 2, chessId: id, row: 9, col: 3 }]);
+  const [a, b] = [h.unit(1), h.unit(2)], e = foe(h, 10, 4);
+  for (const u of [a, b]) { assert.ok(u.skill.activate('test', { free: true })); h.begun(u); rest(u); }
+  h.step();
+  const marks = () => {
+    const n = h.hooks.damaged.length;
+    h.b.dealDamage(a, e, { amount: 1, type: 'phys', isAttack: true });
+    return h.hooks.damaged.slice(n).filter((c) => c.dmg.tags?.includes('mlynarMark')).map((c) => c.source);
+  };
+  assert.deepEqual(marks(), [a]);
+  a.skill.end('test');
+  h.step();
+  assert.deepEqual(marks(), [b]);
+  done(h);
+});
