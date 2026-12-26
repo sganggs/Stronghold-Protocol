@@ -296,6 +296,7 @@ Each domain file `server/sim/content/{tokens,bonds,garrisons,items,bands,enemies
   (loadout, equipment, 特质), a member of its bonds like the opening ones, with every bond, strategy and card bonus of the
   battle; a 卡西米尔 or 阿戈尔 one knocked out later is replaced from the bench in turn (§37.552, §37.555).
 - garrisons: 43 effect keys (IN_BATTLE via hooks; SERVER_* via meta registry).
+  阿戈尔's attack slow (`garrison_59_a/b`): each damaging hit adds its own slow with its own duration; the slows multiply.
   远牙's granted `garrison_108_a/b` additionally gains on both directions of `dollSwap`, sharing its deployment
   cap and active-bond checks (player-confirmed, §28.5). This extra trigger is specific to that granted trait.
 - items: 56 equipment (+golden) + 3 Arts; 变形同构体 bond grant; VI-tier set/combos.
