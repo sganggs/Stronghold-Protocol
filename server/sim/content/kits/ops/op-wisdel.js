@@ -41,8 +41,8 @@
 //   her 残影 (while she is on the field — wisdel_token_t_1[bomb] hangs it on her talent), then
 //   sp_min … sp_max − 1 SP (token_wisdel_skill_end: RandomSetter, forced). It can be attacked (实体类型 默认).
 // - S1 定点清算 (AUTO, attack SP, data DEFAULT — the next attack): that attack splashes S1_SPLASH (PRTS 备注 "溅射半径1.1";
-//   its aftershocks too [ASSUMED]), makes 2 more aftershocks, each at append_atk_scale × ATK, and stuns every enemy it hits
-//   (main, splash, aftershocks) stun_duration s.
+//   its aftershocks too [ASSUMED]), makes 2 more aftershocks, each at append_atk_scale × ATK, and stuns every enemy the strike
+//   itself hits (main, splash) stun_duration s: S1_Stun is one shot landing with the strike; S1_Shock carries no stun.
 // - S2 饱和复仇 (MANUAL, 25 s, data DEFAULT): ATK +atk, attack interval +base_attack_time s (−0.5 / −0.7 on 2.1 s), 3 targets
 //   at once. 过载 (ba.overdrive "技能持续拥有两段计量槽，技能进行到一半时触发额外效果": the second half, as 号角 S3 —
 //   OVERLOAD_AT): every attack becomes OVERLOAD_SHOTS rounds of attack@atk_scale_ol × ATK, each on a random enemy of her
@@ -117,9 +117,9 @@ function detonate(battle, unit, e, bomb) {
 /**
  * The aftershocks of one hit (the profile's `afterHit`): `count` shocks SHOCK_DELAY s later on the hit's spot, one more per `extra` (s), each
  * hitting every targetable ground enemy within `radius` for `atkScale` × `shockScale` × ATK (×`mainScale` on the main
- * target), stunning them `stun` s, and rolling 好礼 on each marked survivor (`prob`).
+ * target), and rolling 好礼 on each marked survivor (`prob`).
  */
-function shocks({ count, extra = [], atkScale, shockScale, radius, prob, stun, mainScale, bomb }) {
+function shocks({ count, extra = [], atkScale, shockScale, radius, prob, mainScale, bomb }) {
   return (battle, unit, target, hctx) => {
     for (const delay of [...Array(count).fill(SHOCK_DELAY), ...extra]) {
       battle.after(delay, () => {
@@ -128,7 +128,6 @@ function shocks({ count, extra = [], atkScale, shockScale, radius, prob, stun, m
           const boost = e === target ? mainScale : 1;
           battle.dealDamage(unit, e, { amount: unit.s.atk * atkScale * shockScale * boost * unit.s.atkScaleMul, type: 'phys', isSplash: true, isSkill: !!hctx.isSkill, tags: ['aftershock', 'wisdel:shock'] });
           if (!hasHp(e)) continue;
-          if (stun > 0) battle.applyStatus(e, 'stun', { duration: stun, source: unit });
           if (prob > 0 && e.findBuff(markKey(unit)) && (prob >= 1 || battle.rng.chance(prob))) detonate(battle, unit, e, bomb);
         }
       });
@@ -235,7 +234,7 @@ export default {
     const t0 = talentBb(chess, 0);
     const mainScale = num(t0['attack@main_atk_scale'], 1);
     const bomb = { scale: num(t0['attack@bomb_atk_scale']), stun: num(t0['attack@stun']), radius: num(t0['attack@range_radius'], 1.1) };
-    const base = { count, atkScale: 1, shockScale, radius: SPLASH, prob: num(t0['attack@prob']), stun: 0, mainScale, bomb };
+    const base = { count, atkScale: 1, shockScale, radius: SPLASH, prob: num(t0['attack@prob']), mainScale, bomb };
     const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2), b3 = bbOf(chess, S3);
     const s1 = skillRec(chess, S1);
     const s3Scale = num(b3['attack@atk_scale_3'], 1);
@@ -255,7 +254,7 @@ export default {
               const d = num(b1.stun_duration);
               if (d > 0 && target && target.side === 'enemy' && hasHp(target)) battle.applyStatus(target, 'stun', { duration: d, source: unit });
             },
-            afterHit: shocks({ ...base, extra: S1_SHOCK_DELAYS, shockScale: num(b1.append_atk_scale, shockScale), radius: S1_SPLASH, stun: num(b1.stun_duration) }),
+            afterHit: shocks({ ...base, extra: S1_SHOCK_DELAYS, shockScale: num(b1.append_atk_scale, shockScale), radius: S1_SPLASH }),
           },
         },
         [S2]: {

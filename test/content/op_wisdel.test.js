@@ -255,7 +255,7 @@ test('魂灵之影\'s skill: every 5 SP (time; +0–2 after each cast) a ground 
   }
 });
 
-test('S1 定点清算 (AUTO, attack SP 4 / 3, data DEFAULT): the next attack splashes 1.1, makes 2 more aftershocks at 75 % / 90 % ATK and stuns every enemy it hits 0.5 / 1 s', () => {
+test('S1 定点清算 (AUTO, attack SP 4 / 3, data DEFAULT): the next attack splashes 1.1, makes 2 more aftershocks at 75 % / 90 % ATK and stuns every enemy the strike hits 0.5 / 1 s, once', () => {
   for (const f of FORMS_ALL) {
     const [tier, elite, mod] = f;
     const sk = skillOf(tier, elite, S1), t0 = t0Of(tier, elite, mod);
@@ -279,7 +279,8 @@ test('S1 定点清算 (AUTO, attack SP 4 / 3, data DEFAULT): the next attack spl
     for (const c of hits.filter((x) => tag(x, 'aftershock'))) approx(c.amount, atk * sk.bb.append_atk_scale * (c.target === main ? t0['attack@main_atk_scale'] : 1), `${label(f)}: ${sk.bb.append_atk_scale * 100} %`);
     assert.ok(hits.some((c) => c.target === sp && !tag(c, 'aftershock')), `${label(f)}: the 1.1 splash`);
     const stuns = h.hooksOf('statusApplied').filter((c) => c.source === u && c.status === 'stun' && c.target === sp);
-    assert.ok(stuns.length >= 1 && stuns.every((c) => Math.abs(c.duration - sk.bb.stun_duration) < 1e-9), `${label(f)}: stunned ${sk.bb.stun_duration} s`);
+    assert.equal(stuns.length, 1, `${label(f)}: the aftershocks do not stun again`);
+    approx(stuns[0].duration, sk.bb.stun_duration, `${label(f)}: stunned ${sk.bb.stun_duration} s`);
     done(h);
   }
 });
