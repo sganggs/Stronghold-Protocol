@@ -528,7 +528,9 @@ test('2_19 锡人 S1 “老科利”: alchemy unit — 8 s of weaken −atk and 
     h.castHits(u);   // the throw comes on the clip's strike frame (§37.548)
     const atk0 = u.s.atk;
     const [g, f, g2, far] = h.enemies();
-    h.run(0.5);
+    h.run(0.6);
+    approx(g.s.atk, 100, 'in flight: 2 tiles at 3 tiles/s');
+    h.run(0.6);
     approx(g.s.atk, 100 * (1 + bb.atk), 'weakened');
     approx(g2.s.atk, 100 * (1 + bb.atk), 'neighbour inside the unit radius');
     approx(f.s.atk, 100, 'flyers unaffected');

@@ -1,6 +1,5 @@
 // server/sim/content/kits/ops/ver-hbound.js — 旅骨 (char_4232_hbound), 规程·序列Ⅰ.
-// 炼金单元: a zone that keeps pulsing after she leaves. Native projectile travel is not simulated
-// [ASSUMED: the unit lands at once, as 锡人]. 潜水作业 cuts the hit rate of a ground enemy standing in one;
+// 炼金单元: a zone that opens where the thrown unit lands and keeps pulsing after she leaves. 潜水作业 cuts the hit rate of a ground enemy standing in one;
 // weight ≥ value uses the heavy cut, and the harsher overlapping zone wins [ASSUMED]. Flyers are not rolled.
 
 import { cancelDamage } from '../../../attack.js';
@@ -9,6 +8,8 @@ import { chargeKind, kitSkills } from '../shared/version.js';
 
 const S1 = 'skchr_hbound_1';
 const S2 = 'skchr_hbound_2';
+/** The unit of S1 and S2 (projectile_chr_hbound_s1 / _s2 `_speed`, tiles/s). */
+const UNIT_SPEED = 10;
 const ZONES = new WeakMap();
 
 function zonesOf(battle) {
@@ -44,16 +45,21 @@ function zonesOf(battle) {
   return list;
 }
 
+/** The unit flies to where the target stood, her ATK cached at the throw. */
 function throwZone(battle, unit, sbb, talent, id) {
-  const heavySkill = id === S2;
   const found = enemiesInGrid(battle, unit, null, { n: 1, groundOnly: true })[0];
   const fwd = unit.fwd;
   const x = found ? found.x : unit.x + fwd[1];
   const y = found ? found.y : unit.y + fwd[0];
+  const atk = unit.s.atk;
+  battle.addProjectile({ from: unit, to: { x, y }, speed: UNIT_SPEED, visual: 'bomb', source: unit, onHit: () => landZone(battle, unit, sbb, talent, id, { x, y, atk }) });
+}
+
+function landZone(battle, unit, sbb, talent, id, { x, y, atk }) {
+  const heavySkill = id === S2;
   const delay = num(sbb.projectile_delay_time);
   const interval = num(sbb.interval, 1) || 1;
   const radius = num(sbb.projectile_range, 1.5);
-  const atk = unit.s.atk;
   const list = zonesOf(battle);
   const zone = {
     x, y, radius, until: battle.time + delay,
@@ -65,7 +71,7 @@ function throwZone(battle, unit, sbb, talent, id) {
   const heavyScale = heavySkill ? num(sbb.heavy_atk_scale) : 0;
   const heavyAt = num(sbb.value, 3);
   const slow = Math.abs(num(sbb.move_speed));
-  // `skill` is payload for the client binding (FX_BINDINGS skchr_hbound_1 / _2). The sim still lands the unit
+  // `skill` is payload for the client binding (FX_BINDINGS skchr_hbound_1 / _2), sent as the unit lands: its ring shows
   // at once; the drawn flight is the client's (history §37.202).
   makeZone(battle, unit, {
     x, y, radius, duration: delay, interval, skill: id,

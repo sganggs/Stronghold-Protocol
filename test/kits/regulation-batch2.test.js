@@ -789,7 +789,9 @@ test('hbound S1 pulse slows ground enemies and keeps ticking after she leaves', 
   });
   h.step();
   h.castHits(h.unit(1));
-  h.step();
+  h.run(0.1);
+  assert.equal(e.hp, 10000, 'in flight: 1 tile at 10 tiles/s');
+  h.run(0.1);
   approx(lost(10000, e), 373 * 0.4, 1e-4, 'pulse');
   const slow = e.findBuff('slow');
   assert.ok(slow, 'slow');
@@ -801,9 +803,10 @@ test('hbound S1 pulse slows ground enemies and keeps ticking after she leaves', 
 });
 
 test('hbound S2 hits a heavy enemy harder and only slows that one', () => {
-  const h = battle([op(1, ID.hbound, 5, 1)]);
-  const light = foe(h.battle, 9, 6, { mass: 1, atk: 0 });
-  const heavy = foe(h.battle, 9, 6, { mass: 5, atk: 0 });
+  const h = battle([op(1, ID.hbound, 5, 1)]), cast = h.castHits;
+  h.castHits = (u) => { cast(u); h.step(); };   // the unit lands on her own tile the tick after the throw
+  const light = foe(h.battle, 9, 5, { mass: 1, atk: 0 });
+  const heavy = foe(h.battle, 9, 5, { mass: 5, atk: 0 });
   h.battle.on('battleStart', () => {
     const u = h.unit(1);
     u.atkCd = 999;

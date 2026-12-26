@@ -22,7 +22,6 @@ export function refreshTinmanWither(battle, target, source, zone, duration, mul)
 }
 
 /** A landed unit owns its coverage and lifetime; caster departure cannot remove its effects. */
-// [ASSUMED] Existing instant landing; native projectile travel is not simulated.
 export function startTinmanCoverage(battle, source, { key, x, y, radius, duration, mul, regen = 0 }) {
   const held = new Map();
   const sync = () => {
@@ -57,6 +56,16 @@ export function startTinmanCoverage(battle, source, { key, x, y, radius, duratio
   return sync;
 }
 
+/** The flask of S1 and S2 (projectile_chr_tinman_s1 / _s2 `_speed`, tiles/s). */
+const UNIT_SPEED = 3;
+
+/** onCast of his throws: the flask flies to where the target stood, ATK cached at the throw, and `land` runs where it lands. */
+const thrown = (land) => ({ battle, unit }) => {
+  const tgt = enemiesInGrid(battle, unit, null, { n: 1, groundOnly: true })[0] ?? enemiesInGrid(battle, unit, null, { n: 1 })[0];
+  const x = tgt ? tgt.x : unit.x + unit.fwd[1], y = tgt ? tgt.y : unit.y + unit.fwd[0], atk = unit.s.atk;
+  battle.addProjectile({ from: unit, to: { x, y }, speed: UNIT_SPEED, visual: 'bomb', source: unit, onHit: () => land({ battle, unit, x, y, atk }) });
+};
+
 // =================================================================================================================
 // kit builders shared by two chess ids
 
@@ -80,10 +89,7 @@ export function tinmanKit(bb, chess, def) {
     skill: {
       kind: instantKind(def),
       cast: 'client',   // the throw on the clip's strike frame, at whoever is there then (§37.548)
-      onCast({ battle, unit }) {
-        const tgt = enemiesInGrid(battle, unit, null, { n: 1, groundOnly: true })[0] ?? enemiesInGrid(battle, unit, null, { n: 1 })[0];
-        const x = tgt ? tgt.x : unit.x + unit.fwd[1], y = tgt ? tgt.y : unit.y + unit.fwd[0];
-        const atk = unit.s.atk;
+      onCast: thrown(({ battle, unit, x, y, atk }) => {
         const regenKey = `tinman:zone:${unit.id}:${unit.mem.tinZoneSeq = (unit.mem.tinZoneSeq ?? 0) + 1}`;
         const sync = startTinmanCoverage(battle, unit, { key: regenKey, x, y, radius, duration: dur,
           mul: wither, regen: atk * healRatio });
@@ -97,7 +103,7 @@ export function tinmanKit(bb, chess, def) {
             }
           },
         });
-      },
+      }),
     },
     talents: [{ install(battle, unit) {
       spTimeBonus(battle, unit, spBonus, () => (unit.mem.tinZones ?? 0) > 0);
@@ -126,10 +132,7 @@ export function tinmanAllSkills(bb, chess, def) {
       skchr_tinman_1: {
         kind: instantKind(def),
         cast: 'client',   // in place of an attack, on the clip's strike frame
-        onCast({ battle, unit }) {
-          const tgt = enemiesInGrid(battle, unit, null, { n: 1, groundOnly: true })[0] ?? enemiesInGrid(battle, unit, null, { n: 1 })[0];
-          const x = tgt ? tgt.x : unit.x + unit.fwd[1], y = tgt ? tgt.y : unit.y + unit.fwd[0];
-          const atk = unit.s.atk;
+        onCast: thrown(({ battle, unit, x, y, atk }) => {
           const n = Math.max(1, Math.round(dur / STEP)), per = Math.max(1, Math.round(1 / STEP));
           const zoneKey = `tinman:zone:${unit.id}:${unit.mem.tinZoneSeq = (unit.mem.tinZoneSeq ?? 0) + 1}`;
           let i = 0;
@@ -146,7 +149,7 @@ export function tinmanAllSkills(bb, chess, def) {
             }
             if (++i >= n) sc.cancel();
           }, { immediate: true });
-        },
+        }),
       },
     },
   };

@@ -1551,7 +1551,7 @@ export const FX_BINDINGS = Object.freeze({
   skchr_thorn2_2: Object.freeze({ zone: binding({ owner: 'id', projectile: 'projectile_chr_thorn2_s2', at: 'point', hold: 'fx', holdS: 12, during: true, drift: true }) }),
   skchr_thorn2_3: Object.freeze({ zone: binding({ owner: 'id', projectile: 'projectile_chr_thorn2_s3', at: 'point', hold: 'fx', holdS: 19, during: true, cover: ['zone'] }) }),
   // 旅骨 S1 / S2 (ver-hbound.js: the alchemy unit's 'zone' on the tile, id = her, dur = projectile_delay_time, skill =
-  // the skill id; the sim lands it at once and emits no 'atk'). The client's ProjectileToTileAbility throws
+  // the skill id; it comes as the unit lands, and no 'atk' is emitted). The client's ProjectileToTileAbility throws
   // projectile_chr_hbound_s1 / _s2 (ParacurveMovement, speed 10): the trail hbound_trail_01, and on the tile the looping
   // range hbound_skill1_range_01 / hbound_skill2_range_01 (spawn GROUND) for the projectile's life. The tick hit
   // hbound_skill1_hit_01 / hbound_skill2_hit_01 is ON_BUFF_TRIGGER of hbound_s_1[dot] / hbound_s_2[buff], not an onHit
