@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { GameData } from '../../server/match/gamedata.js';
 import { setupMatchWaves, buildNormalWave, replacedCount, roundHalfEven, previewOf } from '../../server/match/waves.js';
 import { createRng } from '../../server/sim/rng.js';
+import { withBounties } from '../../server/match/waves.js';
 import { DATA } from './harness.js';
 
 const OFFICIAL = JSON.parse(readFileSync(new URL('../fixtures/official-waves.json', import.meta.url), 'utf8')).entries;
@@ -92,4 +93,24 @@ test('distribution over matches ≈ the official one (research 08 §2.7, 4 000 s
   }
   const share = flyRounds / (N * 13);
   assert.ok(share > 0.06 && share < 0.14, `FLY rounds ${share.toFixed(3)} ≈ 10 %`);
+});
+
+test('a route preview due before the wave starts holds the whole queue (R6 / R7 / R9)', () => {
+  const gd = new GameData(DATA, 'mode_multi_normal');
+  const ground = Object.values(DATA.factions.entries).find((e) => !e.fly && !gd.inactiveEnemies.has(e.key)).key;
+  const flying = Object.values(DATA.factions.entries).find((e) => e.fly && !gd.inactiveEnemies.has(e.key)).key;
+  const card = { enemyKey: 'enemy_1007_slime', coin: 5, count: 1, payout: 'kill' };
+  // the preview comes 3 s before the first unit of a marked action; at 2 s it is a second short
+  for (const [round, entry, bounties, hold] of [
+    [5, ground, [], 0], [6, ground, [], 1], [6, flying, [], 1], [7, ground, [], 1], [7, flying, [], 1], [8, ground, [], 0],
+    // R9: the action at 2 s is a walking one, empty in a FLY round unless a bounty walks in it
+    [9, ground, [], 1], [9, flying, [], 0], [9, flying, [{ id: 'B', card }], 1],
+  ]) {
+    const w = waveOf(gd, entry, round);
+    const own = w.spawns.map((s) => s.time);
+    const all = withBounties(gd, round, w, bounties, 'p');
+    assert.deepEqual(all.slice(0, own.length).map((s) => s.time), own.map((t) => t + hold), `R${round} ${entry}`);
+    if (bounties.length) assert.equal(all.at(-1).time, 3);
+    assert.deepEqual(w.spawns.map((s) => s.time), own, 'the shared wave keeps its times');
+  }
 });

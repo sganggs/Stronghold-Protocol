@@ -542,8 +542,8 @@ test('user: Given normal battle-start effects, When rehearsing candidate layouts
     return { h, m, ps, pieces };
   };
   const cases = [
-    // (0.3.0's 0.1 enemy collider changed the leaks: 9,4 3 / 9,8 7 — 9,5 now has the strict advantage)
-    { effect: 'in-battle layer gains', keys: ['9,4', '9,5'] },
+    // round 7 with its route-preview hold: 9,7 leaks 3 and 9,8 none
+    { effect: 'in-battle layer gains', keys: ['9,7', '9,8'] },
     // §37.522: the wind-up moved this pair. 9,7 leaks 4 and 9,9 leaks 1, so the second key is the lower one.
     { effect: 'duck replacements and a teammate medic', keys: ['9,7', '9,9'] },
   ];

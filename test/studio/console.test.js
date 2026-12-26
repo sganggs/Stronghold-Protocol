@@ -13,7 +13,7 @@ import { newScenario, emptyPlayer, parseScenario, SCENARIO_BYTES } from '../../s
 import { GameData } from '../../server/match/gamedata.js';
 import { diyGameData } from '../../server/match/player/diy.js';
 import { createRng } from '../../server/sim/rng.js';
-import { buildNormalWave, setupMatchWaves } from '../../server/match/waves.js';
+import { buildNormalWave, setupMatchWaves, withBounties } from '../../server/match/waves.js';
 import { DataSource, setSimData } from '../../server/sim/simdata.js';
 import { setGameData } from '../../server/sim/content/support/index.js';
 import { createBattleFromSpec, resultDigest } from '../../server/sim/spec.js';
@@ -62,7 +62,7 @@ test('official normal wave and difficulty scaling are exactly the match generato
     if (!expected.routes.length) continue;
     const { spec } = build(s);
     assert.equal(spec.waveId, expected.templateId);
-    assert.deepEqual(spec.spawns, expected.spawns);
+    assert.deepEqual(spec.spawns, withBounties(gd, round, expected, [], 'p1'));
     assert.equal(spec.timeLimit, Math.min(s.seconds, expected.timeLimit));
   }
 });
