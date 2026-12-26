@@ -771,7 +771,8 @@ operator lines and landings fade out using their existing fades. Scoped bond cue
 
 The enemies' attack clip lengths are also a data input: `tools/build-data.mjs` copies each enemy model's
 `anims.attack.loop` length and first `hits` time into data/enemies.json `attackAnim` (the sim stands an unblocked
-ranged enemy for that clip, GitHub #58, and strikes every enemy attack at that frame, 0.2.0; docs/DATA.md §9) — rebuild the data after a manifest change that touches them.
+ranged enemy for that clip, GitHub #58, and strikes every enemy attack at that frame, 0.2.0; docs/DATA.md §9; an alias with a model of its own from the local
+client, `spineLocal`: that model's) — rebuild the data after a manifest change that touches them.
 
 ### Attack timing (`anims.timing`)
 

@@ -27,3 +27,11 @@ test('大鲍勃 strikes in the 25th tick of the clip its prefab plays, Attack2 (
   assert.deepEqual(V.enemies.enemy_1001_bigbo.attackAnim, { clip: 'Attack2', dur: 1.9, hit: 0.733, max: 1.1, shot: 0 });
   assert.equal(firstStrike('enemy_1001_bigbo', 7), 25);
 });
+
+test('灼热 / 炽焰源石虫 fire in the 21st tick of their own model\'s clip (1 s), not the plain 源石虫\'s they are drawn with on the web', () => {
+  for (const key of ['enemy_1305_mhslim', 'enemy_1305_mhslim_2']) {
+    const { dur, hit } = V.enemies[key].attackAnim;
+    assert.deepEqual([dur, hit], [1, 0.667]);
+    assert.equal(firstStrike(key, 6), 21, key);
+  }
+});

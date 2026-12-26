@@ -44,7 +44,7 @@ test('data: every enemy with a real attack clip carries it as attackAnim (the cl
   const enemies = readJson('data/enemies.json'), assets = readJson('data/assets.json');
   let n = 0;
   for (const [k, e] of Object.entries(enemies)) {
-    const sp = assets.enemies[e.spine || k]?.spine;
+    const m = assets.enemies[e.spine || k], sp = (m?.spineAliasOf && m.spineLocal) || m?.spine;   // (an alias's own model: 灼热 / 炽焰源石虫)
     const a = sp?.anims?.attack;
     const real = !!a && typeof a.loop === 'string' && a.via !== 'idle' && sp.animations[a.loop] > 0;
     assert.equal(!!e.attackAnim, real, `${k} ${e.name}`);

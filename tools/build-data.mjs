@@ -2049,7 +2049,8 @@ function enemyAttackAnim(manifest, spineId) {
   const model = manifest?.enemies?.[spineId];
   // 规程's new models come from the local client. Their committed clip metadata is available without art installed.
   // Keep the four 盟约 builds' existing timing contract; only regulation admits the local-only model fallback.
-  const sp = model?.spine || (VERSION.family === 'regulation' ? model?.spineLocal : null);
+  // One drawn on the web with another enemy's model (`spineAliasOf`: 灼热 / 炽焰源石虫) attacks on its own model's clip.
+  const sp = (model?.spineAliasOf && model.spineLocal) || model?.spine || (VERSION.family === 'regulation' ? model?.spineLocal : null);
   const a = sp?.anims?.attack;
   if (!a || typeof a.loop !== 'string' || a.via === 'idle') return null;
   const dur = clipTime(sp, a.loop, sp.animations?.[a.loop]);
