@@ -237,6 +237,31 @@ test('假想敌：管 / 弦: the shots of an attack and of 裂管之奏 / 断弦
   }
 });
 
+/** Tiles from (9, 6): 1, √2 (in both radii), 2 (out of both). */
+const around = [[9, 7], [10, 7], [11, 6]].map(([row, col]) => ({ chessId: 't_wall', row, col }));
+/** The attack damage of `e` per operator (index in `h.allies()`). */
+const attackHits = (h, e) => {
+  const hits = h.allies().map(() => []);
+  h.b.on('damaged', (c) => { if (c.source === e && c.dmg.isAttack) hits[h.allies().indexOf(c.target)].push([c.dmg.type, c.amount]); });
+  return hits;
+};
+
+test('假想敌：管 / 弦: each shot of an attack on a 余音 deals 100 % ATK arts damage to the operators within 1.8 / 1.6 of it', () => {
+  for (const [key, form, n] of [['enemy_9021_acduml', 'dark', 3], ['enemy_9022_acdumm', 'gold', 1]]) {
+    const h = field({ units: around }), e = put(h, key, [9, 11]), hits = attackHits(h, e);
+    const echo = put(h, 'enemy_9023_acdums', [9, 6]);
+    if (form === 'gold') bossesMod.setEchoForm(h.b, echo, form);
+    // 1.7 from the 余音: within 管's 1.8, beyond 弦's 1.6
+    h.allies()[1].x = 6 + 1.7; h.allies()[1].y = 9;
+    ticks(h, () => e.stats.attacks === 1);
+    h.run(3.5);
+    assert.equal(e.stats.attacks, 1);
+    const full = Array.from({ length: n }, () => ['arts', e.s.atk]);
+    assert.deepEqual(hits, [full, form === 'dark' ? full : [], []], key);
+    assert.equal(h.b.errors.length, 0);
+  }
+});
+
 test('盐风主教昆图斯: the two highest-DEF operators as the swing starts are hit, 0.4 s after the strike, by the attack of that moment', () => {
   const h = field({ units: [{ chessId: 't_wall', row: 9, col: 3 }, { chessId: 't_def', row: 9, col: 5 }, { chessId: 't_def2', row: 11, col: 5 }] });
   const e = put(h, 'enemy_1521_dslily', [9, 10]), [low, a, b] = h.allies(), hits = [];

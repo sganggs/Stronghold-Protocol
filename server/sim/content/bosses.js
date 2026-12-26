@@ -142,6 +142,9 @@ const ECHO_BLOCK_WEIGHT = 2;
  * (enemies.json `attackAnim.hit`), or `PIPE_SKILL_WIND` / `STRING_SKILL_WIND` s into the clip Skill of 裂管之奏 / 断弦之奏.
  */
 const PIPE_SHOT_SPEED = 10, PIPE_SHOT_GAP = 0.25, PIPE_SKILL_WIND = 1.533, STRING_SKILL_WIND = 2.033;
+/** Radius around the hit 余音 in which a shot of 管 / 弦's attack deals 100 % ATK arts damage to our units: the colliders of
+ *  projectile_enemy_acduml and projectile_enemy_acdumm. */
+const PIPE_SHOT_RADIUS = Object.freeze({ pipe: 1.8, string: 1.6 });
 /** 断裂生殖 tentacle: stun duration and reach around its device tile [ASSUMED]. */
 const TENTACLE_STUN = 5, TENTACLE_RADIUS = 1;
 /** 崩坍 delay (PRTS 1 s), targets per growth stage (PRTS 2/4/8) and 物种爆发 delay (PRTS 4 s). */
@@ -953,22 +956,23 @@ function kitEcho(ab, e) {
 const pipeState = () => ({ acc: 0, atk: Infinity, heldUntil: 0, cut: 0 });   // first strike as soon as an echo of its form exists (engine attack rule)
 
 /**
- * `n` shots of `e` at each of `targets`, the first `wind` ticks from now; `land(target)` as one arrives, `first()` as the first goes out.
- * What cuts an attack (canCast) loses the shots still to come; one in flight at an echo that goes is lost.
+ * `n` shots of `e` at each of `targets`, the first `wind` ticks from now; as one arrives `burst(x, y)`, then `land(target)`;
+ * `first()` as the first goes out.
+ * What cuts an attack (canCast) loses the shots still to come; one in flight at an echo that goes does no more than its `burst`.
  */
-function pipeShots(b, e, P, { targets, wind, n, land, first = null }) {
+function pipeShots(b, e, P, { targets, wind, n, land, burst = null, first = null }) {
   const { cut } = P;
   for (let k = 0; k < n; k++) b.after((wind + k * waitTicks(PIPE_SHOT_GAP)) * TICK, () => {
     if (!e.alive || P.cut !== cut) return;
     if (first && !k) first();
     for (const t of targets) if (t.alive) {
-      b.addProjectile({ from: e, target: t, speed: PIPE_SHOT_SPEED, visual: 'enemy', source: e, onHit: (c) => { if (c.target) land(c.target); } });
+      b.addProjectile({ from: e, target: t, speed: PIPE_SHOT_SPEED, visual: 'enemy', source: e, onHit: (c) => { if (burst) burst(c.x, c.y); if (c.target) land(c.target); } });
     }
   }, { owner: e });
 }
 
-/** 管 / 弦 core: summon loop, `shots` strikes per attack on its own form of 余音, skill. */
-function pipeCore(ab, e, b, tpl, P, { form, prefix, shots }) {
+/** 管 / 弦 core: summon loop, `shots` strikes per attack on its own form of 余音, each hitting the operators within `radius` of it too, skill. */
+function pipeCore(ab, e, b, tpl, P, { form, prefix, shots, radius }) {
   // ON_BUFF_TRIGGER filters HP GE literal 0 (prefix null), so the template's low_hp branch never runs.
   // Both interval keys and 1.hp_ratio still describe this switch; collapsing to always-40 would drop low_hp.
   const hi = T(ab, `1.${prefix}_t_1[high_hp].interval`) ?? 40, lo = T(ab, `1.${prefix}_t_1[low_hp].interval`) ?? hi, thr = T(ab, '1.hp_ratio') ?? 0;
@@ -1001,6 +1005,7 @@ function pipeCore(ab, e, b, tpl, P, { form, prefix, shots }) {
       e2.stats.attacks++;
       pipeShots(b2, e2, P, {
         targets: [t], n: shots, wind: Math.round(attackWindup(e2) / TICK), land: (o) => echoHit(b2, o),
+        burst: (x, y) => { for (const u of areaAllies(b2, e2, x, y, radius)) b2.dealDamage(e2, u, { amount: e2.s.atk, type: 'arts', isAttack: true }); },
         first: () => b2.fx('beam', { x: e2.x, y: e2.y, from: e2.id, to: t.id, kind: `${prefix}Strike` }),
       });
     },
@@ -1017,7 +1022,7 @@ function kitPipe(ab, e, b, tpl) {
   const EVADE_BELOW = 0.5, evadeProb = T(ab, '1.prob') ?? 0;
   const P = pipeState();
   return [
-    pipeCore(ab, e, b, tpl, P, { form: 'dark', prefix: 'acduml', shots: 3 }),
+    pipeCore(ab, e, b, tpl, P, { form: 'dark', prefix: 'acduml', shots: 3, radius: PIPE_SHOT_RADIUS.pipe }),
     evadeProb > 0 && {
       tick(b2, e2) {
         if (e2.hpRatio < EVADE_BELOW) {
@@ -1047,7 +1052,7 @@ function kitPipe(ab, e, b, tpl) {
 function kitString(ab, e, b, tpl) {
   const s = ab.sk['1'], P = pipeState();
   return [
-    pipeCore(ab, e, b, tpl, P, { form: 'gold', prefix: 'acdumm', shots: 1 }),
+    pipeCore(ab, e, b, tpl, P, { form: 'gold', prefix: 'acdumm', shots: 1, radius: PIPE_SHOT_RADIUS.string }),
     { spawn(b2, e2) { b2.addBuff(e2, { key: 'boss:eternal', persist: true, flags: { invulnerable: true, untargetable: true } }); } }, // 永久无敌
     s && {
       cd: s.cd, icd: s.icd, sk: s, ...atkSkill(e, '1'), cond: (b2) => echoesOf(b2, 'gold').length > 0,
