@@ -330,6 +330,29 @@ test('奥斯塔: S1 stats, S2 bind on blocked and unblocked, bleed ignores the f
   }
 });
 
+test('奥斯塔: the bleed keeps the ATK of the hit and goes on after he leaves the field', (t) => {
+  const id = 'char_346_aosta', talent = talentBb(chess(id), 0);
+  const { h, outs } = fight(t, {
+    units: [op(1, id, R, C, { sp: 0 })],
+    enemies: [foe('enemy_b3b', R, C + 1)],
+    timeLimit: 12,
+  });
+  h.step();
+  const u = h.unit(1), front = h.enemy('enemy_b3b');
+  const key = `aosta:bleed:${u.id}`;
+  assert.ok(h.runUntil(() => front.findBuff(key), 5));
+  const atk = u.s.atk;
+  h.b.addBuff(u, { key: 'test:atk', mods: { atkPct: 1 } });
+  h.b.retreat(u);
+  const n = of(outs, u, (o) => o.tags.includes('aosta:bleed')).length;
+  h.run(num(talent.duration) + 1);
+  const bleed = of(outs, u, (o) => o.tags.includes('aosta:bleed'));
+  assert.equal(bleed.length - n, 3, 'a tick a second for the 3 s');
+  for (const o of bleed) close(o.amount, atk * num(talent.atk_scale));
+  assert.equal(front.findBuff(key), null);
+  noErrors(h);
+});
+
 test('Miss.Christine: feast on a burst, spirit pulses, and a knock-out stops the spirit', (t) => {
   const id = 'char_4198_christ';
   const s1 = skillBbOf(chess(id), 'skchr_christ_1');
