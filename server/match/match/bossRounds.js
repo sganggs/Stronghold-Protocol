@@ -597,6 +597,10 @@ export class MatchBoss {
           const perfect = victory && !res.synthetic && pp.perfect === true && !(pp.leaked || []).some((l) => l && l.counted !== false)
             && this._bossLeaksAgree(f, res, pid);
           this._settleBossBounties(ps, pp, perfect);
+          // the statistics of a normal round's settlement (settle.js); a perfect battle as the perfect-payout cards count it
+          ps.stats.leaks += (pp.leaked || []).filter((l) => l && l.counted !== false).length;
+          ps.stats.healing += Number(pp.healingDone) || 0;
+          if (perfect) ps.stats.perfectRounds++;
         }
         if (pp && ps) {
           // Same keeper as SETTLE. The battle (or a validated client report) already applied the flag: 盟约 reports
