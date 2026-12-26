@@ -87,7 +87,8 @@ export function effectiveProfile(u) {
  * The clip `u` swings with now (data `attackAnim` / `skillAnims`, the model's clips the client plays): that of the mode a
  * summon is in (`formAnims`: 凯尔希's Mon3tr during her S2, §37.549), else its skill's own
  * clip while that skill runs — not a passive; an instant skill's "next attack" runs until that attack is made, and a clip
- * the client plays once for the cast (`cast`, §37.543) is that attack's only, not the ones of a skill that lasts —,
+ * the client plays once for the cast (`cast`, §37.543) is that attack's only, not the ones of a skill that lasts; `attack.ownClip`
+ * (unit) false: this cast strikes with the attack clip (斥罪 S1 without 蓄力) —,
  * else its attack clip — or, with a skill whose stance is there as long as it is carried (`carried`: 引星棘刺 S3, 望 S2, the
  * passive 傀影 S2), that stance's; null when that clip has no strike frame (a channelled beam's loop — 逻各斯 S2, whose hits come at
  * the skill's own cadence) or none is known. Not the client's 0.5 s ANIM.SKILL window (`skillAnimUntil`: a passive's
@@ -101,7 +102,7 @@ function swingClip(u) {
   const sk = u.skill;
   const own = (sk && d.skillAnims?.[String(d.skill?.index ?? 0)]) || null;
   if (u.form && d.formAnims?.[u.form]) return d.formAnims[u.form];
-  if (own && sk.active && sk.kind !== 'passive' && !(own.cast && sk.isTimed)) return own;
+  if (own && sk.active && sk.kind !== 'passive' && !(own.cast && sk.isTimed) && sk.spec.attack?.ownClip?.(u) !== false) return own;
   return own?.carried ? (own.carried === true ? own : own.carried) : d.attackAnim;
 }
 

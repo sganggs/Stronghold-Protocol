@@ -1594,6 +1594,7 @@ Element conventions of the kits (user playtest #5 #3; official term dictionary: 
                showOwnRange /* rangeGrid only selects targets, no official range change: the card keeps the unit's own range */ },
   attack: { dmgType, atkScale, healScale, splashRadius, splashScale, hits, funnelMul, funnelBodyHits, projectile, maxTargets, dmgMul,
             chain: {count, falloff, radius, sluggish}, heal: {mode, count, falloff, hpAtMost /* targets at or below this HP ratio only */}, onHitStatus: {key, duration, value},
+            ownClip(unit),                        // false: this cast of a "next attack" swings with the unit's attack clip, not its skill's (斥罪 S1 without 蓄力)
             onHit(ctx),                           // once per attack (main target; target may be null for a splash landing)
             onEachHit(ctx) },                     // per victim: main, every splash / chain victim — ctx += { dealt, kind:'main'|'splash'|'chain', isSplash, isChain, main, attackId }
                                                   // (overrides the profession profile while active; profiles may define onEachHit(b, u, victim, hctx) too)

@@ -34,7 +34,8 @@
 //   physical one). 蓄力 (maxChargeTime 2): SP runs on to twice the cost; casting from there (the client's "available count
 //   ≥ 1" after the cast) also stuns the target `stun` s (before the arts hit) and raises every damage she deals until the
 //   attack is done ×judge_s_1_enhance_checker.atk_scale (an 攻击力倍率: atkScaleMul). Every cast spends ALL the SP
-//   (ClearCharacterSp). The moment the SP reaches the 蓄力 mark her attack cycle restarts (judge_s_1[mode] SwitchMode with
+//   (ClearCharacterSp). The skill's attack plays the ordinary attack clip (`_animKey` Attack, strike 0.567 s); only the 蓄力 mode
+//   replaces it with Skill_1_Attack (S1_Charge `_replaceAnimPairs`, strike 0.3 s). The moment the SP reaches the 蓄力 mark her attack cycle restarts (judge_s_1[mode] SwitchMode with
 //   restartFSM, "无关乎能否开启技能"; PRTS 备注 "存在可攻击目标且未被控制的情况下切换后会立刻触发技能"): restartAttack. The refund of a
 //   cast whose target died (_recoverSpIfTargetDead) is not modelled [ASSUMED]: a melee cast and its attack resolve in one
 //   tick here.
@@ -95,6 +96,7 @@ export default {
         [S1]: {
           kind: 'charges',
           attack: {
+            ownClip: (unit) => !!unit.mem.judgeCharged,
             onHit({ battle, unit, target }) {
               if (!target || !target.alive) return;
               if (unit.mem.judgeCharged) battle.applyStatus(target, 'stun', { duration: num(b1.stun), source: unit });

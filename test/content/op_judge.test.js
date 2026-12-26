@@ -178,9 +178,11 @@ test('S1 一锤定音 (AUTO, data DEFAULT): the next attack adds 160 % / 180 % A
     assert.equal(u.skill.charges, 1);
     const e = h.spawn('enemy_dummy', { pos: [u.tileR, u.tileC + 1] });
     assert.ok(h.runUntil(() => u.skill.activations === 1, 3), `T${tier}: cast at her attack`);
+    const cast = h.b.tickCount;
     assert.deepEqual([u.skill.charges, u.skill.sp], [0, 0], `T${tier}: all SP spent`);
     const hits = () => h.hooksOf('damaged').filter((c) => c.source === u && c.target === e);
     assert.ok(h.runUntil(() => hits().some((c) => (c.dmg?.tags ?? []).includes('judge:gavel')), 2), `T${tier}: the arts hit`);
+    assert.equal(h.b.tickCount - cast, 18, `T${tier}: with her ordinary attack's clip`);
     const gavel = hits().filter((c) => (c.dmg?.tags ?? []).includes('judge:gavel'));
     assert.equal(gavel.length, 1, `T${tier}: one arts rider`);
     approx(gavel[0].amount, u.s.atk * sk.bb.atk_scale_2, `T${tier}: ${sk.bb.atk_scale_2 * 100} % ATK arts`);
@@ -198,8 +200,10 @@ test('S1 一锤定音 (AUTO, data DEFAULT): the next attack adds 160 % / 180 % A
     const e2 = h.spawn('enemy_dummy', { pos: [u.tileR, u.tileC + 1] });
     probe = { u, e: e2, done: false };
     assert.ok(h.runUntil(() => u.skill.activations === 2, 1), `T${tier}: 蓄力 cast`);
+    const cast2 = h.b.tickCount;
     assert.deepEqual([u.skill.charges, u.skill.sp], [0, 0], `T${tier}: all SP spent`);
     assert.ok(h.runUntil(() => h.hooksOf('damaged').some((c) => c.source === u && c.target === e2 && (c.dmg?.tags ?? []).includes('judge:gavel')), 2), `T${tier}: the 蓄力 hit`);
+    assert.equal(h.b.tickCount - cast2, 10, `T${tier}: with Skill_1_Attack`);
     const all = h.hooksOf('damaged').filter((c) => c.source === u && c.target === e2);
     const phys = all.find((c) => c.dmg?.isAttack);
     const rider = all.find((c) => (c.dmg?.tags ?? []).includes('judge:gavel'));
