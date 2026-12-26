@@ -919,6 +919,39 @@ test('6_14 流明 S2 沛霖: 2 charges; heals 2 allies for heal_scale × ATK; wi
 });
 
 // =================================================================================================================
+test('6_14 流明 S2 / S3: an abnormal ally at full HP is neither healed nor cleansed; injured, it is', () => {
+  for (const sid of ['skchr_lumen_2', 'skchr_lumen_3']) {
+    const id = 'chess_char_6_14_a';
+    const h = run({
+      defs: { chess: { a1: plain('a1', { stats: { maxHp: 1e5 } }), a2: plain('a2', { stats: { maxHp: 1e5 } }) } },
+      units: [U(id, sid, 10, 3, { carryState: READY }), { chessId: 'a1', row: 10, col: 5 }, { chessId: 'a2', row: 11, col: 5 }],
+    });
+    const u = h.unit(id), a1 = h.unit('a1'), a2 = h.unit('a2');
+    assert.equal(u.skill.id, sid);
+    h.step();
+    a2.hp = a2.s.maxHp * 0.5;
+    h.b.applyStatus(a1, 'stun', { duration: 60, force: true });
+    const n = heals(h, u, (c) => c.target === a1).length;   // (应急处理)
+    assert.ok(h.runUntil(() => started(h, u).length > 0, 10), sid);
+    h.run(5);
+    assert.equal(heals(h, u, (c) => c.target === a1).length, n, `${sid}: not at full HP`);
+    assert.ok(a1.findBuff('stun'), `${sid}: not cleansed`);
+    assert.ok(heals(h, u, (c) => c.target === a2).length > 0, `${sid}: the injured one is`);
+    if (sid === 'skchr_lumen_3') {
+      a2.hp = a2.s.maxHp;
+      h.run(1);   // (a heal already on its way)
+      const all = heals(h, u).length;
+      h.run(4);
+      assert.equal(heals(h, u).length, all, 'nobody injured: he holds');
+      assert.equal(h.hooksOf('ammoUsed').filter((c) => c.unit === u).length, 0, 'no bullet');
+    }
+    a1.hp = a1.s.maxHp * 0.4;
+    if (sid === 'skchr_lumen_2') u.skill.addCharge(2);   // every charge full
+    assert.ok(h.runUntil(() => !a1.findBuff('stun'), 6), `${sid}: injured and abnormal ⇒ cleansed`);
+    done(h);
+  }
+});
+
 // 6_15 仇白
 
 test('6_15 仇白 S1 留羽: the next attack binds `duration` s; when it ends the target and its neighbours take aoe_scale × ATK arts', () => {
