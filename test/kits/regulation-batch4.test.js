@@ -345,6 +345,9 @@ test('风絮: liftoff heal, extra airborne ally, splash', (t) => {
   near(primaryHeal.amount, w.s.atk);
   near(flyerHeal.amount, w.s.atk);
   near(splashHeal.amount, w.s.atk * 0.4);
+  // the splash heal flies from the healed ally at 5 tiles/s: 1 tile is 6 ticks, and it first moves the tick after it was made
+  const ticks = (a, b) => Math.round((b.t - a.t) * 30);
+  assert.equal(ticks(primaryHeal, splashHeal), 7);
 });
 
 /** 罗比菈塔 at (10, 7) facing right, with 造型仪 on the board: [row, col, dir]. */

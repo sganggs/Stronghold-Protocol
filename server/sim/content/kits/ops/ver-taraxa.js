@@ -11,6 +11,8 @@ const S2 = 'skchr_taraxa_2';
 const LIFTOFF = Object.freeze({ liftoff: true, blockFly: true });
 // [ASSUMED] 周围 has no radius key. Chebyshev 1 is the eight tiles around the healed ally.
 const SPLASH_R = 1;
+/** Tiles/s of the healing seed that leaves the healed ally for each splash target (projectile_chr_taraxa_s2_2 `_speed`). */
+const SPLASH_SPEED = 5;
 
 const airborne = (a) => !!(a && (a.s.flags.liftoff || a.isFlying));
 
@@ -31,8 +33,10 @@ function splashHeal(battle, unit, target, scale, n) {
     near.push(a);
   }
   near.sort((a, b) => a.hpRatio - b.hpRatio || a.deploySeq - b.deploySeq);
-  const amount = unit.s.atk * scale;
-  for (const a of near.slice(0, n)) battle.heal(unit, a, amount);
+  for (const a of near.slice(0, n)) {
+    battle.addProjectile({ from: target, target: a, speed: SPLASH_SPEED, visual: 'orb', source: unit,
+      onHit: (c) => { if (c.target) battle.heal(unit, c.target, unit.s.atk * scale); } });
+  }
 }
 
 function taraxa(_bb, chess, def) {
