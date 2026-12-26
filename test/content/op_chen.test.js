@@ -201,6 +201,24 @@ test('S3 赤霄·绝影 (MANUAL, data SKILL_RANGE on x-1): not opened with only 
   }
 });
 
+test('S3: a target that leaves the skill range is still slashed until it falls', () => {
+  const { h, u } = field({ tier: 6, elite: true, skill: 2, row: 10, col: 5 });
+  u.skill.gainSp(999);
+  const first = h.spawn('enemy_dummy', { pos: [10, 6] }), other = h.spawn('enemy_dummy', { pos: [9, 6] });
+  assert.ok(h.runUntil(() => u.skill.active, 1));
+  const n0 = hitsBy(h, u).length;
+  assert.ok(h.runUntil(() => hitsBy(h, u).length > n0, 2));
+  first.x += 4;
+  h.run(0.8);
+  assert.ok(hitsBy(h, u).slice(n0).length >= 4 && hitsBy(h, u).slice(n0).every((c) => c.target === first), 'the slashes follow it');
+  h.b.kill(first, null);
+  h.runUntil(() => !u.skill.active, 4);
+  const hits = hitsBy(h, u).slice(n0);
+  assert.equal(hits.length, 10);
+  assert.equal(hits[9].target, other, 'the rest on the next nearest in range');
+  done(h);
+});
+
 test('S3: no normal attack and no SP while it runs; a slain target is replaced by the next nearest; with no target left in x-1 it ends at once', () => {
   const { h, u } = field({ tier: 6, elite: true, skill: 2 });
   u.skill.gainSp(999);
