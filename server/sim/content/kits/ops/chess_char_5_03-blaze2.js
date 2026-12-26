@@ -3,8 +3,9 @@
 
 import { COLS } from '../../../constants.js';
 import { bodyInKeys } from '../../../body.js';
+import { holdEffect, releaseEffect } from '../shared/heldAura.js';
 import {
-  AURA_IV, AURA_DUR, num, on, talent, traitBb, skillGrid, batPct, mods, isOp, selectedId, lazySkills, instantKind,
+  AURA_IV, num, on, talent, traitBb, skillGrid, batPct, mods, isOp, selectedId, lazySkills, instantKind,
   skillRange, burstSpUp, elementHit, whileOn, burstDamageUp,
 } from '../shared/tier5.js';
 
@@ -12,6 +13,8 @@ import {
 const NEARBY_RADIUS = 1.7;
 /** 烛煌 S3 "攻击变为群体攻击": splash radius around the target (tiles). PRTS 技能3 备注 "攻击溅射半径1.7". */
 const BLAZE_S3_SPLASH = 1.7;
+/** 烛煌 S2's burning ground on an enemy (blaze2_s_2[on_tile]). */
+const GROUND_KEY = 'blaze2:ground';
 
 export default {
   // ---------------------------------------------------------------------------------------------------------------
@@ -30,7 +33,9 @@ export default {
   // damage as 灼燃损伤. S2 沸血燎原 (duration): skill range, BAT +0.9 s, ATK +, 3 targets; each attack costs
   // attack@hp_ratio of her max HP and leaves a burning tile under every target: ground enemies on it move −50 % and take
   // atk_scale × ATK arts + element_damage_scale × that as 灼燃损伤 per second (the tiles burn until the skill ends
-  // [ASSUMED: no duration in the data]). Module PRI-Y (elite): SP +0.2/s while an enemy in range is in an element burst.
+  // [ASSUMED: no duration in the data]). Two 烛煌: one aura per carrier, a second cast extends the first (blaze2_s_1:
+  // `overrideType` EXTEND); one burning ground per enemy, the first tile's owner slows and burns it (blaze2_s_2[on_tile]).
+  // Module PRI-Y (elite): SP +0.2/s while an enemy in range is in an element burst.
   chess_char_5_03_a: (bb, chess, def) => {
     const t0 = talent(chess, 0), t1 = talent(chess, 1), tb = traitBb(chess), tm = talent(chess, -1);
     const talentBbs = (chess?.talents || []).map((t) => t?.bb).filter((b) => b && typeof b === 'object');
@@ -47,9 +52,9 @@ export default {
       const dmgTick = unit.mem.blazeAcc2 >= 1 - 1e-9;
       if (dmgTick) unit.mem.blazeAcc2 -= 1;
       for (const e of battle.enemies) {
-        if (!e.alive || e.hidden || e.isFlying || !bodyInKeys(e, tiles)) continue;
-        battle.addBuff(e, { key: `blaze2:ground:${unit.id}`, duration: AURA_DUR, mods: { moveMul: Math.max(0, 1 + num(bb.move_speed)) } });
-        if (!dmgTick) continue;
+        if (!e.alive || e.hidden || e.isFlying || !bodyInKeys(e, tiles)) { releaseEffect(battle, unit, e, GROUND_KEY); continue; }
+        holdEffect(battle, unit, e, GROUND_KEY, { mods: { moveMul: Math.max(0, 1 + num(bb.move_speed)) } });
+        if (!dmgTick || e.findBuff(GROUND_KEY)?.source !== unit) continue;
         const d = battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale), type: 'arts', isSkill: true, tags: ['skill', 'blazeGround'] });
         if (d > 0 && e.alive) battle.dealDamage(unit, e, { type: 'element', element: 'burn', amount: d * num(bb.element_damage_scale), tags: ['skill', 'blazeGround'] });
       }
@@ -64,7 +69,7 @@ export default {
             if (!t) return;
             const r = num(bb.range_radius, 1.5);
             battle.addBuff(t, {
-              key: `blaze2:aid:${unit.id}`, duration: num(bb.max_duration, 20), interval: Math.max(0.1, num(bb.interval, 1)), visible: true, data: { src: unit },
+              key: 'blaze2:aid', refresh: 'extend', duration: num(bb.max_duration, 20), interval: Math.max(0.1, num(bb.interval, 1)), visible: true, data: { src: unit },
               onTick: ({ unit: x }) => {
                 for (const e of battle.foesInRadius(x.x, x.y, r)) {
                   const d = battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale), type: 'arts', isSkill: true, tags: ['skill', 'blazeAid'] });
@@ -86,7 +91,10 @@ export default {
           },
           onStart({ unit }) { unit.mem.blazeTiles = new Set(); unit.mem.blazeAcc2 = 0; },
           onAttack({ battle, unit }) { battle.loseHp(unit, unit.s.maxHp * num(bb['attack@hp_ratio']), { source: unit }); },
-          onEnd({ unit }) { unit.mem.blazeTiles = null; },
+          onEnd({ battle, unit }) {
+            unit.mem.blazeTiles = null;
+            for (const e of battle.enemies) releaseEffect(battle, unit, e, GROUND_KEY);
+          },
         }),
       }),
       skill: {

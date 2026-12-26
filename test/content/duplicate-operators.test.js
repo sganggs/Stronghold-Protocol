@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadData } from '../../server/data.js';
 import { DataSource } from '../../server/sim/simdata.js';
+import { COLS } from '../../server/sim/constants.js';
 import { setGameData } from '../../server/sim/content/support/index.js';
 import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
 
@@ -94,4 +95,36 @@ test('玛恩纳 S3 未照耀的荣光: one mark per enemy — a Kazimierz attack
   h.step();
   assert.deepEqual(marks(), [b]);
   done(h);
+});
+
+test('烛煌 S1 炙手之援: one aura per carrier, a second cast extends the first; S2 沸血燎原: one burning ground per enemy, the first copy\'s', () => {
+  const id = 'chess_char_5_03_a';
+  const pair = (skillIndex) => field([{ uid: 1, chessId: id, row: 10, col: 3, skillIndex }, { uid: 2, chessId: id, row: 9, col: 3, skillIndex }]);
+  const h = pair(0), [a, b] = [h.unit(1), h.unit(2)], carrier = a;
+  const e = foe(h, 10, 4);
+  const cast = (u) => { assert.ok(u.skill.activate('test', { free: true })); h.castHits(u); rest(u); };
+  cast(a);
+  h.run(3);
+  cast(b);
+  const auras = held(carrier, 'blaze2:aid').concat(held(b, 'blaze2:aid'));
+  assert.deepEqual(auras.map((x) => x.data.src), [a]);
+  close(auras[0].timeLeft, a.skill.bb.max_duration, 'extended to the full duration', 0.05);
+  const n = h.hooks.damaged.length;
+  h.run(4 * a.skill.bb.interval);
+  assert.equal(h.hooks.damaged.slice(n).filter((c) => c.target === e && c.type === 'arts' && c.dmg.tags?.includes('blazeAid')).length, 4);
+  done(h);
+
+  const g = pair(1), [c, d] = [g.unit(1), g.unit(2)], f = foe(g, 10, 4);
+  for (const u of [c, d]) { assert.ok(u.skill.activate('test', { free: true })); g.begun(u); u.mem.blazeTiles.add(10 * COLS + 4); rest(u); }
+  g.run(4);
+  assert.deepEqual(held(f, 'blaze2:ground').map((x) => x.source), [c]);
+  const burns = () => damageOf(g, 'blazeGround').filter((x) => x.type === 'arts');
+  assert.ok(burns().length >= 3 && burns().every((x) => x.source === c));
+  c.skill.end('test');
+  assert.deepEqual(held(f, 'blaze2:ground'), []);
+  const m = burns().length;
+  g.run(2);
+  assert.deepEqual(held(f, 'blaze2:ground').map((x) => x.source), [d]);
+  assert.ok(burns().length > m && burns().slice(m).every((x) => x.source === d));
+  done(g);
 });

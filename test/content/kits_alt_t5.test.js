@@ -317,10 +317,10 @@ test('烛煌 S1 炙手之援: the highest-max-HP op in range carries a fire aura
     h.step();
     cast(h, u);
     h.castHits(u);
-    const aura = big.findBuff(`blaze2:aid:${u.id}`);
+    const aura = big.findBuff('blaze2:aid');
     assert.ok(aura, 'on the highest max HP op');
     approx(aura.timeLeft, bb.max_duration, 'duration', 0.02);
-    assert.ok(!small.findBuff(`blaze2:aid:${u.id}`));
+    assert.ok(!small.findBuff('blaze2:aid'));
     const e = h.b.enemies[0];
     assert.ok(h.runUntil(() => tagged(h, u, 'blazeAid', e).length >= 4, 5));
     const arts = tagged(h, u, 'blazeAid', e).filter((c) => c.type === 'arts');
@@ -329,7 +329,7 @@ test('烛煌 S1 炙手之援: the highest-max-HP op in range carries a fire aura
     approx(burn[0].amount, arts[0].amount * bb.element_multiplier, '灼燃损伤');
     mute(h, u);
     h.run(bb.max_duration);
-    assert.equal(big.findBuff(`blaze2:aid:${u.id}`), null, 'ends');
+    assert.equal(big.findBuff('blaze2:aid'), null, 'ends');
     done(h);
   }
 });
@@ -354,7 +354,7 @@ test('烛煌 S2 沸血燎原: BAT +0.9 s, ATK +, 3 targets, −5 % max HP per at
     approx(u.hp, u.s.maxHp * (1 - attacks(h, u, (c) => c.isSkill).length * bb['attack@hp_ratio']), 'HP loss per attack', 1e-3);
     const e = a.targets[0];
     h.run(1.3);
-    const g = e.findBuff(`blaze2:ground:${u.id}`);
+    const g = e.findBuff('blaze2:ground');
     assert.ok(g, 'standing on a burning tile');
     approx(g.mods.moveMul, 1 + bb.move_speed);
     const ground = tagged(h, u, 'blazeGround', e);
@@ -363,7 +363,7 @@ test('烛煌 S2 沸血燎原: BAT +0.9 s, ATK +, 3 targets, −5 % max HP per at
     approx(burn.amount, arts.amount * bb.element_damage_scale, 'ground 灼燃');
     assert.ok(h.runUntil(() => !u.skill.active, 60));
     h.run(0.6);
-    assert.equal(e.findBuff(`blaze2:ground:${u.id}`), null, 'the tiles go out with the skill');
+    assert.equal(e.findBuff('blaze2:ground'), null, 'the tiles go out with the skill');
     done(h);
   }
 });
