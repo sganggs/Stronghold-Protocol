@@ -334,6 +334,27 @@ test('烛煌 S1 炙手之援: the highest-max-HP op in range carries a fire aura
   }
 });
 
+test('烛煌 S1 炙手之援: the aura burns for the ATK she had when it went on, whatever her ATK is later', () => {
+  const id = 'chess_char_5_03_a';
+  const h = run({
+    defs: { enemies: { enemy_dummy: dummy('enemy_dummy') }, chess: { t_big: ally('t_big', { stats: { maxHp: 30000 } }) } },
+    units: [entry(id, 'skchr_blaze2_1', { row: 10, col: 3 }), { chessId: 't_big', row: 10, col: 5 }],
+    enemies: [{ key: 'enemy_dummy', pos: [10, 6] }],
+  });
+  const u = sel(h, id, 'skchr_blaze2_1'), big = h.unit('t_big');
+  h.step();
+  cast(h, u);
+  h.castHits(u);
+  assert.ok(big.findBuff('blaze2:aid'));
+  const atk = u.s.atk;
+  h.b.addBuff(u, { key: 'test:atk', mods: { atkPct: 1 } });
+  assert.ok(u.s.atk > atk * 1.5, 'her ATK is higher now');
+  const n = tagged(h, u, 'blazeAid').length;
+  assert.ok(h.runUntil(() => tagged(h, u, 'blazeAid').length > n, 3));
+  approx(tagged(h, u, 'blazeAid')[n].amount, atk * bbOf(u).atk_scale, 'the ATK of the cast');
+  done(h);
+});
+
 test('烛煌 S2 沸血燎原: BAT +0.9 s, ATK +, 3 targets, −5 % max HP per attack, burning tiles slow −50 % and burn per second', () => {
   for (const id of pair('03')) {
     const h = run({

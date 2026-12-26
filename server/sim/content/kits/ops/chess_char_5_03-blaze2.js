@@ -29,8 +29,8 @@ export default {
   // dying (6000 shield, no attack, no heal, 3 %/s regen) → revives at full HP and stuns nearby enemies.
   // Module (elite): ×damage_scale vs enemies in an element burst.
   // S1 炙手之援 (instant): the operator with the highest max HP in her range carries a fire aura for max_duration s —
-  // every `interval` s the enemies within range_radius of it take atk_scale × her ATK arts + element_multiplier × that
-  // damage as 灼燃损伤. S2 沸血燎原 (duration): skill range, BAT +0.9 s, ATK +, 3 targets; each attack costs
+  // every `interval` s the enemies within range_radius of it take atk_scale × her ATK (as it was when the aura went on) arts +
+  // element_multiplier × that damage as 灼燃损伤. S2 沸血燎原 (duration): skill range, BAT +0.9 s, ATK +, 3 targets; each attack costs
   // attack@hp_ratio of her max HP and leaves a burning tile under every target: ground enemies on it move −50 % and take
   // atk_scale × ATK arts + element_damage_scale × that as 灼燃损伤 per second (the tiles burn until the skill ends
   // [ASSUMED: no duration in the data]). Two 烛煌: one aura per carrier, a second cast extends the first (blaze2_s_1:
@@ -67,12 +67,12 @@ export default {
           aim: ({ battle, unit }) => battle.alliesInGrid(unit).filter((a) => isOp(a)).sort((a, b) => b.s.maxHp - a.s.maxHp || a.id - b.id).slice(0, 1),
           onCast({ battle, unit, targets: [t] }) {
             if (!t) return;
-            const r = num(bb.range_radius, 1.5);
+            const r = num(bb.range_radius, 1.5), atk = unit.s.atk;
             battle.addBuff(t, {
               key: 'blaze2:aid', refresh: 'extend', duration: num(bb.max_duration, 20), interval: Math.max(0.1, num(bb.interval, 1)), visible: true, data: { src: unit },
               onTick: ({ unit: x }) => {
                 for (const e of battle.foesInRadius(x.x, x.y, r)) {
-                  const d = battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale), type: 'arts', isSkill: true, tags: ['skill', 'blazeAid'] });
+                  const d = battle.dealDamage(unit, e, { amount: atk * num(bb.atk_scale), type: 'arts', isSkill: true, tags: ['skill', 'blazeAid'] });
                   if (d > 0 && e.alive) battle.dealDamage(unit, e, { type: 'element', element: 'burn', amount: d * num(bb.element_multiplier), tags: ['skill', 'blazeAid'] });
                 }
               },
