@@ -446,7 +446,7 @@ target, e.g. an unblocked melee enemy — the effect at once and the cooldown re
 onTick, DESIGN §35.29 / §35.52). Since §35.54, both paths restart the attack interval (`ai.js startAttackClock`) at
 max(attack interval, skill clip), so the next strike cannot land inside a longer clip [ASSUMED: the clip occupies the
 unit]; 管 / 弦 and “萨米的意志”'s custom attack loops keep the same clip deadline. A skill whose kit gives its clip's strike
-frame too (`wind`, s: 变异巨岩蛛's SummonToken, 假想敌：鳍's Discharge) is chosen as the attack would start, with a target or without
+frame too (`wind`, s: 变异巨岩蛛's SummonToken, 假想敌：鳍's Discharge, 假想敌：械's 洪流攻势) is chosen as the attack would start, with a target or without
 (`enemies.js onEnemyTurn`): the enemy stands and does not attack for the clip, the effect comes on that frame
 (`helpers.js playClip`), and a stun / freeze / sleep / 浮空, 失衡, 恐惧 or — for a skill 沉默 stops — a silence before the frame cuts
 it without effect, the cooldown running from the cut; the attack interval runs from the cast, or from the clip's end

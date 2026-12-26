@@ -269,6 +269,9 @@ function applyBound(b, e, aspd) {
   }
 }
 
+/** 【洪流攻势】 (SommonSquad) on its clip Skill_1 (3.467 s, OnAttack at 2 s), in the attack's turn; the attack interval runs from the clip's end. */
+const MECH_SQUAD = Object.freeze({ atk: true, own: true, clip: 3.467, wind: 2, resets: true });
+
 function kitMech(ab) {
   const half = ab.t['Armor.hp_ratio'];
   const halfRatio = typeof half === 'number' && half > 0 ? half : 0;
@@ -327,10 +330,12 @@ function kitMech(ab) {
       killArmors(b, e.id);
       spawnArmorPair(b, e);
     }),
-    timed(squad, (b, e) => {
+    // its targets are locked as it is cast; an SP cost (the ordinary 械) is 1 SP per s, none of it during the cast
+    squad && skill(squad, (b, e, a) => {
       if (!(squadSides > 0)) return;
       const key = sv(squad.bs, 'enemy_key') || gearKey;
-      for (const ally of squadTargets(b, squadFields)) {
+      for (const [ally, seq] of a.aimed ?? []) {
+        if (!ally.alive || ally.deploySeq !== seq) continue;
         const r0 = Number.isInteger(ally.tileR) ? ally.tileR : Math.round(ally.y);
         const c0 = Number.isInteger(ally.tileC) ? ally.tileC : Math.round(ally.x);
         for (const [dr, dc] of SQUAD_SIDES.slice(0, squadSides)) {
@@ -339,7 +344,10 @@ function kitMech(ab) {
           spawnGear(b, e, { x: c, y: r }, key);
         }
       }
-    }, { cond: (b) => squadTargets(b, squadFields).length > 0 }),
+    }, {
+      cond: (b) => squadTargets(b, squadFields).length > 0, ...(squad.cd > 0 ? {} : { cd: squad.sp, icd: squad.sp }),
+      turn: { ...MECH_SQUAD, aim: (b) => squadTargets(b, squadFields).map((u) => [u, u.deploySeq]) },
+    }),
   ];
 }
 

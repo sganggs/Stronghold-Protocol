@@ -640,7 +640,9 @@ test('械 洪流攻势: one 量变之械 on each walkable side of the highest-bl
     const h = fight({ units: [{ chessId: 't_wall', row: 9, col: 8 }] });
     put(h, key, [9, 12]);
     // Base form is an SP timer of 25 s. Hidden form's cooldown is ready immediately (icd 0).
-    h.run(key === MECH ? 25.1 : 0.2);
+    // The gears come on the 2 s frame of the cast, which takes an attack's turn.
+    h.runUntil(() => living(h, GEAR).length > 0, 32);
+    assert.ok(h.b.time > (key === MECH ? 27 : 2), key);
     const wall = h.allies()[0];
     const sides = [[1, 0], [0, 1], [-1, 0], [0, -1]]
       .map(([dr, dc]) => [wall.tileR + dr, wall.tileC + dc])

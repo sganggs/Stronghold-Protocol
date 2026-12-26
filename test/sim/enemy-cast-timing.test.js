@@ -1,5 +1,6 @@
 // test/sim/enemy-cast-timing.test.js — skills an enemy plays on a clip of their own: when they are cast, when they strike, what cuts them
-// (server/sim/content/enemies.js onEnemyTurn, enemies/helpers.js playClip). Frames are counted from the cast, 30 per second.
+// (server/sim/content/enemies.js onEnemyTurn, enemies/helpers.js playClip). Ticks are counted from the cast, 30 per second: the
+// strike frame n of a clip is reached in the (n + 1)th tick (server/sim/attackClock.js reachTicks).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -30,7 +31,7 @@ function ticks(h, cond, max = 3000) {
   return n;
 }
 
-test('变异巨岩蛛: SummonToken takes the attack\'s turn, target or none, stands for its 1 s clip and summons on frame 18', () => {
+test('变异巨岩蛛: SummonToken takes the attack\'s turn, target or none, stands for its 1 s clip and summons in the 18th tick', () => {
   for (const [key, child] of [['enemy_1133_harchn', 'enemy_1137_plasm'], ['enemy_1133_harchn_2', 'enemy_1138_tumor']]) {
     for (const units of [[], [{ chessId: 't_wall', row: 9, col: 6 }]]) {
       const h = field({ units });
@@ -74,18 +75,18 @@ test('变异巨岩蛛: SummonToken waits for an attack under way, and a stun or 
   assert.equal(h.b.errors.length, 0);
 });
 
-test('假想敌：鳍: Discharge needs an operator in its circle, strikes those of its cast on frame 73 of a clip it stands for, and the attack interval runs from the clip\'s end', () => {
+test('假想敌：鳍: Discharge needs an operator in its circle, strikes those of its cast in the 74th tick of a clip it stands for, and the attack interval runs from the clip\'s end', () => {
   for (const key of ['enemy_9037_aceel', 'enemy_9037_aceel_2']) {
     const h = field({ units: [{ chessId: 't_wall', row: 9, col: 7 }, { chessId: 't_def', row: 10, col: 7 }] });
     const e = put(h, key, [9, 7]), side = h.allies()[1], sk = skillOf(e, 'Discharge');
     const hits = [];
     h.b.on('damaged', (c) => { if (c.source === e && !c.dmg.isAttack && c.target === side) hits.push(h.b.tickCount); });
     ticks(h, () => sk.casts === 1);
-    const at = h.b.tickCount, attacks = e.stats.attacks;
+    const at = h.b.tickCount - 1, attacks = e.stats.attacks;
     hits.length = 0;   // (its attack's chain, before)
     assert.ok(h.b.time >= sk.icd - 1e-6 && e.swing === null, key);
     ticks(h, () => hits.length > 0);
-    assert.equal(hits[0] - at, 73, key);
+    assert.equal(hits[0] - at, 74, key);
     ticks(h, () => !!e.swing);
     assert.equal(e.stats.attacks, attacks);
     assert.ok(Math.abs((h.b.tickCount - at) / 30 - 2.933 - e.s.interval) < 0.07, `${key}: ${(h.b.tickCount - at) / 30}`);
@@ -107,4 +108,28 @@ test('假想敌：鳍: a silence before the strike frame cuts Discharge', () => 
   h.run(2);
   assert.equal(u.stats.taken, 0);
   assert.ok(sk.left > sk.cd - 2.1 && sk.left < sk.cd);
+});
+
+test('假想敌：械: 洪流攻势 takes the attack\'s turn and its gears come in the 61st tick, around where the operators locked by the cast stand', () => {
+  for (const key of ['enemy_9029_acfnc', 'enemy_9029_acfnc_2']) {
+    const h = field({ units: [{ chessId: 't_wall', row: 9, col: 4 }] });
+    const e = put(h, key, [9, 10]), sk = skillOf(e, 'SommonSquad'), cost = sk.sk.cd > 0 ? sk.sk.cd : sk.sk.sp;
+    ticks(h, () => sk.casts === 1);
+    assert.ok(h.b.time >= sk.icd - 1e-6 && e.swing === null, key);
+    const gears = () => h.enemies().filter((o) => o.defId === 'enemy_9028_acfncb').length, had = gears();
+    assert.equal(ticks(h, () => gears() > had), 61, key);
+    const at = h.b.time;
+    ticks(h, () => sk.casts === 2);
+    assert.ok(h.b.time - at >= cost + 1.467 - 0.05, `${key}: ${h.b.time - at}`);
+    // the locked operator left before the frame: none
+    const n = field({ units: [{ chessId: 't_wall', row: 9, col: 4 }] });
+    const e2 = put(n, key, [9, 10]);
+    ticks(n, () => skillOf(e2, 'SommonSquad').casts === 1);
+    n.run(1);
+    const before = n.enemies().length;
+    n.b.retreat(n.allies()[0], { reason: 'test' });
+    n.run(1.5);
+    assert.equal(n.enemies().length, before);
+    assert.equal(h.b.errors.length + n.b.errors.length, 0);
+  }
 });
