@@ -490,6 +490,22 @@ test('歌蕾蒂娅 S3: the skill-end 捕网 has radius 1, the tornado 1.5 (PRTS 
   checkInvariants(h.b);
 });
 
+test('歌蕾蒂娅 S3: no normal attack while it runs', () => {
+  const id = 'chess_char_4_12_a';
+  const h = makeBattle({ defs: { enemies: { enemy_dummy: dummy() } }, units: [{ chessId: id, row: 10, col: 3 }], timeLimit: 200, autoFinish: false,
+    hooks: ['attack'], captureNoisy: true });
+  h.step();
+  const u = h.unit(id);
+  h.spawn('enemy_dummy', { pos: [10, 4] });
+  const attacks = () => noisy(h, 'attack').filter((c) => c.attacker === u).length;
+  assert.ok(h.runUntil(() => attacks() > 0, 10));
+  assert.ok(u.skill.activate('test', { free: true }));
+  const a0 = attacks();
+  h.runUntil(() => !u.skill.active, 20);
+  assert.equal(attacks(), a0);
+  assert.ok(h.runUntil(() => attacks() > a0, 3), 'again once it is over');
+});
+
 test('歌蕾蒂娅 阿戈尔的波涛: 深海猎人 regen 2.5 %/s and −25 % damage from 海怪; elite drag damage', () => {
   const id = 'chess_char_4_12_a', t0 = D(id).talents[0].bb;
   const sea = withTags(dummy({ key: 'enemy_sea', atk: 0 }), ['seamonster']);
