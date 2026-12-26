@@ -14,7 +14,8 @@ export default {
   // the owner's ACTIVE_RANGE rule on top of it (2026-10-05): its running range 3-2 strictly contains her 2-2, so it casts
   // as soon as an enemy is inside the 3-2 — the data rule (rule ACTIVE_RANGE, customRangeGrid the 3-2), which this spec
   // reads (PR #12's DEFAULT line is gone: it would have kept the 2-2).
-  // 细胞活性抑制剂: attacks inflict `damage` arts per `interval` s for `duration` s (damage_seamonster vs 【海怪】).
+  // 细胞活性抑制剂: attacks inflict `damage` arts per `interval` s for `duration` s (damage_seamonster vs 【海怪】); one per
+  // enemy for every 深巡, a later hit extends it (udflow_t_1: `overrideType` EXTEND).
   // Elite module (SPT-X): stealth of enemies inside the range is cancelled.
   // Alternate S1 侵袭破坏应对 (重装 ⇒ TAKE_DAMAGE trigger from data): ATK +atk, DEF +def.
   chess_char_1_04_a: (bb, chess, def) => {
@@ -35,7 +36,7 @@ export default {
           const sea = (ctx.target.def?.tags || []).includes('seamonster');
           const amount = sea ? num(t.damage_seamonster, num(t.damage) * 2) : num(t.damage);
           battle.addBuff(ctx.target, {
-            key: `udflow:dot:${unit.id}`, duration: dur, interval: iv, refresh: 'extend', source: unit, visible: false,
+            key: 'udflow:dot', duration: dur, interval: iv, refresh: 'extend', source: unit, visible: false,
             onTick: ({ battle: b, unit: e }) => b.dealDamage(unit, e, { amount, type: 'arts', canDodge: false, tags: ['dot'] }),
           });
         }, { owner: unit });

@@ -59,3 +59,21 @@ test('莫斯提马 主观缓时: one slow per enemy, the first copy\'s; the othe
   assert.deepEqual(held(e, 'mostma:slow').map((x) => [x.source, x.mods.moveMul]), [[b, 1 + b.def.talents[1].bb.move_speed * b.skill.bb.talent_scale]]);
   done(h);
 });
+
+test('深巡 细胞活性抑制剂: one DoT per enemy; the other copy\'s hit extends it', () => {
+  const id = 'chess_char_1_04_a';
+  const h = field([{ uid: 1, chessId: id, row: 10, col: 3 }, { uid: 2, chessId: id, row: 9, col: 3 }]);
+  const [a, b] = [h.unit(1), h.unit(2)], t = a.def.talents[0].bb, e = foe(h, 10, 4);
+  const hit = (u) => h.b.dealDamage(u, e, { amount: 1, type: 'phys', isAttack: true });
+  hit(a);
+  h.run(1.5);
+  hit(b);
+  const dots = held(e, 'udflow:dot');
+  assert.deepEqual(dots.map((x) => x.source), [a]);
+  close(dots[0].timeLeft, t.duration, 'extended to the full duration', 0.05);
+  h.run(t.duration + 1);
+  const ticks = damageOf(h, 'dot');
+  assert.equal(ticks.length, Math.floor((1.5 + t.duration) / t.interval), 'one tick a second');
+  assert.ok(ticks.every((c) => c.source === a));
+  done(h);
+});
