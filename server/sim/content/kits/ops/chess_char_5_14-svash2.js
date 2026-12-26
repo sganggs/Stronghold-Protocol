@@ -29,6 +29,8 @@ export default {
   // they redeploy (≤2).
   // T1 开放性开局: ops left of the eye and himself: +4 SP at deployment, redeploy time −20 %.
   // T2 雪境先驱: Kjerag ops freeze-immune, DEF +60, 1.5 % max HP/s regen; doubled after 15 s on the field.
+  // The waiting area is ordered by what each operator costs to deploy now (costOf: cuts and multipliers in), which places the
+  // eye among them and says which card is next to it and which are left of it.
   // The eye follows the selected skill (its overrideTokenKey: S1 eagle1 cost 16, S2 eagle2 14, S3 eagle3 19).
   // S1 周旋的谋略 (instant): +cost DP at once; the waiting op nearest to the eye gets −[deck].cost redeploy cost (same pick
   // as S2) and a barrier of [deck].shield × his max HP when it redeploys.
@@ -55,12 +57,14 @@ export default {
     const eyeId = chess?.skill?.overrideTokenKey ?? talentRec(chess, 0)?.tokenKey ?? 'token_10057_svash2_eagle2';
     const n = Math.max(1, num(bb.max_target, 6)), maxStacks = Math.max(1, num(bb.max_stack_cnt, 2));
     const PREF = ['WARRIOR', 'CASTER', 'SNIPER'];
+    /** What deploying `a` costs now: its base cost × its cost multiplier (Battle.redeploy). */
+    const costOf = (a) => a.base.cost * num(a.s.costMul, 1);
     /** Waiting (knocked-out) ops of his player split around the eye cost, and the one nearest to the eye (right side first). */
     const waitingArea = (battle, unit) => {
       const eye = unit.mem.eyeCost ?? 0;
       const waiting = battle.allyUnits.filter((a) => isOp(a) && a !== unit && a.ownerId === unit.ownerId && !a.alive && !a.removed);
-      const right = waiting.filter((a) => a.base.cost >= eye).sort((a, b) => a.base.cost - b.base.cost || a.id - b.id);
-      const left = waiting.filter((a) => a.base.cost < eye).sort((a, b) => b.base.cost - a.base.cost || a.id - b.id);
+      const right = waiting.filter((a) => costOf(a) >= eye).sort((a, b) => costOf(a) - costOf(b) || a.id - b.id);
+      const left = waiting.filter((a) => costOf(a) < eye).sort((a, b) => costOf(b) - costOf(a) || a.id - b.id);
       const pick = right.find((a) => PREF.includes(a.def?.profession)) ?? right[0] ?? left[0] ?? null;
       return { waiting, right, left, pick };
     };
@@ -126,7 +130,7 @@ export default {
               unit.mem.svashSwapped = true;
               const { waiting } = waitingArea(battle, unit);
               const baseCost = (a) => a.mem.svashCostBase ?? a.base.cost;
-              const byCost = waiting.slice().sort((a, b) => baseCost(b) - baseCost(a) || a.id - b.id);
+              const byCost = waiting.slice().sort((a, b) => costOf(b) - costOf(a) || a.id - b.id);
               const hi = byCost.find((a) => PREF.includes(a.def?.profession)) ?? byCost[0];
               const lo = byCost.filter((a) => a !== hi).pop();
               if (hi && lo && baseCost(hi) !== baseCost(lo)) {
@@ -152,7 +156,7 @@ export default {
       talents: [
         { install(battle, unit) { // 开放性开局 (CSR-X stages 2 / 3: + ATK, see the header)
           const sp = num(t0.sp), mul = num(t0.respawn_time, 1), atk = num(t0.atk);
-          const left = (a) => isOp(a) && a.ownerId === unit.ownerId && (a === unit || a.base.cost < num(unit.mem.eyeCost));
+          const left = (a) => isOp(a) && a.ownerId === unit.ownerId && (a === unit || costOf(a) < num(unit.mem.eyeCost));
           const gift = (a) => {
             if (sp > 0 && a.skill) a.skill.gainSp(sp, 'talent');
             if (atk) battle.addBuff(a, { key: 'svash2:open', mods: { atkPct: atk }, source: unit, tags: ['talent'] });
@@ -236,7 +240,7 @@ export default {
         if (firstCut > 0) battle.on('battleStart', () => {
           if (!(unit.deploySeq > 0)) return;
           const squad = battle.allyUnits.filter((a) => isOp(a) && a !== unit && a.ownerId === unit.ownerId && !a.removed);
-          squad.sort((a, b) => a.base.cost - b.base.cost || a.id - b.id);
+          squad.sort((a, b) => costOf(a) - costOf(b) || a.id - b.id);
           cutCost(squad[0], firstCut);
         }, { owner: unit });
       },

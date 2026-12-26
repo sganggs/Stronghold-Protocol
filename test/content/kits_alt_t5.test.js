@@ -1006,6 +1006,23 @@ test('凛御银灰 S1 周旋的谋略: +10 DP; the waiting op nearest to the eye
   }
 });
 
+test('凛御银灰: the waiting area goes by what each operator costs to deploy now, cost multipliers included', () => {
+  const id = 'chess_char_5_14_a';
+  const guard = (key, cost) => ally(key, { profession: 'WARRIOR', stats: { cost, respawnTime: 999 } });
+  const h = run({
+    defs: { chess: { t_20: guard('t_20', 20), t_24: guard('t_24', 24) }, enemies: { enemy_dummy: dummy('enemy_dummy') } },
+    units: [entry(id, 'skchr_svash2_1', { row: 10, col: 4 }), { chessId: 't_20', row: 12, col: 3 }, { chessId: 't_24', row: 12, col: 5 }],
+    enemies: [{ key: 'enemy_dummy', pos: [10, 5] }], flags: { dpPerSec: 0 },
+  });
+  const u = sel(h, id, 'skchr_svash2_1'), a = h.unit('t_20'), b = h.unit('t_24'), cut = bbOf(u)['svash2_s_1[deck].cost'];
+  h.step();
+  h.b.addBuff(b, { key: 'test:cost', mods: { costMul: 0.7 }, persist: true, allowDead: true });   // 24 × 0.7 = 16.8, next to the eye's 16
+  for (const x of [a, b]) h.b.dealDamage(null, x, { amount: 1e9, type: 'true' });
+  cast(h, u);
+  assert.deepEqual([a.base.cost, b.base.cost], [20, 24 - cut], 'the one that costs 16.8 now is nearest to the eye');
+  done(h);
+});
+
 test('凛御银灰 S1 周旋的谋略 (AUTO): fires as soon as SP is full — no enemy, no attack needed (like 伺夜 S1; playtest #6 review)', () => {
   for (const id of pair('14')) {
     const h = run({ units: [entry(id, 'skchr_svash2_1', { row: 10, col: 4 })], flags: { dpPerSec: 0 } });
