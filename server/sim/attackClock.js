@@ -50,8 +50,8 @@ export const clipScale = (dur, T, max = 1) => Math.max(0.1, max < 0 ? T / dur : 
 export function swingPlan(c, T, first = false, phase = 0) {
   if (!c || !(c.dur > 0)) return { wind: 0, end: waitTicks(T), full: true };
   const clip = !first && c.then ? c.then : c;
-  const scale = clipScale(clip.dur, T, c.max);
-  const D = c.fill ? T : clip.dur * scale, all = waitTicks(D);
+  const dur = clipTicks(clip.dur) * TICK, scale = clipScale(dur, T, c.max);
+  const D = c.fill ? T : dur * scale, all = waitTicks(D);
   let wind = c.shot != null || c.life != null ? all : 0;
   if (c.delay != null) wind = Math.min(all, waitTicks(c.fill ? c.delay : c.delay * scale));
   else if (clip.hit != null) {

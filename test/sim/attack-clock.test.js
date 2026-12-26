@@ -46,6 +46,8 @@ test('swingPlan: the strike, the end and whether the attack fills its interval',
   assert.deepEqual(plan({ then: { dur: 0.8, hit: 0.3 } }, 2), [10, 24, false], '… and another for those that follow at once');
   assert.deepEqual(plan({ loop: 1 }, 1, false, 20), [26, 30, true], 'a clip that runs on by itself, 20 ticks in: its next strike frame');
   assert.deepEqual(plan({ hit: undefined, shot: 0 }, 2), [30, 30 + 1, false], 'no strike frame: waited for in vain, it strikes as the time is up');
+  assert.deepEqual(plan({ dur: 2.667, hit: 0.533 }, 2.5), [16, 75, true], 'the data has three decimals of 80 and 16 frames: hurried to 75, it strikes on the 15th (早露 at attack speed 96)');
+  assert.deepEqual(plan({ dur: 1.167, hit: 0.5, max: -1 }, 1.4), [19, 42, true], '… as in a clip slowed down: 35 and 15 frames, on the 18th');
   assert.deepEqual(swingPlan(null, 2), { wind: 0, end: 60, full: true }, 'no clip known: it strikes as it starts');
 });
 

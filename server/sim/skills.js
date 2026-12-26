@@ -125,8 +125,8 @@ const ANY_ENEMY = Object.freeze({ canHitFly: true });
 export function clientCast(def, T) {
   const c = def?.skillCasts?.[String(def.skill?.index ?? 0)];
   if (!c) return null;
-  const byClip = c.by === 'clip', max = c.fit === 'stretch' ? -1 : c.max ?? 1, own = byClip ? c.time ?? c.dur : T;
-  const k = clipScale(c.dur, own, max), ticks = waitTicks(c.dur * k);
+  const dur = clipTicks(c.dur) * TICK, byClip = c.by === 'clip', max = c.fit === 'stretch' ? -1 : c.max ?? 1, own = byClip ? c.time ?? dur : T;
+  const k = clipScale(dur, own, max), ticks = waitTicks(dur * k);
   return { time: (ticks + (c.own ? 1 : 0)) * TICK, hits: c.hits.map((h) => Math.min(ticks, reachTicks(clipTicks(h) * k)) * TICK), aim: c.aim, own: c.own,
     speed: 1 / k, clip: { dur: c.dur, max, ...(c.shot != null ? { shot: c.shot } : c.life != null ? { life: c.life } : null) }, T: own };
 }

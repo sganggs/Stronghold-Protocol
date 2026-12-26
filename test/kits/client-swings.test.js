@@ -89,3 +89,11 @@ test('a clip the client plays faster than it was made strikes sooner: 铃兰 S2 
   const wind = (key) => Math.round(attackWindup({ def: normalizeEnemy(key, DATA[1].enemies[key]), s: { interval: 3 } }) * 30);
   assert.deepEqual(['enemy_1104_lfkght', 'enemy_1104_lfkght_3', 'enemy_1288_duskls', 'enemy_1288_duskls_2', 'enemy_1292_duskld'].map(wind), [21, 21, 12, 12, 11]);
 });
+
+test('早露 at attack speed 120: her 80-frame clip in 60 frames, its strike frame 16 on the 12th, so the 13th tick', () => {
+  const { h, u } = field('早露', 1, { aspd: 120, at: 2 });
+  u.skill.sp = 0;
+  const first = u.swing;   // (under way before the buff)
+  h.runUntil(() => u.swing && u.swing !== first, 5);
+  assert.equal(u.swing.wind, 13);
+});
