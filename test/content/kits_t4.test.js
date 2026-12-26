@@ -462,7 +462,7 @@ test('歌蕾蒂娅 S3: binds the farthest target, tornado pulses 85 % ATK arts e
   approx(far.findBuff(`glady:slow:${u.id}`).mods.moveMul, 1 + bb.move_speed, 1e-9);
   const x0 = far.x;
   h.runUntil(() => !u.skill.active, 20);
-  const pulses = dmgBy(h, u, (c) => c.dmg?.tags?.includes('tornado') && c.target === far);
+  const pulses = dmgBy(h, u, (c) => c.dmg?.tags?.includes('tornado') && c.target === far).slice(1);   // after the one at once
   assert.equal(pulses.length, Math.floor(D(id).skill.duration / bb.interval + 1e-9), 'one pulse every 1.5 s');
   approx(pulses[0].amount, u.s.atk * bb.atk_scale, 1e-6);
   assert.ok(far.x < x0 - 0.3, 'pulled towards her at the end');
@@ -478,6 +478,7 @@ test('歌蕾蒂娅 S3: the skill-end 捕网 has radius 1, the tornado 1.5 (PRTS 
   h.step();
   assert.ok(u.skill.activate('test', { free: true }));
   assert.deepEqual([u.mem.tornado.x, u.mem.tornado.y], [6, 10]);
+  h.step();   // the first pull
   const at = (x, y) => { const e = h.spawn('enemy_dummy', { pos: [10, 6] }); e.x = x; e.y = y; return e; };
   const inner = at(6, 9.1), outer = at(6, 11.25);   // 0.9 and 1.25 from the centre
   h.step();
@@ -488,6 +489,22 @@ test('歌蕾蒂娅 S3: the skill-end 捕网 has radius 1, the tornado 1.5 (PRTS 
   assert.ok(Math.hypot(inner.x - p0[0], inner.y - p0[1]) > 0.3, 'the net pulls the enemy 0.9 from the centre');
   assert.deepEqual([outer.x, outer.y], [p0[2], p0[3]], 'the one 1.25 from the centre stays: outside the net');
   checkInvariants(h.b);
+});
+
+test('歌蕾蒂娅 S3: the tornado pulls at once, then every 1.5 s: 6 times', () => {
+  const id = 'chess_char_4_12_a';
+  const h = makeBattle({ defs: { enemies: { enemy_dummy: dummy() } }, units: [{ chessId: id, row: 10, col: 3 }], timeLimit: 200, autoFinish: false,
+    hooks: ['damaged'], captureNoisy: true });
+  h.step();
+  const u = h.unit(id);
+  const e = h.spawn('enemy_dummy', { pos: [10, 6] });
+  h.step();
+  assert.ok(u.skill.activate('test', { free: true }));
+  const t0 = h.b.time;
+  h.runUntil(() => !u.skill.active, 20);
+  const pulses = dmgBy(h, u, (c) => c.dmg?.tags?.includes('tornado') && c.target === e);
+  assert.equal(pulses.length, 6);
+  pulses.forEach((c, i) => assert.ok(Math.abs(c.t - t0 - D(id).skill.bb.interval * i) < 0.04, `pull ${i + 1} at ${c.t - t0} s`));
 });
 
 test('歌蕾蒂娅 S3: no normal attack while it runs', () => {
@@ -1264,7 +1281,7 @@ test('elite (精锐) kits read the Lv7 blackboard: skill magnitudes differ from 
       h.step();
       const x0 = side.x, y0 = side.y;
       u.skill.activate('test', { free: true });
-      h.run(D(id).skill.bb.interval + 0.1);
+      h.run(1);   // the first pull, at once
       return Math.hypot(side.x - x0, side.y - y0);
     };
     approx(pulled('chess_char_4_12_b'), Math.SQRT2 - 0.05, 0.02);

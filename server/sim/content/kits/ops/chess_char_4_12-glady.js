@@ -56,7 +56,7 @@ export default withDefaults({
         onStart({ battle, unit, skill }) {
           const foes = targetsInRange(battle, unit).sort((a, b) => bodyDist(b, unit.x, unit.y) - bodyDist(a, unit.x, unit.y) || a.id - b.id);
           const t = foes[0];
-          unit.mem.tornado = t ? { x: t.x, y: t.y, acc: 0 } : null;
+          unit.mem.tornado = t ? { x: t.x, y: t.y, acc: iv } : null;   // the first pull comes at once (projectile_chr_glady_s3_2 `_waitFirstPeriod` 0)
           if (!t) return;
           battle.applyStatus(t, 'bind', { duration: skill.duration, source: unit });
           battle.fx('tornado', { x: t.x, y: t.y, id: unit.id, r: R, duration: skill.duration });
@@ -66,8 +66,9 @@ export default withDefaults({
           if (!T) return;
           const inside = battle.foesInRadius(T.x, T.y, R);
           for (const e of inside) pulse(battle, e, `glady:slow:${unit.id}`, { moveMul: Math.max(0, 1 + num(bb.move_speed, -0.5)) });
+          const due = T.acc + 1e-9 >= iv;
           T.acc += dt;
-          if (T.acc + 1e-9 < iv) return;
+          if (!due) return;
           T.acc -= iv;
           for (const e of inside) {
             if (!e.alive || e.s.flags.untargetable) continue;
