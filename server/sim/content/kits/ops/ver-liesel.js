@@ -1,10 +1,13 @@
 // server/sim/content/kits/ops/ver-liesel.js — 复奏 (char_4031_liesel), 规程·序列Ⅰ.
 // Splash-caster radius stays with the profession. The talent multiplies an attack (main and splash) when
-// enough enemies stand in that splash. S2 is an instant cast, so the same check is done per strike.
+// enough enemies stand in that splash. S2 is an instant cast, so the same check is done per strike, as it lands.
 
 /** [ASSUMED] 溅射范围扩大 has no radius in the chess blackboard. 夕 S1 uses 1.7 for the same words (PRTS 溅射半径扩大至1.7). */
 const LIESEL_SPLASH = 1.7;
+/** S2's strikes land this long after they leave, whatever the distance (projectile_chr_liesel_s2_1 … _3 `_lifeTime`); the last two leave a tick later. */
+const LIESEL_FLIGHT = Object.freeze([1.2, 1.6 + TICK, 2 + TICK]);
 
+import { TICK } from '../../../constants.js';
 import { enemiesInGrid, num, talentBb, up } from '../shared/tier1.js';
 import { chargeKind, kitSkills } from '../shared/version.js';
 
@@ -30,35 +33,40 @@ function liesel(_bb, chess) {
       const dotDur = Math.round(num(sbb['liesel_s_2[dot].duration']));
       return {
         kind: 'instant',
-        cast: 'client',   // the three strikes on the clip's strike frame, at whoever is there then (§37.548)
+        cast: 'client',   // the three strikes leave on the clip's strike frame, at whoever is there then (§37.548)
         aim: ({ battle, unit }) => enemiesInGrid(battle, unit, null, { n }),
         onCast({ battle, unit, targets }) {
-          const hit = new Set();
-          for (const e of targets) {
-            if (!e?.alive) continue;
-            const cluster = battle.foesInRadius(e.x, e.y, LIESEL_SPLASH, true);
-            // [ASSUMED] the expanded radius applies to this instant cast, and one enemy can take several strikes' splashes.
-            const mul = hasTalent && cluster.length >= minN ? boost : 1;
-            const amount = unit.s.atk * scale * mul;
-            battle.dealDamage(unit, e, { amount, type: 'arts', isSkill: true, tags: ['skill', 'liesel:cast'] });
-            hit.add(e.id);
-            for (const o of cluster) {
-              if (o === e || !o.alive) continue;
-              battle.dealDamage(unit, o, { amount, type: 'arts', isSkill: true, isSplash: true, tags: ['skill', 'liesel:cast'] });
-              hit.add(o.id);
-            }
-          }
-          // [ASSUMED] the DoT snapshots ATK at cast and stops when she leaves. The first tick is one second later.
-          if (!(dotDur > 0) || !(dotScale > 0) || !hit.size) return;
-          const snap = unit.s.atk;
-          let ticks = 0;
-          battle.every(1, (b, sc) => {
-            if (!up(unit) || ++ticks > dotDur) { sc.cancel(); return; }
-            for (const foe of b.enemies) {
-              if (!hit.has(foe.id) || !foe.alive) continue;
-              b.dealDamage(unit, foe, { amount: snap * dotScale, type: 'arts', isSkill: true, tags: ['skill', 'liesel:dot', 'dot'] });
-            }
-          }, { owner: unit });
+          // one DoT an enemy (liesel_s_2[dot]: overrideType EXTEND, takeSnapshotWhenExtend): another strike prolongs it and takes her ATK
+          // anew. [ASSUMED] it stops when she leaves. The first tick is one second after the first strike.
+          const burn = (foe) => {
+            if (!(dotDur > 0) || !(dotScale > 0) || !foe.alive) return;
+            const dot = battle.addBuff(foe, {
+              key: `liesel:dot:${unit.id}`, duration: dotDur, interval: 1, refresh: 'extend', source: unit,
+              onTick({ battle: b, unit: f, buff }) {
+                if (!up(unit)) { b.removeBuff(f, buff); return; }
+                b.dealDamage(unit, f, { amount: buff.data.atk * dotScale, type: 'arts', isSkill: true, tags: ['skill', 'liesel:dot', 'dot'] });
+              },
+            });
+            if (dot) dot.data.atk = unit.s.atk;
+          };
+          const seq = unit.deploySeq;
+          targets.forEach((e, i) => {
+            if (!e?.alive) return;
+            battle.addProjectile({
+              from: unit, target: e, life: LIESEL_FLIGHT[Math.min(i, LIESEL_FLIGHT.length - 1)], visual: 'none', source: unit, hitDead: true,
+              onHit({ target, x, y }) {
+                if (!up(unit) || unit.deploySeq !== seq) return;   // _stopWhenSourceInvalid
+                const cluster = battle.foesInRadius(x, y, LIESEL_SPLASH, true);
+                // [ASSUMED] the expanded radius applies to this instant cast, and one enemy can take several strikes' splashes.
+                const amount = unit.s.atk * scale * (hasTalent && cluster.length >= minN ? boost : 1);
+                for (const o of target ? [target, ...cluster.filter((c) => c !== target)] : cluster) {
+                  if (!o.alive) continue;
+                  battle.dealDamage(unit, o, { amount, type: 'arts', isSkill: true, isSplash: o !== target, tags: ['skill', 'liesel:cast'] });
+                  burn(o);
+                }
+              },
+            });
+          });
         },
       };
     }

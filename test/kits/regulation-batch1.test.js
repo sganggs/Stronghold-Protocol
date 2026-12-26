@@ -219,17 +219,20 @@ describe('regulation batch 1 kits', { concurrency: 1 }, () => {
     const b = foe(h, [11, 7], { hpMul: 80 });
     h.step();
     cast(u);
+    u.atkCd = 1e9;
     h.castHits(u);
+    h.run(1.15);
+    close(a.hp, a.s.maxHp, 0.05, 'still in flight');
+    h.step(3);
     const one = u.s.atk * s2.atk_scale;
+    assert.equal([a, b].filter((e) => e.hp < e.s.maxHp).length, 1, 'the first strike lands alone, 1.2 s after it left');
+    h.run(0.42);
     close(a.s.maxHp - a.hp, one, 0.05, 'liesel far a');
     close(b.s.maxHp - b.hp, one, 0.05, 'liesel far b');
-    const ha = a.hp;
-    const hb = b.hp;
-    u.atkCd = 1e9;
-    h.run(1.15);
     const dot = u.s.atk * s2['liesel_s_2[dot].atk_scale'];
-    close(ha - a.hp, dot, 0.05, 'liesel dot a');
-    close(hb - b.hp, dot, 0.05, 'liesel dot b');
+    h.run(8);
+    close(a.s.maxHp - a.hp, one + dot * 6, 0.05, 'liesel dot a');
+    close(b.s.maxHp - b.hp, one + dot * 6, 0.05, 'liesel dot b');
 
     const h2 = field(t, [{ charId: 'char_4031_liesel', row: 10, col: 5, skillIndex: 1 }]);
     const u2 = h2.unit(1);
@@ -239,11 +242,23 @@ describe('regulation batch 1 kits', { concurrency: 1 }, () => {
     const control = foe(h2, [9, 9], { hpMul: 20 });
     h2.step();
     cast(u2);
+    u2.atkCd = 1e9;
+    const direct = new Map([c1, c2, c3].map((e) => [e, 0])), dots = new Map(direct);
+    h2.battle.on('damaged', ({ source, target, amount, dmg }) => {
+      if (source !== u2) return;
+      const sum = dmg.tags.includes('liesel:dot') ? dots : direct;
+      sum.set(target, sum.get(target) + amount);
+    });
     h2.castHits(u2);
-    const hit = u2.s.atk * s2.atk_scale * boost * 3;
-    close(c1.s.maxHp - c1.hp, hit, 0.05, 'liesel cluster 1');
-    close(c2.s.maxHp - c2.hp, hit, 0.05, 'liesel cluster 2');
-    close(c3.s.maxHp - c3.hp, hit, 0.05, 'liesel cluster 3');
+    const hit = u2.s.atk * s2.atk_scale * boost;
+    h2.run(1.1);
+    for (const n of [0, 1, 2]) {
+      for (const [e, sum] of direct) close(sum, n * hit, 0.05, `${e.id}: ${n} strikes landed`);
+      h2.run(n === 0 ? 0.2 : 0.4);
+    }
+    h2.run(8);
+    for (const [e, sum] of direct) close(sum, 3 * hit, 0.05, `${e.id}: three strikes`);
+    for (const [e, sum] of dots) close(sum, 6 * u2.s.atk * s2['liesel_s_2[dot].atk_scale'], 0.05, `${e.id}: one DoT of 6 ticks`);
     assert.equal(control.hp, control.s.maxHp);
   });
 

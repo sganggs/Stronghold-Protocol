@@ -155,6 +155,7 @@ test('规程 复奏 S2 direct and tick damage are skill damage', (t) => {
   const h = armoredBattle('chess_char_2_07_a', { skillIndex: 1 });
   h.step();
   const liesel = h.unit(1);
+  liesel.atkCd = 999;
   const target = h.spawn('k1_armored', { pos: [10, 5] });
   h.step();
   assert.ok(liesel.skill.gainSp(liesel.skill.spCost, 'test') > 0);
@@ -164,6 +165,7 @@ test('规程 复奏 S2 direct and tick damage are skill damage', (t) => {
   });
   assert.equal(liesel.skill.activate('test'), true);
   h.castHits(liesel);
+  h.run(1.25);
   assert.ok(hits.length > 0, 'S2 cast damages its selected target');
   assert.ok(hits.every((dmg) => dmg.isSkill), 'S2 cast and DoT are skill damage');
   h.run(1.05);
