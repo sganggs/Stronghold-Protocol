@@ -8,7 +8,7 @@
 import { hypot, sin, cos } from '../../detmath.js';
 import { ALLY_COLLIDER_RADIUS, PROJECTILE_SPEEDS, MOVE_SCALE } from '../../constants.js';
 import { canTargetAlly, areaSelectable } from '../../targeting.js';
-import { isHpLoss } from '../../attack.js';
+import { isHpLoss, periodicDamage } from '../../attack.js';
 import { attackWindup } from '../../ai.js';
 import {
   hurt, elem, areaAllies, areaAlliesInTiles, fieldAllies, targetsNear, auraAllies, remainingRoute, stayRoute, spawnChildren, nthOf, canCast, BOOM_RADIUS, auraBuff, watchDeaths,
@@ -919,6 +919,33 @@ function kitRebornCreation(ab) {
   }];
 }
 
+/** 开天汽水瓶: the trigger interval of enemy_nscola[passive]. */
+const NSCOLA_DRAIN_INTERVAL = 0.1;
+
+/**
+ * 开天汽水瓶 (enemy_10146_nscola; talent Passive, not silenceable): two buff templates run from its spawn.
+ * enemy_nscola[passive]: NoSourceDamage of `fixed_value_damage` (120) per second in 0.1 s ticks, true, no 受击回复.
+ * enemy_nscola[speed]: every `interval` (0.5 s) one more step of +`move_speed` (0.3 of the base), `max_time` (25) at most;
+ * a check that finds it blocked, stunned or bound sets the steps back to 0; while blocked the speed itself is left alone.
+ */
+function kitNscola(ab) {
+  const drain = tv(ab, 'Passive.fixed_value_damage', 120);
+  const gain = tv(ab, 'Passive.enemy_nscola[speed].move_speed', 0.3);
+  const cap = tv(ab, 'Passive.enemy_nscola[speed].max_time', 25);
+  // STUNNED / UNMOVABLE only, as kitMmstck: the engine's flags.stun also covers freeze, sleep and levitation.
+  const held = (e) => e.buffs.some((x) => x.status === 'stun' || x.status === 'bind');
+  return [{
+    iv: NSCOLA_DRAIN_INTERVAL,
+    tick(b, e) { b.dealDamage(null, e, { ...periodicDamage(drain * NSCOLA_DRAIN_INTERVAL), noSp: true }); },
+  }, {
+    iv: tv(ab, 'Passive.enemy_nscola[speed].interval', 0.5), steps: 0,
+    tick(b, e, a) {
+      a.steps = e.blockedBy || held(e) ? 0 : Math.min(cap, a.steps + 1);
+      if (!e.blockedBy) b.addBuff(e, { key: 'reg:cola', persist: true, mods: { moveMul: 1 + a.steps * gain } });
+    },
+  }];
+}
+
 /** “喷射罐” / “喷爆罐”: Attack_Begin (0.6 s) -> Attack_Loop (1.0 s, OnAttack at 0) × `Boom.attack@times` (3) -> Attack_End
  *  (0.267 s), next spray after `Boom.attack@cooldown` (4 s) from spray start [ASSUMED: exact C# channel cadence uses
  *  1.0 s Attack_Loop × times scaled by ASPD and `cooldown` from spray start; CC or losing the target ends the spray];
@@ -1659,6 +1686,7 @@ export const REGULATION_KITS = Object.freeze({
   enemy_1403_gunsho_2: same(kitGunsho),
   enemy_1405_boomer_2: kitBoomer,
   enemy_1309_mhboar_2: kitMhboar,
+  enemy_10146_nscola: kitNscola,
   enemy_10163_mnctur_2: kitMnctur,
   enemy_1436_dsdivi: kitDsdivi,
   enemy_1436_dsdivi_2: same(kitDsdivi),

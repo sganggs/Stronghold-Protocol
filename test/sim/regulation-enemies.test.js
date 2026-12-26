@@ -1220,6 +1220,23 @@ test('萨卡兹骸骨卫士长: an ally that damages it loses 40 ASPD for 5 s, n
   assert.equal(h.b.errors.length, 0);
 });
 
+test('开天汽水瓶 drains HP and gains four speed increments in two seconds', () => {
+  const h = fight({ defs: { enemies: V11.enemies, chess: CHESS } });
+  h.step();
+  const e = h.spawn('enemy_10146_nscola', { pos: [9, 12], route: { motion: 'FLY', start: [9, 12], end: [9, 2], steps: [] } });
+  h.run(2);
+  assert.equal(e.s.maxHp - e.hp, 240);
+  assert.ok(near(e.s.moveSpeed, e.base.moveSpeed * 2.2));
+  assert.ok(e.x < 12);
+  h.b.applyStatus(e, 'stun', { duration: 0.6 });
+  h.run(0.5);
+  assert.ok(near(e.s.moveSpeed, e.base.moveSpeed), 'the check during a stun drops every step');
+  h.run(0.5);
+  assert.ok(near(e.s.moveSpeed, e.base.moveSpeed * 1.3), 'then it speeds up again from the first one');
+  assert.equal(e.s.maxHp - e.hp, 360, 'the drain goes on through the stun');
+  assert.equal(h.b.errors.length, 0);
+});
+
 test('狂暴凶豕兽: weight 2; rush layers +33.3 % after the 3 s predelay; the crash on a low-ground ally and the first hit while rushing deal move speed × 800 / × 600; the hit ends the rush (PRTS)', () => {
   const KEY = 'enemy_1309_mhboar_2';
   const bb = V.enemies[KEY].talents.bb;
