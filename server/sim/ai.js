@@ -163,6 +163,19 @@ function changeBlow(u) {
 }
 
 /**
+ * The same for an enemy whose blow at its blocker is an attack ability of its own (碎骨's, 隐形弩手's …), between two attacks: the one
+ * under way when its block starts or ends is played out first (PRTS 状态机: an enemy's ATTACK / COMBAT state looks at no blocker).
+ */
+function changeFoeBlow(e, tick) {
+  const fights = !!(e.def?.attackAnim?.blocked && e.blockedBy);
+  if (fights === e.fights || e.swing || tick < e.atkEnd) return;
+  e.fights = fights;
+  const other = e.altCd;
+  e.altCd = e.atkCd;
+  e.atkCd = other;
+}
+
+/**
  * A target its swing locked that the strike still hits: alive and selectable, and of the kind the profile acts on now —
  * a heal an ally on the field, an attack an enemy (or a registered ally target): a skill that turned the attacks into
  * heals or back during the wind-up never heals an enemy nor strikes an ally. The lock of a released drone too
@@ -926,6 +939,7 @@ export function updateEnemy(b, e, dt) {
   // 「触发浮空时清除受到的推/拉力…无法陷入失衡」); while it lasts the enemy neither walks nor starts a normal attack
   if (e.s.flags.levitate && e.unbalanceUntil > b.time) e.unbalanceUntil = -Infinity;
   const unbalanced = b.time < e.unbalanceUntil - 1e-9;   // (the 1e-9: a float-summed end such as 35/30 s keeps its frame)
+  changeFoeBlow(e, b.tickCount);
   const due = foeDue(e, b.tickCount);   // (its interval runs whatever holds it: attackClock.js)
   runClock(e, b.tickCount);
   if (due) { e.atkCd = 0; e.dueAt = b.tickCount; }
@@ -1140,12 +1154,11 @@ function portalPickup(b, e) {
  * walking during the recovery), 转译基底's 特战术师 stands 2.0 s (B_Attack) though its D_Attack lasts 1.667 s — a per-form
  * clip needs the client's FORMS mapping (render/units.js) in shared data.
  * Returns the wind-up and rest (s) into `out`: an enemy with no attack clip known stands ATTACK_PAUSE after the strike
- * (the old rule), a 「不停止移动」 one (`attackMoves`: data or content) never stops.
+ * (the old rule), a 「不停止移动」 one (`attackMoves`: data or content) never stops. `c`: the clip of the attack.
  */
-export function attackStand(e, out = { wind: 0, rest: 0 }) {
+export function attackStand(e, out = { wind: 0, rest: 0 }, c = enemyClip(e)) {
   out.wind = 0; out.rest = 0;
   if (e.profile?.attackMoves ?? e.def?.attackMoves) return out;
-  const c = enemyClip(e);
   if (!c) { out.rest = ATTACK_PAUSE; return out; }
   const plan = swingPlan(c, e.s.intervalExact ?? e.s.interval);
   out.wind = plan.wind * TICK;
@@ -1156,14 +1169,15 @@ export function attackStand(e, out = { wind: 0, rest: 0 }) {
 const STAND = { wind: 0, rest: 0 };
 
 /**
- * An enemy's attack clip (data/enemies.json `attackAnim`; its blow at its blocker where that is an attack of its own, `blocked`), or null.
+ * The clip of an enemy's attack starting now (data/enemies.json `attackAnim`; its blow at its blocker where that is an attack of its own,
+ * `blocked`: 碎骨 throws a grenade on Attack and strikes its blocker on Combat_NoPre), or null.
  * One whose strike frame is not known strikes in the middle of it, as the client's own frames mostly are.
  */
 function enemyClip(e) {
   const a = e.def?.attackAnim;
   if (!a || !(a.dur > 0)) return null;
   const c = a.blocked && e.blockedBy ? a.blocked : a;
-  return c.hit != null || c.delay != null ? c : { ...c, hit: a.hit ?? a.dur / 2 };
+  return c.hit != null || c.delay != null ? c : { ...c, hit: c.dur / 2 };
 }
 
 /**
@@ -1336,7 +1350,7 @@ function enemyAttack(b, e, due) {
   // before it walks on (until 0.2.0 it walked on at once; community report of 2026-10-07 「哭狗瞬间隐匿没有后摇」). A
   // blocked enemy never walks, so the stand matters only once it is free; a stun / freeze / sleep / 浮空, hiding or a
   // displacement (失衡) ends it (updateEnemy, advanceRoute, Battle.displace)
-  e.atkStandUntil = b.time + attackStand(e, STAND).rest;
+  e.atkStandUntil = b.time + attackStand(e, STAND, sw.clip).rest;
   return false;
 }
 

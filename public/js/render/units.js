@@ -1017,7 +1017,7 @@ export class UnitView {
             beginModes: firstAttackBeginModesOf(charId),
           });
           actor.downNow = () => this._attackDown;
-        }
+        } else if (this.isEnemy) actor.setVariety(attackVarietyOf(this.info.spine || this.info.defId), this.id);   // its blow at its blocker
         actor.blockedNow = () => !!(this.flags & UF.BLOCKED);
         actor.setRunMode(this.moveFast);
         // enemies play their attack clip once per attack, then walk on (GitHub #58: the sim stands them for that clip)

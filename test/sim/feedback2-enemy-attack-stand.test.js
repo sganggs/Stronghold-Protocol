@@ -15,6 +15,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { clipTime } from '../../server/plugins/officialUnitBuilder.js';
 import { makeBattle, enemyRec, chessRec } from '../helpers/battleHarness.js';
+import { attackVarietyOf } from '../../public/js/render/attackVariety.js';
 import { TICK, ATTACK_PAUSE } from '../../server/sim/constants.js';
 import { attackStand, strikeFrames } from '../../server/sim/ai.js';
 
@@ -50,17 +51,22 @@ test('data: every enemy with a real attack clip carries it as attackAnim (the cl
     assert.equal(!!e.attackAnim, real, `${k} ${e.name}`);
     if (!real) continue;
     n++;
-    assert.equal(e.attackAnim.clip, a.loop, k);
-    const time = (t) => clipTime(sp, a.loop, t);   // (the clips the client plays faster: `anims.timing.speed`)
-    assert.equal(e.attackAnim.dur, time(sp.animations[a.loop]), k);
-    const h = sp.hits?.[a.loop];
-    if (Array.isArray(h) && h.length) assert.equal(e.attackAnim.hit, time(h[0]), k);
+    const rule = attackVarietyOf(e.spine || k)?.Default?.[a.loop];   // two clips: free, and at its blocker
+    const blow = e.attackAnim.blocked;
+    assert.equal(!!blow, !!(a.loop && sp.anims.timing?.Default?.attack && sp.anims.timing.Default.blocked), `${k}: its blow at its blocker is an ability of its own`);
+    for (const [got, clip] of [[e.attackAnim, rule?.free ?? a.loop], ...(blow ? [[blow, rule?.blocked?.clips?.[0] ?? rule?.blocked ?? a.loop]] : [])]) {
+      assert.equal(got.clip, clip, k);
+      assert.equal(got.dur, clipTime(sp, clip, sp.animations[clip]), k);   // (the clips the client plays faster: `anims.timing.speed`)
+      const h = sp.hits?.[clip];
+      if (Array.isArray(h) && h.length) assert.equal(got.hit, clipTime(sp, clip, h[0]), k);
+    }
     assert.equal(e.attackMoves, undefined, `${k}: no enemy of the mode attacks on the move`);
   }
   assert.ok(n > 200, `${n} enemies`);
   // the ranged attackers of the report
   // (with the client's timing: its shot flies 10 tiles a second, its blow at a blocker is an attack of its own, §37.557 / §37.558)
   assert.deepEqual(enemies.enemy_1019_jshoot.attackAnim, { clip: 'Attack', dur: 1, hit: 0.533, shot: 10, blocked: { clip: 'Attack', dur: 1, hit: 0.533, max: 1.1, shot: 0 } });
+  assert.deepEqual(enemies.enemy_1500_skulsr.attackAnim, { clip: 'Attack', dur: 1.1, hit: 0.467, shot: 5, blocked: { clip: 'Combat_NoPre', dur: 2.567, hit: 1.767, max: -1, shot: 0 } });
   assert.deepEqual(enemies.enemy_1168_dumage.attackAnim, { clip: 'Attack', dur: 1.2, hit: 0.633, shot: 10 });
 });
 

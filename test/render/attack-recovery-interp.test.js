@@ -341,6 +341,7 @@ test('真实隐形弩手：刚被阻挡的最新帧不继续滑动，阻挡者�
   b.push(snapFrame('test', B), 0.05);
   assert.equal(b.sample(B.t + 0.24).get(e.id).x, z[1]);
   assert.equal(b.sample(B.t + 0.24).get(e.id).vx, 0);
+  h.b.applyStatus(e, 'disarm', { duration: 1 });   // (no stand for its blow at the blocker, whose interval is its own)
   h.b.retreat(h.unit('t_wall'), { permanent: true });
   h.step(3);
   const C = h.b.snapshot();
