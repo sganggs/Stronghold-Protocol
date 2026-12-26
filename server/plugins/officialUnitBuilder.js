@@ -414,6 +414,8 @@ const TRIGGER_RENAME = { ALWAYS: 'SP_FULL', CUSTOM_RANGE_SEARCH_ENEMY: 'CUSTOM_R
  * GLOBAL_RANGE_ENEMY; 黍 S3 TRY_SEARCH_ALLY_SKILL ↔ SKILL_RANGE_ALLY + ON_TAKE_DAMAGE …). null = the list states the
  * default strategy — an enemy (the healers' row: an ally) in the attack or skill range, the rows 规程 adds for the 狙击 /
  * 术师 / 医疗 classes — and reads as no row at all. The lists no 盟约 row matches are [ASSUMED].
+ * Any one condition of a list casts the skill [ASSUMED: the table only lists them]: a list with ON_TAKE_DAMAGE keeps the
+ * strategy of its other condition and also casts on a hit (`onHit`, resolveTrigger).
  */
 const REGULATION_TRIGGER_TYPES = Object.freeze({
   ALWAYS: 'ALWAYS',
@@ -429,7 +431,7 @@ const REGULATION_TRIGGER_TYPES = Object.freeze({
   'ATTACK_RANGE_ALLY+SKILL_RANGE_ALLY': null,
   'SKILL_RANGE_ALLY+SKILL_RANGE_ENEMY': 'SEARCH',                         // 凯尔希·思衡托 S1 [ASSUMED]
   'ATTACK_RANGE_ENEMY+INVALID_IN_SKILL+SKILL_RANGE_ENEMY': null,         // 结城理 S2 [ASSUMED]
-  'CUSTOM_RANGE_ENEMY+ON_TAKE_DAMAGE': 'CUSTOM_RANGE_SEARCH_ENEMY',      // 史尔特尔 S1 / S2 [ASSUMED]
+  'CUSTOM_RANGE_ENEMY+ON_TAKE_DAMAGE': 'CUSTOM_RANGE_SEARCH_ENEMY',      // 史尔特尔 S2 / S3
 });
 
 /**
@@ -549,6 +551,10 @@ const ACTIVE_RANGE_OVER = new Set(['DEFAULT', 'SEARCH']);
  *   soon as an enemy — a heal skill: an injured ally — is inside that larger range: ACTIVE_RANGE, `customRangeGrid` = the
  *   running range, `rawRule` the official row. Other rows keep their rule (TAKE_DAMAGE waits for a hit, CUSTOM_RANGE /
  *   SKILL_RANGE / SP_FULL / … have their own range or none).
+ * A 规程 list with ON_TAKE_DAMAGE sets `onHit: true` beside the rule of its other condition: 史尔特尔 S2 / S3 CUSTOM_RANGE,
+ * 黍 S3 SKILL_RANGE on an ally, and the 重装 row's enemy in the skill range — SKILL_RANGE on the skill's own 技能范围, else
+ * SEARCH (ACTIVE_RANGE over it as for the other SEARCH rows), but for the table entries of TRIGGER_DEVIATIONS and
+ * STANDIN_TRIGGER_DEVIATIONS, which keep their rule. `rawRule` stays TAKE_DAMAGE there.
  * @param {object} skill record from buildSkill (skillId, skillType, desc, rangeGrid, bb)
  * @param {{operator?: boolean, chessId?: string, unitCharId?: string, baseGrid?: number[][]|null}} opts operator = a
  *   chess (the 技能范围 strategy is written for 干员; summons keep DEFAULT); chessId = the chess's NORMAL id, set for a
@@ -565,10 +571,10 @@ function triggerRowOf(row) {
     return null;
   }
   const type = REGULATION_TRIGGER_TYPES[key];
-  return type === null ? null : { ...row, skillTriggerType: type };
+  return type === null ? null : { ...row, skillTriggerType: type, onHit: row.skillTriggerTypes.includes('ON_TAKE_DAMAGE') };
 }
 
-function resolveTrigger(ctx, char, charId, skillIdx, skill, { operator = false, chessId = null, unitCharId = null, baseGrid = null } = {}) {
+function resolveTrigger(ctx, char, charId, skillIdx, skill, opts = {}) {
   const rows = Object.values(ctx.ac.skillTriggerDataList || {}).map(triggerRowOf).filter(Boolean);
   const manual = skill.skillType === 'MANUAL';
   const pick =
@@ -576,6 +582,12 @@ function resolveTrigger(ctx, char, charId, skillIdx, skill, { operator = false, 
     (manual && rows.find((r) => !r.charId && r.subProfessionId && r.subProfessionId === char.subProfessionId)) ||
     (manual && rows.find((r) => !r.charId && !r.subProfessionId && r.profession === char.profession)) ||
     null;
+  const trigger = resolveRule(ctx, char, charId, skill, pick, manual, opts);
+  return pick?.onHit ? { ...trigger, onHit: true } : trigger;
+}
+
+/** The trigger record of a skill on the official row `pick` (null: none) — resolveTrigger without `onHit`. */
+function resolveRule(ctx, char, charId, skill, pick, manual, { operator = false, chessId = null, unitCharId = null, baseGrid = null }) {
   if (!pick && operator && manual && skill.rangeGrid && !ATTACK_RANGE_CHANGE.test(skill.desc || '')) {
     return { rule: 'SKILL_RANGE', rawRule: 'DEFAULT', customRangeGrid: skill.rangeGrid.map((p) => p.slice()) };
   }
@@ -588,10 +600,11 @@ function resolveTrigger(ctx, char, charId, skillIdx, skill, { operator = false, 
   // skill meets the class row's TAKE_DAMAGE casts with an enemy in range — the owner's decision of 2026-10-05, as for
   // the stand-ins)
   const overTakeDamage = rawRule === 'TAKE_DAMAGE';
+  const orInRange = overTakeDamage && pick.onHit;   // the 规程 list: a hit, or an enemy in the skill range
   const deviation = !overTakeDamage ? null
     : chessId ? TRIGGER_DEVIATIONS[charId]?.[skill.skillId]
       : unitCharId ? STANDIN_TRIGGER_DEVIATIONS[unitCharId]?.[skill.skillId]
-        ?? (char.profession === 'TANK' && manual ? 'DEFAULT' : null) : null;
+        ?? (char.profession === 'TANK' && manual && !orInRange ? 'DEFAULT' : null) : null;
   if (deviation === 'SKILL_RANGE') {
     if (!skill.rangeGrid) warn(`trigger deviation ${charId} ${skill.skillId}: SKILL_RANGE without a 技能范围`);
     return { rule: deviation, rawRule, customRangeGrid: skill.rangeGrid ? skill.rangeGrid.map((p) => p.slice()) : null };
@@ -600,12 +613,15 @@ function resolveTrigger(ctx, char, charId, skillIdx, skill, { operator = false, 
     if (!skill.rangeGrid) warn(`skill ${skill.skillId}: ${rawRule} without a 技能范围`);
     return { rule: TRIGGER_ALLY_RULES[rawRule], rawRule, customRangeGrid: skill.rangeGrid ? skill.rangeGrid.map((p) => p.slice()) : null, allies: true };
   }
-  const rule = deviation || TRIGGER_RENAME[rawRule] || rawRule;
+  const rule = deviation || (orInRange ? 'SEARCH' : TRIGGER_RENAME[rawRule] || rawRule);
   if (ACTIVE_RANGE_OVER.has(rule) && operator && manual && baseGrid?.length) {
     const active = activeAttackGrid(skill, baseGrid);
     if (active && strictlyContains(active, baseGrid)) return { rule: 'ACTIVE_RANGE', rawRule, customRangeGrid: active };
   }
   if (deviation) return { rule: deviation, rawRule, customRangeGrid: null };
+  if (orInRange && skill.rangeGrid && !ATTACK_RANGE_CHANGE.test(skill.desc || '')) {
+    return { rule: 'SKILL_RANGE', rawRule, customRangeGrid: skill.rangeGrid.map((p) => p.slice()) };
+  }
   let customRangeGrid = null;
   if (rawRule === 'CUSTOM_RANGE_SEARCH_ENEMY') {
     const rid = ctx.ac.skillRangeDict?.[skill.skillId];

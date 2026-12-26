@@ -1795,6 +1795,7 @@ export function planForgeImport(files, { id: idOverride, contentId, dataDir, van
     if (!isObj(t) || typeof t.rule !== 'string' || !RULE.test(t.rule)) return null;
     const out = { rule: t.rule, rawRule: typeof t.rawRule === 'string' && RULE.test(t.rawRule) ? t.rawRule : t.rule, customRangeGrid: gridOf(t.customRangeGrid) };
     if (t.allies === true) out.allies = true;
+    if (t.onHit === true) out.onHit = true;
     return out;
   };
   /** One compact skill: the fields the expander and the sim read, each only when its type matches. */

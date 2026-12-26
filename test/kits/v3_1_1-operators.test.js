@@ -105,7 +105,7 @@ function arts(amount, res) { return mitigate(amount, 'arts', { def: 0, res }, {}
 test('caledo S2 cuts phys and arts, fills anger on the attacker, and leaves true and elemental alone', () => {
   const chess = rec('caledo');
   assert.equal(chess.skill.skillId, 'skchr_caledo_2');
-  assert.equal(chess.skill.trigger.rule, 'TAKE_DAMAGE');
+  assert.deepEqual(chess.skill.trigger, { rule: 'SEARCH', rawRule: 'TAKE_DAMAGE', customRangeGrid: null, onHit: true });
   assert.equal(chess.skill.bb.damage_resistance, 0.3);
   assert.equal(chess.skill.bb.ep_damage_ratio, 0.15);
   const h = battle([op(1, ID.caledo, 5)]);
@@ -114,7 +114,7 @@ test('caledo S2 cuts phys and arts, fills anger on the attacker, and leaves true
     const u = h.unit(1);
     u.atkCd = 999;
     assert.ok(open(u));
-    assert.equal(u.skill.rule, 'TAKE_DAMAGE');
+    assert.equal(u.skill.triggerOnHit, true);
   });
   h.step();
   const u = h.unit(1);

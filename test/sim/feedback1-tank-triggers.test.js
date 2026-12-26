@@ -20,7 +20,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { makeBattle, checkInvariants } from '../helpers/battleHarness.js';
+import { makeBattle, checkInvariants, chessRec, enemyRec } from '../helpers/battleHarness.js';
+import { getVersionData } from '../../server/data.js';
 import { getDefaultSource } from '../../server/sim/simdata.js';
 import { bodyInRange } from '../../server/sim/body.js';
 import { absoluteRangeKeys } from '../../server/sim/targeting.js';
@@ -220,4 +221,48 @@ test('real battle: 深巡 S1 and every other MANUAL 重装 skill still wait for 
   }
   const udflowS1 = firstCast('chess_char_1_04_a', 'skchr_udflow_1');
   assert.ok(udflowS1.cast > 10, `深巡 S1 waits for the enemy to reach and hit her: ${JSON.stringify(udflowS1)}`);
+});
+
+test('规程: a condition list with ON_TAKE_DAMAGE keeps the rule of its other condition and adds onHit; no other record has it', () => {
+  for (const v of ['act3autochess@V3_1', 'act3autochess@V3_1_1', 'act3autochess@V3_1_2']) {
+    let tanks = 0;
+    for (const c of Object.values(getVersionData(v).chess)) {
+      for (const s of c.skills || []) {
+        const at = `${v} ${c.name} ${s.skillId}`, t = s.trigger;
+        const listed = (c.profession === 'TANK' && s.skillType === 'MANUAL') || ['skchr_surtr_2', 'skchr_surtr_3', 'skchr_shu_3'].includes(s.skillId);
+        if (t.rawRule === 'TAKE_DAMAGE') { tanks++; assert.ok(['SEARCH', 'SKILL_RANGE', 'ACTIVE_RANGE', 'DEFAULT'].includes(t.rule), at); }
+        assert.equal(t.onHit === true, listed && t.rawRule !== 'DEFAULT' && s.skillId !== 'skchr_yu_3', at);
+        if (/^skchr_surtr_[23]$/.test(s.skillId)) assert.equal(t.rule, 'CUSTOM_RANGE', at);
+      }
+    }
+    assert.ok(tanks > 20, v);
+  }
+  assert.ok(Object.values(CHESS).every((c) => (c.skills || []).every((s) => !s.trigger.onHit)), '盟约 names one strategy');
+});
+
+test('onHit: the skill opens on an enemy in its range before any hit, and on a hit with nobody in range', () => {
+  const cast = (trigger, shooterCol, atk) => {
+    const h = makeBattle({
+      defs: {
+        chess: { t_tank: chessRec({ id: 't_tank', profession: 'TANK', stats: { atk: 0, blockCnt: 0, maxHp: 1e6 }, rangeGrid: [[0, 0], [0, 1]],
+          skill: { skillId: 'sk_test', skillType: 'MANUAL', durationType: 'TIME', duration: 5, spType: 'INCREASE_WITH_TIME', spCost: 1, initSp: 1, trigger } }) },
+        enemies: { shooter: enemyRec({ key: 'shooter', hp: 1e6, atk, bat: 1, range: 6, speed: 0, mass: 0 }) },
+      },
+      units: [{ chessId: 't_tank', row: 10, col: 5, dir: 'RIGHT' }], content: 'generic', autoFinish: false,
+    });
+    const seen = [];
+    h.b.on('skillStart', (c) => seen.push(c.reason));
+    h.step();
+    h.spawn('shooter', { pos: [10, shooterCol] });
+    h.run(6);
+    assert.equal(h.b.errors.length, 0);
+    return seen[0] ?? null;
+  };
+  const search = { rule: 'SEARCH', rawRule: 'TAKE_DAMAGE', customRangeGrid: null, onHit: true };
+  assert.equal(cast(search, 6, 0), 'SEARCH');
+  assert.equal(cast(search, 9, 100), 'TAKE_DAMAGE');
+  assert.equal(cast({ ...search, onHit: undefined }, 9, 100), null, 'without onHit a hit is nothing to it');
+  const custom = { rule: 'CUSTOM_RANGE', rawRule: 'CUSTOM_RANGE_SEARCH_ENEMY', customRangeGrid: [[0, 0], [0, 1], [0, 2]], onHit: true };
+  assert.equal(cast(custom, 7, 0), 'CUSTOM_RANGE');
+  assert.equal(cast(custom, 9, 100), 'TAKE_DAMAGE');
 });

@@ -143,7 +143,8 @@ export function normalizeSkill(rec) {
     maxCharges: Math.max(1, num(s.maxChargeTime ?? s.maxCharges ?? s.charges, 1)),
     rangeGrid: toArrayOfPairs(s.rangeGrid),
     // `allies` (data: an ally row, tools/build-data.mjs TRIGGER_ALLY_RULES — 黍 S3) — skills.js `trigger.allies`
-    trigger: typeof trig === 'object' && trig.allies === true ? { rule, grid: trigGrid, allies: true } : { rule, grid: trigGrid },
+    // `onHit` (data: a 规程 list with ON_TAKE_DAMAGE): a hit casts it too — skills.js `triggerOnHit`
+    trigger: { rule, grid: trigGrid, ...(trig.allies === true ? { allies: true } : null), ...(trig.onHit === true ? { onHit: true } : null) },
     kind: s.kind ?? null,
     bb,
     description: s.description ?? s.desc ?? '',
