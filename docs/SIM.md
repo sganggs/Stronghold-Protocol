@@ -881,6 +881,8 @@ while the unit's own instance lasts, so it would lapse 3 s after the first hit a
 whereas an equal-value hit here refreshes the instance to a fresh 3 s; slightly stronger (at most one attack interval
 of coverage per 3 s), kept because the current wording no longer says so (feedback after 0.1.0).
 
+The death blast of 冰原卫法者 and 冰原御法者 applies cold once. A second cold application can freeze the target.
+
 | key | effect | value |
 |---|---|---|
 | `stun` | cannot act / move; **a stunned operator blocks nothing** (its blocked enemies are released: taken over by another operator in contact with room, else they walk on — §1.2 Blocking); a stunned enemy is still blocked by contact (晕眩 holds no 不可阻挡 — GitHub #232) | – |
@@ -1007,6 +1009,8 @@ Amounts include the caller's authored attack scale. `calculation: 'base'` (defau
 calculation; `precomputed` skips source calculation but retains target calculation and DEF/RES; `resolved` skips
 calculation events and DEF/RES. Precomputed does not mean source-less, undodgeable or immune to target effects.
 Fixed DEF/RES penetration is subtracted and clamped at zero before percentage penetration.
+
+战线推进者 scales its first strike by `1 + PowerHit.atk` before DEF. A blocking operator does not qualify for `sheltr_atk_scale`.
 
 HP damage follows guards (including sleep/selectability), legacy `hit`, permitted calculation events, numerical
 calculation, `damageOutput`, `damageBeforeApply`, `damageApplying`, the mode hit-limit check, ordered injury

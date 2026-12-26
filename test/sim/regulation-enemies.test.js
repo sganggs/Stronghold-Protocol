@@ -244,6 +244,16 @@ test('矩兽 alone: escorts walking past it are not 退场ed, and nothing reache
   assert.equal(u.hp, start, '尚同 is a radius-1.6 area, not 全场');
 });
 
+test('萨卡兹子裔寄生者: the child follows the fallen host at a fork', () => {
+  const h = fight();
+  h.step();
+  const spawn = (key, col) => h.spawn(key, { pos: [9, 7], route: { motion: 'WALK', start: [9, 7], end: [9, col], checkpoints: [] } });
+  spawn('enemy_9030_acpara', 12);
+  h.b.kill(spawn('enemy_1000_gopro_2', 3), null);
+  const [child] = living(h, 'enemy_1221_dzomg');
+  assert.equal(child.route.legs.at(-1).c, 3);
+});
+
 test('寄生者 summons one 大君之赐 per nearby knock-down and does not chain off the gift', () => {
   const GIFT = 'enemy_1221_dzomg';
   const PARA = 'enemy_9030_acpara';
@@ -290,13 +300,16 @@ test('左手泰特斯 halves the highest-ATK operator for 25 s after 10 s and ma
   });
   put(h, TITUS, [9, 12]);
   const hit = h.unit('t_hit');
+  h.step();
+  h.b.addBuff(hit, { key: 'boost', mods: { atkPct: 0.5 } });
   h.run(9);
+  assert.equal(hit.s.atk, 900);
   assert.ok(!hit.findBuff('reg:weaken'));
   h.run(2);
   const buff = hit.findBuff('reg:weaken');
   assert.ok(buff, 'the cut lands after the 10 s initial cooldown');
   assert.equal(buff.status, 'weaken');
-  assert.ok(near(hit.s.atk, 300), 'ATK -50 % (additive atkPct)');
+  assert.ok(near(hit.s.atk, 450), 'halve the boosted ATK');
   assert.ok(h.eventsOf('status').some((e) => e[1] === hit.id && e[2] === 'weaken'), 'the client gets the weaken status');
   assert.ok(!h.unit('t_gun').findBuff('reg:weaken'), 'only the highest ATK');
   const titus = h.enemy(TITUS);
@@ -429,6 +442,17 @@ test('榴弹炮 uses the same thrown form after its one snowball', () => {
   assert.equal(h.b.errors.length, 0);
 });
 
+test('镜波: each projectile adds RES only after landing', () => {
+  const h = fight();
+  h.step();
+  const ally = put(h, 'enemy_1007_slime', [9, 6]);
+  const before = ally.s.res;
+  for (let i = 0; i < 2; i++) h.b.kill(put(h, 'enemy_9031_acrefd', [9, 5]), null);
+  assert.equal(ally.s.res, before);
+  h.run(0.4);
+  assert.equal(ally.s.res, before + 20);
+});
+
 test('聚焦魂灵残迹 picks up to three vortices and spends them on a line laser', () => {
   const WIZ = 'enemy_1429_lrwzrd';
   const SOUL = 'enemy_1428_lrsoul';
@@ -528,13 +552,16 @@ test('锋盔骑士团学徒 weakens the highest ATK after its own 25 s cooldown 
   });
   const e = put(h, KEY, [9, 12]);
   const hit = h.unit('t_hit');
+  h.step();
+  h.b.addBuff(hit, { key: 'boost', mods: { atkPct: 0.5 } });
   h.run(24);
+  assert.equal(hit.s.atk, 900);
   assert.ok(!hit.findBuff('reg:weaken'), 'still inside the 25 s initial cooldown');
   h.run(2);
   const buff = hit.findBuff('reg:weaken');
   assert.ok(buff, 'the cut lands after 25 s');
   assert.equal(buff.status, 'weaken');
-  assert.ok(near(hit.s.atk, 300), 'ATK -50 % from this row, not from 左手');
+  assert.ok(near(hit.s.atk, 450), 'halve the boosted ATK');
   assert.ok(!h.unit('t_gun').findBuff('reg:weaken'));
   assert.ok(h.eventsOf('fx').some((ev) => ev[1] === 'lfkghtHit' && ev[4].id === e.id && ev[4].target === hit.id), 'the apprentice plays the same hit');
   assert.ok(!h.eventsOf('fx').some((ev) => ev[1] === 'lfkghtHit' && ev[4].target === h.unit('t_gun').id));
@@ -585,6 +612,19 @@ test('雪怪小队 deals atkup.atk_scale only against a frozen target', () => {
   const second = h.hooksOf('damaged').filter((c) => c.source === e)[1];
   assert.ok(near(second.amount, e.s.atk * scale));
   assert.equal(h.b.errors.length, 0);
+});
+
+test('冰原卫法者 and 冰原御法者: only a second cold freezes', () => {
+  for (const key of ['enemy_1191_krgrg', 'enemy_1191_krgrg_2']) {
+    const h = fight({ units: [{ chessId: 't_wall', row: 9, col: 5 }] });
+    h.step();
+    const u = h.unit('t_wall');
+    h.b.kill(put(h, key, [9, 6]), u);
+    assert.ok(u.s.flags.cold);
+    assert.ok(!u.s.flags.freeze);
+    h.b.kill(put(h, key, [9, 6]), u);
+    assert.ok(u.s.flags.freeze);
+  }
 });
 
 test('冰爆源石虫·α death blast is physical ATK×boom within rawRangeRadius and applies cold', () => {
@@ -717,14 +757,14 @@ test('碎铳之簧 9019 and 9020 are silenced while the shield regenerates and t
   assert.equal(h.b.errors.length, 0);
 });
 
-test('蕴核饲育者 children keep move_speed as a multiplier', () => {
+test('蕴核饲育者 children gain move_speed on top of base speed', () => {
   const h = fight();
   const e = put(h, 'enemy_1437_dsfull', [9, 8]);
   h.step(1);
   h.b.kill(e, null);
   const kids = h.enemies().filter((u) => u.alive);
   assert.equal(kids.length, 1);
-  assert.ok(near(kids[0].s.moveSpeed, kids[0].base.moveSpeed * V.enemies['enemy_1437_dsfull'].talents.bb['0.move_speed']));
+  assert.ok(near(kids[0].s.moveSpeed, kids[0].base.moveSpeed * (1 + V.enemies['enemy_1437_dsfull'].talents.bb['0.move_speed'])));
   assert.equal(h.b.errors.length, 0);
 });
 
@@ -1017,6 +1057,16 @@ const walkLeft = (y, x) => ({ motion: 'WALK', start: [y, x], end: [9, 2], checkp
 const byUid = (h, uid) => h.allies().find((u) => u.uid === uid);
 const bySource = (h, e) => h.hooksOf('damaged').filter((c) => c.source === e);
 
+test('寻路者狙击手 spends its single round on the first attack', () => {
+  const h = fight({ units: [{ chessId: 't_wall', row: 9, col: 5 }] });
+  h.step();
+  const u = h.unit('t_wall'), e = put(h, 'enemy_1213_mtrsnp', [9, 6]);
+  const hits = [];
+  h.b.on('damaged', c => { if (c.source === e && c.target === u) hits.push(c.amount); });
+  h.run(5);
+  assert.deepEqual(hits, [600, 300]);
+});
+
 test('速射轻弩手 / 劲弩手 直击: three 100 % ATK physical bolts at the first ally in its row or column, after initCooldown 2 s and then every cooldown + clip (PRTS)', () => {
   for (const key of ['enemy_1403_gunsho', 'enemy_1403_gunsho_2']) {
     const rec = V.enemies[key];
@@ -1137,6 +1187,18 @@ test('萨卡兹子裔补给车: each 重生造物 gets ATK +10 % per cart of a k
   assert.ok(near(z.s.atk, a0 * (1 + 0.5 + 0.1)), `at most 5 stacks of a kind: ${z.s.atk}`);
   assert.equal(carts[0].profile.canTarget({ isFlying: true }), false, '不会攻击飞行单位');
   assert.equal(h.b.errors.length, 0);
+});
+
+test('寻路者信使: the opening shot spends no target SP', () => {
+  const t = chessRec({ id: 'receiver', stats: { maxHp: 10000, def: 0, res: 0, atk: 0 },
+    skill: { spCost: 50, initSp: 10, spType: 'attack', duration: 10 }, rangeGrid: [[0, 0]] });
+  const h = fight({ defs: { enemies: V11.enemies, chess: { receiver: t } },
+    units: [{ chessId: 'receiver', row: 9, col: 5 }] });
+  h.step();
+  const u = h.unit('receiver');
+  put(h, 'enemy_1219_mtrbty', [9, 7]);
+  assert.ok(h.runUntil(() => u.s.flags.disarm, 3));
+  assert.equal(u.skill.sp, 10);
 });
 
 test('新生血裔: melee arts at ATK × (1 + 0.2 × the enemies its target blocks), heals 220 % of the damage dealt, leaves a 血珀 (PRTS)', () => {
@@ -1456,6 +1518,40 @@ test('畸变恶性瘤 (enemy_1138_tumor): blocking reduces blocker ASPD by ×0.2
   h.step(1);
   assert.ok(near(wall.s.aspd, 168), `all tumors dead: expected 168, got ${wall.s.aspd}`);
   assert.equal(h.b.errors.length, 0);
+});
+
+test('聆风猎手 blinks to the only reachable landing tile, never the exit', () => {
+  const h = fight({ units: [{ chessId: 't_gun', row: 10, col: 6 }], defs: { enemies: V11.enemies, chess: CHESS } });
+  h.step();
+  const u = h.unit('t_gun');
+  u.atkCd = 999;
+  const e = h.spawn('enemy_2135_shkrbt', {
+    pos: [10, 9], route: { motion: 'WALK', start: [10, 9], end: [10, 5], steps: [{ t: 'wait', s: 60 }] },
+  });
+  for (let r = 9; r <= 11; r++) for (let c = 4; c <= 7; c++) {
+    if (r !== 10 || (c !== 5 && c !== 6)) h.b.grid.setObstacle(r, c, true);
+  }
+  h.b.dealDamage(null, e, { type: 'true', amount: 10 });
+  h.run(0.9);
+  assert.equal(e.x, 9);
+  h.b.dealDamage(u, e, { type: 'phys', amount: 1000, isAttack: true });
+  h.run(0.9);
+  assert.deepEqual([e.y, e.x], [10, 6]);
+  assert.ok(!e.s.flags.invulnerable);
+  h.b.grid.setObstacle(10, 7, false);
+  h.b.dealDamage(u, e, { type: 'true', amount: 10 });
+  assert.ok(!e.findBuff('reg:hunterBlink'), 'on cooldown');
+});
+
+test('聆风猎手 does not blink while blocked', () => {
+  const units = [{ chessId: 't_wall', row: 10, col: 9 }, { chessId: 't_gun', row: 10, col: 6 }];
+  const h = fight({ units, defs: { enemies: V11.enemies, chess: CHESS } });
+  h.step();
+  const e = put(h, 'enemy_2135_shkrbt', [10, 9]);
+  assert.ok(h.runUntil(() => e.blockedBy, 1));
+  h.b.dealDamage(h.unit('t_gun'), e, { type: 'true', amount: 10 });
+  h.run(0.9);
+  assert.equal(e.x, 9);
 });
 
 test('畸变恶性瘤: a block that ends without a kill (block count drop, push) lifts the ×0.2 before the blocker swings (§37.514)', () => {
