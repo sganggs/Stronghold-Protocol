@@ -32,6 +32,16 @@ function field(units, { regulation = null, ...opts } = {}) {
 }
 const rest = (u) => { u.atkCd = 1e9; if (u.skill && !(u.skill.active && u.skill.isTimed)) u.skill.setSpTotal(0); };
 const foe = (h, row, col, o = {}) => h.battle.spawnEnemy('enemy_dup', { pos: [row, col], def: enemyRec({ hp: 1e9, speed: 0, mass: 0, ...o }) });
+/** One attack of `u`, with its next-attack skill ready. */
+function strike(h, u) {
+  const n = h.hooks.damaged.length;
+  u.skill.setSpTotal(999);
+  u.atkCd = 0;
+  assert.ok(h.runUntil(() => h.hooks.damaged.slice(n).some((c) => c.source === u && c.dmg.isAttack), 5));
+  rest(u);
+}
+/** A 自选 pick of the tier-5 slot. */
+const diy = (charId, skillIndex, uniEquipId = null) => ({ slot: 'chess_char_5_diy1_a', charId, skillIndex, uniEquipId });
 /** The 规程 chess of `charId`. */
 const regulationChess = (charId, elite = false) => Object.keys(REGULATION.chess).find((id) => {
   const c = REGULATION.chess[id];
@@ -130,9 +140,9 @@ test('烛煌 S1 炙手之援: one aura per carrier, a second cast extends the fi
 });
 
 test('可露希尔 S2 模型扩展: a 援军 of two holds one DEF / block bonus; the other\'s takes over when the first skill ends', () => {
-  const diy = { slot: 'chess_char_5_diy1_a', charId: 'char_4228_closur', skillIndex: 1, uniEquipId: null };
+  const pick = diy('char_4228_closur', 1);
   const base = (uid, ownerUid, row, col) => ({ uid, kind: 'token', tokenId: 'token_10066_closur_ourbase', ownerUid, row, col });
-  const h = field([{ uid: 1, diy, row: 10, col: 4 }, { uid: 2, diy, row: 9, col: 4 }, base(3, 1, 10, 6), base(4, 2, 9, 6), { uid: 5, chessId: 'chess_char_1_02_a', row: 10, col: 7 }]);
+  const h = field([{ uid: 1, diy: pick, row: 10, col: 4 }, { uid: 2, diy: pick, row: 9, col: 4 }, base(3, 1, 10, 6), base(4, 2, 9, 6), { uid: 5, chessId: 'chess_char_1_02_a', row: 10, col: 7 }]);
   h.step();
   const [a, b, x] = [h.unit(1), h.unit(2), h.unit(5)], def = x.s.def, block = x.s.blockCnt;
   for (const u of [a, b]) { assert.ok(u.skill.activate('test', { free: true })); h.begun(u); rest(u); }
@@ -180,5 +190,18 @@ test('凯瑟琳 S1 岁月锻打: an operator with a device shield holds one ATK 
   h.b.retreat(a);
   h.step();
   assert.deepEqual(bonus(), [[b, b.skill.bb.s1_atk]]);
+  done(h);
+});
+
+test('艾雅法拉 S2 点燃: each copy\'s RES cut counts', () => {
+  const pick = diy('char_180_amgoat', 1);
+  const h = field([{ uid: 1, diy: pick, row: 10, col: 3 }, { uid: 2, diy: pick, row: 9, col: 3 }]);
+  const [a, b] = [h.unit(1), h.unit(2)], e = foe(h, 10, 4, { res: 50 }), mr = a.skill.bb.magic_resistance;
+  strike(h, a);
+  close(e.s.res, 50 * (1 + mr), 'one cut');
+  strike(h, b);
+  close(e.s.res, 50 * (1 + mr) ** 2, 'both cuts');
+  strike(h, b);
+  close(e.s.res, 50 * (1 + mr) ** 2, 'her own is refreshed, not added');
   done(h);
 });
