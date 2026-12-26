@@ -1040,7 +1040,8 @@ const BY_EFFECT = {
     const r = p ? num(p.hp_ratio) : 0;
     if (r > 0) onAttackEnemies(S, u, () => battle.heal(u, u, u.s.maxHp * r, { self: true }));
   },
-  // 卡西米尔竞技旗 (chess_item_4_07_e): damage ×damage_scale for `interval` s after each deploy, then −damage_scale_minus every ex_interval s
+  // 卡西米尔竞技旗 (chess_item_4_07_e): damage ×damage_scale for `interval` s after each deploy, then −damage_scale_minus at the end of
+  // every ex_interval s
   eff_acarm119(battle, u, rec, S) {
     const p = bp(rec, 'act2autochess_equip_acarm120_global_buff');
     if (!p) return;
@@ -1049,7 +1050,7 @@ const BY_EFFECT = {
       if (c.source !== u || c.dmg.type === 'element') return;
       const t = battle.time - u.deployedAt;
       let m = sc;
-      if (t > win + 1e-9) m = minus < 0 ? Math.max(1, sc + minus * Math.ceil((t - win) / step - 1e-9)) : 1;
+      if (t > win + 1e-9) m = minus < 0 ? Math.max(1, sc + minus * Math.floor((t - win) / step + 1e-9)) : 1;
       if (m !== 1) c.dmg.mul *= m;
     });
   },
