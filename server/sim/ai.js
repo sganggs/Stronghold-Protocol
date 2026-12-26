@@ -152,7 +152,7 @@ export function actionClock(u, tick, s) {
  * ATTACK state leaves for COMBAT as soon as it blocks an enemy, COMBAT for IDLE once it blocks none (PRTS 状态机).
  */
 function changeBlow(u) {
-  const c = swingClip(u);
+  const own = swingClip(u), c = own?.cast ? u.def.attackAnim : own;   // (a skill in place of one attack: 银灰 S1 strikes with one clip in either state)
   const fights = !!(c?.blocked && !c.blocked.same && u.blocking.length);
   if (fights === u.fights) return;
   u.fights = fights;

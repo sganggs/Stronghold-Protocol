@@ -32,7 +32,8 @@ function strikeClip(model, clip, bare = false) {
  * .front, a summon's tokens[id].spine or spineLocal). `attackAnim` { clip, dur, hit } — the clip the client plays for its
  * normal attacks (`anims.attack.loop`), its length and first strike frame (s, the clip's OnAttack event) — and
  * `skillAnims` { [skill index]: { clip, dur, hit } } for each skill that plays a clip of its own while it runs
- * (`anims.skills[i].loop`; not `via: 'attack'`, nor the client's `kind` "plain": an ordinary attack, §37.543) — `hit`
+ * (`anims.skills[i].loop`; not `via: 'attack'`, nor the client's `kind` "plain": an ordinary attack, §37.543 — unless the skill's own
+ * ability makes that attack, in a time of its own: 能天使 S1, 银灰 S1) — `hit`
  * absent when that clip has no strike frame (a channelled beam, a stance: 逻各斯 S2, 伊芙利特 S2), `cast` when it is the
  * skill's own cast, played once (its begin clip counted: 莱伊 S1): its blow, not the attacks after it; `carried` when it is
  * the clip of all its ordinary attacks while that skill is the one carried (引星棘刺 S3, 望 S2, 傀影 S2), or that clip where those
@@ -76,6 +77,11 @@ export function attackClipsOf(model, charId = null, modes = null) {
     const free = { ...c, ...timed(how.attack) };
     return b && (b.dur !== c.dur || b.hit !== c.hit) ? { ...free, blocked: { ...b, ...timed(how.attack), same: 1 } } : free;
   };
+  /** The timing of a cast's row (OPERATOR_CASTS) as a swing has it. */
+  const castTiming = (t) => ({ ...(t.fit === 'stretch' ? { max: -1 } : t.max ? { max: t.max } : null), ...(t.empty ? { empty: 1 } : null), ...(t.aim === 'hit' ? { late: 1 } : null),
+    ...(t.shot != null ? { shot: t.shot } : t.life != null ? { life: t.life } : null) });
+  /** The swing of a cast that takes an attack's place on the attack's own clip. */
+  const castSwing = (t) => { const c = strikeClip(model, t.clip, true); return c && { ...c, ...castTiming(t) }; };
   const a = model.anims?.attack;
   const own = a && a.via !== 'idle';
   const base = own ? swing('Default', a.loop) : null;
@@ -84,8 +90,10 @@ export function attackClipsOf(model, charId = null, modes = null) {
   for (const [i, s] of Object.entries(model.anims?.skills ?? {})) {
     const mode = s?.stay ? 'Default' : `S${Number(i) + 1}`;
     if (own && base && s?.kind === 'plain') {   // ordinary attacks, but in a mode of its own: no other blow there (断崖 …)
-      const c = swing(mode, a.loop);
-      if (JSON.stringify(c) !== JSON.stringify(base)) skills[i] = c;
+      // … or one attack that an ability of the skill's own makes on the same clip (ReplacementSkill: 能天使 S1), in that ability's time
+      const instead = s.timing && !s.timing.own ? castSwing(s.timing) : null;
+      const c = instead ?? swing(mode, a.loop);
+      if (JSON.stringify(c) !== JSON.stringify(base)) skills[i] = instead ? { ...c, cast: true } : c;
     }
     if (own && s?.carried?.attack) {   // a stance that is there as long as the skill is carried (引星棘刺 S3, 望 S2, 傀影 S2): its attacks, the skill on or not
       const c = swing(timing?.[`S${Number(i) + 1}~`] ? `S${Number(i) + 1}~` : `S${Number(i) + 1}`, s.carried.attack);
@@ -102,8 +110,7 @@ export function attackClipsOf(model, charId = null, modes = null) {
       c.dur = cleanNum(begin + c.dur);
       if (c.hit != null) c.hit = cleanNum(begin + c.hit);
       c.cast = true;
-      const t = s.timing;
-      if (t) Object.assign(c, t.fit === 'stretch' ? { max: -1 } : null, t.aim === 'hit' ? { late: 1 } : null, t.shot != null ? { shot: t.shot } : t.life != null ? { life: t.life } : null);
+      if (s.timing) Object.assign(c, castTiming(s.timing));
     }
     skills[i] = c;
   }

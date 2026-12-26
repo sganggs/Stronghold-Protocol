@@ -116,7 +116,7 @@ const ANY_ENEMY = Object.freeze({ canHitFly: true });
  *   (塔露拉 S2: 42 frames in 1.3 s — 方舟测评#78: struck on frame 5, over on 40);
  * - else by the attack interval, as an attack's own clip (attackClock.js clipScale): played faster when the interval is shorter
  *   (贝洛内 S1, 引星棘刺 S1: 45 frames in 43, 方舟测评#49) and, with `fit` "stretch" (`_maxAnimScale` -1), slower to fill a longer one
- *   (菲亚梅塔 S2: a 阻回 of 2.8 s, 方舟测评#4; 艾丽妮 S2).
+ *   (菲亚梅塔 S2: a 阻回 of 2.8 s, 方舟测评#4; 艾丽妮 S2), or with `max` at most that many times its length (瑕光 S1, 梅 S1: 2).
  * It strikes on the tick that reaches each of the clip's OnAttack frames, as an attack does (莫菲丝 S1: frame 16 → 17, 冻河 S1 11 → 12, 左乐 S3
  * 6 … 36 → 7 … 37), and a cast of its own is over the tick after its clip (莫菲丝 S1 48 → 49, 塔露拉 S1 36 → 37, S2 39 → 40). `aim`: when the client picks the targets
  * (see _castTargets); `own` false: its ability takes the place of an attack, and the next one comes when its own timer is over: the
@@ -125,7 +125,7 @@ const ANY_ENEMY = Object.freeze({ canHitFly: true });
 export function clientCast(def, T) {
   const c = def?.skillCasts?.[String(def.skill?.index ?? 0)];
   if (!c) return null;
-  const byClip = c.by === 'clip', max = c.fit === 'stretch' ? -1 : 1, own = byClip ? c.time ?? c.dur : T;
+  const byClip = c.by === 'clip', max = c.fit === 'stretch' ? -1 : c.max ?? 1, own = byClip ? c.time ?? c.dur : T;
   const k = clipScale(c.dur, own, max), ticks = waitTicks(c.dur * k);
   return { time: (ticks + (c.own ? 1 : 0)) * TICK, hits: c.hits.map((h) => Math.min(ticks, reachTicks(clipTicks(h) * k)) * TICK), aim: c.aim, own: c.own,
     speed: 1 / k, clip: { dur: c.dur, max, ...(c.shot != null ? { shot: c.shot } : c.life != null ? { life: c.life } : null) }, T: own };

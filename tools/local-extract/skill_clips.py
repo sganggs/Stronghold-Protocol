@@ -44,8 +44,10 @@ prefab found, the name rules stay):
     "time": s           as long as this: 2, its `_cooldown`; 3, the skill's own number of the name `_cooldownKey` (塔露拉 S2),
     "fit": "stretch"    the clip is slowed down when the interval is longer than it, to its length (`_maxAnimScale` -1; a three-part
                         clip without `_fixAnimWhenCooldownSlow`; absent: never slowed down). Every one is sped up when it is shorter,
+    "max": n            … or at most n times its length (瑕光 S1, 梅 S1),
     "aim": "hit"        `_selectTargetTiming` 1: the targets are picked on the strike frame (absent: as the clip starts)
          | "each"       … 2: anew for every hit (陈 S3),
+    "empty": 1          (a ReplacementSkill) it strikes with no target left too, as an attack with `_allowNoTarget` (夕 S1),
     "events": 1         `_waitAttackEventForAllAttacks`: a hit on every strike frame of the clip (absent: on the first one only),
     "more": [n, s]      `_additionalTimes` without it: n more hits, s seconds (`_triggerDelta`) apart,
     "shot": v | "life": s   its projectile's speed in tiles / s (0: it has none), or the time it takes whatever the distance }
@@ -485,7 +487,11 @@ def cast_row(comps, keys, shots, numbers):
             row['time'] = round((numbers.get(f['_cooldownKey']) if mode == 3 else None) or f.get('_cooldown') or 0, 3)
         if (not row['by'] or row.get('time')) and f.get('_maxAnimScale') == -1.0 and not parts.get('_fixAnimWhenCooldownSlow'):
             row['fit'] = 'stretch'
+        elif not row['by'] and f.get('_maxAnimScale', 1) not in (1, -1):
+            row['max'] = round(f['_maxAnimScale'], 3)
         row['aim'] = {1: 'hit', 2: 'each'}.get(f.get('_selectTargetTiming'))
+        if not own and f.get('_allowNoTarget'):
+            row['empty'] = 1
         if f.get('_waitAttackEventForAllAttacks'):
             row['events'] = 1
         elif f.get('_additionalTimes'):

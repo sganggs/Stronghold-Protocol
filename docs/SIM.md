@@ -746,7 +746,7 @@ one of n and a half counts as n + 1.
 The clip is the model's (data `attackAnim`, or `skillAnims[index]` while that skill runs — an instant skill's "next attack" until that attack is made;
 not a passive, not the client's 0.5 s skill window: tools/build-data.mjs from the Spine skeletons, server/plugins/officialUnitBuilder.js
 attackClipsOf), with the client's timing beside it (docs/ASSETS.md "Attack timing"). Which clip a skill attacks with is the client's own data
-(DESIGN §37.543): a skill without one swings its ordinary clip, and a clip that plays once for the cast (`cast`) is the next attack's only. The strike
+(DESIGN §37.543): a skill without one swings its ordinary clip — in the time of its own ability when that makes the attack (`ReplacementSkill`: 能天使 S1, 银灰 S1) —, and a clip that plays once for the cast (`cast`) is the next attack's only. The strike
 is the attack the swing started — its profile then: a skill attack stays one if the skill ends during the wind-up, a "next attack" cast meanwhile waits
 for the next swing; the unit's stats are read at the hit. Kit-made attacks (`forceAttack`) strike at once; a kit's own attack loop asks
 `attackDue` / `attackUnused` and starts the interval with `restartAttackCycle`. SkillSpec `attack.attackTime` (s) gives a skill's attacks a time of their
@@ -1311,7 +1311,7 @@ flag alters movement or 失衡.
   Every other skill the client casts on a clip takes it from the client's data (DESIGN §37.548): `cast: 'client'` reads the record's
   `skillCasts` row (DATA.md §2) in `skills.js clientCast` — the clip at its own speed (`by` "clip", 「时间模式为跟随动画」; or over the
   `time` its ability has), or by the attack interval at the cast as an attack's own clip: played faster when that is shorter (引星棘刺 S1, 贝洛内 S1)
-  and, with `fit` "stretch", slower to fill a longer one (菲亚梅塔 S2's 阻回 of 2.8 s). It strikes on the tick that reaches each strike frame and,
+  and, with `fit` "stretch", slower to fill a longer one (菲亚梅塔 S2's 阻回 of 2.8 s; `max`: at most that many times its length, 瑕光 S1). It strikes on the tick that reaches each strike frame and,
   when it is a cast of its own (`own`), is over the tick after its clip; a row without `own` is a `ReplacementSkill`: the next ordinary attack comes when
   its own interval is over (DESIGN §37.557). Beside `attack` it makes that attack on the strike frame, a blow of the skill's own instead of the unit's next one (泥岩 S2,
   重岳 S1 / S3, 莱伊 S1), `onCast` right before it. The rows measured from videos keep their numbers. `test/kits/client-casts.test.js` lists the ticks of all of them. A skill whose ability has no clip (skcom_charge_cost, 望
