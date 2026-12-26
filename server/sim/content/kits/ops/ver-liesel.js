@@ -37,13 +37,12 @@ function liesel(_bb, chess) {
         aim: ({ battle, unit }) => enemiesInGrid(battle, unit, null, { n }),
         onCast({ battle, unit, targets }) {
           // one DoT an enemy (liesel_s_2[dot]: overrideType EXTEND, takeSnapshotWhenExtend): another strike prolongs it and takes her ATK
-          // anew. [ASSUMED] it stops when she leaves. The first tick is one second after the first strike.
+          // anew. It burns on after she has left the field. The first tick is one second after the first strike.
           const burn = (foe) => {
             if (!(dotDur > 0) || !(dotScale > 0) || !foe.alive) return;
             const dot = battle.addBuff(foe, {
               key: `liesel:dot:${unit.id}`, duration: dotDur, interval: 1, refresh: 'extend', source: unit,
               onTick({ battle: b, unit: f, buff }) {
-                if (!up(unit)) { b.removeBuff(f, buff); return; }
                 b.dealDamage(unit, f, { amount: buff.data.atk * dotScale, type: 'arts', isSkill: true, tags: ['skill', 'liesel:dot', 'dot'] });
               },
             });

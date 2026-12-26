@@ -231,6 +231,23 @@ describe('regulation batch 1 kits', { concurrency: 1 }, () => {
     close(ally2.s.def, (ally2.base.def + talent.def) * (1 + s2['bison_s_2[ally].def']), 0.05, 'bison s2 ally');
   });
 
+  test('复奏 S2: the DoT runs its time after she has left the field', (t) => {
+    const s2 = skillBb('char_4031_liesel', 'skchr_liesel_2');
+    const h = field(t, [{ charId: 'char_4031_liesel', row: 10, col: 5, skillIndex: 1 }]);
+    const u = h.unit(1);
+    const e = foe(h, [9, 5], { hpMul: 80 });
+    h.step();
+    cast(u);
+    u.atkCd = 1e9;
+    h.castHits(u);
+    assert.ok(h.runUntil(() => e.hp < e.s.maxHp, 3), 'the strike lands');
+    const atk = u.s.atk, struck = e.hp;
+    h.b.retreat(u);
+    assert.equal(u.alive, false);
+    h.run(8);
+    close(struck - e.hp, atk * s2['liesel_s_2[dot].atk_scale'] * 6, 0.05, 'six ticks');
+  });
+
   test('复奏 S2 strikes, splash radius 1.7 and the DoT; a cluster of 3 is boosted', (t) => {
     const s2 = skillBb('char_4031_liesel', 'skchr_liesel_2');
     const boost = chessOf('char_4031_liesel').talents[0].bb.damage_scale;
