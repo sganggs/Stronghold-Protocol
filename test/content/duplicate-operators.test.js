@@ -128,3 +128,22 @@ test('烛煌 S1 炙手之援: one aura per carrier, a second cast extends the fi
   assert.ok(burns().length > m && burns().slice(m).every((x) => x.source === d));
   done(g);
 });
+
+test('可露希尔 S2 模型扩展: a 援军 of two holds one DEF / block bonus; the other\'s takes over when the first skill ends', () => {
+  const diy = { slot: 'chess_char_5_diy1_a', charId: 'char_4228_closur', skillIndex: 1, uniEquipId: null };
+  const base = (uid, ownerUid, row, col) => ({ uid, kind: 'token', tokenId: 'token_10066_closur_ourbase', ownerUid, row, col });
+  const h = field([{ uid: 1, diy, row: 10, col: 4 }, { uid: 2, diy, row: 9, col: 4 }, base(3, 1, 10, 6), base(4, 2, 9, 6), { uid: 5, chessId: 'chess_char_1_02_a', row: 10, col: 7 }]);
+  h.step();
+  const [a, b, x] = [h.unit(1), h.unit(2), h.unit(5)], def = x.s.def, block = x.s.blockCnt;
+  for (const u of [a, b]) { assert.ok(u.skill.activate('test', { free: true })); h.begun(u); rest(u); }
+  h.step();
+  const bonus = () => [x.s.blockCnt - block, held(x, 'closur:s2').map((y) => y.source)];
+  assert.deepEqual(bonus(), [1, [a]]);
+  close(x.s.def - def, x.base.def * a.skill.bb.def, 'one DEF bonus');
+  a.skill.end('test');
+  h.step();
+  assert.deepEqual(bonus(), [1, [b]]);
+  b.skill.end('test');
+  assert.deepEqual(bonus(), [0, []]);
+  done(h);
+});

@@ -50,7 +50,7 @@
 //   full (`trigger: 'SP_FULL'`, the owner's AUTO rule, kits/README.md checklist 5).
 // - S2 模型扩展 (MANUAL, data SP_FULL — the 战术家 row's ALWAYS; 30 s): +cost DP at once, 15 more one per 2 s; ATK +atk, 2 targets,
 //   and the enemies her 援军 block are her targets too (Battle.setExtraRange: their tiles); every 援军 DEF +def (MULTIPLIER =
-//   Σpct) and block +block_cnt while it runs; an operator of her player deployed on a tile of the 指挥中心's range meanwhile
+//   Σpct) and block +block_cnt while it runs — one per 援军 for every 可露希尔 (closur_s_2[friend]), the higher DEF; an operator of her player deployed on a tile of the 指挥中心's range meanwhile
 //   gives back ceil(cost_return × its deploy cost) DP — not after a 【移动】.
 // - S3 Q.E.D. (MANUAL, SP_FULL, 30 s): 18 DP one per 1.66 s; attack interval base_attack_time (a flat −0.5 s on 1.0 s); her range
 //   is her own + the 指挥中心's + every 援军's own range (their running grid, not their extra keys — PRTS "仅累加其复合范围中的基础
@@ -70,6 +70,7 @@
 
 import { num, talentBb, moduleBb, traitBb, skillRec, batMod, up } from '../shared/tier1.js';
 import { stepOf, STEP_PER_TICK } from '../../../../../shared/plugins/steps.js';
+import { holdEffect, releaseEffect } from '../shared/heldAura.js';
 import { tacticalPoint } from '../shared/tier3.js';
 import { COLS, FORCED_EXIT } from '../../../constants.js';
 
@@ -261,17 +262,16 @@ export default {
             dpTick(battle, unit, dt);
             // every 援军 DEF +def, block +block_cnt; the enemies they block are her targets
             const reinf = reinfOf(battle, unit);
-            const key = `${S2_KEY}:${unit.id}`;
             const had = unit.mem.closurS2Set ?? new Set();
             const mods = { defPct: num(b2.def), blockCnt: num(b2.block_cnt) };
-            for (const a of reinf) if (!a.findBuff(key)) battle.addBuff(a, { key, mods, source: unit, tags: ['skill'] });
-            for (const a of had) if (!reinf.has(a)) battle.removeBuff(a, key);
+            for (const a of reinf) holdEffect(battle, unit, a, S2_KEY, { mods, tags: ['skill'] }, mods.defPct);
+            for (const a of had) if (!reinf.has(a)) releaseEffect(battle, unit, a, S2_KEY);
             unit.mem.closurS2Set = new Set(reinf);
             setExtra(battle, unit, blockedTiles(battle, unit, reinf));
           },
           onEnd({ battle, unit, reason }) {
             dpEnd(battle, unit, reason);
-            for (const a of unit.mem.closurS2Set ?? []) battle.removeBuff(a, `${S2_KEY}:${unit.id}`);
+            for (const a of unit.mem.closurS2Set ?? []) releaseEffect(battle, unit, a, S2_KEY);
             unit.mem.closurS2Set = null;
             battle.setExtraRange(unit, null);
           },
