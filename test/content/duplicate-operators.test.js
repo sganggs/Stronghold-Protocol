@@ -277,3 +277,20 @@ test('冻河 S1 一无所有之人: a hit fires the effects of both copies; the 
   for (const y of shields) close(y.shield, y.source.s.atk * y.source.skill.bb.shield_atk_scale, 'her own barrier');
   done(h);
 });
+
+test('夜莺 S2 法术护盾: the RES bonuses of two copies add up; each goes with its own copy\'s last barrier', () => {
+  const pick = diy('char_179_cgbird', 1);
+  const h = field([{ uid: 1, diy: pick, row: 10, col: 3 }, { uid: 2, diy: pick, row: 9, col: 3 }, { uid: 3, chessId: 'chess_char_1_02_a', row: 10, col: 4 }]);
+  const [a, b, x] = [h.unit(1), h.unit(2), h.unit(3)], bb = a.skill.bb;
+  h.run(0.5);
+  const res = x.s.res;
+  const heal = (u) => { x.hp = 100; u.skill.setSpTotal(999); u.atkCd = 0; assert.ok(h.runUntil(() => held(x, 'cgbird:barrier:').some((y) => y.source === u), 5)); rest(u); u.skill.setSpTotal(0); };
+  heal(a);
+  close(x.s.res, res + bb.magic_resistance, 'one bonus');
+  h.run(1);
+  heal(b);
+  close(x.s.res, res + 2 * bb.magic_resistance, 'two bonuses');
+  assert.ok(h.runUntil(() => !held(x, 'cgbird:barrier:').some((y) => y.source === a), bb.duration));
+  close(x.s.res, res + bb.magic_resistance, 'the first copy\'s gone with her barrier');
+  done(h);
+});

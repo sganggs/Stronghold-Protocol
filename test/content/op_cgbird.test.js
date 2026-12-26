@@ -141,18 +141,18 @@ test('S2 法术护盾 (AUTO, data DEFAULT, 2 charges): the next heal gives each 
     assert.equal(u.skill.activations, 0, `${label(f)}: nobody injured, no cast`);
     const hurt = [2, 3, 4, 5].map(a);
     hurt.forEach((x, i) => { x.hp = 1000 + i; });
-    assert.ok(h.runUntil(() => u.skill.activations === 1 && hurt.some((x) => x.findBuff('cgbird:barrier')), 5), `${label(f)}: cast with a heal`);
-    const got = hurt.filter((x) => x.findBuff('cgbird:barrier'));
-    const first = got.map((x) => x.findBuff('cgbird:barrier'));
+    assert.ok(h.runUntil(() => u.skill.activations === 1 && hurt.some((x) => x.findBuff(`cgbird:barrier:${u.id}`)), 5), `${label(f)}: cast with a heal`);
+    const got = hurt.filter((x) => x.findBuff(`cgbird:barrier:${u.id}`));
+    const first = got.map((x) => x.findBuff(`cgbird:barrier:${u.id}`));
     assert.equal(got.length, elite && mod === RINY ? 4 : 3, `${label(f)}: every target of that heal`);
     for (const x of got) {
-      const b = x.findBuff('cgbird:barrier');
+      const b = x.findBuff(`cgbird:barrier:${u.id}`);
       approx(b.shield, u.s.atk * sk.bb.atk_scale, `${label(f)}: ${sk.bb.atk_scale * 100} % ATK`);
       approx(b.duration, sk.bb.duration, `${label(f)}: ${sk.bb.duration} s`);
       assert.equal(b.shieldType, 'arts', `${label(f)}: arts only`);
-      assert.deepEqual(x.findBuff('cgbird:barrierRes')?.mods, { resFlat: sk.bb.magic_resistance }, `${label(f)}: RES bonus`);
+      assert.deepEqual(x.findBuff(`cgbird:barrierRes:${u.id}`)?.mods, { resFlat: sk.bb.magic_resistance }, `${label(f)}: RES bonus`);
     }
-    const x = got[0], b = x.findBuff('cgbird:barrier');
+    const x = got[0], b = x.findBuff(`cgbird:barrier:${u.id}`);
     const hp0 = x.hp, sh0 = b.shield;
     h.b.dealDamage(null, x, { amount: 50, type: 'phys', canDodge: false });
     assert.ok(x.hp < hp0, `${label(f)}: physical damage passes`);
@@ -164,8 +164,8 @@ test('S2 法术护盾 (AUTO, data DEFAULT, 2 charges): the next heal gives each 
     approx(x.hp, hp1, `${label(f)}: arts damage absorbed`);
     assert.ok(b.shield < sh0, `${label(f)}: the barrier took it`);
     h.b.dealDamage(null, x, { amount: 1e6, type: 'arts', canDodge: false, resIgnorePct: 1 });
-    assert.equal(x.findBuff('cgbird:barrier'), null, `${label(f)}: broken`);
-    assert.equal(x.findBuff('cgbird:barrierRes'), null, `${label(f)}: the RES bonus goes with it`);
+    assert.equal(x.findBuff(`cgbird:barrier:${u.id}`), null, `${label(f)}: broken`);
+    assert.equal(x.findBuff(`cgbird:barrierRes:${u.id}`), null, `${label(f)}: the RES bonus goes with it`);
     h.run(sk.bb.duration + 0.1);
     got.forEach((y, i) => assert.ok(!y.buffs.includes(first[i]), `${label(f)}: the first heal's barrier expired`));
     done(h);
@@ -293,7 +293,7 @@ test('幻影 without DP waits for it; the 幻影 holds 禁疗 (PRTS 幻影 备�
   u.skill.gainSp(999);
   h.run(6);
   assert.ok(bird.alive && bird.hp < bird.s.maxHp, 'injured by its own drain');
-  assert.equal(bird.findBuff('cgbird:barrier'), null, 'no S2 barrier on the 幻影');
+  assert.equal(bird.findBuff(`cgbird:barrier:${u.id}`), null, 'no S2 barrier on the 幻影');
   assert.equal(h.hooksOf('heal').filter((c) => c.target === bird && c.amount > 0).length, 0, 'never healed');
   assert.equal(h.b.heal(u, bird, 100), 0, 'a direct heal restores nothing (禁疗)');
   // 生命回复速度 is no 治疗 (PRTS 禁疗 "增减生命回复速度…的效果不会被识别为治疗类能力"): it outruns the 3 % drain
