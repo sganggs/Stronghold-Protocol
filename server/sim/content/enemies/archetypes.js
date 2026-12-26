@@ -390,9 +390,11 @@ function reborn({ dur = 0, hpRatio = 1, invincible = 0, invincibleUntargetable =
   };
 }
 
-/** 正面减伤: phys/arts damage from allies in front of the enemy (`a.facing` side) × (1 − cut); `face` updates a.facing. */
-function frontGuard(cut, face) {
+/** 正面减伤: phys/arts damage from allies in front of the enemy (`a.facing` side) × (1 − cut); `face` updates a.facing
+ *  every tick, or every `iv` s (the first time `iv` s after the spawn). */
+function frontGuard(cut, face, iv = undefined) {
   return {
+    iv,
     spawn(b, e, a) { a.facing = -1; a.px = e.x; },
     tick(b, e, a) { face(b, e, a); },
     hitIn(c, b, e, a) {

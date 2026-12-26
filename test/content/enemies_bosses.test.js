@@ -2365,6 +2365,21 @@ test(`#869 ${nm('enemy_10097_crshd')}: while blocked, front 80% follows the bloc
   checkInvariants(h.b);
 });
 
+test(`${nm('enemy_2085_skzjxd')}: looks which side has more operators every 0.3 s, not every tick`, () => {
+  const h = arena({ units: [{ chessId: 't_gun', row: 10, col: 3 }, { chessId: 't_mage', row: 12, col: 3 }, { chessId: 't_blade', row: 11, col: 9 }], kits: { t_gun: NOATK, t_mage: NOATK, t_blade: NOATK } });
+  h.step();
+  const y = put(h, 'enemy_2085_skzjxd', [9, 6]);
+  const guard = y.mem.ab.list.find((a) => a.facing != null);
+  const turns = [];
+  let last = guard.facing;
+  for (let i = 1; i <= 60; i++) {
+    if (i === 10) { h.unit('t_gun').x = 9; h.unit('t_mage').x = 9; }   // all three on the right, just after a look
+    h.step();
+    if (guard.facing !== last) { turns.push(i); last = guard.facing; }
+  }
+  assert.deepEqual(turns, [18], 'the turn waits for the next look');
+});
+
 for (const key of ['enemy_2085_skzjxd', 'enemy_2085_skzjxd_2']) {
   test(`${nm(key)}: 无法攻击/被阻挡 (PRTS 天赋) — walks through a blocker, never attacks`, () => {
     const h = arena({ units: [{ chessId: 't_wall', row: 10, col: 5 }], hooks: ['blocked'] });
