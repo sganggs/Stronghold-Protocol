@@ -254,7 +254,7 @@ test('S3 “你须偿还” (MANUAL, attack SP 22 / 19, data DEFAULT, a toggle):
     const far = h.spawn('enemy_dummy', { pos: [11, 10] });      // 2.24
     u.skill.gainSp(999);
     assert.ok(h.runUntil(() => u.skill.active, 4), `T${tier}: cast`);
-    const a0 = u.stats.attacks;
+    const a0 = u.stats.attacks, t0 = h.b.time;
     h.run(20);
     assert.ok(u.skill.active, `T${tier}: 持续时间无限`);
     const shots = u.stats.attacks - a0;
@@ -268,6 +268,7 @@ test('S3 “你须偿还” (MANUAL, attack SP 22 / 19, data DEFAULT, a toggle):
       }
     }
     assert.equal(s3(far).length, 0, `T${tier}: 2.24 away untouched`);
+    assert.equal(Math.round((s3(core)[0].t - t0) * 30), 21, `T${tier}: the first shell goes off 0.7 s after the shot`);
     assert.equal(from(h, u).filter((c) => !c.dmg.tags?.includes('phenxi:s3') && c.t > h.b.time - 19).length, 0, `T${tier}: no normal attack meanwhile`);
     for (const e of [core, ring, outer, fly, far]) h.b.kill(e, null);
     const a1 = u.stats.attacks;
