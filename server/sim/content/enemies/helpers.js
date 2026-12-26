@@ -3,7 +3,8 @@
 // attach / dispatch, T, canCast …) and the selection and damage helpers (elem, hurt, areaAllies & friends, zone,
 // spawnChildren, setForm, lpLoss, expose …).
 
-import { ELEMENT } from '../../constants.js';
+import { ELEMENT, TICK } from '../../constants.js';
+import { clipTicks, reachTicks, waitTicks } from '../../attackClock.js';
 import { canTargetAlly, sortAllyTargets, areaSelectable, auraSelectable } from '../../targeting.js';
 import { hypot } from '../../detmath.js';
 
@@ -180,7 +181,8 @@ export function attach(b, e, list) {
   for (const a of list) {
     if (!a) continue;
     if (a.cd != null) a.left = num(a.left, num(a.icd, 0));
-    if (a.atk && a.own) ab.ownTurn = true;   // enemies.js onTick: a turn without a swing (attackTurnSkill ownOnly)
+    if (a.atk && a.wind > 0) e.profile.castsFirst = true;   // ai.js enemyAttack: asked as the attack would start (enemies.js onEnemyTurn)
+    else if (a.atk && a.own) ab.ownTurn = true;   // enemies.js onTick: a turn without a swing (attackTurnSkill ownOnly)
     ab.list.push(a);
     if (a.spawn) safe(b, e, () => a.spawn(b, e, a, ab));
   }
@@ -220,6 +222,27 @@ export function unbalancedNow(b, e) { return !!(b && e && b.time < e.unbalanceUn
 
 /** Can enemy `e` use a skill now: alive, on the field, not stunned, not silenced (`sil`), not in its 失衡 state (`b` given). */
 export function canCast(e, sil, b = null) { return e.alive && !e.hidden && !e.s.flags.stun && !(sil && e.s.flags.silence) && !unbalancedNow(b, e); }
+
+/**
+ * Enemy `e` plays a skill's own clip, `clip` s long: it stands and makes no attack (the `ab:channel` buff: ai.js updateEnemy), and
+ * `fire` comes on the first tick after the clip's strike frame, `wind` s in, or as the clip is over when it has none (`wind` =
+ * `clip`). A stun / freeze / sleep / 浮空, 失衡, 恐惧, leaving the field or (`sil`) a silence cuts it: no effect if it had none yet.
+ * `done(cut)`: the clip is over, or was cut.
+ */
+export function playClip(b, e, { wind, clip, sil = false, fire, done = null }) {
+  const at = b.tickCount, end = waitTicks(clip);
+  const strike = wind < clip ? Math.min(end, reachTicks(clipTicks(wind))) : end;
+  const stand = b.addBuff(e, { key: 'ab:channel', duration: clip, flags: { disarm: true } });
+  let fired = false;
+  const h = b.every(TICK, () => {
+    const cut = !canCast(e, sil, b) || !!e.s.flags.fear;
+    if (!cut && !fired && b.tickCount - at >= strike) { fired = true; safe(b, e, fire); }
+    if (!cut && b.tickCount - at < end) return;
+    h.cancel();
+    if (stand) b.removeBuff(e, stand);
+    if (done && e.alive) safe(b, e, () => done(cut));
+  }, { owner: e });
+}
 
 // ---------------------------------------------------------------------------------------------------------------
 // helpers (exported for bosses.js)

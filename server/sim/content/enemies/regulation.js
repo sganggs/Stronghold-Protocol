@@ -744,6 +744,9 @@ function kitWdkght(ab) {
   }];
 }
 
+/** 变异巨岩蛛 / α. SummonToken: cast in the attack's turn, with a target or without; it stands for the clip Skill (1 s) and the
+ *  token comes on the clip's OnAttack (0.567 s). */
+const HARCHN_SUMMON = Object.freeze({ atk: true, own: true, clip: 1, wind: 0.567 });
 function kitHarchn(ab) {
   const key = sv(ab.tS, 'deathrattle.enemy_key');
   const cnt = tv(ab, 'deathrattle.cnt', 4);
@@ -760,7 +763,7 @@ function kitHarchn(ab) {
       const pos = [e.y, e.x];
       const route = remainingRoute(e);
       spawnChildren(b, e, k, n, { pos, route });
-    }, { sil: true }),
+    }, { sil: true, turn: HARCHN_SUMMON }),
   ];
 }
 

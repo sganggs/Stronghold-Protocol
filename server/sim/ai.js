@@ -1150,6 +1150,8 @@ function attackTargets(b, e, radius, reach, own) {
  */
 function enemyAttack(b, e, due) {
   const def = e.def;
+  // a ready skill played on its own clip is cast as the attack would start (`castsFirst`: enemies.js onEnemyTurn)
+  if (due && !e.swing && e.profile?.castsFirst && b.emit('enemyTurn', { enemy: e, cast: false }).cast) return false;
   if (e.profile && e.profile.noAttack) { leaveAttack(e); return false; }
   const dmgType = (e.profile && e.profile.dmgType) || def.dmgType;
   if (dmgType === 'none' || e.s.atk <= 0) { leaveAttack(e); return false; }

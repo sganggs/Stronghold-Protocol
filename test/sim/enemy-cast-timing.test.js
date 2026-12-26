@@ -1,0 +1,75 @@
+// test/sim/enemy-cast-timing.test.js — skills an enemy plays on a clip of their own: when they are cast, when they strike, what cuts them
+// (server/sim/content/enemies.js onEnemyTurn, enemies/helpers.js playClip). Frames are counted from the cast, 30 per second.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { makeBattle, chessRec } from '../helpers/battleHarness.js';
+import * as enemiesMod from '../../server/sim/content/enemies.js';
+import * as bossesMod from '../../server/sim/content/bosses.js';
+import { getVersionData } from '../../server/data.js';
+
+const V = getVersionData('act3autochess@V3_1_2');
+const wall = (id, stats = {}) => chessRec({ id, profession: 'TANK', stats: { atk: 0, maxHp: 1e7, def: 0, res: 0, blockCnt: 3, ...stats }, rangeGrid: [[0, 0]], skill: null });
+const CHESS = { t_wall: wall('t_wall'), t_def: wall('t_def', { def: 500 }), t_def2: wall('t_def2', { def: 400 }) };
+
+function field(o = {}) {
+  const h = makeBattle({
+    content: 'generic', extraContent: [enemiesMod, bossesMod], seed: 1, autoFinish: false, timeLimit: 200, captureNoisy: true,
+    defs: { enemies: V.enemies, chess: CHESS }, ...o,
+  });
+  h.step();
+  return h;
+}
+const put = (h, key, [y, x], o = {}) => h.spawn(key, { pos: [y, x], route: { motion: 'WALK', start: [y, x], end: [y, x], steps: [{ t: 'wait', s: 99999 }] }, ...o });
+const skillOf = (e, key) => e.mem.ab.list.find((a) => a?.sk && a.sk === e.mem.ab.sk[key]);
+/** Steps until `cond()`; the ticks it took. */
+function ticks(h, cond, max = 3000) {
+  let n = 0;
+  while (!cond() && n < max) { h.step(); n++; }
+  assert.ok(cond(), 'never came');
+  return n;
+}
+
+test('变异巨岩蛛: SummonToken takes the attack\'s turn, target or none, stands for its 1 s clip and summons on frame 18', () => {
+  for (const [key, child] of [['enemy_1133_harchn', 'enemy_1137_plasm'], ['enemy_1133_harchn_2', 'enemy_1138_tumor']]) {
+    for (const units of [[], [{ chessId: 't_wall', row: 9, col: 6 }]]) {
+      const h = field({ units });
+      const e = units.length ? put(h, key, [9, 7]) : h.spawn(key, { pos: [9, 7], route: { motion: 'WALK', start: [9, 7], end: [9, 1] } });
+      const sk = skillOf(e, 'SummonToken'), kids = () => h.enemies().filter((o) => o.defId === child);
+      ticks(h, () => sk.casts === 1);
+      assert.ok(h.b.time >= 5 - 1e-6, key);
+      assert.equal(e.swing, null, 'no attack under way');
+      const { x } = e, attacks = e.stats.attacks;
+      assert.equal(ticks(h, () => kids().length > 0), 18, key);
+      assert.equal(e.x, x, 'it stands');
+      h.run(0.4 - 1 / 30);
+      assert.deepEqual([e.x, e.stats.attacks], [x, attacks], 'until the clip is over');
+      // the next cast: 5 s after the clip's end, as the attack is ready
+      const from = h.b.time;
+      ticks(h, () => sk.casts === 2);
+      assert.ok(h.b.time - from >= 5 - 0.05);
+      assert.equal(h.b.errors.length, 0);
+    }
+  }
+});
+
+test('变异巨岩蛛: SummonToken waits for an attack under way, and a stun or a silence before the strike frame cuts it', () => {
+  const h = field({ units: [{ chessId: 't_wall', row: 9, col: 6 }] });
+  const e = put(h, 'enemy_1133_harchn', [9, 7]), sk = skillOf(e, 'SummonToken');
+  ticks(h, () => !!e.swing);
+  sk.left = 0;
+  ticks(h, () => !e.swing);
+  assert.deepEqual([sk.casts ?? 0, e.stats.attacks], [0, 1], 'the attack is made');
+  ticks(h, () => sk.casts === 1);
+  assert.equal(e.stats.attacks, 1);
+  for (const [i, status] of ['stun', 'silence'].entries()) {
+    h.run(0.3);
+    h.b.applyStatus(e, status, { duration: 0.2, source: null });
+    h.run(1);
+    assert.deepEqual([h.enemies().length, sk.casts], [1, i + 1], `${status}: no token`);
+    assert.ok(sk.left > 3.5 && sk.left < 5, 'its cooldown runs from the cut');
+    ticks(h, () => sk.casts === i + 2);
+  }
+  ticks(h, () => h.enemies().length === 2, 18);
+  assert.equal(h.b.errors.length, 0);
+});

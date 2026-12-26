@@ -114,7 +114,7 @@
 // Every name this file exported before the split is still exported from here.
 
 import { TICK } from '../constants.js';
-import { stOf, abOf, attach, safe, dispatch, canCast, elem, alliesInTiles, castSlot } from './enemies/helpers.js';
+import { stOf, abOf, attach, safe, dispatch, canCast, elem, alliesInTiles, castSlot, playClip } from './enemies/helpers.js';
 import { INVISIBLE_KITS } from './enemies/invisible.js';
 import { TIMES_KITS } from './enemies/times.js';
 import { ELEMENT_KITS } from './enemies/element.js';
@@ -151,6 +151,7 @@ export function ensureInstalled(b) {
   b.on('hit', (c) => onHitIn(b, c), { priority: -500 });
   b.on('damaged', (c) => onDamaged(b, c), { priority: 50 });
   b.on('beforeAttack', (c) => onBeforeAttack(b, c), { priority: 50 });
+  b.on('enemyTurn', (c) => onEnemyTurn(b, c), { priority: 50 });
   b.on('attack', (c) => { if (c.attacker && c.attacker.side === 'enemy') dispatch(b, c.attacker, 'attack', c); }, { priority: 50 });
   b.on('blocked', (c) => dispatch(b, c.enemy, 'blocked', c), { priority: 50 });
   b.on('unblocked', (c) => dispatch(b, c.enemy, 'unblocked', c), { priority: 50 });
@@ -252,14 +253,15 @@ function attackSlotSkill(b, e, c) {
  * The engine's swing calls it at the damage frame (attackSlotSkill); a kit whose leader attacks through its own loop
  * (假想敌：管 / 弦's strikes on 余音, “萨米的意志”'s 【冰凌】: bosses.js) calls it when that loop's attack is due and has a
  * target, and skips the attack when it returns true (DESIGN §35.29). `ownOnly`: only the skills with a trigger selector
- * of their own (`own`) — the turn of an attack that is ready with no swing (onTick).
+ * of their own (`own`) — the turn of an attack that is ready with no swing (onTick). `wound`: the skills played on their own
+ * clip (`wind`: onEnemyTurn) instead of the others.
  */
-export function attackTurnSkill(b, e, ownOnly = false) {
+export function attackTurnSkill(b, e, ownOnly = false, wound = false) {
   const ab = e.mem.ab;
   if (!ab) return null;
   let ready = null, top = -Infinity;
   for (const a of ab.list) {
-    if (!a || !a.atk || !a.fire || a.cd == null || a.left > 1e-9 || (ownOnly && !a.own)) continue;
+    if (!a || !a.atk || !a.fire || a.cd == null || a.left > 1e-9 || (ownOnly && !a.own) || (a.wind > 0) !== wound) continue;
     if (!canCast(e, a.sil, b) || (a.cond && !safe(b, e, () => a.cond(b, e, a)))) continue;
     const pr = a.pr ?? ((a.sk && a.sk.pr) || 0);
     if (pr > top) { top = pr; ready = [a]; } else if (pr === top) ready.push(a);
@@ -271,8 +273,24 @@ export function attackTurnSkill(b, e, ownOnly = false) {
 }
 
 /**
+ * The attack of `c.enemy` is ready and none is under way (ai.js enemyAttack): a skill with its clip's strike frame (`wind`) is
+ * cast now, before the attack looks for a target, and takes its place: a ready skill is picked as the attack would start, and
+ * strikes on its own clip (castNow). The attack interval restarts as after a strike, at the clip's length at least; `resets`
+ * (`_resetMainAbilityCdWhenCastEnd`): it restarts as the clip ends. The refusals are those of a normal attack.
+ */
+function onEnemyTurn(b, c) {
+  const e = c.enemy, f = e.s.flags;
+  if (f.fear || f.disarm || (f.tremble && e.blockedBy)) return;
+  const a = attackTurnSkill(b, e, false, true);
+  if (!a) return;
+  startAttackClock(b, e, a.clip);
+  c.cast = true;
+}
+
+/**
  * Cast content skill `a` of enemy `e` now: its cooldown restarts — counted from the end of its clip when the kit gives
- * its length (`a.clip`, s: PRTS 「同一技能的冷却时间于该技能结束时开始计时」), else from the cast —, then it fires.
+ * its length (`a.clip`, s: PRTS 「同一技能的冷却时间于该技能结束时开始计时」), else from the cast —, then it fires: at once, or
+ * with `a.wind` on its clip's strike frame (helpers.js playClip). `a.aim`: what it picks as the cast starts (`a.aimed` for `fire`).
  */
 function castNow(b, e, a) {
   a.left = Math.max(TICK, a.cd + (a.clip > 0 ? a.clip : 0));
@@ -280,7 +298,15 @@ function castNow(b, e, a) {
   e.skillAnimUntil = b.time + 0.5;
   // display only: the skill slot it uses (render/app.js 'cast'); an attack-class one with its clip (DESIGN §35.57)
   if (a.sk) castSlot(b, e, a.sk, a.atk ? (a.clip > 0 ? a.clip : 0) : null);
-  safe(b, e, () => a.fire(b, e, a));
+  if (a.aim) a.aimed = safe(b, e, () => a.aim(b, e, a));
+  if (!(a.wind > 0)) { safe(b, e, () => a.fire(b, e, a)); return; }
+  playClip(b, e, {
+    wind: a.wind, clip: a.clip, sil: a.sil, fire: () => a.fire(b, e, a),
+    done(cut) {
+      if (cut) a.left = Math.max(TICK, a.cd);
+      if (a.resets) startAttackClock(b, e);
+    },
+  });
 }
 
 function onKill(b, c) {
