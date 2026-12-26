@@ -306,7 +306,7 @@ test('T1 探险理论: 元素损伤 she takes ×0.8; her physical damage adds 12
   }
 });
 
-test('T2 坚硬脚板: an enemy she has damaged whose 侵蚀 bursts gives her DEF +11 (PRP-X stage 3: DEF +15, ATK +6; ≤ 30 stacks) and 330 (480) 屏障 added to one barrier, ≤ 300 % max HP; unmarked enemies nothing; the marks go when she leaves', () => {
+test('T2 坚硬脚板: an enemy she has damaged whose 侵蚀 bursts gives her DEF +11 (PRP-X stage 3: DEF +15, ATK +6; ≤ 30 stacks) and 330 (480) 屏障 added to one barrier (two shares when it goes up), ≤ 300 % max HP; unmarked enemies nothing; the marks go when she leaves', () => {
   for (const f of FORMS_ALL) {
     const [tier, elite, mod] = f;
     const { h, u } = field({ tier, elite, mod, skill: 0, row: 9 });
@@ -321,12 +321,12 @@ test('T2 坚硬脚板: an enemy she has damaged whose 侵蚀 bursts gives her DE
     h.b.dealDamage(u, marked, { amount: 10, type: 'arts' });
     h.b.dealDamage(null, marked, { type: 'element', element: 'erosion', amount: 1000 });
     assert.deepEqual(u.findBuff('talent:thumpy:sole')?.mods, x3 ? { defFlat: 15, atkFlat: 6 } : { defFlat: 11 }, `${label(f)}: the stack`);
-    assert.equal(u.findBuff('talent:thumpy:barrier')?.shield, t1.shield_value, `${label(f)}: 屏障`);
+    assert.equal(u.findBuff('talent:thumpy:barrier')?.shield, 2 * t1.shield_value, `${label(f)}: 屏障, two shares as it goes up`);
     h.run(8.1);
     h.b.dealDamage(null, marked, { type: 'element', element: 'erosion', amount: 1000 });
     assert.equal(u.findBuff('talent:thumpy:sole').stacks, 2, `${label(f)}: two stacks`);
     approx(u.s.def, u.base.def + 2 * t1.def, `${label(f)}: DEF`);
-    assert.equal(u.findBuff('talent:thumpy:barrier').shield, 2 * t1.shield_value, `${label(f)}: the same barrier grows`);
+    assert.equal(u.findBuff('talent:thumpy:barrier').shield, 3 * t1.shield_value, `${label(f)}: the same barrier grows by one share`);
     u.findBuff('talent:thumpy:barrier').shield = 3 * u.s.maxHp - 10;
     h.run(8.1);
     h.b.dealDamage(null, marked, { type: 'element', element: 'erosion', amount: 1000 });
