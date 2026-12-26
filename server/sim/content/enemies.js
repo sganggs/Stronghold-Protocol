@@ -114,7 +114,7 @@
 // Every name this file exported before the split is still exported from here.
 
 import { TICK } from '../constants.js';
-import { stOf, abOf, attach, safe, dispatch, canCast, elem, alliesInTiles, castSlot, playClip } from './enemies/helpers.js';
+import { stOf, abOf, attach, safe, dispatch, canCast, elem, alliesInTiles, castSlot, clipSpeed, playClip } from './enemies/helpers.js';
 import { INVISIBLE_KITS } from './enemies/invisible.js';
 import { TIMES_KITS } from './enemies/times.js';
 import { ELEMENT_KITS } from './enemies/element.js';
@@ -229,7 +229,7 @@ function onBeforeAttack(b, c) {
  * 触发，优先级相同则随机触发其中之一」. Its cooldown counts from the end of its clip (`clip`, castNow: 「同一技能的冷却时间
  * 于该技能结束时开始计时」), so 盐风主教昆图斯's third-form 【大潮】 (cooldown 3.5 + its 1.667 s clip, attack interval 3.5)
  * is not ready at the next turn and alternates with the attack — arknights.wiki.gg: never "Great Tide twice in a row"
- * (an interval slowed past 5.167 s gives it every turn: the clip is not stretched by a slow, bosses.js QUINTUS_CLIP).
+ * (an interval past 5.167 s gives it every turn: a loss of attack speed alone, 寒冷, does not stretch the clip, bosses.js QUINTUS_CLIP).
  * The next swing waits for the skill's clip when that is longer than the attack interval (attackSlotSkill: 高准度伦蒂尼姆城防
  * 自行炮's 10 s Cannon over its 6 s interval, W's 4.8 s C4 over 4: the official unit is held by its ability's clip and
  * cannot attack inside it; DESIGN §35.54). [ASSUMED] (no source): readiness checked at the damage frame, not when the
@@ -242,7 +242,7 @@ function attackSlotSkill(b, e, c) {
   if (!a) return false;
   c.targets = [];
   // (the interval runs since the swing's start; the unit is held by the skill's clip when that is longer [ASSUMED: DESIGN §35.54])
-  if (a.clip > 0) e.atkCd = Math.max(e.atkCd, a.clip);
+  if (a.castLeft > 0) e.atkCd = Math.max(e.atkCd, a.castLeft);
   return true;
 }
 
@@ -283,7 +283,7 @@ function onEnemyTurn(b, c) {
   if (f.fear || f.disarm || (f.tremble && e.blockedBy)) return;
   const a = attackTurnSkill(b, e, false, true);
   if (!a) return;
-  startAttackClock(b, e, a.clip);
+  startAttackClock(b, e, a.castLeft);
   c.cast = true;
 }
 
@@ -292,19 +292,21 @@ function onEnemyTurn(b, c) {
  * its length (`a.clip`, s: PRTS 「同一技能的冷却时间于该技能结束时开始计时」), else from the cast —, then it fires: at once, or
  * with `a.wind` on its clip's strike frame (helpers.js playClip). `a.aim`: what it picks as the cast starts (`a.aimed` for `fire`);
  * `a.over`: the clip is over, or was cut.
+ * Under 迟钝 the clip plays as much slower as the enemy moves (Unit.s.slowDown), except a `steady` one (its ability's `_affectedBySlowDown` 0).
  */
 function castNow(b, e, a) {
-  a.left = Math.max(TICK, a.cd + (a.clip > 0 ? a.clip : 0));
+  a.castLeft = a.clip > 0 ? a.clip / clipSpeed(e, a.steady) : 0;   // what is left of its clip
+  a.left = Math.max(TICK, a.cd + a.castLeft);
   a.casts = (a.casts ?? 0) + 1;
   e.skillAnimUntil = b.time + 0.5;
   // display only: the skill slot it uses (render/app.js 'cast'); an attack-class one with its clip (DESIGN §35.57)
-  if (a.sk) castSlot(b, e, a.sk, a.atk ? (a.clip > 0 ? a.clip : 0) : null);
+  if (a.sk) castSlot(b, e, a.sk, a.atk ? a.castLeft : null);
   if (a.aim) a.aimed = safe(b, e, () => a.aim(b, e, a));
   if (!(a.wind > 0)) { safe(b, e, () => a.fire(b, e, a)); return; }
   playClip(b, e, {
-    wind: a.wind, clip: a.clip, sil: a.sil, fire: () => a.fire(b, e, a),
+    wind: a.wind, clip: a.clip, steady: a.steady, sil: a.sil, fire: () => a.fire(b, e, a),
     done(cut) {
-      if (cut) a.left = Math.max(TICK, a.cd);
+      if (cut) { a.left = Math.max(TICK, a.cd); a.castLeft = 0; }
       if (a.over) a.over(b, e, a);
       if (a.resets) startAttackClock(b, e);
     },
@@ -358,7 +360,10 @@ function onTick(b, dt) {
         }
       }
       if (a.fire && a.cd != null) {
-        a.left -= dt;
+        // 迟钝 slows the cooldown (EnemySkill.OnTick: the time × SLOW_DOWN), not the SP of a skill that counts it (`sp`)
+        const clip = a.castLeft > 0 ? Math.min(dt, a.castLeft) : 0;
+        if (clip) a.castLeft -= clip;
+        a.left -= a.sp ? dt : clip + (dt - clip) * e.s.slowDown;
         // an attack-class skill (`atk`) waits for the attack's turn instead (attackSlotSkill)
         if (!a.atk && a.left <= 1e-9 && canCast(e, a.sil, b) && (!a.cond || safe(b, e, () => a.cond(b, e, a)))) castNow(b, e, a);
       }
@@ -373,7 +378,7 @@ function onTick(b, dt) {
     if (ab.ownTurn && e.alive && attackUnused(b, e)
       && !e.s.flags.fear && !e.s.flags.disarm && !(e.s.flags.tremble && e.blockedBy)) {
       const a = attackTurnSkill(b, e, true);
-      if (a) startAttackClock(b, e, a.clip > 0 ? a.clip : 0);
+      if (a) startAttackClock(b, e, a.castLeft);
     }
   }
 }

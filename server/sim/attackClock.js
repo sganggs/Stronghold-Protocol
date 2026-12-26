@@ -24,6 +24,8 @@ import { TICK } from './constants.js';
 
 /** The client's tick in s (its Time Manager: 0.0333333 as a 32-bit float), and its tolerance as it compares times. */
 const STEP = Math.fround(0.0333333), EPS = 1e-5;
+/** The slowest 迟钝 makes a clip play. */
+export const SLOW_MIN = 0.03;
 
 /** Ticks the client waits for a time in s: the nearest, at least one. */
 export const waitTicks = (s) => Math.max(1, Math.round(s / STEP));
@@ -36,6 +38,13 @@ export const clipTicks = (s) => { const n = Math.round(s / TICK); return Math.ab
 
 /** How much longer than its own a clip `dur` s long takes in attacks `T` s apart; `max`: how far it may be slowed down (−1: no limit). */
 export const clipScale = (dur, T, max = 1) => Math.max(0.1, max < 0 ? T / dur : Math.min(max, T / dur));
+
+/**
+ * The clip `c` of an attack while 迟钝 leaves its unit at `slow` of its speed (Unit.s.slowDown): it may be slowed down as much further, to at
+ * most 2.5 times its length. The interval grows by the same measure, so the clip does with it; not that of an ability without a clip of its
+ * own (`fill`), which only waits longer for the next attack. A gain or loss of attack speed alone does not do this.
+ */
+export const slowedClip = (c, slow) => (!c || c.fill || c.max < 0 || !(slow < 1) ? c : { ...c, max: Math.min(2.5, (c.max ?? 1) / Math.max(SLOW_MIN, slow)) });
 
 /**
  * One attack with the clip `c` ({ dur, hit?, max?, delay?, group?, fill?, lead?, then?, loop?, shot?, life? }: simdata.js normAttackAnim) at the

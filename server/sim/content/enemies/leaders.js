@@ -648,7 +648,7 @@ function kitWolfLord(ab) {
         } });
     }
   }, { cd: fc ? fc.sp || fc.cd : null, icd: fc ? fc.sp || fc.icd : null, cond: (b, e) => !P.form2 && !caught(b) && b.time >= P.waitUntil && allTargets(b, e).some((u) => u.kind === 'op'),
-    turn: attackSkillOf('enemy_1535_wlfmster', 'FearCage') }),   // MeleeAttack: once ready, the attack's turn (DESIGN §35.52)
+    turn: { ...attackSkillOf('enemy_1535_wlfmster', 'FearCage'), sp: fc?.sp > 0 } }),   // MeleeAttack: once ready, the attack's turn (DESIGN §35.52)
   doubleHit(() => P.form2),                                     // 攻击变为远程二连击
   reborn({
     dur: T(ab, 'Reborn.duration') ?? 0, invincible: T(ab, 'Passive2.invincible_time') ?? 0,

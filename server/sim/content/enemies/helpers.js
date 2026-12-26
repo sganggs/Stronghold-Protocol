@@ -4,7 +4,7 @@
 // spawnChildren, setForm, lpLoss, expose …).
 
 import { ELEMENT, TICK } from '../../constants.js';
-import { clipTicks, reachTicks, waitTicks } from '../../attackClock.js';
+import { clipTicks, reachTicks, SLOW_MIN, waitTicks } from '../../attackClock.js';
 import { canTargetAlly, sortAllyTargets, areaSelectable, auraSelectable } from '../../targeting.js';
 import { hypot } from '../../detmath.js';
 
@@ -166,13 +166,14 @@ export const ENEMY_ATTACK_SKILL_CLIP = Object.freeze({
 });
 
 /**
- * The attack-turn fields (`atk`, `clip`, `own`) of skill `prefabKey` of enemy key `key` (ENEMY_ATTACK_SKILL_CLIP), {} when
+ * The attack-turn fields (`atk`, `clip`, `own`, `steady`) of skill `prefabKey` of enemy key `key` (ENEMY_ATTACK_SKILL_CLIP), {} when
  * it is no attack-class skill. `own` (default true): its trigger is a selector of its own (`cond`), so it also takes a
  * ready attack's turn with no swing (enemies.js onTick); false when the trigger is the attack's target (its blocker).
+ * `steady`: 迟钝 does not slow its clip (“自在”: `_affectedBySlowDown` 0, as her attacks').
  */
 export function attackSkillOf(key, prefabKey, own = true) {
   const clip = ENEMY_ATTACK_SKILL_CLIP[key]?.[prefabKey];
-  return clip == null ? {} : { atk: true, clip, own };
+  return clip == null ? {} : { atk: true, clip, own, steady: key === 'enemy_1517_xi' };
 }
 
 /** Attach abilities to an enemy (calls their spawn()). */
@@ -223,16 +224,19 @@ export function unbalancedNow(b, e) { return !!(b && e && b.time < e.unbalanceUn
 /** Can enemy `e` use a skill now: alive, on the field, not stunned, not silenced (`sil`), not in its 失衡 state (`b` given). */
 export function canCast(e, sil, b = null) { return e.alive && !e.hidden && !e.s.flags.stun && !(sil && e.s.flags.silence) && !unbalancedNow(b, e); }
 
+/** How fast enemy `e` plays a clip of its skills now: 迟钝 slows it (Unit.s.slowDown), but a `steady` one. */
+export const clipSpeed = (e, steady = false) => (steady ? 1 : Math.max(SLOW_MIN, e.s.slowDown));
+
 /**
- * Enemy `e` plays a skill's own clip, `clip` s long: it stands and makes no attack (the `ab:channel` buff: ai.js updateEnemy), and
+ * Enemy `e` plays a skill's own clip, `clip` s long (at clipSpeed): it stands and makes no attack (the `ab:channel` buff: ai.js updateEnemy), and
  * `fire` comes on the first tick after the clip's strike frame, `wind` s in, or as the clip is over when it has none (`wind` =
  * `clip`). A stun / freeze / sleep / 浮空, 失衡, 恐惧, leaving the field or (`sil`) a silence cuts it: no effect if it had none yet.
  * `done(cut)`: the clip is over, or was cut.
  */
-export function playClip(b, e, { wind, clip, sil = false, fire, done = null }) {
-  const at = b.tickCount, end = waitTicks(clip);
-  const strike = wind < clip ? Math.min(end, reachTicks(clipTicks(wind))) : end;
-  const stand = b.addBuff(e, { key: 'ab:channel', duration: clip, flags: { disarm: true } });
+export function playClip(b, e, { wind, clip, steady = false, sil = false, fire, done = null }) {
+  const speed = clipSpeed(e, steady), at = b.tickCount, end = waitTicks(clip / speed);
+  const strike = wind < clip ? Math.min(end, reachTicks(clipTicks(wind) / speed)) : end;
+  const stand = b.addBuff(e, { key: 'ab:channel', duration: clip / speed, flags: { disarm: true } });
   let fired = false;
   const h = b.every(TICK, () => {
     const cut = !canCast(e, sil, b) || !!e.s.flags.fear;

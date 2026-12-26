@@ -33,6 +33,8 @@ export const MUL_KEYS = Object.freeze([
   'atkMul', 'defMul', 'hpMul', 'resMul', 'aspdMul', 'moveMul', 'dmgDealtMul', 'dmgTakenMul', 'physTakenMul', 'artsTakenMul',
   'trueTakenMul', 'elemTakenMul', 'elementalTakenMul', 'healingDealtMul', 'healingTakenMul', 'spRecoveryMul', 'redeployMul',
   'atkScaleMul', 'physDealtMul', 'artsDealtMul', 'costMul',
+  // 迟钝 (slowdownMods): how fast an enemy's own clips play and its skills' cooldowns run (SLOW_DOWN)
+  'slowDownMul',
 ]);
 /**
  * Boolean flag keys (OR). `taunt` is also accepted as a numeric mod. `liftoff` = 起飞 of an ally (蒂比's skills): blocks
@@ -152,6 +154,14 @@ export const RESIST_STATUSES = Object.freeze(new Set(['stun', 'freeze', 'cold', 
 
 /** Statuses that should be reported to clients as `['status', id, key, on]`. */
 export const VISIBLE_STATUS = new Set(Object.keys(STATUS));
+
+/** 迟钝 (ba.slowdown), one effect per enemy: the strongest (Battle.applyStrongest with this key). */
+export const SLOWDOWN = 'slowdown';
+/**
+ * The mods of a 迟钝 of strength `v`: the client's `slow_down` template takes the same share off MOVE_SPEED, ATTACK_SPEED and SLOW_DOWN, the
+ * speed of the enemy's clips and of its skills' cooldowns (PRTS 术语释义 迟钝 「移动速度、攻击速度、迟钝乘数均降低相应数值（直接乘算）」).
+ */
+export const slowdownMods = (v) => { const left = Math.max(0, 1 - v); return { moveMul: left, aspdMul: left, slowDownMul: left }; };
 
 function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
 

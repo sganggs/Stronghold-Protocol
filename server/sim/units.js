@@ -189,6 +189,7 @@ export class Unit {
       interval: frameInterval((bat * 100) / aspd),
       // the stat before the frame rounding (bat × 100 / aspd): the formula the kits' data gives; timing reads `interval`
       intervalExact: (bat * 100) / aspd,
+      slowDown: Math.max(0, m('slowDownMul')),   // 迟钝: the speed of its clips and skill cooldowns (attackClock.js slowedClip, enemies.js)
       blockCnt: Math.max(0, fin(Math.round(b.blockCnt + a('blockCnt')), 0)),
       moveSpeed: Math.max(this.mem.moveSpeedFloor ?? 0, fin((b.moveSpeed + a('moveFlat')) * m('moveMul'), fin(b.moveSpeed, 0))),
       rangeExtend: Math.max(0, Math.round(a('rangeExtend'))),

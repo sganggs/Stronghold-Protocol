@@ -80,6 +80,7 @@ import {
   remainingRoute, stayRoute, stepToward, setHits, hitCount, lpLoss, blinkForward, canCast, unbalancedNow, nthOf,
   castSlot, attackTurnSkill,
 } from './enemies.js';
+import { clipSpeed } from './enemies/helpers.js';
 import { REGULATION_BOSS_KITS } from './regulation-bosses.js';
 import { hypot, powi } from '../detmath.js';
 import { damageAttackType, isHpLoss } from '../attack.js';
@@ -993,7 +994,7 @@ function pipeCore(ab, e, b, tpl, P, { form, prefix, shots }) {
       const cast = attackTurnSkill(b2, e2);                       // 裂管之奏 / 断弦之奏 take this attack's turn (DESIGN §35.29)
       if (cast) {
         // [ASSUMED] a longer clip holds this custom attack loop too (管: 4.167 s clip, 3 s interval; DESIGN §35.54).
-        P.heldUntil = b2.time + (cast.clip || 0);
+        P.heldUntil = b2.time + cast.castLeft;
         return;
       }
       e2.lastAttackAt = b2.time;
@@ -1033,7 +1034,7 @@ function kitPipe(ab, e, b, tpl) {
       cd: s.cd, icd: s.icd, sk: s, ...atkSkill(e, '1'), cond: (b2) => echoesOf(b2, 'dark').length > 0,
       fire(b2, e2) { // 【裂管之奏】 three strikes on every dark echo
         const r = s.bb.range_radius ?? 0, ep = s.bb.ep_damage_ratio ?? 0;
-        pipeShots(b2, e2, P, { targets: echoesOf(b2, 'dark'), wind: reachTicks(clipTicks(PIPE_SKILL_WIND)), n: 3, land(echo) {
+        pipeShots(b2, e2, P, { targets: echoesOf(b2, 'dark'), wind: reachTicks(clipTicks(PIPE_SKILL_WIND) / clipSpeed(e2)), n: 3, land(echo) {
           b2.fx('explode', { x: echo.x, y: echo.y, r, kind: 'pipeStrike' });
           for (const u of areaAllies(b2, e2, echo.x, echo.y, r)) { hurt(b2, e2, u, e2.s.atk, 'arts'); elem(b2, e2, u, 'apoptosis', e2.s.atk * ep); }
           echoHit(b2, echo);
@@ -1052,7 +1053,7 @@ function kitString(ab, e, b, tpl) {
       cd: s.cd, icd: s.icd, sk: s, ...atkSkill(e, '1'), cond: (b2) => echoesOf(b2, 'gold').length > 0,
       fire(b2, e2) { // 【断弦之奏】 AoE on every gold echo, which then turns dark
         const r = s.bb.range_radius ?? 0, ep = s.bb.ep_damage_ratio ?? 0;
-        pipeShots(b2, e2, P, { targets: echoesOf(b2, 'gold'), wind: reachTicks(clipTicks(STRING_SKILL_WIND)), n: 1, land(echo) {
+        pipeShots(b2, e2, P, { targets: echoesOf(b2, 'gold'), wind: reachTicks(clipTicks(STRING_SKILL_WIND) / clipSpeed(e2)), n: 1, land(echo) {
           b2.fx('explode', { x: echo.x, y: echo.y, r, kind: 'stringStrike' });
           for (const u of areaAllies(b2, e2, echo.x, echo.y, r)) { hurt(b2, e2, u, e2.s.atk, 'arts'); elem(b2, e2, u, 'apoptosis', e2.s.atk * ep); }
           setEchoForm(b2, echo, 'dark');
@@ -1143,11 +1144,9 @@ const QUINTUS_ATTACK_SKILLS = new Set(['Tidewater', 'Rockfall']);
  * enemy_1521_dslily.skills: tidewater* Skill_02, rockfall* Skill_01, summontentac* Skill_03, doom Skill_04; not
  * looping, `_maxAnimScale` 1.0: never faster) → that clip's length in the model (data/assets.json
  * enemies.enemy_1521_dslily.spine.animations). The skill's cooldown counts from the clip's end (enemies.js castNow).
- * [ASSUMED] the length holds under an attack-speed cut too, as the engine's normal attack clip does (ai.js clipSpeed);
- * the skills' abilities share the timing fields of 昆图斯's own Attack (`_timeMode` 0, `_maxAnimScale` 1.0), but their
- * `_affectedBySlowDown` 1 allows a slower clip. So the third-form tide is ready 3.5 + 1.667 = 5.167 s after its cast
- * whatever the slow: an attack interval past that (寒冷's −30 gives 5.0 s; 寒冷 plus any further cut crosses it) makes
- * every turn a tide, with no normal attack (DESIGN §35.19, CHANGELOG 0.3.2).
+ * `_affectedBySlowDown` 1: 迟钝 stretches the clip (enemies.js castNow); a loss of attack speed alone does not, as with the normal attack's
+ * (attackClock.js slowedClip). So under 寒冷 the third-form tide is ready 3.5 + 1.667 = 5.167 s after its cast: an attack interval past that
+ * (寒冷's −30 gives 5.0 s; 寒冷 plus any further cut crosses it) makes every turn a tide, with no normal attack (DESIGN §35.19, CHANGELOG 0.3.2).
  */
 export const QUINTUS_CLIP = Object.freeze({ Tidewater: 1.667, Rockfall: 3, SummonTentac: 2, Doom: 4.467 });
 
@@ -1355,7 +1354,7 @@ function kitDeer(ab, e) {
         const cast = attackTurnSkill(b, e2);                        // 自然涌动 / Doom take this attack's turn (DESIGN §35.29)
         if (cast) {
           // [ASSUMED] no 冰凌 inside its skill clip even with a shortened interval (DESIGN §35.54).
-          P.heldUntil = b.time + (cast.clip || 0);
+          P.heldUntil = b.time + cast.castLeft;
           return;
         }
         const cols = [];

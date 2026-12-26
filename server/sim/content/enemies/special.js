@@ -359,7 +359,7 @@ export const SPECIAL_KITS = Object.freeze({
         aim(b, e, a) {
           const lock = inRange(b, e).sort((p, q) => q.s.maxHp - p.s.maxHp)[0];
           const r0 = Math.round(lock.y), c0 = Math.round(lock.x), ab2 = e.mem.ab;
-          b.fx('telegraph', { x: c0, y: r0, r: 1.5, dur: a.clip, kind: 'cannon' });
+          b.fx('telegraph', { x: c0, y: r0, r: 1.5, dur: a.castLeft, kind: 'cannon' });
           b.addBuff(e, { key: 'ab:cannon', persist: true, flags: { noDisplace: true } });
           a.had = ab2.immune;
           ab2.immune = new Set([...(a.had || []), ...CANNON_IMMUNE]);

@@ -710,6 +710,11 @@
                             "type": "number",
                             "minimum": -1000000000,
                             "maximum": 1000000000
+                          },
+                          "slowDownMul": {
+                            "type": "number",
+                            "minimum": -1000000000,
+                            "maximum": 1000000000
                           }
                         },
                         "required": [],
@@ -1535,6 +1540,11 @@
                                   "type": "number",
                                   "minimum": -1000000000,
                                   "maximum": 1000000000
+                                },
+                                "slowDownMul": {
+                                  "type": "number",
+                                  "minimum": -1000000000,
+                                  "maximum": 1000000000
                                 }
                               },
                               "required": [],
@@ -2230,6 +2240,11 @@
                   "maximum": 1000000000
                 },
                 "artsDealtMul": {
+                  "type": "number",
+                  "minimum": -1000000000,
+                  "maximum": 1000000000
+                },
+                "slowDownMul": {
                   "type": "number",
                   "minimum": -1000000000,
                   "maximum": 1000000000
@@ -3570,6 +3585,11 @@
                               "type": "number",
                               "minimum": -1000000000,
                               "maximum": 1000000000
+                            },
+                            "slowDownMul": {
+                              "type": "number",
+                              "minimum": -1000000000,
+                              "maximum": 1000000000
                             }
                           },
                           "required": [],
@@ -4395,6 +4415,11 @@
                                     "type": "number",
                                     "minimum": -1000000000,
                                     "maximum": 1000000000
+                                  },
+                                  "slowDownMul": {
+                                    "type": "number",
+                                    "minimum": -1000000000,
+                                    "maximum": 1000000000
                                   }
                                 },
                                 "required": [],
@@ -5090,6 +5115,11 @@
                     "maximum": 1000000000
                   },
                   "artsDealtMul": {
+                    "type": "number",
+                    "minimum": -1000000000,
+                    "maximum": 1000000000
+                  },
+                  "slowDownMul": {
                     "type": "number",
                     "minimum": -1000000000,
                     "maximum": 1000000000
@@ -6444,6 +6474,11 @@
                                   "type": "number",
                                   "minimum": -1000000000,
                                   "maximum": 1000000000
+                                },
+                                "slowDownMul": {
+                                  "type": "number",
+                                  "minimum": -1000000000,
+                                  "maximum": 1000000000
                                 }
                               },
                               "required": [],
@@ -7269,6 +7304,11 @@
                                         "type": "number",
                                         "minimum": -1000000000,
                                         "maximum": 1000000000
+                                      },
+                                      "slowDownMul": {
+                                        "type": "number",
+                                        "minimum": -1000000000,
+                                        "maximum": 1000000000
                                       }
                                     },
                                     "required": [],
@@ -7964,6 +8004,11 @@
                         "maximum": 1000000000
                       },
                       "artsDealtMul": {
+                        "type": "number",
+                        "minimum": -1000000000,
+                        "maximum": 1000000000
+                      },
+                      "slowDownMul": {
                         "type": "number",
                         "minimum": -1000000000,
                         "maximum": 1000000000
