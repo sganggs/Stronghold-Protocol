@@ -284,11 +284,24 @@ test('承曦格雷伊: aftershocks and the lightning ball', (t) => {
   h.battle._buildEnemyIndex();
   assert.equal(u.skill.activate('manual'), true);
   h.castHits(u);
+  assert.equal(tagged(h, 'greyy2:ball').length, 0, 'the ball is on its way');
+  h.step(8);
   const ball = tagged(h, 'greyy2:ball');
-  assert.ok(ball.length >= 1, 'ball pulse');
+  assert.ok(ball.length >= 1, 'ball pulse, 2 tiles at 8 tiles/s');
   near(ball[0].dmg.amount, u.s.atk * 0.95, 1e-4);
   h.run(2);
   assert.ok(tagged(h, 'greyy2:ball').length >= 2, 'the ball keeps pulsing');
+
+  const far = fight('char_1027_greyy2', { skill: 1, capture: true, enemies: false });
+  began(far);
+  far.spawn(DOG, { pos: [10, 8], mods: { hpMul: 20 } });
+  far.battle._buildEnemyIndex();
+  assert.equal(far.unit(1).skill.activate('manual'), true);
+  far.castHits(far.unit(1));
+  far.step(10);
+  assert.equal(tagged(far, 'greyy2:ball').length, 0, 'still flying');
+  far.step(6);
+  assert.ok(tagged(far, 'greyy2:ball').length >= 1, '4 tiles away');
 
   const elite = fight('char_1027_greyy2', { elite: true, skill: 0, enemies: false });
   assert.equal(elite.unit(1).profile.shockTimes, 3);
