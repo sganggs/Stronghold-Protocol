@@ -389,7 +389,7 @@ export function buildNormalWave(gd, rng, factions, round) {
 
 /**
  * Boss / hidden round template for one boss field; escorts follow the pick of the round's own slot.
- * @param {{ bossId: string, solo: boolean }} opts solo → `_s` template (lone player or solo mode)
+ * @param {{ bossId: string, solo: boolean }} opts solo (a solo mode) → `_s` template; a co-op field has the full one, with one player on it too
  */
 export function buildBossWave(gd, rng, factions, round, { bossId, solo }) {
   const rc = gd.roundCfg(round);
