@@ -436,6 +436,37 @@ test('爬行号·防护单元: shield = 凯瑟琳 max HP × max_shield_ratio on 
   checkInvariants(h.b);
 });
 
+test('爬行号·防护单元: each hit starts the refill over — 6 s after the last one, then every second; 凯瑟琳 S2 refills at once and every second', REAL, () => {
+  const t = tokDef(TOKEN_IDS.catShield, 'chess_char_4_11_a').talents[0].bb;
+  const h = makeBattle({ defs: { chess: { test_guard: guard() } }, units: [{ chessId: 'chess_char_4_11_a', skillIndex: 1, row: 12, col: 3, carryState: { sp: 0 } }, { chessId: 'test_guard', row: 10, col: 5 }], autoFinish: false, timeLimit: 60, flags: { spRate: 0 } });
+  h.step();
+  const cathy = h.unit('chess_char_4_11_a'), g = h.unit('test_guard');
+  spawnOn(h, cathy, TOKEN_IDS.catShield, 10, 4);
+  const cap = cathy.s.maxHp * t.max_shield_ratio;
+  const times = [];
+  let last = g.s.shield;
+  h.b.on('tick', () => { if (g.s.shield > last + 1e-6) times.push(h.b.time); last = g.s.shield; }, { priority: -1000 });
+  const hit = (amount) => { h.b.dealDamage(null, g, { amount, type: 'true' }); last = g.s.shield; return h.b.time; };
+  const near = (want) => { assert.equal(times.length, want.length, `${times} vs ${want}`); times.forEach((x, i) => assert.ok(Math.abs(x - want[i]) < 0.05, `${times} vs ${want}`)); };
+  h.b.addBuff(cathy, { key: 'test:silence', flags: { silence: true } });
+  h.run(0.4);
+  hit(cap * 0.7);
+  h.run(3.3);
+  const t0 = hit(cap * 0.2);
+  h.run(8.2);
+  near([t0 + 6, t0 + 7, t0 + 8]);
+  times.length = 0;
+  h.b.removeBuff(cathy, 'test:silence');
+  hit(1);
+  const n = cathy.skill.activations;
+  assert.ok(cathy.skill.activate('test', { free: true }) && cathy.skill.activations > n && cathy.skill.isTimed);
+  hit(cap * 0.5);
+  assert.ok(h.runUntil(() => times.length > 0, 1.5), 'S2 refills with the hit just taken');
+  h.run(1.1);
+  assert.ok(times.length === 2 && Math.abs(times[1] - times[0] - 1) < 0.05, `and every second: ${times}`);
+  checkInvariants(h.b);
+});
+
 test('every token of data/tokens.json spawns with data defaults and runs without content errors', REAL, () => {
   const raw = ds.raw.tokens && Object.keys(ds.raw.tokens).length ? ds.raw.tokens : {};
   const ids = Object.keys(raw).filter((id) => id !== TOKEN_IDS.yanyou);
