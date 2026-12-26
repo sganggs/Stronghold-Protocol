@@ -35,7 +35,7 @@ const foe = (h, row, col, o = {}) => h.battle.spawnEnemy('enemy_dup', { pos: [ro
 /** The 规程 chess of `charId`. */
 const regulationChess = (charId, elite = false) => Object.keys(REGULATION.chess).find((id) => {
   const c = REGULATION.chess[id];
-  return c.charId === charId && !!c.isGolden === elite && c.chessType === 'NORMAL';
+  return c.charId === charId && !!c.isGolden === elite && id.startsWith('chess_char_');
 });
 const damageOf = (h, tag) => h.hooks.damaged.filter((c) => c.dmg.tags?.includes(tag));
 function done(h) {
@@ -145,5 +145,26 @@ test('可露希尔 S2 模型扩展: a 援军 of two holds one DEF / block bonus;
   assert.deepEqual(bonus(), [1, [b]]);
   b.skill.end('test');
   assert.deepEqual(bonus(), [0, []]);
+  done(h);
+});
+
+test('烈夏: one ASPD bonus per 乌萨斯学生自治团 operator, the higher of two; it goes with the skill that gives it', (t) => {
+  const id = regulationChess('char_194_leto'), elite = regulationChess('char_194_leto', true);
+  const h = field([{ uid: 1, chessId: id, row: 10, col: 3 }, { uid: 2, chessId: elite, row: 9, col: 3 }, { uid: 3, chessId: regulationChess('char_195_glassb'), row: 11, col: 3 }], { regulation: t });
+  const [a, b, x] = [h.unit(1), h.unit(2), h.unit(3)];
+  const aspd = (u) => u.def.talents[0].bb.attack_speed;
+  const bonus = () => held(x, 'leto:rush').map((y) => [y.source, y.mods.aspd]);
+  assert.ok(a.skill.activate('test', { free: true }));
+  h.step();
+  assert.deepEqual(bonus(), [[a, aspd(a)]]);
+  assert.ok(b.skill.activate('test', { free: true }));
+  h.step();
+  assert.deepEqual(bonus(), [aspd(b) > aspd(a) ? [b, aspd(b)] : [a, aspd(a)]]);
+  h.b.kill(bonus()[0][0], null);
+  h.step();
+  assert.equal(bonus().length, 1);
+  assert.ok(bonus()[0][0].alive, 'the other one\'s takes over');
+  h.b.kill(bonus()[0][0], null);
+  assert.deepEqual(bonus(), [], 'gone with her');
   done(h);
 });
