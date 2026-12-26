@@ -30,7 +30,9 @@
 //   act2autochess_band12_buff 夕 墨色真颜       at combat start operators of which ≥ 2 of the same name (same base chess,
 //                                               elite or not) stand on the field get ATK +atk
 //   act2autochess_band3_buff  伊奥莱塔 统御号令 at combat start n = elite operators on the field ⇒ every elite operator
-//                                               ATK +atk_per_cnt × n, HP +max_hp_per_cnt × n (all 直接乘算)
+//                                               ATK +atk_per_cnt × n, HP +max_hp_per_cnt × n (all 直接乘算);
+//                                               an elite operator fielded during the battle takes the same numbers
+//                                               ([ASSUMED] n stays the count at combat start)
 //   auto_chess_change_map     Touch 外勤医疗    "所有玩家场地上出现一名<预备干员-医疗>": once selected in this match, its
 //                                               retained team grant gives every player's field the map character of the
 //                                               variant whose common_condition holds for that player's elites on the field
@@ -230,6 +232,7 @@ const BY_KEY = {
       if (!n) return;
       const mods = directMods({ atk: a * n, hp: h * n });
       for (const u of elites) passiveBuff(battle, u, keyOf(bandId), mods);
+      battle.onArrival((u) => { if (u.ownerId === ps.playerId && isElite(u)) passiveBuff(battle, u, keyOf(bandId), mods); });
     });
   },
 };
