@@ -7,6 +7,7 @@ import { loadData } from '../../server/data.js';
 import { DataSource } from '../../server/sim/simdata.js';
 import { setGameData } from '../../server/sim/content/support/index.js';
 import { makeBattle } from '../helpers/battleHarness.js';
+import { strikeFrames } from '../../server/sim/attackClock.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const QUIET = Object.freeze({ warn() {}, error() {}, info() {} });
@@ -127,18 +128,38 @@ describe('regulation batch 1 kits', { concurrency: 1 }, () => {
     const wolf = foe(h2, [10, 8], { hpMul: 80, atkMul: 1, speedMul: 1 });
     assert.ok(h2.runUntil(() => wolf.blockedBy === j, 8), 'wolf blocked');
     const before = wolf.hp;
-    let counterDamage = null;
+    let counterDamage = null, dodged = 0;
+    const counters = [];
+    h2.battle.on('dodge', ({ target }) => { if (target === j) dodged ||= h2.battle.tickCount; });
     h2.battle.on('hit', ({ source, target, dmg }) => {
-      if (source === j && target === wolf) counterDamage = dmg;
+      if (source === j && target === wolf) { counterDamage = dmg; counters.push(h2.battle.tickCount); }
     });
     assert.ok(h2.runUntil(() => wolf.hp < before - 0.5, 8), 'counter landed');
     close(before - wolf.hp, j.s.atk * s2['attack@atk_scale'], 0.05, 'jaksel counter');
+    const wind = strikeFrames(0.3333, 0.6667, j.s.intervalExact * s2.base_attack_time, -1);
+    assert.ok(wind >= 8 && wind <= 10, `half of his shortened interval: ${wind}`);
+    assert.equal(counters[0] - dodged, wind, 'the counter strikes half a clip after the dodge');
     assert.equal(counterDamage?.isSkill, true, 'the counter is skill damage, not an attack');
     assert.equal(counterDamage?.isAttack, false);
     const aspd = j.findBuff('jaksel:evadeAspd');
     assert.ok(aspd, 'evade aspd');
     assert.equal(aspd.mods.aspd, talent['charge_atk_speed_on_evade.attack_speed']);
     close(aspd.duration, talent['charge_atk_speed_on_evade.duration'], 1e-6, 'evade aspd duration');
+    // a blow at him again while the counter is on its way starts no other one; a stun stops it
+    assert.ok(h2.runUntil(() => h2.battle.tickCount >= j.mem.jakselReady, 3));
+    const n = counters.length;
+    const blow = () => h2.battle.dealDamage({ source: wolf, target: j, amount: 10, type: 'phys', isAttack: true });
+    wolf.atkCd = 1e9;
+    blow();
+    h2.step(3);
+    blow();
+    h2.step(20);
+    assert.equal(counters.length, n + 1, 'one counter at a time');
+    blow();
+    h2.step(2);
+    h2.battle.applyStatus(j, 'stun', { duration: 1 });
+    h2.step(20);
+    assert.equal(counters.length, n + 1, 'cut by the stun');
   });
 
   test('霜叶 S1 slows; S2 raises ASPD and slows; elite talent widens range and attack interval', (t) => {

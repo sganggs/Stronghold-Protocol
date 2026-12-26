@@ -750,6 +750,8 @@ Moments a kit times itself, all from the client's prefabs and templates:
   enemy, prolonged by a further strike.
 - 圣约送葬人 S3 ends in a blow of its own clip: 1 s without attacks or SP, the skill's ATK and its stacks kept, striking every enemy it attacked on
   frame 12. A stun or 缴械 cuts it. The extra strike of his talent follows the first by 2 ticks, 4 in S2 and S3, fewer as his attacks speed up.
+- 杰克 S2's counter is a swing of the skill's clip: it strikes halfway through his attack time × `base_attack_time` after the dodge, and a dodge meanwhile
+  starts no other one.
 
 The clip is the model's (data `attackAnim`, or `skillAnims[index]` while that skill runs — an instant skill's "next attack" until that attack is made;
 not a passive, not the client's 0.5 s skill window: tools/build-data.mjs from the Spine skeletons, server/plugins/officialUnitBuilder.js

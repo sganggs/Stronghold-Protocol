@@ -2,9 +2,12 @@
 // Talent and the module are separate dodge chances. A physical dodge grants ASPD, then (while S2 is up) one
 // counter hit. [ASSUMED] the counter is a damage instance, not an attack: it gives no attack SP and is not
 // an attack. [ASSUMED] it strikes the source when that enemy is in his range, otherwise the nearest enemy
-// (Chebyshev, then id). [ASSUMED] 晕眩 or 缴械 skips the counter. S2 `base_attack_time` is the counter's
-// minimum interval as a fraction of his current attack interval (信仰搅拌机), not a BAT change.
+// (Chebyshev, then id), picked as it starts. [ASSUMED] 晕眩 or 缴械 skips the counter. It is a swing of the skill's clip
+// (StrikeBack: Skill_Loop, half of it to the strike): S2's `base_attack_time` scales his attack time
+// (jaksel_skill_2[strikeback]), the clip fills it, and no other counter starts until it is over.
 
+import { swingPlan, waitTicks } from '../../../ai.js';
+import { TICK } from '../../../constants.js';
 import { enemiesInGrid, cheb, num, skillRec, talentBb, traitBb, up } from '../shared/tier1.js';
 import { chargeKind, kitSkills } from '../shared/version.js';
 
@@ -74,17 +77,19 @@ function jaksel(_bb, chess) {
       }, { owner: unit });
       battle.on('dodge', (ctx) => {
         if (ctx.target !== unit || !ctx.cancelled || ctx.dmg?.type !== 'phys') return;
-        if (!up(unit) || !unit.skill?.active || unit.skill.id !== S2) return;
-        if (!unit.canAct || unit.s.flags.disarm) return;
-        const ratio = num(s2.base_attack_time);
-        if (battle.time + 1e-9 < (unit.mem.jakselReady ?? 0)) return;
+        const able = () => up(unit) && unit.skill?.active && unit.skill.id === S2 && unit.canAct && !unit.s.flags.disarm;
+        if (!able() || battle.tickCount < (unit.mem.jakselReady ?? 0)) return;
         const target = counterTarget(battle, unit, ctx.source);
-        unit.mem.jakselReady = battle.time + (ratio > 0 ? ratio * unit.s.interval : 0);
         const scale = num(s2['attack@atk_scale']);
         if (!target || !(scale > 0)) return;
-        battle.dealDamage(unit, target, {
-          amount: unit.s.atk * scale, type: 'phys', isSkill: true, tags: ['skill', 'jaksel:counter'],
-        });
+        const T = unit.s.intervalExact * num(s2.base_attack_time, 1), act = unit.skill.activations;
+        unit.mem.jakselReady = battle.tickCount + waitTicks(T);
+        battle.after(swingPlan(unit.def.skillAnims?.[1], T).wind * TICK, () => {
+          if (!able() || unit.skill.activations !== act || !target.alive) return;
+          battle.dealDamage(unit, target, {
+            amount: unit.s.atk * scale, type: 'phys', isSkill: true, tags: ['skill', 'jaksel:counter'],
+          });
+        }, { owner: unit });
       }, { owner: unit });
     },
   };
