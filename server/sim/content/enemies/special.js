@@ -191,6 +191,7 @@ function kitFirstAoe(ab) {
   return [blockWeight(3), {
     // the splashing first attack is its AOEAttack: the skill slot for the client (castSlot, display only)
     before(c, b, e, a) { if (!a.done && !a.cast) { a.cast = true; castSlot(b, e, ab.sk.AOEAttack); } },
+    hitOut(c, b, e, a) { if (!a.done && c.dmg.isAttack) c.dmg.amount *= scale; },
     dealt(c, b, e, a) {
       if (a.done) return;
       a.done = true;
@@ -205,9 +206,12 @@ function kitFirstAoe(ab) {
 function kitDefDecay(ab) {
   const max = T(ab, 'def_reduce.max_stack_cnt') ?? 0, def = T(ab, 'def_reduce.def') ?? 0, res = T(ab, 'def_reduce.magic_resistance') ?? 0;
   return [{
-    taken(c, b, e) {
+    taken(c, b, e, a) {
       if (!(max > 0)) return;
-      b.addBuff(e, { key: 'ab:defDecay', refresh: 'stack', stacks: 1, maxStacks: max, persist: true, mods: { defFlat: def / max, resFlat: res / max } });
+      // PRTS 弧光镜卫 备注: the layers count only from 2 on, so the first hit lowers nothing and the second applies two.
+      a.hits = (a.hits ?? 0) + 1;
+      if (a.hits < 2) return;
+      b.addBuff(e, { key: 'ab:defDecay', refresh: 'stack', stacks: a.hits === 2 ? 2 : 1, maxStacks: max, persist: true, mods: { defFlat: def / max, resFlat: res / max } });
     },
   }];
 }
@@ -315,7 +319,7 @@ export const SPECIAL_KITS = Object.freeze({
   enemy_1072_dlancer: kitRush,                                       // 萨卡兹穿刺手 · accelerates while walking; first hit after block ×speed
   enemy_1320_wdrrl_2: kitFirstAoe,                                   // 萨卡兹悖谬暴虐兵长 · block ≥3 only; first attack splashes
   enemy_1302_ymtro_2: (ab) => [blockWeight(4), passengerBus(ab)],    // “越长尘” · block ≥4, carries up to Bus.max_cnt
-  enemy_1329_cbshld: kitDefDecay,                                    // 弧光镜卫 · DEF/RES drop with every damage instance
+  enemy_1329_cbshld: kitDefDecay,                                    // 弧光镜卫 · DEF/RES drop with every damage instance, from the second on
   enemy_1329_cbshld_2: kitDefDecay,                                  // 弧光镜卫长 · same
   enemy_1249_lysdb_2: (ab) => [{ spawn(b, e) { grantHitShield(b, e, T(ab, 'Shield.max_block_damage_cnt') ?? 0); } }], // 莱茵生命防卫科高级成员 · blocks one phys/arts hit
   enemy_1402_tgshd_2: kitExposeOnHit,                                // 重装侦察兵 · exposes its attackers 5 s
@@ -491,9 +495,11 @@ export const SPECIAL_KITS = Object.freeze({
       // "每秒对半径1.0范围内的所有我方单位造成…（无视迷彩，不可对空），自身受阻止攻击类异常效果影响期间无法造成此伤害": an area
       // selection, skipped while 晕眩 / 冻结 / 浮空 (flag stun), 沉睡 or 缴械 hold it (PRTS 异常效果 §阻止攻击; until 0.1.3 it spun on);
       // 不可对空: never a flying ally (the 炎佑 dragon — until 0.2.1 it was hit)
+      // The hit is the buff ymgtop_m1_t[rotate_attack]: its AdvancedApplyDamage reads a plain atk_scale (default 1). The
+      // table's attack@atk_scale 1.2 belongs to RotateAttack, the ability the trigger only borrows to select targets.
       tick(b, e, a) {
         if (!(a.until > b.time) || e.s.flags.stun || e.s.flags.sleep || e.s.flags.disarm) return;
-        for (const u of areaAllies(b, e, e.x, e.y, T(ab, 'RotateDamage.attack@range_radius') ?? 1)) if (!u.isFlying) hurt(b, e, u, e.s.atk * (T(ab, 'RotateDamage.attack@atk_scale') ?? 1), 'phys');
+        for (const u of areaAllies(b, e, e.x, e.y, T(ab, 'RotateDamage.attack@range_radius') ?? 1)) if (!u.isFlying) hurt(b, e, u, e.s.atk * (T(ab, 'RotateDamage.atk_scale') ?? 1), 'phys');
       },
     };
     // 漩涡形态 "不进行普通攻击" (PRTS 天赋): no blocked attack while it spins (until 0.1.3 its blocker took both)
@@ -505,10 +511,13 @@ export const SPECIAL_KITS = Object.freeze({
     const pw = nthAttackPower(nthOf(ab.sk.PowerAttack), scale, null, 0, ab.sk.PowerAttack);
     return [pw, { dealt(c, b, e) { hurt(b, e, c.target, e.s.atk * (pw.power ? scale : 1), 'phys', { isSkill: false }); } }];
   },
-  enemy_10127_rkmbst_2: (ab) => [taunt(1), { spawn(b, e) {           // 异质裂兽·α · M0 shield (damage ×0.5, ASPD +100, barrier)
-    b.addBuff(e, { key: 'ab:m0', persist: true, visible: true, mods: { dmgTakenMul: 1 - (T(ab, 'M0Shield.damage_resistance') ?? 0), aspd: T(ab, 'M0Shield.attack_speed') ?? 0 } });
-    const sh = e.s.maxHp * (T(ab, 'M0Shield.init_shield_hp_ratio') ?? 0);
-    if (sh > 0) b.addBuff(e, { key: 'ab:m0barrier', shield: sh, persist: true });
+  enemy_10127_rkmbst_2: (ab) => [taunt(1), { spawn(b, e) {           // 异质裂兽·α
+    // rkmbst_m0_t[shield] (PRTS 异质裂兽·α): only physical hits from 矿工游击队 consume the special barrier.
+    // [ASSUMED] No enemy_mcreep_self_mark in the official pools. Custom miners and the M1 switch are not modelled.
+    const taken = 1 - (T(ab, 'M0Shield.damage_resistance') ?? 0);
+    b.addBuff(e, { key: 'ab:m0', persist: true, visible: true, mods: {
+      physTakenMul: taken, artsTakenMul: taken, aspd: T(ab, 'M0Shield.attack_speed') ?? 0,
+    } });
   } }],
   enemy_10156_mncrer: (ab) => [{ sil: true, death(c, b, e) {         // 新手祭司学徒 · death: heals nearby enemies
     if (c.reason !== 'killed') return;

@@ -311,6 +311,15 @@ test(`${nm('enemy_9008_acbunn')}: its 3 hidden targets come from its normal atta
   assert.ok(!t.includes(outside), 'the one 2.3 away is out of reach');
 });
 
+test('深池伙友卫队: the shadowblade check extends beyond the ASPD aura', () => {
+  const h = arena({ units: [{ chessId: 't_wall', row: 10, col: 5 }] });
+  h.step();
+  put(h, 'enemy_1174_duholy', [10, 6]);
+  put(h, 'enemy_1175_dushdo_2', [10, 7.25]);
+  h.run(0.6);
+  assert.equal(h.unit('t_wall').s.aspd, 70);
+});
+
 test(`${nm('enemy_1175_dushdo_2')}: stealth; next to 深池伙友卫队精英 its attack interval drops by traitAbility.base_attack_time`, () => {
   const h = arena();
   h.step();
@@ -471,6 +480,7 @@ for (const key of ['enemy_1207_sfji', 'enemy_1207_sfji_2']) {
     assert.ok(h.b.time - tLast < e.s.interval / 2);
     const child = E[key].talents.bbStr['DeadSpawn.enemy_key'];
     killed(h, e, null);
+    h.run(0.8);
     assert.equal(alive(h, child).length, 1, 'no blade left: still one 矛头');
     // killed after two attacks: the two unspent blades; untouched: all four
     const h2 = arena({ units: [{ chessId: 't_wall', row: 9, col: 5 }] });
@@ -478,12 +488,25 @@ for (const key of ['enemy_1207_sfji', 'enemy_1207_sfji_2']) {
     const e2 = put(h2, key, [9, 5]);
     h2.runUntil(() => e2.stats.attacks >= 2, 20);
     killed(h2, e2, null);
+    h2.run(0.8);
     assert.equal(alive(h2, child).length, cnt + tb(key, 'DeadSpawn.cnt_add') * 2);
     const h3 = arena();
     h3.step();
     const e3 = put(h3, key, [10, 7]);
     killed(h3, e3, null);
+    if (key === 'enemy_1207_sfji_2') {
+      assert.equal(alive(h3, child).length, 0);
+      h3.run(0.8);
+      assert.ok(alive(h3, child).some((u) => u.y !== e3.y));
+    }
     assert.equal(alive(h3, child).length, cnt);
+    // the last enemy of the battle: the field stays open for its 矛头
+    const h4 = arena({ autoFinish: true, enemies: [{ key, pos: [10, 7], time: 0, mods: { speedMul: 0 } }] });
+    assert.ok(h4.runUntil(() => alive(h4, key).length > 0, 5));
+    killed(h4, alive(h4, key)[0], null);
+    h4.run(0.8);
+    assert.equal(alive(h4, child).length, cnt);
+    assert.equal(h4.b.finished, false);
   });
 }
 
@@ -943,6 +966,17 @@ for (const key of ['enemy_1272_nhtank', 'enemy_1272_nhtank_2']) {
   });
 }
 
+test('蚀裂 poison keeps its source without hit SP', () => {
+  const h = arena({ units: [{ chessId: 't_wall', row: 10, col: 5 }] });
+  h.step();
+  const u = h.unit('t_wall'), e = put(h, 'enemy_9006_actoxi', [10, 6]);
+  const ticks = [];
+  h.b.on('damaged', c => { if (c.target === u) ticks.push([c.source?.id, c.dmg.noSp, c.amount]); });
+  h.b.kill(e, u);
+  h.run(1.5);
+  assert.deepEqual(ticks, [[e.id, true, 60]]);
+});
+
 test(`${nm('enemy_9006_actoxi')}: when knocked out it throws a poison cloud at its killer (arts ATK×0.15/s)`, () => {
   const h = arena({ units: [{ chessId: 't_gun', row: 11, col: 4 }] });
   h.step();
@@ -1277,11 +1311,20 @@ test(`${nm('enemy_1321_wdarft')} + ${nm('enemy_1269_nhfly')}: the apostle spawns
   h.step();
   put(h, 'enemy_1321_wdarft', [9, 8], { route: 2, move: true });
   h.run(skb('enemy_1321_wdarft', 'BornBugs').initCooldown + 0.1);
+  assert.equal(alive(h, 'enemy_1269_nhfly').length, 0);
+  h.run(0.7);
   const seeds = alive(h, 'enemy_1269_nhfly');
-  assert.ok(seeds.length > 0);
+  assert.equal(seeds.length, 3);
   h.runUntil(() => seeds.some((s) => !s.alive), 60);
   assert.ok(seeds.some((s) => !s.alive), 'a seed self-destructed');
   approx(h.unit('t_wall').stats.taken % E.enemy_1269_nhfly.stats.atk, 0, 1e-6);
+  // knocked out between the cast and the summons, as the last enemy: the seeds still come
+  const h2 = arena({ autoFinish: true, enemies: [{ key: 'enemy_1321_wdarft', pos: [9, 8], time: 0, mods: { speedMul: 0 } }] });
+  assert.ok(h2.runUntil(() => alive(h2, 'enemy_1321_wdarft').length > 0, 5));
+  h2.run(skb('enemy_1321_wdarft', 'BornBugs').initCooldown + 0.1);
+  killed(h2, alive(h2, 'enemy_1321_wdarft')[0], null);
+  h2.run(0.7);
+  assert.equal(alive(h2, 'enemy_1269_nhfly').length, 3);
   assert.ok(h.unit('t_wall').stats.taken > 0);
 });
 
@@ -1403,7 +1446,7 @@ test(`${nm(DL)}: blocked, its first hit adds 当前移动速度 × ${tb(DL, 'fir
   assert.deepEqual(s.extra, [], 'stunned after the block: no extra damage');
 });
 
-test(`${nm('enemy_1320_wdrrl_2')}: only blockers with block ≥3; first attack splashes ATK×${tb('enemy_1320_wdrrl_2', 'AOEAttack.atk_scale')} around the target`, () => {
+test(`${nm('enemy_1320_wdrrl_2')}: only blockers with block ≥3; first attack hits target and neighbours for ATK×${tb('enemy_1320_wdrrl_2', 'AOEAttack.atk_scale')}`, () => {
   const h = arena({ units: [{ chessId: 't_wall', row: 9, col: 5 }, { chessId: 't_wall2', row: 10, col: 5 }], chess: { t_wall: WALL('t_wall', { block: 2 }) } });
   h.step();
   const e = put(h, 'enemy_1320_wdrrl_2', [9, 5]);
@@ -1412,8 +1455,14 @@ test(`${nm('enemy_1320_wdrrl_2')}: only blockers with block ≥3; first attack s
   const h2 = arena({ units: [{ chessId: 't_wall', row: 9, col: 5 }, { chessId: 't_wall2', row: 10, col: 5 }] });
   h2.step();
   const e2 = put(h2, 'enemy_1320_wdrrl_2', [9, 5]);
-  h2.runUntil(() => e2.stats.attacks >= 2, 20);
-  approx(h2.unit('t_wall2').stats.taken, e2.s.atk * tb('enemy_1320_wdrrl_2', 'AOEAttack.atk_scale'));
+  const main = h2.unit('t_wall'), side = h2.unit('t_wall2');
+  const first = e2.s.atk * tb('enemy_1320_wdrrl_2', 'AOEAttack.atk_scale');
+  assert.ok(h2.runUntil(() => main.stats.taken > 0, 20));
+  approx(main.stats.taken, first);
+  approx(side.stats.taken, first);
+  assert.ok(h2.runUntil(() => main.stats.taken > first, 20));
+  approx(main.stats.taken, first + e2.s.atk);
+  approx(side.stats.taken, first);
 });
 
 test(`${nm('enemy_1302_ymtro_2')}: only blockers with block ≥4`, () => {
@@ -1426,12 +1475,18 @@ test(`${nm('enemy_1302_ymtro_2')}: only blockers with block ≥4`, () => {
 });
 
 for (const key of ['enemy_1329_cbshld', 'enemy_1329_cbshld_2']) {
-  test(`${nm(key)}: DEF/RES drop with every damage instance (−${-tb(key, 'def_reduce.def')} DEF over ${tb(key, 'def_reduce.max_stack_cnt')} hits)`, () => {
+  test(`${nm(key)}: DEF/RES drop with every damage instance from the second on (−${-tb(key, 'def_reduce.def')} DEF over ${tb(key, 'def_reduce.max_stack_cnt')} hits)`, () => {
     const h = arena();
     h.step();
     const e = put(h, key, [10, 7]);
-    for (let i = 0; i < 10; i++) h.b.dealDamage(null, e, { amount: 1, type: 'true' });
     const max = tb(key, 'def_reduce.max_stack_cnt');
+    const { def, res } = E[key].stats;
+    for (let i = 0; i < 10; i++) {
+      const layers = i < 2 ? 0 : i;
+      approx(e.s.def, def + layers * tb(key, 'def_reduce.def') / max);
+      approx(e.s.res, res + layers * tb(key, 'def_reduce.magic_resistance') / max);
+      h.b.dealDamage(null, e, { amount: 1, type: 'true' });
+    }
     approx(e.s.def, E[key].stats.def + (10 * tb(key, 'def_reduce.def')) / max);
     for (let i = 0; i < max + 10; i++) h.b.dealDamage(null, e, { amount: 1, type: 'true' });
     assert.equal(e.s.def, Math.max(0, E[key].stats.def + tb(key, 'def_reduce.def')));
@@ -1502,6 +1557,17 @@ for (const key of ['enemy_1425_lrcmra', 'enemy_1425_lrcmra_2']) {
     assert.ok(w.stats.taken >= tb(key, 'OrigAura.damage'));
   });
 }
+
+test('愧悔魂灵圣杯 splits the damage remaining after DEF', () => {
+  const h = arena();
+  h.step();
+  const cup = put(h, 'enemy_1430_lrrook', [10, 7], { route: 2 });
+  const target = put(h, 'enemy_1007_slime', [10, 6]);
+  h.b.addBuff(target, { key: 'armor', mods: { defFlat: 600 - target.s.def } });
+  h.b.dealDamage(null, target, { amount: 1000, type: 'phys' });
+  approx(cup.s.maxHp - cup.hp, 380);
+  approx(target.s.maxHp - target.hp, 20);
+});
 
 test(`${nm('enemy_1430_lrrook')}: a nearby ground enemy keeps ${tb('enemy_1430_lrrook', 'takeDmg.damage_scale') * 100} % of its damage, the chalice takes the rest as true damage`, () => {
   const h = arena();
@@ -1693,13 +1759,17 @@ test(`${nm('enemy_10097_crshd')}: neural damage to its blocker every second`, ()
   approx(h.unit('t_wall').elem.neural, 2 * e.s.atk * tb('enemy_10097_crshd', 'block.ep_damage_ratio'));
 });
 
-test(`${nm('enemy_10116_ymgtop')}: spinning phase deals ATK×${tb('enemy_10116_ymgtop', 'RotateDamage.attack@atk_scale')} physical around it every second; 失衡 stops it`, () => {
+test(`${nm('enemy_10116_ymgtop')}: spinning phase deals ATK×1 physical around it every second; 失衡 stops it`, () => {
   const h = arena({ units: [{ chessId: 't_wall', row: 10, col: 6 }] });
   h.step();
   const e = put(h, 'enemy_10116_ymgtop', [10, 7]);
-  h.run(skb('enemy_10116_ymgtop', 'SwitchModeTrigger').initCooldown + 3.05);
   const w = h.unit('t_wall');
-  assert.ok(w.stats.taken >= 2 * e.s.atk * tb('enemy_10116_ymgtop', 'RotateDamage.attack@atk_scale') - 1e-6);
+  const hits = [];
+  h.b.on('damaged', (c) => { if (c.target === w && c.source === e) hits.push(c.amount); });
+  h.run(skb('enemy_10116_ymgtop', 'SwitchModeTrigger').initCooldown + 3.05);
+  assert.ok(hits.length >= 2);
+  // The hit buff reads its own atk_scale (absent, default 1); attack@atk_scale 1.2 is RotateAttack's, which never strikes.
+  for (const dealt of hits) approx(dealt, e.s.atk);
   // pushed towards the wall (to x 6.8): still in reach, not in contact (0.8 > block radius 0.71: the wall would
   // block it)
   h.b.displace(e, { x: -1, y: 0 }, 0.2, { force: 3 });
@@ -1740,13 +1810,18 @@ test(`${nm('enemy_10118_ymgprc')}: double hits; after ${skb('enemy_10118_ymgprc'
   assert.deepEqual(d.slice(0, exp.length), exp);
 });
 
-test(`${nm('enemy_10127_rkmbst_2')}: M0 shield — damage taken ×${1 - tb('enemy_10127_rkmbst_2', 'M0Shield.damage_resistance')}, ASPD +${tb('enemy_10127_rkmbst_2', 'M0Shield.attack_speed')}, barrier`, () => {
-  const h = arena();
+test(`${nm('enemy_10127_rkmbst_2')}: M0 halves physical and arts damage from operators, with no barrier against them`, () => {
+  const h = arena({ units: [{ chessId: 't_gun', row: 10, col: 4 }] });
   h.step();
   const e = put(h, 'enemy_10127_rkmbst_2', [10, 7]);
+  const gun = h.unit('t_gun');
   assert.equal(e.s.aspd, 100 + tb('enemy_10127_rkmbst_2', 'M0Shield.attack_speed'));
-  approx(e.s.shield, e.s.maxHp * tb('enemy_10127_rkmbst_2', 'M0Shield.init_shield_hp_ratio'));
-  approx(e.s.dmgTakenMul, 1 - tb('enemy_10127_rkmbst_2', 'M0Shield.damage_resistance'));
+  const scale = 1 - tb('enemy_10127_rkmbst_2', 'M0Shield.damage_resistance');
+  for (const [type, loss] of [['phys', (1000 - e.s.def) * scale], ['arts', 1000 * (1 - e.s.res / 100) * scale], ['true', 1000]]) {
+    const hp = e.hp;
+    h.b.dealDamage(gun, e, { type, amount: 1000, isAttack: true });
+    approx(hp - e.hp, loss, 1e-6, type);
+  }
 });
 
 test(`${nm('enemy_10156_mncrer')}: death heals nearby enemies (ATK×${tb('enemy_10156_mncrer', 'Boom.heal_scale')})`, () => {
@@ -3021,7 +3096,9 @@ test('假想敌：铳 最终之罚: charges at the highest-DEF ground unit, tram
   const s = skb('enemy_9017_achunt', '1');
   h.run(s.initCooldown + 0.1);
   assert.ok(h.eventsOf('fx').some((f) => f[1] === 'charge' && f[4].kind === 'finalPenance'));
-  h.run(8);
+  assert.ok(h.runUntil(() => h.unit('t_wall2').stats.taken > 0, 8));
+  assert.equal(h.unit('t_wall2').elem[EROSION], e.s.atk * tb('enemy_9017_achunt', '1.ep_damage_ratio'));
+  h.run(1);
   assert.ok(e.x < 8, `moved toward the target (x ${e.x})`);
   assert.ok(h.unit('t_wall2').stats.taken >= e.s.atk * tb('enemy_9017_achunt', '3.atk_scale') - 1e-6, 'trampled on the way');
 });

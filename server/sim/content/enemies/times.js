@@ -2,7 +2,7 @@
 // of KITS (split from content/enemies.js).
 
 import { resetClock } from '../../attackClock.js';
-import { TEA_SPLASH_RADIUS, grantHitShield, T, hurt, areaAllies, spawnChildren } from './helpers.js';
+import { TEA_SPLASH_RADIUS, grantHitShield, T, hurt, areaAllies, spawnChildren, remainingRoute } from './helpers.js';
 import { splashAttack, husk, skill, kitTimes, kitDeathSpawn, kitEmber } from './archetypes.js';
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -25,8 +25,8 @@ const TEA_BOOM_RADIUS = 1.25;
  * 新硎's 80 %, the blackboard says 0.7 — / 新硎 0.8) from the spawn while it holds a blade (DeadSpawn.cnt = 4), removed when
  * an attack spends the last one; that attack's cooldown is then cleared (ai.js sets it after the 'attack' hook, so this
  * tick's 'tick' clears it and the next attack comes on the next tick). Unspent blades (cnt + cnt_add × spent, ≥ 1)
- * become 矛头 when it is killed (a leak is no death; the mode has no 坠落), at once and side by side (spawnChildren — the
- * 0.7 s random delay and the 1.0 square of the text are not modelled). Until 0.2.0 each attack stacked one more layer
+ * become 矛头 when it is killed (a leak is no death; the mode has no 坠落), scattered for 新硎, still side by side
+ * for 沉沙. Until 0.2.0 each attack stacked one more layer
  * and none was ever removed (GitHub #107: 新硎 1350 → 3510 ATK after two hits).
  */
 function kitBlades(ab) {
@@ -44,7 +44,18 @@ function kitBlades(ab) {
       a.clearCd = true;
     },
     tick(b, e, a) { if (a.clearCd) { a.clearCd = false; resetClock(e); } },
-    death(c, b, e, a) { if (c.reason === 'killed' && key) spawnChildren(b, e, key, Math.max(1, cnt + add * a.used)); },
+    death(c, b, e, a) {
+      if (c.reason !== 'killed' || !key) return;
+      const n = Math.max(1, cnt + add * a.used);
+      if (e.defId !== 'enemy_1207_sfji_2') return spawnChildren(b, e, key, n);
+      // PRTS 新硎: a 1×1 square over 0.7 s. [ASSUMED] Independent uniform draws per spearhead.
+      const route = remainingRoute(e);
+      for (let i = 0; i < n; i++) {
+        const pos = [e.y + b.rng() - 0.5, e.x + b.rng() - 0.5];
+        // Keep an otherwise empty field alive until the last spearhead arrives.
+        b.after(b.rng() * 0.7, () => spawnChildren(b, e, key, 1, { pos, route }), { holdsBattle: true });
+      }
+    },
   }];
 }
 

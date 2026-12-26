@@ -497,6 +497,17 @@ test('each new kit can spawn for a short step without a handler error', () => {
   }
 });
 
+test('“萨科塔之眼” does not steal trait ammo in place of physical damage', () => {
+  const h = fight({ units: [{ chessId: 't_gun', row: 9, col: 6 }] });
+  h.step();
+  const u = h.unit('t_gun');
+  u.trait.ammo = 3;
+  const e = put(h, 'enemy_10084_hlegle', [9, 5], 'FLY');
+  assert.ok(h.runUntil(() => u.trait.ammo < 3 || u.hp < u.s.maxHp, 5));
+  assert.equal(u.trait.ammo, 3);
+  assert.equal(u.s.maxHp - u.hp, e.s.atk);
+});
+
 test('刺胄之弹 / 余音 hits leave out the 补给线 share where the season excludes them (规程), keep it on 下半', () => {
   const D = getData();
   const mods = { hpMul: 2, atkMul: 1, speedMul: 1, supplyHpMul: 1.6 };
@@ -1052,6 +1063,18 @@ test('速射轻弩手 / 劲弩手 直击: three 100 % ATK physical bolts at the 
     h.run(1.2);
     assert.equal(bySource(h, e).length, 6, `${key}: the second volley`);
     assert.equal(h.b.errors.length, 0, key);
+  }
+});
+
+test('W places up to three C4 charges below half HP', () => {
+  for (const [ratio, count] of [[1, 1], [0.49, 3]]) {
+    const h = fight({ units: [[9, 3], [9, 7], [11, 5]].map(([row, col], uid) => ({ uid, row, col, chessId: 't_wall' })) });
+    h.step();
+    const e = put(h, 'enemy_1504_cqbw', [9, 5]);
+    e.hp = e.s.maxHp * ratio;
+    h.run(14);
+    const marks = h.eventsOf('fx').filter(ev => ev[1] === 'telegraph' && ev[4].kind === 'c4');
+    assert.equal(marks.length, count);
   }
 });
 
