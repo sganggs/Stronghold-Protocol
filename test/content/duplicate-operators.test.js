@@ -253,3 +253,14 @@ test('Mon3tr T2 战术协同: the ASPD bonuses of two copies add up; each one\'s
   close(bonus(), 2 * up, 'two copies');
   done(h);
 });
+
+test('迷迭香 感知稳定: a caster picked by two copies holds both ATK bonuses, each copy her own', () => {
+  const id = 'chess_char_6_12_a', caster = 'chess_char_4_14_a';
+  const h = field([{ uid: 1, chessId: id, row: 10, col: 3 }, { uid: 2, chessId: id, row: 9, col: 3 }, { uid: 3, chessId: caster, row: 11, col: 3 }]);
+  h.run(0.2);
+  const atk = h.unit(1).def.talents[1].bb.atk, sum = (u) => held(u, 'rosmon:stable').reduce((n, x) => n + x.mods.atkPct, 0);
+  close(sum(h.unit(3)), 2 * atk, 'the only caster');
+  close(sum(h.unit(1)), atk, 'herself');
+  close(sum(h.unit(2)), atk, 'herself');
+  done(h);
+});

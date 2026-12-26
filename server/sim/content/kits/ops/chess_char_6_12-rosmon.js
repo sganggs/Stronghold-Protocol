@@ -92,8 +92,8 @@ function rosmon(bb, chess, def) {
             const casters = opsOf(battle, unit.ownerId).filter((a) => a.def?.profession === 'CASTER');
             const pick = battle.rng.pick(casters);
             if (!pick) return;
-            battle.addBuff(unit, { key: 'rosmon:stable', mods: { atkPct: atk } });
-            battle.addBuff(pick, { key: 'rosmon:stable', mods: { atkPct: atk } });
+            // rosmon_t_2: `independentCharacterSource`, each 迷迭香's own
+            for (const a of [unit, pick]) battle.addBuff(a, { key: `rosmon:stable:${unit.id}`, mods: { atkPct: atk } });
             battle.fx('link', { x: pick.x, y: pick.y, id: pick.id, src: unit.id });
           }, { owner: unit });
         }, { owner: unit });

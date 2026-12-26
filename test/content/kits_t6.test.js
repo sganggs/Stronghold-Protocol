@@ -1004,7 +1004,7 @@ test('tier-6 talent auras: 铳弹协约, 诸王的叹息, 感知稳定, 孤卒, 
   assert.ok(near(g.s.physTakenMul, 1 - vina.def.talents[0].bb.damage_resistance), '诸王的叹息 phys reduction');
   assert.ok(near(vina.findBuff('siege2:kings').mods.atkPct, vina.def.talents[0].bb.atk * 1), '+5 % per ally around');
   const ros = u('chess_char_6_12_a'), pas = u('chess_char_6_05_a');
-  assert.ok(ros.findBuff('rosmon:stable') && pas.findBuff('rosmon:stable'), '感知稳定 on 迷迭香 and the caster');
+  assert.ok([ros, pas].every((a) => a.findBuff(`rosmon:stable:${ros.id}`)), '感知稳定 on 迷迭香 and the caster');
   assert.ok(near(pas.findBuff('pasngr:lone').mods.atkPct, pas.def.talents[1].bb.atk), '孤卒');
   assert.ok(g.findBuff('pepe:lotus') === null, 'no 佩佩 on the field');
   const mly = u('chess_char_6_11_a'), silent = u('chess_char_2_02_a');
