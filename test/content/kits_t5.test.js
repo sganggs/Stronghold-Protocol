@@ -1081,6 +1081,24 @@ test('元素伤害 uses the engine elemental type: × elementalTakenMul (元素�
   clean(h);
 });
 
+test('烛煌 T2 绝处重燃: she takes no damage for the first 0.3 s on the ground', () => {
+  const h = makeBattle({
+    defs: { enemies: { enemy_dummy: dummy() } },
+    units: [{ chessId: 'chess_char_5_03_a', row: 10, col: 3 }], autoFinish: false, timeLimit: 30,
+  });
+  const u = h.unit('chess_char_5_03_a');
+  h.step();
+  const t1 = u.def.raw.talents.find((t) => t.index === 1).bb;
+  h.b.dealDamage(null, u, { amount: 1e9, type: 'true' });
+  assert.ok(u.hasBuff('blaze2:downed'));
+  h.b.dealDamage(null, u, { amount: 1000, type: 'true' });
+  approx(u.s.shield, t1.dynamic, 1e-6, 'nothing reaches the barrier yet');
+  h.run(0.35);
+  h.b.dealDamage(null, u, { amount: 1000, type: 'true' });
+  approx(u.s.shield, t1.dynamic - 1000, 1e-6, 'afterwards it does');
+  clean(h);
+});
+
 test('烛煌 T2 绝处重燃: the revive stuns enemies within 1.7 tiles (PRTS)', () => {
   const h = makeBattle({
     defs: { enemies: { enemy_dummy: dummy() } },

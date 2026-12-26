@@ -283,6 +283,7 @@ describe('regulation K4 shared kits', { concurrency: 1 }, () => {
     assert.equal(b.mem.downed, true);
     assert.equal(b.alive, true);
     assert.equal(wolf.stats.taken, 0, 'the downing hit is not a counter');
+    h3.run(0.35);   // 无敌 for the first 0.3 s on the ground
     const shield = b.findBuff('blaze2:downed');
     shield.shield = 0;
     b.hp = b.s.maxHp;

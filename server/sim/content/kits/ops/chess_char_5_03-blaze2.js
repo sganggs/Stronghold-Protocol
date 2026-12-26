@@ -11,6 +11,8 @@ import {
 
 /** 烛煌 绝处重燃 "使附近的敌人晕眩" radius (tiles). PRTS 备注: 1.7. */
 const NEARBY_RADIUS = 1.7;
+/** 烛煌 绝处重燃: 无敌 from the moment she goes down (s) — blaze2_t_2's inv_duration in her prefab. */
+const DOWNED_INV = 0.3;
 /** 烛煌 S3 "攻击变为群体攻击": splash radius around the target (tiles). PRTS 技能3 备注 "攻击溅射半径1.7". */
 const BLAZE_S3_SPLASH = 1.7;
 /** 烛煌 S2's burning ground on an enemy (blaze2_s_2[on_tile]). */
@@ -26,7 +28,8 @@ export default {
   // or starts the burst keeps / does not get it); loses 3 % max HP/s; any burn burst on the field refills ammo_recover
   // bullets, never above the skill's ammo ("补充后的弹药数量无法超过上限"). Each landed bolt shows its splash (fx 'splash' r 1.7).
   // T1 熔点引爆: burn burst anywhere → 350 % ATK elemental damage to it + heal 12 % max HP. T2 绝处重燃: downed instead of
-  // dying (6000 shield, no attack, no heal, 3 %/s regen) → revives at full HP and stuns nearby enemies.
+  // dying (6000 shield, no attack, no heal, 3 %/s regen, 无敌 for the first
+  // DOWNED_INV s) → revives at full HP and stuns nearby enemies.
   // Module (elite): ×damage_scale vs enemies in an element burst.
   // S1 炙手之援 (instant): the operator with the highest max HP in her range carries a fire aura for max_duration s —
   // every `interval` s the enemies within range_radius of it take atk_scale × her ATK (as it was when the aura went on) arts +
@@ -154,6 +157,7 @@ export default {
                 battle.fx('revive', { x: u.x, y: u.y, id: u.id, r: NEARBY_RADIUS });
               },
             });
+            battle.addBuff(unit, { key: 'blaze2:downedInv', duration: DOWNED_INV, flags: { invulnerable: true } });
             battle.fx('downed', { x: unit.x, y: unit.y, id: unit.id });
           }, { owner: unit, priority: -50 });
           // 规程 module 003: each hit taken while downed deals damage_scale × ATK arts, and ep_damage_ratio of that as burn.
