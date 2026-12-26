@@ -76,6 +76,34 @@ const nightOf = (e) => e?.buffs?.find((b) => typeof b.key === 'string' && b.key.
 const isNight = (e) => !!nightOf(e);
 const isMorphs = (u) => !!u && u.def?.charId === CHAR;
 const stacked = (g) => (g.mem.morphsStacks ?? 0) > 0;
+
+/** Battles whose 噩梦 rules are in place. */
+const NIGHT_RULES = new WeakSet();
+/**
+ * The 噩梦 rules, once per battle and with no owner: the 噩梦 is the enemy's own (buff_table nightmare counts the damage its
+ * holder takes and refuses 沉睡; morphs_s_2[nightmare_listener] keeps the ATK on the same unit), so both hold on after 莫菲丝
+ * has left the field.
+ */
+function installNightRules(battle) {
+  if (NIGHT_RULES.has(battle)) return;
+  NIGHT_RULES.add(battle);
+  // a 噩梦 ends early once the damage since its start reaches 40 % of the max HP its holder had then
+  battle.on('damaged', (c) => {
+    if (!c.source || !c.target || c.target.side !== 'enemy' || !(c.amount > 0) || !c.dmg) return;
+    if (c.type === 'element' || isHpLoss(c.dmg)) return;
+    const night = nightOf(c.target);
+    if (!night || !night.data || night.data.woken) return;
+    night.data.taken += c.amount;
+    if (night.data.taken < night.data.wakeAt - 1e-9) return;
+    night.data.woken = true;
+    battle.removeBuff(c.target, night);
+    if (c.target.alive) night.data.wake(c.target);
+  });
+  // no sleep lands meanwhile, so no second 噩梦 (方舟测评#80 9:25)
+  battle.on('beforeStatus', (c) => {
+    if (c.status === 'sleep' && c.target?.side === 'enemy' && isNight(c.target)) c.cancel = true;
+  });
+}
 const s2On = (unit) => !!(unit.skill && unit.skill.id === S2 && unit.skill.active && up(unit));
 const s3On = (unit) => !!(unit.skill && unit.skill.id === S3 && unit.skill.active && up(unit));
 
@@ -240,10 +268,10 @@ export default {
       for (let i = 0; i < crashes; i++) crash(battle, unit, at);
     };
 
-    /** The wake of a 噩梦: radius 1.0 at 300 % of the ATK recorded on entry. */
+    /** The wake of a 噩梦: radius 1.0 at 300 % of the ATK recorded on entry, whether 莫菲丝 is still on the field or not. */
     const wakeSplash = (battle, unit, enemy, atk) => {
       const scale = num(b2['attack@wake_atk_scale']);
-      if (!(scale > 0) || !up(unit)) return;
+      if (!(scale > 0)) return;
       const amount = atk * scale;
       for (const e of battle.foesInRadius(enemy.x, enemy.y, WAKE_RADIUS, true)) {
         if (e.alive) battle.dealDamage(unit, e, { amount, type: 'arts', isSkill: true, ignoreSleep: true, tags: ['skill', 'morphs:wake'] });
@@ -258,14 +286,17 @@ export default {
     const enterNight = (battle, unit, enemy) => {
       if (!enemy?.alive || isNight(enemy)) return;
       for (const b of enemy.buffs.slice()) if (b.key === 'sleep') battle.removeBuff(enemy, b);
-      const data = { atk: unit.s.atk, wakeAt: NIGHT_WAKE * enemy.s.maxHp, taken: 0, woken: false };
+      const data = {
+        atk: unit.s.atk, wakeAt: NIGHT_WAKE * enemy.s.maxHp, taken: 0, woken: false,
+        wake: (tgt) => wakeSplash(battle, unit, tgt, data.atk),
+      };
       battle.addBuff(enemy, {
         key: nightKey(unit), source: unit, duration: NIGHT_TIME, refresh: 'keep', flags: { nightmare: true }, tags: ['skill'],
         data,
-        onExpire: ({ battle: btl, unit: tgt }) => {
+        onExpire: ({ unit: tgt }) => {
           if (data.woken || !tgt?.alive) return;
           data.woken = true;
-          wakeSplash(btl, unit, tgt, data.atk);
+          data.wake(tgt);
         },
       });
       queue(battle, unit, { kind: 'summon', hint: [Math.round(enemy.y), Math.round(enemy.x)], anywhere: true });
@@ -445,6 +476,7 @@ export default {
           const per = num(t2.pen_per_stack);
           if (stacks > 0 && per > 0) ctx.dmg.resIgnoreFlat = (ctx.dmg.resIgnoreFlat ?? 0) + stacks * per;
         }, { owner: unit });
+        if (unit.skill?.id === S2) installNightRules(battle);
         battle.on('damaged', (c) => {
           const src = c.source;
           if (!src || !c.target || c.target.side !== 'enemy' || !(c.amount > 0) || !c.dmg) return;
@@ -458,17 +490,6 @@ export default {
               mem[unit.id] = Math.min(max, (mem[unit.id] ?? 0) + 1);
             }
           }
-          // a 噩梦 she started ends early once the damage since its start reaches 40 % of the max HP it had then
-          const night = nightOf(c.target);
-          if (night && night.source === unit && night.data && !night.data.woken) {
-            night.data.taken += c.amount;
-            if (night.data.taken >= night.data.wakeAt - 1e-9) {
-              night.data.woken = true;
-              const atk = night.data.atk;
-              battle.removeBuff(c.target, night);
-              if (c.target.alive) wakeSplash(battle, unit, c.target, atk);
-            }
-          }
           if (!s2On(unit)) return;
           if (src !== unit && !mine) return;
           if (c.type !== 'phys' && c.type !== 'arts') return;
@@ -477,10 +498,6 @@ export default {
           if (!(p > 0) || !(dur > 0) || !c.target.alive) return;
           if (p < 1 && !battle.rng.chance(p)) return;
           battle.applyStatus(c.target, 'sleep', { duration: dur, source: unit });
-        }, { owner: unit });
-        // 噩梦 holds 沉睡 immunity: no sleep lands meanwhile, so no second 噩梦 (方舟测评#80 9:25)
-        battle.on('beforeStatus', (c) => {
-          if (c.status === 'sleep' && c.target?.side === 'enemy' && isNight(c.target)) c.cancel = true;
         }, { owner: unit });
         battle.on('statusApplied', (c) => {
           if (!s2On(unit) || c.status !== 'sleep' || c.target?.side !== 'enemy') return;

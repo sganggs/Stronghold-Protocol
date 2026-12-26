@@ -299,6 +299,30 @@ test('S2 沉睡变为噩梦（只是无法行动：可受伤、可阻挡），�
   quiet(h);
 });
 
+test('S2 的噩梦在莫菲丝退场后继续：不会再被沉睡，受 40% 最大生命伤害惊醒，按进入时的攻击力溅射', () => {
+  const { h, u } = field({ skill: 1 });
+  const bb = V31.backups.units[CHAR].forms['2/60/7/3'].skills.find((s) => s.skillId === 'skchr_morphs_2').bb;
+  u.skill.gainSp(9999, 'test');
+  assert.equal(u.skill.activate('test'), true);
+  h.begun(u);
+  const sleeper = foe(h, 11, 8, { hp: 100000 }), late = foe(h, 8, 8, { hp: 100000 }), near = foe(h, 11, 9);
+  for (const e of [sleeper, late]) h.b.applyStatus(e, 'sleep', { duration: 1, source: u });
+  const night = (e) => e.buffs.find((b) => b.key.startsWith('morphs:nightmare'));
+  const atk = night(sleeper).data.atk;
+  h.b.retreat(u);
+  h.step();
+  assert.ok(!u.deployed && night(sleeper) && night(late), '她已退场，噩梦还在');
+  assert.equal(h.b.applyStatus(sleeper, 'sleep', { duration: 5, source: null }), false, '噩梦期间不会沉睡');
+  const wakes = () => h.hooks.damaged.filter((c) => c.dmg?.tags?.includes('morphs:wake'));
+  h.b.dealDamage(near, sleeper, { amount: 40000, type: 'true' });
+  assert.equal(night(sleeper), undefined, '40%：惊醒');
+  assert.deepEqual(new Set(wakes().map((c) => c.target)), new Set([sleeper, near]));
+  approx(wakes().find((c) => c.target === near).amount, atk * bb['attack@wake_atk_scale'], 1, '进入时的攻击力');
+  h.run(6);
+  assert.ok(wakes().some((c) => c.target === late), '满 6 秒的也照样惊醒');
+  quiet(h);
+});
+
 test('S3 开场召唤不超过提高后的上限，溅射，伤害转移，模组倍率与穿透，部署击倒卡尔顿', () => {
   const { h, u } = field({ skill: 2, mod: MOD });
   assert.ok(!u.profile.hitSleep, 'S3 attacks sleeping enemies only during the skill');
