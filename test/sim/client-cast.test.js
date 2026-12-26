@@ -108,7 +108,7 @@ test('opened in the middle of a swing: that attack is not made, its interval run
   }
 });
 
-test('aim: whom it hits is picked as the clip starts, on its first strike frame or anew on every one', () => {
+test('aim: whom it hits is picked as the clip starts, on its first strike frame, anew on every one or when the first of them is gone', () => {
   const run = (aim, hits = [0.4]) => {
     const got = [];
     const { h, u } = field(() => ({ cast: 'client', aim: ({ battle, unit }) => battle.enemiesInKeys(unit.rangeKeys, unit, unit.profile),
@@ -129,6 +129,7 @@ test('aim: whom it hits is picked as the clip starts, on its first strike frame 
   assert.deepEqual(run('hit'), [[0, ['e', 'late']]]);
   assert.deepEqual(run('hit', [0.4, 0.7]), [[0, ['e', 'late']], [1, ['e', 'late']]], 'on the first strike frame, for all of them');
   assert.deepEqual(run('each', [0.4, 0.7]), [[0, ['e', 'late']], [1, ['late']]]);
+  assert.deepEqual(run('lost', [0.4, 0.7]), [[0, ['e', 'e']], [1, ['e', 'e']]], 'its first target lives: the same ones all along');
 });
 
 test('with an attack of its own: made on the strike frame at the skill\'s numbers; onCast before it; the skill ends with its clip', () => {

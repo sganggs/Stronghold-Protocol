@@ -57,7 +57,8 @@
 //   `cast: 'client'` takes the length and the hits from the official client's own data (`clientCast`, §37.548; without any the
 //   effect comes at the cast). It may stand beside `attack`: the skill is then an attack of its own, made on the first hit after
 //   `onCast`, not the unit's next one (without data: the next one, `onCast` at the cast). SkillSpec `aim(ctx)` returns whom a cast hits; the client's data (or `cast.aim`) says when it
-//   is asked — as the clip starts ('cast', the default), on its first hit ('hit') or on every one ('each') — and `onCast` gets
+//   is asked — as the clip starts ('cast', the default), on its first hit ('hit'), on every one ('each') or as it starts and again
+//   before a hit whose first target is gone ('lost') — and `onCast` gets
 //   them as `targets`, less those that died or can no longer be selected (`aimAs`: the profile enemies are checked with).
 //   A timed skill (duration / ammo / toggle) starts its 黄条 at the cast by default. SkillSpec `windup` (s) gives it a
 //   前摇 instead (方舟测评 frame charts, §37.520): the cast spends the SP and plays the clip, and the 黄条 starts `windup` s
@@ -108,6 +109,9 @@ const SKILL_ANIM_WINDOW = 0.5;
 
 /** The profile a cast's locked enemies are checked with (SkillSpec `aim`; `aimAs` gives another): its pick already sorted out ground and air. */
 const ANY_ENEMY = Object.freeze({ canHitFly: true });
+
+/** The targets of the cast `c` are picked as its clip starts (_castTargets). */
+const aimsAtStart = (c) => c.aim === 'cast' || c.aim === 'lost';
 
 /**
  * SkillSpec `cast: 'client'` (§37.548): the clip the official client casts `def`'s skill with (data `skillCasts`) at an attack
@@ -495,15 +499,16 @@ export class SkillRuntime {
   }
 
   /**
-   * The targets of a cast's hit: picked as the clip started (`aim` "cast", the client's `_selectTargetTiming` 0), on its first
-   * strike frame ("hit", 1) or anew on every one ("each", 2), less those that died or can no longer be selected since — one that
+   * The targets of a cast's hit: picked as the clip started (`aim` "cast", the client's `_selectTargetTiming` 0), anew on every strike
+   * frame ("each", 1), as the clip started and anew when the first of them is gone ("lost", 2) or on its first strike frame ("hit", 3), less those that died or can no longer be selected since — one that
    * left the range is still hit, as with an attack's swing (ai.js stillLocked). `prof`: the attack profile of an attack.
    */
   _castTargets(c, prof = null) {
-    if (!c.targets || c.aim === 'each') this._aim(c, prof);
     const b = this.battle, u = this.unit;
-    if (prof) return c.targets.filter((t) => stillLocked(b, u, prof, t));
-    return c.targets.filter((t) => t && t.alive && (t.side === 'enemy' ? canTargetEnemy(u, t, this.spec.aimAs ?? ANY_ENEMY) : t.deployed !== false));
+    const there = (t) => (prof ? stillLocked(b, u, prof, t)
+      : !!t && t.alive && (t.side === 'enemy' ? canTargetEnemy(u, t, this.spec.aimAs ?? ANY_ENEMY) : t.deployed !== false));
+    if (!c.targets || c.aim === 'each' || (c.aim === 'lost' && !(c.targets.length && there(c.targets[0])))) this._aim(c, prof);
+    return c.targets.filter(there);
   }
 
   _aim(c, prof = null) {
@@ -556,7 +561,7 @@ export class SkillRuntime {
   _openTick() {
     const o = this.opening, b = this.battle;
     if (!o) return;
-    if (o.next === 0 && !o.targets && o.aim === 'cast' && this.spec.aim) this._aim(o);
+    if (o.next === 0 && !o.targets && aimsAtStart(o) && this.spec.aim) this._aim(o);
     // loop-cap: one pass per strike of the clip (`next` only grows)
     while (this.opening === o && o.next < o.hitsAt.length && b.time + 1e-9 >= o.hitsAt[o.next]) {
       const hit = o.next++;
@@ -822,7 +827,7 @@ export class SkillRuntime {
     if (this.cast && this.cast.windup) return true;   // onStart / skillStart when the 黄条 starts (_windupEnd)
     this._call('onStart', { reason });
     if (this.opening) this._openTick();
-    if (this.cast && !this.isTimed && this.active && this.cast.aim === 'cast' && (this.cast.attack || this.spec.aim)) this._aim(this.cast, this.cast.attack ? effectiveProfile(u) : null);
+    if (this.cast && !this.isTimed && this.active && aimsAtStart(this.cast) && (this.cast.attack || this.spec.aim)) this._aim(this.cast, this.cast.attack ? effectiveProfile(u) : null);
     // (no clip known: its effect at once, as a skill without `cast`)
     if (this.spec.cast === 'client' && !this.cast) {
       if (this.pending) this._call('onCast', { hit: 0, hits: 1, targets: [] });

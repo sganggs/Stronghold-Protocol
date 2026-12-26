@@ -87,7 +87,7 @@ export function attackClipsOf(model, charId = null, modes = null) {
     return b && (b.dur !== c.dur || b.hit !== c.hit) ? { ...free, blocked: { ...b, ...timed(how.attack), same: 1 } } : free;
   };
   /** The timing of a cast's row (OPERATOR_CASTS) as a swing has it. */
-  const castTiming = (t) => ({ ...(t.fit === 'stretch' ? { max: -1 } : t.max ? { max: t.max } : null), ...(t.delay ? { delay: t.delay } : null), ...(t.empty ? { empty: 1 } : null), ...(t.aim === 'hit' ? { late: 1 } : null),
+  const castTiming = (t) => ({ ...(t.fit === 'stretch' ? { max: -1 } : t.max ? { max: t.max } : null), ...(t.delay ? { delay: t.delay } : null), ...(t.empty ? { empty: 1 } : null), ...(t.aim ? { late: t.aim === 'lost' ? 2 : 1 } : null),
     ...(t.shot != null ? { shot: t.shot } : t.life != null ? { life: t.life } : null) });
   /** The swing of a cast that takes an attack's place on the attack's own clip. */
   const castSwing = (t) => { const c = strikeClip(model, t.clip, true); return c && { ...c, ...castTiming(t) }; };
@@ -144,7 +144,7 @@ export function attackClipsOf(model, charId = null, modes = null) {
  * `skillRestarts` { [skill index]: n }: when the ordinary attack begins anew (its role's `restart`: 1 as the skill starts, 2 as it
  * ends, 4 as its cast ends; §37.556). `{}`: known, and none does; absent: not known.
  * @param {any} model
- * @returns {{ skillCasts?: Record<string, { dur: number, hits: number[], own?: 1, by?: 'clip', fit?: 'stretch', aim?: 'hit' | 'each', delay?: number, opens?: 1 }>, skillLeads?: Record<string, number>, skillHolds?: Record<string, number>, skillRestarts?: Record<string, number> }}
+ * @returns {{ skillCasts?: Record<string, { dur: number, hits: number[], own?: 1, by?: 'clip', fit?: 'stretch', aim?: 'each' | 'lost' | 'hit', delay?: number, opens?: 1 }>, skillLeads?: Record<string, number>, skillHolds?: Record<string, number>, skillRestarts?: Record<string, number> }}
  */
 export function castClipsOf(model) {
   const out = {}, leads = {}, holds = {};

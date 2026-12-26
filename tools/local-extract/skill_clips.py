@@ -45,8 +45,9 @@ prefab found, the name rules stay):
     "fit": "stretch"    the clip is slowed down when the interval is longer than it, to its length (`_maxAnimScale` -1; a three-part
                         clip without `_fixAnimWhenCooldownSlow`; absent: never slowed down). Every one is sped up when it is shorter,
     "max": n            … or at most n times its length (瑕光 S1, 梅 S1),
-    "aim": "hit"        `_selectTargetTiming` 1: the targets are picked on the strike frame (absent: as the clip starts)
-         | "each"       … 2: anew for every hit (陈 S3),
+    "aim": "each"       `_selectTargetTiming` 1 (BEFORE_SPELL_START): the targets are picked on every strike frame (absent: as the clip starts)
+         | "lost"       … 2 (RESELECT_IF_TARGET_DEAD): as the clip starts, and anew before a hit whose first target is gone (陈 S3, 雪猎 S2)
+         | "hit"        … 3 (BEFORE_FIRST_SPELL_START): on the first strike frame, for all of them,
     "delay": s          (a ReplacementSkill) it strikes this long after its start (`_preDelay`), whatever its clip has (伊芙利特 S2),
     "empty": 1          (a ReplacementSkill) it strikes with no target left too, as an attack with `_allowNoTarget` (夕 S1),
     "events": 1         `_waitAttackEventForAllAttacks`: a hit on every strike frame of the clip (absent: on the first one only),
@@ -502,7 +503,7 @@ def cast_row(comps, keys, shots, numbers):
             row['fit'] = 'stretch'
         elif not row['by'] and f.get('_maxAnimScale', 1) not in (1, -1):
             row['max'] = round(f['_maxAnimScale'], 3)
-        row['aim'] = {1: 'hit', 2: 'each'}.get(f.get('_selectTargetTiming'))
+        row['aim'] = {1: 'each', 2: 'lost', 3: 'hit'}.get(f.get('_selectTargetTiming'))
         row['delay'] = delay
         if not own and f.get('_allowNoTarget'):
             row['empty'] = 1

@@ -307,7 +307,7 @@ function normSkillCasts(m) {
     if (!(Number.isFinite(dur) && dur > 0)) continue;
     const hits = (Array.isArray(c.hits) ? c.hits : []).map(Number).filter((h) => Number.isFinite(h) && h >= 0);
     (out ??= {})[k] = { dur, hits, own: !!c.own, opens: !!c.opens, by: c.by === 'clip' ? 'clip' : 'interval', fit: c.fit === 'stretch' ? c.fit : null, ...(c.max > 0 ? { max: Number(c.max) } : null), ...(c.time > 0 ? { time: Number(c.time) } : null), ...(c.delay > 0 ? { delay: Number(c.delay) } : null),
-      ...(c.shot >= 0 ? { shot: Number(c.shot) } : c.life >= 0 ? { life: Number(c.life) } : null), aim: c.aim === 'hit' || c.aim === 'each' ? c.aim : 'cast' };
+      ...(c.shot >= 0 ? { shot: Number(c.shot) } : c.life >= 0 ? { life: Number(c.life) } : null), aim: ['each', 'lost', 'hit'].includes(c.aim) ? c.aim : 'cast' };
   }
   return out;
 }

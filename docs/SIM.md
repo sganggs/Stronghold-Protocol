@@ -1317,8 +1317,8 @@ flag alters movement or 失衡.
   重岳 S1 / S3, 莱伊 S1, 伊芙利特 S2 — hers 1.25 s after the start, `delay`), `onCast` right before it. The rows measured from videos keep their numbers. `test/kits/client-casts.test.js` lists the ticks of all of them. A skill whose ability has no clip (skcom_charge_cost, 望
   S1 / S2) keeps the moment.
   Whom a cast strikes is picked when the client picks them (its ability's `_selectTargetTiming`, §37.547): SkillSpec `aim(ctx)`
-  returns them, asked as the clip starts (0: 号角 S1, 重岳 S2, 艾丽妮 S2, 灵知 S2 …), on its first strike frame (1: 流星 S2, 陈's
-  slashes) or anew on every one (2: 雪猎 S2); `onCast` gets `targets`, without those that died or can no longer be selected since —
+  returns them, asked as the clip starts (0: 号角 S1, 重岳 S2, 艾丽妮 S2, 灵知 S2 …), anew on every strike frame (1: 流星 S2,
+  焰尾 S2), as the clip starts and anew before a strike whose first target is gone (2: 雪猎 S2) or on the first strike frame (3); `onCast` gets `targets`, without those that died or can no longer be selected since —
   one that left the range is still hit, as with a swing. The 'skill' event carries the clip's speed when it is not its own
   (`['skill', id, 1, speed]`). An action that takes an attack's turn (琳琅诗怀雅's heal and throw) is no skill cast: kits/shared/attackTurn.js, §37.546. `cast.keepSp` makes a clip that holds attacks
   and casts but not SP (凛御银灰 S1 「期间可以回复技力，即没有阻回」); `cast.time`, `cast.hit` and `cast.hits` may be functions of the cast's ctx

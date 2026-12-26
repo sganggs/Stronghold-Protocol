@@ -97,3 +97,22 @@ test('早露 at attack speed 120: her 80-frame clip in 60 frames, its strike fra
   h.runUntil(() => u.swing && u.swing !== first, 5);
   assert.equal(u.swing.wind, 13);
 });
+
+/** `name`'s skill `s` cast with one enemy in front, another one stepping in, nearer, before the second strike → the enemy each hit is on. */
+function twoStrikes(name, s, { gone = false } = {}) {
+  const { h, u } = field(name, s, { at: 2 }), hits = [];
+  const first = h.enemies()[0];
+  h.b.on('damaged', (c) => { if (c.source === u && c.dmg?.isSkill && (name !== '雪猎' || c.dmg.tags.includes('snhunt'))) hits.push(c.target === first ? 'first' : 'new'); });
+  u.skill.gainSp(999);
+  h.runUntil(() => u.skill.cast?.next === 1, 6);
+  h.spawn(first.defId, { pos: [10, 6] });
+  if (gone) h.b.kill(first);
+  h.run(1.5);
+  return hits;
+}
+
+test('雪猎 S2 keeps its enemy for both arrows and takes another one when it is gone; 焰尾 S2 picks whom each cut hits on that cut', () => {
+  assert.deepEqual(twoStrikes('雪猎', 2), ['first', 'first']);
+  assert.deepEqual(twoStrikes('雪猎', 2, { gone: true }), ['new']);
+  assert.deepEqual(twoStrikes('焰尾', 2).sort(), ['first', 'first', 'new']);
+});
