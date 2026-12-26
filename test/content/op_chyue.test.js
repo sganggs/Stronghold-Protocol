@@ -199,7 +199,7 @@ test('S2 拂尘 (MANUAL, 2 charges, data SKILL_RANGE x-4): ≤ 4 enemies around 
   }
 });
 
-test('S3 我无 (MANUAL, attack SP 11 / 10, data DEFAULT): its strike hits the target and the ground enemies within 0.8 for 240 % / 300 %; the 5th cast turns him — x-6, double normal hits, +1 SP per attack (阻回 ignored), a self-cast the moment SP is full, the strike lands twice; a redeploy undoes it', () => {
+test('S3 我无 (MANUAL, attack SP 11 / 10, data DEFAULT): its strike hits the target and the ground enemies within 0.8 for 240 % / 300 %; the 6th cast turns him — x-6, double normal hits, +1 SP per attack (阻回 ignored), a self-cast the moment SP is full, the strike lands twice; a redeploy undoes it', () => {
   for (const [tier, elite] of [[5, false], [6, true]]) {
     const sk = skillOf(tier, elite, S3);
     const { h, u } = field({ tier, elite, skill: 2, seed: 9 });
@@ -209,19 +209,19 @@ test('S3 我无 (MANUAL, attack SP 11 / 10, data DEFAULT): its strike hits the t
     const fly = h.spawn('enemy_fly', { pos: [10, 6] });
     const far = h.spawn('enemy_dummy', { pos: [11, 7] });
     const strikes = () => hitsBy(h, u).filter((c) => c.dmg.isSkill);
-    for (let n = 1; n <= 5; n++) {
+    for (let n = 1; n <= 6; n++) {
       u.skill.gainSp(999);
       const before = strikes().length;
       assert.ok(h.runUntil(() => u.skill.activations === n, 5), `T${tier}: cast ${n} (3 s apart: the automatic-operation cooldown)`);
-      // the strike on frame 10 of its 35-frame clip, onEnd (the 5th cast's 【变身】) when the clip is over (§37.548)
+      // the strike on frame 10 of its 35-frame clip, onEnd (the 6th cast's 【变身】) when the clip is over (§37.548)
       h.castHits(u);
       assert.ok(strikes().length > before, `T${tier}: cast ${n} strikes`);
       h.castHits(u, { clip: true });
-      assert.equal(u.mem.chyueAwake, n === 5, `T${tier}: transformed after the 5th cast only`);
-      assert.equal(u.form, n === 5 ? 'changed' : null, `T${tier}: and so is his model (render/units.js FORMS)`);
+      assert.equal(u.mem.chyueAwake, n === 6, `T${tier}: transformed after the 6th cast only`);
+      assert.equal(u.form, n === 6 ? 'changed' : null, `T${tier}: and so is his model (render/units.js FORMS)`);
     }
     const pre = strikes();
-    assert.equal(pre.length, 10, `T${tier}: each of the five strikes hits the target and the one within 0.8`);
+    assert.equal(pre.length, 12, `T${tier}: each of the six strikes hits the target and the one within 0.8`);
     assert.deepEqual(new Set(pre.map((c) => c.target)), new Set([e, near]), `T${tier}: not the flyer, not the one 1.4 away`);
     for (const c of pre) {
       approx(c.dmg.amount, u.s.atk * sk.bb.atk_scale, `T${tier}: ${sk.bb.atk_scale * 100} %`);
