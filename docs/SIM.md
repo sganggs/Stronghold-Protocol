@@ -447,7 +447,8 @@ onTick, DESIGN §35.29 / §35.52). Since §35.54, both paths restart the attack 
 max(attack interval, skill clip), so the next strike cannot land inside a longer clip [ASSUMED: the clip occupies the
 unit]; 管 / 弦 and “萨米的意志”'s custom attack loops keep the same clip deadline. 管 / 弦's shots leave on the strike frame of the attack's or skill's
 clip and fly at 10 tiles/s: three from 管, 0.25 s apart, one from 弦 (`bosses.js pipeShots`);
-a shot of the attack also deals 100 % ATK arts damage to every operator within 1.8 (管) / 1.6 (弦) of the hit 余音. 盐风主教昆图斯's attack locks the two highest DEF
+a shot of the attack also deals 100 % ATK arts damage to every operator within 1.8 (管) / 1.6 (弦) of the hit 余音.
+With no 余音 of its form on the field the attack goes to one operator, picked like any attack's target, and those around it. 盐风主教昆图斯's attack locks the two highest DEF
 of the targets its swing starts with (`profile.pick`) and hits 0.4 s after the strike. A skill whose kit gives its clip's strike
 frame too (`wind`, s: 变异巨岩蛛's SummonToken, 假想敌：鳍's Discharge, 假想敌：械's 洪流攻势, 自行炮's Cannon) is chosen as the attack would start, with a target or without
 (`enemies.js onEnemyTurn`): the enemy stands and does not attack for the clip, the effect comes on that frame

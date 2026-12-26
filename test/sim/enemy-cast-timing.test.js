@@ -211,9 +211,9 @@ test('诡核 / 异光体集养者: the split comes as its 1.833 s clip ends, wit
 
 test('假想敌：管 / 弦: the shots of an attack and of 裂管之奏 / 断弦之奏 leave on the clip\'s strike frame and fly at 10 tiles per s: three from 管, 8 ticks apart, one from 弦', () => {
   for (const [key, form, wind, skill, n] of [['enemy_9021_acduml', 'dark', 26, 47, 3], ['enemy_9022_acdumm', 'gold', 16, 62, 1]]) {
-    const h = field(), e = put(h, key, [9, 11]);
-    const echo = put(h, 'enemy_9023_acdums', [9, 6]);
+    const h = field(), echo = put(h, 'enemy_9023_acdums', [9, 6]);
     if (form === 'gold') bossesMod.setEchoForm(h.b, echo, form);
+    const e = put(h, key, [9, 11]);
     const a = skillOf(e, '1'), from = h.b.tickCount, pulses = [], bursts = [];
     let at = from;
     const fx = h.b.fx.bind(h.b);
@@ -248,9 +248,9 @@ const attackHits = (h, e) => {
 
 test('假想敌：管 / 弦: each shot of an attack on a 余音 deals 100 % ATK arts damage to the operators within 1.8 / 1.6 of it', () => {
   for (const [key, form, n] of [['enemy_9021_acduml', 'dark', 3], ['enemy_9022_acdumm', 'gold', 1]]) {
-    const h = field({ units: around }), e = put(h, key, [9, 11]), hits = attackHits(h, e);
-    const echo = put(h, 'enemy_9023_acdums', [9, 6]);
+    const h = field({ units: around }), echo = put(h, 'enemy_9023_acdums', [9, 6]);
     if (form === 'gold') bossesMod.setEchoForm(h.b, echo, form);
+    const e = put(h, key, [9, 11]), hits = attackHits(h, e);
     // 1.7 from the 余音: within 管's 1.8, beyond 弦's 1.6
     h.allies()[1].x = 6 + 1.7; h.allies()[1].y = 9;
     ticks(h, () => e.stats.attacks === 1);
@@ -258,6 +258,29 @@ test('假想敌：管 / 弦: each shot of an attack on a 余音 deals 100 % ATK 
     assert.equal(e.stats.attacks, 1);
     const full = Array.from({ length: n }, () => ['arts', e.s.atk]);
     assert.deepEqual(hits, [full, form === 'dark' ? full : [], []], key);
+    assert.equal(h.b.errors.length, 0);
+  }
+});
+
+test('假想敌：管 / 弦: with no 余音 of its form the attack goes to the latest deployed operator and those around it; a 余音 of its form comes first', () => {
+  for (const [key, other, n] of [['enemy_9021_acduml', 'gold', 3], ['enemy_9022_acdumm', 'dark', 1]]) {
+    const units = [{ chessId: 't_wall', row: 10, col: 3 }, { chessId: 't_wall', row: 9, col: 5 }, { chessId: 't_wall', row: 9, col: 6 }];
+    const h = field({ units }), e = put(h, key, [9, 11]), hits = attackHits(h, e);
+    bossesMod.setEchoForm(h.b, put(h, 'enemy_9023_acdums', [9, 9]), other);   // the other form is no target
+    ticks(h, () => e.stats.attacks === 1);
+    h.run(3.5);
+    const full = Array.from({ length: n }, () => ['arts', e.s.atk]);
+    assert.deepEqual(hits, [[], full, full], key);
+    assert.equal(skillOf(e, '1').casts ?? 0, 0, 'its skill still needs a 余音 of its form');
+
+    const own = put(h, 'enemy_9023_acdums', [10, 2]);
+    bossesMod.setEchoForm(h.b, own, other === 'gold' ? 'dark' : 'gold');
+    skillOf(e, '1').left = Infinity;                            // (断弦之奏 would take the turn and turn it dark)
+    const done = e.stats.attacks;
+    ticks(h, () => e.stats.attacks > done);
+    for (const l of hits) l.length = 0;                        // (the shots of the attack before have landed)
+    ticks(h, () => hits.some((l) => l.length));
+    assert.deepEqual(hits.map((l) => l.length), [1, 0, 0], `${key}: the 余音 first`);
     assert.equal(h.b.errors.length, 0);
   }
 });

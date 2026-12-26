@@ -76,7 +76,7 @@ import { attackWindup, compileRoute } from '../ai.js';
 import { clipTicks, reachTicks, waitTicks } from '../attackClock.js';
 import { normalizeRoute } from '../simdata.js';
 import {
-  ensureInstalled, abOf, attach, T, elem, hurt, targetsNear, allTargets, byPriority, areaAllies, areaAlliesInTiles, fieldAllies,
+  ensureInstalled, abOf, attach, T, elem, hurt, targetsNear, allTargets, byPriority, areaAllies, areaAlliesInTiles, fieldAllies, targetAndArea,
   remainingRoute, stayRoute, stepToward, setHits, hitCount, lpLoss, blinkForward, canCast, unbalancedNow, nthOf,
   castSlot, attackTurnSkill,
 } from './enemies.js';
@@ -142,7 +142,7 @@ const ECHO_BLOCK_WEIGHT = 2;
  * (enemies.json `attackAnim.hit`), or `PIPE_SKILL_WIND` / `STRING_SKILL_WIND` s into the clip Skill of 裂管之奏 / 断弦之奏.
  */
 const PIPE_SHOT_SPEED = 10, PIPE_SHOT_GAP = 0.25, PIPE_SKILL_WIND = 1.533, STRING_SKILL_WIND = 2.033;
-/** Radius around the hit 余音 in which a shot of 管 / 弦's attack deals 100 % ATK arts damage to our units: the colliders of
+/** Radius around the hit 余音 or operator in which a shot of 管 / 弦's attack deals 100 % ATK arts damage to our units: the colliders of
  *  projectile_enemy_acduml and projectile_enemy_acdumm. */
 const PIPE_SHOT_RADIUS = Object.freeze({ pipe: 1.8, string: 1.6 });
 /** 断裂生殖 tentacle: stun duration and reach around its device tile [ASSUMED]. */
@@ -953,10 +953,10 @@ function kitEcho(ab, e) {
 }
 
 /** 管 / 弦's attack loop: `acc` s since the last summon, `atk` s since the last attack, no attack before `heldUntil`, `cut`: how often it was stopped. */
-const pipeState = () => ({ acc: 0, atk: Infinity, heldUntil: 0, cut: 0 });   // first strike as soon as an echo of its form exists (engine attack rule)
+const pipeState = () => ({ acc: 0, atk: Infinity, heldUntil: 0, cut: 0 });   // first strike as soon as it has a target (engine attack rule)
 
 /**
- * `n` shots of `e` at each of `targets`, the first `wind` ticks from now; as one arrives `burst(x, y)`, then `land(target)`;
+ * `n` shots of `e` at each of `targets`, the first `wind` ticks from now; as one arrives `burst(x, y, target)`, then `land(target)`;
  * `first()` as the first goes out.
  * What cuts an attack (canCast) loses the shots still to come; one in flight at an echo that goes does no more than its `burst`.
  */
@@ -966,12 +966,13 @@ function pipeShots(b, e, P, { targets, wind, n, land, burst = null, first = null
     if (!e.alive || P.cut !== cut) return;
     if (first && !k) first();
     for (const t of targets) if (t.alive) {
-      b.addProjectile({ from: e, target: t, speed: PIPE_SHOT_SPEED, visual: 'enemy', source: e, onHit: (c) => { if (burst) burst(c.x, c.y); if (c.target) land(c.target); } });
+      b.addProjectile({ from: e, target: t, speed: PIPE_SHOT_SPEED, visual: 'enemy', source: e, onHit: (c) => { if (burst) burst(c.x, c.y, c.target); if (c.target) land(c.target); } });
     }
   }, { owner: e });
 }
 
-/** 管 / 弦 core: summon loop, `shots` strikes per attack on its own form of 余音, each hitting the operators within `radius` of it too, skill. */
+/** 管 / 弦 core: summon loop, `shots` strikes per attack on its own form of 余音, each hitting the operators within `radius` of it too, skill.
+ *  With no 余音 of its form on the field the attack goes to one operator (blocker → taunt → latest deployed) in the same way. */
 function pipeCore(ab, e, b, tpl, P, { form, prefix, shots, radius }) {
   // ON_BUFF_TRIGGER filters HP GE literal 0 (prefix null), so the template's low_hp branch never runs.
   // Both interval keys and 1.hp_ratio still describe this switch; collapsing to always-40 would drop low_hp.
@@ -992,7 +993,8 @@ function pipeCore(ab, e, b, tpl, P, { form, prefix, shots, radius }) {
       // the attack interval is whole frames (units.js frameInterval, §37.521): within 1e-9 of it is it, as attackCountdown
       // (ai.js) — thirty additions of 1/30 fall a few ulps short of 1 s, and the strike came a frame late
       if (P.atk < e2.s.interval - 1e-9 || b2.time < P.heldUntil) return;
-      const t = b2.rng.pick(echoesOf(b2, form));                 // 优先攻击…形态余音
+      const echo = b2.rng.pick(echoesOf(b2, form));              // 优先攻击…形态余音
+      const t = echo ?? byPriority(e2, allTargets(b2, e2))[0];
       if (!t) return;
       P.atk = 0;
       const cast = attackTurnSkill(b2, e2);                       // 裂管之奏 / 断弦之奏 take this attack's turn (DESIGN §35.29)
@@ -1004,8 +1006,10 @@ function pipeCore(ab, e, b, tpl, P, { form, prefix, shots, radius }) {
       e2.lastAttackAt = b2.time;
       e2.stats.attacks++;
       pipeShots(b2, e2, P, {
-        targets: [t], n: shots, wind: Math.round(attackWindup(e2) / TICK), land: (o) => echoHit(b2, o),
-        burst: (x, y) => { for (const u of areaAllies(b2, e2, x, y, radius)) b2.dealDamage(e2, u, { amount: e2.s.atk, type: 'arts', isAttack: true }); },
+        targets: [t], n: shots, wind: Math.round(attackWindup(e2) / TICK), land: (o) => { if (echo) echoHit(b2, o); },
+        burst(x, y, o) {
+          for (const u of targetAndArea(echo ? null : o, areaAllies(b2, e2, x, y, radius))) b2.dealDamage(e2, u, { amount: e2.s.atk, type: 'arts', isAttack: true });
+        },
         first: () => b2.fx('beam', { x: e2.x, y: e2.y, from: e2.id, to: t.id, kind: `${prefix}Strike` }),
       });
     },
