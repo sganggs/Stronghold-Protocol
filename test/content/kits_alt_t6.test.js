@@ -1485,12 +1485,44 @@ test('module 塑心 音乐家的旅程: 精神逆构 field-wide ×1.2 and 150 �
       assert.ok(far.findBuff('apoptosisBurst'));
       const t0 = h.b.time;
       h.run(2.05);
-      const dot = dealt(h, u, (c) => c.target === far && c.type === 'elemental' && c.t > t0);
-      assert.equal(dot.length, 2, 'every second');
+      const dot = dealt(h, u, (c) => c.target === far && c.type === 'elemental' && c.t >= t0);
+      assert.equal(dot.length, 3, 'as it starts, then every second');
       approx(dot[0].amount, tal(id, MOD(M), 1).damage_value, '150 per second');
     }
     done(h);
   }
+});
+
+test('module 塑心 音乐家的旅程: each enemy\'s 元素伤害 runs on its own clock from its burst, 15 hits a burst; it stops as she leaves and starts as she comes back', () => {
+  const id = ELITE('chess_char_6_09'), M = 'uniequip_003_cello';
+  const h = run({ defs: { enemies: { far: dummy('far'), near: dummy('near') } }, units: [{ chessId: id, row: 10, col: 4, moduleId: M, carryState: IDLE }], enemies: [{ key: 'far', pos: [12, 16] }, { key: 'near', pos: [12, 14] }] });
+  const u = h.unit(id);
+  h.run(0.5);
+  const a = enemyOf(h, 'far'), b = enemyOf(h, 'near');
+  const dots = (e) => dealt(h, u, (c) => c.target === e && c.type === 'elemental' && tagged('elementDmg')(c)).map((c) => c.t);
+  const burst = (e) => { h.b.dealDamage(null, e, { type: 'element', element: 'apoptosis', amount: 5000 }); assert.ok(e.findBuff('apoptosisBurst')); return h.b.time; };
+  const near = (got, t0, n) => { assert.equal(got.length, n, `${got} from ${t0}`); got.forEach((t, i) => assert.ok(Math.abs(t - t0 - i) < 0.05, `${t} vs ${t0 + i}`)); };
+  const ta = burst(a);
+  h.run(0.4);
+  const tb = burst(b);
+  h.run(2.2);
+  near(dots(a), ta, 3);
+  near(dots(b), tb, 3);
+  h.run(14);
+  assert.equal(a.findBuff('apoptosisBurst'), null);
+  near(dots(a), ta, 15);
+  const n = dots(a).length;
+  burst(a);
+  h.run(1.5);
+  assert.equal(dots(a).length, n + 2);
+  h.b.retreat(u);
+  h.run(3);
+  assert.equal(dots(a).length, n + 2, 'she is gone');
+  h.b.redeploy(u);
+  const tr = h.b.time;
+  h.run(1.2);
+  near(dots(a).slice(n + 2), tr, 2);
+  done(h);
 });
 
 test('module 缪尔赛思 落叶四季: copying a 莱茵生命 operator gives her 10 SP;援军 bonus ×1.65', () => {
