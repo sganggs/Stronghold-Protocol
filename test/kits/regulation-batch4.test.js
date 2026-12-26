@@ -307,6 +307,22 @@ test('承曦格雷伊: aftershocks and the lightning ball', (t) => {
   assert.equal(elite.unit(1).profile.shockTimes, 3);
 });
 
+test('承曦格雷伊 S2: the ball does not strike flying enemies', (t) => {
+  use(t);
+  const h = fight('char_1027_greyy2', { skill: 1, capture: true, enemies: false });
+  began(h);
+  const u = h.unit(1);
+  const walker = h.spawn(DOG, { pos: [10, 6], mods: { hpMul: 20 } }), flyer = h.spawn(DOG, { pos: [10, 6], mods: { hpMul: 20 } });
+  flyer.motion = 'FLY';
+  h.battle._buildEnemyIndex();
+  assert.equal(u.skill.activate('manual'), true);
+  h.castHits(u);
+  h.run(2.5);
+  const struck = tagged(h, 'greyy2:ball').map((c) => c.target);
+  assert.ok(struck.filter((e) => e === walker).length >= 2, 'the ground enemy at every pulse');
+  assert.ok(!struck.includes(flyer), 'never the flyer');
+});
+
 test('风絮: liftoff heal, extra airborne ally, splash', (t) => {
   use(t);
   const s1 = fight('char_4222_taraxa', {

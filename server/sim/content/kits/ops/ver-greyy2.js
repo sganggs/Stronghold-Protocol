@@ -30,8 +30,9 @@ function ballAt(battle, unit, sbb, x, y) {
   const pulse = () => {
     if (up(unit)) atk = unit.s.atk;
     battle.fx('zone', { x, y, radius: BALL_R, dur, id: unit.id, skill: S2 });
-    // [ASSUMED] 所有敌人 names no 地面 limit, so the pulses reach flying enemies. Her trait attack stays ground-only.
+    // the ball's selector takes ground enemies only (projectile_chr_greyy2_s2 `_targetMotion` WALK)
     for (const e of battle.foesInRadius(x, y, BALL_R, true)) {
+      if (e.isFlying) continue;
       battle.dealDamage(unit, e, {
         amount: atk * scale, type: 'arts', isSkill: true, tags: ['skill', 'greyy2:ball'],
       });
