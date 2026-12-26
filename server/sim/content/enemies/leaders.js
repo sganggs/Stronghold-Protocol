@@ -55,8 +55,8 @@ const MCM_RANGE = 2.5, MCM_BOMB_DELAY = 2.17;
  *  one used. Until 0.1.3: any unit within 1.5, 隐匿 / 迷彩 ones included. */
 const RUSH_RADIUS = 3;
 
-/** W's C4 fuse and blast radius [ASSUMED]. */
-const C4_FUSE = 1, C4_RADIUS = 1;
+/** W's C4: its fuse [ASSUMED] and the radius of its mark (display only). */
+const C4_FUSE = 1, C4_MARK = 0.5;
 
 /** 鼠王 【唱沙】 cross reach and 【沙狱】 "及其周围" radius [ASSUMED]. */
 const DRIFT_REACH = 1, SANDSTORM_RADIUS = 1;
@@ -140,10 +140,13 @@ function kitLeaderMisc(key, ab, e) {
         const l = byPriority(e2, targetsNear(b, e2, s.bb.range_radius ?? e2.base.rangeRadius));
         const n = e2.hpRatio < 0.5 ? 2 : 1; // 生命值降至一半以下时炸药包的使用数量增加
         for (const t of l.slice(0, n)) {
-          const x = t.x, y = t.y;
-          b.fx('telegraph', { x, y, r: C4_RADIUS, dur: C4_FUSE, kind: 'c4' });
-          // the C4 sits on its target (PRTS "在…1个非飞行的我方单位身上安装C4"): it is hit; the blast around it is an area
-          b.after(C4_FUSE, () => { b.fx('explode', { x, y, r: C4_RADIUS, kind: 'c4' }); for (const u of targetAndArea(t, areaAllies(b, e2, x, y, C4_RADIUS))) hurt(b, e2, u, e2.s.atk * (s.bb.atk_scale ?? 1), 'phys'); });
+          b.fx('telegraph', { x: t.x, y: t.y, r: C4_MARK, dur: C4_FUSE, kind: 'c4' });
+          // the C4 sits on its target and strikes it alone (projectile_enemy_cqbw_s1: AttachToTarget, `_maxHitNum` 1,
+          // `_alwaysHitTraceTargetInTheEnd` 1, no range component)
+          b.after(C4_FUSE, () => {
+            b.fx('explode', { x: t.x, y: t.y, r: C4_MARK, kind: 'c4' });
+            if (t.deployed) hurt(b, e2, t, e2.s.atk * (s.bb.atk_scale ?? 1), 'phys');
+          });
         }
       }, { cond: (b, e2) => targetsNear(b, e2, s.bb.range_radius ?? e2.base.rangeRadius).length > 0, turn: attackSkillOf(key, 'C4') })];
     }

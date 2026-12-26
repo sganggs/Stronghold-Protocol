@@ -1913,6 +1913,17 @@ test(`${nm('enemy_1504_cqbw')}: C4 blasts (ATK×${skb('enemy_1504_cqbw', 'C4').b
   approx(h.unit('t_wall').stats.taken, e.s.atk * skb('enemy_1504_cqbw', 'C4').bb.atk_scale);
 });
 
+test(`${nm('enemy_1504_cqbw')}: a C4 strikes the unit it sits on, not the one beside it`, () => {
+  const h = arena({ units: [{ chessId: 't_wall', row: 10, col: 6, uid: 1 }, { chessId: 't_wall', row: 11, col: 6, uid: 2 }] });
+  h.step();
+  const e = put(h, 'enemy_1504_cqbw', [10, 7]);
+  e.profile.noAttack = true;
+  h.run(skb('enemy_1504_cqbw', 'C4').initCooldown + 1.2);
+  const taken = h.allies().map((u) => u.stats.taken).sort((p, q) => p - q);
+  approx(taken[0], 0);
+  approx(taken[1], e.s.atk * skb('enemy_1504_cqbw', 'C4').bb.atk_scale);
+});
+
 test(`${nm('enemy_1509_mousek')}: opening arts-only barrier (${tb('enemy_1509_mousek', 'shield.dynamic')}) with DEF +${tb('enemy_1509_mousek', 'defup.def')} while it holds; ×${tb('enemy_1509_mousek', 'enrage.damage_scale')} damage below half`, () => {
   const h = arena();
   h.step();
