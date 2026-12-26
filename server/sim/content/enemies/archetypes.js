@@ -5,7 +5,7 @@
 
 import { MOVE_SCALE, COLS, STEALTH_RESTORE } from '../../constants.js';
 import {
-  HUSK_REBIRTH, BOOM_RADIUS, POLLUTION_INTERVAL, STEALTH_RESTORE_BY_KEY, DUCK_STEALTH_RESTORE, nthOf, stOf, safe, num, T, elem, hurt,
+  HUSK_REBIRTH, BOOM_RADIUS, POLLUTION_INTERVAL, STEALTH_RESTORE_BY_KEY, DUCK_STEALTH_RESTORE, nthOf, safe, num, T, elem, hurt,
   areaAllies, areaAlliesInTiles, zone, spawnChildren, stepToward, setHits, hitCount, setForm, auraBuff,
   unbalancedNow, castSlot,
 } from './helpers.js';
@@ -288,11 +288,7 @@ function prisoner(ab, { freeAll = false } = {}) {
     b.addBuff(e, { key: 'ab:liberty', persist: true, visible: true, mods: {
       atkPct: t('liberty.atk'), defIgnorePct: t('liberty.def_penetrate'), resFlat: t('liberty.magic_resistance'), hpRegen: t('liberty.hp_recovery_per_sec') } });
     setForm(b, e, 'liberty', 'liberate');
-    if (freeAll && !stOf(b).freedAll) {
-      // "第一次解放时同时解放全场敌人"
-      stOf(b).freedAll = true;
-      for (const o of b.aliveEnemies()) for (const x of (o.mem.ab ? o.mem.ab.list : [])) if (x.liberate && !x.free) x.liberate(b, o, x);
-    }
+    if (freeAll) freeAllPrisoners(b);   // each 重犯's own liberation frees whoever is confined on the field then
   };
   return {
     liberate,
@@ -308,7 +304,7 @@ function prisoner(ab, { freeAll = false } = {}) {
   };
 }
 
-/** Free every confined prisoner on the field (重犯's first liberation, 杰斯顿's killer form). */
+/** Free every confined prisoner on the field (a 重犯's liberation, 杰斯顿's killer form). */
 function freeAllPrisoners(b) {
   for (const o of b.aliveEnemies()) for (const x of (o.mem.ab ? o.mem.ab.list : [])) if (x.liberate && !x.free) x.liberate(b, o, x);
 }

@@ -71,7 +71,7 @@ const STATE = new WeakMap();
 
 function stOf(b) {
   let st = STATE.get(b);
-  if (!st) { st = { lpLoss: 0, freedAll: false, deathWatch: new Set() }; STATE.set(b, st); }
+  if (!st) { st = { lpLoss: 0, deathWatch: new Set() }; STATE.set(b, st); }
   return st;
 }
 
