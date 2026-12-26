@@ -1177,6 +1177,11 @@ test('3_21 空弦 S2 箭矢·追猎 (charges): times hits on the target, then bo
     const counts = ['enemy_e1', 'enemy_e2', 'enemy_e3'].map(per).sort((x, y) => y - x);
     assert.deepEqual(counts, [b.times, b.times - 1, b.times - 2], '5, 4, 3');
     for (const c of hits) approx(c.amount, u.s.atk * b.atk_scale);
+    // 0.15 s between two hits on one enemy; the arrow is already on its way to the next one (1 tile at 6 tiles/s)
+    const at = (k) => hits.filter((c) => c.target.defId === k).map((c) => c.t);
+    const order = [...new Set(hits.map((c) => c.target.defId))];
+    for (const k of order) at(k).forEach((x, i) => assert.ok(Math.abs(x - at(k)[0] - 0.15 * i) < 0.04, `${k} hit ${i + 1}`));
+    for (let i = 1; i < order.length; i++) assert.equal(Math.round((at(order[i])[0] - at(order[i - 1])[0]) * 30), 5);
     done(h);
   }
   // a lone target takes all the hits of the first volley only (no one to bounce to)
