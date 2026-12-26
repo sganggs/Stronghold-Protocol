@@ -27,8 +27,8 @@ export default withDefaults({
       const mr = num(bb.magic_resistance, 0);
       for (const e of targetsInGrid(battle, unit, g)) {
         battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 1.5), type: 'arts', isSkill: true, tags: ['skill', 'burst'] });
-        // 同名效果取最高: one RES cut per enemy (the strongest), never one per 缄默德克萨斯
-        if (e.alive && mr) battle.applyStrongest(e, 'texas2:resDown', { duration: num(bb.debuff_duration, 8), value: mr, mods: resCut, source: unit });
+        // texas_2[debuff]: `independentCharacterSource`, one RES cut per 缄默德克萨斯
+        if (e.alive && mr) battle.applyStrongest(e, `texas2:resDown:${unit.id}`, { duration: num(bb.debuff_duration, 8), value: mr, mods: resCut, source: unit });
       }
       battle.fx('swordStorm', { x: unit.x, y: unit.y, id: unit.id });
     };

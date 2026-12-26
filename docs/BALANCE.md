@@ -26,7 +26,7 @@ kinds / counts and routes must follow the official game; research 08 §6–§7, 
   标准 fight, and went back, `bosses.js DRONE_LINK_BASE`);
 * same-named effects on an enemy: one instance, the strongest — 奥术 (the two players of a pair field compete for it;
   until 2026-10-01 one per player, multiplied: ×30 arts damage taken on a leader at ~250 layers each), 灵知 坚冰,
-  莱恩哈特 / 缄默德克萨斯 RES cuts (until 2026-10-01 one per copy of the operator);
+  莱恩哈特's RES cut (until 2026-10-01 one per copy of the operator);
 * 坚守 thorns: 无来源 but credited to the member hit (until 2026-10-01 nobody's: up to 19 % of a co-op leader pool and
   88 % of a solo one missing from the per-player boss damage; kill times unchanged);
 * bond layers stop at 999 per bond (`BOND_LAYER_CAP`, official: the client's `MAX_GARRISON_STACK`, §7 / research 11; until
