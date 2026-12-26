@@ -85,3 +85,27 @@ test('失重 is one status: 安洁莉娜 adds none while another source’s hold
   assert.ok(free.findBuff('aglina:weightless')); assert.equal(free.weight, 3);
   done(h);
 });
+
+test('失重 of two sources: 安洁莉娜 S3 takes over in the tick 霍尔海雅’s ends, and 霍尔海雅’s in the tick S3 ends', () => {
+  const dummy = enemyRec({ key: 'enemy_dummy', hp: 1e8, atk: 0, speed: 0, mass: 4 });
+  const h = makeBattle({ seed: 2, autoFinish: false, timeLimit: 60, defs: { enemies: { enemy_dummy: dummy } },
+    units: [{ uid: 1, chessId: 'chess_char_5_20_a', row: 10, col: 4 },
+      { uid: 2, diy: { slot: 'chess_char_5_diy1_a', charId: 'char_4027_heyak', skillIndex: 0, uniEquipId: null }, row: 9, col: 4 }],
+    enemies: [{ key: 'enemy_dummy', pos: [10, 6] }] });
+  h.step(2);
+  const aglina = h.unit(1), heyak = h.unit(2), e = h.b.enemies[0];
+  heyak.atkCd = 1e9;
+  const holder = () => e.buffs.filter((b) => b.status === 'weightless').map((b) => b.key);
+  assert.deepEqual(holder(), ['heyak:weightless']);
+  aglina.skill.gainSp(1000);
+  assert.ok(h.runUntil(() => aglina.skill.active, 2));
+  h.step(3);
+  assert.deepEqual(holder(), ['heyak:weightless'], 'one at a time, the first one\'s');
+  e.hp = e.s.maxHp * 0.5;   // below 霍尔海雅's 80 %
+  h.step();
+  assert.deepEqual(holder(), ['aglina:weightless'], '安洁莉娜\'s in the same tick');
+  e.hp = e.s.maxHp;
+  while (aglina.skill.active) { h.step(); assert.equal(e.weight, 3, 'no gap'); }
+  assert.deepEqual(holder(), ['heyak:weightless']);
+  done(h);
+});
