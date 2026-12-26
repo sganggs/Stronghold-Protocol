@@ -116,9 +116,10 @@ function agoat2(bb, chess, def) {
         battle.on('heal', (ctx) => {
           const t = ctx.target;
           if (ctx.source !== unit || ctx.opts?.hot || ctx.opts?.aura || ctx.opts?.regen || ctx.opts?.skillHeal || !t) return;
-          // keyed per 纯烬: two of them (co-op) each keep their own stacks, ATK and heal source
+          // agoat2_t_1 is an EXTEND buff without `independentCharacterSource`: every 纯烬 adds to the one mist of the
+          // target, which stays its first source's and takes the ATK of the last application
           const b = battle.addBuff(t, {
-            key: `agoat2:mist:${unit.id}`, duration: dur, refresh: 'stack', stacks: 1, maxStacks: max, interval: 1, source: unit, data: {},
+            key: 'agoat2:mist', duration: dur, refresh: 'stack', stacks: 1, maxStacks: max, interval: 1, source: unit, data: {},
             onTick: ({ unit: a, buff }) => {
               const amt = num(buff.data.atk, unit.s.atk) * sc * Math.max(1, buff.stacks);
               battle.reduceElement(a, amt * epRatio());

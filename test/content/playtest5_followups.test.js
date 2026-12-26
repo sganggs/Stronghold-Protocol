@@ -1,6 +1,6 @@
 // test/content/playtest5_followups.test.js — user playtest #5, cross-workstream follow-ups of the integration
 // (docs/DESIGN.md §19): the element pipeline rules the workstreams left to the integrator, 塑心 S2's timing and
-// 纯烬艾雅法拉's per-source 氤氲.
+// 纯烬艾雅法拉's shared 氤氲.
 //   * attack/element.js applyElement refuses a target with no HP left (hasHp — one shared helper): a rider in a `damaged` hook
 //     of a killing blow cannot burst the corpse, whatever content adds it.
 //   * 脆弱 (dmgTakenMul) does not scale 元素伤害 — gamedata_const ba.fragile "受到的物理、法术、真实伤害提升"; 元素脆弱
@@ -9,7 +9,7 @@
 //     于自身最大元素值（通常为1000）的全类型元素损伤治疗".
 //   * 塑心 S2 安魂的弥撒: "…凋亡损伤生效于当次触发的伤害之前，该造成的凋亡损伤的来源始终为塑心" (PRTS 备注) — the 凋亡 lands
 //     before the partner's damage, so a killing blow still carries it.
-//   * 纯烬艾雅法拉 氤氲 is keyed per 纯烬 (two of them keep their own stacks and heal source).
+//   * 纯烬艾雅法拉 氤氲 is one per target (two of them add to it; it heals as its first source).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -123,7 +123,7 @@ test('塑心 S2 安魂的弥撒: the partner\'s 凋亡 lands before its damage (
 // ---------------------------------------------------------------------------------------------------------------------
 // 纯烬艾雅法拉 氤氲
 
-test('纯烬艾雅法拉 氤氲 is keyed per 纯烬: two of them keep their own stacks and each heals as itself', () => {
+test('纯烬艾雅法拉 氤氲: two 纯烬 add stacks to one, which heals as its first source at the ATK of the last application', () => {
   const id = 'chess_char_6_20_a';
   const h = makeBattle({
     seed: 5, autoFinish: false, timeLimit: 60,
@@ -133,12 +133,13 @@ test('纯烬艾雅法拉 氤氲 is keyed per 纯烬: two of them keep their own 
   });
   h.step();
   const a = h.unit(1), b = h.unit(2), g = h.unit(3);
+  h.b.addBuff(b, { key: 'test:atk', mods: { atkPct: 1 } });
   h.b.heal(a, g, 1);
   h.b.heal(b, g, 1);
+  const mist = () => g.buffs.filter((x) => x.key.startsWith('agoat2:mist')).map((x) => [x.source, x.stacks, x.data.atk]);
+  assert.deepEqual(mist(), [[a, 2, b.s.atk]], 'one 氤氲 on the target');
+  h.b.heal(a, g, 1);
   h.b.heal(b, g, 1);
-  const ma = g.findBuff(`agoat2:mist:${a.id}`), mb = g.findBuff(`agoat2:mist:${b.id}`);
-  assert.ok(ma && mb, 'one 氤氲 per 纯烬');
-  assert.deepEqual([ma.stacks, mb.stacks], [1, 2]);
-  assert.equal(ma.source, a);
-  assert.equal(mb.source, b);
+  h.b.heal(a, g, 1);
+  assert.deepEqual(mist(), [[a, 3, a.s.atk]], 'three stacks in all');
 });
