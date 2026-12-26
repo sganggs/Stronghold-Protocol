@@ -108,3 +108,48 @@ test('寻路者阵地破坏者 and 寻路者信使 shoot on Attack_B while they 
     assert.equal(far.e.stats.attacks, key === 'enemy_1216_cansld' ? 2 : 1, `${key}: out of ammo it no longer shoots`);
   }
 });
+
+/** 扎罗 in its second form (past its invincible time) next to a wall; `hits`: [tick, amount] of what it deals. */
+function wolf() {
+  const { h, e } = field('enemy_1535_wlfmster', [9, 6]);
+  h.b.kill(e, null);
+  assert.ok(h.runUntil(() => e.form === 'form2' && !e.s.flags.invulnerable && !e.swing, 120), 'the second form');
+  const hits = [], strikes = [];
+  h.b.on('damaged', (c) => { if (c.source === e) hits.push([h.b.tickCount, c.amount]); });
+  h.b.on('attack', (c) => { if (c.attacker === e) strikes.push(h.b.tickCount); });
+  return { h, e, hits, strikes, attack: () => { const n = strikes.length; assert.ok(h.runUntil(() => strikes.length > n, 10), 'an attack'); } };
+}
+
+test('扎罗, second form: its second hit comes on the second strike frame of its slowed clip; a stun or 缴械 between the two takes it away', () => {
+  const { h, e, hits, strikes, attack } = wolf();
+  attack();
+  h.run(2);
+  const T = e.s.intervalExact;
+  const gap = Math.ceil(28 * (T / 2) - 1e-3) - Math.ceil(19 * (T / 2) - 1e-3);   // frames 19 and 28 of a 2 s clip played over T s
+  assert.ok(gap > 9, `slowed down (${T} s)`);
+  assert.equal(hits[0][0], strikes[0], 'the first on the strike');
+  assert.ok(Math.abs(hits[1][0] - strikes[0] - gap) <= 1, `${hits[1][0] - strikes[0]} ticks after the first (${gap})`);
+  assert.equal(hits[1][1], hits[0][1], 'at 100 % ATK too');
+
+  for (const status of ['stun', 'disarm']) {
+    attack();
+    hits.length = 0;
+    h.step(5);
+    h.b.applyStatus(e, status, { duration: 0.2, source: null });
+    h.run(1.5);
+    assert.equal(hits.length, 0, `${status}: no second hit`);
+  }
+  assert.equal(h.b.errors.length, 0);
+});
+
+test('“自在” and 锏 keep both hits on one frame', () => {
+  for (const key of ['enemy_1517_xi', 'enemy_1525_blkswb']) {
+    const { h, e } = field(key);
+    const at = [];
+    h.b.kill(e, null);
+    assert.ok(h.runUntil(() => e.form === 'form2', 120), key);
+    h.b.on('damaged', (c) => { if (c.source === e && (c.dmg.isAttack || c.dmg.tags?.includes('secondHit'))) at.push(h.b.tickCount); });
+    assert.ok(h.runUntil(() => at.length >= 2, 60), key);
+    assert.equal(at[0], at[1], key);
+  }
+});

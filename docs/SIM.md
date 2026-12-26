@@ -462,6 +462,9 @@ ignored; a target gone mid-flight: it lands where it was). The cast ends once th
 before the release interrupts the cast: nothing leaves the drone and the skill re-arms with its 1 s cooldown (feedback
 D4 after 0.1.0: the damage used to land in the trigger tick with the bomb still on the drone).
 
+扎罗's second form hits twice per attack, once on each strike frame of its clip B_Attack (0.633 s and 0.933 s into it, at the speed the
+clip is played at; `leaders.js doubleHit`). A stun, 失衡, 缴械 or 恐惧 between the two takes the second hit away.
+
 枯朽之种 (`enemy_1269_nhfly`)
 locks a target within its data range of 2, then becomes a 10 tiles/s enemy projectile (PRTS 枯朽之种): its model follows
 the projectile, cannot be targeted or damaged, and self-destructs on impact. A pre-launch 失衡 delays the launch, while
