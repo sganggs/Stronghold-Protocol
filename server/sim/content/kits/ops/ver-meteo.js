@@ -9,6 +9,8 @@ import { chargeKind, kitSkills } from '../shared/version.js';
 const S1 = 'skchr_meteo_1';
 const S2 = 'skchr_meteo_2';
 const S1_SPLASH = 2;
+/** S2's shell (projectile_meteo_s2 `_speed`, tiles/s): it bursts where it arrives. */
+const S2_SPEED = 8;
 
 function meteo(_bb, chess, def) {
   const t0 = talentBb(chess, 0);
@@ -22,24 +24,29 @@ function meteo(_bb, chess, def) {
     };
     if (id === S2) return {
       id, kind: chargeKind(rec),
-      cast: 'client',   // the shell on the clip's strike frame, at the enemy picked as it starts (§37.548)
+      cast: 'client',   // the shell leaves on the clip's strike frame, at the enemy picked as it starts (§37.548)
       aim: ({ battle, unit }) => enemiesInGrid(battle, unit, null, { n: 1 }),
       onCast({ battle, unit, targets: [primary] }) {
         if (!primary) return;
-        const radius = unit.profile.splashRadius || 1.1;
-        const victims = battle.foesInRadius(primary.x, primary.y, radius, true).slice();
-        const proc = prob > 0 && battle.rng() < prob;
-        const amount = unit.s.atk * num(sbb.atk_scale, 1) * (proc ? 1 + bonus : 1);
-        for (const e of victims) {
-          battle.dealDamage({ source: unit, target: e, amount, type: 'phys', isSkill: true, tags: ['skill'] });
-        }
-        const defCut = num(sbb.def);
-        const dur = num(sbb.duration);
-        if (defCut && dur > 0) {
-          for (const e of victims) {
-            if (e.alive) battle.addBuff(e, { key: 'meteo:def', duration: dur, mods: { defFlat: defCut }, source: unit });
-          }
-        }
+        battle.addProjectile({
+          from: unit, target: primary, speed: S2_SPEED, visual: 'bomb', source: unit, hitDead: true,
+          onHit({ x, y }) {
+            const radius = unit.profile.splashRadius || 1.1;
+            const victims = battle.foesInRadius(x, y, radius, true).slice();
+            const proc = prob > 0 && battle.rng() < prob;
+            const amount = unit.s.atk * num(sbb.atk_scale, 1) * (proc ? 1 + bonus : 1);
+            for (const e of victims) {
+              battle.dealDamage({ source: unit, target: e, amount, type: 'phys', isSkill: true, tags: ['skill'] });
+            }
+            const defCut = num(sbb.def);
+            const dur = num(sbb.duration);
+            if (defCut && dur > 0) {
+              for (const e of victims) {
+                if (e.alive) battle.addBuff(e, { key: 'meteo:def', duration: dur, mods: { defFlat: defCut }, source: unit });
+              }
+            }
+          },
+        });
       },
     };
     return { id, kind: 'instant' };

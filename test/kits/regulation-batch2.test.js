@@ -400,6 +400,11 @@ test('meteo S2 bursts the near enemy and cuts its DEF', () => {
   pin(h.battle, 0);
   assert.ok(open(u));
   h.castHits(u);
+  const d = Math.abs(nearE.x - u.x);
+  assert.equal(nearE.hp, 20000, 'the shell is on its way');
+  h.step(Math.ceil(d / 8 * 30) - 1);
+  assert.equal(nearE.hp, 20000);
+  h.step(1);
   approx(lost(20000, nearE), 680 * 2.1 * 1.6 - 200, 1e-4, 'S2');
   assert.equal(far.hp, 20000);
   approx(nearE.s.def, 30, 1e-4, 'near def');
