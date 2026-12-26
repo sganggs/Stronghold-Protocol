@@ -377,6 +377,52 @@ test('S3 冠死以冕: the next 悲叹的仆役 is the special form (+200 % HP /
   }
 });
 
+test('S3 冠死以冕: stunned during a strike\'s attack ⇒ the devour at once; before its damage that strike is lost but still counts', () => {
+  const start = () => {
+    const { h, u } = field({ tier: 6, elite: true, skill: 2 });
+    for (const c of [5, 4]) { killAt(h, [10, c]); h.run(0.2); }
+    killAt(h, [11, 4]);
+    h.run(0.2);
+    assert.equal(skels(u).length, 3);
+    const foe = h.spawn('enemy_dummy', { pos: [9, 6] });
+    u.skill.gainSp(999);
+    const n = u.skill.activations;
+    assert.ok(h.runUntil(() => u.skill.activations > n, 2));
+    assert.ok(h.begun(u));
+    const strikes = () => h.hooksOf('damaged').filter((x) => x.source === u && x.target === foe && x.dmg.tags?.includes('necras:s3'));
+    return { h, u, strikes };
+  };
+  {   // between the damage and the attack's end
+    const { h, u, strikes } = start();
+    assert.ok(h.runUntil(() => strikes().length === 1, 3));
+    h.run(0.2);
+    assert.equal(skels(u).length, 3, 'the devour is still to come');
+    h.b.applyStatus(u, 'stun', { duration: 0.5, force: true });
+    h.step(2);
+    assert.equal(skels(u).length, 2, 'the stun ends the attack: devoured at once');
+    h.run(1);
+    assert.equal(skels(u).length, 2, 'not a second time');
+    assert.ok(h.runUntil(() => !u.skill.active, 4));
+    h.run(1.2);
+    assert.equal(strikes().length, 2);
+    assert.equal(skels(u).length, 1);
+    done(h);
+  }
+  {   // before the damage
+    const { h, u, strikes } = start();
+    h.run(0.2);
+    h.b.applyStatus(u, 'stun', { duration: 0.5, force: true });
+    h.step(2);
+    assert.equal(skels(u).length, 2, 'devoured');
+    assert.equal(strikes().length, 0);
+    assert.ok(h.runUntil(() => !u.skill.active, 4));
+    h.run(1.2);
+    assert.equal(strikes().length, 1, 'the strike cut short is one of the two');
+    assert.equal(skels(u).length, 1);
+    done(h);
+  }
+});
+
 test('怨火缠身 (the special form\'s skill): 15 SP over time, 8 s, its ATK × 120 % arts every second on every enemy of its 1-1; the normal forms never cast (阻回)', () => {
   const { h, u } = field({ tier: 6, elite: true, skill: 2 });
   killAt(h, [10, 5]);
