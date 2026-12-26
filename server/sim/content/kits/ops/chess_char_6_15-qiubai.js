@@ -8,6 +8,9 @@ import { installLordArtsAddition } from '../shared/lord.js';
 // ------------------------------------------------------------------------------------------------------------------
 // 仇白 chess_char_6_15 (领主) — S3 问雪; 入隙; 落英; module 雪浸过的斗笠
 
+/** S1 留羽: the mark's key and its burst radius in tiles (qiubai_s_1[aoe]: AOEDamage `_radius`). */
+const FEATHER = 'qiubai:feather', FEATHER_RADIUS = 1.7;
+
 function qiubai(bb, chess, def) {
   const t0 = tbb(def, 0), t1 = tbb(def, 1), tb = def?.traitBb || {};
   const extraTargets = textCount(def?.skill?.description, /额外攻击(\d+)个目标/, 0, 'extra-targets');
@@ -21,25 +24,25 @@ function qiubai(bb, chess, def) {
   const crowdCnt = num(t0.cnt), crowdAs = num(t0.attack_speed);
   const skillGridQ = skillGridOf(def);
   const groundIn = (battle, unit) => enemiesIn(battle, unit).filter((e) => !e.isFlying);
+  const burstFeather = (battle, unit, target) => {
+    const x = target.x, y = target.y; // (a fallen target keeps its last position)
+    battle.fx('aoe', { x, y, id: unit.id });
+    for (const e of battle.foesInRadius(x, y, FEATHER_RADIUS, true)) { // splash around the target: 中点判定
+      if (e.alive && !e.s.flags.untargetable) battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.aoe_scale, 1), type: 'arts', isSkill: true, isSplash: e !== target, tags: ['skill'] });
+    }
+  };
   const skills = {
-    // S1 留羽 (attack SP): the next attack binds its target `duration` s; when that bind ends the target and the enemies
-    // near it take aoe_scale × ATK arts
+    // S1 留羽 (attack SP): the next attack binds its target `duration` s and marks it for as long (qiubai_s_1[aoe], a buff on
+    // the enemy); as the mark ends — its time up, or its holder knocked out — the target and the enemies within
+    // FEATHER_RADIUS take aoe_scale × ATK arts, with her on the field or not. An enemy the bind does not take gets no mark
     skchr_qiubai_1: {
       kind: 'instant',
       attack: {
         onHit({ battle, unit, target }) {
           if (!target || !target.alive) return;
           const dur = num(bb.duration, 2);
-          battle.applyStatus(target, 'bind', { duration: dur, source: unit });
-          const seq = unit.deploySeq;
-          battle.after(dur, () => {
-            if (!unit.alive || unit.deploySeq !== seq) return;
-            const x = target.x, y = target.y; // (a fallen target keeps its last position)
-            battle.fx('aoe', { x, y, id: unit.id });
-            for (const e of battle.foesInRadius(x, y, 1.2, true)) { // splash around the target: 中点判定
-              if (e.alive && !e.s.flags.untargetable) battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.aoe_scale, 1), type: 'arts', isSkill: true, isSplash: e !== target, tags: ['skill'] });
-            }
-          }, { owner: unit });
+          if (!battle.applyStatus(target, 'bind', { duration: dur, source: unit })) return;
+          battle.addBuff(target, { key: FEATHER, duration: dur, source: unit, refresh: 'independent', maxStacks: 1e6, tags: ['skill'], onExpire: () => burstFeather(battle, unit, target) });
         },
       },
     },
@@ -72,6 +75,10 @@ function qiubai(bb, chess, def) {
       });
     } }] : [],
     install(battle, unit) {
+      if (def?.skill?.id === 'skchr_qiubai_1') battle.on('death', (c) => { // 留羽: its holder knocked out
+        if (c.unit.side !== 'enemy' || c.reason !== 'killed') return;
+        for (const b of c.unit.buffs.filter((x) => x.key === FEATHER && x.source === unit)) { battle.removeBuff(c.unit, b); burstFeather(battle, unit, c.unit); }
+      }, { owner: unit });
       // [ASSUMED] Relative DEFAULT-priority acquisition follows talent registration before the module.
       battle.on('damageCalculate', c => {
         const target = c.target;

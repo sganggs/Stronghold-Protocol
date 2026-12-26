@@ -944,6 +944,34 @@ test('6_15 仇白 S1 留羽: the next attack binds `duration` s; when it ends th
   }
 });
 
+test('6_15 仇白 S1 留羽: a marked enemy knocked out bursts at once, and the mark bursts with her off the field; radius 1.7', () => {
+  const id = 'chess_char_6_15_a', sid = 'skchr_qiubai_1', bb = bbOf(id, sid);
+  const start = () => {
+    const h = run({ defs: { enemies: { e: dummy('e'), n: dummy('n') } }, units: [U(id, sid, 10, 4, { carryState: READY })], enemies: [{ key: 'e', pos: [10, 5] }, { key: 'n', pos: [10, 6.65] }, { key: 'n', pos: [10, 6.75] }] });
+    const u = h.unit(id), e = enemyOf(h, 'e');
+    assert.ok(h.runUntil(() => enemyOf(h, 'e')?.findBuff('qiubai:feather'), 8));
+    return { h, u, e: e ?? enemyOf(h, 'e'), aoe: () => dealt(h, u, (c) => c.dmg.isSkill && !c.dmg.isAttack && c.type === 'arts') };
+  };
+  {
+    const { h, u, e, aoe } = start();
+    h.run(0.5);
+    assert.equal(aoe().length, 0);
+    h.b.kill(e, null);
+    assert.deepEqual(aoe().map((c) => c.target), [enemyOf(h, 'n', 0)], 'at once, on the one within 1.7');
+    approx(aoe()[0].amount, u.s.atk * bb.aoe_scale);
+    h.run(bb.duration);
+    assert.equal(aoe().length, 1, 'once');
+    done(h);
+  }
+  {
+    const { h, u, e, aoe } = start();
+    h.b.retreat(u);
+    h.run(bb.duration + 0.1);
+    assert.deepEqual(aoe().map((c) => c.target), [e, enemyOf(h, 'n', 0)], 'her retreat does not take the mark along');
+    done(h);
+  }
+});
+
 test('6_15 仇白 S2 承影: begin arts burst, skill range + ATK +, ground enemies in range 停顿, end physical burst', () => {
   for (const id of both('chess_char_6_15')) {
     const sid = 'skchr_qiubai_2', bb = bbOf(id, sid);
