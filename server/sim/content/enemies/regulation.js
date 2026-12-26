@@ -126,7 +126,8 @@ function plusTiles(r, c, n) {
 
 /**
  * “投石机” / “榴弹炮”: the first attack throws one snowball (rawRangeRadius 2.5; the built rangeRadius is 0
- * because applyWay is MELEE). Talent FirstAttack.attack@first_atk_scale. Then melee only.
+ * because applyWay is MELEE). Talent FirstAttack.attack@first_atk_scale. Then melee only. The snowball is arts damage
+ * (client prefab: Default Attack `_damageType` 2), the melee attacks are physical (Normal Combat `_damageType` 1).
  * The cross radius is not on the blackboard. [ASSUMED] plus-1, the target tile and four orthogonal neighbours.
  * The client draws the existing 'lob' arc from the attack event; the sim shell uses the same speed.
  * Once that snowball is in the air the model switches to form 'thrown' (B_* clips). [ASSUMED] B_* is the pose
@@ -159,7 +160,7 @@ function kitWingnt(ab) {
             const r = Math.round(hit.y), col = Math.round(hit.x);
             b.fx('explode', { x: hit.x, y: hit.y, r: 1, kind: 'snowball', tiles: plusTiles(r, col, 1) });
             for (const u of areaAlliesInTiles(b, e, r, col, 'plus', 1)) {
-              hurt(b, e, u, atk, 'phys', { isSkill: false, tags: ['splash', 'snowball'] });
+              hurt(b, e, u, atk, 'arts', { isSkill: false, tags: ['splash', 'snowball'] });
             }
           },
         });

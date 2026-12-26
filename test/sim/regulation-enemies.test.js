@@ -367,6 +367,19 @@ test('solo schedule uses countSingle and specialEnemyNumSingle; multi and the de
   assert.equal(getData().factions.generation.specialEnemyNumSingle, undefined);
 });
 
+test('投石机 and 榴弹炮: DEF does not mitigate the first lob', () => {
+  for (const key of ['enemy_1388_wingnt', 'enemy_1388_wingnt_2']) {
+    const h = fight({ units: [{ chessId: 't_wall', row: 9, col: 6 }] });
+    h.step();
+    const u = h.unit('t_wall');
+    h.b.addBuff(u, { key: 'armor', mods: { defFlat: 500 } });
+    const e = put(h, key, [9, 4]);
+    assert.ok(h.runUntil(() => u.hp < u.s.maxHp, 8));
+    assert.equal(u.s.maxHp - u.hp, e.s.atk * 1.5);
+    assert.equal(h.b.errors.length, 0);
+  }
+});
+
 test('投石机 throws one snowball with a plus splash, then only melees', () => {
   const WING = 'enemy_1388_wingnt';
   const h = fight({
