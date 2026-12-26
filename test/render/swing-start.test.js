@@ -55,6 +55,17 @@ test('an enemy whose clip fills its interval lifts its weapon all the way to the
   assert.ok(Math.abs(track(a).timeScale - 0.5) < 1e-9);
 });
 
+test('a clip the client plays faster than it was made is shown so, its strike frame on the strike (深池逐火战士, 1.4 times)', () => {
+  const entry = ASSETS.enemies.enemy_1288_duskls.spine, loop = entry.anims.attack.loop, dur = entry.animations[loop], hit = entry.hits[loop][0], T = 3;
+  assert.equal(entry.anims.timing.speed[loop], 1.4);
+  const a = actor(entry), lead = swingPlan({ dur: dur / 1.4, hit: hit / 1.4 }, T).wind * TICK;
+  assert.ok(a.windUp(T, lead, false, true));
+  run(a, lead);
+  assert.ok(Math.abs(track(a).trackTime - hit) < 0.04, `${track(a).trackTime} vs ${hit}`);
+  a.attack(T);
+  assert.ok(Math.abs(track(a).timeScale - 1.4) < 1e-9);
+});
+
 test('德克萨斯: her first attack after a pause plays the begin clip, the others do not — as the strike time says', () => {
   const entry = ASSETS.chars.char_102_texas.spine.front, T = 1.05, loop = entry.anims.attack.loop;
   const c = { dur: entry.animations[loop], hit: entry.hits[loop][0], fill: 1, max: -1, lead: entry.animations.Attack_Start };

@@ -14,16 +14,25 @@ export function cleanNum(v) {
 }
 
 /**
+ * `s` seconds into a clip of a manifest model, in battle time: the client's skin plays some clips faster than they were made (the model's
+ * `anims.timing.speed`: 铃兰's Skill2, 史尔特尔's Skill_3_Loop 1.3 times). The data has three decimals of what are whole frames in the clip.
+ */
+export function clipTime(model, clip, s) {
+  const speed = model?.anims?.timing?.speed?.[clip];
+  return speed > 0 ? cleanNum(Math.round(s * 30) / 30 / speed) : s;
+}
+
+/**
  * One clip of a manifest model → { clip, dur, hit } (s, its first OnAttack event); { clip, dur } when it has no strike
  * frame and `bare` allows it; null when the model has no such clip.
  */
 function strikeClip(model, clip, bare = false) {
   if (typeof clip !== 'string' || !clip) return null;
-  const dur = model.animations?.[clip];
+  const dur = clipTime(model, clip, model.animations?.[clip]);
   if (!(typeof dur === 'number' && dur > 0)) return null;
   const h = model.hits?.[clip];
   if (!Array.isArray(h) || !Number.isFinite(h[0])) return bare ? { clip, dur } : null;
-  return { clip, dur, hit: Math.min(dur, Math.max(0, h[0])) };
+  return { clip, dur, hit: Math.min(dur, Math.max(0, clipTime(model, clip, h[0]))) };
 }
 
 /**
@@ -61,7 +70,7 @@ export function attackClipsOf(model, charId = null, modes = null) {
   const timing = model.anims?.timing;
   /** A timing row beside its clip: the clips it names become their lengths. */
   const timed = ({ first: lead, then, ...how } = {}) => {
-    const s = lead ? model.animations?.[lead] : 0, next = then ? strikeClip(model, then, true) : null;
+    const s = lead ? clipTime(model, lead, model.animations?.[lead]) : 0, next = then ? strikeClip(model, then, true) : null;
     return { ...how, ...(s > 0 ? { lead: s } : null), ...(next ? { then: next } : null) };
   };
   /** The clip of a swing in `mode` whose role plays `loop`: free, and while it blocks. */
@@ -142,8 +151,8 @@ export function castClipsOf(model) {
   let restarts = null;
   for (const [i, s] of Object.entries(model?.anims?.skills ?? {})) {
     if (s?.restart != null) { restarts ??= {}; if (s.restart) restarts[i] = s.restart; }
-    if (s?.lead && model.animations?.[s.begin] > 0) leads[i] = model.animations[s.begin];
-    if (s?.stage && model.animations?.[s.begin] > 0) holds[i] = model.animations[s.begin];
+    if (s?.lead && model.animations?.[s.begin] > 0) leads[i] = clipTime(model, s.begin, model.animations[s.begin]);
+    if (s?.stage && model.animations?.[s.begin] > 0) holds[i] = clipTime(model, s.begin, model.animations[s.begin]);
     const t = s?.timing;
     const clip = t ? model.animations?.[t.clip] : null;
     if (!(clip > 0)) continue;

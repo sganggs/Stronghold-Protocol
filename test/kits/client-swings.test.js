@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { makeBattle, enemyRec } from '../helpers/battleHarness.js';
 import { loadData } from '../../server/data.js';
-import { DataSource } from '../../server/sim/simdata.js';
+import { attackWindup } from '../../server/sim/ai.js';
+import { DataSource, normalizeEnemy } from '../../server/sim/simdata.js';
 import { setGameData } from '../../server/sim/content/support/index.js';
 
 const QUIET = Object.freeze({ warn() {}, error() {}, info() {}, log() {} });
@@ -80,4 +81,11 @@ test('银灰 S1 plays its one clip at the enemy he blocks too, and stays in his 
 
 test('耀骑士临光 S3 (an attack whose ability only plays its clip) is slowed down with her interval as her other attacks are', () => {
   assert.deepEqual(frames([['耀骑士临光', 3]]), { '耀骑士临光 S3': '16 / 31' });
+});
+
+test('a clip the client plays faster than it was made strikes sooner: 铃兰 S2 and 史尔特尔 S3 1.3 times, 安哲拉 S2\'s begin clip twice, the attacks of 锋盔骑士团学徒, “左手” and the 深池逐火 soldiers 1.4', () => {
+  assert.deepEqual(frames([['铃兰', 2], ['史尔特尔', 3]]), { '铃兰 S2': '19 / 19', '史尔特尔 S3': '10 / 10' });
+  assert.equal(Math.round(field('安哲拉', 2).u.def.skillLeads[1] * 30), 10);
+  const wind = (key) => Math.round(attackWindup({ def: normalizeEnemy(key, DATA[1].enemies[key]), s: { interval: 3 } }) * 30);
+  assert.deepEqual(['enemy_1104_lfkght', 'enemy_1104_lfkght_3', 'enemy_1288_duskls', 'enemy_1288_duskls_2', 'enemy_1292_duskld'].map(wind), [21, 21, 12, 12, 11]);
 });

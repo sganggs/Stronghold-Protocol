@@ -6,7 +6,8 @@ tools/assets/attack-timing.mjs puts on the models of data/assets.json.
 One entry per prefab: { mode: { "attack"?: row, "blocked"?: row } } — mode "Default", an operator's "S1" … "S3" (the mode that skill
 switches to; "S2~": the one he is in as long as it is carried), a summon's other modes by their own names, an enemy's "1", "2" … (the
 order of its `_modes`); "blocked": its blow at an enemy it blocks (an enemy: at its blocker), an ability of its own with an interval
-of its own (`_combat`). A row:
+of its own (`_combat`); beside the modes "speed": { clip: n }, the clips its animator plays n times as fast as they were made
+(`_animations[].speed`: 铃兰's Skill2 1.3). A row:
   "max": n     `_maxAnimScale`: the clip is slowed down to at most n times its length as the attack interval gets longer (-1: always as
                long as the interval; absent: 1, never slowed down). It is always sped up as the interval gets shorter
   "fill": 1    the ability has no clip of its own (`_animKey`): it lasts the whole interval, whatever plays meanwhile — begin / shot / end
@@ -37,7 +38,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bundle_paths  # noqa: E402
 from bundles import client_bundles  # noqa: E402
 from extract import ROOT, locate_client  # noqa: E402
-from skill_clips import abilities, character_modes, operator_skills, game_table, projectiles, roots, skill_row, skin_tables, tree  # noqa: E402
+from skill_clips import abilities, character_modes, operator_skills, game_table, projectiles, roots, skill_row, skin_animations, skin_tables, tree  # noqa: E402
 
 
 def leaf_row(leaf, parts, grouped, shots, clip):
@@ -122,6 +123,12 @@ def mode_row(mode, shots, clip=lambda key: key):
     return {k: v for k, v in out.items() if v is not None}
 
 
+def clip_speeds(tables):
+    """{clip: n} of the clips an animator (`_animations` of a skin or an enemy's prefab) plays n times as fast as they were made, once (a
+    looped one is a walk or a pose)."""
+    return {a['animName']: round(a['speed'], 3) for t in tables for a in t if not a.get('loop') and abs(a.get('speed', 1) - 1) > 1e-3}
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('--game', help='install directory or AB root (default: the known install locations)')
@@ -167,6 +174,8 @@ def main():
                     for key, at in ((f'S{slot + 1}', evidence.get('main')), (f'S{slot + 1}~', evidence.get('held'))):
                         if at:   # (0: the default mode)
                             rows[key] = mode_row(modes[at], shots, named(at))
+                if speed := clip_speeds(skin_animations(root, char_id, load)):
+                    rows['speed'] = speed
                 out[char_id] = rows
         packs = [(args.part in (None, 'enemies'), 'battle', 'enm_pfb_*', set(models['enemies'])),
                  (args.part in (None, 'summons'), 'pkgrps', 'btl_pfb_tokens_*', set(models['tokens']))]
@@ -180,6 +189,8 @@ def main():
                         continue
                     modes = modes_of(objects, node)
                     rows = {('Default' if i == 0 else str(i) if folder == 'battle' else m[0]): mode_row(m, shots) for i, m in enumerate(modes) if m}
+                    if speed := clip_speeds(f['_animations'] for _, _, f in tree(objects, node) if '_animations' in f):
+                        rows['speed'] = speed
                     out[name] = {k: v for k, v in rows.items() if v}
             missing += sorted(names - set(out))
     out = {k: v for k, v in sorted(out.items()) if v}

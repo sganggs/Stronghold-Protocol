@@ -207,8 +207,8 @@ def character_modes(ab_root, char_id, load):
     return []
 
 
-def skin_tables(ab_root, char_id, load):
-    """(key → clip, {(source clip, target clip): clip between}) of the character's DefaultSkin."""
+def skin_bodies(ab_root, char_id, load):
+    """The behaviours of the character's DefaultSkin with a key → clip table."""
     for bundle in bundle_paths.glob_bundles(ab_root / 'chararts', f'{char_id}.*'):
         for obj in load(bundle).objects:
             if obj.type.name != 'MonoBehaviour':
@@ -217,12 +217,22 @@ def skin_tables(ab_root, char_id, load):
                 body = obj.read_typetree()
             except Exception:  # an object UnityPy cannot read is not ours
                 continue
-            if '_animations' not in body:
-                continue
-            keys = {a['animKey']: a['animName'] for a in body['_animations']}
-            named = lambda k: keys.get(k, k)  # noqa: E731
-            between = {(named(m['sourceAnimName']), named(m['targetAnimName'])): named(m['mixAnimName']) for m in body.get('_mixSettings') or []}
-            return keys, between
+            if '_animations' in body:
+                yield body
+
+
+def skin_animations(ab_root, char_id, load):
+    """The `_animations` tables of the DefaultSkin (the first one is what skin_tables reads)."""
+    return [body['_animations'] for body in skin_bodies(ab_root, char_id, load)][:1]
+
+
+def skin_tables(ab_root, char_id, load):
+    """(key → clip, {(source clip, target clip): clip between}) of the character's DefaultSkin."""
+    for body in skin_bodies(ab_root, char_id, load):
+        keys = {a['animKey']: a['animName'] for a in body['_animations']}
+        named = lambda k: keys.get(k, k)  # noqa: E731
+        between = {(named(m['sourceAnimName']), named(m['targetAnimName'])): named(m['mixAnimName']) for m in body.get('_mixSettings') or []}
+        return keys, between
     return {}, {}
 
 

@@ -13,6 +13,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { clipTime } from '../../server/plugins/officialUnitBuilder.js';
 import { makeBattle, enemyRec, chessRec } from '../helpers/battleHarness.js';
 import { TICK, ATTACK_PAUSE } from '../../server/sim/constants.js';
 import { attackStand, strikeFrames } from '../../server/sim/ai.js';
@@ -50,9 +51,10 @@ test('data: every enemy with a real attack clip carries it as attackAnim (the cl
     if (!real) continue;
     n++;
     assert.equal(e.attackAnim.clip, a.loop, k);
-    assert.equal(e.attackAnim.dur, sp.animations[a.loop], k);
+    const time = (t) => clipTime(sp, a.loop, t);   // (the clips the client plays faster: `anims.timing.speed`)
+    assert.equal(e.attackAnim.dur, time(sp.animations[a.loop]), k);
     const h = sp.hits?.[a.loop];
-    if (Array.isArray(h) && h.length) assert.equal(e.attackAnim.hit, h[0], k);
+    if (Array.isArray(h) && h.length) assert.equal(e.attackAnim.hit, time(h[0]), k);
     assert.equal(e.attackMoves, undefined, `${k}: no enemy of the mode attacks on the move`);
   }
   assert.ok(n > 200, `${n} enemies`);

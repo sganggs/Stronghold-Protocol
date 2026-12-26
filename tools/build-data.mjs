@@ -63,7 +63,7 @@ import { bandBondIds } from '../shared/bandBonds.js';
 import { statusKey, composeUnitRecord } from '../shared/standIn.js';
 import { FULL_RANK, atRank, stripPotential } from '../shared/potential.js';
 import { createOfficialUnitBuilders } from '../server/plugins/officialUnitBuilder.js';
-import { attackClipsOf, castClipsOf } from '../server/plugins/officialUnitBuilder.js';
+import { attackClipsOf, castClipsOf, clipTime } from '../server/plugins/officialUnitBuilder.js';
 import { SUMMON_MODES } from '../public/js/render/summonModes.js';
 import { DEFAULT_VERSION, VERSIONS } from '../shared/versions.js';
 import { itemTextForbidsDiy } from '../shared/itemRules.js';
@@ -2052,12 +2052,12 @@ function enemyAttackAnim(manifest, spineId) {
   const sp = model?.spine || (VERSION.family === 'regulation' ? model?.spineLocal : null);
   const a = sp?.anims?.attack;
   if (!a || typeof a.loop !== 'string' || a.via === 'idle') return null;
-  const dur = sp.animations?.[a.loop];
+  const dur = clipTime(sp, a.loop, sp.animations?.[a.loop]);
   if (!(typeof dur === 'number' && dur > 0)) return null;
   const h = sp.hits?.[a.loop];
-  const hit = Array.isArray(h) && Number.isFinite(h[0]) ? Math.min(dur, Math.max(0, h[0])) : null;
+  const hit = Array.isArray(h) && Number.isFinite(h[0]) ? Math.min(dur, Math.max(0, clipTime(sp, a.loop, h[0]))) : null;
   // the client's timing of its attack, and of its blow at its blocker where that is an ability of its own (§37.557)
-  const clip = (name) => (sp.animations?.[name] > 0 ? { clip: name, dur: sp.animations[name], ...(sp.hits?.[name]?.length ? { hit: sp.hits[name][0] } : null) } : null);
+  const clip = (name) => (sp.animations?.[name] > 0 ? { clip: name, dur: clipTime(sp, name, sp.animations[name]), ...(sp.hits?.[name]?.length ? { hit: clipTime(sp, name, sp.hits[name][0]) } : null) } : null);
   const timed = ({ first, then, ...how }) => ({ ...how, ...(clip(first) ? { lead: clip(first).dur } : null), ...(clip(then) ? { then: clip(then) } : null) });
   const { attack, blocked } = sp.anims.timing?.Default ?? {};
   const free = { clip: a.loop, dur, ...(hit != null ? { hit } : null) };
