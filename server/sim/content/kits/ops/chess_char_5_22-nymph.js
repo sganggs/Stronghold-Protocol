@@ -86,7 +86,7 @@ export default {
         } },
         { install(battle, unit) { // 窥心钥
           battle.on('elementBurst', (c) => {
-            if (c.element !== 'apoptosis' || c.target.side !== 'enemy' || !on(unit) || !inRange(unit, c.target)) return;
+            if (c.element !== 'apoptosis' || c.target.side !== 'enemy' || c.target.s.flags.untargetable || !on(unit) || !inRange(unit, c.target)) return;
             battle.addBuff(unit, { key: 'nymph:key', refresh: 'stack', maxStacks: Math.max(1, num(t1.max_stack_cnt, 10)), mods: { atkPct: num(t1.atk) } });
           }, { owner: unit });
         } },

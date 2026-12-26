@@ -317,6 +317,20 @@ describe('regulation K4 shared kits', { concurrency: 1 }, () => {
     }
   });
 
+  test('妮芙 窥心钥: a burst on an enemy that cannot be selected gives no layer, in range or field-wide', (t) => {
+    for (const moduleId of [null, 'uniequip_002_nymph', 'uniequip_003_nymph']) {
+      const h = field(t, [{ charId: 'char_4146_nymph', row: 10, col: 5, elite: true, moduleId }]);
+      const u = h.unit(1), target = foe(h, [10, 6]);
+      h.b.addBuff(target, { key: 'test:unselectable', flags: { untargetable: true } });
+      h.b.dealDamage(null, target, { type: 'element', element: 'apoptosis', amount: 1e5 });
+      assert.ok(target.findBuff('apoptosisBurst'), 'the burst itself happens');
+      assert.equal(u.findBuff('nymph:key'), null, `${moduleId}: no layer`);
+      const seen = foe(h, [10, 7]);
+      h.b.dealDamage(null, seen, { type: 'element', element: 'apoptosis', amount: 1e5 });
+      assert.ok(u.findBuff('nymph:key'), `${moduleId}: one for an ordinary enemy`);
+    }
+  });
+
   test('妮芙 module 003 shortens the soul interval to the blackboard', (t) => {
     const h = field(t, [{ charId: 'char_4146_nymph', row: 10, col: 5, elite: true, moduleId: 'uniequip_003_nymph' }]);
     const u = h.unit(1);

@@ -989,6 +989,22 @@ test('妮芙 S2: 270 % ATK + equal splash, fear, apoptosis = 18 % of damage; T1 
   clean(h);
 });
 
+test('妮芙 T2: an apoptosis burst on an enemy that cannot be selected gives no layer', () => {
+  const h = makeBattle({
+    defs: { enemies: { enemy_dummy: dummy() } },
+    units: [{ chessId: 'chess_char_5_22_a', row: 10, col: 3 }],
+    enemies: [{ key: 'enemy_dummy', pos: [10, 4] }], autoFinish: false, timeLimit: 60,
+  });
+  const u = h.unit('chess_char_5_22_a');
+  h.step();
+  const [e] = h.b.enemies;
+  h.b.addBuff(e, { key: 'test:unselectable', flags: { untargetable: true } });
+  h.b.dealDamage(null, e, { type: 'element', element: 'apoptosis', amount: 1000 });
+  assert.ok(e.findBuff('apoptosisBurst'));
+  assert.equal(u.findBuff('nymph:key'), null);
+  clean(h);
+});
+
 // ------------------------------------------------------------------------------------------------------------------
 test('录武官 S2: ATK +45 %; healed allies heal 80 HP per hit taken for 10 s; T1 +1 SP and ASPD +16 when an op in range casts', () => {
   const h = makeBattle({

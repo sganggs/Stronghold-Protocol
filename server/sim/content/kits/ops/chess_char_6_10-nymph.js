@@ -91,7 +91,7 @@ function nymph(bb, chess, def) {
         const fieldWide = t1.stack_cnt_check != null, as = num(t1.attack_speed);
         battle.on('deploy', ({ unit: u }) => { if (u === unit) unit.mem.nymphKey = 0; }, { owner: unit });
         battle.on('elementBurst', ({ target, element }) => {
-          if (element !== 'apoptosis' || !live(unit) || !target || target.side !== 'enemy') return;
+          if (element !== 'apoptosis' || !live(unit) || !target || target.side !== 'enemy' || target.s.flags.untargetable) return;
           if (!fieldWide && !bodyInRange(target, unit.rangeKeySet)) return;
           unit.mem.nymphKey = Math.min(max, (unit.mem.nymphKey || 0) + 1);
           const n = unit.mem.nymphKey;
