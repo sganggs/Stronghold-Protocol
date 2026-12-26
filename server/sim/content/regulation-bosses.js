@@ -35,6 +35,9 @@ const SLAM_RADIUS = 0.9;
 const BLINK_DIST = 2;
 /** 并济 splash around the locked operator: enemy_dyjsww_punish_aoe is AOEDamage radius 1.5 (excludeTarget). */
 const PUNISH_RADIUS = 1.5;
+/** 矩兽's stomp on a new block (CombatAoe): its clip Attack strikes 0.6 s in, enemy_dyjsfg_t[combat_damage] deals the damage 0.5 s later. */
+const STOMP_WIND = 0.6;
+const STOMP_DELAY = 0.5;
 
 const num = (v, d) => {
   if (typeof v === 'number' && Number.isFinite(v)) return v;
@@ -618,6 +621,12 @@ function kitBeast(ab) {
   const tramIv = tv(ab, 'Trample.interval', 2.5);
   const love = tv(ab, 'OutOfControll.atk_scale', 2);
   const combat = ab.sk.CombatAoe;
+  const stomp = (b, e) => {
+    if (!e.alive) return;
+    const r = bb(combat, 'range_radius', 1.6);
+    const scale = bb(combat, 'combat_atk_scale', 2);
+    for (const u of areaAllies(b, e, e.x, e.y, r)) hurt(b, e, u, e.s.atk * scale, 'phys');
+  };
   return [
     {
       // 矩兽 comes alone: level_act3autochess_h07_11 / _s name no 后兽 (enemyDbRefs, waves, branches). Spawning one here
@@ -639,10 +648,25 @@ function kitBeast(ab) {
           e.blockWeight = (e.blockWeight ?? 1) + tv(ab, 'Overload.block_volume', 1);
           b.fx('phase', { x: e.x, y: e.y, id: e.id, kind: 'overload' });
         }
+        if (a.wind > 0) {
+          if (!canCast(e, false, b)) a.wind = 0;
+          else if (a.wind > dt + 1e-9) a.wind -= dt;
+          else {
+            a.wind = 0;
+            b.after(STOMP_DELAY, () => stomp(b, e), { owner: e });
+          }
+        }
         a.tram = (a.tram ?? 0) + dt;
         if (a.tram + 1e-9 < tramIv) return;
         a.tram = 0;
         for (const u of areaAllies(b, e, e.x, e.y, tramR)) hurt(b, e, u, e.s.atk * tramS, 'phys');
+      },
+      // CombatAoe has a NeverTrigger: only enemy_dyjsfg_t[trigger_aoe] casts it, once as each block begins, whatever its
+      // cooldown (`_checkSkillReady` 0), starting a stomp still winding up over (`_interruptCurAbility` 1).
+      blocked(c, b, e, a) {
+        if (!combat || !canCast(e, false, b)) return;
+        a.wind = STOMP_WIND;
+        castSlot(b, e, combat);
       },
       hitIn(c, b, e) {
         const stopped = !!(e.blockedBy || e.s.flags.noMove || (e.route && e.route.waitLeft > 0));
@@ -665,11 +689,6 @@ function kitBeast(ab) {
         }
       },
     },
-    timed(combat, (b, e) => {
-      const r = bb(combat, 'range_radius', 1.6);
-      const scale = bb(combat, 'combat_atk_scale', 2);
-      for (const u of areaAllies(b, e, e.x, e.y, r)) hurt(b, e, u, e.s.atk * scale, 'phys');
-    }, { cond: (b, e) => !!e.blockedBy }),
   ];
 }
 

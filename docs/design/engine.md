@@ -540,6 +540,9 @@ See [§37.444](../history/0.4.0.md#37444-规程亡语子体计入漏怪pr-1035) 
 
 ### Regulation 矩兽 block slots
 
+Each new block makes it stomp once (CombatAoe, triggered by `enemy_dyjsfg_t[trigger_aoe]` whatever its cooldown): the damage
+comes 0.6 + 0.5 s after the block begins. A block that goes on brings no further stomp; its 2.5 s trample runs beside it.
+
 Its 最终攻势 fields override `blockVolume` to 2. 【非命】 (once, below half HP) adds `Overload.block_volume` 1, so it then
 takes 3 slots and an operator without that room lets it go (`enemy_dyjsfg_t[overload]` AddEnemyBlockVolume).
 

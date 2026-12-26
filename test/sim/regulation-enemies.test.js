@@ -227,6 +227,46 @@ test('矩兽 tramples on its interval, overloads below half health, and 后兽 d
   assert.ok(!t3.s.flags.untargetable);
 });
 
+test('矩兽 stomps once 1.1 s into each new block, whatever the cooldown; a stun during the wind-up cuts it', () => {
+  const h = fight({ units: [{ chessId: 't_wall', row: 9, col: 9 }] });
+  h.step(1);
+  const wall = h.unit('t_wall');
+  const release = () => h.b.addBuff(wall, { key: 'test:open', duration: 0.2, flags: { noBlock: true } });
+  const e = put(h, BEAST, [9, 9]);
+  const stomps = [];
+  h.b.on('damaged', (c) => { if (c.source === e && near(c.dmg.amount, e.s.atk * 2)) stomps.push(h.b.time); });
+  assert.ok(h.runUntil(() => e.blockedBy === wall, 1));
+  let from = h.b.time;
+  h.run(6);
+  assert.equal(stomps.length, 1, 'a block that goes on brings one stomp');
+  assert.ok(near(stomps[0] - from, 1.1, 0.07), `${stomps[0] - from}`);
+  const again = () => {
+    release();
+    h.step(2);
+    assert.equal(e.blockedBy, null);
+    assert.ok(h.runUntil(() => e.blockedBy === wall, 1));
+    from = h.b.time;
+  };
+  again();
+  h.run(1.2);
+  assert.equal(stomps.length, 2);
+  again(); // inside the 2 s cooldown
+  h.run(1.2);
+  assert.equal(stomps.length, 3);
+  again();
+  h.run(0.2);
+  again(); // the wind-up starts over
+  h.run(3);
+  assert.equal(stomps.length, 4);
+  assert.ok(near(stomps[3] - from, 1.1, 0.07));
+  again();
+  h.run(0.3);
+  h.b.applyStatus(e, 'stun', { duration: 0.5 });
+  h.run(3);
+  assert.equal(stomps.length, 4);
+  assert.equal(h.b.errors.length, 0);
+});
+
 test('矩兽 alone: escorts walking past it are not 退场ed, and nothing reaches an operator outside its 1.6 trample while it lives', () => {
   const far = chessRec({ id: 't_far', profession: 'SNIPER', projectile: 'none', stats: { atk: 0, maxHp: 1e7, def: 0, res: 0, blockCnt: 0 }, rangeGrid: [[0, 0]], skill: null });
   const h = fight({
