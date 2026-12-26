@@ -392,6 +392,8 @@ function chaliceShare(b, c) {
   if (!(st.chalices > 0)) return;
   const t = c.target;
   if (!t || t.side !== 'enemy' || t.isFlying || c.dmg.cancel || c.dmg.type === 'element' || (c.dmg.tags && c.dmg.tags.includes('chalice'))) return;
+  // enemy_lrrook[dmgCore] lets instant-kill damage through whole (CheckIfDamageHasSharedFlags INSTANT_KILL_LIKE_DAMAGE, unset)
+  if (c.dmg.tags && c.dmg.tags.includes('execute')) return;
   for (const o of b.enemies) {
     if (!o.alive || o === t || o.defId !== 'enemy_1430_lrrook' || !o.mem.ab) continue;
     const a = o.mem.ab.list[0];

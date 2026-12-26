@@ -1526,6 +1526,17 @@ test(`${nm('enemy_1025_reveng')}: ATK +${tb('enemy_1025_reveng', 'atkup.atk') * 
   approx(e.s.atk, E.enemy_1025_reveng.stats.atk * (1 + tb('enemy_1025_reveng', 'atkup.atk')));
 });
 
+test(`${nm('enemy_1430_lrrook')}: 斩杀 damage is not shared`, () => {
+  const h = arena();
+  h.step();
+  const c = put(h, 'enemy_1430_lrrook', [10, 7], { route: 2 });
+  const o = put(h, 'enemy_1007_slime', [10, 6]);
+  // 逻各斯 S1's execution (logos_s_1: `_instantKillLikeDamage`)
+  h.b.dealDamage({ source: null, target: o, amount: 9999999, type: 'true', isSkill: true, tags: ['skill', 'execute'] });
+  assert.equal(o.alive, false);
+  approx(c.hp, c.s.maxHp);
+});
+
 test(`${nm('enemy_1021_bslime')}: death blast deals ATK×${tb('enemy_1021_bslime', 'boom.atk_scale')} physical around it`, () => {
   const h = arena({ units: [{ chessId: 't_wall', row: 10, col: 6 }] });
   h.step();
