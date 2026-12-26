@@ -353,6 +353,29 @@ test('奥斯塔: the bleed keeps the ATK of the hit and goes on after he leaves 
   noErrors(h);
 });
 
+test('安哲拉: the squad\'s 【深海猎人】 ASPD holds with her off the field, through their redeployment, and adds up over two of her', (t) => {
+  const id = 'char_218_cuttle', ghost = 'char_143_ghost';
+  const v = num(talentBb(chess(id), 0).attack_speed);
+  assert.ok(v > 0);
+  const gain = (h, u) => u.buffs.filter((b) => b.key.startsWith('cuttle:abyss')).reduce((n, b) => n + b.mods.aspd, 0);
+  const { h } = fight(t, { units: [op(1, id, R, C, { sp: 0 }), op(2, ghost, R + 1, C, { sp: 0 })], enemies: [foe('enemy_b3b', R, C + 4)] });
+  h.step();
+  const her = h.unit(1), shark = h.unit(2);
+  close(gain(h, shark), v);
+  h.b.retreat(her);
+  h.run(2);
+  close(gain(h, shark), v);
+  h.b.retreat(shark);
+  h.b.redeploy(shark);
+  h.step();
+  close(gain(h, shark), v);
+  noErrors(h);
+  const two = fight(t, { units: [op(1, id, R, C, { sp: 0 }), op(2, ghost, R + 1, C, { sp: 0 }), op(3, id, R, C - 1, { sp: 0 })], enemies: [foe('enemy_b3b', R, C + 4)] }).h;
+  two.run(1);
+  close(gain(two, two.unit(2)), 2 * v);
+  noErrors(two);
+});
+
 test('Miss.Christine: feast on a burst, spirit pulses, and a knock-out stops the spirit', (t) => {
   const id = 'char_4198_christ';
   const s1 = skillBbOf(chess(id), 'skchr_christ_1');
