@@ -293,10 +293,8 @@ test('寄生者 summons one 大君之赐 per nearby knock-down and does not chai
   put(h, PARA, [9, 8.2]);
   const nearFodder = put(h, FODDER, [9, 8]);
   h.b.kill(nearFodder, null);
-  assert.equal(living(h, GIFT).length, 2);
-  const gifts = living(h, GIFT);
-  h.b.kill(gifts[0], null);
-  h.b.kill(gifts[1], null);
+  assert.equal(living(h, GIFT).length, 1, 'one, with two parasites near');
+  h.b.kill(living(h, GIFT)[0], null);
   assert.equal(living(h, GIFT).length, 0);
   const outside = put(h, FODDER, [9, 14]);
   h.b.kill(outside, null);

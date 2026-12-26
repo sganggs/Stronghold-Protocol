@@ -769,10 +769,15 @@ function kitHarchn(ab) {
   ];
 }
 
+/** Is `v` in the aura of a 寄生者 that came on before `e` too? That one leaves the gift. */
+const olderParasiteNear = (b, e, v, radius) => b.enemies.some((o) => o.defId === e.defId && o.id < e.id && o.alive
+  && !o.s.flags.silence && hypot(v.x - o.x, v.y - o.y) <= radius + 1e-9);
+
 /** 寄生者: a nearby enemy's knock-down summons 大君之赐. Not its own death.
  *  被击倒 is reason 'killed' (a leak is not a knock-down). The summoned gift's own
- *  knock-down does not count: each parasite in range would replace one dead gift
- *  with another, and two of them grow without bound [ASSUMED]. */
+ *  knock-down does not count. One enemy leaves one gift however many parasites it stood
+ *  near: their auras give the same buff, whose copies only stack a count, and its
+ *  knock-down effect runs once. */
 function kitAcpara(ab) {
   const key = sv(ab.tS, 'Aura.enemy_key');
   const radius = tv(ab, 'Aura.range_radius', 1.5);
@@ -782,7 +787,7 @@ function kitAcpara(ab) {
     otherDeath(c, b, e) {
       const v = c.unit;
       if (c.reason !== 'killed' || !v || v === e || v.side !== 'enemy' || !key) return;
-      if (v.defId === key) return;
+      if (v.defId === key || olderParasiteNear(b, e, v, radius)) return;
       if (hypot(v.x - e.x, v.y - e.y) > radius + 1e-9) return;
       spawnChildren(b, e, key, 1, { pos: [v.y, v.x], route: remainingRoute(e) });
     },
