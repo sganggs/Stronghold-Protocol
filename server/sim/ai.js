@@ -533,9 +533,11 @@ export function performAttack(b, u, prof, targets, opts = null) {
  * S2's dash) takes the flight over after the first hit — ctx { battle, unit, profile, target, x, y, attackId, isSkill,
  * home(), hit(target, x, y) (resolveHit with this attack's profile), comeBack(x, y) (sends it back from there, once;
  * returns the return projectile or null) } — and a content error there sends it back from the hit point.
+ * An attack of several (`boomerangs`: 跃跃 S2) throws the others `boomerangGap` s apart, unless a 晕眩 … breaks it off.
  */
-function throwBoomerang(b, u, prof, t, info) {
+function throwBoomerang(b, u, prof, t, info, more = Math.min(PLUGIN_TIMES_MAX, prof.boomerangs ?? 1) - 1) {
   const seq = u.deploySeq;
+  if (more > 0) b.after(prof.boomerangGap ?? 0, () => { if (u.canAct && u.deploySeq === seq) throwBoomerang(b, u, prof, t, info, more - 1); }, { owner: u });
   u.trait.boomerangsOut = (u.trait.boomerangsOut || 0) + 1;
   const home = () => u.alive && u.deployed && u.deploySeq === seq;
   let sent = false;
