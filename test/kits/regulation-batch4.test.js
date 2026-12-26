@@ -713,3 +713,16 @@ test('a 60-second battle of all nine does not throw', (t) => {
   assert.equal(dev.ownerUnit, robrta);
   if (!robrta.alive) assert.equal(dev.alive, false);
 });
+
+test('Kaitou elite module scales his own elemental hit during burst recovery', (t) => {
+  use(t);
+  const h = fight('char_499_kaitou', { elite: true, skill: 1, capture: true, enemies: false });
+  began(h);
+  const u = h.unit(1);
+  const e = h.spawn(DOG, { pos: [10, 5], mods: { hpMul: 20 } });
+  h.battle.dealElementDamage({ source: u, target: e, element: 'apoptosis', amount: e.gaugeMax });
+  assert.ok(u.skill.activate('manual'));
+  const hit = () => h.hooksOf('damaged').find((c) => c.source === u && c.dmg.tags?.includes('kaitou:burst'));
+  assert.ok(h.runUntil(hit, 4));
+  near(hit().amount, hit().dmg.amount * 1.1);
+});

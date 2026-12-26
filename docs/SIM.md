@@ -663,11 +663,12 @@ walking the ground path). `deploySeq` counts deployments (and identifies one: `s
 `aggroSeq` is the aggro order (= deploySeq, except the summons of the initial deployment and prepared 外勤医疗 map
 characters, §1).
 
+黑键's 旧日残影 is a device and cannot be targeted by normal attacks. Its proximity trigger still runs.
+
 克莱门莎 S2's kit stores its cabin in `unit.mem.clemntCabin`. Before boarding each tick, it removes passengers
-that died, became hidden / uncarryable or cannot path to the next cabin position, removes their carry buff and
-gives back the load each took at boarding (`load`, never the current `weight`). The same tick's count and weight
-limits use that cleaned list and budget (DESIGN §28.27). A 巨型单位 (`hitArea`) never boards; a rider holds 放逐 —
-`exile` (the unit derives `stun`; no 晕眩 icon) + `invulnerable` + `untargetable` + `unblockable` — and is moved
+that died, became hidden / uncarryable or cannot path to the next cabin position and removes their carry buff.
+Count and weight are cumulative over the trip: releasing a rider does not refund either limit. A 巨型单位
+(`hitArea`) never boards; a rider holds 放逐 — `exile` (the unit derives `stun`; no 晕眩 icon) + `invulnerable` + `untargetable` + `unblockable` — and is moved
 onto the cabin only once it is behind it (history §37.435). This is local to the kit, not a change to general
 displacement.
 
@@ -756,6 +757,8 @@ own that the attack speed does not change (逻各斯 S2).
 「帧对齐机制对攻速的影响」) for what only shows or approximates it; the detail card shows the stat before the rounding (`s.intervalExact`,
 shared/protocol.js `statView`). Count-up clocks of content (the leaders whose attack is a kit loop: 假想敌：管 / 弦's strike, “萨米的意志”'s 冰凌, 假想敌：茧's
 net) run their own whole frames within 1e-9.
+
+泡泡's 尖刺盾 scales the attacker's final ATK, including existing ATK bonuses.
 
 **Which bucket (PRTS 游戏数据基础 属性基本公式 / 作战机制, DESIGN §20.10).** `Σpct` is the official **直接乘算** class — its
 values are summed (`A = (A₀ + D_p)(1 + D_t)`, D_t = t₁ + … + tₙ): a skill's or talent's "攻击力+X%" **and** every "+X%"
@@ -1036,6 +1039,8 @@ Object healing defaults to `mode: 'heal'`; `regen` bypasses healing modifiers an
 buffs for regeneration attributes. Healing emits `hpChanged` only for actual HP restoration; ordinary healing
 also emits `modifierApplied` with both modifier amount and `hpRestored`. Gauge healing directly changes gauges.
 The following healing options and legacy positional form remain supported.
+
+折桠's 简易包扎 sets `ignoreHealFree` on its skill-end heal without clearing the healing lock.
 
 `battle.heal(source, target, amount, { overheal=false, self, silent, regen, ignoreHealFree })`: no-op on `noHeal` targets
 (unless self — 禁疗 / 孤立 summons carry the flag, §3) and on `healFree` ones, self included (史尔特尔's 余烬), unless `regen`
@@ -1541,6 +1546,8 @@ including the first instance (PRTS talent remarks; DESIGN §30.3). It does not r
 repeated hits. Its `vulpisHunt` / `addition` tags and re-entrancy guard prevent the rider from feeding itself.
 `test/content/vulpis-first-hit.test.js` checks actual HP loss and damage events with naturally ready skills.
 
+旅骨 S2 rolls independent first intervals per enemy for base and heavy damage. Weight checks run every 0.1 s.
+
 Timed deployment kits: 宴 S2 uses `bb.duration` and skill ATK mods, loses current HP once on landing, and converts normal
 physical attacks to arts only while S2 is active; S1 has no such conversion. 斯卡蒂 S2 uses its own record's
 `s.bb.duration` / `s.bb.atk`; DRE-Y revival in place does not restart it. 野鬃 S1 uses its record's `duration` /
@@ -1556,6 +1563,7 @@ Element conventions of the kits (user playtest #5 #3; official term dictionary: 
 - **元素损伤 dealt** = `{ type: 'element', element, amount }` with the official base: "N%攻击力的…损伤" ⇒ `N × ATK` at that
   moment, "伤害N%的…损伤" / "相当于法术伤害N%" ⇒ `N ×` the HP damage just dealt (post-mitigation, `damaged` ctx.amount).
   No damage buff or 脆弱 scales it (the attached-to damage already carries them).
+  折光's elite module (`kaitou_e_002_tr`) scales his own elemental HP damage during burst recovery, not his gauge damage.
 - **"自身造成的元素损伤提升N%"** (菲莱 / 余 PRP-X while blocking, 塑心 RIT-X vs elite / leader) multiplies EVERY element fill
   of the unit — kit talents, a carried 灼燃维式重锤 — in an `elementHit` handler (`ctx.source === unit` ⇒ `ctx.dmg.mul *=`);
   a talent-ratio upgrade (盟约·辅助干员 RIT-X `ep_damage_ratio_boss`) touches its talent only (PRTS 备注).
@@ -1731,6 +1739,8 @@ and its token kit withdraws it after 10 s. A kit whose summon is not a hand piec
 `battle.spawnToken(unit, tokenId, r, c, { duration })`. A summon past its data `deployLimit` per owner withdraws the
 oldest one, except the skill summons of `tokens.js SKILL_SUMMON_UNCAPPED`, whose data limit is a hand count the skill
 ignores: 维娜 S3 places a 黄金盟誓 on every free deployable melee tile of her talent-1 area, fences included.)
+
+风丸's 纸艺·双影 prefers a free adjacent tile containing an enemy center before trying the normal placement order.
 
 **6. AUTO heal skill — 古米 `chess_char_1_10_a` 备用军粮** (自动触发, bb `heal_scale 1.15`; PRTS 备注: cast once a
 healable ally of the skill range is injured — no enemy needed — then her next normal attack heals that ally):

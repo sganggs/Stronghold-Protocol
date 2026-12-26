@@ -250,6 +250,8 @@ In 规程, 渡桥's **樱桃三号** is her single reinforcement. A placed piece
 car's talent and skill effects. Without a piece the kit selects a tactical point. Wrecks are separate non-attacking
 remnants and never count as the active car.
 
+When 夕 leaves the field, her active 小自在 leave with her even before their normal expiry.
+
 ---
 
 Unreleased funnel drones deal additional arts damage alongside the ordinary attack (PRTS 分支特性信息 驭械术师, §30.24).
@@ -260,6 +262,8 @@ hook and SP / charge use; additions have `addition` and `funnel` tags and do not
 instances precede additions at the existing projectile impact; consecutive hits keep one ramp per volley. A skill
 that only buffs or retargets the normal attack keeps the body; `isSkill` is not the switch. `funnelBodyHits === 0`
 is drone-only (荒芜拉普兰德 S2): the ramp stays inside those hits.
+
+耶拉 checks for strictly more than `cnt` lowland tiles in range on deployment. At equality she keeps the lower ATK bonus.
 
 Funnel ramps return to the initial scale on a normal deployment, including automatic revival against the same living
 target (§30.25). The reset clears the current target, the scale and any per-target ramp map, and leaves other trait
@@ -286,8 +290,8 @@ Each domain file `server/sim/content/{tokens,bonds,garrisons,items,bands,enemies
   忍冬's 追凶 adds arts damage on the first qualifying instance too; the per-enemy window starts on that instance,
   and repeated hits do not extend it. The addition keeps its own tag and re-entrancy guard (§30.3).
   克莱门莎 S2 removes dead, hidden, self-bound / teleport-immune and unreachable passengers before checking new
-  boarding in the same tick. Each released passenger gives back the load it took at boarding and frees its slot
-  (§28.27); neither corpses nor failed carries reserve capacity. Per the PRTS 备注 (history §37.435): no 巨型单位
+  boarding in the same tick. The slots and load they took stay spent until the cabin's trip ends
+  (`clemnt_s2[sync_passenger_info]` only adds). Per the PRTS 备注 (history §37.435): no 巨型单位
   boards, riders are 放逐 (无法行动 + 无敌 + 不可阻挡) and only a rider behind the cabin is moved onto it.
 - bonds: 23 (battle + meta), exact per-layer formulas from research 02.
   规程 奥术's RES cut (−1 per hit, down to −30 − 0.05 × the battle's max layers) only adds to RES under the 0–100 clamp,
@@ -336,6 +340,8 @@ With DEA-X 胜算 at stage 3, detection includes operators of the Laterano facti
 becomes Wanted after 4 s. Laterano hits then deal ×1.25 damage and the module holder's own hits deal ×1.35. Below
 data rank 4 (潜能 1–4), these values are 6 s, ×1.22 and ×1.32. With multiple sources each hit uses the strongest
 applicable multiplier, with the personal bonus belonging to its source.
+
+蕾缪安's DEA-Y ammo grant also recognizes Laterano operators by nation in seasons without the Laterano bond.
 
 凯尔希·思衡托 S2 uses its mixed attack/heal target condition for automatic activation: either an injured, healable ally
 or a selectable enemy in its expanded running range; operation cooldown and other controls still apply (§28.10).
@@ -407,6 +413,8 @@ extension.
 same call, retaining the earned attack value and the lethal-hit pulse. [ASSUMED] This local order avoids exhausting
 the hook-depth guard on scaled hit-count HP; the guard remains unchanged for other recursive handlers.
 
+泡泡's 尖刺盾 can debuff a selectable flying attacker even though her basic attack is ground-only.
+
 ### Community corrections (2026-10-10, §28.25)
 
 - A normal enemy attack's post-hit status belongs to the target's deployment at the strike. If lethal damage
@@ -414,6 +422,7 @@ the hook-depth guard on scaled hit-count HP; the guard remains unchanged for oth
   new deployment.
 - Bard continuous regeneration, including 浊心斯卡蒂's replacement trait, continues through stun; leaving the field
   stops refreshing its aura. Stun still prevents attacks and skill use.
+  艾丝黛尔's 自愈能力 sets `ignoreHealFree` only on the heal triggered by a nearby enemy death.
 - 黄沙罗盘 SP ignores both an active skill's recovery lock and `noSp`, including the caster and other 萨尔贡 recipients
   of the 浓茶 combination. Other SP gifts retain their existing restrictions.
 - 克莱门莎's 崇高牺牲 strategy requires 阿戈尔 to be active before a knock-out grants layers.
@@ -473,14 +482,16 @@ Sources: [伤判效果](https://prts.wiki/w/伤判效果), [伤害分类](https:
 | Consumer | Rule and reference |
 |---|---|
 | Defense/counters | Each held effect owns its injury filter, priority and lifetime. Enemy-source filters inspect actual source, not credit or counter/reflect tags. Ordinary reflection observers may run after cancellation; success-only effects may not. Template examples: `inverse_damage`, `bubble_s_2`, `judge_t_2`, `hsgma2_s_1`. |
+| 圣聆初雪 | 圣山的祝福 checks the attacker for untargetability, invulnerability and effective stealth before applying cold. |
 | Eyjafjalla the Hvít Aska | Her module grants its attack speed while a unit in range has any gauge filled, including anger. |
 | Profession healing | Musha uses source output; reaper output admits up to block count in a 0.05 s window and delivers heals at 0.12 s intervals. Incantationmedic uses successful HP damage amount, not actual HP removed; HP loss and gauge intake do not qualify. Templates: `helage_trait`, `excu2_trait[heal_fake]/[heal]`, `vendla_tr/reed2_tr/titi_tr`. |
 | [纯烬艾雅法拉](https://prts.wiki/w/纯烬艾雅法拉) S2 | Reapplication from one source resets its shared elemental pool and duration; different sources keep independent pools. Absorption has priority −2000. |
 | [浊心斯卡蒂](https://prts.wiki/w/浊心斯卡蒂) S1 | Priority −2000; reserve a share after the patient's barriers, then apply HP loss to Skadi. Ordinary HP loss cannot be transferred again. |
-| [锡人](https://prts.wiki/w/锡人) | Cached ATK produces source-less, precomputed BUFF arts damage with independent statistical credit and ordinary dodge. The talent uses its authored injury type/position and strongest applicable source. Templates: `tinman_t_2`, `tinman_s_1[dot]`, `tinman_s_2[buff]`. |
+| [锡人](https://prts.wiki/w/锡人) | Cached ATK produces source-less, precomputed BUFF arts damage with independent statistical credit and ordinary dodge. The talent uses its authored injury type/position and strongest applicable source. Templates: `tinman_t_2`, `tinman_s_1[dot]`, `tinman_s_2[buff]`. 大拉里 rolls the first damage interval per enemy on entry, then deals damage once a second independently of ally regeneration. |
 | [逻各斯](https://prts.wiki/w/逻各斯) | Source calculation, target arts addition and successful arts-damage riders use separate stages; HP loss does not generate the damage rider. S1 checks execution death before the talent and inherited-HP follow-up. Templates: `logos_t_2/core`, `logos_s_1`. |
 | [娜仁图亚](https://prts.wiki/w/娜仁图亚) | Attribute theft follows calculation but precedes target injury; it does not recalculate this instance's already computed base damage. |
 | Lord additions | Use each operator's template inputs and eligibility; precomputed ADDITION skips the source calculation event, retains target calculation and DEF/RES, and remains distinct from attack behavior. No profession-wide guess replaces per-template filters. |
+| [歌蕾蒂娅](https://prts.wiki/w/歌蕾蒂娅) | 弱肉强食 checks the target's weight at each damage calculation (`glady_t_2`): her attacks and the S3 tornado pulses, both from her live ATK. The module's drag damage is a fixed value and gets no bonus. |
 | 予愿安洁莉娜 T1 | Each eligible hit, including 伊比利亚骨刺刀's arts hit, produces one arts ADDITION. Incoming ADDITION cannot trigger T1. The knife hit stays NORMAL, so 卡西米尔 still follows it (§37.427). [PRTS talent notes](https://prts.wiki/w/予愿安洁莉娜#天赋) |
 | 遥 S2 | [ASSUMED] 汲取者之喙 and 汲取者之镰 return HP to 遥 when her splash deals damage. Their lifesteal cannot trigger S2. Other eligible self-heals splash around 遥 (§37.427). |
 | [棘刺](https://prts.wiki/w/棘刺) | Fixed BUFF poison is precomputed and ordinarily dodgeable; S2 filters native type and counters after 0.5 s; Delta derives gauge intake from source output. |

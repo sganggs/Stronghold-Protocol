@@ -29,7 +29,8 @@ export default {
           const e = ctx.unit;
           if (e.side !== 'enemy' || ctx.reason !== 'killed' || !up(unit)) return;
           const near = grid ? bodyInRange(e, absoluteRangeKeys(grid, unit.tileR, unit.tileC, unit.dir, 0)) : cheb(unit, e) <= 1;
-          if (near) battle.heal(unit, unit, unit.s.maxHp * num(t.hp_ratio), { self: true, tags: ['talent'] });
+          // buff_template_data.json: estell_t_1 sets _ignoreHealFree on HealViaMaxHpRatio.
+          if (near) battle.heal(unit, unit, unit.s.maxHp * num(t.hp_ratio), { self: true, ignoreHealFree: true, tags: ['talent'] });
         }, { owner: unit });
         if (tb.damage_resistance != null) {
           onHitOn(battle, unit, ({ dmg }) => { if (dmg.type === 'phys' && unit.hpRatio > num(tb.hp_ratio)) dmg.mul *= 1 - num(tb.damage_resistance); });

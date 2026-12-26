@@ -68,14 +68,22 @@ for (const kind of ['hsgma2-s1', 'hsgma2-module']) {
   });
 }
 for (const state of ['ordinary', 'flying', 'stealth', 'untargetable']) {
-  test(`Bubble direct S2 reflection and selectable-source talent differ for ${state}`, () => {
+  test(`Bubble direct S2 reflection and talent selection for ${state}`, () => {
     const { b, unit, enemy } = fixture('bubble', state === 'flying'), hits = observe(b, unit, enemy, 'bubble');
     if (state === 'flying') assert.ok(enemy.isFlying);
     if (state === 'stealth' || state === 'untargetable') b.addBuff(enemy, { key: 'selection-probe', flags: { [state]: true } });
     b.dealDamage({ source: enemy, target: unit, amount: 1, type: 'true' });
     assert.equal(hits.length, 1, 'direct reflection does not require normal target selection or attack range');
-    assert.equal(!!enemy.findBuff('bubble:spike'), state === 'ordinary', 'native talent verifies selectable source');
+    assert.equal(!!enemy.findBuff('bubble:spike'), state === 'ordinary' || state === 'flying', 'talent accepts selectable ground and air sources');
     assert.deepEqual(b.errors, []);
     checkInvariants(b);
   });
 }
+
+test('Bubble scales the buffed ATK of the attacker', () => {
+  const { b, unit, enemy } = fixture('bubble');
+  b.addBuff(enemy, { key: 'boost', mods: { atkFlat: 100, atkPct: 0.5 } });
+  assert.equal(enemy.s.atk, 150);
+  b.dealDamage(enemy, unit, { amount: 200, type: 'phys', isAttack: true });
+  assert.equal(enemy.s.atk, 150 * 0.95);
+});
