@@ -2,11 +2,14 @@
 // Conventions of the tier-4 kits: ../shared/tier4.js; kit contract and rules: ../README.md.
 
 import { TICK } from '../../../constants.js';
+import { bodyInRange } from '../../../body.js';
 import { channelStrikes } from '../shared/channel.js';
+import { installHeldAura } from '../shared/heldAura.js';
 import {
-  AURA, num, tbb, grid, enemiesOnRange, whileDeployed, pulse, spAura, skillActive, isSel, alt, applyModuleRange,
+  num, tbb, grid, spAura, skillActive, isSel, alt, applyModuleRange,
   withDefaults,
 } from '../shared/tier4.js';
+import { up } from '../shared/tier1.js';
 
 /**
  * S2 荒时之锁, a 维持技能状态 (the client's skchr_mostma_2; PRTS 备注 「技能期间的逻辑实际为攻击间隔固定为1.0秒（不受攻击速度影响），每次攻击不溅射、
@@ -76,9 +79,15 @@ export default withDefaults({
       talents: [
         { install(battle, unit) { spAura(battle, unit, num(t0.sp_recovery_per_sec, 0.4), (a) => a.def?.profession === 'CASTER'); } },
         { install(battle, unit) { // 主观缓时: enemies in range −15 % move speed (×talent_scale during S3)
-          whileDeployed(battle, unit, AURA, () => {
-            const v = num(t1.move_speed, -0.15) * (S3 && skillActive(unit) ? num(bb.talent_scale, 3) : 1);
-            for (const e of enemiesOnRange(battle, unit)) pulse(battle, e, `mostma:slow:${unit.id}`, { moveMul: Math.max(0, 1 + v) }, { status: 'slow', visible: true });
+          // mostma_e_t[slow]: one per enemy; without a `priorityBBKeys` the first 莫斯提马 to reach it keeps it (even
+          // beside another's S3), module 锁与匙之家 stage 2+ ranks by the slow
+          const slow = () => num(t1.move_speed, -0.15) * (S3 && skillActive(unit) ? num(bb.talent_scale, 3) : 1);
+          const ranked = t1['mostma_e_t_2[global].move_speed'] != null;
+          installHeldAura(battle, unit, {
+            key: 'mostma:slow', targets: () => battle.enemies,
+            covers: (e) => up(unit) && e.alive && !e.hidden && bodyInRange(e, unit.rangeKeySet),
+            effect: () => ({ mods: { moveMul: Math.max(0, 1 + slow()) }, status: 'slow', visible: true }),
+            rank: () => (ranked ? Math.abs(slow()) : 0),
           });
         } },
       ],

@@ -204,7 +204,7 @@ test('莫斯提马 S1 攻击力强化·γ型: ATK +45 %/+60 %; talent 2 slow is 
     assert.ok(u.skill.activate('test', { free: true }));
     h.run(0.5);
     approx(u.s.atk, u.base.atk * (1 + bb.atk), 1e-6, `${id} ATK`);
-    approx(e.findBuff(`mostma:slow:${u.id}`).mods.moveMul, 1 + t1.move_speed, 1e-9, 'plain talent slow');
+    approx(e.findBuff('mostma:slow').mods.moveMul, 1 + t1.move_speed, 1e-9, 'plain talent slow');
     approx(u.skill.timeLeft, D(id, 0).skill.duration - 0.5, 0.05);
   }
 });

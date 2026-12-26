@@ -16,6 +16,7 @@ operators, the self-select 6★ operators, contributions from GitHub issue #136 
 | `ops/ver-<codename>.js` | one 第一期 charId kit, or `ver-diy.js` for the borrowed 自选 kits (DESIGN §35.22.9) |
 | `shared/tier1.js` | the general kit helpers (blackboard readers, unit predicates, hit hooks, area queries, buffs, zones, free tiles, skill records) and the notes of the tier-1 kits |
 | `shared/tier2.js` … `tier6.js` | helpers two or more kits of that tier use, and that tier's notes (conventions, simplifications, fx kinds) |
+| `shared/heldAura.js` | an aura held on its targets exactly as long as it covers them, one per target for all copies of its operator (`installHeldAura`; `holdEffect` / `releaseEffect` for a skill that finds its targets itself) |
 | `shared/summoner.js` | the 召唤师 summon deck the 自选 kits of 麦哲伦 / 令 / 电弧 share (`summonDeck`: the holding, a placed piece's return, recalls, the summons leaving with their owner; `holdBuff`, `tokenStat`) |
 
 `content/index.js` takes `KITS` from `index.js`: a unit's kit is `KITS[def.baseId]` (also the exact or the suffix-less
@@ -350,7 +351,9 @@ Each item is a mistake this project already made once. Tick every one for every 
   `test/content/playtest6_summons.test.js`, `tokens_summons.test.js`; `feedback1b_kits.test.js` "B3 维娜·维多利亚 S3".
 - [ ] **9. Status effects** — every status applied, with its official duration and stacking (寒冷 on 寒冷 ⇒ 冻结 for the
   longer cold, 沉默 removes abilities, 恐惧, 睡眠, 浮空 …; "同名效果取最高" = `applyStrongest`; 庇护 = the shared
-  `PROTECT` key, `holdProtect` in `shared/tier1.js`). Examples:
+  `PROTECT` key, `holdProtect` in `shared/tier1.js`). Two copies of one operator: a buff with `independentCharacterSource`
+  in the client is each copy's own (the source's id in its key), any other is one per target (one key for all copies).
+  Examples:
   `test/sim/combat.test.js` "cold on cold ⇒ freeze for the longer cold …", "sleep: target is untargetable and
   inactive; fear stops enemy attacks", "statuses: sleep = invulnerable except `hitSleep` attackers; levitate …";
   `enemies_bosses.test.js` "沉默: exactly the abilities whose handbook line is SILENCE-flagged can be silenced".
