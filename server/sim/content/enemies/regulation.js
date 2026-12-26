@@ -1594,13 +1594,9 @@ function kitLtnhor(ab) {
 
 /** 搏命养家者 (enemy_10196_ubba): Talent1 (enm_pfb_30 CircleCollider2D 1.7, ground and air, not silenceable) puts
  * `enemy_ubba_damage_resistance` on every enemy in range: DamageScale ×(1 − damage_resistance) on physical / arts damage at
- * ON_APPLYING_MODIFIER (after DEF / RES, before injury effects). [ASSUMED] One cut per hit however many sources cover the
- * target: buffs of this key override each other (`overrideType` DEFAULT, `disableOverride` false), the way 庇护 「同名效果
- * 取最高」 is built (`damage_resistance[bonus]`, also an event DamageScale); 极速闪避's `charge_atk_speed_on_evade` has the
- * same flags and its text says 「不可叠加」. PRTS's 「可叠加」 disagrees — the template wins, DESIGN §37.528.
- * [ASSUMED] Include self and check centres at damage application. Suspend while hidden or carried. The template's
- * FinishBuffsById (`_checkBuffSource` false) would also lift the cut when one of two overlapping sources ends; not
- * modelled — the cut holds while any source covers the target.
+ * ON_APPLYING_MODIFIER (after DEF / RES, before injury effects). Every source in range cuts the hit, one after another: the
+ * aura's buff has `disableOverride` 1, so buffs of this key from several sources stand side by side (PRTS 「可叠加」).
+ * [ASSUMED] Include self and check centres at damage application. Suspend while hidden or carried.
  * [ASSUMED] No source of ubtower_warning_mask[target] found in regulation. Leave pursuit inactive. */
 const UBBA_RADIUS = 1.7;
 function kitUbba(ab) {
@@ -1609,11 +1605,10 @@ function kitUbba(ab) {
     spawn(b, e) {
       // Read membership at damage time, including movement and non-death removal earlier in this frame.
       b.on('damageApplying', (c) => {
-        if (c.ubbaCut || !e.alive || !e.deployed || e.hidden || e.removed || e.mem.carrier) return;
+        if (!e.alive || !e.deployed || e.hidden || e.removed || e.mem.carrier) return;
         const t = c.target;
         if (t.side !== 'enemy' || (c.dmg.type !== 'phys' && c.dmg.type !== 'arts')) return;
         if (hypot(t.x - e.x, t.y - e.y) > UBBA_RADIUS + 1e-9) return;
-        c.ubbaCut = true;
         c.amount *= factor;
       }, { owner: e });
     },

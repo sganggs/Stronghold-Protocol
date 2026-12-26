@@ -1739,7 +1739,7 @@ test('赏金猎人“骑士” re-arms on lost block capacity, push and pull wit
   }
 });
 
-test('搏命养家者 cuts physical and arts hits after defence, itself included, once however many sources cover the target', () => {
+test('搏命养家者 cuts physical and arts hits after defence, itself included, once for every source that covers the target', () => {
   for (const defs of [V, V11]) {
     const h = fight({ defs: { enemies: defs.enemies, chess: CHESS } });
     const e = put(h, 'enemy_10196_ubba', [9, 9]);
@@ -1753,10 +1753,11 @@ test('搏命养家者 cuts physical and arts hits after defence, itself included
     assert.ok(near(hit('elemental'), 400));
     assert.ok(near(h.b.dealHPLose({ target: e, amount: 1400, type: 'phys' }), 1400 - e.s.def));
     assert.ok(near(e.s.moveSpeed, e.base.moveSpeed));
-    // same-key official buffs override each other (overrideType DEFAULT, disableOverride false, as 庇护): a second
-    // source in range does not cut again (DESIGN §37.528)
-    put(h, 'enemy_10196_ubba', [9, 8]);
-    assert.ok(near(hit('arts'), 400 * (1 - e.s.res / 100) * 0.75));
+    // the aura's buff has disableOverride 1: each further source in range cuts again
+    for (const n of [2, 3]) {
+      put(h, 'enemy_10196_ubba', [9, 8]);
+      assert.ok(near(hit('arts'), 400 * (1 - e.s.res / 100) * 0.75 ** n), `${n} sources`);
+    }
     assert.equal(h.b.errors.length, 0);
   }
 });
