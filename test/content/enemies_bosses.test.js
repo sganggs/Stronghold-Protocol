@@ -1651,7 +1651,9 @@ test(`${nm('enemy_10027_vtsk')}: entrance barrage (${skb('enemy_10027_vtsk', 'Ap
   const h = arena({ units: [{ chessId: 't_wall', row: 10, col: 7 }, { chessId: 't_gun', row: 12, col: 3 }], captureNoisy: true, hooks: ['damaged'], chess: { t_wall: WALL('t_wall', { stats: { maxHp: 2e7 } }) } });
   h.step();
   const e = put(h, 'enemy_10027_vtsk', [10, 8]);
-  h.run(0.6);
+  h.run(1.2);
+  assert.equal(h.hooksOf('damaged').filter((c) => c.source === e).length, 0, 'nothing during its entrance (1.333 s)');
+  h.run(0.2);
   const barrage = h.hooksOf('damaged').filter((c) => c.source === e && !c.dmg.isAttack);
   assert.equal(barrage.length, skb('enemy_10027_vtsk', 'Appear').bb.times);
   assert.ok(barrage.every((c) => c.target === h.unit('t_wall')), 'the highest-HP unit');

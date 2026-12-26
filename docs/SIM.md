@@ -472,6 +472,10 @@ target leaves, it bursts at the last known position without damage [ASSUMED].
 (`content/bosses.js clipStrike`), every operator they can select at that moment. A stun or 失衡 before the frame breaks 斥退;
 Doom is only stopped by the fall of its caster.
 
+Some enemies have an entrance (`content/enemies/born.js BORN_DELAY`: “帝国的甲胄” 1.333 s, 冲击之械 2.5 s, 量变之械,
+大君之触, 大君之赐 and 血珀 1 s …): from the moment they are placed they neither move nor attack for that long, but they can be blocked,
+selected and damaged. “帝国的甲胄” casts its entrance barrage as it ends.
+
 Crates (stage devices with
 role `crate`, 100 HP) are ground obstacles; an enemy forced through one is blocked by it and destroys it. A device is
 present when data/stages.json says `active: true` (this wins over the level file's `hidden`: act1 m02's crates);
