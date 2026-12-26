@@ -45,8 +45,9 @@
 //   readies a waiting one at once (monstr_t_1[born_charge]) [ASSUMED: the 卫戍 auto redeploy of a placed summon, as 凯尔希's
 //   Mon3tr]; withdrawn when she leaves the field (not on her S3 moves).
 // - T2 战术协同: every heal of hers (chain jumps included) gives its target and herself ASPD +attack_speed for buff_duration s —
-//   ×talent_scale (S2) for a heal made while S2 runs; one effect per unit, the strongest (同名效果取最高 — a weaker one that
-//   outlasts it resumes afterwards: Battle.applyStrongest); a new one refreshes it.
+//   ×talent_scale (S2) for a heal made while S2 runs; one effect of hers per unit, the strongest (a weaker one that
+//   outlasts it resumes afterwards: Battle.applyStrongest); a new one refreshes it. Another Mon3tr's adds to it
+//   (monstr_t_2[atk_spd_up]: `independentCharacterSource`).
 // - S1 策略：超压链接 (AUTO, attack SP, data DEFAULT — a "next heal" waits for her heal, as 闪灵's S2): that heal is heal_scale ×
 //   ATK and heals up to chain.max_target (4) units.
 // - S2 策略：超负荷 (MANUAL, data SKILL_RANGE on its y-2 — an enemy there; 30 s): her own 重构体 inside her range is her heal
@@ -86,6 +87,7 @@ const RETURN_UNDEAD = 1;
 /** How often a waiting 重构体 tries to come back once ready. */
 const RETRY = 0.1;
 
+/** On a unit: + her id. */
 const T2_KEY = 'talent:monstr:aspd';
 const PROSTS_ATK_KEY = 'talent:monstr:prostsAtk';
 const PROSTS_ABN_KEY = 'monstr:prosts:abnormal';
@@ -250,7 +252,7 @@ export default {
           battle.on('heal', (c) => {
             if (c.source !== unit || c.opts?.regen || !c.target || c.target.side !== 'ally' || !(c.amount > 0)) return;
             const v = v0 * (skillOn(unit, S2) ? num(b2.talent_scale, 1) : 1);
-            const give = (x) => battle.applyStrongest(x, T2_KEY, { duration: d, value: v, mods: (a) => ({ aspd: a }), source: unit });
+            const give = (x) => battle.applyStrongest(x, `${T2_KEY}:${unit.id}`, { duration: d, value: v, mods: (a) => ({ aspd: a }), source: unit });
             give(c.target);
             if (c.target !== unit && unit.alive) give(unit);
           }, { owner: unit });

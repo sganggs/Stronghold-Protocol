@@ -239,3 +239,17 @@ test('慕斯 S1: each copy\'s ATK cut counts', (t) => {
   close(e.s.atk, 1000 * (1 + 2 * cut), 'both cuts');
   done(h);
 });
+
+test('Mon3tr T2 战术协同: the ASPD bonuses of two copies add up; each one\'s own is refreshed', () => {
+  const pick = diy('char_4179_monstr', 0);
+  const h = field([{ uid: 1, diy: pick, row: 10, col: 3 }, { uid: 2, diy: pick, row: 9, col: 3 }, { uid: 3, chessId: 'chess_char_1_02_a', row: 10, col: 5 }]);
+  const [a, b, x] = [h.unit(1), h.unit(2), h.unit(3)], up = a.def.talents.find((t) => t.bb.attack_speed).bb.attack_speed;
+  const bonus = () => x.s.aspd - x.base.aspd;
+  x.hp = 1;
+  h.b.heal(a, x, 10);
+  h.b.heal(a, x, 10);
+  close(bonus(), up, 'one copy');
+  h.b.heal(b, x, 10);
+  close(bonus(), 2 * up, 'two copies');
+  done(h);
+});
