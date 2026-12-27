@@ -304,7 +304,7 @@ function castNow(b, e, a) {
   if (a.aim) a.aimed = safe(b, e, () => a.aim(b, e, a));
   if (!(a.wind > 0)) { safe(b, e, () => a.fire(b, e, a)); return; }
   playClip(b, e, {
-    wind: a.wind, clip: a.clip, steady: a.steady, sil: a.sil, turn: !!a.atk, fire: () => a.fire(b, e, a),
+    wind: a.wind, clip: a.clip, steady: a.steady, sil: a.sil, fire: () => a.fire(b, e, a),
     done(cut) {
       if (cut) { a.left = Math.max(TICK, a.cd); a.castLeft = 0; }
       if (a.over) a.over(b, e, a);

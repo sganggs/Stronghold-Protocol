@@ -150,40 +150,6 @@ test('高准度伦蒂尼姆城防自行炮: the shell of its 10 s cast goes up a
   assert.equal(h.b.errors.length, 0);
 });
 
-test('麻痹: a skill cast in the attack\'s place under it is cut 2 s in, for one stack; a shorter clip, or 麻痹 that comes later, is not', () => {
-  const casting = (key, at, before) => {
-    const h = field({ units: [{ chessId: 't_wall', row: 9, col: 6 }] });
-    const e = put(h, key, [9, 7]), sk = skillOf(e, key === 'enemy_1273_stmgun_2' ? 'Cannon' : 'SummonToken');
-    const seen = [];
-    h.b.on('palsyTrigger', () => seen.push(h.b.tickCount));
-    while (sk.left > at) h.step();
-    if (before) h.b.applyStatus(e, 'palsy', { value: 3 });
-    ticks(h, () => sk.casts === 1);
-    if (!before) h.b.applyStatus(e, 'palsy', { value: 3 });
-    seen.length = 0;
-    return { h, e, sk, seen, cast: h.b.tickCount - 1, stacks: e.findBuff('palsy').stacks };
-  };
-  const cannon = 'enemy_1273_stmgun_2';
-  const a = casting(cannon, 0.1, true);
-  let shots = 0;
-  const fx = a.h.b.fx.bind(a.h.b);
-  a.h.b.fx = (kind, o) => { if (kind === 'explode' && o.kind === 'cannon') shots++; return fx(kind, o); };
-  assert.equal(ticks(a.h, () => a.seen.length > 0), 60);
-  assert.equal(a.e.findBuff('palsy')?.stacks ?? 0, a.stacks - 1);
-  assert.equal(a.e.findBuff('ab:channel'), null, 'it stands for the clip no longer');
-  assert.equal(a.e.findBuff('ab:cannon'), null);
-  a.h.run(8);
-  assert.equal(shots, 0, 'no shot of the cut cast');
-  const late = casting(cannon, 0.1, false);
-  late.h.run(3);
-  assert.deepEqual([late.seen.length, late.e.findBuff('ab:cannon') != null], [0, true], '麻痹 taken after the cast began');
-  const short = casting('enemy_1133_harchn', 0.1, true);
-  short.h.run(1);
-  assert.deepEqual([short.seen.length, short.e.findBuff('palsy').stacks], [0, short.stacks], 'a 1 s clip is over first');
-  assert.equal(short.h.enemies().filter((o) => o.defId === 'enemy_1137_plasm').length, 1);
-  for (const x of [a, late, short]) assert.equal(x.h.b.errors.length, 0);
-});
-
 test('“复仇者”: 冲锋 — it stands for a 17-frame clip, then the speed comes; a stun cuts the clip, but not after its 重生', () => {
   for (const reborn of [false, true]) {
     const h = field({ units: [{ chessId: 't_wall', row: 9, col: 5 }] });
