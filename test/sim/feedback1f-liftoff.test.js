@@ -423,7 +423,9 @@ test('F3 review 2: a debuff a ground enemy put on 蒂比 before she took off kee
     const up = h.b.time;
     h.run(4);
     assert.ok(u.s.flags.liftoff && u.findBuff(k.buff), `${k.key}: still airborne with the debuff`);
-    const air = h.hooksOf('damaged').filter((c) => c.target === u && c.source === e && tAt(c) > up + 1e-6);
+    // Bleed is source-less. Keep checking attacks by source so a fresh attack cannot slip through.
+    const air = h.hooksOf('damaged').filter((c) => c.target === u && tAt(c) > up + 1e-6
+      && (c.source === e || (k.key === NHSTLK && c.dmg.tags?.includes('nhstlk:bleed'))));
     assert.ok(air.filter((c) => !c.dmg.isAttack).length >= 3, `${k.key}: its ticks land while airborne: ${air.length}`);
     assert.deepEqual(air.filter((c) => c.dmg.isAttack).map((c) => Math.round(c.amount)), [], `${k.key}: no new attack on her`);
     done(h);

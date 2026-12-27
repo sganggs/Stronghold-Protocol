@@ -162,6 +162,10 @@ export function ensureInstalled(b) {
     if (ab.immune && ab.immune.has(c.status)) c.cancel = true;
   }, { priority: 50 });
   b.on('statusApplied', (c) => { if (c.target && c.target.side === 'enemy') dispatch(b, c.target, 'status', c); }, { priority: 50 });
+  // 逐腐兽 bleeding never knocks out (enemy_nhstlk_t[bleeding] _isUndeadable): leave 1 HP after mitigation and shields
+  b.on('hpDamage', (c) => {
+    if (c.dmg.tags?.includes('nhstlk:bleed')) c.amount = Math.min(c.amount, Math.max(0, c.target.hp - 1));
+  });
   b.on('heal', (c) => {
     // 逐腐兽 bleeding ends when the target receives healing (natural regeneration excluded)
     if (c.amount > 0 && c.target && c.target.side === 'ally' && !(c.opts && c.opts.regen) && c.target.findBuff('ab:bleed')) b.removeBuff(c.target, 'ab:bleed');
