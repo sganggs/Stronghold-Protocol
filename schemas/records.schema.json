@@ -511,6 +511,11 @@
                             "minimum": -1000000000,
                             "maximum": 1000000000
                           },
+                          "aspdPct": {
+                            "type": "number",
+                            "minimum": -1000000000,
+                            "maximum": 1000000000
+                          },
                           "batPct": {
                             "type": "number",
                             "minimum": -1000000000,
@@ -587,6 +592,11 @@
                             "maximum": 1000000000
                           },
                           "moveFlat": {
+                            "type": "number",
+                            "minimum": -1000000000,
+                            "maximum": 1000000000
+                          },
+                          "movePct": {
                             "type": "number",
                             "minimum": -1000000000,
                             "maximum": 1000000000
@@ -1341,6 +1351,11 @@
                                   "minimum": -1000000000,
                                   "maximum": 1000000000
                                 },
+                                "aspdPct": {
+                                  "type": "number",
+                                  "minimum": -1000000000,
+                                  "maximum": 1000000000
+                                },
                                 "batPct": {
                                   "type": "number",
                                   "minimum": -1000000000,
@@ -1417,6 +1432,11 @@
                                   "maximum": 1000000000
                                 },
                                 "moveFlat": {
+                                  "type": "number",
+                                  "minimum": -1000000000,
+                                  "maximum": 1000000000
+                                },
+                                "movePct": {
                                   "type": "number",
                                   "minimum": -1000000000,
                                   "maximum": 1000000000
@@ -2044,6 +2064,11 @@
                   "minimum": -1000000000,
                   "maximum": 1000000000
                 },
+                "aspdPct": {
+                  "type": "number",
+                  "minimum": -1000000000,
+                  "maximum": 1000000000
+                },
                 "batPct": {
                   "type": "number",
                   "minimum": -1000000000,
@@ -2120,6 +2145,11 @@
                   "maximum": 1000000000
                 },
                 "moveFlat": {
+                  "type": "number",
+                  "minimum": -1000000000,
+                  "maximum": 1000000000
+                },
+                "movePct": {
                   "type": "number",
                   "minimum": -1000000000,
                   "maximum": 1000000000
@@ -3386,6 +3416,11 @@
                               "minimum": -1000000000,
                               "maximum": 1000000000
                             },
+                            "aspdPct": {
+                              "type": "number",
+                              "minimum": -1000000000,
+                              "maximum": 1000000000
+                            },
                             "batPct": {
                               "type": "number",
                               "minimum": -1000000000,
@@ -3462,6 +3497,11 @@
                               "maximum": 1000000000
                             },
                             "moveFlat": {
+                              "type": "number",
+                              "minimum": -1000000000,
+                              "maximum": 1000000000
+                            },
+                            "movePct": {
                               "type": "number",
                               "minimum": -1000000000,
                               "maximum": 1000000000
@@ -4216,6 +4256,11 @@
                                     "minimum": -1000000000,
                                     "maximum": 1000000000
                                   },
+                                  "aspdPct": {
+                                    "type": "number",
+                                    "minimum": -1000000000,
+                                    "maximum": 1000000000
+                                  },
                                   "batPct": {
                                     "type": "number",
                                     "minimum": -1000000000,
@@ -4292,6 +4337,11 @@
                                     "maximum": 1000000000
                                   },
                                   "moveFlat": {
+                                    "type": "number",
+                                    "minimum": -1000000000,
+                                    "maximum": 1000000000
+                                  },
+                                  "movePct": {
                                     "type": "number",
                                     "minimum": -1000000000,
                                     "maximum": 1000000000
@@ -4919,6 +4969,11 @@
                     "minimum": -1000000000,
                     "maximum": 1000000000
                   },
+                  "aspdPct": {
+                    "type": "number",
+                    "minimum": -1000000000,
+                    "maximum": 1000000000
+                  },
                   "batPct": {
                     "type": "number",
                     "minimum": -1000000000,
@@ -4995,6 +5050,11 @@
                     "maximum": 1000000000
                   },
                   "moveFlat": {
+                    "type": "number",
+                    "minimum": -1000000000,
+                    "maximum": 1000000000
+                  },
+                  "movePct": {
                     "type": "number",
                     "minimum": -1000000000,
                     "maximum": 1000000000
@@ -6275,6 +6335,11 @@
                                   "minimum": -1000000000,
                                   "maximum": 1000000000
                                 },
+                                "aspdPct": {
+                                  "type": "number",
+                                  "minimum": -1000000000,
+                                  "maximum": 1000000000
+                                },
                                 "batPct": {
                                   "type": "number",
                                   "minimum": -1000000000,
@@ -6351,6 +6416,11 @@
                                   "maximum": 1000000000
                                 },
                                 "moveFlat": {
+                                  "type": "number",
+                                  "minimum": -1000000000,
+                                  "maximum": 1000000000
+                                },
+                                "movePct": {
                                   "type": "number",
                                   "minimum": -1000000000,
                                   "maximum": 1000000000
@@ -7105,6 +7175,11 @@
                                         "minimum": -1000000000,
                                         "maximum": 1000000000
                                       },
+                                      "aspdPct": {
+                                        "type": "number",
+                                        "minimum": -1000000000,
+                                        "maximum": 1000000000
+                                      },
                                       "batPct": {
                                         "type": "number",
                                         "minimum": -1000000000,
@@ -7181,6 +7256,11 @@
                                         "maximum": 1000000000
                                       },
                                       "moveFlat": {
+                                        "type": "number",
+                                        "minimum": -1000000000,
+                                        "maximum": 1000000000
+                                      },
+                                      "movePct": {
                                         "type": "number",
                                         "minimum": -1000000000,
                                         "maximum": 1000000000
@@ -7808,6 +7888,11 @@
                         "minimum": -1000000000,
                         "maximum": 1000000000
                       },
+                      "aspdPct": {
+                        "type": "number",
+                        "minimum": -1000000000,
+                        "maximum": 1000000000
+                      },
                       "batPct": {
                         "type": "number",
                         "minimum": -1000000000,
@@ -7884,6 +7969,11 @@
                         "maximum": 1000000000
                       },
                       "moveFlat": {
+                        "type": "number",
+                        "minimum": -1000000000,
+                        "maximum": 1000000000
+                      },
+                      "movePct": {
                         "type": "number",
                         "minimum": -1000000000,
                         "maximum": 1000000000
