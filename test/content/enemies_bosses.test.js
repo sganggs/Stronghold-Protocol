@@ -1360,7 +1360,7 @@ test(`${nm(DL)}: a layer of move speed +${tb(DL, 'rush.dlancer_t[trigger].move_s
   h.run(14);
   const max = tb(DL, 'rush.dlancer_t[trigger].trig_cnt');
   assert.equal(p.mem.ab.list[0].n, max);
-  approx(p.findBuff('ab:rush').mods.moveMul, dlMul(max), 1e-9, 'capped at 25 layers');
+  approx(1 + p.findBuff('ab:rush').mods.movePct, dlMul(max), 1e-9, 'capped at 25 layers');
 });
 
 test(`${nm(DL)}: a stun or a 束缚 ends the acceleration — its speed back to the base, building up again only afterwards; a slow, a freeze or a sleep does not`, () => {

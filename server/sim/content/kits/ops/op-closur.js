@@ -64,8 +64,8 @@
 //   as the engine makes them (ally attacks have no wind-up here); 「在技能第13帧前下的干员在第13帧返费」 is not modelled.
 // - 迟钝 (ba.slowdown "移动速度、攻击速度…降低相应比例（同名效果取最高）"; PRTS "移动速度、攻击速度、迟钝乘数均降低相应数值（直接乘算）",
 //   "同名同源效果叠加并刷新时间（不超过上限）；不同名/不同源迟钝效果间取当前数值最高"): one 'slowdown' effect per enemy
-//   (Battle.applyStrongest) of value v: move speed, attack speed and the speed of its clips and skill cooldowns ×(1 − v)
-//   (buffs.js slowdownMods). Its effect on the time of resistible statuses is not modelled [ASSUMED].
+//   (Battle.applyStrongest) of value v: v off the percentages of move speed and attack speed, its clips and skill cooldowns
+//   ×(1 − v) (buffs.js slowdownMods). Its effect on the time of resistible statuses is not modelled [ASSUMED].
 
 import { num, talentBb, moduleBb, traitBb, skillRec, batMod, up } from '../shared/tier1.js';
 import { stepOf, STEP_PER_TICK } from '../../../../../shared/plugins/steps.js';

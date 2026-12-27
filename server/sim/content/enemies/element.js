@@ -203,7 +203,7 @@ function kitNucleus(ab) {
       if (a.on) return;
       a.on = true;
       e.profile.noAttack = false;
-      b.addBuff(e, { key: 'ab:combat', persist: true, visible: true, mods: { moveMul: 1 + (T(ab, '0.move_speed') ?? 0) } });
+      b.addBuff(e, { key: 'ab:combat', persist: true, visible: true, mods: { movePct: T(ab, '0.move_speed') ?? 0 } });
       // EnemySkipWaitCheckPoint: a WAIT checkpoint it stands at ends now (ai.js updateEnemy's wait leg) — one the route goes on
       // from: a stay route (helpers.js stayRoute: a wait, then its own tile as the end) is no checkpoint, and skipping it
       // would leak the enemy where it stands

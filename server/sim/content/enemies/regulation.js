@@ -1217,7 +1217,7 @@ function kitMhboar(ab) {
         P.tries++;
         if (P.tries * iv >= predelay - 1e-9) { P.n++; grew = true; }
       }
-      if (grew) b.addBuff(e, { key: 'reg:boarRush', persist: true, mods: { moveMul: 1 + ms * P.n } });
+      if (grew) b.addBuff(e, { key: 'reg:boarRush', persist: true, mods: { movePct: ms * P.n } });
     },
     dealt(c, b, e) {
       const t = c.target;
@@ -1549,7 +1549,7 @@ function kitMmstck(ab) {
       if (a.elapsed + 1e-9 < interval) return;
       a.elapsed -= interval;
       a.layers++;
-      b.addBuff(e, { key: 'reg:mmstckRush', persist: true, mods: { moveMul: 1 + a.layers * gain } });
+      b.addBuff(e, { key: 'reg:mmstckRush', persist: true, mods: { movePct: a.layers * gain } });
     },
     dealt(c, b, e, a) {
       if (!a.rushing || !e.blockedBy || c.target !== e.blockedBy || c.dmg.isSkill) return;

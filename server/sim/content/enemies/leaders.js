@@ -80,7 +80,7 @@ const ELK_FAIL_SCALE = 2;
 // kits
 
 function kitDekght(ab) {
-  const rage = { atkPct: T(ab, 'triggerrage.atk') ?? 0, aspd: T(ab, 'triggerrage.attack_speed') ?? 0, moveMul: 1 + (T(ab, 'triggerrage.move_speed') ?? 0) };
+  const rage = { atkPct: T(ab, 'triggerrage.atk') ?? 0, aspd: T(ab, 'triggerrage.attack_speed') ?? 0, movePct: T(ab, 'triggerrage.move_speed') ?? 0 };
   const partnerRage = {
     otherDeath(c, b, e, a) {
       const u = c.unit;
@@ -241,7 +241,7 @@ function kitLeaderMisc(key, ab, e) {
         reborn({ dur: T(ab, 'Reborn.duration') ?? 0, hpRatio: T(ab, 'Reborn.hp_ratio') ?? 0.5, invincible: T(ab, 'Reborn.invincible') ?? 0,
           onReborn() { revived = true; } }),
         skill(rush, (b, e2) => {
-          b.addBuff(e2, { key: 'ab:rush', duration: rush.bb.duration ?? 0, refresh: 'replace', visible: true, mods: { moveMul: 1 + (rush.bb.move_speed ?? 0) } });
+          b.addBuff(e2, { key: 'ab:rush', duration: rush.bb.duration ?? 0, refresh: 'replace', visible: true, mods: { movePct: rush.bb.move_speed ?? 0 } });
           b.fx('charge', { x: e2.x, y: e2.y, id: e2.id, kind: 'avengerRush' });
         }, {
           cond: (b, e2) => !e2.blockedBy && prey(b, e2).length > 0,
@@ -274,7 +274,7 @@ function kitLeaderMisc(key, ab, e) {
       const BRAKE = { moveMul: 0.1 }, BRAKE_UP = 1.5, LANDING = 1.333;
       return [skill(s, (b, e2) => {
         b.addBuff(e2, {
-          key: 'ab:takeoff', duration: s.bb.duration ?? 0, flags: { unblockable: true, float: true, noDisplace: true }, mods: { moveMul: 1 + (s.bb['balloon_s[fly].move_speed'] ?? 0) }, visible: true,
+          key: 'ab:takeoff', duration: s.bb.duration ?? 0, flags: { unblockable: true, float: true, noDisplace: true }, mods: { movePct: s.bb['balloon_s[fly].move_speed'] ?? 0 }, visible: true,
           onExpire: ({ battle }) => { if (e2.alive) battle.addBuff(e2, { key: 'ab:landing', duration: LANDING, flags: { unblockable: true }, mods: BRAKE }); },
         });
         b.addBuff(e2, { key: 'ab:takeoffBrake', duration: BRAKE_UP, mods: BRAKE });
@@ -358,7 +358,7 @@ function kitLeaderMisc(key, ab, e) {
         while (cur && seen.size < max) { // loop-cap: units
           seen.add(cur);
           b.fx('beam', { x: prev.x, y: prev.y, from: prev.id, to: cur.id, kind: 'chainBuff' });
-          b.addBuff(cur, { key: 'ab:chainBuff', duration: bb.duration ?? 0, refresh: 'replace', visible: true, mods: { moveMul: 1 + (bb.move_speed ?? 0), aspd: bb.attack_speed ?? 0 } });
+          b.addBuff(cur, { key: 'ab:chainBuff', duration: bb.duration ?? 0, refresh: 'replace', visible: true, mods: { movePct: bb.move_speed ?? 0, aspd: bb.attack_speed ?? 0 } });
           prev = cur;
           cur = near(cur.x, cur.y, jump, seen);
         }

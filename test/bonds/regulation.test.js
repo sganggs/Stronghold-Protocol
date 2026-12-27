@@ -162,7 +162,7 @@ function physLoss(h, source, target, extra = {}) {
 }
 function slowMul(e) {
   const b = e.findBuff('slowdown');
-  return b ? b.mods.moveMul : null;
+  return b ? Math.max(0, 1 + b.mods.movePct) : null;
 }
 function place(e, r, c) {
   e.x = c;
@@ -501,13 +501,13 @@ describe('规程·序列Ⅰ bonds', { concurrency: 1 }, () => {
       assert.ok(u.skill.activate('test', { free: true }));
       return { h, e, u };
     };
-    // L=800: 0.2+0.2 = 0.4, doubled 0.8 → moveMul 0.2. Clamping after the double would leave 0.4.
+    // L=800: 0.2+0.2 = 0.4, doubled 0.8 → 0.2 left. Clamping after the double would leave 0.4.
     const low = at(800);
     close(slowMul(low.e), 0.2, 'L800 doubled after the cap', 0.01);
     low.u.skill.end('test');
     low.h.step(2);
     close(slowMul(low.e), 0.6, 'L800 without the aura is the capped 0.4 slow', 0.01);
-    // L=2000: capped at 0.6, then doubled to 1.2 → moveMul 0. A second cap would leave 0.4.
+    // L=2000: capped at 0.6, then doubled to 1.2 → 0 left. A second cap would leave 0.4.
     const high = at(2000);
     close(slowMul(high.e), 0, 'L2000 doubled is not capped again', 0.01);
     high.u.skill.end('test');

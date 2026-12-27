@@ -65,7 +65,7 @@ test('in a battle: 迟钝 0.4 stretches interval and swing; the clip of 聆风�
   assert.ok(Math.abs(cold.gap - 150) <= 1, `${cold.gap}`);
 });
 
-test('one 迟钝 at a time, the strongest; the share comes off the attack speed after its other changes', () => {
+test('one 迟钝 at a time, the strongest; the share comes off the attack speed after its flat changes and adds to the other percentages', () => {
   const { h, e } = field('enemy_sw', enemyRec({ key: 'enemy_sw', hp: 1e9, atk: 100, bat: 3, speed: 1 }));
   slow(h, e, 0.4);
   slow(h, e, 0.2);
@@ -73,6 +73,11 @@ test('one 迟钝 at a time, the strongest; the share comes off the attack speed 
   assert.equal(e.s.aspd, 60);
   h.b.addBuff(e, { key: 'test:aspd', persist: true, mods: { aspd: 50 } });
   assert.equal(e.s.aspd, 90);
+  h.b.addBuff(e, { key: 'test:walk', persist: true, mods: { moveFlat: 1 } });
+  const rush = (v) => { h.b.addBuff(e, { key: 'test:rush', persist: true, mods: { movePct: v } }); return e.s.moveSpeed; };
+  assert.ok(Math.abs(rush(0.2) - 0.8) < 1e-9, '1 + 0.2 − 0.4');
+  assert.ok(Math.abs(rush(2) - 2.6) < 1e-9, '1 + 2 − 0.4');
+  assert.equal(rush(-0.7), 0, 'never below 0');
   done(h);
 });
 

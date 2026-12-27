@@ -727,7 +727,7 @@ hpRegen, shield, flags{…}`.
 
 Aggregation: `ATK/DEF/maxHp = (base + Σflat) × (1 + Σpct) × Πmul`, for ATK and max HP with the 最终加算 `ΣatkFinal` / `ΣhpFinal`
 after the percentages: `ATK = ((base + ΣatkFlat) × (1 + ΣatkPct) + ΣatkFinal) × ΠatkMul`; `res = clamp((base + ΣresFlat) × ΠresMul, 0, 100)`;
-`aspd = clamp((base + Σaspd) × ΠaspdMul, 20, 600)` (floor 20: PRTS 数值范围 ATTACK_SPEED 默认下限; user playtest #6; `aspdMul` is a 直接乘算 such as 畸变恶性瘤's ×0.2, §37.514); `interval = bat × (1 + ΣbatPct) × 100 / aspd`, rounded to whole frames (below); `moveSpeed = (base + ΣmoveFlat) × ΠmoveMul`;
+`aspd = clamp((base + Σaspd) × (1 + ΣaspdPct) × ΠaspdMul, 20, 600)` (floor 20: PRTS 数值范围 ATTACK_SPEED 默认下限; user playtest #6; `aspdPct` is a 直接乘算 such as 迟钝, `aspdMul` a factor of its own such as 畸变恶性瘤's ×0.2, §37.514); `interval = bat × (1 + ΣbatPct) × 100 / aspd`, rounded to whole frames (below); `moveSpeed = (base + ΣmoveFlat) × (1 + ΣmovePct) × ΠmoveMul`;
 tiles/s = `moveSpeed × MOVE_SCALE (0.5)`. An enemy kit may set `unit.mem.moveSpeedFloor` on the aggregated
 moveSpeed, before `MOVE_SCALE` (伊利昂的木驮兽 absolute 0.1, §32.14.4). A maxHp change keeps the HP ratio. Elite stats (module included) come from data.
 
@@ -741,7 +741,7 @@ one of n and a half counts as n + 1.
   the interval). The strike — damage, a projectile's launch, attack SP, an ammo bullet, the `attack` hook — comes on the first tick that reaches the
   clip's strike frame (`swingPlan`: 娜仁图亚 17, at ASPD 150 11), or `delay` s in, at the latest as D is over.
 - 迟钝 of strength v (可露希尔's S3; `Battle.applyStrongest` with `buffs.js SLOWDOWN`, `slowdownMods(v)`) takes the same share off an enemy's move speed,
-  its attack speed and the speed of its clips (`s.slowDown`): the attack clip stretches with the interval, to at most `max` ÷ (1 − v) and 2.5 times its
+  its attack speed (直接乘算, added to its other percentages: a +200% rush under 迟钝 0.4 moves at 2.6 times its speed) and the speed of its clips (`s.slowDown`): the attack clip stretches with the interval, to at most `max` ÷ (1 − v) and 2.5 times its
   length, the strike with it (`slowedClip`). The clips of “自在” and 聆风猎手 (`ai.js STEADY_ATTACK`) and the attacks without a clip of their own (`fill`) only wait
   longer. An enemy skill's clip lasts 1 ÷ (1 − v) times as long and its cooldown runs at 1 − v; SP does not slow. 寒冷 and every other loss of attack
   speed only lengthen the interval.
@@ -833,9 +833,9 @@ damageReduction, reductionGroup, injury(event), observeInjury(event), injuryPrio
   events. Explicit removal calls `onRemove`, not `onExpire`; new same-key instances added by a callback wait for
   another call. [ASSUMED] Extension API traversal policy, not an official gameplay rule (DESIGN §35.5).
 
-**Mod keys** — additive: `atkFlat atkPct atkFinal defFlat defPct hpFlat hpPct hpFinal resFlat aspd batPct blockCnt rangeExtend
+**Mod keys** — additive: `atkFlat atkPct atkFinal defFlat defPct hpFlat hpPct hpFinal resFlat aspd aspdPct batPct blockCnt rangeExtend
 artsAttackAddition defIgnoreFlat defIgnorePct resIgnoreFlat resIgnorePct dodgePhys dodgeArts spRecoveryFlat maxTargets taunt hpRegen
-hpRegenRatio spCostFlat moveFlat massFlat blockRadiusScale` (重量 levels: 失重 = `massFlat: −1`; never edit `base.massLevel`;
+hpRegenRatio spCostFlat moveFlat movePct massFlat blockRadiusScale` (重量 levels: 失重 = `massFlat: −1`; never edit `base.massLevel`;
 `blockRadiusScale` = 阻挡半径倍率 − 1, the air-block radius of §1.2; `artsAttackAddition` = 法术攻击加算, added to an arts
 hit's attack at the target's calculation, design/engine.md §5.5);
 multiplicative: `atkMul defMul hpMul resMul moveMul dmgDealtMul dmgTakenMul physTakenMul artsTakenMul trueTakenMul

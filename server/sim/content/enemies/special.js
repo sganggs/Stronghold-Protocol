@@ -170,7 +170,7 @@ function kitRush(ab) {
       let grew = false;
       let guard = 0;
       while (a.acc >= iv - 1e-9 && a.tries < max && guard++ < STEP_PER_TICK) { a.acc -= iv; a.tries++; a.n++; grew = true; } // loop-cap: stepOf interval
-      if (grew) b.addBuff(e, { key: 'ab:rush', mods: { moveMul: 1 + ms * a.n }, persist: true });
+      if (grew) b.addBuff(e, { key: 'ab:rush', mods: { movePct: ms * a.n }, persist: true });
     },
     dealt(c, b, e, a) {
       if (!a.on) return;
