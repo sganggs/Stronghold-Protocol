@@ -16,7 +16,7 @@
 //     summon: a lethal hit is cancelled and the 卡尔顿 is back at full HP (68 %; always when 莫菲丝 dealt it). A lethal
 //     hit on a stacked one that does not roll the rebirth turns it back to a normal 卡尔顿 the same way (降级), also at
 //     full HP. A rebirth, a 降级 and a knock-out are each 「击倒」 for S1's count and T2's crash.
-//   T2 碰碰撞圆舞曲: the crash is a projectile (speed 3.0) at a random enemy on the 12 tiles around; its DoT does not stack
+//   T2 碰碰撞圆舞曲: the crash is a projectile (speed 3.0) at a random enemy in the 卡尔顿's x-1; its DoT does not stack
 //     — a second crash restarts it; every damage of a 卡尔顿 and of a crash gives the target one 【圆舞曲】 (her 法穿).
 //     A forced knock-out (an operator deployed on the 卡尔顿, S3) crashes twice.
 //   S1 群星高高挂: a 49-frame cast (skills.js SkillSpec `cast`), the damage on frame 17; ATK × 500 % × (1 + 0.15 × the
@@ -49,7 +49,10 @@ const QUEUE_EVERY = 0.1;
 export const S1_CAST = Object.freeze({ time: 49 / 30, hit: 17 / 30 });
 /** T2 crash: PRTS 备注 「随机撞击的索敌范围为周围十二格，弹道飞行速度3.0」. */
 const CRASH_SPEED = 3;
+/** Its range, x-1 of range_table (client token_10073_morphs_ghost, MorphsGhostDeadSelector): the 卡尔顿's own tile and the 12 within two steps. */
 const CRASH_STEPS = 2;
+const CRASH_GRID = Object.freeze([-2, -1, 0, 1, 2].flatMap((r) => [-2, -1, 0, 1, 2].map((c) => [r, c]))
+  .filter(([r, c]) => Math.abs(r) + Math.abs(c) <= CRASH_STEPS));
 /** S3 splash: PRTS 备注 「攻击溅射半径1.5，额外附带一次相同半径的、伤害自己的卡尔顿的独立溅射」. */
 const SPLASH_RADIUS = 1.5;
 /** S2 wake: PRTS 备注 「伤害效果半径1.0（中点判定，存疑）」. */
@@ -199,18 +202,17 @@ export default {
     };
 
     /**
-     * T2: a projectile from the 卡尔顿 at a random enemy on the 12 tiles around it (two steps; [ASSUMED] its own tile too —
-     * the enemy it blocked). On arrival the DoT starts again if one is on (不可叠加; 方舟测评#80 6:47 — a second crash
-     * 10 frames later makes the DoT 26 frames long).
+     * T2: a projectile from the 卡尔顿 at a random enemy whose body touches one of the CRASH_GRID tiles (body.js
+     * bodyInRange, as an attack range: a huge enemy counts by any tile it covers, once). On arrival the DoT starts again
+     * if one is on (不可叠加; 方舟测评#80 6:47 — a second crash 10 frames later makes the DoT 26 frames long).
      */
     const crash = (battle, unit, from) => {
       const scale = num(t2.damage_scale);
       const every = num(t2.interval, 0.1);
       const dur = num(t2.damage_duration, 0.5);
       if (!(scale > 0) || !(dur > 0) || !up(unit)) return;
-      const r0 = Math.round(from.y), c0 = Math.round(from.x);
-      const foes = battle.foesInRadius(from.x, from.y, CRASH_STEPS + 1)
-        .filter((e) => e.alive && Math.abs(Math.round(e.y) - r0) + Math.abs(Math.round(e.x) - c0) <= CRASH_STEPS);
+      const reach = new Set(absoluteRangeKeys(CRASH_GRID, Math.round(from.y), Math.round(from.x), 'RIGHT', 0));
+      const foes = battle.foesInRadius(from.x, from.y, CRASH_STEPS + 1).filter((e) => e.alive && bodyInRange(e, reach));
       if (!foes.length) return;
       const target = battle.rng.pick(foes);
       if (!target) return;

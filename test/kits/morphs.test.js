@@ -477,6 +477,65 @@ test('随机撞击：弹道速度 3.0 打周围 12 格的随机敌人，每次�
   quiet(h);
 });
 
+test('随机撞击的范围是卡尔顿所在格加周围 12 格，按敌人的受击区域是否碰到这些格子算（x-1，MorphsGhostDeadSelector）', () => {
+  /** The enemy at (row, col), alone on the field with a 卡尔顿 knocked out on (10, 4): is it crashed into? */
+  const crashed = (row, col, hitArea = null) => {
+    const { h, u } = field({ skill: 2, mod: MOD });
+    killAt(h, 10, 4);
+    h.run(0.12);
+    const g = ghosts(u).find((x) => x.tileR === 10 && x.tileC === 4);
+    const e = foe(h, row, col, { hp: 200000 });
+    e.x = col; e.y = row;
+    if (hitArea) e.hitArea = hitArea;
+    h.b._buildEnemyIndex();
+    h.b.kill(g, null);
+    const shots = h.b.projectiles.list.filter((p) => p.source === u);
+    assert.ok(shots.every((p) => p.target === e));
+    quiet(h);
+    return shots.length;
+  };
+  assert.equal(crashed(10, 4), 1, 'its own tile');
+  assert.equal(crashed(11, 5), 1, 'a diagonal neighbour');
+  assert.equal(crashed(12, 4), 1, 'two tiles away');
+  assert.equal(crashed(12, 5), 0, 'a knight\'s move away');
+  assert.equal(crashed(10, 6.55), 1, 'centre on the third tile, its 0.1 circle over the edge of the second');
+  assert.equal(crashed(10, 6.65), 0, 'past the edge by more than 0.1');
+  assert.equal(crashed(12, 8, { w: 4.95, h: 2.95, dx: 0, dy: 1 }), 0, 'a huge body on tiles (12–14, 6–10): none of the 13');
+  assert.equal(crashed(9, 8, { w: 4.95, h: 2.95, dx: 0, dy: 1 }), 1, 'on (9–11, 6–10): it covers (10, 6), its centre 4 tiles away');
+});
+
+test('随机撞击：「假想敌：械」的受击区域盖住卡尔顿所在格就是候选，盖住几格都只算一次（GitHub #1130）', () => {
+  // board (row, col) of the 整备区; the Hidden Core field is 7 rows below: 莫菲丝 (12, 5), 铁钳号·原型机 (11, 7), 械 (10, 10)
+  const h = makeBattle({
+    seed: 1, kind: 'hidden', stageId: 'act3autochess_m05', round: 15, autoFinish: false, data: new DataSource(V31),
+    units: [
+      { uid: 1, diy: { slot: SLOT[6], charId: CHAR, skillIndex: 2, uniEquipId: MOD }, elite: true, row: 12, col: 5, dir: 'RIGHT', carryState: { sp: 999 } },
+      { uid: 2, chessId: 'chess_char_4_15_b', row: 11, col: 6 },
+      { uid: 3, kind: 'token', tokenId: 'token_10027_ironmn_pile3', ownerUid: 2, row: 11, col: 7, dir: 'LEFT' },
+    ],
+  });
+  h.step();
+  const u = h.unit(1);
+  assert.deepEqual([u.tileR, u.tileC], [5, 5]);
+  const boss = h.spawn('enemy_9029_acfnc_2', { pos: [3, 10], route: { motion: 'WALK', start: [3, 10], end: [3, 10], steps: [{ t: 'wait', s: 999 }] } });
+  assert.deepEqual(boss.hitArea, { w: 4.95, h: 2.95, dx: 0, dy: 1 }, 'field rows 3–5 × cols 8–12');
+  assert.ok(h.runUntil(() => u.skill.active, 10), 'S3: her range reaches (11, 8)');
+  killAt(h, 4, 8);
+  h.run(0.12);
+  const g = ghosts(u).find((x) => x.tileR === 4 && x.tileC === 8);
+  assert.ok(g, 'a 卡尔顿 on (11, 8)');
+  assert.deepEqual(h.b.allyUnits.filter((x) => x.defId === 'token_10027_ironmn_pile3').map((x) => [x.tileR, x.tileC, x.alive]), [[4, 7, true]]);
+  h.b._buildEnemyIndex();
+  const drawn = [];
+  const pick = h.b.rng.pick;
+  h.b.rng.pick = function (list) { drawn.push([...list]); return pick.call(this, list); };
+  h.b.kill(g, null);
+  h.b.rng.pick = pick;
+  assert.equal(drawn.length, 1, 'one crash');
+  assert.equal(drawn[0].filter((e) => e === boss).length, 1, '械 is drawn from, listed once');
+  quiet(h);
+});
+
 test('随机撞击的持续伤害不叠加：第二次撞击在第一次持续中到达时重新计时（方舟测评#80 6:47）', () => {
   const { h, u } = field({ skill: 0 });
   killAt(h, 10, 4);
