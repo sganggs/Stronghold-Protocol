@@ -34,9 +34,9 @@
 //   second on frame 26, no attack and no SP until frame 60 (万象为宾's ModifySp ignores 阻回: each segment's SP comes as it
 //   lands). Until round 115 the first segment came at the cast and the second 0.5 s later, with no lock.
 // - S3 我无 (MANUAL, attack SP; data DEFAULT): a strike of its own beside his attacks on its target and the ground enemies within 0.8 of it
-//   (PRTS 备注 "溅射半径0.8"; the skill cannot hit air) for atk_scale × ATK. The cast after its cast_cnt counted ones of a
-//   deployment (the 6th) turns him (【变身】, skchr_chyue_3's Skill_3_Charge between Skill_3 and Skill_3_Charged; chyue_s_3_end_check:
-//   chyue_skill_3_count ≥ cast_cnt arms it) and keeps its single strike: his range becomes x-6, every normal attack hits twice and gives 1 more SP ignoring 阻回
+//   (PRTS 备注 "溅射半径0.8"; the skill cannot hit air) for atk_scale × ATK. Its cast_cnt-th cast of a deployment turns him
+//   (【变身】, chyue_s_3_end_check — "第五次开启本技能时【变身】（每次部署单独计算）"; that cast keeps its single strike, the
+//   text's "累计使用五次技能后"): his range becomes x-6, every normal attack hits twice and gives 1 more SP ignoring 阻回
 //   (chyue_s_3_enhance), the skill fires by itself the moment its SP is full and a normal-attack target exists
 //   (chyue_s_3_trigger TriggerSkill, checked every frame: not the 3 s automatic-operation cooldown) and its strike lands
 //   twice. Its clip has a fixed speed (不受攻击速度影响: the client's `_timeMode` 1), 35 frames with the strike on frame 10.
@@ -166,7 +166,7 @@ export default {
           onStart({ unit }) { unit.mem.chyueCasts = (unit.mem.chyueCasts || 0) + 1; },
           onEnd({ battle, unit }) {
             settle(unit);
-            if (!unit.mem.chyueAwake && unit.mem.chyueCasts > castCnt && up(unit)) awaken(battle, unit);
+            if (!unit.mem.chyueAwake && unit.mem.chyueCasts >= castCnt && up(unit)) awaken(battle, unit);
           },
         },
       },
