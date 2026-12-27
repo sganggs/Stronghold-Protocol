@@ -812,6 +812,17 @@ test('attackslow and attr-by-bond follow the layer band inside the cross', () =>
   slow.b.dealDamage(slow.unit('op'), enemy, { amount: 10, type: 'true' });
   const factors = enemy.buffs.filter((b) => b.key === buff.key).map((b) => b.mods.moveMul);
   assert.deepEqual(factors, [0.99, 0.99]);
+  // a dodged hit, one a count shield takes and one brought down to 0 slow as well, once each
+  const count = () => enemy.buffs.filter((b) => b.key === buff.key).length;
+  const strike = () => slow.b.dealDamage(slow.unit('op'), enemy, { amount: 10, type: 'phys' });
+  for (const [i, extra] of [{ mods: { dodgePhys: 1 } }, { shieldHits: 1 }, { mods: { physTakenMul: 0 } }].entries()) {
+    const guard = slow.b.addBuff(enemy, { key: 't:guard', ...extra });
+    const hp = enemy.hp;
+    strike();
+    assert.equal(enemy.hp, hp);
+    assert.equal(count(), 3 + i);
+    slow.b.removeBuff(enemy, guard);
+  }
 
   const more = battle(
     [{ id: 'op', g: ['garrison_59_a'], row: 10, col: 4, bonds: ['egirShip'] }],
