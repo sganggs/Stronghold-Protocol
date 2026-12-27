@@ -462,7 +462,7 @@ test('歌蕾蒂娅 S3: binds the farthest target, tornado pulses 85 % ATK arts e
   approx(far.findBuff(`glady:slow:${u.id}`).mods.moveMul, 1 + bb.move_speed, 1e-9);
   const x0 = far.x;
   h.runUntil(() => !u.skill.active, 20);
-  h.run(0.6);   // (the net)
+  h.run(1.3);   // (the net)
   const pulses = dmgBy(h, u, (c) => c.dmg?.tags?.includes('tornado') && c.target === far).slice(1);   // after the one at once
   assert.equal(pulses.length, Math.floor(D(id).skill.duration / bb.interval + 1e-9), 'one pulse every 1.5 s');
   approx(pulses[0].amount, u.s.atk * bb.atk_scale, 1e-6);
@@ -486,7 +486,7 @@ test('歌蕾蒂娅 S3: the skill-end 捕网 has radius 1, the tornado 1.5 (PRTS 
   for (const e of [inner, outer]) assert.ok(e.findBuff(`glady:slow:${u.id}`), 'both inside the tornado (slowed)');
   const p0 = [inner.x, inner.y, outer.x, outer.y];
   u.skill.end('test');
-  h.run(1.1);
+  h.run(1.8);
   assert.ok(Math.hypot(inner.x - p0[0], inner.y - p0[1]) > 0.3, 'the net pulls the enemy 0.9 from the centre');
   assert.deepEqual([outer.x, outer.y], [p0[2], p0[3]], 'the one 1.25 from the centre stays: outside the net');
   checkInvariants(h.b);
@@ -508,9 +508,10 @@ test('歌蕾蒂娅 S3: the tornado pulls at once, then every 1.5 s: 6 times', ()
   pulses.forEach((c, i) => assert.ok(Math.abs(c.t - t0 - D(id).skill.bb.interval * i) < 0.04, `pull ${i + 1} at ${c.t - t0} s`));
 });
 
-test('歌蕾蒂娅 S3: the net pulls 0.5 s after the skill time is over, and not when she is stunned then', () => {
+test('歌蕾蒂娅 S3: the net is thrown 0.5 s after the skill if she can attack then, and pulls 0.67 s later; a stun meanwhile puts the throw off', () => {
   const id = 'chess_char_4_12_a';
-  for (const stunned of [false, true]) {
+  /** Seconds from the end of the skill to the net's pull (null: none); `then` runs `at` s after the end. */
+  const net = (at = 0, then = () => {}) => {
     const h = makeBattle({ defs: { enemies: { enemy_dummy: dummy() } }, units: [{ chessId: id, row: 10, col: 3 }], timeLimit: 200, autoFinish: false });
     h.step();
     const u = h.unit(id);
@@ -519,12 +520,22 @@ test('歌蕾蒂娅 S3: the net pulls 0.5 s after the skill time is over, and not
     assert.ok(u.skill.activate('test', { free: true }));
     const t0 = h.b.time;
     assert.ok(h.runUntil(() => !u.skill.active, 20));
-    const x0 = e.x;
-    if (stunned) h.b.applyStatus(u, 'stun', { duration: 2 });
-    const pulled = h.runUntil(() => e.x < x0 - 0.01, 2);
-    assert.equal(pulled, !stunned);
-    if (pulled) assert.ok(Math.abs(h.b.time - t0 - (D(id).skill.duration + 0.5)) < 0.07, `the net after ${h.b.time - t0} s`);
-  }
+    assert.ok(Math.abs(h.b.time - t0 - D(id).skill.duration) < 0.07);
+    const end = h.b.time, x0 = e.x;
+    if (at > 0) h.run(at);
+    then(h.b, u);
+    return h.runUntil(() => e.x < x0 - 0.01, 5) ? h.b.time - end : null;
+  };
+  const near = (t, want, label) => assert.ok(t != null && Math.abs(t - want) < 0.07, `${label}: ${t}`);
+  const stun = (duration) => (b, u) => b.applyStatus(u, 'stun', { duration });
+  near(net(), 0.5 + 11 / 30 + 0.3, 'Startup, the throw, the net closing');
+  near(net(0.1, (b, u) => b.addBuff(u, { key: 'test:fast', mods: { aspd: 100 } })), 0.5 + 11 / 60 + 0.3, 'at twice the attack speed');
+  assert.equal(net(0.3, stun(1)), null, 'stunned as the throw starts');
+  assert.equal(net(0.3, (b, u) => b.addBuff(u, { key: 'test:disarm', duration: 1, flags: { disarm: true } })), null, 'disarmed as the throw starts');
+  near(net(0, stun(0.3)), 0.5 + 11 / 30 + 0.3, 'a stun over by then');
+  near(net(0.65, stun(0.5)), 1.15 + 11 / 30 + 0.3, 'stunned in the throw: anew after the stun');
+  near(net(0.65, stun(4)), 0.5 + 1.8 + 0.3, 'but no later than her attack time');
+  near(net(1, stun(1)), 0.5 + 11 / 30 + 0.3, 'the net is on its way');
 });
 
 test('歌蕾蒂娅 S3: no normal attack while it runs', () => {

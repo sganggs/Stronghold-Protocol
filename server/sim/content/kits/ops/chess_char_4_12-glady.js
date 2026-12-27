@@ -6,6 +6,7 @@ import {
   AURA, num, tbb, moduleBb, grid, batFlat, enemyHasTag, targetsInRange, whileDeployed, pulse, alt, instantKind,
   pullToFront, withDefaults,
 } from '../shared/tier4.js';
+import { strikeFrames, waitTicks } from '../../../ai.js';
 import { hypot } from '../../../detmath.js';
 import { abyssalOf } from '../shared/tier5.js';
 
@@ -13,14 +14,32 @@ import { abyssalOf } from '../shared/tier5.js';
 export const isAbyssal = (u) => u?.def?.raw?.groupId === 'abyssal' || abyssalOf().has(u?.def?.charId ?? u?.def?.raw?.charId);
 
 /**
- * S3's 捕网 pulls this long (s) after the skill time is over. skchr_glady_3 raises the tornado 0.367 s into Skill_3_Startup (0.5 s), her S3
- * mode then lasts the skill time, and Skill_3_Begin throws the net 0.367 s in: 0.133 + 8 + 0.367 s after the tornado [ASSUMED: the parts add up].
+ * S3's 捕网 (skchr_glady_3: Chant, SwitchMode, FinalAttack one after the other). The tornado comes with the cast, which waits for no strike
+ * frame; Skill_3_Startup then plays out (`start` s) and her S3 mode lasts the skill time, so `start` s after the skill she starts to throw the
+ * net, if she can attack then (`_checkCanUseAbilityFlag`). It leaves `hit` s into her clips of `dur` s, sped up with her attacks, and pulls
+ * `close` s later (NetCatcherProjectile `_firstPartTime`) [ASSUMED: the parts add up].
  */
-export const NET_DELAY = 0.5;
+export const NET = Object.freeze({ start: 0.5, dur: 1.8, hit: 11 / 30, close: 0.3 });
+
+/** FinalAttack: a stun before the net leaves puts the throw off — the clip begins anew after it — until her attack time is up. */
+function throwNet(battle, unit, pull) {
+  const seq = unit.deploySeq, interval = unit.s.intervalExact ?? unit.s.interval;
+  const here = () => unit.alive && unit.deployed && unit.deploySeq === seq;
+  const wind = strikeFrames(NET.hit, NET.dur, interval);
+  let wait = wind, left = waitTicks(interval);
+  battle.every(battle.dt, (b, sc) => {
+    if (!here()) { sc.cancel(); return; }
+    left--;
+    if (unit.s.flags.stun && left > 0) { wait = wind; return; }
+    if (--wait > 0 && left > 0) return;
+    sc.cancel();
+    b.after(NET.close, () => { if (here()) pull(); }, { owner: unit });
+  }, { owner: unit });
+}
 
 export default withDefaults({
   // ===== 歌蕾蒂娅 (hookmaster) S3 缺水的碎漩狂舞 — bind a far target, tornado (r 1.5): slow, 85 % arts pulses + pull,
-  //       final pull (the 捕网, r 1, NET_DELAY after the end); no normal attack while it runs (the S3 mode of her prefab has no attack ability)
+  //       final pull (the 捕网, r 1, thrown after the skill: NET); no normal attack while it runs (the S3 mode of her prefab has no attack ability)
   //       S1 缺水的大洋裂断 (charges: next attack pulls the target to her front, 150 %/180 %); S2 缺水的掌握怒海 (BAT +0.5 s,
   //       wider range, ≤ 2 targets — blocked first — at 135 %/150 % and pulled to her front); module HOK-Y (淡金坠饰):
   //       a pull towards herself of an enemy farther than 2.5 tiles is one force level stronger
@@ -89,10 +108,12 @@ export default withDefaults({
           unit.mem.tornado = null;
           if (!T || reason === 'death' || !unit.alive) return;
           const seq = unit.deploySeq;
-          battle.after(NET_DELAY, () => {   // the 捕网
-            if (!unit.canAct || unit.deploySeq !== seq) return;
-            for (const e of battle.foesInRadius(T.x, T.y, NET_R)) pullSelf(battle, unit, e, force);
-            battle.fx('pull', { x: T.x, y: T.y, id: unit.id });
+          battle.after(NET.start, () => {
+            if (unit.deploySeq !== seq || !unit.canAct || unit.s.flags.disarm) return;
+            throwNet(battle, unit, () => {   // the 捕网
+              for (const e of battle.foesInRadius(T.x, T.y, NET_R)) pullSelf(battle, unit, e, force);
+              battle.fx('pull', { x: T.x, y: T.y, id: unit.id });
+            });
           }, { owner: unit });
         },
       },
