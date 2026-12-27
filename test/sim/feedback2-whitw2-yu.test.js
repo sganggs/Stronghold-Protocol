@@ -368,7 +368,10 @@ test('余 S2 on the real leader rounds: 假想敌：铳 teleported onto 余 walk
     assert.ok(Math.hypot(e.y - yu.tileR, e.x - yu.tileC) < 0.05, `teleported onto 余 (${e.y}, ${e.x})`);
     assert.equal(replanned, true, 'its path is re-planned from there');
     if (key === 'enemy_9017_achunt') {
-      assert.ok(h.runUntil(() => e.route.legIdx !== leg0, 25), '不可阻挡: walks on to its next patrol checkpoint');
+      h.step(1);
+      assert.ok(!e.blockedBy, '铳 is not blocked after the teleport');
+      // With the first ASPD stack on the opening shot, this patrol includes ten more attacks (~32 s).
+      assert.ok(h.runUntil(() => e.route.legIdx !== leg0, 40), '不可阻挡: walks on to its next patrol checkpoint');
     } else {
       h.step(1);
       assert.equal(e.blockedBy, yu, 'blocked by 余 (block +2)');
