@@ -175,7 +175,7 @@ test('S2 迅瞬 (焰尾\'s chess): 10 s of ASPD +95 / +110 and 25 % / 30 % DEF i
   }
 });
 
-test('S3 只余芬芳: +6 / +7 DP, 8 slashes at 0.4 s + k/6 s on every enemy of the x-1 around her (air units too), each ATK × 155 % / 170 % ignoring 50 % DEF', () => {
+test('S3 只余芬芳: +6 / +7 DP, 8 slashes at 0.4 s + k/6 s on one enemy of the x-1 around her (the blocked one first), each ATK × 155 % / 170 % ignoring 50 % DEF', () => {
   for (const [id, scale, cost] of [['chess_char_3_12_a', 1.55, 6], ['chess_char_3_12_b', 1.7, 7], ['chess_char_6_02_b', 1.7, 7]]) {
     const b3 = skillOf(id, S3).bb;
     assert.deepEqual([b3.atk_scale, b3.cost, b3.times, b3.def_penetrate], [scale, cost, 8, 0.5]);
@@ -196,15 +196,50 @@ test('S3 只余芬芳: +6 / +7 DP, 8 slashes at 0.4 s + k/6 s on every enemy of 
     const slashes = h.dmg.filter((d) => d.src === u.id && d.tags.includes('slash'));
     const byKey = (k) => slashes.filter((d) => d.key === k);
     assert.equal(byKey('enemy_def').length, 8, `${id}: 8 slashes on the blocked enemy`);
-    assert.equal(byKey('enemy_fly').length, 8, `${id}: 8 on the air unit`);
-    assert.equal(byKey('enemy_dummy').length, 8, `${id}: 8 on (12,4) only — not on (10,7) / (12,6)`);
-    assert.equal(new Set(byKey('enemy_dummy').map((d) => d.tgt)).size, 1);
+    assert.equal(slashes.length, 8, `${id}: the other enemies around her are not hit`);
     byKey('enemy_def').forEach((d, k) => {
       close(d.amount, atk * scale - 400 * 0.5, `${id}: slash ${k} vs DEF 400`);
       assert.ok(Math.abs(d.t - cast - (0.4 + k / 6)) <= TICK + 1e-6, `${id}: slash ${k} at ${d.t - cast}`);
       assert.equal(d.type, 'phys');
     });
-    for (const d of byKey('enemy_fly')) close(d.amount, atk * scale, `${id}: air unit`);
+    checkInvariants(h.b);
+  }
+});
+
+test('S3 只余芬芳 keeps its target out of the range, takes another once it is dead, and ends when none is left', () => {
+  const setup = (second) => {
+    const h = battle({
+      units: [{ chessId: 'chess_char_3_12_b', row: 10, col: 4, standIn: true, carryState: { sp: 999 } }],
+      enemies: [{ key: 'enemy_dummy', pos: [10, 5] }, { key: 'enemy_dummy', pos: second }],
+    });
+    const slashes = () => h.dmg.filter((d) => d.tags.includes('slash')).map((d) => d.tgt);
+    assert.ok(h.runUntil(() => slashes().length === 2, 5));
+    const first = h.b.enemies.find((e) => e.id === slashes()[0]);
+    return { h, u: h.unit(1), slashes, first, other: h.b.enemies.find((e) => e !== first) };
+  };
+  {
+    const { h, slashes, first } = setup([9, 4]);
+    first.x = 9;
+    h.run(2);
+    assert.deepEqual(slashes(), Array(8).fill(first.id), 'the same enemy, out of the x-1');
+    checkInvariants(h.b);
+  }
+  {
+    const { h, slashes, first, other } = setup([9, 4]);
+    h.b.kill(first);
+    h.run(2);
+    assert.deepEqual(slashes(), [first.id, first.id, ...Array(6).fill(other.id)], 'the other enemy takes the rest');
+    checkInvariants(h.b);
+  }
+  {
+    const { h, u, slashes, first, other } = setup([10, 9]);
+    h.b.kill(first);
+    assert.ok(u.findBuff('acpion:fragrance'));
+    h.run(0.2);
+    assert.equal(u.findBuff('acpion:fragrance'), null, 'its effects end with it');
+    other.x = 5;
+    h.run(2);
+    assert.equal(slashes().length, 2, 'an enemy that arrives later is not slashed');
     checkInvariants(h.b);
   }
 });

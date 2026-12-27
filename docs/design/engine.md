@@ -289,6 +289,8 @@ Each domain file `server/sim/content/{tokens,bonds,garrisons,items,bands,enemies
   boarding in the same tick. Each released passenger gives back the load it took at boarding and frees its slot
   (§28.27); neither corpses nor failed carries reserve capacity. Per the PRTS 备注 (history §37.435): no 巨型单位
   boards, riders are 放逐 (无法行动 + 无敌 + 不可阻挡) and only a rider behind the cabin is moved onto it.
+  郁金香 S3 slashes one enemy (the client selector's `_maxNum` 1; S1 has `max_target` 2): the first slash picks it, it is
+  kept until dead, then another is picked, and a slash that finds nobody ends the skill.
 - bonds: 23 (battle + meta), exact per-layer formulas from research 02.
   规程 奥术's RES cut (−1 per hit, down to −30 − 0.05 × the battle's max layers) only adds to RES under the 0–100 clamp,
   so arts damage stops rising once RES reaches 0 (`act3autochess_bond_eff_arcane_power[enemy]`, PRTS 数值范围).
