@@ -850,23 +850,23 @@ function kitAcrefd(ab) {
   ];
 }
 
-// PRTS 聆风猎手: a future-reachable tile has a path to the exit, even across separate route segments.
+/**
+ * 聆风猎手's landing tile (enemy_shkrbt_blink_check, AssignNearestReachableTileToBB from the hunter around the damage's source):
+ * of the nine tiles around its attacker, the attacker's own included, the one nearest to the hunter with a path to the exit,
+ * by row then column; never the exit. `_checkOnSameTile`: null when that is the tile the hunter stands on.
+ */
 function hunterLanding(b, e, source) {
   const [er, ec] = remainingRoute(e).end;
-  let best = null, distance = Infinity;
-  // [ASSUMED] Measure from the attacker's tile center, breaking ties in row order.
   const row = Math.round(source.y), col = Math.round(source.x);
-  const valid = (r, c) => !(r === er && c === ec) && !(r === Math.round(e.y) && c === Math.round(e.x))
-    && b.grid.groundPassable(r, c) && b.grid.tile(r, c).key !== 'tile_end' && b.grid.findPath(r, c, er, ec);
-  if (valid(row, col)) return [row, col];
-  for (let r = 0; r < b.grid.rows; r++) for (let c = 0; c < b.grid.cols; c++) {
-    const dy = r - row, dx = c - col;
-    const d = dy * dy + dx * dx;
-    if (d >= distance || !valid(r, c)) continue;
+  let best = null, distance = Infinity;
+  for (let r = row - 1; r <= row + 1; r++) for (let c = col - 1; c <= col + 1; c++) {
+    const dy = r - e.y, dx = c - e.x, d = dy * dy + dx * dx;
+    if (d >= distance || (r === er && c === ec) || !b.grid.groundPassable(r, c) || b.grid.tile(r, c).key === 'tile_end'
+      || !b.grid.findPath(r, c, er, ec)) continue;
     best = [r, c];
     distance = d;
   }
-  return best;
+  return best && best[0] === Math.round(e.y) && best[1] === Math.round(e.x) ? null : best;
 }
 
 function kitShkrbt(ab) {

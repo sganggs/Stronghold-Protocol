@@ -1520,6 +1520,25 @@ test('畸变恶性瘤 (enemy_1138_tumor): blocking reduces blocker ASPD by ×0.2
   assert.equal(h.b.errors.length, 0);
 });
 
+test('聆风猎手 lands beside its attacker on its own side, and stays when it is there already', () => {
+  const h = fight({ units: [{ chessId: 't_gun', row: 10, col: 5 }], defs: { enemies: V11.enemies, chess: CHESS } });
+  h.step();
+  const u = h.unit('t_gun');
+  u.atkCd = 999;
+  const spawn = (pos) => h.spawn('enemy_2135_shkrbt', { pos, route: { motion: 'WALK', start: pos, end: [10, 3], steps: [{ t: 'wait', s: 60 }] } });
+  const e = spawn([10, 9]);
+  h.b.dealDamage(u, e, { type: 'true', amount: 10 });
+  h.run(0.9);
+  assert.deepEqual([e.y, e.x], [10, 6]);
+  const beside = spawn([10, 6]);
+  h.b.dealDamage(u, beside, { type: 'true', amount: 10 });
+  assert.ok(!beside.findBuff('reg:hunterBlink'));
+  [beside.y, beside.x] = [10, 9];
+  h.b.dealDamage(u, beside, { type: 'true', amount: 10 });
+  assert.ok(beside.findBuff('reg:hunterBlink'), 'no cooldown from the blink it did not make');
+  assert.equal(h.b.errors.length, 0);
+});
+
 test('聆风猎手 blinks to the only reachable landing tile, never the exit', () => {
   const h = fight({ units: [{ chessId: 't_gun', row: 10, col: 6 }], defs: { enemies: V11.enemies, chess: CHESS } });
   h.step();
