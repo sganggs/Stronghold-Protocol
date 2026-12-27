@@ -1383,7 +1383,7 @@ function kitDsdivi(ab) {
       if (!(e.hpRatio < ratio) || !canCast(e, true, b)) return;
       a.done = true;
       if (sk) castSlot(b, e, sk, DSDIVI_CLIP);
-      playClip(b, e, { wind: DSDIVI_CLIP, clip: DSDIVI_CLIP, sil: true, fire: () => split(b, e) });
+      playClip(b, e, { wind: DSDIVI_CLIP, clip: DSDIVI_CLIP, fire: () => split(b, e) });
     },
   }];
 }

@@ -54,7 +54,7 @@ test('变异巨岩蛛: SummonToken takes the attack\'s turn, target or none, sta
   }
 });
 
-test('变异巨岩蛛: SummonToken waits for an attack under way, and a stun or a silence before the strike frame cuts it', () => {
+test('变异巨岩蛛: SummonToken waits for an attack under way, a stun before the strike frame cuts it, and a silence keeps it from starting but does not cut it', () => {
   const h = field({ units: [{ chessId: 't_wall', row: 9, col: 6 }] });
   const e = put(h, 'enemy_1133_harchn', [9, 7]), sk = skillOf(e, 'SummonToken');
   ticks(h, () => !!e.swing);
@@ -63,15 +63,18 @@ test('变异巨岩蛛: SummonToken waits for an attack under way, and a stun or 
   assert.deepEqual([sk.casts ?? 0, e.stats.attacks], [0, 1], 'the attack is made');
   ticks(h, () => sk.casts === 1);
   assert.equal(e.stats.attacks, 1);
-  for (const [i, status] of ['stun', 'silence'].entries()) {
-    h.run(0.3);
-    h.b.applyStatus(e, status, { duration: 0.2, source: null });
-    h.run(1);
-    assert.deepEqual([h.enemies().length, sk.casts], [1, i + 1], `${status}: no token`);
-    assert.ok(sk.left > 3.5 && sk.left < 5, 'its cooldown runs from the cut');
-    ticks(h, () => sk.casts === i + 2);
-  }
-  ticks(h, () => h.enemies().length === 2, 18);
+  h.run(0.3);
+  h.b.applyStatus(e, 'stun', { duration: 0.2, source: null });
+  h.run(1);
+  assert.deepEqual([h.enemies().length, sk.casts], [1, 1], 'stunned: no token');
+  assert.ok(sk.left > 3.5 && sk.left < 5, 'its cooldown runs from the cut');
+  h.b.applyStatus(e, 'silence', { duration: 6, source: null });
+  h.run(5.9);
+  assert.equal(sk.casts, 1, 'silenced: not cast');
+  ticks(h, () => sk.casts === 2);
+  h.run(0.3);
+  h.b.applyStatus(e, 'silence', { duration: 1, source: null });
+  assert.equal(9 + ticks(h, () => h.enemies().length === 2), 18, 'silenced after it began: the token comes');
   assert.equal(h.b.errors.length, 0);
 });
 
@@ -99,15 +102,15 @@ test('假想敌：鳍: Discharge needs an operator in its circle, strikes those 
   }
 });
 
-test('假想敌：鳍: a silence before the strike frame cuts Discharge', () => {
+test('假想敌：鳍: a silence after Discharge began does not cut it', () => {
   const h = field({ units: [{ chessId: 't_def', row: 10, col: 7 }] });
   const e = put(h, 'enemy_9037_aceel', [9, 7]), sk = skillOf(e, 'Discharge'), [u] = h.allies();
   ticks(h, () => sk.casts === 1);
   h.run(2);
   h.b.applyStatus(e, 'silence', { duration: 0.2, source: null });
-  h.run(2);
   assert.equal(u.stats.taken, 0);
-  assert.ok(sk.left > sk.cd - 2.1 && sk.left < sk.cd);
+  h.run(1);
+  assert.ok(u.stats.taken > 0);
 });
 
 test('假想敌：械: 洪流攻势 takes the attack\'s turn and its gears come in the 61st tick, around where the operators locked by the cast stand', () => {
@@ -179,7 +182,7 @@ test('“复仇者”: 冲锋 — it stands for a 17-frame clip, then the speed 
   }
 });
 
-test('诡核 / 异光体集养者: the split comes as its 1.833 s clip ends, with the HP ratio of that moment; it stands and does not attack meanwhile; a stun cuts it for good, and one that is stunned waits for the next hit', () => {
+test('诡核 / 异光体集养者: the split comes as its 1.833 s clip ends, with the HP ratio of that moment; it stands and does not attack meanwhile; a stun cuts it for good, and one that is stunned or silenced waits for the next hit', () => {
   const half = (h, e) => h.b.dealDamage(null, e, { amount: e.s.maxHp * 0.6, type: 'true' });
   for (const key of ['enemy_1436_dsdivi', 'enemy_1436_dsdivi_2']) {
     const kids = (h, e) => h.enemies().filter((o) => o !== e);
@@ -205,6 +208,17 @@ test('诡核 / 异光体集养者: the split comes as its 1.833 s clip ends, wit
     s.b.dealDamage(null, o, { amount: 1, type: 'true' });
     s.run(2);
     assert.equal(kids(s, o).length, 0, 'cut: spent');
+    const q = field();
+    const p = put(q, key, [9, 7]);
+    q.b.applyStatus(p, 'silence', { duration: 0.3, source: null });
+    half(q, p);
+    q.run(2.5);
+    assert.equal(kids(q, p).length, 0, 'silenced: not triggered');
+    q.b.dealDamage(null, p, { amount: 1, type: 'true' });
+    q.run(1);
+    q.b.applyStatus(p, 'silence', { duration: 2, source: null });
+    q.run(1);
+    assert.equal(kids(q, p).length, 1, 'a silence after the clip began: it splits');
     assert.equal(h.b.errors.length + s.b.errors.length, 0);
   }
 });

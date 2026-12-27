@@ -452,8 +452,8 @@ With no 余音 of its form on the field the attack goes to one operator, picked 
 of the targets its swing starts with (`profile.pick`) and hits 0.4 s after the strike. A skill whose kit gives its clip's strike
 frame too (`wind`, s: 变异巨岩蛛's SummonToken, 假想敌：鳍's Discharge, 假想敌：械's 洪流攻势, 自行炮's Cannon) is chosen as the attack would start, with a target or without
 (`enemies.js onEnemyTurn`): the enemy stands and does not attack for the clip, the effect comes on that frame
-(`helpers.js playClip`), and a stun / freeze / sleep / 浮空, 失衡, 恐惧 or — for a skill 沉默 stops — a silence before the frame cuts
-it without effect, the cooldown running from the cut (“复仇者”'s 冲锋, no attack-class skill, has such a clip as well; after its 重生
+(`helpers.js playClip`), and a stun / freeze / sleep / 浮空, 失衡 or 恐惧 before the frame cuts
+it without effect, the cooldown running from the cut; a silence keeps a skill from being cast and does not cut one under way (“复仇者”'s 冲锋, no attack-class skill, has such a clip as well; after its 重生
 no stun cuts it; 集养者's split comes as its clip ends, one cast a life); the attack interval runs from the cast, or from the clip's end
 (`resets`: the prefab's `_resetMainAbilityCdWhenCastEnd`). “自在”'s two 破桎而出 need a swing (no selector of their own). Since §35.55 昆图斯's 断裂生殖 / 物种爆发 also take
 the attack's turn, with `own` (`_allowNoTarget` 1), and compete with its other skills by priority. `attackTurnSkill`
