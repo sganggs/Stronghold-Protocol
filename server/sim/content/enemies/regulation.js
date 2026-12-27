@@ -7,12 +7,13 @@
 
 import { hypot, sin, cos } from '../../detmath.js';
 import { ALLY_COLLIDER_RADIUS, PROJECTILE_SPEEDS, MOVE_SCALE } from '../../constants.js';
+import { aggroCmp } from '../../targeting.js';
 import { canTargetAlly, areaSelectable } from '../../targeting.js';
 import { isHpLoss } from '../../attack.js';
 import { attackWindup } from '../../ai.js';
 import {
   hurt, elem, areaAllies, areaAlliesInTiles, fieldAllies, targetsNear, auraAllies, remainingRoute, stayRoute, spawnChildren, nthOf, canCast, BOOM_RADIUS, auraBuff, watchDeaths,
-  unbalancedNow, castSlot, stepToward, setForm, directShotPick, byPriority,
+  unbalancedNow, castSlot, stepToward, setForm, directShotPick,
 } from './helpers.js';
 import { skill, stealth, ep, refraction, reborn, deathBoom, blockWeight, noAirTargets } from './archetypes.js';
 
@@ -1071,18 +1072,20 @@ function kitGunsho(ab) {
 /**
  * 破城者 (enemy_10123_uareap), skill SkyProjectile (`cooldown` 10, `initCooldown` 5, `atk_scale` 0.7): client prefab, a
  * MultiRangedAttack on F_Skill, `_triggerDelta` 0.2, whose selector (its attack range, ground units) leaves out the units
- * already shot at. Buff template uareap_s[assign_addition_cnt]: 3 missiles, 6 with enemy_uacomd_extra_power — the
+ * already shot at and takes the highest 仇恨 of the rest, its blocker without preference (`_postFilter` 4,
+ * `_alwaysIncludeTarget` 0). Buff template uareap_s[assign_addition_cnt]: 3 missiles, 6 with enemy_uacomd_extra_power — the
  * commander's order, which nothing gives in this mode. projectile_enemy_uareap_skill stays on its target (AttachToTarget
- * `_delayToStart` 0.6), then hits every ground unit within 1.1. An attack-class skill: it takes the attack's turn (as
+ * `_delayToStart` 0.6), then hits every ground unit within 1.1 with the ATK of that moment (`_useCachedAtkOnly` 0; a gone
+ * shooter's: the ATK at launch). An attack-class skill: it takes the attack's turn (as
  * kitGunsho). [ASSUMED] The first missile leaves at the cast; with every unit in range already shot at, the rest go to the
- * first in the usual order; a stun or its death cancels the missiles not yet launched.
+ * first in that order; a stun or its death cancels the missiles not yet launched.
  */
 const UAREAP_SHOTS = 3, UAREAP_GAP = 0.2, UAREAP_CLIP = 2.233, UAREAP_FLIGHT = 0.6, UAREAP_RADIUS = 1.1;
 
 function kitUareap(ab) {
   const sk = ab.sk.SkyProjectile;
   const scale = bb(sk, 'atk_scale', 0.7);
-  const targets = (b, e) => byPriority(e, targetsNear(b, e, e.base.rangeRadius).filter((u) => !u.isFlying));
+  const targets = (b, e) => targetsNear(b, e, e.base.rangeRadius).filter((u) => !u.isFlying).sort(aggroCmp);
   return [skill(sk, (b, e) => {
     const shot = new Set();
     b.addBuff(e, { key: 'reg:uareapSkill', duration: UAREAP_CLIP, flags: { noMove: true } });
@@ -1092,10 +1095,13 @@ function kitUareap(ab) {
       const t = list.find((u) => !shot.has(u)) ?? list[0];
       if (!t) return;
       shot.add(t);
-      const atk = e.s.atk * scale;
+      const launched = e.s.atk;
       b.after(UAREAP_FLIGHT, () => {
+        const amount = (e.alive ? e.s.atk : launched) * scale;
         b.fx('explode', { x: t.x, y: t.y, r: UAREAP_RADIUS, kind: 'bomb' });
-        for (const u of areaAllies(b, e, t.x, t.y, UAREAP_RADIUS)) if (!u.isFlying) hurt(b, e, u, atk, 'phys', { tags: ['splash'] });
+        for (const u of areaAllies(b, e, t.x, t.y, UAREAP_RADIUS)) {
+          if (!u.isFlying) b.dealDamage(e, u, { amount, type: 'phys', isSkill: true, isProjectile: true, tags: ['enemyAbility', 'splash'] });
+        }
       });
     };
     shoot();
