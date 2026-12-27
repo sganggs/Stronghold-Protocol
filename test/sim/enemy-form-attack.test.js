@@ -136,6 +136,26 @@ test('寻路者阵地破坏者: both shells hit the operators on the 3×3 around
   assert.equal(h.b.errors.length, 0);
 });
 
+test('寻路者阵地破坏者: a shell flies on to where its target stood and bursts there; the burst can be dodged', () => {
+  const at = [[9, 5], [10, 5], [10, 6]], key = 'enemy_1216_cansld';
+  const h = makeBattle({
+    content: 'generic', extraContent: [enemiesMod, bossesMod], seed: 7, autoFinish: false, timeLimit: 600,
+    defs: { chess: { t_wall: WALL }, enemies: { [key]: ENEMIES[key] } }, kits: { t_wall: () => ({ trait: { noAttack: true } }) },
+    units: at.map(([row, col], i) => ({ uid: i + 1, chessId: 't_wall', row, col })), captureNoisy: true,
+  });
+  h.step();
+  const [target, beside, nimble] = at.map((_, i) => h.unit(i + 1));
+  h.b.addBuff(nimble, { key: 'test:dodge', persist: true, mods: { dodgePhys: 1 } });
+  const e = h.spawn(key, { pos: [9, 5], routeIndex: 0, mods: { speedMul: 0 } });
+  assert.ok(h.runUntil(() => e.stats.attacks === 1, 10));
+  assert.equal(target.stats.taken, 0, 'still in flight');
+  h.b.retreat(target, {});
+  h.run(1);
+  assert.equal(beside.stats.taken, e.s.atk);
+  assert.equal(nimble.stats.taken, 0);
+  assert.equal(h.b.errors.length, 0);
+});
+
 /** 扎罗 in its second form (past its invincible time) next to a wall; `hits`: [tick, amount] of what it deals. */
 function wolf() {
   const { h, e } = field('enemy_1535_wlfmster', [9, 6]);

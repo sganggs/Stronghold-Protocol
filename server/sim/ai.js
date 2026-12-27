@@ -1339,7 +1339,9 @@ function enemyAttack(b, e, due) {
       if (!tt || !tt.alive || !e.alive && !rangedShot) return;
       b.dealDamage(e, tt, { amount: e.s.atk * (e.profile?.atkScale ?? 1), type, isAttack: true, attackId, isProjectile });
     };
-    if (flight) b.addProjectile({ from: e, target: t, ...flight, visual: 'enemy', source: e, onHit: (p) => hit(p.target, true) });
+    // `e.profile.shotLost(x, y)`: what a shot does where its target stood, when that one is gone as it arrives (寻路者阵地破坏者's shells)
+    const lost = e.profile?.shotLost;
+    if (flight) b.addProjectile({ from: e, target: t, ...flight, visual: 'enemy', source: e, hitDead: !!lost, onHit: (p) => { if (p.target || !lost) hit(p.target, true); else lost(p.x, p.y); } });
     else hit(t);
   }
   if (b._hooks.attack) b.emit('attack', { attacker: e, targets, targetDeployments, isSkill: false, attackId });
