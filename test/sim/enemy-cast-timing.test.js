@@ -302,3 +302,17 @@ test('盐风主教昆图斯: the two highest-DEF operators as the swing starts a
   assert.ok(a.elem.neural > 0 || a.elem.burst, 'the 神经损伤 comes with the hit');
   assert.equal(h.b.errors.length, 0);
 });
+
+test('盐风主教昆图斯: 嘲讽 comes before DEF in her attack', () => {
+  const h = field({ units: [{ chessId: 't_wall', row: 9, col: 3 }, { chessId: 't_def', row: 9, col: 5 }, { chessId: 't_def2', row: 11, col: 5 }] });
+  const e = put(h, 'enemy_1521_dslily', [9, 10]), [low, ...high] = h.allies(), hits = new Set();
+  h.b.on('damaged', (c) => { if (c.source === e && c.dmg.isAttack) hits.add(c.target.id); });
+  h.b.addBuff(low, { key: 'test', persist: true, mods: { taunt: 1 } });
+  high.sort((p, q) => q.s.def - p.s.def);
+  assert.ok(high.every((u) => u.s.def > low.s.def));
+  ticks(h, () => e.stats.attacks === 1);
+  h.run(0.5);
+  assert.ok(hits.has(low.id), 'the lowest DEF, but a higher 嘲讽');
+  assert.equal(hits.size, 2);
+  assert.equal(h.b.errors.length, 0);
+});

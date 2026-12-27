@@ -1110,9 +1110,9 @@ function kitQuintus(ab, e, b, tpl) {
   const list = [{
     spawn(b2, e2) {
       P.t0 = b2.time; P.stageAt = b2.time;
-      // 同时攻击防御最高的两个单位, chosen as the swing starts (`_selectTargetTiming` 0); its strike lays dslily_attack[damage] on them
+      // 同时攻击防御最高的两个单位, the highest 嘲讽 before that (`_sortByTauntAtLast` 1), chosen as the swing starts (`_selectTargetTiming` 0); its strike lays dslily_attack[damage] on them
       e2.profile.maxTargets = 2;
-      e2.profile.pick = (found) => found.sort((p, q) => q.s.def - p.s.def || aggroCmp(p, q)).slice(0, 2);
+      e2.profile.pick = (found) => found.sort((p, q) => (q.s.taunt || 0) - (p.s.taunt || 0) || q.s.def - p.s.def || aggroCmp(p, q)).slice(0, 2);
       e2.profile.deferHit = true; e2.profile.shot = 'enemy';
     },
     attack(c, b2, e2) {
