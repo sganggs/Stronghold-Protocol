@@ -200,6 +200,13 @@ test('炎国短刀: timed deployment skill adds one stack per deployment, includ
   }
 });
 
+test('迅捷作战粮 bypasses a recovery lock on deployment', () => {
+  const h = fight({ units: [{ chessId: 't_op', row: 10, col: 3, items: [A('3_05')] }] });
+  h.b.on('deploy', ({ unit }) => h.b.addBuff(unit, { key: 'lock', flags: { noSp: true } }), { priority: 1000 });
+  h.step();
+  close(h.unit('t_op').skill.sp, 3, 'forced SP');
+});
+
 test('迅捷作战粮: on deploy SP +3 / +6, plus as much per other operator sharing a bond', () => {
   for (const [id, each] of [[A('3_05'), 3], [B('3_05'), 6]]) {
     const ops = { t_op: op('t_op', { bonds: ['swiftShip'] }), t_a: op('t_a', { bonds: ['swiftShip'] }), t_b: op('t_b', { bonds: ['yanShip'] }) };

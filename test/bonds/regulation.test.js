@@ -3105,3 +3105,18 @@ describe('规程·序列Ⅰ bonds', { concurrency: 1 }, () => {
     h.invariants();
   });
 });
+
+test('迅捷 SP bypasses a separate recovery lock at skill end', (t) => {
+  const h = fight(t, {
+    bonds: { swiftShip: bond(1, 300, 1) },
+    pieces: [piece('reg_sw', ['swiftShip'], { col: 4, skill: { spCost: 100, duration: 10, skillType: 'MANUAL', initSp: 0 } })],
+  });
+  h.step();
+  const u = h.unit('reg_sw');
+  assert.ok(u.skill.activate('test', { free: true }));
+  u.skill.sp = 0;
+  h.b.addBuff(u, { key: 'lock', flags: { noSp: true } });
+  u.skill.end('test');
+  close(u.skill.sp, 27, 'forced grant');
+  assert.equal(u.skill.gainSp(1, 'time'), 0);
+});

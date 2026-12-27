@@ -572,8 +572,9 @@ export function install(battle) {
       const lv = L(battle, st, ID.swift);
       const p = prob(bb, lv);
       let gained = 0;
-      if (st.members[ID.swift].has(u) && battle.rng() < p) gained += u.skill.gainSp(num(bb.normal_sp), 'bond');
-      if (lv >= num(bb.power_bond_stack_cnt, Infinity) && battle.rng() < p) gained += u.skill.gainSp(num(bb.power_sp), 'bond');
+      // act1autochess_bond_eff_swift: both ModifySp actions set _forceFlag.
+      if (st.members[ID.swift].has(u) && battle.rng() < p) gained += u.skill.gainSp(num(bb.normal_sp), 'bond', false, { ignoreLock: true });
+      if (lv >= num(bb.power_bond_stack_cnt, Infinity) && battle.rng() < p) gained += u.skill.gainSp(num(bb.power_sp), 'bond', false, { ignoreLock: true });
       if (gained > 0) fxOn(battle, 'sp', u, 'bond:swiftShip', 'proc', { n: gained });
     });
   }
