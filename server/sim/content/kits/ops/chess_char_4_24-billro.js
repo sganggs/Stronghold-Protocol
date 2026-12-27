@@ -11,6 +11,18 @@ const BILLRO_S3_RAMP = 20;
 const BILLRO_MARK = 'billro:mark';
 const BILLRO_MARK_MAX = 5;
 
+/**
+ * 蓄力 (all three skills): the cast is charged with every charge stored (activate took one), and any cast spends all her 技力 —
+ * the official term's "任何时候开启均消耗全部技力" (gamedata_const `ba.charged`; the client's billro_talent_enhance_judge ends in
+ * ClearCharacterSp). Sets `mem.billroCharged` until the skill ends.
+ */
+function chargedCast(unit, skill) {
+  unit.mem.billroCharged = skill.maxCharges > 1 && skill.charges + 1 >= skill.maxCharges;
+  skill.charges = 0;
+  skill.sp = 0;
+  return unit.mem.billroCharged;
+}
+
 export default withDefaults({
   // ===== 卡涅利安 (phalanx) S2 沙缚镣锁 — faster attacks on every enemy in range (the trait's 群体法术伤害), 0.3 s
   //       sluggish on each; charged: ATK +10 % and bind; talents
@@ -30,7 +42,6 @@ export default withDefaults({
     const keepDef = num(tb['billro_e_002[buff].def'], 0), keepRes = num(tb['billro_e_002[buff].magic_resistance'], 0);
     const S1 = isSel(def, 'skchr_billro_1'), S2 = isSel(def, 'skchr_billro_2'), S3 = isSel(def, 'skchr_billro_3');
     const g = grid(def.skill?.rangeGrid);
-    const isCharged = (skill) => skill.maxCharges > 1 && skill.charges + 1 >= skill.maxCharges; // cast with every charge stored
     return {
       // charged S1: the skill-off trait's 不攻击 stays in force while the skill lasts (PRTS S1 备注) — no attack at all
       trait: S1 ? { canAttack: (battle, u) => !(skillActive(u) && u.mem.billroCharged) } : null,
@@ -41,7 +52,7 @@ export default withDefaults({
           allyTargets: false,
           mods: { atkPct: num(bb.atk), defPct: num(bb.def) },
           onStart({ battle, unit, skill }) {
-            unit.mem.billroCharged = isCharged(skill);
+            chargedCast(unit, skill);
             // 蓄力额外效果：特性效果在技能期间继续生效 (the profession removes its own guard buff when a skill starts; the
             // kit trait's canAttack keeps the trait's 不攻击)
             if (unit.mem.billroCharged) battle.addBuff(unit, { key: 'billro:s1guard', mods: { defPct: num(unit.profile?.guardDef, 2), resFlat: num(unit.profile?.guardRes, 20) } });
@@ -55,8 +66,7 @@ export default withDefaults({
           kind: 'duration',
           mods: { batPct: batFlat(def, bb.base_attack_time) },
           onStart({ battle, unit, skill }) {
-            const charged = isCharged(skill);
-            unit.mem.billroCharged = charged;
+            const charged = chargedCast(unit, skill);
             if (charged) battle.addBuff(unit, { key: 'billro:charged', mods: { atkPct: num(bb.atk, 0.1) } });
             battle.fx(charged ? 'sandChainsCharged' : 'sandChains', { x: unit.x, y: unit.y, id: unit.id, charged: charged || undefined });
           },
@@ -66,7 +76,7 @@ export default withDefaults({
           kind: 'duration',
           targeting: g ? { rangeGrid: g } : undefined,
           onStart({ battle, unit, skill }) {
-            unit.mem.billroCharged = isCharged(skill);
+            chargedCast(unit, skill);
             unit.mem.billroRamp = 0;
             unit.mem.billroMarked = new Set();
             battle.addBuff(unit, { key: 'billro:s3atk', mods: { atkPct: 0 } });
@@ -94,8 +104,7 @@ export default withDefaults({
         kind: 'duration',
         mods: { batPct: batFlat(def, bb.base_attack_time) },
         onStart({ battle, unit, skill }) {
-          const charged = isCharged(skill);
-          unit.mem.billroCharged = charged;
+          const charged = chargedCast(unit, skill);
           if (charged) battle.addBuff(unit, { key: 'billro:charged', mods: { atkPct: num(bb.atk, 0.1) } });
           battle.fx(charged ? 'sandChainsCharged' : 'sandChains', { x: unit.x, y: unit.y, id: unit.id, charged: charged || undefined });
         },
@@ -105,8 +114,7 @@ export default withDefaults({
         { install(battle, unit) { // 生命之餐: every skill start heals 40 % max HP (×2 when charged)
           battle.on('skillStart', (c) => {
             if (c.unit !== unit) return;
-            const charged = isCharged(c.skill);
-            battle.heal(unit, unit, unit.s.maxHp * (charged ? num(t0['billro_t_1[enhance].heal_scale'], 0.8) : num(t0.heal_scale, 0.4)), { self: true });
+            battle.heal(unit, unit, unit.s.maxHp * (unit.mem.billroCharged ? num(t0['billro_t_1[enhance].heal_scale'], 0.8) : num(t0.heal_scale, 0.4)), { self: true });
           }, { owner: unit });
         } },
         { install(battle, unit) { // 蓄势待发: +0.6 SP/s once a charge is stored

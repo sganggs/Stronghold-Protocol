@@ -74,7 +74,12 @@ export default withDefaults({
         kind: (def.skill?.maxCharges ?? 1) > 1 ? 'charges' : 'instant',
         cast: 'client',   // the burst on the clip's strike frame, on the enemies in range as it starts (§37.548)
         aim: ({ battle, unit }) => targetsInRange(battle, unit),
-        onStart({ unit, skill }) { unit.mem.gnosisCharged = skill.maxCharges > 1 && skill.charges + 1 >= skill.maxCharges; }, // cast with every charge stored
+        onStart({ unit, skill }) {
+          unit.mem.gnosisCharged = skill.maxCharges > 1 && skill.charges + 1 >= skill.maxCharges; // cast with every charge stored
+          // 蓄力 "任何时候开启均消耗全部技力" (gamedata_const `ba.charged`; the client's gnosis_s_2_enhance_judge: ClearCharacterSp)
+          skill.charges = 0;
+          skill.sp = 0;
+        },
         onCast({ battle, unit, targets }) {
           const charged = unit.mem.gnosisCharged;
           for (const e of targets) {

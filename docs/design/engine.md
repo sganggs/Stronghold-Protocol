@@ -192,6 +192,9 @@ rear-only effect classification. Other weights and unrecorded rear angles use th
 ### 5.6 Skills (skills.js + kits)
 
 SP: `spType` `INCREASE_WITH_TIME` (+`spRecovery`/s), `INCREASE_WHEN_ATTACK` (+1 per attack), `INCREASE_WHEN_TAKEN_DAMAGE` (+1 per hit taken); starts at `initSp`; no SP gain while a duration skill is active. `maxChargeTime > 1` ⇒ charges.
+A 蓄力 skill (the text's `ba.charged` term: 卡涅利安 S1–S3, 灵知 S2, 流明 S2, 斥罪 S1, 假日威龙陈 S2) is cast charged with
+every charge stored, and any cast of it, charged or not, spends all the 技力 — the stored charges and the SP towards the
+next one ("任何时候开启均消耗全部技力"). 薇薇安娜 S1 and 重岳 S1 empty it with the charged cast only.
 
 波登可 S2 (§37.535, PR #1113, every version) selects on activation. The cast holds SP for the 1.1 s clip and throws at
 0.7 s. Only the bottle's arrival creates the 5 s cloud — the bottle's own hit circle, so enemies are taken by collider
