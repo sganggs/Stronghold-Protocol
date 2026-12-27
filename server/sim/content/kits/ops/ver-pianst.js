@@ -2,7 +2,8 @@
 // 回声 reflects atk_scale × his current ATK when he takes arts. magic_resistance on S1 is a multiplier (0.65 → ×1.65),
 // not +65 RES. S2's fxbound keys are VFX and are not simulated. `interval` s (18.6) into S2 he stops attacking and starts his
 // closing blow (pianst_s_2_buff_2: a mode without attacks, then FinalAttack), which lands `_preDelay` later, before the skill's
-// end at 20 s; a skill ended before that has none, and a stun cuts it. It hits the 3×3 he stands in
+// end at 20 s. Whether he can attack is asked once, as the blow starts (`_checkCanUseAblityFlag`): a stun after that stops nothing. A skill
+// ended before the hit has none. It hits the 3×3 he stands in
 // [ASSUMED: 周围 includes his own tile; the 8-neighbour ring would miss an enemy he is blocking].
 
 import { enemiesInGrid, num, statBuff, talentBb, traitBb } from '../shared/tier1.js';
@@ -39,8 +40,10 @@ function pianst(_bb, chess, def) {
       onStart({ battle, unit }) { unit.mem.pianstFinal = { at: battle.tickCount + reachTicks(num(sbb.interval, 18.6) / TICK), on: false }; },
       onTick({ battle, unit }) {
         const f = unit.mem.pianstFinal, t = battle.tickCount - f.at;
-        if (t === 0) battle.addBuff(unit, { key: FINAL, flags: { disarm: true }, tags: ['skill'] });
-        f.on = (t === 0 || f.on) && unit.canAct;
+        if (t === 0) {
+          f.on = unit.canAct && !unit.s.flags.disarm;
+          battle.addBuff(unit, { key: FINAL, flags: { disarm: true }, tags: ['skill'] });
+        }
         if (t !== FINAL_WIND || !f.on) return;
         const amount = unit.s.atk * num(sbb.atk_scale, 1);
         for (const e of enemiesInGrid(battle, unit, GRID3)) {

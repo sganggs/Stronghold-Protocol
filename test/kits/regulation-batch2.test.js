@@ -742,6 +742,30 @@ test('pianst S2 stacks and bursts the enemy on his tile', () => {
   approx(lost(before, e), 700 * 1.7, 1e-4, 'one burst');
 });
 
+test('pianst S2 closing blow: able to attack as it starts, or none; a stun after that does not stop it', () => {
+  /** Whether the blow lands with `then` applied `at` s into the skill. */
+  const lands = (at, then) => {
+    const h = battle([op(1, ID.pianst, 5, 1)]);
+    const e = foe(h.battle, 9, 5, { atk: 0, hp: 200000 });
+    h.battle.on('battleStart', () => { h.unit(1).atkCd = 999; });
+    h.step();
+    const u = h.unit(1);
+    e.atkCd = 999;
+    assert.ok(open(u));
+    h.run(at);
+    then(h.battle, u);
+    const before = e.hp;
+    assert.ok(h.runUntil(() => !u.skill.active, 20 - at + 0.1));
+    return e.hp < before;
+  };
+  const stun = (duration) => (b, u) => b.applyStatus(u, 'stun', { duration });
+  assert.equal(lands(18.4, () => {}), true);
+  assert.equal(lands(18.8, stun(1)), true, 'stunned in the wind-up');
+  assert.equal(lands(18.4, stun(0.4)), false, 'stunned as it starts');
+  assert.equal(lands(18.4, (b, u) => b.addBuff(u, { key: 'test:disarm', duration: 0.4, flags: { disarm: true } })), false, 'disarmed as it starts');
+  assert.equal(lands(17.5, stun(0.5)), true, 'a stun over by then');
+});
+
 test('pianst S2 ended before its closing blow has none', () => {
   const h = battle([op(1, ID.pianst, 5, 1)]);
   const e = foe(h.battle, 9, 5, { atk: 0, hp: 20000 });
