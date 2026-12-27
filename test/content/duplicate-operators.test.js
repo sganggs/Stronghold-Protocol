@@ -107,7 +107,7 @@ test('玛恩纳 S3 未照耀的荣光: one mark per enemy — a Kazimierz attack
   done(h);
 });
 
-test('烛煌 S1 炙手之援: one aura per carrier, a second cast extends the first; S2 沸血燎原: one burning ground per enemy, the first copy\'s', () => {
+test('烛煌 S1 炙手之援: one aura per carrier, a second cast extends the first; S2 沸血燎原: one burning ground per enemy, gone from it when either skill ends', () => {
   const id = 'chess_char_5_03_a';
   const pair = (skillIndex) => field([{ uid: 1, chessId: id, row: 10, col: 3, skillIndex }, { uid: 2, chessId: id, row: 9, col: 3, skillIndex }]);
   const h = pair(0), [a, b] = [h.unit(1), h.unit(2)], carrier = a;
@@ -134,8 +134,25 @@ test('烛煌 S1 炙手之援: one aura per carrier, a second cast extends the fi
   assert.deepEqual(held(f, 'blaze2:ground'), []);
   const m = burns().length;
   g.run(2);
-  assert.deepEqual(held(f, 'blaze2:ground').map((x) => x.source), [d]);
-  assert.ok(burns().length > m && burns().slice(m).every((x) => x.source === d));
+  assert.deepEqual(held(f, 'blaze2:ground'), [], 'the other\'s fire does not take over by itself');
+  assert.equal(burns().length, m);
+  // it steps off the tile and on again
+  const x = f.x;
+  f.x = x + 3;
+  g.step();
+  f.x = x;
+  g.step();
+  assert.deepEqual(held(f, 'blaze2:ground').map((b) => b.source), [d]);
+  assert.equal(burns().length, m + 1, 'a hit at once');
+  // or an attack of hers lands on the tile
+  assert.ok(c.skill.activate('test', { free: true }));
+  g.begun(c);
+  c.skill.end('test');
+  assert.deepEqual(held(f, 'blaze2:ground'), []);
+  d.mem.blazeStruck.add(10 * COLS + 4);
+  g.step();
+  assert.deepEqual(held(f, 'blaze2:ground').map((b) => b.source), [d]);
+  assert.ok(burns().slice(m).every((b) => b.source === d));
   done(g);
 });
 

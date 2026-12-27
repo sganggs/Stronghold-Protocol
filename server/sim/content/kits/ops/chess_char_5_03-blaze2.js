@@ -39,7 +39,10 @@ export default {
   // its own clock (blaze2_s_2[on_tile] sits on the enemy; [ASSUMED] the next burning tile starts it anew) (the tiles burn
   // until the skill ends [ASSUMED: no duration in the data]). Two 烛煌: one aura per carrier, a second cast extends the
   // first (blaze2_s_1: `overrideType` EXTEND); one burning ground per enemy, the first tile's owner slows and burns it
-  // (blaze2_s_2[on_tile]). Module PRI-Y (elite): SP +0.2/s while an enemy in range is in an element burst.
+  // (blaze2_s_2[on_tile]). When either skill ends every enemy is rid of it (blaze2_s_2[finish], whoever put it on); the
+  // other's tiles still burn, and one takes hold again as an attack of hers lands on it or an enemy steps on it. One who
+  // leaves the field takes only her own with her [ASSUMED]. Module PRI-Y (elite): SP +0.2/s while an enemy in range is in an
+  // element burst.
   chess_char_5_03_a: (bb, chess, def) => {
     const t0 = talent(chess, 0), t1 = talent(chess, 1), tb = traitBb(chess), tm = talent(chess, -1);
     const talentBbs = (chess?.talents || []).map((t) => t?.bb).filter((b) => b && typeof b === 'object');
@@ -51,10 +54,14 @@ export default {
     const lose = num(bb.lose_hp_scale);
     /** S2's burning ground: the slow while an enemy is on it, a hit at once on the tile it steps on, then every second while it stays. */
     const burnGround = (battle, unit) => {
-      const tiles = unit.mem.blazeTiles, clocks = unit.mem.blazeOn;
+      const tiles = unit.mem.blazeTiles, clocks = unit.mem.blazeOn, struck = unit.mem.blazeStruck;
       if (!tiles || !clocks) return;
       for (const e of battle.enemies) {
-        const keys = tiles.size && e.alive && !e.hidden && !e.isFlying ? bodyKeys(e).filter((k) => tiles.has(k)) : [];
+        const on = tiles.size && e.alive && !e.hidden && !e.isFlying ? bodyKeys(e).filter((k) => tiles.has(k)) : [];
+        // the tiles it stands on whose fire a finished skill took off it: until it is struck there or steps on anew
+        const out = (unit.mem.blazeOut.get(e.id) ?? []).filter((k) => on.includes(k) && !struck.has(k));
+        if (out.length) unit.mem.blazeOut.set(e.id, out); else unit.mem.blazeOut.delete(e.id);
+        const keys = on.filter((k) => !out.includes(k));
         if (keys.length) holdEffect(battle, unit, e, GROUND_KEY, { mods: { moveMul: Math.max(0, 1 + num(bb.move_speed)) } });
         else releaseEffect(battle, unit, e, GROUND_KEY);
         if (!keys.length || e.findBuff(GROUND_KEY)?.source !== unit) { clocks.delete(e.id); continue; }
@@ -64,6 +71,20 @@ export default {
         st.next += 1;
         const d = battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale), type: 'arts', isSkill: true, tags: ['skill', 'blazeGround'] });
         if (d > 0 && e.alive) battle.dealDamage(unit, e, { type: 'element', element: 'burn', amount: d * num(bb.element_damage_scale), tags: ['skill', 'blazeGround'] });
+      }
+      struck.clear();
+    };
+    /** S2 over: its own fire goes out, and every enemy loses the effect of the other 烛煌s' fires it stands on. */
+    const quench = (battle, unit) => {
+      const others = battle.allyUnits.filter((u) => u !== unit && u.mem.blazeTiles);
+      for (const e of battle.enemies) {
+        const held = e.findBuff(GROUND_KEY);
+        if (held) battle.removeBuff(e, held);
+        for (const u of others) {
+          const on = bodyKeys(e).filter((k) => u.mem.blazeTiles.has(k));
+          if (on.length) u.mem.blazeOut.set(e.id, on);
+          u.mem.blazeOn.delete(e.id);
+        }
       }
     };
     return {
@@ -93,15 +114,19 @@ export default {
           targeting: skillRange(chess, def, { maxTargets: Math.max(1, num(bb['attack@max_target'], 3)) }),
           attack: {
             onEachHit({ unit, target }) {
-              if (target && target.side === 'enemy') unit.mem.blazeTiles?.add(Math.round(target.y) * COLS + Math.round(target.x));
+              if (!target || target.side !== 'enemy' || !unit.mem.blazeTiles) return;
+              const key = Math.round(target.y) * COLS + Math.round(target.x);
+              unit.mem.blazeTiles.add(key);
+              unit.mem.blazeStruck.add(key);
             },
           },
-          onStart({ unit }) { unit.mem.blazeTiles = new Set(); unit.mem.blazeOn = new Map(); },
+          onStart({ unit }) { unit.mem.blazeTiles = new Set(); unit.mem.blazeOn = new Map(); unit.mem.blazeStruck = new Set(); unit.mem.blazeOut = new Map(); },
           onTick({ battle, unit }) { burnGround(battle, unit); },
           onAttack({ battle, unit }) { battle.loseHp(unit, unit.s.maxHp * num(bb['attack@hp_ratio']), { source: unit }); },
           onEnd({ battle, unit }) {
             unit.mem.blazeTiles = null;
-            for (const e of battle.enemies) releaseEffect(battle, unit, e, GROUND_KEY);
+            // one who leaves the field takes only her own fire with her
+            if (unit.alive) quench(battle, unit); else for (const e of battle.enemies) releaseEffect(battle, unit, e, GROUND_KEY);
           },
         }),
       }),
