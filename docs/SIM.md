@@ -753,9 +753,10 @@ attackClipsOf), with the client's timing beside it (docs/ASSETS.md "Attack timin
 is the attack the swing started — its profile then: a skill attack stays one if the skill ends during the wind-up, a "next attack" cast meanwhile waits
 for the next swing; the unit's stats are read at the hit. An operator's attack of several hits (`hits`, `hitsFn`: 陈, 风笛 S3, 至简 S2 …) makes
 each on its own strike frame of the clip (`attackAnim` / `skillAnims` `more`) or `gap` s after the one before (`unit.volley`, `volleyTick`), on
-the targets of the first that still stand; without either they come at once. How many they are is settled with the first hit; they share the attack's id and damage
-rolls. The `attack` hook, its SP and bullet come with the first hit (a "next attack": with the last, as its skill ends); statuses, splash,
-chain, `onEachHit` and `onHit` once, with the last hit or the one the target falls to [ASSUMED]. What breaks the attack off — a stun, 缴械,
+the targets of the first that still stand; without either they come at once. How many they are is settled with the first hit; they share the attack's id.
+The `attack` hook, its SP and bullet come with the first hit (a "next attack": with the last, as its skill ends). Each hit is whole: it rolls
+its own damage, and brings its own statuses, splash, chain, `onEachHit` and `onHit` (ctx `hit` 0 …, `last`; 山 S3 pushes with the last only,
+信仰搅拌机 S1 reloads with the first). A talent rolled as the attack starts (`beforeAttack`: 山's 巨力重拳) holds for all of them. What breaks the attack off — a stun, 缴械,
 a cast, another mode — costs the hits still to come. Kit-made attacks (`forceAttack`) strike at once; a kit's own attack loop asks
 `attackDue` / `attackUnused` and starts the interval with `restartAttackCycle`. SkillSpec `attack.attackTime` (s) gives a skill's attacks a time of their
 own that the attack speed does not change (逻各斯 S2).
@@ -1608,6 +1609,7 @@ Element conventions of the kits (user playtest #5 #3; official term dictionary: 
             onStrike(ctx),                        // after each of the `hits` on the main target, ctx += { strike: 0 … }
             onEachHit(ctx) },                     // per victim: main, every splash / chain victim — ctx += { dealt, kind:'main'|'splash'|'chain', isSplash, isChain, main, attackId }
                                                   // (overrides the profession profile while active; profiles may define onEachHit(b, u, victim, hctx) too)
+                                                   // hits that come one after another: `onHit` and `onEachHit` with every one of them, ctx += { hit: 0 …, last }
   onStart(ctx), onEnd(ctx) /* mods & range still applied */, onHit(ctx), onAttack(ctx) /* ctx.noAmmo */, onTick(ctx),
 }
 ctx = { battle, unit, skill, bb, target?, dealt?, heal?, targets?, dt?, reason?, x?, y? }

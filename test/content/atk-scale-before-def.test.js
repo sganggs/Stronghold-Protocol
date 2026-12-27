@@ -114,10 +114,10 @@ test('寒芒克洛丝 中的: atk_scale is this attack\'s ATK, before DEF', (t) 
   finish(h);
 });
 
-test('风笛 精密填弹: the boosted attack\'s ATK is raised before DEF', (t) => {
+test('风笛 精密填弹: the boosted hit\'s ATK is raised before DEF', (t) => {
   use(t, DEFAULT);
   const { h, unit, enemy } = field(DEFAULT, 'chess_char_4_07_a');
-  unit.mem.bpBoost = true;
+  forceProc(h);
   const scale = unit.def.talents[0].bb.atk_scale;
   assertPreDef('bpipe', strike(h, unit, enemy), scale);
   finish(h);

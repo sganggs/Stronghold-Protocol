@@ -559,9 +559,9 @@ export function performAttack(b, u, prof, targets, opts = null) {
     if (flight && foe && prof.projectile === 'boomerang') {
       throwBoomerang(b, u, prof, t, info);
     } else if (later && foe && attackHits(b, u, prof, info) > 1) {
-      const count = Math.max(info.hits, prof.funnelMul && i === 0 ? bodyHitsOf(prof) : 0), roll = { count };
-      shots.push({ target: t, seq: t.deploySeq, count, info: { ...info, roll } });
-      fire(t, { ...info, roll, k: 0 });
+      const count = Math.max(info.hits, prof.funnelMul && i === 0 ? bodyHitsOf(prof) : 0);
+      shots.push({ target: t, seq: t.deploySeq, count, info: { ...info, count } });
+      fire(t, { ...info, count, k: 0 });
     } else if (flight && foe) {
       fire(t, info);   // projectiles land even if the shooter died meanwhile (damage is credited to it)
     } else {
@@ -638,10 +638,9 @@ function throwBoomerang(b, u, prof, t, info) {
 
 /** Apply one attack hit (called on impact for projectiles). `target` may be null (splash on a dead target's spot). */
 export function resolveHit(b, u, prof, target, info, x, y) {
-  // one hit (`k`) of an attack whose hits come one after another: they share the attack's damage rolls; the rest of the attack — its
-  // statuses, splash, chain and the kits' callbacks — comes once, with the last hit or the one the target falls to [ASSUMED]
-  const roll = info.roll ?? null;
-  if (roll?.over) return;
+  // Of an attack whose hits come one after another this is one hit (`k` of `count`), whole: its own damage rolls, statuses, splash,
+  // chain and kit callbacks. What a skill gives once an attack asks for the first (`hit` 0) or the `last`.
+  const k = info.k ?? null, which = { hit: k ?? 0, last: k == null || k === info.count - 1 };
   const atk = u.s.atk;
   const scale = (prof.atkScale ?? 1) * u.s.atkScaleMul;
   let dealtTotal = 0;
@@ -651,7 +650,7 @@ export function resolveHit(b, u, prof, target, info, x, y) {
   // per-victim callbacks (main target, every splash / chain victim): profile `onEachHit(b, u, victim, hctx)` and
   // SkillSpec `attack.onEachHit(ctx)` — `attack.onHit` stays once per attack with the main target
   const each = prof.onEachHit || prof.skillOnEachHit ? (victim, dealt, kind) => {
-    const hc = { dealt, kind, isSplash: kind === 'splash', isChain: kind === 'chain', main: target, attackId, isSkill: info.isSkill };
+    const hc = { dealt, kind, isSplash: kind === 'splash', isChain: kind === 'chain', main: target, attackId, isSkill: info.isSkill, ...which };
     if (prof.onEachHit) b._safe(() => prof.onEachHit(b, u, victim, hc), 'profile.onEachHit', u);
     if (prof.skillOnEachHit && u.skill) {
       const fn = prof.skillOnEachHit;
@@ -660,22 +659,20 @@ export function resolveHit(b, u, prof, target, info, x, y) {
   } : null;
   if (target && target.alive) {
     let mulT = skillMul;
-    if (roll?.mul != null) mulT = roll.mul;
-    else if (prof.dmgMul) { const m = typeof prof.dmgMul === 'function' ? prof.dmgMul(b, u, target) : prof.dmgMul; if (Number.isFinite(m)) mulT *= m; }
-    const funnelMul = roll?.funnel ?? (prof.funnelMul ? prof.funnelMul(b, u, target) : 1);
-    if (roll) { roll.mul = mulT; roll.funnel = funnelMul; }
+    if (prof.dmgMul) { const m = typeof prof.dmgMul === 'function' ? prof.dmgMul(b, u, target) : prof.dmgMul; if (Number.isFinite(m)) mulT *= m; }
+    const funnelMul = prof.funnelMul ? prof.funnelMul(b, u, target) : 1;
     // Unreleased drones are additional damage on the caster's attack (PRTS 驭械术师), including a skill that only
     // buffs or retargets that attack. `info.isSkill` is set for every attack or targeting override, so it must not
     // decide this. `funnelBodyHits === 0` is the drone-only opt-out (the ramp stays inside the hits, no body).
-    // A volley shares one talent roll and attackId; extra drones never duplicate the body.
-    // [ASSUMED] Body instances precede additions at the existing projectile impact; a multi-hit volley keeps one ramp.
+    // A volley shares one attackId; extra drones never duplicate the body.
+    // [ASSUMED] Body instances precede additions at the existing projectile impact; hits that come at once keep one ramp.
     const attachedFunnel = !!prof.funnelMul && prof.funnelBodyHits !== 0;
     if (!attachedFunnel) mulT *= funnelMul;
-    const total = attackHits(b, u, prof, info), from = roll ? info.k : 0, to = (n) => (roll ? Math.min(n, info.k + 1) : n);
+    const total = attackHits(b, u, prof, info), from = k ?? 0, to = (n) => (k == null ? n : Math.min(n, k + 1));
     // `hitDmgMul` (professions.js header): each instance's 伤害倍率 — the DamageInfo `mul`, after DEF / RES — and only the
     // first instance may give 受击回复 (砾's two 50 % hits, PRTS 砾 特性备注)
     const split = Number.isFinite(prof.hitDmgMul) && prof.hitDmgMul > 0 ? prof.hitDmgMul : null;
-    let dealtMain = roll?.dealt ?? 0;
+    let dealtMain = 0;
     if (attachedFunnel && info.index === 0) {
       for (let h = from; h < to(bodyHitsOf(prof)) && target.alive; h++) { // loop-cap: funnelBodyHits ≤ PLUGIN_TIMES_MAX
         dealtMain += b.dealDamage(u, target, { amount: atk * scale * mulT, type: baseType,
@@ -689,16 +686,11 @@ export function resolveHit(b, u, prof, target, info, x, y) {
       dealtMain += b.dealDamage(u, target, d);
       if (prof.onStrike && target.alive) b._safe(() => prof.onStrike({ battle: b, unit: u, target, strike: h }), 'skill.attack.onStrike', u);
     }
-    if (roll) {
-      roll.dealt = dealtMain;
-      if (info.k < roll.count - 1 && target.alive) return;
-    }
     dealtTotal += dealtMain;
     if (prof.onHitStatus && target.alive) b.applyStatus(target, prof.onHitStatus.key, { duration: prof.onHitStatus.duration, source: u, value: prof.onHitStatus.value });
     if (each) each(target, dealtMain, 'main');
     x = target.x; y = target.y;
   }
-  if (roll) roll.over = true;
   // splash: a 中点判定 radius around the target's position — a huge enemy counts by its 判定中心 (Battle.enemiesInRadius)
   if (prof.splashRadius > 0 && (!info.fortressMelee || prof.fortressMeleeSplash)) {
     const r = prof.splashRadius;
@@ -736,15 +728,15 @@ export function resolveHit(b, u, prof, target, info, x, y) {
     }
     if (prof.chain.sluggish && target.alive) b.applyStatus(target, 'sluggish', { duration: prof.chain.sluggish, source: u });
   }
-  const hctx = { dealt: dealtTotal, x, y, isSkill: info.isSkill };
+  const hctx = { dealt: dealtTotal, x, y, isSkill: info.isSkill, ...which };
   if (prof.afterHit) b._safe(() => prof.afterHit(b, u, target, hctx), 'profile.afterHit', u);
   if (prof.skillOnHit && u.skill) {
     const fn = prof.skillOnHit;
-    b._safe(() => fn({ battle: b, unit: u, skill: u.skill, bb: u.skill.bb, target, dealt: dealtTotal, x, y }), 'skill.attack.onHit', u);
+    b._safe(() => fn({ battle: b, unit: u, skill: u.skill, bb: u.skill.bb, target, dealt: dealtTotal, x, y, ...which }), 'skill.attack.onHit', u);
   }
   if (u.skill && u.skill.active && u.skill.spec.onHit) {
     const fn = u.skill.spec.onHit;
-    b._safe(() => fn({ battle: b, unit: u, skill: u.skill, bb: u.skill.bb, target, dealt: dealtTotal, x, y }), 'skill.onHit', u);
+    b._safe(() => fn({ battle: b, unit: u, skill: u.skill, bb: u.skill.bb, target, dealt: dealtTotal, x, y, ...which }), 'skill.onHit', u);
   }
 }
 

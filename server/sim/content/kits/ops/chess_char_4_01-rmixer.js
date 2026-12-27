@@ -37,7 +37,8 @@ export default withDefaults({
           kind: instantKind(def),
           attack: {
             atkScale: num(bb.atk_scale, 1.3), hits: 3,
-            onHit({ battle, unit }) {
+            onHit({ battle, unit, hit }) {
+              if (hit > 0) return;   // one reload an attack, with its first shot
               const n = num(bb.charge, 1);
               const cand = battle.alliesInRadius(unit.x, unit.y, 1.5, unit.ownerId)
                 .filter((a) => a !== unit && a.kind === 'op' && nationOf(a) === 'laterano' && a.skill && a.skill.active && a.skill.kind === 'ammo')

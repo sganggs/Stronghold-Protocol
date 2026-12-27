@@ -283,18 +283,24 @@ test('风笛 S2: next attack 145 % twice; 精密填弹 extra target ×1.3; 军�
   const u = h.unit(id), fl = h.unit('chess_char_4_19_a');
   approx(fl.skill.sp, D('chess_char_4_19_a').skill.initSp + t1.sp, 0.1, '焰尾 initial SP +6');
   assert.equal(u.skill.activations, 1, '风笛 starts with a charge (0 + 6 SP) and uses it on her first attack');
-  h.run(30);
+  h.run(90);
   const atk = u.s.atk;
   const byAttack = new Map();
   for (const c of dmgBy(h, u)) (byAttack.get(c.dmg.attackId) ?? byAttack.set(c.dmg.attackId, []).get(c.dmg.attackId)).push(c);
   const sk = [...byAttack.values()].filter((l) => l.some((c) => c.dmg.isSkill));
   assert.ok(sk.length >= 2, 'skill attacks');
+  const extra = (c) => c.dmg.tags.includes('bpipe:extra');
+  let mixed = 0;
   for (const l of sk) {
-    const perTarget = l.length / new Set(l.map((c) => c.target.id)).size;
-    assert.equal(perTarget, 2, 'hits twice');
-    const boosted = new Set(l.map((c) => c.target.id)).size === 2;
-    approx(l[0].amount, atk * bb.atk_scale * (boosted ? t0.atk_scale : 1), 1e-6);
+    const main = l.filter((c) => !extra(c)), others = l.filter(extra);
+    assert.equal(main.length, 2, 'hits twice');
+    const crit = main.map((c) => Math.abs(c.amount - atk * bb.atk_scale * t0.atk_scale) < 1e-6);
+    main.forEach((c, i) => approx(c.amount, atk * bb.atk_scale * (crit[i] ? t0.atk_scale : 1), 1e-6));
+    assert.equal(others.length, crit.filter(Boolean).length, 'one strike on another enemy with each boosted hit');
+    for (const c of others) { assert.notEqual(c.target, main[0].target); approx(c.amount, atk * t0.atk_scale, 1e-6, 'without the skill\'s multiplier'); }
+    if (crit[0] !== crit[1]) mixed++;
   }
+  assert.ok(mixed > 0, 'each hit rolls for itself');
   const normal = [...byAttack.values()].filter((l) => !l.some((c) => c.dmg.isSkill));
   const boosted = normal.filter((l) => new Set(l.map((c) => c.target.id)).size === 2);
   assert.ok(boosted.length > 0, '25 % extra-target attacks happen');

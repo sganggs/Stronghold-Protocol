@@ -4,6 +4,9 @@
 import { sortEnemyTargets } from '../../../targeting.js';
 import { num, tbb, batFlat, alt, withDefaults } from '../shared/tier4.js';
 
+/** The strike of 精密填弹 on another enemy: no roll of its own, no share of the skill's multiplier. */
+const EXTRA = 'bpipe:extra';
+
 export default withDefaults({
   // ===== 风笛 (charger) S2 高效冲击 — next attack 145 % ×2 (charges); talents 精密填弹 / 军事传统
   //       S1 迅捷打击·γ型; S3 闭膛连发 (BAT +0.7 s, block +1, ATK/DEF up, triple hits); module CHG-Y (“棍棒与口袋”):
@@ -37,19 +40,15 @@ export default withDefaults({
       },
       skill: s2(),
       talents: [
-        { install(battle, unit) { // 精密填弹: 25 % → ×1.3 and one extra target
-          battle.on('beforeAttack', (c) => {
-            if (c.attacker !== unit) return;
-            unit.mem.bpBoost = battle.rng.chance(num(t0.prob, 0.25));
-            if (!unit.mem.bpBoost) return;
-            const extra = battle.enemiesInKeys(unit.rangeKeys, unit, c.profile).filter((e) => !c.targets.includes(e));
-            sortEnemyTargets(battle, unit, extra, c.profile?.priority ?? null);
-            if (extra[0]) c.targets = [...c.targets, extra[0]];
+        { install(battle, unit) { // 精密填弹: every hit rolls 25 % → ATK ×1.3, before DEF, and a strike of ATK ×1.3 on one other enemy
+          const scale = num(t0.atk_scale, 1.3);
+          battle.on('hit', (c) => {
+            if (c.source !== unit || !c.dmg.isAttack || c.dmg.tags?.includes(EXTRA) || !battle.rng.chance(num(t0.prob, 0.25))) return;
+            c.dmg.amount *= scale;
+            const extra = battle.enemiesInKeys(unit.rangeKeys, unit, unit.profile).filter((e) => e !== c.target);
+            sortEnemyTargets(battle, unit, extra, unit.profile.priority ?? null);
+            if (extra[0]) battle.dealDamage(unit, extra[0], { amount: unit.s.atk * scale, type: 'phys', isAttack: true, isSkill: c.dmg.isSkill, attackId: c.dmg.attackId, tags: [EXTRA] });
           }, { owner: unit });
-          battle.on('hit', (c) => { // 攻击力提升至 atk_scale, before DEF
-            if (c.source === unit && c.dmg.isAttack && unit.mem.bpBoost) c.dmg.amount *= num(t0.atk_scale, 1.3);
-          }, { owner: unit });
-          battle.on('attack', (c) => { if (c.attacker === unit) unit.mem.bpBoost = false; }, { owner: unit });
         } },
         { install(battle, unit) { // 军事传统: every 先锋 of the team starts with +6 SP
           battle.on('deploy', (c) => {

@@ -163,12 +163,37 @@ test('艾丽妮 S1: the first strike sends the target up, the second hits it in 
   assert.ok(e.s.flags.levitate);
 });
 
-test('至简 S2: one roll of 忽有所悟 and one step of the drone’s ramp for the whole volley, the body and the drone at each strike', () => {
+test('至简 S2: 忽有所悟 rolls for every damage of the volley, the drone’s ramp goes a step further with each strike', () => {
   const { h, u } = field('至简 S2');
+  const chance = h.b.rng.chance;
+  let rolls = 0;
+  h.b.rng.chance = (p) => { rolls++; return chance(p) && false; };
   assert.ok(h.runUntil(() => h.hooksOf('skillEnd').length === 1, 10));
   h.run(0.5);
   const all = h.hooksOf('damaged').filter((c) => c.source === u && c.dmg.isSkill);
   const by = (drone) => all.filter((c) => !!c.dmg.tags?.includes('funnel') === drone);
   assert.deepEqual([by(false).length, by(true).length], [2, 2]);
-  for (const d of [false, true]) assert.ok(Math.abs(by(d)[0].amount - by(d)[1].amount) < 1e-6, d ? 'drone' : 'body');
+  assert.ok(rolls >= 4);
+  assert.ok(Math.abs(by(false)[0].amount - by(false)[1].amount) < 1e-6, 'body');
+  const [a, b] = by(true).map((c) => c.amount / by(false)[0].amount);
+  assert.ok(Math.abs(b - Math.min(u.profile.funnel.max, a + u.profile.funnel.delta)) < 1e-6, `drone ${a} → ${b}`);
+});
+
+test('a status of such an attack comes with its first hit: 酒神 S1’s 束缚, 赤刃明霄陈 S1’s 沉默', () => {
+  for (const [key, status] of [['酒神 S1', 'bind'], ['赤刃明霄陈 S1', 'silence']]) {
+    const { h, u, e } = field(key);
+    assert.ok(h.runUntil(() => strikes(h, u).length > 0, 10), key);
+    assert.equal(strikes(h, u).length, 1);
+    assert.ok(e.findBuff(status), `${key}: ${status} with the first hit`);
+  }
+});
+
+test('山 S3 throws with the second hit only', () => {
+  const { h, u, e } = field('山 S3');
+  const at = e.x;
+  assert.ok(h.runUntil(() => strikes(h, u).length === 1, 10));
+  assert.equal(e.x, at);
+  assert.ok(h.runUntil(() => strikes(h, u).length === 2, 1));
+  h.run(0.3);
+  assert.ok(e.x > at);
 });
