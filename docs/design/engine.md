@@ -353,8 +353,9 @@ is kept through silence and fires after it. [ASSUMED] No 激昂变奏 signal in 
 
 ### Regulation / act1 · 残党乐团鼓手 / 巫王乐团鼓手
 
-Every third attack turn is `aoeAttack` (spCost 2, +1 per normal attack): no projectile, and 0.2 s after the swing's damage
-frame ATK arts damage to everyone within 2 of the drummer. A full charge is kept through silence and fires after it.
+After two normal attacks the next attack turn is `aoeAttack` (spCost 2, +1 per normal attack), whether or not anyone is in
+the attack's range: it plays the attack's clip, has no projectile, and 0.2 s after the strike frame deals ATK arts damage to
+everyone within 2 of the drummer. A full charge is kept through silence and fires after it.
 [ASSUMED] No 激昂变奏 signal in these modes: the radius stays 2.
 
 ### Regulation · 赏金猎人“骑士” (§37.526, PR #1105)

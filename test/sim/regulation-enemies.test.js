@@ -7,6 +7,7 @@ import { makeBattle, chessRec, flatStage } from '../helpers/battleHarness.js';
 import * as enemiesMod from '../../server/sim/content/enemies.js';
 import * as bossesMod from '../../server/sim/content/bosses.js';
 import * as devicesMod from '../../server/sim/content/devices.js';
+import { attackWindup } from '../../server/sim/ai.js';
 import { REGULATION_KITS } from '../../server/sim/content/enemies/regulation.js';
 import { REGULATION_BOSS_KITS } from '../../server/sim/content/regulation-bosses.js';
 import { getData, getVersionData } from '../../server/data.js';
@@ -581,8 +582,8 @@ test('乐团鼓手: every third attack turn is an area hit around it, 0.2 s afte
     casts();
     assert.ok(h.runUntil(casts, 10));
     const at = h.b.tickCount;
-    assert.ok(h.runUntil(() => taken(6) === 1, 1));
-    assert.equal(h.b.tickCount - at, 6);
+    assert.ok(h.runUntil(() => taken(6) === 1, 2));
+    assert.equal(h.b.tickCount - at, Math.round(attackWindup(e) * 30) + 6);
     assert.equal(taken(5), 3);
     assert.equal(taken(8), 0);
     // two more attacks fill the charge; silenced attacks stay single and keep it
@@ -593,6 +594,23 @@ test('乐团鼓手: every third attack turn is an area hit around it, 0.2 s afte
     h.b.removeStatus(e, 'silence');
     assert.ok(h.runUntil(() => taken(5) === 8, 10));
     assert.equal(taken(6), 2);
+    assert.equal(h.b.errors.length, 0);
+  }
+});
+
+test('乐团鼓手: once charged it beats the drum when its attack is ready, with nobody in the attack range', () => {
+  for (const key of ['enemy_1376_ltndru', 'enemy_1376_ltndru_2']) {
+    const h = fight({ units: [5, 7].map(col => ({ uid: col, chessId: 't_wall', row: 9, col })) });
+    h.step();
+    const e = put(h, key, [9, 5]);
+    const near = h.unit(5), far = h.unit(7);
+    assert.ok(h.runUntil(() => near.stats.taken === 2 * e.s.atk, 10));
+    h.b.addBuff(e, { key: 'test:hold', persist: true, flags: { noMove: true } });
+    h.b.retreat(near);
+    assert.equal(far.stats.taken, 0, 'two tiles away: out of the attack range of 1.5');
+    assert.ok(h.runUntil(() => far.stats.taken === e.s.atk, 4));
+    h.run(5);
+    assert.equal(far.stats.taken, e.s.atk, 'one beat for one charge');
     assert.equal(h.b.errors.length, 0);
   }
 });
