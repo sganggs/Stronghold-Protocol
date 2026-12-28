@@ -36,12 +36,12 @@ export default {
   // element_multiplier × that damage as 灼燃损伤. S2 沸血燎原 (duration): skill range, BAT +0.9 s, ATK +, 3 targets; each attack costs
   // attack@hp_ratio of her max HP and leaves a burning tile under every target: ground enemies on it move −50 % and take
   // atk_scale × ATK arts + element_damage_scale × that as 灼燃损伤 as they step on one and every second from there, each on
-  // its own clock (blaze2_s_2[on_tile] sits on the enemy; [ASSUMED] the next burning tile starts it anew) (the tiles burn
+  // its own clock (blaze2_s_2[on_tile] sits on the enemy; the next burning tile starts it anew) (the tiles burn
   // until the skill ends [ASSUMED: no duration in the data]). Two 烛煌: one aura per carrier, a second cast extends the
   // first (blaze2_s_1: `overrideType` EXTEND); one burning ground per enemy, the first tile's owner slows and burns it
   // (blaze2_s_2[on_tile]). When either skill ends every enemy is rid of it (blaze2_s_2[finish], whoever put it on); the
   // other's tiles still burn, and one takes hold again as an attack of hers lands on it or an enemy steps on it. One who
-  // leaves the field takes only her own with her [ASSUMED]. Module PRI-Y (elite): SP +0.2/s while an enemy in range is in an
+  // leaves the field takes only her own with her. Module PRI-Y (elite): SP +0.2/s while an enemy in range is in an
   // element burst.
   chess_char_5_03_a: (bb, chess, def) => {
     const t0 = talent(chess, 0), t1 = talent(chess, 1), tb = traitBb(chess), tm = talent(chess, -1);
