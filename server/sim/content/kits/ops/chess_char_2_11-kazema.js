@@ -1,8 +1,30 @@
 // server/sim/content/kits/ops/chess_char_2_11-kazema.js — 风丸 (char_4016_kazema) kit, tier 2.
 // Conventions of the tier-2 kits: ../shared/tier2.js; kit contract and rules: ../README.md.
 
-import { num, talentBb, traitBb, up, cheb, freeTileAround, summonTileFree } from '../shared/tier1.js';
-import { canTargetEnemy, sortEnemyTargets } from '../../../targeting.js';
+import { num, talentBb, traitBb, up, cheb, enemiesInGrid, summonTileFree } from '../shared/tier1.js';
+import { sortEnemyTargets } from '../../../targeting.js';
+
+/** The 3 × 3 tiles around her, her own included. */
+const AROUND = [-1, 0, 1].flatMap((r) => [-1, 0, 1].map((c) => [r, c]));
+
+/**
+ * Where S2 puts the <替身>: of the free deployable melee tiles around her, the one holding the enemy with the highest
+ * aggro (taunt level, then the shortest way to the exit; ground or air). When the enemies around her all stand elsewhere,
+ * the free tile nearest to the first of them; with no enemy around, a random free tile.
+ */
+function dollTile(battle, unit) {
+  const free = AROUND.map(([r, c]) => [unit.tileR + r, unit.tileC + c])
+    .filter(([r, c]) => (r !== unit.tileR || c !== unit.tileC) && summonTileFree(battle, r, c) && battle.grid.canStand(r, c));
+  if (!free.length) return null;
+  const foes = sortEnemyTargets(battle, { x: unit.x, y: unit.y }, enemiesInGrid(battle, unit, AROUND), null);
+  for (const e of foes) {
+    const tile = free.find(([r, c]) => r === Math.round(e.y) && c === Math.round(e.x));
+    if (tile) return tile;
+  }
+  if (!foes.length) return battle.rng.pick(free);
+  const d2 = ([r, c]) => (r - foes[0].y) * (r - foes[0].y) + (c - foes[0].x) * (c - foes[0].x);
+  return free.reduce((best, t) => (d2(t) < d2(best) ? t : best));
+}
 
 export default {
   // ---------------------------------------------------------------------------------------------------------------
@@ -36,14 +58,7 @@ export default {
         onStart({ battle, unit }) {
           const loss = unit.hp * num(bb.hp_ratio);
           if (loss > 0 && unit.hp - loss >= 1) battle.loseHp(unit, loss, { source: unit });
-          // PRTS 纸艺·双影: try the tile containing an enemy's center first.
-          const foes = battle.enemies.filter((e) => canTargetEnemy(unit, e, unit.profile));
-          // [ASSUMED] Use her normal priority to break ties between occupied tiles.
-          sortEnemyTargets(battle, unit, foes, null);
-          const tile = foes.map((e) => [Math.round(e.y), Math.round(e.x)]).find(([r, c]) =>
-            Math.max(Math.abs(r - unit.tileR), Math.abs(c - unit.tileC)) === 1 &&
-            summonTileFree(battle, r, c) && battle.grid.canStand(r, c))
-            ?? freeTileAround(battle, unit, (r, c) => battle.grid.canStand(r, c));
+          const tile = dollTile(battle, unit);
           if (!tile) return;
           const doll = battle.spawnToken(unit, tokId, tile[0], tile[1], {});
           if (!doll) return;

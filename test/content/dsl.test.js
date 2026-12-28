@@ -244,7 +244,12 @@ test('德克萨斯 sword rain at once and the battle-start talent match the same
 test('风丸 summon matches the official kit before the skill ends', () => {
   // [9, 18] is outside both the operator circle and the summon's chebyshev-1 splash, so this compare
   // does not prove the origami hit. The splash case is the next test. onEnd retreat is still not a verb.
-  const [off, dsl] = fight('chess_char_2_11_a', KAZEMA, { pos: [9, 18], after: 3 });
+  // With no enemy around her the official kit picks a random free tile, which a DSL skill cannot: the spec names it.
+  const at = { pos: [9, 18], after: 3 };
+  const { tileR: r, tileC: c } = fight('chess_char_2_11_a', KAZEMA, at)[0].battle.allyUnits.find((u) => u.kind === 'token');
+  const spec = structuredClone(KAZEMA);
+  spec.skill.on.start.find((a) => a.spawnToken).spawnToken.tile = { r, c };
+  const [off, dsl] = fight('chess_char_2_11_a', spec, at);
   assert.ok(off.battle.time < 20, 'window stops before onEnd retreats the token');
   const tok = off.battle.allyUnits.find((u) => u.kind === 'token');
   assert.ok(tok && tok.alive, 'official summon is on the field');
@@ -367,6 +372,7 @@ test('风丸 origami hits the summon neighbour and a stealthed enemy', () => {
     h.battle.addBuff(hidden, { key: 'probe-stealth', flags: { stealth: true } });
     assert.equal(hidden.s.flags.stealth, true);
     const u = h.allies()[0];
+    h.battle.rng.pick = (tiles) => tiles.find(([r, c]) => r === 10 && c === 6);   // the random free tile: in front, as `around`
     assert.equal(u.skill.activate('test', { free: true }), true);
     h.step(0);
     return h;

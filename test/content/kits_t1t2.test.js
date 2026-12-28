@@ -973,18 +973,40 @@ test('2_10 洛洛: 自负此轭 ASPD; 过载 half-way ATK +atk and funnel cap ×
   done(h);
 });
 
-test('Kazemaru S2 prefers a deployable side tile with an enemy over empty space in front', () => {
+/** The tile S2 puts 风丸's <替身> on: she stands on (9, 5), `foes` = [row, col, def?], `blocked` = tiles held by other operators. */
+function dollTileOf(foes, { taken = [], rng = null } = {}) {
   const id = 'chess_char_2_11_a';
   const h = run({
-    defs: { enemies: { e: dummy('e') } },
-    units: [{ chessId: id, row: 9, col: 5 }],
-    enemies: [{ key: 'e', pos: [10, 5] }],
+    defs: { enemies: { e: dummy('e'), f: dummy('f', { motion: 'FLY' }), t: dummy('t', { taunt: 1 }) } },
+    units: [{ chessId: id, row: 9, col: 5, uid: 1 }, ...taken.map(([row, col], i) => ({ chessId: 'chess_char_1_01_a', row, col, uid: 2 + i }))],
+    enemies: foes.map(([row, col, key = 'e']) => ({ key, pos: [row, col] })),
   });
   h.step();
   const u = h.unit(id);
+  if (rng) h.b.rng.pick = rng;
   assert.ok(u.skill.activate('test', { free: true }));
-  assert.deepEqual([u.mem.doll.tileR, u.mem.doll.tileC], [10, 5]);
+  const at = [u.mem.doll.tileR, u.mem.doll.tileC];
   done(h);
+  return at;
+}
+
+test('2_11 风丸 S2: the <替身> takes the tile of an enemy around her, ground or air, the highest aggro first', () => {
+  assert.deepEqual(dollTileOf([[10, 5]]), [10, 5], 'over the empty tile in front');
+  assert.deepEqual(dollTileOf([[10, 5, 'f']]), [10, 5], 'a flyer counts');
+  assert.deepEqual(dollTileOf([[9, 6], [9, 4, 't']]), [9, 4], 'the taunting enemy');
+  assert.deepEqual(dollTileOf([[9, 5], [10, 5]]), [10, 5], 'an enemy on a free tile before one on her own');
+});
+
+test('2_11 风丸 S2: with the enemies around her on taken tiles the <替身> takes the free tile nearest to them', () => {
+  assert.deepEqual(dollTileOf([[9, 4.7]]), [9, 4], 'an enemy on her own tile');
+  assert.deepEqual(dollTileOf([[9.1, 4]], { taken: [[9, 4]] }), [10, 4], 'an enemy on another operator\'s tile');
+});
+
+test('2_11 风丸 S2: with no enemy around her the <替身> takes a random free tile', () => {
+  let from = null;
+  assert.deepEqual(dollTileOf([[9, 9]], { taken: [[9, 6]], rng: (tiles) => { from = tiles; return tiles.at(-1); } }), from.at(-1));
+  assert.ok(from.length > 1 && from.every(([r, c]) => Math.max(Math.abs(r - 9), Math.abs(c - 5)) === 1));
+  assert.ok(!from.some(([r, c]) => r === 9 && c === 6), 'the taken tile is out');
 });
 
 test('2_11 风丸: 纸艺·双影 −50 % HP, ATK +atk, summons the <替身> whose entrance deals damage_scale × its ATK; substitution too', () => {
