@@ -13,6 +13,7 @@ import {
   hurt, elem, areaAllies, allTargets, lpLoss, canCast, castSlot, watchDeaths,
 } from './enemies/helpers.js';
 import { skill, blinkForward } from './enemies/archetypes.js';
+import { clipStretch } from './enemies/helpers.js';
 
 const MECH = 'enemy_9029_acfnc';
 const MECH_2 = 'enemy_9029_acfnc_2';
@@ -35,7 +36,7 @@ const SLAM_RADIUS = 0.9;
 const BLINK_DIST = 2;
 /** 并济 splash around the locked operator: enemy_dyjsww_punish_aoe is AOEDamage radius 1.5 (excludeTarget). */
 const PUNISH_RADIUS = 1.5;
-/** 矩兽's stomp on a new block (CombatAoe): its clip Attack strikes 0.6 s in, enemy_dyjsfg_t[combat_damage] deals the damage 0.5 s later. */
+/** 矩兽's stomp on a new block (CombatAoe): its clip Attack strikes 0.6 s in (clipStretch), enemy_dyjsfg_t[combat_damage] deals the damage 0.5 s later. */
 const STOMP_WIND = 0.6;
 const STOMP_DELAY = 0.5;
 
@@ -665,7 +666,7 @@ function kitBeast(ab) {
       // cooldown (`_checkSkillReady` 0), starting a stomp still winding up over (`_interruptCurAbility` 1).
       blocked(c, b, e, a) {
         if (!combat || !canCast(e, false, b)) return;
-        a.wind = STOMP_WIND;
+        a.wind = STOMP_WIND * clipStretch(e);
         castSlot(b, e, combat);
       },
       hitIn(c, b, e) {

@@ -82,6 +82,7 @@ import {
 import { REGULATION_BOSS_KITS } from './regulation-bosses.js';
 import { hypot, powi } from '../detmath.js';
 import { damageAttackType, isHpLoss } from '../attack.js';
+import { clipStretch } from './enemies/helpers.js';
 
 // ---------------------------------------------------------------------------------------------------------------
 // constants
@@ -207,13 +208,13 @@ export const ATTACK_SKILL_CLIP = Object.freeze({
 /** Damage frame (s into the clip above) of the two whole-field skills, whose damage waits for their clip's attack event. */
 const FIELD_STRIKE_AT = Object.freeze({ Suicide: 4.3, Doom: 2 });
 /**
- * The strike of a skill `at` s into its clip: `strike.begin(b)` at the cast, `hit(b, e)` at the frame, on the targets of that
+ * The strike of a skill `at` s into its clip (clipStretch): `strike.begin(b, e)` at the cast, `hit(b, e)` at the frame, on the targets of that
  * moment. A leader that cannot act before it (stunned, 失衡 …) or falls loses the strike; `held`: nothing but its fall stops it.
  */
 function clipStrike(at, hit, { held = false } = {}) {
   let due = null;
   return {
-    begin(b) { due = b.time + at; },
+    begin(b, e) { due = b.time + at * clipStretch(e); },
     tick(b, e) {
       if (due == null) return;
       if (!held && !canCast(e, false, b)) { due = null; return; }
@@ -1305,8 +1306,8 @@ function kitLion(ab, e, b) {
     su && {
       cd: su.cd, icd: su.icd, sk: su, ...atkSkill(e, 'Suicide'),
       fire(b2, e2) {
-        b2.fx('telegraph', { x: e2.x, y: e2.y, r: 99, dur: FIELD_STRIKE_AT.Suicide, kind: 'repel', id: e2.id });
-        repel.begin(b2);
+        b2.fx('telegraph', { x: e2.x, y: e2.y, r: 99, dur: FIELD_STRIKE_AT.Suicide * clipStretch(e2), kind: 'repel', id: e2.id });
+        repel.begin(b2, e2);
         lpLoss(b2, Math.abs(su.bb.value ?? 0), 'repel', e2);
       },
     },
@@ -1378,8 +1379,8 @@ function kitDeer(ab, e) {
     doom && {
       cd: doom.cd, icd: doom.icd, sk: doom, ...atkSkill(e, 'Doom'),
       fire(b, e2) {
-        b.fx('telegraph', { x: e2.x, y: e2.y, r: 99, dur: FIELD_STRIKE_AT.Doom, kind: 'samiDoom', id: e2.id });
-        doomHit.begin(b);
+        b.fx('telegraph', { x: e2.x, y: e2.y, r: 99, dur: FIELD_STRIKE_AT.Doom * clipStretch(e2), kind: 'samiDoom', id: e2.id });
+        doomHit.begin(b, e2);
         lpLoss(b, Math.abs(doom.bb.value ?? 0), 'samiDoom', e2);
       },
     },

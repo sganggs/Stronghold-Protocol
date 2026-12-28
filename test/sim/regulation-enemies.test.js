@@ -267,6 +267,20 @@ test('矩兽 stomps once 1.1 s into each new block, whatever the cooldown; a stu
   assert.equal(h.b.errors.length, 0);
 });
 
+test('矩兽: 迟钝 stretches the 0.6 s of its stomp\'s clip, not the 0.5 s after it', () => {
+  const h = fight({ units: [{ chessId: 't_wall', row: 9, col: 9 }] });
+  h.step(1);
+  const wall = h.unit('t_wall'), e = put(h, BEAST, [9, 9]), stomps = [];
+  h.b.addBuff(e, { key: 'test:slow', persist: true, mods: { slowDownMul: 0.6 } });
+  h.b.on('damaged', (c) => { if (c.source === e && near(c.dmg.amount, e.s.atk * 2)) stomps.push(h.b.time); });
+  assert.ok(h.runUntil(() => e.blockedBy === wall, 1));
+  const from = h.b.time;
+  h.run(2);
+  assert.equal(stomps.length, 1);
+  assert.ok(near(stomps[0] - from, 0.6 / (e.s.slowDown ?? 1) + 0.5, 0.07), `${stomps[0] - from}`);
+  assert.equal(h.b.errors.length, 0);
+});
+
 test('矩兽 alone: escorts walking past it are not 退场ed, and nothing reaches an operator outside its 1.6 trample while it lives', () => {
   const far = chessRec({ id: 't_far', profession: 'SNIPER', projectile: 'none', stats: { atk: 0, maxHp: 1e7, def: 0, res: 0, blockCnt: 0 }, rangeGrid: [[0, 0]], skill: null });
   const h = fight({

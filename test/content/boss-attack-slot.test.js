@@ -238,6 +238,16 @@ test('斥退 / Doom land at their clip\'s damage frame (4.3 s / 2 s after the ca
   }
 });
 
+test('斥退 / Doom strike as much later as 迟钝 slows their clip', () => {
+  for (const [key, prefabKey, seconds, pos] of [['enemy_9032_aclionk', 'Suicide', 4.3, [3, 11]], ['enemy_9033_acdeer', 'Doom', 2, [3, 10]]]) {
+    const h = field([{ chessId: 't_wall', row: 10, col: 9 }]), e = put(h, key, pos);
+    h.b.addBuff(e, { key: 'test:slow', persist: true, mods: { slowDownMul: 0.6 } });
+    const want = Math.round(seconds * 30 / (e.s.slowDown ?? 1)), hits = fieldStrike(h, e, prefabKey, sk(key, prefabKey).bb.atk_scale, 9);
+    assert.equal(hits.length, 1, prefabKey);
+    assert.ok(Math.abs(hits[0][0] - want) <= 1, `${prefabKey}: ${hits[0][0]}, not ${want}`);
+  }
+});
+
 test('“萨米的意志”: 【自然涌动】 takes a 冰凌 turn', () => {
   const key = 'enemy_9033_acdeer';
   const h = field([{ chessId: 't_wall', row: 9, col: 6 }, { chessId: 't_wall2', row: 12, col: 6 }]);
