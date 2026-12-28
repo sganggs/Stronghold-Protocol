@@ -276,6 +276,23 @@ describe('regulation batch 1 kits', { concurrency: 1 }, () => {
     close(struck - e.hp, atk * s2['liesel_s_2[dot].atk_scale'] * 6, 0.05, 'six ticks');
   });
 
+  test('复奏 S2: the strikes leave a tick apart', (t) => {
+    const h = field(t, [{ charId: 'char_4031_liesel', row: 10, col: 5, skillIndex: 1 }]);
+    const u = h.unit(1);
+    for (const pos of [[9, 5], [10, 6], [11, 7]]) foe(h, pos, { hpMul: 80 });
+    h.step();
+    cast(u);
+    u.atkCd = 1e9;
+    const lands = new Set();
+    h.battle.on('damaged', ({ source, dmg }) => { if (source === u && dmg.tags.includes('liesel:cast')) lands.add(h.battle.tickCount); });
+    h.castHits(u);
+    const from = h.battle.tickCount;
+    h.run(3);
+    const [a, b, c] = lands;
+    assert.ok(a - from >= 35 && a - from <= 36, `1.2 s: ${a - from}`);
+    assert.deepEqual([lands.size, b - a, c - b], [3, 13, 13], '0.4 s and a tick between them');
+  });
+
   test('复奏 S2 strikes, splash radius 1.7 and the DoT; a cluster of 3 is boosted', (t) => {
     const s2 = skillBb('char_4031_liesel', 'skchr_liesel_2');
     const boost = chessOf('char_4031_liesel').talents[0].bb.damage_scale;
@@ -304,23 +321,6 @@ describe('regulation batch 1 kits', { concurrency: 1 }, () => {
     const u2 = h2.unit(1);
     const c1 = foe(h2, [10, 6], { hpMul: 80 });
     const c2 = foe(h2, [10, 7], { hpMul: 80 });
-  test('复奏 S2: the strikes leave a tick apart', (t) => {
-    const h = field(t, [{ charId: 'char_4031_liesel', row: 10, col: 5, skillIndex: 1 }]);
-    const u = h.unit(1);
-    for (const pos of [[9, 5], [10, 6], [11, 7]]) foe(h, pos, { hpMul: 80 });
-    h.step();
-    cast(u);
-    u.atkCd = 1e9;
-    const lands = new Set();
-    h.battle.on('damaged', ({ source, dmg }) => { if (source === u && dmg.tags.includes('liesel:cast')) lands.add(h.battle.tickCount); });
-    h.castHits(u);
-    const from = h.battle.tickCount;
-    h.run(3);
-    const [a, b, c] = lands;
-    assert.ok(a - from >= 35 && a - from <= 36, `1.2 s: ${a - from}`);
-    assert.deepEqual([lands.size, b - a, c - b], [3, 13, 13], '0.4 s and a tick between them');
-  });
-
     const c3 = foe(h2, [11, 7], { hpMul: 80 });
     const control = foe(h2, [9, 9], { hpMul: 20 });
     h2.step();

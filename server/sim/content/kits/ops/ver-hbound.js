@@ -4,6 +4,7 @@
 
 import { cancelDamage } from '../../../attack.js';
 import { enemiesInGrid, makeZone, moduleBb, num, spTimeBonus, talentBb } from '../shared/tier1.js';
+import { alchemyUnitLanded, alchemyUnitOut, throwAlchemyUnit } from '../shared/alchemy.js';
 import { chargeKind, kitSkills } from '../shared/version.js';
 
 const S1 = 'skchr_hbound_1';
@@ -52,7 +53,7 @@ function throwZone(battle, unit, sbb, talent, id) {
   const x = found ? found.x : unit.x + fwd[1];
   const y = found ? found.y : unit.y + fwd[0];
   const atk = unit.s.atk;
-  battle.addProjectile({ from: unit, to: { x, y }, speed: UNIT_SPEED, visual: 'bomb', source: unit, onHit: () => landZone(battle, unit, sbb, talent, id, { x, y, atk }) });
+  throwAlchemyUnit(battle, unit, { x, y }, UNIT_SPEED, () => landZone(battle, unit, sbb, talent, id, { x, y, atk }));
 }
 
 function landZone(battle, unit, sbb, talent, id, { x, y, atk }) {
@@ -66,7 +67,7 @@ function landZone(battle, unit, sbb, talent, id, { x, y, atk }) {
     cut: Math.abs(num(talent.hitrate)), heavyCut: Math.abs(num(talent.heavy_hitrate)), heavyAt: num(talent.value, 3),
   };
   list.push(zone);
-  unit.mem.hZones = (unit.mem.hZones || 0) + 1;
+  alchemyUnitLanded(battle, delay);
   const scale = num(sbb.atk_scale);
   const heavyScale = heavySkill ? num(sbb.heavy_atk_scale) : 0;
   const heavyAt = num(sbb.value, 3);
@@ -92,7 +93,6 @@ function landZone(battle, unit, sbb, talent, id, { x, y, atk }) {
   battle.after(delay, () => {
     const i = list.indexOf(zone);
     if (i >= 0) list.splice(i, 1);
-    unit.mem.hZones = Math.max(0, (unit.mem.hZones || 0) - 1);
   });
 }
 
@@ -110,9 +110,8 @@ function hbound(_bb, chess, def) {
   return {
     skills, skill,
     install(battle, unit) {
-      unit.mem.hZones = 0;
       zonesOf(battle);
-      spTimeBonus(battle, unit, per, () => unit.mem.hZones > 0);
+      spTimeBonus(battle, unit, per, () => alchemyUnitOut(battle));
     },
   };
 }

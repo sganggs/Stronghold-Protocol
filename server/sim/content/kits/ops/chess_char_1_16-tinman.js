@@ -4,6 +4,7 @@
 import { num, talentBb, moduleBb, enemiesInGrid, spTimeBonus, makeZone, instantKind } from '../shared/tier1.js';
 
 import { damageAttackType } from '../../../attack.js';
+import { alchemyUnitLanded, alchemyUnitOut, throwAlchemyUnit } from '../shared/alchemy.js';
 
 /** Native tinman_t_2: ordinary ON_TAKE_DAMAGE, BUFF attack type only; strongest copy, never additive. */
 export function refreshTinmanWither(battle, target, source, zone, duration, mul) {
@@ -45,12 +46,11 @@ export function startTinmanCoverage(battle, source, { key, x, y, radius, duratio
   // [ASSUMED] Tick/pre-hit coverage follows the sim clock, not native selector polling.
   // Pre-hit synchronization also covers relocation between ticks.
   const hooks = mul > 1 || regen > 0 ? ['tick', 'hit'].map(event => battle.on(event, sync)) : [];
-  source.mem.tinZones = (source.mem.tinZones ?? 0) + 1;
+  alchemyUnitLanded(battle, duration);
   battle.after(duration, () => {
     for (const hook of hooks) battle.off(hook);
     for (const [target, buff] of held) battle.removeBuff(target, buff);
     held.clear();
-    source.mem.tinZones = Math.max(0, (source.mem.tinZones ?? 1) - 1);
   });
   sync();
   return sync;
@@ -63,7 +63,7 @@ const UNIT_SPEED = 3;
 const thrown = (land) => ({ battle, unit }) => {
   const tgt = enemiesInGrid(battle, unit, null, { n: 1, groundOnly: true })[0] ?? enemiesInGrid(battle, unit, null, { n: 1 })[0];
   const x = tgt ? tgt.x : unit.x + unit.fwd[1], y = tgt ? tgt.y : unit.y + unit.fwd[0], atk = unit.s.atk;
-  battle.addProjectile({ from: unit, to: { x, y }, speed: UNIT_SPEED, visual: 'bomb', source: unit, onHit: () => land({ battle, unit, x, y, atk }) });
+  throwAlchemyUnit(battle, unit, { x, y }, UNIT_SPEED, () => land({ battle, unit, x, y, atk }));
 };
 
 // =================================================================================================================
@@ -73,7 +73,7 @@ const thrown = (land) => ({ battle, unit }) => {
  * 锡人 “大拉里” (chess_char_1_16 hidden and chess_char_2_19): throw an alchemy unit at the current target —
  * for projectile_delay_time s, ground enemies within projectile_range tiles take atk_scale × ATK arts per second,
  * allies there recover hp_recovery_per_sec_ratio × ATK per second. Elite: 凋敝魂灵 (skill@damage_scale: damage-over-
- * time taken by ground enemies inside a unit ×1.2) and the module's +sp_recovery_per_sec SP while a unit exists.
+ * time taken by ground enemies inside a unit ×1.2) and the module's +sp_recovery_per_sec SP while any unit is on the field.
  * PRTS 锡人 技能2 备注: the unit caches her ATK at the cast, several can exist and their effects add up, and "生命恢复的
  * 提供方式为增加目标的“生命回复速度”属性，不受治疗加成和禁疗影响" — an hpRegen buff per unit on the allies inside it
  * (no heal: 无法被友方治疗 / 禁疗 units get it too), held only while the ally is inside the live unit.
@@ -106,7 +106,7 @@ export function tinmanKit(bb, chess, def) {
       }),
     },
     talents: [{ install(battle, unit) {
-      spTimeBonus(battle, unit, spBonus, () => (unit.mem.tinZones ?? 0) > 0);
+      spTimeBonus(battle, unit, spBonus, () => alchemyUnitOut(battle));
     } }],
   };
 }

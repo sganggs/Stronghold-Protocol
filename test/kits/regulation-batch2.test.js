@@ -10,6 +10,7 @@ import { DataSource } from '../../server/sim/simdata.js';
 import { COLS } from '../../server/sim/constants.js';
 import { setGameData } from '../../server/sim/content/support/index.js';
 import { makeBattle, enemyRec } from '../helpers/battleHarness.js';
+import { alchemyUnitsOnGround } from '../../server/sim/content/kits/shared/alchemy.js';
 import { DYING, isDying } from '../../server/sim/content/kits/ops/op-saga.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -432,7 +433,6 @@ test('meteo S2 bursts the near enemy and cuts its DEF', () => {
   approx(far.s.def, 200, 1e-4, 'far def');
 });
 
-test('meteo S2 blast reaches 1.2 tiles from its target', () => {
 test('meteo S2: the talent is rolled as the cast starts', () => {
   const h = battle([op(1, ID.meteo, 5, 1)]);
   const e = foe(h.battle, 9, 6, { hp: 20000 });
@@ -468,6 +468,7 @@ test('meteo S2: stunned or knocked out while the shell flies, it strikes its tar
   }
 });
 
+test('meteo S2 blast reaches 1.2 tiles from its target', () => {
   const h = battle([op(1, ID.meteo, 5, 1)]);
   const primary = foe(h.battle, 9, 6, { hp: 20000 });
   const edge = foe(h.battle, 9, 7.15, { hp: 20000 }), out = foe(h.battle, 9, 7.25, { hp: 20000 });
@@ -801,6 +802,21 @@ test('pianst S2 closing blow: able to attack as it starts, or none; a stun after
   assert.equal(lands(17.5, stun(0.5)), true, 'a stun over by then');
 });
 
+test('pianst S2 closing blow: its targets are those in reach as it starts', () => {
+  const h = battle([op(1, ID.pianst, 5, 1)]);
+  const leaves = foe(h.battle, 9, 6, { hp: 200000 }), comes = foe(h.battle, 9, 9, { hp: 200000 });
+  h.battle.on('battleStart', () => { h.unit(1).atkCd = 999; });
+  h.step();
+  const u = h.unit(1);
+  assert.ok(open(u));
+  h.run(18.8);
+  [leaves.x, comes.x] = [comes.x, leaves.x];
+  const hp = [leaves.hp, comes.hp];
+  assert.ok(h.runUntil(() => !u.skill.active, 2));
+  assert.ok(leaves.hp < hp[0], 'gone by the hit');
+  assert.equal(comes.hp, hp[1], 'came after the start');
+});
+
 test('pianst S2 ended before its closing blow has none', () => {
   const h = battle([op(1, ID.pianst, 5, 1)]);
   const e = foe(h.battle, 9, 5, { atk: 0, hp: 20000 });
@@ -837,21 +853,6 @@ test('pianst elite trait adds 10% ATK arts when he is hit', () => {
 
 test('hbound S1 pulse slows ground enemies and keeps ticking after she leaves', () => {
   const h = battle([op(1, ID.hbound, 5, 0)], { timeLimit: 20 });
-test('pianst S2 closing blow: its targets are those in reach as it starts', () => {
-  const h = battle([op(1, ID.pianst, 5, 1)]);
-  const leaves = foe(h.battle, 9, 6, { hp: 200000 }), comes = foe(h.battle, 9, 9, { hp: 200000 });
-  h.battle.on('battleStart', () => { h.unit(1).atkCd = 999; });
-  h.step();
-  const u = h.unit(1);
-  assert.ok(open(u));
-  h.run(18.8);
-  [leaves.x, comes.x] = [comes.x, leaves.x];
-  const hp = [leaves.hp, comes.hp];
-  assert.ok(h.runUntil(() => !u.skill.active, 2));
-  assert.ok(leaves.hp < hp[0], 'gone by the hit');
-  assert.equal(comes.hp, hp[1], 'came after the start');
-});
-
   const e = foe(h.battle, 9, 6, { atk: 0 });
   h.battle.on('battleStart', () => {
     const u = h.unit(1);
@@ -940,13 +941,28 @@ test('hbound elite module adds SP while a zone is up', () => {
     const u = h.unit(1);
     if (cast) {
       h.castHits(u, { clip: true });   // (no SP during the clip, §37.548)
-      assert.ok(u.mem.hZones > 0, 'zone');
+      assert.ok(alchemyUnitsOnGround(h.battle) > 0, 'zone');
     }
     const sp = u.skill.sp;
     h.run(2);
     return u.skill.sp - sp;
   }
   approx(delta(true) - delta(false), 0.2, 0.02, 'SP bonus');
+});
+
+test('hbound elite module counts a unit from the throw on, and one another operator threw', () => {
+  const h = battle([op(1, ID.hboundE, 5, 0), op(2, ID.hbound, 5, 0, 10)], { timeLimit: 20 });
+  h.battle.on('battleStart', () => { for (const n of [1, 2]) h.unit(n).atkCd = 999; });
+  h.step();
+  const [u, other] = [h.unit(1), h.unit(2)];
+  const gain = () => { const sp = u.skill.sp; h.step(); return u.skill.sp - sp; };
+  const plain = gain();
+  assert.ok(open(other));
+  h.castHits(other);
+  assert.equal(alchemyUnitsOnGround(h.battle), 0, 'in flight');
+  approx(gain() - plain, 0.1 / 30, 1e-6, 'in flight');
+  assert.ok(h.runUntil(() => alchemyUnitsOnGround(h.battle) > 0, 1));
+  approx(gain() - plain, 0.1 / 30, 1e-6, 'on the ground');
 });
 
 // ---------------------------------------------------------------------------------------------------------------

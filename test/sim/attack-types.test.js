@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
 import { getDefaultSource } from '../../server/sim/simdata.js';
 import { refreshTinmanWither } from '../../server/sim/content/kits/ops/chess_char_1_16-tinman.js';
+import { alchemyUnitsOnGround } from '../../server/sim/content/kits/shared/alchemy.js';
 import { dealDamage } from '../../server/sim/attack.js';
 
 const ds = getDefaultSource();
@@ -20,7 +21,7 @@ function arena({ elite = true, skillIndex, beforeCast = null, res = 0, allies = 
   const atk = u.s.atk;
   assert.ok(u.skill.activate('test', { free: true }));
   h.castHits(u);   // the throw comes on the clip's strike frame (§37.548)
-  assert.ok(h.runUntil(() => u.mem.tinZones > 0, 2), 'the unit lands');
+  assert.ok(h.runUntil(() => alchemyUnitsOnGround(b) > 0, 2), 'the unit lands');
   h.step();
   const w = e.findBuff('tinman:wither')?.data.mul ?? 1;
   return { h, b, u, e, w, atk };
@@ -115,7 +116,7 @@ test('overlapping real Tinman units stack their damage, not their BUFF amplifica
   h.castHits(u, { clip: true });
   assert.ok(u.skill.activate('test', { free: true }));
   h.castHits(u);
-  assert.ok(h.runUntil(() => u.mem.tinZones === 2, 2));
+  assert.ok(h.runUntil(() => alchemyUnitsOnGround(b) === 2, 2));
   h.step();
   assert.equal(e.buffs.filter(buff => buff.key === 'tinman:wither').length, 2);
   approx(b.dealDamage({ target: e, amount: 100, type: 'true', attackType: 'BUFF' }), 100 * w);
@@ -158,10 +159,10 @@ for (const skillIndex of [0, 1]) test(`Tinman S${skillIndex + 1} coverage surviv
   const hits = count('hit'), ticks = count('tick');
   const duration = u.skill.bb.projectile_delay_time;
   h.run(duration - 0.3);
-  assert.equal(u.mem.tinZones, 1, 'the unit still exists after its last damage pulse');
+  assert.equal(alchemyUnitsOnGround(b), 1, 'the unit still exists after its last damage pulse');
   approx(b.dealDamage({ target: e, amount: 100, type: 'true', attackType: 'BUFF' }), 100 * w);
   h.run(0.5);
-  assert.equal(u.mem.tinZones, 0);
+  assert.equal(alchemyUnitsOnGround(b), 0);
   assert.equal(e.findBuff('tinman:wither'), null);
   assert.equal(count('hit'), hits - 1);
   assert.equal(count('tick'), ticks - 1);
@@ -205,15 +206,15 @@ test('overlapping Tinman S2 units keep independent regeneration pools and expire
   h.castHits(u, { clip: true });
   assert.ok(u.skill.activate('test', { free: true }));
   h.castHits(u);
-  assert.ok(h.runUntil(() => u.mem.tinZones === 2, 2));
+  assert.ok(h.runUntil(() => alchemyUnitsOnGround(b) === 2, 2));
   h.step();
   assert.equal(zone().length, 2);
   approx(zone().reduce((sum, buff) => sum + buff.mods.hpRegen, 0), 2 * value);
   b.kill(u, null);
-  assert.ok(h.runUntil(() => u.mem.tinZones === 1, u.skill.bb.projectile_delay_time + 1));
+  assert.ok(h.runUntil(() => alchemyUnitsOnGround(b) === 1, u.skill.bb.projectile_delay_time + 1));
   assert.equal(zone().length, 1);
   approx(zone()[0].mods.hpRegen, value);
-  assert.ok(h.runUntil(() => u.mem.tinZones === 0, 2));
+  assert.ok(h.runUntil(() => alchemyUnitsOnGround(b) === 0, 2));
   assert.equal(zone().length, 0);
   done(f);
 });

@@ -9,6 +9,7 @@ import {
   AURA_IV, AURA_DUR, RING1, num, on, talent, talentRec, traitBb, skillGrid, maxCharges, mods, dist, isOp, selectedId, lazySkills,
   instantKind, whileOn, permBuff,
 } from '../shared/tier5.js';
+import { alchemyUnitLanded } from '../shared/alchemy.js';
 import { hypot } from '../../../detmath.js';
 
 function farthestAhead(battle, unit) {
@@ -186,6 +187,7 @@ export default {
             const key = `thorn2:guard:${unit.id}:${unit.mem.zoneSeq = (unit.mem.zoneSeq ?? 0) + 1}`;   // its regen buff ("效果均可叠加")
             const z = { type: 'guard', atk: throwAtk(unit), r: t.tileR, c: t.tileC, x: t.x, y: t.y, t: 0, acc: 0, dur: num(bb.projectile_delay_time, 6) + extend(battle, unit), key };
             (unit.mem.zones ??= []).push(z);
+            alchemyUnitLanded(battle, z.dur);
             battle.fx('zone', { x: z.x, y: z.y, id: unit.id, r: RING1, duration: z.dur });
           },
         }),
@@ -199,6 +201,7 @@ export default {
               .slice(0, Math.max(1, num(bb.max_target_token, 3)));
             const dur = num(bb.projectile_delay_time, 19) + extend(battle, unit);
             const acc = Math.max(0.1, num(bb.interval, 1)) - AURA_IV;
+            if (ops.length) alchemyUnitLanded(battle, dur);
             if (upgradedVision && ops.length) {
               const points = ops.map(a => ({ x: a.x, y: a.y }));
               const visionAnchor = unit.mem.visionAnchor;
@@ -235,6 +238,7 @@ export default {
           const key = `thorn2:${unit.id}:${unit.mem.zoneSeq = (unit.mem.zoneSeq ?? 0) + 1}`;
           const z = { atk: throwAtk(unit), x: t.x, y: t.y, vx: (dx / len) * speed, vy: (dy / len) * speed, t: 0, acc: 0, dur: baseDur + extra, key };
           (unit.mem.zones ??= []).push(z);
+          alchemyUnitLanded(battle, z.dur);
           battle.fx('zone', { x: z.x, y: z.y, id: unit.id, r: r0, duration: z.dur, key });
         },
       },
