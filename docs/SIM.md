@@ -754,8 +754,9 @@ Moments a kit times itself, all from the client's prefabs and templates:
   starts no other one. Only the skill's end cuts it.
 - 予愿安洁莉娜 lands for 1 s after each of her skills: airborne and without attacks until then.
 - 承曦格雷伊 S2's ball flies at 8 tiles/s and pulses from its arrival on.
-- 陨星 S2's shell flies at 8 tiles/s and bursts where it lands.
-- 百炼嘉维尔 S2 deals its damage at the hit; the hook then flies at 10 tiles/s and pulls as it arrives.
+- 陨星 S2's shell flies at 8 tiles/s and bursts where it lands; if she can no longer act by then it strikes its target alone.
+- 百炼嘉维尔 S2 deals its damage at the hit; the hook then flies at 10 tiles/s and pulls as it arrives, whoever blocks the enemy by then.
+- 锡人's and 旅骨's thrown units count as on the field from the throw (`kits/shared/alchemy.js`).
 
 The clip is the model's (data `attackAnim`, or `skillAnims[index]` while that skill runs — an instant skill's "next attack" until that attack is made;
 not a passive, not the client's 0.5 s skill window: tools/build-data.mjs from the Spine skeletons, server/plugins/officialUnitBuilder.js

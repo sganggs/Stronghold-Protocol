@@ -433,6 +433,41 @@ test('meteo S2 bursts the near enemy and cuts its DEF', () => {
 });
 
 test('meteo S2 blast reaches 1.2 tiles from its target', () => {
+test('meteo S2: the talent is rolled as the cast starts', () => {
+  const h = battle([op(1, ID.meteo, 5, 1)]);
+  const e = foe(h.battle, 9, 6, { hp: 20000 });
+  h.battle.on('battleStart', () => { h.unit(1).atkCd = 999; });
+  h.step();
+  const u = h.unit(1);
+  pin(h.battle, 0);
+  assert.ok(open(u));
+  pin(h.battle, 0.99);
+  struck(h, () => e.hp < 20000);
+  approx(lost(20000, e), 680 * 2.1 * 1.6, 1e-4, 'S2');
+});
+
+test('meteo S2: stunned or knocked out while the shell flies, it strikes its target alone at once', () => {
+  for (const cut of [(b, u) => b.applyStatus(u, 'stun', { duration: 1 }), (b, u) => b.kill(u, null)]) {
+    const h = battle([op(1, ID.meteo, 5, 1)]);
+    const e = foe(h.battle, 9, 7, { def: 200, hp: 20000 }), beside = foe(h.battle, 9, 7, { hp: 20000 });
+    h.battle.on('battleStart', () => { h.unit(1).atkCd = 999; });
+    h.step();
+    const u = h.unit(1);
+    pin(h.battle, 0.99);
+    assert.ok(open(u));
+    h.castHits(u);
+    h.step(2);
+    assert.equal(e.hp + beside.hp, 40000, 'in flight');
+    cut(h.battle, u);
+    h.step(1);
+    const [hit, spared] = e.hp < 20000 ? [e, beside] : [beside, e];
+    assert.ok(hit.hp < 20000, 'the target');
+    approx(hit.s.def - (hit === e ? 200 : 0), hit === e ? -170 : 0, 1e-4, 'its DEF cut');
+    h.run(1);
+    assert.equal(spared.hp, 20000, 'no splash');
+  }
+});
+
   const h = battle([op(1, ID.meteo, 5, 1)]);
   const primary = foe(h.battle, 9, 6, { hp: 20000 });
   const edge = foe(h.battle, 9, 7.15, { hp: 20000 }), out = foe(h.battle, 9, 7.25, { hp: 20000 });
