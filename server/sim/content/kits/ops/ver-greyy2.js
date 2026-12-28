@@ -10,11 +10,16 @@ const S1 = 'skcom_quickattack[3]';
 const S2 = 'skchr_greyy2_2';
 // [ASSUMED] no radius key. 周围 covers the aimed tile; 1.0 holds that tile (the trait splash 0.9 is the class attack).
 const BALL_R = 1;
+/** The ball flies to its target (projectile_chr_greyy2_s2 `_speed`, tiles/s) and starts pulsing where it arrives. */
+const BALL_SPEED = 8;
 
 function launchBall(battle, unit, sbb) {
   const aim = enemiesInGrid(battle, unit, null, { canHitFly: false, groundOnly: true })[0];
   if (!aim) return;
-  const x = aim.x, y = aim.y;
+  battle.addProjectile({ from: unit, target: aim, speed: BALL_SPEED, visual: 'orb', source: unit, hitDead: true, onHit: ({ x, y }) => ballAt(battle, unit, sbb, x, y) });
+}
+
+function ballAt(battle, unit, sbb, x, y) {
   const iv = Math.max(0.05, num(sbb.interval, 1.5));
   const dur = num(sbb.projectile_delay_time);
   const scale = num(sbb.atk_scale);
@@ -25,8 +30,9 @@ function launchBall(battle, unit, sbb) {
   const pulse = () => {
     if (up(unit)) atk = unit.s.atk;
     battle.fx('zone', { x, y, radius: BALL_R, dur, id: unit.id, skill: S2 });
-    // [ASSUMED] 所有敌人 names no 地面 limit, so the pulses reach flying enemies. Her trait attack stays ground-only.
+    // the ball's selector takes ground enemies only (projectile_chr_greyy2_s2 `_targetMotion` WALK)
     for (const e of battle.foesInRadius(x, y, BALL_R, true)) {
+      if (e.isFlying) continue;
       battle.dealDamage(unit, e, {
         amount: atk * scale, type: 'arts', isSkill: true, tags: ['skill', 'greyy2:ball'],
       });

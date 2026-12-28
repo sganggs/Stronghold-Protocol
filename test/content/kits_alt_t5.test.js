@@ -131,7 +131,7 @@ test('圣约送葬人 S1 遗嘱执行: 8-round ammo (+1 Laterano: himself), skil
   }
 });
 
-test('圣约送葬人 S3 圣约决裁: BAT +0.5 s, ATK + and +attack@atk per bullet, reaper heal ×2, the end hits every attacked enemy for 200 %', () => {
+test('圣约送葬人 S3 圣约决裁: BAT +0.5 s, ATK + and +attack@atk per bullet, reaper heal ×2, the closing blow hits every attacked enemy for 200 %', () => {
   for (const id of pair('01')) {
     const h = run({
       defs: { enemies: { enemy_dummy: dummy('enemy_dummy') } },
@@ -153,13 +153,121 @@ test('圣约送葬人 S3 圣约决裁: BAT +0.5 s, ATK + and +attack@atk per bul
     let endAtk = 0;
     h.b.on('ammoUsed', (c) => { if (c.unit === u && c.left <= 0) endAtk = u.s.atk; }, { priority: -50 });
     assert.ok(h.runUntil(() => !u.skill.active, 60));
+    const n = attacks(h, u).length;
+    h.step(12);
+    assert.equal(tagged(h, u, 'verdict').length, 0, 'not before its strike frame');
+    h.step();
     const fin = tagged(h, u, 'verdict');
     assert.equal(new Set(fin.map((c) => c.target)).size, 2, 'both attacked enemies');
     for (const c of fin) approx(c.amount, endAtk * bb['attack@final_atk_scale'], 'final 200 %');
+    assert.equal(u.profile.selfHeal, heal0 * bb.trait_ratio, 'its heal is doubled too');
+    approx(u.s.atk, endAtk, 'its ATK stays until the clip is over');
+    h.step(16);
+    assert.equal(attacks(h, u).length, n, 'no attack meanwhile');
+    assert.equal(u.skill.sp, 0, 'no SP either');
+    h.step(3);
+    approx(u.s.atk, atk0, 'back to normal');
     assert.equal(u.profile.selfHeal, heal0, 'heal restored');
     assert.equal(u.findBuff('excu2:verdict'), null, 'stacks reset');
+    assert.ok(h.runUntil(() => attacks(h, u).length > n, 1.5), 'and he attacks again');
     done(h);
   }
+});
+
+test('圣约送葬人 受选之人: the second strike comes 2 ticks after the first, 4 in S2 and in S3 (its clip slowed with his interval)', () => {
+  for (const [skillId, gap, inSkill] of [['skchr_excu2_1', 2], ['skchr_excu2_1', 2, true], ['skchr_excu2_2', 4, true], ['skchr_excu2_3', 4, true]]) {
+    const id = pair('01')[0];
+    const h = run({
+      defs: { enemies: { enemy_dummy: dummy('enemy_dummy') } },
+      units: [entry(id, skillId, { row: 10, col: 4 })], enemies: [{ key: 'enemy_dummy', pos: [10, 5] }],
+    });
+    const u = sel(h, id, skillId);
+    if (inSkill) cast(h, u); else mute(h, u);
+    h.run(1);
+    h.b.rng.chance = () => true;
+    const t0 = h.b.time;
+    h.run(4);
+    const ticks = attacks(h, u, (c) => c.t > t0).map((c) => Math.round(c.t * 30));
+    assert.ok(ticks.length >= 4, `${skillId}: ${ticks}`);
+    for (let i = 0; i + 1 < ticks.length; i += 2) assert.equal(ticks[i + 1] - ticks[i], gap, `${skillId}: ${ticks}`);
+    done(h);
+  }
+});
+
+test('圣约送葬人 受选之人: a double attack strikes first on its own clip — 2 ticks sooner in S2', () => {
+  for (const [skillId, inSkill, once, twice] of [['skchr_excu2_1', false, 10, 10], ['skchr_excu2_2', true, 15, 13], ['skchr_excu2_3', true, 9, 9]]) {
+    const id = pair('01')[0];
+    for (const [lucky, wind] of [[false, once], [true, twice]]) {
+      const h = run({
+        defs: { enemies: { enemy_dummy: dummy('enemy_dummy') } },
+        units: [entry(id, skillId, { row: 10, col: 4 })], enemies: [{ key: 'enemy_dummy', pos: [10, 5] }],
+      });
+      const u = sel(h, id, skillId);
+      if (inSkill) cast(h, u); else mute(h, u);
+      h.run(1);
+      let rolls = 0;
+      h.b.rng.chance = () => { rolls++; return lucky; };
+      assert.ok(h.runUntil(() => !u.swing, 3) && h.runUntil(() => u.swing, 3));
+      assert.equal(u.swing.wind, wind, `${skillId}, ${lucky ? 'double' : 'single'}`);
+      const t0 = h.b.time;
+      h.run(wind / 30 + 0.2);
+      assert.equal(attacks(h, u, (c) => c.t > t0).length, lucky ? 2 : 1);
+      assert.equal(rolls, 1, `${skillId}: one roll an attack`);
+      done(h);
+    }
+  }
+});
+
+test('圣约送葬人 S3: stunned or disarmed as the skill ends, he makes the closing blow once that is over', () => {
+  const id = pair('01')[0];
+  for (const hold of [(b, u) => b.applyStatus(u, 'stun', { duration: 1 }), (b, u) => b.addBuff(u, { key: 'test:disarm', duration: 1, flags: { disarm: true } })]) {
+    const h = run({
+      defs: { enemies: { enemy_dummy: dummy('enemy_dummy') } },
+      units: [entry(id, 'skchr_excu2_3', { row: 10, col: 4 })], enemies: [{ key: 'enemy_dummy', pos: [10, 5] }],
+    });
+    const u = sel(h, id, 'skchr_excu2_3');
+    h.step();
+    const atk0 = u.s.atk;
+    cast(h, u);
+    h.run(3);
+    hold(h.b, u);
+    h.step(2);
+    u.skill.end('test');
+    const n = attacks(h, u).length;
+    h.run(0.8);
+    assert.equal(tagged(h, u, 'verdict').length, 0, 'held up');
+    assert.ok(u.s.atk > atk0, 'its ATK is kept');
+    assert.ok(h.runUntil(() => u.canAct && !u.s.flags.disarm, 1));
+    const from = h.b.tickCount;
+    assert.ok(h.runUntil(() => tagged(h, u, 'verdict').length > 0, 1));
+    const wait = h.b.tickCount - from;
+    assert.ok(wait >= 13 && wait <= 14, `its strike frame: ${wait}`);
+    h.step(15);
+    assert.equal(attacks(h, u).length, n, 'no attack meanwhile');
+    assert.equal(u.skill.sp, 0, 'no SP either');
+    assert.ok(h.runUntil(() => attacks(h, u).length > n, 1.5), 'then he attacks again');
+    approx(u.s.atk, atk0, 'back to normal');
+    done(h);
+  }
+});
+
+test('圣约送葬人 S3: a stun cuts the closing blow', () => {
+  const id = pair('01')[0];
+  const h = run({
+    defs: { enemies: { enemy_dummy: dummy('enemy_dummy') } },
+    units: [entry(id, 'skchr_excu2_3', { row: 10, col: 4 })], enemies: [{ key: 'enemy_dummy', pos: [10, 5] }],
+  });
+  const u = sel(h, id, 'skchr_excu2_3');
+  h.step();
+  const atk0 = u.s.atk;
+  cast(h, u);
+  assert.ok(h.runUntil(() => !u.skill.active, 60));
+  h.step(5);
+  h.b.applyStatus(u, 'stun', { duration: 1 });
+  h.run(1);
+  assert.equal(tagged(h, u, 'verdict').length, 0);
+  approx(u.s.atk, atk0, 'its ATK is gone');
+  done(h);
 });
 
 test('圣约送葬人 module REA-Y (已知悉): ASPD +12 with ≥ 2 enemies in range (the default REA-X has no such rider)', () => {

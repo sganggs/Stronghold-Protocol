@@ -831,8 +831,37 @@ test('百炼嘉维尔 S2: drags unblocked enemies in front of her; T1 ATK/DEF +1
   assert.equal(h.hooksOf('skillStart').find((c) => c.unit === u)?.reason, 'ACTIVE_RANGE');
   approx(u.s.atk, u.base.atk * (1 + t0.atk + bb.atk));
   h.b.dealDamage(null, near, { amount: 1e9, type: 'true' });
-  h.run(1.5);
+  let hit = 0;
+  h.b.on('damaged', ({ source, target }) => { if (source === u && target === far) hit ||= h.b.tickCount; });
+  assert.ok(h.runUntil(() => hit > 0, 2));
+  h.step(4);
+  assert.equal(far.x, 6, 'the hook flies 2 tiles at 10 tiles/s');
+  h.run(1);
   assert.ok(far.x < 5.6, `dragged in front of her by the extended skill range (x=${far.x})`);
+  clean(h);
+});
+
+test('百炼嘉维尔 S2: an enemy another operator blocks by the time the hook arrives is still dragged', () => {
+  const h = makeBattle({
+    defs: { enemies: { enemy_dummy: dummy() } },
+    units: [{ uid: 1, chessId: 'chess_char_5_18_a', row: 9, col: 4 }, { uid: 2, chessId: 'chess_char_5_18_a', row: 9, col: 6 }],
+    autoFinish: false, timeLimit: 60,
+  });
+  h.step();
+  const u = h.unit(1), g = h.unit(2);
+  g.atkCd = 999;
+  h.b.addBuff(g, { key: 'test:open', flags: { noBlock: true } });
+  const e = h.spawn('enemy_dummy', { pos: [9, 6] });
+  h.step();
+  if (!u.skill.active) assert.ok(u.skill.activate('test', { free: true }));
+  let hit = false;
+  h.b.on('damaged', ({ source }) => { if (source === u) hit = true; });
+  assert.ok(h.runUntil(() => hit, 5));
+  h.b.removeBuff(g, 'test:open');
+  h.step(3);
+  assert.equal(e.blockedBy, g, 'blocked while the hook flies');
+  h.run(1);
+  assert.ok(e.x < 5.6, `dragged all the same (x=${e.x})`);
   clean(h);
 });
 

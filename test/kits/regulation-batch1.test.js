@@ -7,6 +7,7 @@ import { loadData } from '../../server/data.js';
 import { DataSource } from '../../server/sim/simdata.js';
 import { setGameData } from '../../server/sim/content/support/index.js';
 import { makeBattle } from '../helpers/battleHarness.js';
+import { strikeFrames } from '../../server/sim/attackClock.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const QUIET = Object.freeze({ warn() {}, error() {}, info() {} });
@@ -127,18 +128,66 @@ describe('regulation batch 1 kits', { concurrency: 1 }, () => {
     const wolf = foe(h2, [10, 8], { hpMul: 80, atkMul: 1, speedMul: 1 });
     assert.ok(h2.runUntil(() => wolf.blockedBy === j, 8), 'wolf blocked');
     const before = wolf.hp;
-    let counterDamage = null;
+    let counterDamage = null, dodged = 0;
+    const counters = [];
+    h2.battle.on('dodge', ({ target }) => { if (target === j) dodged ||= h2.battle.tickCount; });
     h2.battle.on('hit', ({ source, target, dmg }) => {
-      if (source === j && target === wolf) counterDamage = dmg;
+      if (source === j && target === wolf) { counterDamage = dmg; counters.push(h2.battle.tickCount); }
     });
     assert.ok(h2.runUntil(() => wolf.hp < before - 0.5, 8), 'counter landed');
     close(before - wolf.hp, j.s.atk * s2['attack@atk_scale'], 0.05, 'jaksel counter');
+    const wind = strikeFrames(0.3333, 0.6667, j.s.intervalExact * s2.base_attack_time, -1);
+    assert.ok(wind >= 8 && wind <= 10, `half of his shortened interval: ${wind}`);
+    assert.equal(counters[0] - dodged, wind, 'the counter strikes half a clip after the dodge');
     assert.equal(counterDamage?.isSkill, true, 'the counter is skill damage, not an attack');
     assert.equal(counterDamage?.isAttack, false);
     const aspd = j.findBuff('jaksel:evadeAspd');
     assert.ok(aspd, 'evade aspd');
     assert.equal(aspd.mods.aspd, talent['charge_atk_speed_on_evade.attack_speed']);
     close(aspd.duration, talent['charge_atk_speed_on_evade.duration'], 1e-6, 'evade aspd duration');
+    // a blow at him again while the counter is on its way starts no other one; a stun in it does not stop it
+    assert.ok(h2.runUntil(() => h2.battle.tickCount >= j.mem.jakselReady, 3));
+    const n = counters.length;
+    const blow = () => h2.battle.dealDamage({ source: wolf, target: j, amount: 10, type: 'phys', isAttack: true });
+    wolf.atkCd = 1e9;
+    blow();
+    h2.step(3);
+    blow();
+    h2.step(20);
+    assert.equal(counters.length, n + 1, 'one counter at a time');
+    blow();
+    h2.step(2);
+    h2.battle.applyStatus(j, 'stun', { duration: 1 });
+    const due = j.mem.jakselReady;
+    h2.step(20);
+    assert.equal(counters.length, n + 2, 'the stun does not cut it');
+    assert.equal(counters.at(-1), due, 'it lands as the clip is over');
+    j.skill.setSpTotal(0);
+    assert.ok(h2.runUntil(() => j.canAct && j.skill.active && h2.battle.tickCount >= j.mem.jakselReady, 3));
+    blow();
+    h2.step(2);
+    h2.battle.addBuff(j, { key: 'test:disarm', duration: 1, flags: { disarm: true } });
+    h2.step(20);
+    assert.equal(counters.length, n + 3, 'nor does 缴械');
+  });
+
+  test('杰克 S2 counters a ground enemy he blocks first, whoever struck him, and nobody out of his reach', (t) => {
+    const h = field(t, [{ charId: 'char_347_jaksel', row: 10, col: 5, skillIndex: 1 }]);
+    const j = h.unit(1);
+    h.battle.addBuff(j, { key: 'test:dodge', mods: { dodgePhys: 1 } });
+    const struckBy = [];
+    h.battle.on('hit', ({ source, target }) => { if (source === j) struckBy.push(target); });
+    const far = foe(h, [10, 9], { atkMul: 0 });
+    h.step();
+    cast(j);
+    assert.ok(h.runUntil(() => j.skill.active, 3));
+    const blow = () => { h.battle.dealDamage({ source: far, target: j, amount: 10, type: 'phys', isAttack: true }); h.step(25); };
+    blow();
+    assert.equal(struckBy.length, 0, 'nobody in reach');
+    const held = foe(h, [10, 5], { atkMul: 0 });
+    assert.ok(h.runUntil(() => held.blockedBy === j, 3));
+    blow();
+    assert.deepEqual(struckBy, [held]);
   });
 
   test('霜叶 S1 slows; S2 raises ASPD and slows; elite talent widens range and attack interval', (t) => {
@@ -210,6 +259,40 @@ describe('regulation batch 1 kits', { concurrency: 1 }, () => {
     close(ally2.s.def, (ally2.base.def + talent.def) * (1 + s2['bison_s_2[ally].def']), 0.05, 'bison s2 ally');
   });
 
+  test('复奏 S2: the DoT runs its time after she has left the field', (t) => {
+    const s2 = skillBb('char_4031_liesel', 'skchr_liesel_2');
+    const h = field(t, [{ charId: 'char_4031_liesel', row: 10, col: 5, skillIndex: 1 }]);
+    const u = h.unit(1);
+    const e = foe(h, [9, 5], { hpMul: 80 });
+    h.step();
+    cast(u);
+    u.atkCd = 1e9;
+    h.castHits(u);
+    assert.ok(h.runUntil(() => e.hp < e.s.maxHp, 3), 'the strike lands');
+    const atk = u.s.atk, struck = e.hp;
+    h.b.retreat(u);
+    assert.equal(u.alive, false);
+    h.run(8);
+    close(struck - e.hp, atk * s2['liesel_s_2[dot].atk_scale'] * 6, 0.05, 'six ticks');
+  });
+
+  test('复奏 S2: the strikes leave a tick apart', (t) => {
+    const h = field(t, [{ charId: 'char_4031_liesel', row: 10, col: 5, skillIndex: 1 }]);
+    const u = h.unit(1);
+    for (const pos of [[9, 5], [10, 6], [11, 7]]) foe(h, pos, { hpMul: 80 });
+    h.step();
+    cast(u);
+    u.atkCd = 1e9;
+    const lands = new Set();
+    h.battle.on('damaged', ({ source, dmg }) => { if (source === u && dmg.tags.includes('liesel:cast')) lands.add(h.battle.tickCount); });
+    h.castHits(u);
+    const from = h.battle.tickCount;
+    h.run(3);
+    const [a, b, c] = lands;
+    assert.ok(a - from >= 35 && a - from <= 36, `1.2 s: ${a - from}`);
+    assert.deepEqual([lands.size, b - a, c - b], [3, 13, 13], '0.4 s and a tick between them');
+  });
+
   test('复奏 S2 strikes, splash radius 1.7 and the DoT; a cluster of 3 is boosted', (t) => {
     const s2 = skillBb('char_4031_liesel', 'skchr_liesel_2');
     const boost = chessOf('char_4031_liesel').talents[0].bb.damage_scale;
@@ -219,17 +302,20 @@ describe('regulation batch 1 kits', { concurrency: 1 }, () => {
     const b = foe(h, [11, 7], { hpMul: 80 });
     h.step();
     cast(u);
+    u.atkCd = 1e9;
     h.castHits(u);
+    h.run(1.15);
+    close(a.hp, a.s.maxHp, 0.05, 'still in flight');
+    h.step(3);
     const one = u.s.atk * s2.atk_scale;
+    assert.equal([a, b].filter((e) => e.hp < e.s.maxHp).length, 1, 'the first strike lands alone, 1.2 s after it left');
+    h.run(0.42);
     close(a.s.maxHp - a.hp, one, 0.05, 'liesel far a');
     close(b.s.maxHp - b.hp, one, 0.05, 'liesel far b');
-    const ha = a.hp;
-    const hb = b.hp;
-    u.atkCd = 1e9;
-    h.run(1.15);
     const dot = u.s.atk * s2['liesel_s_2[dot].atk_scale'];
-    close(ha - a.hp, dot, 0.05, 'liesel dot a');
-    close(hb - b.hp, dot, 0.05, 'liesel dot b');
+    h.run(8);
+    close(a.s.maxHp - a.hp, one + dot * 6, 0.05, 'liesel dot a');
+    close(b.s.maxHp - b.hp, one + dot * 6, 0.05, 'liesel dot b');
 
     const h2 = field(t, [{ charId: 'char_4031_liesel', row: 10, col: 5, skillIndex: 1 }]);
     const u2 = h2.unit(1);
@@ -239,11 +325,23 @@ describe('regulation batch 1 kits', { concurrency: 1 }, () => {
     const control = foe(h2, [9, 9], { hpMul: 20 });
     h2.step();
     cast(u2);
+    u2.atkCd = 1e9;
+    const direct = new Map([c1, c2, c3].map((e) => [e, 0])), dots = new Map(direct);
+    h2.battle.on('damaged', ({ source, target, amount, dmg }) => {
+      if (source !== u2) return;
+      const sum = dmg.tags.includes('liesel:dot') ? dots : direct;
+      sum.set(target, sum.get(target) + amount);
+    });
     h2.castHits(u2);
-    const hit = u2.s.atk * s2.atk_scale * boost * 3;
-    close(c1.s.maxHp - c1.hp, hit, 0.05, 'liesel cluster 1');
-    close(c2.s.maxHp - c2.hp, hit, 0.05, 'liesel cluster 2');
-    close(c3.s.maxHp - c3.hp, hit, 0.05, 'liesel cluster 3');
+    const hit = u2.s.atk * s2.atk_scale * boost;
+    h2.run(1.1);
+    for (const n of [0, 1, 2]) {
+      for (const [e, sum] of direct) close(sum, n * hit, 0.05, `${e.id}: ${n} strikes landed`);
+      h2.run(n === 0 ? 0.2 : 0.4);
+    }
+    h2.run(8);
+    for (const [e, sum] of direct) close(sum, 3 * hit, 0.05, `${e.id}: three strikes`);
+    for (const [e, sum] of dots) close(sum, 6 * u2.s.atk * s2['liesel_s_2[dot].atk_scale'], 0.05, `${e.id}: one DoT of 6 ticks`);
     assert.equal(control.hp, control.s.maxHp);
   });
 

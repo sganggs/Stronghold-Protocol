@@ -3,6 +3,9 @@
 
 import { num, talent, traitBb, skillGrid, mods, whileOn, selectedId, lazySkills } from '../shared/tier5.js';
 
+/** S2's hook flies at this many tiles/s. */
+const HOOK_SPEED = 10;
+
 export default {
   // ---------------------------------------------------------------------------------------------------------------
   // 百炼嘉维尔 — S2 链锯强袭 (33/36 s): skill range, ATK/DEF +; hits on unblocked enemies drag them in front of her.
@@ -25,7 +28,10 @@ export default {
       attack: {
         onHit({ battle, unit, target }) {
           if (!target || !target.alive || target.side !== 'enemy' || target.blockedBy) return;
-          battle.pullToFront(target, unit, force); // the official 力度 − 重量 pull (Battle.pullToFront)
+          // the hit throws a hook (gvial2_s_2[drag] → projectile_chr_gvial2_s2), which pulls as it arrives, whoever blocks the enemy by then: the official 力度 − 重量
+          // pull (Battle.pullToFront)
+          battle.addProjectile({ from: unit, target, speed: HOOK_SPEED, visual: 'none', source: unit,
+            onHit: ({ target: e }) => { if (e && unit.alive) battle.pullToFront(e, unit, force); } });
         },
       },
     });

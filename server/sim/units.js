@@ -109,6 +109,7 @@ export class Unit {
     // §37.522), an enemy's { at, targets, clip } (enemyAttack)
     this.swing = null;
     this.attackAnew = null;   // a kit's: () => s of what a restarted attack begins with (ai.js restartAttack: 莱伊's reload)
+    this.swingWith = null;    // a kit's: (clip) => the clip of the swing that starts now, asked once a swing (ai.js updateAlly: 圣约送葬人's double attack)
     this.lastAttackAt = -Infinity;
     this.lastHitAt = -Infinity;
     this.deployedAt = -Infinity;

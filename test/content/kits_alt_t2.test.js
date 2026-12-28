@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { makeBattle, enemyRec, chessRec, checkInvariants } from '../helpers/battleHarness.js';
 import { getDefaultSource } from '../../server/sim/simdata.js';
 import { KITS, skillSpecSource } from '../../server/sim/content/index.js';
+import { alchemyUnitsOnGround } from '../../server/sim/content/kits/shared/alchemy.js';
 import { kitCoverage } from '../../tools/kit-coverage.mjs';
 
 const ds = getDefaultSource();
@@ -528,7 +529,9 @@ test('2_19 锡人 S1 “老科利”: alchemy unit — 8 s of weaken −atk and 
     h.castHits(u);   // the throw comes on the clip's strike frame (§37.548)
     const atk0 = u.s.atk;
     const [g, f, g2, far] = h.enemies();
-    h.run(0.5);
+    h.run(0.6);
+    approx(g.s.atk, 100, 'in flight: 2 tiles at 3 tiles/s');
+    h.run(0.6);
     approx(g.s.atk, 100 * (1 + bb.atk), 'weakened');
     approx(g2.s.atk, 100 * (1 + bb.atk), 'neighbour inside the unit radius');
     approx(f.s.atk, 100, 'flyers unaffected');
@@ -539,7 +542,7 @@ test('2_19 锡人 S1 “老科利”: alchemy unit — 8 s of weaken −atk and 
     for (const c of zone) { assert.equal(c.type, 'arts'); approx(c.amount, atk0 * bb.atk_scale * wither, `${id} ×${bb.atk_scale}${wither > 1 ? ' ×凋敝魂灵' : ''}`); }
     assert.equal(h.hooksOf('damaged').filter((c) => c.credit === u && (c.target === f || c.target === far) && (c.dmg.tags || []).includes('zone')).length, 0);
     approx(g.s.atk, 100, 'weaken over');
-    assert.equal(u.mem.tinZones, 0);
+    assert.equal(alchemyUnitsOnGround(h.b), 0);
     done(h);
   }
 });

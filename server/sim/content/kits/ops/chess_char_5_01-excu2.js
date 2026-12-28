@@ -6,6 +6,25 @@ import {
 } from '../shared/tier5.js';
 
 import { damageApplyWay } from '../../../attack.js';
+import { clipScale, clipTicks, reachTicks, restartAttack } from '../../../ai.js';
+import { TICK } from '../../../constants.js';
+
+/** S3's closing blow (S3_End, clip Skill_3_End): its length in s and the ticks to its strike. */
+const FINAL = 'excu2:final', FINAL_TIME = 1, FINAL_WIND = reachTicks(clipTicks(0.4));
+
+/**
+ * 受选之人's double attack plays the _B clip of his attack (ProbReplaceNextAtkTalent → MultiMeleeAttack), which strikes twice: { dur, hits, max? } —
+ * ordinary attacks and S1 on Attack_B, S2 on Skill_2_Attack_B, S3 on Skill_3_Attack_B.
+ */
+const DOUBLE = { dur: 1.3, hits: [0.3, 0.3667] };
+const DOUBLES = { skchr_excu2_2: { dur: 1.3, hits: [0.4, 0.5333] }, skchr_excu2_3: { dur: 1.6333, hits: [0.2667, 0.3667], max: 1.2 } };
+const doubleOf = (unit) => (unit.skill?.active && DOUBLES[unit.skill.id]) || DOUBLE;
+/** Ticks between its two strikes: the clip follows the interval as his attack's does. */
+function doubleGap(unit) {
+  const c = doubleOf(unit), k = clipScale(c.dur, unit.s.intervalExact, c.max);
+  const [a, b] = c.hits.map((t) => reachTicks(clipTicks(t) * k));
+  return Math.max(1, b - a);
+}
 
 const isLaterano = (u) => inFaction(u, 'lateranoShip', ['laterano']);
 
@@ -15,7 +34,9 @@ export default {
   // T1 受选之人: extra attack chance (+prob_add per ammo spent in the skill). T2 铳弹共感: +ammo per Laterano op.
   // S1 遗嘱执行 (ammo 8, attack SP): skill range, ATK +, ignores def_penetrate_fixed DEF.
   // S3 圣约决裁 (ammo 16): skill range, BAT +0.5 s, ATK +; +attack@atk ATK per bullet spent (≤ attack@max_stack_cnt),
-  // reaper self-heal ×trait_ratio; at the end every enemy attacked during the skill takes attack@final_atk_scale × ATK phys.
+  // reaper self-heal ×trait_ratio; as it ends, a closing blow of its own clip (1 s; no attack, no SP, its ATK kept until then)
+  // hits every enemy attacked during the skill for attack@final_atk_scale × ATK phys on frame 12. It starts once he can attack;
+  // a stun or 缴械 after that cuts it. The self-heal stays doubled until it is over.
   // Module REA-Y (elite): ASPD +12 with ≥ 2 enemies in range.
   chess_char_5_01_a: (bb, chess, def) => {
     const t0 = talent(chess, 0), t1 = talent(chess, 1), tm = talent(chess, -1);
@@ -54,17 +75,33 @@ export default {
             // 特性的回复生命效果提高至2倍 (the reaper profile reads profile.selfHeal on every attack)
             if (unit.profile) { unit.mem.verdictHeal0 ??= num(unit.profile.selfHeal, 50); unit.profile.selfHeal = unit.mem.verdictHeal0 * num(bb.trait_ratio, 1); }
           },
-          onEnd({ battle, unit }) {
+          onEnd({ battle, unit, reason }) {
             const hit = unit.mem.verdict;
             unit.mem.verdict = null;
-            if (unit.profile && unit.mem.verdictHeal0 != null) unit.profile.selfHeal = unit.mem.verdictHeal0;
-            if (hit && unit.alive) {
-              for (const e of hit) {
-                if (e.alive) battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb['attack@final_atk_scale']), type: 'phys', isSkill: true, tags: ['skill', 'verdict'] });
-              }
-              battle.fx('aoe', { x: unit.x, y: unit.y, id: unit.id, r: 1.5, skill: 'excu2' });
-            }
-            battle.removeBuff(unit, 'excu2:verdict');
+            const over = () => {
+              if (unit.profile && unit.mem.verdictHeal0 != null) unit.profile.selfHeal = unit.mem.verdictHeal0;
+              battle.removeBuff(unit, 'excu2:verdict');
+            };
+            if (reason === 'death' || !hit) { over(); return; }
+            const able = () => unit.canAct && !unit.s.flags.disarm;
+            const start = (buff, duration) => { buff.data.at = battle.tickCount + FINAL_WIND; buff.timeLeft = buff.duration = duration; };
+            const final = battle.addBuff(unit, {
+              key: FINAL, mods: mods({ atkPct: num(bb.atk) }), flags: { noSp: true }, tags: ['skill'],
+              onTick({ buff, dt }) {
+                if (buff.data.at == null) {   // held up as the skill ended: it starts now if he can attack
+                  if (able()) { start(buff, FINAL_TIME + dt); restartAttack(battle, unit); }   // (this tick is taken off right after)
+                  return;
+                }
+                if (!able()) { battle.removeBuff(unit, buff); return; }
+                if (battle.tickCount !== buff.data.at) return;
+                for (const e of hit) {
+                  if (e.alive) battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb['attack@final_atk_scale']), type: 'phys', isSkill: true, tags: ['skill', 'verdict'] });
+                }
+                battle.fx('aoe', { x: unit.x, y: unit.y, id: unit.id, r: 1.5, skill: 'excu2' });
+              },
+              onExpire: over, onRemove: over,
+            });
+            if (final && able()) start(final, FINAL_TIME);
           },
         }),
       }),
@@ -83,13 +120,26 @@ export default {
           battle.on('ammoUsed', (c) => { if (c.unit === unit) spent++; }, { owner: unit });
           // PRTS 备注: "触发时可额外回复1点攻击回复技力，不额外消耗弹药" — the extra attack is an attack (attack SP, trait
           // heal) but consumes no ammo (engine forceAttack `noAmmo`: no bullet, no ammoUsed for any listener — the
-          // 7-bullet 特质 counter, items, bonds and the prob_add counter above)
+          // 7-bullet 特质 counter, items, bonds and the prob_add counter above). It strikes doubleGap ticks after the first
+          const roll = () => {
+            const p = num(t0.prob) + (unit.skill?.active ? num(t0.prob_add) * spent : 0);
+            return p > 0 && battle.rng.chance(Math.min(1, p));
+          };
+          // … and is rolled as the swing starts: the first strike is that of the _B clip
+          let double = null;
+          unit.swingWith = (clip) => {
+            double = roll();
+            if (!double || clip?.hit == null) return clip;
+            const { dur, hits, max } = doubleOf(unit);
+            return { ...clip, dur, hit: hits[0], ...(max ? { max } : null) };
+          };
           battle.on('attack', (c) => {
             if (c.attacker !== unit || unit.mem.extraAttack || !on(unit)) return;
-            const p = num(t0.prob) + (unit.skill?.active ? num(t0.prob_add) * spent : 0);
-            if (!(p > 0) || !battle.rng.chance(Math.min(1, p))) return;
+            const twice = double ?? roll();   // (an attack made without a swing rolls as it strikes)
+            double = null;
+            if (!twice) return;
             const dep = unit.deploySeq;
-            battle.after(0, () => {
+            battle.after(doubleGap(unit) * TICK, () => {
               if (!on(unit) || unit.deploySeq !== dep || !unit.canAct || unit.s.flags.disarm) return;
               unit.mem.extraAttack = true;
               let hit = false;
@@ -112,6 +162,8 @@ export default {
         // (server/sim/content/traitMods.js, applied from battle/players.js _setupUnit for every operator) — a second
         // implementation here would count the same 12 points twice.
         if (sid === 'skchr_excu2_3') { // S3: +attack@atk ATK per bullet spent
+          battle.on('deploy', (c) => { if (c.unit === unit && unit.profile && unit.mem.verdictHeal0 != null) unit.profile.selfHeal = unit.mem.verdictHeal0; });
+          unit.attackAnew = () => (unit.findBuff(FINAL)?.data.at != null ? FINAL_TIME : 0);   // the next attack follows its closing blow
           battle.on('ammoUsed', (c) => {
             if (c.unit !== unit || !unit.skill?.active) return;
             battle.addBuff(unit, { key: 'excu2:verdict', refresh: 'stack', maxStacks: Math.max(1, num(bb['attack@max_stack_cnt'], 30)), mods: mods({ atkPct: num(bb['attack@atk']) }) });

@@ -10,6 +10,7 @@ import { DataSource } from '../../server/sim/simdata.js';
 import { COLS } from '../../server/sim/constants.js';
 import { setGameData } from '../../server/sim/content/support/index.js';
 import { makeBattle, enemyRec } from '../helpers/battleHarness.js';
+import { alchemyUnitsOnGround } from '../../server/sim/content/kits/shared/alchemy.js';
 import { DYING, isDying } from '../../server/sim/content/kits/ops/op-saga.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -373,6 +374,27 @@ test('meteo talent is one roll per attack', () => {
   approx(shot(0.99), 680, 1e-4, 'no proc');
 });
 
+test('meteo talent adds to her other ATK bonuses, on the attack and on the S2 burst', () => {
+  const buffed = (b, u) => { b.addBuff(u, { key: 'test:atk', mods: { atkPct: 0.5, atkFlat: 20 }, persist: true }); u.atkCd = 999; };
+  const want = (680 + 20) * (1 + 0.5 + 0.6);
+  const h = battle([op(1, ID.meteo, 5, 0)]);
+  const e = foe(h.battle, 9, 6);
+  h.battle.on('battleStart', () => { buffed(h.battle, h.unit(1)); pin(h.battle, 0); });
+  h.step();
+  h.unit(1).atkCd = 0;
+  h.run(0.5);
+  approx(lost(10000, e), want, 1e-4, 'attack');
+
+  const s2 = battle([op(1, ID.meteo, 5, 1)]);
+  const f = foe(s2.battle, 9, 6, { hp: 20000 });
+  s2.battle.on('battleStart', () => { buffed(s2.battle, s2.unit(1)); });
+  s2.step();
+  pin(s2.battle, 0);
+  assert.ok(open(s2.unit(1)));
+  struck(s2, () => f.hp < 20000);
+  approx(lost(20000, f), want * s2.unit(1).skill.bb.atk_scale, 1e-4, 'S2 burst');
+});
+
 test('meteo S1 splash hits a second enemy two tiles away', () => {
   const h = battle([op(1, ID.meteo, 5, 0)]);
   const nearE = foe(h.battle, 9, 6);
@@ -400,10 +422,81 @@ test('meteo S2 bursts the near enemy and cuts its DEF', () => {
   pin(h.battle, 0);
   assert.ok(open(u));
   h.castHits(u);
+  const d = Math.abs(nearE.x - u.x);
+  assert.equal(nearE.hp, 20000, 'the shell is on its way');
+  h.step(Math.ceil(d / 8 * 30) - 1);
+  assert.equal(nearE.hp, 20000);
+  h.step(1);
   approx(lost(20000, nearE), 680 * 2.1 * 1.6 - 200, 1e-4, 'S2');
   assert.equal(far.hp, 20000);
   approx(nearE.s.def, 30, 1e-4, 'near def');
   approx(far.s.def, 200, 1e-4, 'far def');
+});
+
+test('meteo S2: the talent is rolled as the cast starts', () => {
+  const h = battle([op(1, ID.meteo, 5, 1)]);
+  const e = foe(h.battle, 9, 6, { hp: 20000 });
+  h.battle.on('battleStart', () => { h.unit(1).atkCd = 999; });
+  h.step();
+  const u = h.unit(1);
+  pin(h.battle, 0);
+  assert.ok(open(u));
+  pin(h.battle, 0.99);
+  struck(h, () => e.hp < 20000);
+  approx(lost(20000, e), 680 * 2.1 * 1.6, 1e-4, 'S2');
+});
+
+test('meteo S2: stunned or knocked out while the shell flies, it strikes its target alone at once', () => {
+  for (const cut of [(b, u) => b.applyStatus(u, 'stun', { duration: 1 }), (b, u) => b.kill(u, null)]) {
+    const h = battle([op(1, ID.meteo, 5, 1)]);
+    const e = foe(h.battle, 9, 7, { def: 200, hp: 20000 }), beside = foe(h.battle, 9, 7, { hp: 20000 });
+    h.battle.on('battleStart', () => { h.unit(1).atkCd = 999; });
+    h.step();
+    const u = h.unit(1);
+    pin(h.battle, 0.99);
+    assert.ok(open(u));
+    h.castHits(u);
+    h.step(2);
+    assert.equal(e.hp + beside.hp, 40000, 'in flight');
+    cut(h.battle, u);
+    h.step(1);
+    const [hit, spared] = e.hp < 20000 ? [e, beside] : [beside, e];
+    assert.ok(hit.hp < 20000, 'the target');
+    approx(hit.s.def - (hit === e ? 200 : 0), hit === e ? -170 : 0, 1e-4, 'its DEF cut');
+    h.run(1);
+    assert.equal(spared.hp, 20000, 'no splash');
+  }
+});
+
+test('meteo S2 blast reaches 1.2 tiles from its target', () => {
+  const h = battle([op(1, ID.meteo, 5, 1)]);
+  const primary = foe(h.battle, 9, 6, { hp: 20000 });
+  const edge = foe(h.battle, 9, 7.15, { hp: 20000 }), out = foe(h.battle, 9, 7.25, { hp: 20000 });
+  h.battle.on('battleStart', () => { h.unit(1).atkCd = 999; });
+  h.step();
+  const u = h.unit(1);
+  assert.ok(open(u));
+  h.castHits(u);
+  h.run(0.5);
+  assert.ok(primary.hp < 20000, 'the target');
+  assert.ok(edge.hp < 20000, '1.15 tiles away');
+  assert.equal(out.hp, 20000, '1.25 tiles away');
+});
+
+test('meteo S2: the DEF cut of each of two copies counts', () => {
+  const h = battle([op(1, ID.meteo, 5, 1), op(2, ID.meteo, 5, 1, 10)]);
+  const e = foe(h.battle, 9, 6, { def: 1000, hp: 1e6 });
+  h.battle.on('battleStart', () => { for (const n of [1, 2]) h.unit(n).atkCd = 999; });
+  h.step();
+  const cut = h.unit(1).skill.bb.def;
+  assert.ok(cut < 0);
+  for (const n of [1, 2]) {
+    const u = h.unit(n);
+    assert.ok(open(u));
+    h.castHits(u);
+    h.run(0.5);
+    approx(e.s.def, 1000 + n * cut, 1e-4, `${n} cut(s)`);
+  }
 });
 
 test('meteo elite ignores 100 DEF', () => {
@@ -672,8 +765,69 @@ test('pianst S2 stacks and bursts the enemy on his tile', () => {
   h.battle.dealDamage({ source: e, target: u, amount: 100, type: 'phys' });
   approx(lost(hp, u), 10, 1e-4, 'two minimum hits');
   approx(u.s.atk, 700, 1e-4, 'two stacks');
+  const from = u.skill.lastStart;
+  e.atkCd = 999;
+  h.run(from + 19 - h.battle.time);
+  const before = e.hp;   // (his own attacks end as the closing blow starts, 18.6 s into the skill)
+  struck(h, () => e.hp < before);
+  const at = h.battle.time - from;
+  assert.ok(at > 19.09 && at < 19.17, `18.6 s, then 0.5 s of the blow: ${at}`);
+  assert.ok(u.skill.active, 'the skill runs on to 20 s');
+  approx(lost(before, e), 700 * 1.7, 1e-4, 'burst');
+  assert.ok(h.runUntil(() => !u.skill.active, 1));
+  approx(lost(before, e), 700 * 1.7, 1e-4, 'one burst');
+});
+
+test('pianst S2 closing blow: able to attack as it starts, or none; a stun after that does not stop it', () => {
+  /** Whether the blow lands with `then` applied `at` s into the skill. */
+  const lands = (at, then) => {
+    const h = battle([op(1, ID.pianst, 5, 1)]);
+    const e = foe(h.battle, 9, 5, { atk: 0, hp: 200000 });
+    h.battle.on('battleStart', () => { h.unit(1).atkCd = 999; });
+    h.step();
+    const u = h.unit(1);
+    e.atkCd = 999;
+    assert.ok(open(u));
+    h.run(at);
+    then(h.battle, u);
+    const before = e.hp;
+    assert.ok(h.runUntil(() => !u.skill.active, 20 - at + 0.1));
+    return e.hp < before;
+  };
+  const stun = (duration) => (b, u) => b.applyStatus(u, 'stun', { duration });
+  assert.equal(lands(18.4, () => {}), true);
+  assert.equal(lands(18.8, stun(1)), true, 'stunned in the wind-up');
+  assert.equal(lands(18.4, stun(0.4)), false, 'stunned as it starts');
+  assert.equal(lands(18.4, (b, u) => b.addBuff(u, { key: 'test:disarm', duration: 0.4, flags: { disarm: true } })), false, 'disarmed as it starts');
+  assert.equal(lands(17.5, stun(0.5)), true, 'a stun over by then');
+});
+
+test('pianst S2 closing blow: its targets are those in reach as it starts', () => {
+  const h = battle([op(1, ID.pianst, 5, 1)]);
+  const leaves = foe(h.battle, 9, 6, { hp: 200000 }), comes = foe(h.battle, 9, 9, { hp: 200000 });
+  h.battle.on('battleStart', () => { h.unit(1).atkCd = 999; });
+  h.step();
+  const u = h.unit(1);
+  assert.ok(open(u));
+  h.run(18.8);
+  [leaves.x, comes.x] = [comes.x, leaves.x];
+  const hp = [leaves.hp, comes.hp];
+  assert.ok(h.runUntil(() => !u.skill.active, 2));
+  assert.ok(leaves.hp < hp[0], 'gone by the hit');
+  assert.equal(comes.hp, hp[1], 'came after the start');
+});
+
+test('pianst S2 ended before its closing blow has none', () => {
+  const h = battle([op(1, ID.pianst, 5, 1)]);
+  const e = foe(h.battle, 9, 5, { atk: 0, hp: 20000 });
+  h.battle.on('battleStart', () => { h.unit(1).atkCd = 999; });
+  h.step();
+  const u = h.unit(1);
+  assert.ok(open(u));
+  h.step();
   u.skill.stop();
-  approx(lost(20000, e), 700 * 1.7, 1e-4, 'burst');
+  h.run(1 / 30);
+  assert.equal(e.hp, 20000);
 });
 
 test('pianst elite trait adds 10% ATK arts when he is hit', () => {
@@ -710,7 +864,9 @@ test('hbound S1 pulse slows ground enemies and keeps ticking after she leaves', 
   });
   h.step();
   h.castHits(h.unit(1));
-  h.step();
+  h.run(0.1);
+  assert.equal(e.hp, 10000, 'in flight: 1 tile at 10 tiles/s');
+  h.run(0.1);
   approx(lost(10000, e), 373 * 0.4, 1e-4, 'pulse');
   const slow = e.findBuff('slow');
   assert.ok(slow, 'slow');
@@ -722,9 +878,10 @@ test('hbound S1 pulse slows ground enemies and keeps ticking after she leaves', 
 });
 
 test('hbound S2 hits a heavy enemy harder and only slows that one', () => {
-  const h = battle([op(1, ID.hbound, 5, 1)]);
-  const light = foe(h.battle, 9, 6, { mass: 1, atk: 0 });
-  const heavy = foe(h.battle, 9, 6, { mass: 5, atk: 0 });
+  const h = battle([op(1, ID.hbound, 5, 1)]), cast = h.castHits;
+  h.castHits = (u) => { cast(u); h.step(); };   // the unit lands on her own tile the tick after the throw
+  const light = foe(h.battle, 9, 5, { mass: 1, atk: 0 });
+  const heavy = foe(h.battle, 9, 5, { mass: 5, atk: 0 });
   h.battle.on('battleStart', () => {
     const u = h.unit(1);
     u.atkCd = 999;
@@ -784,13 +941,28 @@ test('hbound elite module adds SP while a zone is up', () => {
     const u = h.unit(1);
     if (cast) {
       h.castHits(u, { clip: true });   // (no SP during the clip, §37.548)
-      assert.ok(u.mem.hZones > 0, 'zone');
+      assert.ok(alchemyUnitsOnGround(h.battle) > 0, 'zone');
     }
     const sp = u.skill.sp;
     h.run(2);
     return u.skill.sp - sp;
   }
   approx(delta(true) - delta(false), 0.2, 0.02, 'SP bonus');
+});
+
+test('hbound elite module counts a unit from the throw on, and one another operator threw', () => {
+  const h = battle([op(1, ID.hboundE, 5, 0), op(2, ID.hbound, 5, 0, 10)], { timeLimit: 20 });
+  h.battle.on('battleStart', () => { for (const n of [1, 2]) h.unit(n).atkCd = 999; });
+  h.step();
+  const [u, other] = [h.unit(1), h.unit(2)];
+  const gain = () => { const sp = u.skill.sp; h.step(); return u.skill.sp - sp; };
+  const plain = gain();
+  assert.ok(open(other));
+  h.castHits(other);
+  assert.equal(alchemyUnitsOnGround(h.battle), 0, 'in flight');
+  approx(gain() - plain, 0.1 / 30, 1e-6, 'in flight');
+  assert.ok(h.runUntil(() => alchemyUnitsOnGround(h.battle) > 0, 1));
+  approx(gain() - plain, 0.1 / 30, 1e-6, 'on the ground');
 });
 
 // ---------------------------------------------------------------------------------------------------------------

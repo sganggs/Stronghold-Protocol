@@ -28,8 +28,9 @@
 //   flyers too (PRTS 备注 可对空) — each take atk_scale × ATK arts, then atk_scale × ATK physical (PRTS: 先法术后物理);
 //   the official target order (blocked first, then nearest the goal). Its range never becomes her attack range.
 // - S3 赤霄·绝影 (MANUAL, attack SP, 技能范围 x-1, data SKILL_RANGE): she seeks the nearest ground enemy of the skill range
-//   and slashes it `times` (10) times for atk_scale × ATK physical each, the last stunning it `stun` s; a target that falls
-//   or leaves is replaced by the next nearest; with no target left in the skill range the skill ends at once (PRTS 备注).
+//   and slashes it `times` (10) times for atk_scale × ATK physical each, the last stunning it `stun` s; she stays on her
+//   target until it falls, out of the skill range too (MultiMeleeAttack `_selectTargetTiming` 2: a new one is picked only
+//   when the one she had is gone), then takes the next nearest; with none left in the range the skill ends at once (PRTS 备注).
 //   The slashes fall at her skeleton's Skill_3 OnAttack times (0.6 … 2.2 s every 0.2 s, then 2.833 s) and the skill lasts
 //   the clip (2.933 s) [ASSUMED: the first ten of its eleven OnAttack events are the ten slashes, the eleventh marks the
 //   clip's end]. Meanwhile (PRTS 备注): 无敌 (flag invulnerable), 无法阻挡 (noBlock: her blocked enemies walk on), stun and
@@ -77,10 +78,10 @@ export default {
     const grid2 = s2?.rangeGrid ?? R3_12, grid3 = s3?.rangeGrid ?? X_1;
     const times3 = Math.min(S3_SLASH_AT.length, Math.max(1, Math.floor(num(b3.times, 10))));
 
-    /** S3: the slash target — the current one while it stays a ground target of the skill range, else the nearest. */
+    /** S3: the slash target — the current one until it falls or leaves the field, else the nearest ground enemy of the skill range. */
     const slashTarget = (battle, unit, m) => {
+      if (m.target && m.target.alive && !m.target.removed && !m.target.hidden) return m.target;
       const list = battle.enemiesInKeys(keysOf(unit, grid3), unit, GROUND);
-      if (m.target && list.includes(m.target)) return m.target;
       if (!list.length) return null;
       sortEnemyTargets(battle, unit, list, 'nearest');
       m.target = list[0];

@@ -5,6 +5,9 @@ import {
   num, defOf, talentBb, traitBb, selectedId, altSkills, instantKindOf, alive, fx, textCount, enemiesOn,
 } from '../shared/tier3.js';
 
+/** 裂云兽 reaches its target this long after it is sent, whatever the distance (projectile_chr_snhunt_animal `_lifeTime`). */
+const BEAST_LIFE = 0.1;
+
 export default {
   // ---- 3_11 雪猎 · 猎手 — S2 风雪连弩: instant special-bullet double shot (higher vs non-moving targets), charges;
   //      裂云一击: the skill also sends 裂云兽 (ATK% phys + cold); 精锐 module HUN-X: reload from empty adds extra rounds
@@ -50,9 +53,15 @@ export default {
           // pick theirs as they leave. Another skill is cast on the enemy about to be shot
           const t = sel === S2 || sel == null ? unit.mem.snTarget : (enemiesOn(battle, unit, unit.rangeKeys, 1, unit.profile)[0] ?? null);
           if (!t || !t.alive) return;
-          battle.dealDamage(unit, t, { amount: unit.s.atk * num(t0.atk_scale, 1), type: 'phys', isSkill: true, tags: ['talent', 'cloudbeast'] });
-          if (t.alive) battle.applyStatus(t, 'cold', { duration: num(t0.cold, 3), source: unit });
-          fx(battle, 'strike', t, { src: unit.id, talent: 'snhunt_beast' });
+          battle.addProjectile({
+            from: unit, target: t, life: BEAST_LIFE, visual: 'none', source: unit,
+            onHit: ({ target }) => {
+              if (!target) return;
+              battle.dealDamage(unit, target, { amount: unit.s.atk * num(t0.atk_scale, 1), type: 'phys', isSkill: true, tags: ['talent', 'cloudbeast'] });
+              if (target.alive) battle.applyStatus(target, 'cold', { duration: num(t0.cold, 3), source: unit });
+              fx(battle, 'strike', target, { src: unit.id, talent: 'snhunt_beast' });
+            },
+          });
         }, { owner: unit });
       } }],
       install(battle, unit) {

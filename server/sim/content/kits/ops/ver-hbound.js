@@ -1,14 +1,16 @@
 // server/sim/content/kits/ops/ver-hbound.js — 旅骨 (char_4232_hbound), 规程·序列Ⅰ.
-// 炼金单元: a zone that keeps pulsing after she leaves. Native projectile travel is not simulated
-// [ASSUMED: the unit lands at once, as 锡人]. 潜水作业 cuts the hit rate of a ground enemy standing in one;
+// 炼金单元: a zone that opens where the thrown unit lands and keeps pulsing after she leaves. 潜水作业 cuts the hit rate of a ground enemy standing in one;
 // weight ≥ value uses the heavy cut, and the harsher overlapping zone wins [ASSUMED]. Flyers are not rolled.
 
 import { cancelDamage } from '../../../attack.js';
 import { enemiesInGrid, makeZone, moduleBb, num, spTimeBonus, talentBb } from '../shared/tier1.js';
+import { alchemyUnitLanded, alchemyUnitOut, throwAlchemyUnit } from '../shared/alchemy.js';
 import { chargeKind, kitSkills } from '../shared/version.js';
 
 const S1 = 'skchr_hbound_1';
 const S2 = 'skchr_hbound_2';
+/** The unit of S1 and S2 (projectile_chr_hbound_s1 / _s2 `_speed`, tiles/s). */
+const UNIT_SPEED = 10;
 const ZONES = new WeakMap();
 
 function zonesOf(battle) {
@@ -44,28 +46,33 @@ function zonesOf(battle) {
   return list;
 }
 
+/** The unit flies to where the target stood, her ATK cached at the throw. */
 function throwZone(battle, unit, sbb, talent, id) {
-  const heavySkill = id === S2;
   const found = enemiesInGrid(battle, unit, null, { n: 1, groundOnly: true })[0];
   const fwd = unit.fwd;
   const x = found ? found.x : unit.x + fwd[1];
   const y = found ? found.y : unit.y + fwd[0];
+  const atk = unit.s.atk;
+  throwAlchemyUnit(battle, unit, { x, y }, UNIT_SPEED, () => landZone(battle, unit, sbb, talent, id, { x, y, atk }));
+}
+
+function landZone(battle, unit, sbb, talent, id, { x, y, atk }) {
+  const heavySkill = id === S2;
   const delay = num(sbb.projectile_delay_time);
   const interval = num(sbb.interval, 1) || 1;
   const radius = num(sbb.projectile_range, 1.5);
-  const atk = unit.s.atk;
   const list = zonesOf(battle);
   const zone = {
     x, y, radius, until: battle.time + delay,
     cut: Math.abs(num(talent.hitrate)), heavyCut: Math.abs(num(talent.heavy_hitrate)), heavyAt: num(talent.value, 3),
   };
   list.push(zone);
-  unit.mem.hZones = (unit.mem.hZones || 0) + 1;
+  alchemyUnitLanded(battle, delay);
   const scale = num(sbb.atk_scale);
   const heavyScale = heavySkill ? num(sbb.heavy_atk_scale) : 0;
   const heavyAt = num(sbb.value, 3);
   const slow = Math.abs(num(sbb.move_speed));
-  // `skill` is payload for the client binding (FX_BINDINGS skchr_hbound_1 / _2). The sim still lands the unit
+  // `skill` is payload for the client binding (FX_BINDINGS skchr_hbound_1 / _2), sent as the unit lands: its ring shows
   // at once; the drawn flight is the client's (history §37.202).
   makeZone(battle, unit, {
     x, y, radius, duration: delay, interval, skill: id,
@@ -86,7 +93,6 @@ function throwZone(battle, unit, sbb, talent, id) {
   battle.after(delay, () => {
     const i = list.indexOf(zone);
     if (i >= 0) list.splice(i, 1);
-    unit.mem.hZones = Math.max(0, (unit.mem.hZones || 0) - 1);
   });
 }
 
@@ -104,9 +110,8 @@ function hbound(_bb, chess, def) {
   return {
     skills, skill,
     install(battle, unit) {
-      unit.mem.hZones = 0;
       zonesOf(battle);
-      spTimeBonus(battle, unit, per, () => unit.mem.hZones > 0);
+      spTimeBonus(battle, unit, per, () => alchemyUnitOut(battle));
     },
   };
 }

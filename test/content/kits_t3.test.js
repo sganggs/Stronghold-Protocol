@@ -409,7 +409,12 @@ test('3_11 雪猎: 风雪连弩 instant double shot (non-moving ×), 裂云一�
   h.step();
   fill(u);
   assert.ok(h.runUntil(() => u.skill.activations === 1, 5));
-  h.run(1);
+  assert.equal(tagged(h, 'cloudbeast', u).length, 0, '裂云兽 is on its way');
+  h.step(2);
+  assert.equal(tagged(h, 'cloudbeast', u).length, 0);
+  h.step();
+  assert.equal(tagged(h, 'cloudbeast', u).length, 1, 'it lands 0.1 s after the cast');
+  h.run(0.9);
   const shots = tagged(h, 'snhunt', u);
   assert.equal(shots.length, 2);
   for (const s of shots) approx(s.amount, u.s.atk * bb.atk_scale_2, 1e-6, 'vs a non-moving target');

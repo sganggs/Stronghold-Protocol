@@ -110,6 +110,10 @@ test('trait 巡空者: on the ground she blocks ground enemies, not flyers; airb
     assert.ok(h.runUntil(() => fl2.blockedBy === u, 30), `${label(f)}: blocks a flyer airborne`);
     assert.equal(canTargetAlly(fl2, u, true), true, `${label(f)}: flyers still select her`);
     u.skill.end('test');
+    h.step(29);
+    assert.equal(fl2.blockedBy, u, `${label(f)}: airborne until she has landed`);
+    assert.equal(canTargetAlly(w, u, true), false);
+    h.step(2);
     assert.equal(fl2.blockedBy, null, `${label(f)}: landing releases the flyer`);
     assert.ok(!u.s.flags.liftoff, `${label(f)}: landed`);
     done(h);
@@ -212,6 +216,7 @@ test('S1 极速送达 (被动 ON_DEPLOY): at each deployment she takes off for 5
     const same = ANY_ATK(h, u).filter((c) => c.dmg.attackId === first.dmg.attackId);
     assert.deepEqual(same.map((c) => c.target).sort((x, y) => x.id - y.id), [a, b].sort((x, y) => x.id - y.id), `${label(f)}: two targets`);
     h.runUntil(() => !u.skill.active, 60);
+    h.run(1);
     assert.ok(!u.s.flags.liftoff && !u.s.flags.blockFly, `${label(f)}: landed`);
     assert.deepEqual(u.liveRangeGrid, formOf(tier, elite).rangeGrid, `${label(f)}: 2-2`);
     h.run(0.4);   // (her T2 lapses within one refresh)
@@ -273,6 +278,8 @@ test('S2 重力自定义 (MANUAL, data ACTIVE_RANGE on 3-10): takes off; 2.5 s �
     h.runUntil(() => !u.skill.active, 30);
     approx(h.hooksOf('skillEnd').at(-1).t - h.hooksOf('skillStart').at(-1).t, 22, `${label(f)}: 22 s from the 黄条`, 0.01);
     assert.deepEqual(u.liveRangeGrid, formOf(tier, elite).rangeGrid, `${label(f)}: 2-2 back`);
+    assert.ok(u.s.flags.liftoff, `${label(f)}: landing`);
+    h.run(1);
     assert.ok(!u.s.flags.liftoff, `${label(f)}: landed`);
     done(h);
   }
@@ -366,6 +373,27 @@ test('S3 move: blocking nothing, she flies (2 tiles/s, 无敌, disarmed) to the 
     h.spawn('enemy_fly', { pos: [9, 6] });
     h.run(2);
     assert.deepEqual([u.tileR, u.tileC], at, 'no move while blocking');
+    done(h);
+  }
+});
+
+test('landing: 1 s without attacks after each of her skills, then the next attack at once', () => {
+  for (const skill of [0, 1, 2]) {
+    const { h, u } = field({ skill });
+    h.spawn('enemy_dummy', { pos: [10, 5] });
+    h.step();
+    if (skill > 0) {
+      u.skill.gainSp(1000);
+      if (!u.skill.active && !u.skill.cast) assert.ok(u.skill.activate('test'), `S${skill + 1}`);
+      h.begun(u);
+    }
+    assert.ok(u.skill.active, `S${skill + 1} runs`);
+    h.run(3);
+    h.b.addBuff(u, { key: 'test:mute', flags: { silence: true } });
+    u.skill.end('test');
+    let n = 0;
+    while (!u.swing && n < 90) { h.step(); n++; }
+    assert.ok(n >= 30 && n <= 31, `S${skill + 1}: the next swing ${n} ticks after its end`);
     done(h);
   }
 });

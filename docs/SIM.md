@@ -744,6 +744,21 @@ one of n and a half counts as n + 1.
 - An operator with a blow of its own for the enemies it blocks (`blocked` without `same`: 银灰's Combat, DESIGN §37.545) keeps two intervals
   (`changeBlow`, `altCd`).
 
+Moments a kit times itself, all from the client's prefabs and templates:
+- 车尔尼 S2 stops attacking `interval` s (18.6) into the skill and deals its closing burst 0.5 s later, on those in reach as it stopped; the ATK stacks stay until the skill ends at 20 s.
+- 雪猎's 裂云兽 lands (damage, 寒冷) 0.1 s after the skill starts, whatever the distance.
+- 复奏 S2's three strikes leave a tick apart and land 1.2, 1.6 and 2 s after that, each with the enemies around its target then; the DoT is one an
+  enemy, prolonged by a further strike.
+- 圣约送葬人 S3 ends in a blow of its own clip: 1 s without attacks or SP, the skill's ATK and its stacks kept, striking every enemy it attacked on
+  frame 12, his heal ×`trait_ratio` for it too. It starts once he can attack; a stun or 缴械 after that cuts it. The extra strike of his talent follows the first by 2 ticks, 4 in S2 and S3, fewer as his attacks speed up.
+- 杰克 S2's counter is a swing of the skill's clip: it strikes halfway through his attack time × `base_attack_time` after the dodge, and a dodge meanwhile
+  starts no other one. Only the skill's end cuts it.
+- 予愿安洁莉娜 lands for 1 s after each of her skills: airborne and without attacks until then.
+- 承曦格雷伊 S2's ball flies at 8 tiles/s and pulses from its arrival on.
+- 陨星 S2's shell flies at 8 tiles/s and bursts where it lands; if she can no longer act by then it strikes its target alone.
+- 百炼嘉维尔 S2 deals its damage at the hit; the hook then flies at 10 tiles/s and pulls as it arrives, whoever blocks the enemy by then.
+- 锡人's and 旅骨's thrown units count as on the field from the throw (`kits/shared/alchemy.js`).
+
 The clip is the model's (data `attackAnim`, or `skillAnims[index]` while that skill runs — an instant skill's "next attack" until that attack is made;
 not a passive, not the client's 0.5 s skill window: tools/build-data.mjs from the Spine skeletons, server/plugins/officialUnitBuilder.js
 attackClipsOf), with the client's timing beside it (docs/ASSETS.md "Attack timing"). Which clip a skill attacks with is the client's own data

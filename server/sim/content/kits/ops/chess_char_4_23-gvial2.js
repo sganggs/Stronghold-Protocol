@@ -5,6 +5,9 @@ import {
   num, tbb, grid, whileDeployed, toggleBuff, skillActive, isSel, alt, pullToFront, withDefaults,
 } from '../shared/tier4.js';
 
+/** S2's hook flies at this many tiles/s. */
+const HOOK_SPEED = 10;
+
 export default withDefaults({
   // ===== 百炼嘉维尔 (centurion) S3 丛林之魂 — ATK/ASPD/block up, takes 50 % now, the rest as 20 s HP loss; talents; module
   //       S1 精准痛击 (ATK up, heals herself 30 %/35 % of the damage dealt); S2 链锯强袭 (wider range, ATK/DEF up, pulls
@@ -27,7 +30,12 @@ export default withDefaults({
           kind: 'duration',
           mods: { atkPct: num(bb.atk), defPct: num(bb.def) },
           targeting: g ? { rangeGrid: g } : undefined,
-          attack: { onEachHit({ battle, unit, target }) { if (target && target.alive && !target.blockedBy) pullToFront(battle, unit, target, num(bb['attack@force'], 1)); } },
+          // the hit throws a hook (gvial2_s_2[drag] → projectile_chr_gvial2_s2) at an unblocked enemy, which pulls as it arrives, whoever blocks it by then
+          attack: { onEachHit({ battle, unit, target }) {
+            if (!target || !target.alive || target.blockedBy) return;
+            battle.addProjectile({ from: unit, target, speed: HOOK_SPEED, visual: 'none', source: unit,
+              onHit: ({ target: e }) => { if (e && unit.alive) pullToFront(battle, unit, e, num(bb['attack@force'], 1)); } });
+          } },
           onStart({ battle, unit }) { battle.fx('overload', { x: unit.x, y: unit.y, id: unit.id }); },
         }),
       }),
