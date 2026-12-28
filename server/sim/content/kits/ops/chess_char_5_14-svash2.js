@@ -57,8 +57,8 @@ export default {
     const eyeId = chess?.skill?.overrideTokenKey ?? talentRec(chess, 0)?.tokenKey ?? 'token_10057_svash2_eagle2';
     const n = Math.max(1, num(bb.max_target, 6)), maxStacks = Math.max(1, num(bb.max_stack_cnt, 2));
     const PREF = ['WARRIOR', 'CASTER', 'SNIPER'];
-    /** What deploying `a` costs now: its base cost × its cost multiplier (Battle.redeploy). */
-    const costOf = (a) => a.base.cost * num(a.s.costMul, 1);
+    /** What deploying `a` costs now, a whole number: its base cost × its cost multiplier, rounded down. */
+    const costOf = (a) => Math.floor(a.base.cost * num(a.s.costMul, 1) + 1e-9);
     /** Waiting (knocked-out) ops of his player split around the eye cost, and the one nearest to the eye (right side first). */
     const waitingArea = (battle, unit) => {
       const eye = unit.mem.eyeCost ?? 0;
