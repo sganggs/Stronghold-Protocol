@@ -596,6 +596,26 @@ test('boss bounty eligibility: forced real results on a team victory qualify; sy
   }
 });
 
+test('boss statistics: leaks, healing and the perfect count add up as after a normal round', () => {
+  for (const [ending, leaked, leaks, perfect] of [
+    ['cleared', [], 0, 1],
+    ['cleared', [{ counted: true }, { counted: true }, { counted: false }], 2, 0],
+    ['forced', [], 0, 0],
+  ]) {
+    const { m, f } = faWithForger(9122);
+    const ps = m.players.get(f.players[0]);
+    const res = syntheticResult(f.players);
+    delete res.synthetic;
+    Object.assign(res.perPlayer[ps.playerId], { perfect: true, leaked, healingDone: 1234, damageDealt: 500, killed: 7 });
+    const before = { ...ps.stats };
+    m._finalEnding = ending;
+    m._finishFinal(false, () => res);
+    const gained = (k) => ps.stats[k] - before[k];
+    assert.deepEqual(['leaks', 'healing', 'perfectRounds', 'dmgDealt', 'kills'].map(gained), [leaks, 1234, perfect, 500, 7], ending);
+    m.dispose();
+  }
+});
+
 // ---- a perfect-payout bounty and what the authority reported (a modified client could tell the two halves apart) -------
 
 /**

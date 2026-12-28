@@ -789,9 +789,9 @@ function MatchScreen() {
     // a lone 联防 helper starts on its own half with the ‹ › pill on that half (全景 stays one press away)
     const helperHalf = field.prep ? null : loneHalf(field);
     setLayer(helperHalf || 'ALL');
-    // a lone player's boss field (solo modes, the odd player of a co-op Final Assault: the `_s` templates route every
-    // enemy to the left objective) is framed on its own half like the ‹ › half view; pairs start on 全景
-    const lone = kind === 'boss' && members.length === 1;
+    // the boss field of a solo mode (its `_s` templates route every enemy to the left objective) is framed on its own half
+    // like the ‹ › half view; co-op fields start on 全景, an odd player's too (its enemies walk to both objectives)
+    const lone = kind === 'boss' && solo;
     setCam(kind, helperHalf ? layerCamera(field, helperHalf, side)
       : lone ? { rect: field.rect, side, half: true } : { rect: field.rect, side, ...(field.prep ? { shop: false } : {}) });
     audio.setFieldUnits(field.units);

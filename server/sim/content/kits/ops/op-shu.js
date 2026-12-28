@@ -29,10 +29,11 @@
 //   "部署时立即给所处地块播种该效果" (bbStr born_range_id 0-1: her own tile at every deployment).
 // - T2 天有四时: while she is deployed, ≥ PROF_NEEDED different professions among the allied operators on the field ⇒ every
 //   allied operator's max HP +max_hp; ≥ PROF_NEEDED operators of one profession ⇒ ASPD +attack_speed (charpack auras:
-//   operators only, 孤立 included); if her squad (her player's operators, deployed or not) holds ≥ SUI_NEEDED 【岁】 operators
-//   (character_table groupId 'sui': 年 夕 令 重岳 黍 余 望) ⇒ every operator of the squad ATK +atk for the battle and +sp SP
+//   operators only, 孤立 included); if her squad (her player's pieces on the board and in the 整备区 as the battle starts: `squad`)
+//   holds ≥ SUI_NEEDED 【岁】 operators (character_table groupId 'sui': 年 夕 令 重岳 黍 余 望) ⇒ every operator on the field ATK +atk for the battle and +sp SP
 //   every `interval` s of each deployment (modify_sp[trigger]; an SP gift — a 决战者's 阻回 refuses it), whether she is
-//   deployed or not (Terra). The counts 3 / 4 exist in the text and the charpack only (minCount / minCntToTrig).
+//   on the field or in the 整备区, a teammate's operators on the same field and those fielded during the battle too; who falls or
+//   comes in later does not change it. The counts 3 / 4 exist in the text and the charpack only (minCount / minCntToTrig).
 // - S1 化被草木 (AUTO, time SP, 可充能 1 / 2 次; data DEFAULT): the client prefab is 塞雷娅 S1 急救's (a SkillTrigger on an
 //   ally of HP ≤ half — _maxHpRatio 0.5 — _cancelIfSearchTargetFailed), whose PRTS 备注 reads "此技能仅在周围有符合血量条件的友方
 //   单位时可触发，触发时会替换当次攻击": the engine's DEFAULT with `allies` / `hpAtMost` on the skill range x-4 — at her attack,
@@ -105,8 +106,11 @@ export default {
     const s1 = skillRec(chess, S1);
     // GUA-Y stages 2/3: the extra ATK sits on the module's hidden talent (index -1), not 天有四时.
     const seasonAtk = num(talentRec(chess, -1)?.bb?.atk);
-    const squadOf = (battle, unit) => battle.allyUnits.filter((a) => a.kind === 'op' && a.ownerId === unit.ownerId);
-    const suiReady = (battle, unit) => squadOf(battle, unit).filter((a) => SUI.has(a.def?.charId)).length >= SUI_NEEDED;
+    const suiReady = (battle, playerId) => {
+      const input = battle.getPlayer(playerId)?.input;
+      const charOf = (x) => battle.data.getChess(x.chessId, { diy: x.diy, standIn: x.standIn })?.charId;
+      return [...(input?.units ?? []), ...(input?.bench ?? [])].filter((x) => x?.kind !== 'token' && SUI.has(charOf(x))).length >= SUI_NEEDED;
+    };
     const g1 = gridOf(chess, S1, X4), g2 = gridOf(chess, S2, X1), g3 = gridOf(chess, S3, X2);
 
     /** The sown tiles of her current deployment (a Set of tile keys). */
@@ -246,42 +250,39 @@ export default {
           battle.every(FARM_EVERY, () => farm(battle, unit), { owner: unit, immediate: true });
         } },
         { install(battle, unit) { // 天有四时
-          const hpUp = num(t1.max_hp), asUp = num(t1.attack_speed);
+          const hpUp = num(t1.max_hp), asUp = num(t1.attack_speed), ready = suiReady(battle, unit.ownerId);
           battle.every(FARM_EVERY, () => {
             if (!up(unit)) return;
             const ops = battle.allyUnits.filter((a) => a.kind === 'op' && onField(a));
             const per = new Map();
             for (const a of ops) { const p = a.def?.profession ?? '?'; per.set(p, (per.get(p) ?? 0) + 1); }
             const many = per.size >= PROF_NEEDED, same = Math.max(0, ...per.values()) >= PROF_NEEDED;
-            const bonus = seasonAtk > 0 && Number(many) + Number(same) + Number(suiReady(battle, unit)) >= 2;
+            const bonus = seasonAtk > 0 && Number(many) + Number(same) + Number(ready) >= 2;
             for (const a of ops) {
               if (many && hpUp) battle.addBuff(a, { key: 'talent:shu:seasons:hp', duration: FARM_HOLD, mods: { hpPct: hpUp }, source: unit, tags: ['talent'] });
               if (same && asUp) battle.addBuff(a, { key: 'talent:shu:seasons:aspd', duration: FARM_HOLD, mods: { aspd: asUp }, source: unit, tags: ['talent'] });
               if (bonus) battle.addBuff(a, { key: 'talent:shu:seasons:atk', duration: FARM_HOLD, mods: { atkPct: seasonAtk }, source: unit, tags: ['talent'] });
             }
           }, { owner: unit, immediate: true });
-          // 编入队伍且编队中有四名【岁】干员: her squad's operators ATK + for the battle, +sp SP every `interval` s deployed
-          const ownSquad = () => squadOf(battle, unit);
-          const atk = num(t1.atk), sp = num(t1.sp), iv = num(t1.interval);
-          const spBuff = (a) => {
-            if (sp > 0 && iv > 0) battle.addBuff(a, { key: 'talent:shu:suiSp', interval: iv, onTick: ({ unit: x }) => giveSp(x, sp), source: unit, tags: ['talent'] });
-          };
-          const apply = () => {
-            if (unit.mem.shuSuiDone) return;
-            unit.mem.shuSuiDone = true;
-            const squad = ownSquad();
-            if (squad.filter((a) => SUI.has(a.def?.charId)).length < SUI_NEEDED) return;
-            const members = new Set(squad);
-            for (const a of squad) {
-              if (atk) battle.addBuff(a, { key: 'talent:shu:sui', mods: { atkPct: atk }, persist: true, allowDead: true, source: unit, tags: ['talent'] });
-              if (onField(a)) spBuff(a);
-            }
-            battle.on('deploy', (ctx) => { if (members.has(ctx.unit)) spBuff(ctx.unit); }, { owner: unit });
-          };
-          if (battle.started) apply();
-          else battle.on('battleStart', apply, { owner: unit });
         } },
       ],
+      squad(battle, piece) { // 天有四时, 编入队伍且编队中有四名【岁】干员: ATK + for the battle, +sp SP every `interval` s of each deployment
+        const atk = num(t1.atk), sp = num(t1.sp), iv = num(t1.interval);
+        if (battle.started || !suiReady(battle, piece.slice(0, piece.lastIndexOf(':')))) return;
+        const members = new Set();
+        const spBuff = (a) => {
+          if (sp > 0 && iv > 0) battle.addBuff(a, { key: 'talent:shu:suiSp', interval: iv, onTick: ({ unit: x }) => giveSp(x, sp), tags: ['talent'] });
+        };
+        const give = (a) => {
+          if (a.kind !== 'op' || members.has(a)) return;
+          members.add(a);
+          if (atk) battle.addBuff(a, { key: 'talent:shu:sui', mods: { atkPct: atk }, persist: true, allowDead: true, tags: ['talent'] });
+          if (onField(a)) spBuff(a);
+        };
+        battle.on('battleStart', () => battle.allyUnits.forEach(give));
+        battle.onArrival(give);
+        battle.on('deploy', (ctx) => { if (members.has(ctx.unit)) spBuff(ctx.unit); });
+      },
       install(battle, unit) {
         // GUA-Y: damage reduction, independent of the sown tile's 庇护 (official trait damage_resistance).
         const dr = num(tb.damage_resistance);

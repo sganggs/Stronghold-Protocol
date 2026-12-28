@@ -4,8 +4,8 @@
 //   * Merged LP: teamLp = Σ LP of the alive players at the start of the Final Assault (no cap); the Hidden Core
 //     continues with what is left.
 //   * Pairing: shuffled once per match before Final Assault prep; Hidden Core keeps those pairs. If players leave,
-//     intact pairs stay together and the remaining single players pair up. An odd player uses the `_s` template
-//     (solo modes always use `_s`). Field ids 'b1', 'b2'. In a pair the first player is the LEFT side, the second the
+//     intact pairs stay together and the remaining single players pair up. An odd player fights the
+//     same template as a pair (the co-op modes list no `_s` one, the solo modes nothing else). Field ids 'b1', 'b2'. In a pair the first player is the LEFT side, the second the
 //     RIGHT side (the sim mirrors the right side: board col c → field col 20 − c with the piece direction RIGHT ↔
 //     LEFT, UP / DOWN unchanged (DESIGN §3, research 09 §1.2 ConvertChessPositionInfoToBossMap); board rows 9–12 →
 //     boss rows 2–5, sim/constants BOSS_ROW_OFFSET). `bossFieldPlacement` gives that mapping for UIs / tools.

@@ -328,11 +328,12 @@ function hammerRefresh(battle, rt, u, hs) {
   if (!hs.scope) return;
   const p = hammerParams(hs, 'aspd');
   const v = p ? num(p.attack_speed) * hammerMul(battle, rt, u, hs, 'aspd') : 0;
-  // 每有一种带有特殊效果的维式重锤，攻击力 +atk_per_hammer. Only while deployed. Default 蒸汽之心 has no such field.
+  // 每有一种带有特殊效果的维式重锤，攻击力 +atk_per_hammer. The count starts from 1 (the template's `hammer_cnt`), the kinds on
+  // the field are added to it. Only while deployed. Default 蒸汽之心 has no such field.
   let atk = 0;
   if (hs.regulation && hs.steam > 0 && onField(u)) {
     const per = num(hs.steamP && hs.steamP.atk_per_hammer);
-    if (per) atk = per * fieldHammers(battle, rt, u.ownerId).size * hs.steam;
+    if (per) atk = per * (1 + fieldHammers(battle, rt, u.ownerId).size) * hs.steam;
   }
   if (v === hs.aspdCur && atk === hs.atkCur) return;
   hs.aspdCur = v;
@@ -687,8 +688,9 @@ const BY_BUFF = {
       u.skill.gainSp(sp, 'item');
     });
   },
-  // 可靠怀表: skill cost × sp_cost_scale (floor, at least sp_cost_min). [ASSUMED] copies stack by multiplying the
-  // cost, and attack_speed −0.25 is that fraction of base ASPD during the skill, not −0.25 ASPD.
+  // 可靠怀表: skill cost × sp_cost_scale (floor, at least sp_cost_min). During the skill attack_speed −0.25 is a multiplier of
+  // the whole ASPD, its bonuses included (AttributeModifierWithBB ATTACK_SPEED, `_formulaType` MULTIPLIER): the fractions of
+  // several copies add up first, two are × 0.5. [ASSUMED] every copy works at the same time; their cost scales multiply.
   act3autochess_equip_acarm137_global_buff(battle, u, p, S) {
     if (!u.skill || !(u.skill.baseSpCost > 0)) return;
     const scale = num(p.sp_cost_scale, 1);
@@ -701,10 +703,14 @@ const BY_BUFF = {
     const raw = Math.floor(u.skill.baseSpCost * u.skill.spCostMul);
     if (minCost > 0 && raw < minCost) S.stat('spmin', { spCostFlat: minCost - raw });
     if (!frac) return;
-    const key = S.key('slow');
+    const key = 'item:acarm137:slow', slow = (u.mem.watchSlow ??= new Map());
+    slow.set(S, frac);
+    S.onDispose(() => slow.delete(S));
     S.every(0.5, () => {
-      if (u.skill && u.skill.active) S.buff(u, { key, duration: 0.6, mods: { aspd: num(u.base.aspd, 100) * frac }, refresh: 'replace' });
-      else battle.removeBuff(u, key);
+      if (u.skill && u.skill.active) {
+        const all = [...slow.values()].reduce((a, b) => a + b, 0);
+        S.buff(u, { key, duration: 0.6, mods: { aspdMul: Math.max(0, 1 + all) }, refresh: 'replace' });
+      } else battle.removeBuff(u, key);
     }, { immediate: true });
   },
   // Named so the key is handled. The 麻痹 itself is the hammer runtime (big_hammer); applying it here would stack twice.
@@ -1040,7 +1046,8 @@ const BY_EFFECT = {
     const r = p ? num(p.hp_ratio) : 0;
     if (r > 0) onAttackEnemies(S, u, () => battle.heal(u, u, u.s.maxHp * r, { self: true }));
   },
-  // 卡西米尔竞技旗 (chess_item_4_07_e): damage ×damage_scale for `interval` s after each deploy, then −damage_scale_minus every ex_interval s
+  // 卡西米尔竞技旗 (chess_item_4_07_e): damage ×damage_scale for `interval` s after each deploy, then −damage_scale_minus at the end of
+  // every ex_interval s
   eff_acarm119(battle, u, rec, S) {
     const p = bp(rec, 'act2autochess_equip_acarm120_global_buff');
     if (!p) return;
@@ -1049,7 +1056,7 @@ const BY_EFFECT = {
       if (c.source !== u || c.dmg.type === 'element') return;
       const t = battle.time - u.deployedAt;
       let m = sc;
-      if (t > win + 1e-9) m = minus < 0 ? Math.max(1, sc + minus * Math.ceil((t - win) / step - 1e-9)) : 1;
+      if (t > win + 1e-9) m = minus < 0 ? Math.max(1, sc + minus * Math.floor((t - win) / step + 1e-9)) : 1;
       if (m !== 1) c.dmg.mul *= m;
     });
   },

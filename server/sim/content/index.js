@@ -251,6 +251,26 @@ export function setupUnitKit(battle, unit, mode = 'full') {
   return fallbackKit(bb, raw, def);
 }
 
+/**
+ * `kit.squad(battle, piece)` of the operators in the 整备区 (PlayerBattleInput.bench): what a talent worded 编入队伍 does for the whole
+ * battle, its operator on the field or not. `piece` names the piece, the same one when it is fielded later (squadPiece).
+ */
+function installBenchSquads(battle) {
+  for (const ps of battle.players || []) {
+    for (const x of (Array.isArray(ps?.input?.bench) ? ps.input.bench : [])) {
+      if (!x || x.kind !== 'chess') continue;
+      try {
+        const def = battle.data.getChess(x.chessId, loadoutOf(x));
+        const kit = def && kitOf(def)?.(def.skill?.bb ?? {}, def.raw ?? def, def);
+        kit?.squad?.(battle, squadPiece(ps.playerId, x.uid));
+      } catch (e) { battle._handlerError(`squad:${x.chessId}`, null, e); }
+    }
+  }
+}
+
+/** The name of a player's piece for `kit.squad`: its inventory uid, else (a unit without one) the unit's id. */
+export const squadPiece = (playerId, uid, unitId = null) => `${playerId}:${uid ?? `u${unitId}`}`;
+
 /** A unit's own PlayerBattleInput entry (operators: kind ≠ 'token'; tokens: kind 'token'), or null. */
 function inputEntry(unit) {
   const list = unit && unit.player && unit.player.input && Array.isArray(unit.player.input.units) ? unit.player.input.units : null;
@@ -268,7 +288,11 @@ function inputEntry(unit) {
  */
 function inputLoadout(unit) {
   const x = inputEntry(unit);
-  if (!x) return null;
+  return x ? loadoutOf(x) : null;
+}
+
+/** The loadout an entry of a player's input gives (inputLoadout). */
+function loadoutOf(x) {
   const extra = {
     ...(x.standIn === true ? { standIn: true } : null),
     ...(x.diy && typeof x.diy === 'object' ? { diy: x.diy } : null),
@@ -389,6 +413,7 @@ export function installContent(battle, { mode = 'full', extra = null } = {}) {
     }
   }
   if (mode === 'full') {
+    installBenchSquads(battle);
     installExtensions(battle);
     for (const [name, mod] of MODULES) {
       if (typeof mod.install !== 'function') continue;

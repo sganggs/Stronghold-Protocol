@@ -370,7 +370,7 @@ export function runBoss({ data, mode, difficulty, round, seed, profile = 1, boss
   m.wave = null;
   // the boss fields are known during the prep (Match.startRound), so the boards are placed against them
   const groups = pairPlayers(m.alivePlayers());
-  m.bossWaves = groups.map((g) => ({ players: g.map((p) => p.playerId), wave: buildBossWave(gd, m.rngWaves, m.factions, round, { bossId: id, solo: m.isSolo || g.length === 1 }) }));
+  m.bossWaves = groups.map((g) => ({ players: g.map((p) => p.playerId), wave: buildBossWave(gd, m.rngWaves, m.factions, round, { bossId: id, solo: m.isSolo }) }));
   for (const [i, g] of groups.entries()) {
     for (const ps of g) {
       ps.lp = bossLp;

@@ -335,8 +335,10 @@ test('卡西米尔竞技旗: damage ×1.35 / ×1.6 for 15 s after deploying, the
     close(hitTrue(h, u, foe(h), 1000), 1000 * sc, `${id} t≈0`);
     h.run(14.5);
     close(hitTrue(h, u, foe(h), 1000), 1000 * sc, `${id} t≈14.5`);
-    h.run(16.8 - h.b.time); // 1.8 s past the window: 4 steps of 0.5 s started
-    close(hitTrue(h, u, foe(h), 1000), 1000 * (sc - 4 * minus), `${id} t≈16.8`, 1e-3);
+    for (const [t, steps] of [[15.3, 0], [15.6, 1], [16.8, 3]]) { // whole steps of 0.5 s past the window
+      h.run(t - h.b.time);
+      close(hitTrue(h, u, foe(h), 1000), 1000 * (sc - steps * minus), `${id} t≈${t}`, 1e-3);
+    }
     h.run(10);
     close(hitTrue(h, u, foe(h), 1000), 1000, `${id} decayed`);
     cover(id);

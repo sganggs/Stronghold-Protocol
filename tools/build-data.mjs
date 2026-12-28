@@ -2245,6 +2245,7 @@ function expandActions(groups, slots, bossKeys, label) {
       if (a.randomSpawnGroupKey) { e.group = a.randomSpawnGroupKey; e.pack = a.randomSpawnGroupPackKey; e.weight = a.weight; }
       if (a.isUnharmfulAndAlwaysCountAsKilled) e.unharmful = true;
       if (a.randomType && a.randomType !== 'ALWAYS') e.randomType = a.randomType;
+      if (a.autoPreviewRoute) e.routePreview = true;
       spawns.push(e);
       end = Math.max(end, time + Math.max(0, count - 1) * interval);
     }

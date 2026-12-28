@@ -75,8 +75,7 @@ export class MatchBoss {
     this.bossPairs = groups.map(g => g.map(p => p.playerId));
     const reuse = this.bossWaves && this.bossWaves.length === groups.length && this.bossWaves.every((w, i) => w.players.join() === groups[i].map((p) => p.playerId).join());
     this.fields = groups.map((g, i) => {
-      const solo = this.isSolo || g.length === 1;
-      const wave = reuse ? this.bossWaves[i].wave : buildBossWave(this.gd, this.rngWaves, this.factions, this.round, { bossId, solo });
+      const wave = reuse ? this.bossWaves[i].wave : buildBossWave(this.gd, this.rngWaves, this.factions, this.round, { bossId, solo: this.isSolo });
       // one spawn list per field, shared by the field's players' onBattleStart handlers (edit it in place)
       const spawns = bossFieldSpawns(this.gd, this.round, wave, g);
       const inputs = g.map((ps, j) => {
@@ -597,6 +596,10 @@ export class MatchBoss {
           const perfect = victory && !res.synthetic && pp.perfect === true && !(pp.leaked || []).some((l) => l && l.counted !== false)
             && this._bossLeaksAgree(f, res, pid);
           this._settleBossBounties(ps, pp, perfect);
+          // the statistics of a normal round's settlement (settle.js); a perfect battle as the perfect-payout cards count it
+          ps.stats.leaks += (pp.leaked || []).filter((l) => l && l.counted !== false).length;
+          ps.stats.healing += Number(pp.healingDone) || 0;
+          if (perfect) ps.stats.perfectRounds++;
         }
         if (pp && ps) {
           // Same keeper as SETTLE. The battle (or a validated client report) already applied the flag: 盟约 reports

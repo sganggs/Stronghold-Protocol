@@ -63,7 +63,7 @@
 //                      poll runs before that tick's block pass, so the reselect refreshes contact first. A retreat,
 //                      a move, a redeploy that waited out its timer, and Raid's own jump do not arm that reselect.
 //   不屈 indomShip     ground operator knocked out → p = min(1, base + per·L) immediate free redeploy where it lies
-//                      (the engine's rest tile); tier 2: every operator on the field +sp SP
+//                      (the engine's rest tile); tier 2: every other operator on the field +sp SP
 //   协防 emptyShip     all operators phys/arts taken ×(1 − damage_resistance); members dealt ×damage_scale_normal
 //                      (elite ×damage_scale_extra)
 //   独行 soloShip      the member(s) ATK +atk, HP +max_hp, +sp SP on every deploy
@@ -617,7 +617,8 @@ export function install(battle) {
       const bb = st ? st.bb[ID.indom] : null;
       if (st && c.reason === 'killed' && st.tiers[ID.indom] >= 2) {
         const sp = num(bb.sp);
-        if (sp > 0) for (const o of st.ops) if (onField(o) && o.skill) o.skill.gainSp(sp, 'bond');
+        // `_excludeOwner`: not the fallen operator, even when an earlier 复活 has already stood it up again
+        if (sp > 0) for (const o of st.ops) if (o !== u && onField(o) && o.skill) o.skill.gainSp(sp, 'bond');
       }
       if (u.alive || u.removed) return;
       if (banked || (st && battle.rng() < prob(bb, L(battle, st, ID.indom)))) {

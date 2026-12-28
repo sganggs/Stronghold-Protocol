@@ -10,15 +10,8 @@
 // their own timers, at most maxStacks alive — the oldest is dropped), 'keep' (ignore when already present).
 // Additive mod keys scale with stacks (value × stacks); *Mul keys multiply (value ^ stacks).
 
-import { COLD_ASPD, COLD_FREEZE_DURATION, FREEZE_RES_DOWN, RESIST_DEFAULT, RESIST_PALSY_DECAY } from './constants.js';
+import { COLD_ASPD, COLD_FREEZE_DURATION, FREEZE_RES_DOWN, RESIST_DEFAULT } from './constants.js';
 import { powi } from './detmath.js';
-
-/** 抵抗: "麻痹等状态每5秒流失1层" — tick of the resist buff. */
-function resistPalsyDecay({ battle, unit }) {
-  const p = unit.findBuff('palsy');
-  if (!p) return;
-  if (--p.stacks <= 0) battle.removeBuff(unit, p); else unit.markDirty();
-}
 
 /** Additive mod keys (summed; × stacks). `atkFinal` / `hpFinal` = 最终加算: added after the percentages (units.js _recalc). */
 export const ADD_KEYS = Object.freeze([
@@ -131,8 +124,8 @@ export const STATUS = Object.freeze({
   attract: { flags: { attract: true, unblockable: true }, attract: true },
   // 抵抗 (ba.buffres): the RESIST_STATUSES applied to the unit last (1 − value) as long, value default 0.5 (减半);
   // 同名效果不叠加 — several sources never compound (strongest value wins, a weaker one resumes if it outlasts it);
-  // a resisting unit also loses one 麻痹 stack every RESIST_PALSY_DECAY s (Battle.applyStatus)
-  resist: { resist: true, mods: () => null, valued: RESIST_DEFAULT, buff: Object.freeze({ interval: RESIST_PALSY_DECAY, onTick: resistPalsyDecay }) },
+  // a resisting unit also loses its 麻痹 stacks over time (attack/element.js palsyBuff)
+  resist: { resist: true, mods: () => null, valued: RESIST_DEFAULT },
   // element burst states (engine-managed; listed for immunity/visibility)
   burnBurst: { flags: { burstLock: true } },
   neuralBurst: { flags: { burstLock: true } },
@@ -145,7 +138,7 @@ export const STATUS = Object.freeze({
 /**
  * Control statuses (异常状态) shortened by 抵抗: 晕眩 冻结 寒冷 沉睡 恐惧 战栗 诱导 浮空 束缚 沉默 缴械 停顿 减速 缚地. The
  * official term lists 晕眩/寒冷/冻结/恐惧/诱导…; the rest follow the operator kits that grant 抵抗 [ASSUMED]. 麻痹 is
- * stack-based: it decays instead (RESIST_PALSY_DECAY).
+ * stack-based: it decays instead (PALSY_RESIST_INTERVAL).
  */
 export const RESIST_STATUSES = Object.freeze(new Set(['stun', 'freeze', 'cold', 'sleep', 'fear', 'tremble', 'attract', 'levitate',
   'bind', 'silence', 'disarm', 'sluggish', 'slow', 'groundbind']));

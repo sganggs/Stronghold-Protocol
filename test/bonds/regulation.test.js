@@ -1818,6 +1818,7 @@ describe('规程·序列Ⅰ bonds', { concurrency: 1 }, () => {
     const [note] = lethaniaSummons(h, 'p1');
     assert.ok(note);
     note.profile.priority = 'farthest';
+    h.b.addBuff(note, { key: 'test:hold', duration: Infinity, flags: { noMove: true } });   // only its choice of target is read here
     const hits = [];
     h.b.on('hit', (c) => { if (c.source === note && [local, global].includes(c.target)) hits.push(c.target); });
     assert.deepEqual(acquireTargets(h.b, note, note.profile), [local], 'the local set is active at the note\'s birth');
@@ -2193,7 +2194,7 @@ describe('规程·序列Ⅰ bonds', { concurrency: 1 }, () => {
     close(far.s.aspd, 100, 'the aura ends with the last chorus');
   });
 
-  test('莱塔尼亚: a chorus advances at range, attacks with arts, and holds its ranged position', (t) => {
+  test('莱塔尼亚: a chorus attacks with arts from range and walks on to the tile of its enemy', (t) => {
     const h = fight(t, {
       bonds: { lethaniaShip: bond(6, 700) },
       pieces: [piece('reg_le_chorus_member', ['lethaniaShip'], { row: 12, col: 2, skill: null, rangeGrid: [[0, 0]] })],
@@ -2225,11 +2226,59 @@ describe('规程·序列Ⅰ bonds', { concurrency: 1 }, () => {
     assert.ok(h.runUntil(() => hits.length > 0, 20), 'chorus reaches its ranged attack radius and fires');
     assert.ok(hits.includes('arts'), `actual chorus hit types: ${hits.join(', ')}`);
     assert.equal(target.blockedBy, null, 'ranged chorus does not block');
-    assert.ok(Math.hypot(target.x - chorus.x, target.y - chorus.y) <= 2.5, 'chorus stops within its real 2.4-tile attack radius');
-    const stopped = [chorus.x, chorus.y];
-    h.run(0.6);
-    assert.deepEqual([chorus.x, chorus.y], stopped, 'chorus stays in range instead of walking into the target');
+    assert.ok(Math.hypot(target.x - chorus.x, target.y - chorus.y) <= 2.5, 'the first shot comes from its real 2.4-tile attack radius');
+    assert.notDeepEqual([chorus.tileR, chorus.tileC], [10, 5], 'the shot comes before it arrives');
+    const shotFrom = chorus.x;
+    h.run(1.5);
+    assert.ok(chorus.x < shotFrom - 0.2, `chorus walks on between shots (${shotFrom} → ${chorus.x})`);
     assert.equal(h.b.errorCount, 0, JSON.stringify(h.b.errors));
+    assertLethaniaRuntime(h);
+  });
+
+  test('莱塔尼亚: a chorus neither walks to a flyer nor attacks it', (t) => {
+    const h = fight(t, {
+      bonds: { lethaniaShip: bond(6, 700) },
+      pieces: [piece('reg_le_air_member', ['lethaniaShip'], { row: 12, col: 2, skill: null, rangeGrid: [[0, 0]], stats: { atk: 0 } })],
+    });
+    h.step();
+    h.b.kill(tank(h, [10, 8]), null);
+    const [chorus] = lethaniaSummons(h);
+    assert.equal(chorus.defId, CHORUS);
+    const fly = h.spawn('reg_fly', { pos: [10, 6], def: enemyRec({ key: 'reg_fly', hp: 1e7, atk: 0, def: 0, res: 0, speed: 0, motion: 'FLY' }) });
+    const hits = [];
+    h.b.on('hit', (c) => { if (c.source === chorus) hits.push(c.target); });
+    h.run(4);
+    assert.deepEqual([chorus.x, chorus.y], [8, 10], 'stands');
+    assert.deepEqual(hits, []);
+    const ground = tank(h, [10, 5]);
+    assert.ok(h.runUntil(() => hits.length > 0, 20));
+    assert.ok(chorus.x < 8 && hits.every((x) => x === ground) && fly.alive);
+    assertLethaniaRuntime(h);
+  });
+
+  test('莱塔尼亚: a summon walks to the enemy with the shortest way left to its goal, chosen again every second', (t) => {
+    // the enemies stand still on a route along row 9, whose goal is column 2
+    const h = fight(t, {
+      bonds: { lethaniaShip: bond(3, 0) },
+      pieces: [piece('reg_le_front_member', ['lethaniaShip'], { row: 12, col: 4, skill: null, stats: { atk: 0 } })],
+      routes: [{ from: [9, 14], to: [9, 2], legs: [{ t: 'move', r: 9, c: 2 }] }],
+      spawns: [{ key: 'reg_tank', time: 80, route: 0 }],
+    });
+    h.step();
+    const at = (c) => { const e = h.spawn('reg_tank'); e.x = c; return e; };
+    const near = at(9), front = at(4);
+    assert.ok(h.b.remainingDistance(front) < h.b.remainingDistance(near));
+    h.b.kill(tank(h, [9, 8]), null);
+    const [note] = lethaniaSummons(h);
+    const moved = (sec) => { const x = note.x; h.run(sec); return note.x - x; };
+    close(moved(1), -0.35, 'towards the front one, though the other is nearer');
+    h.b.kill(front, null);
+    close(moved(1), 0.35, 'at once to the next when it is gone', 0.02);
+    at(4);
+    assert.ok(moved(1.1) < 0.35 && moved(1) < -0.3, 'and back within a second when another leads');
+    h.b.addBuff(near, { key: 'test:taunt', duration: Infinity, mods: { taunt: 1 } });
+    h.run(1.1);
+    close(moved(1), 0.35, 'the taunt level comes before the way left');
     assertLethaniaRuntime(h);
   });
 

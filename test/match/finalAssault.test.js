@@ -168,11 +168,10 @@ for (const n of [1, 2, 3, 4]) {
       assert.ok(f.opts.players.every((p) => p.lpForBoss === m.teamLp));
       if (f.opts.players.length === 2) {
         assert.deepEqual(f.opts.players.map((p) => p.side), ['L', 'R']);
-        assert.ok(!/_s$/.test(f.opts.waveId), `pair uses the multi template (${f.opts.waveId})`);
       } else {
         assert.deepEqual(f.opts.players.map((p) => p.side), ['L']);
-        assert.ok(/_s$/.test(f.opts.waveId), `a lone player uses the _s template (${f.opts.waveId})`);
       }
+      assert.ok(!/_s$/.test(f.opts.waveId), `a co-op field, one player on it or two, uses the multi template (${f.opts.waveId})`);
       assert.ok(f.opts.spawns.some((s) => s.tag === 'boss'), 'the boss spawns');
       const boss = f.opts.spawns.find((s) => s.tag === 'boss');
       assert.equal(boss.mods.hpMul, undefined, 'bosses are never scaled');
@@ -330,4 +329,26 @@ test('Final Assault: stats reach m.private at the end; leader "扣除目标生�
     assert.equal(last.lp, ps.lp);
   }
   m.dispose();
+});
+
+test('an odd co-op player fights the leader on the template its mode lists, the same as a pair; a solo mode on its `_s` one', () => {
+  const at14 = (o) => {
+    const h = makeMatch({ difficulty: 'HARD', seed: 57, fake: true, script: (b) => (b.kind === 'boss' ? { bossDps: 1 } : {}), ...o }).start();
+    h.autoHumans();
+    h.drive(() => h.m.phase === PHASE.FINAL_ASSAULT);
+    const listed = h.m.gd.roundCfg(14).bossTemplates[h.m.bossId];
+    const fields = bossFields().map((f) => [f.opts.players.length, f.opts.waveId]);
+    const planned = h.m.bossWaves.map((w) => w.wave.templateId);
+    const leaders = bossFields().map((f) => f.opts.spawns.filter((s) => s.tag === 'boss').length);
+    h.m.dispose();
+    return { listed, fields, planned, leaders };
+  };
+  const co = at14({ mode: 'coop', humans: 3 });
+  assert.ok(!/_s$/.test(co.listed));
+  assert.deepEqual(co.fields, [[2, co.listed], [1, co.listed]]);
+  assert.deepEqual(co.planned, [co.listed, co.listed], 'the prep preview reads the same wave');
+  assert.equal(co.leaders[1], co.leaders[0]);
+  const solo = at14({ mode: 'solo' });
+  assert.match(solo.listed, /_s$/);
+  assert.deepEqual(solo.fields, [[1, solo.listed]]);
 });

@@ -312,7 +312,7 @@ test('莱塔尼亚小鼓: a knockout in range restores SP', () => {
   close(u.skill.sp - before, p.sp, 'sp');
 });
 
-test('可靠怀表: skill cost scale and floor, ASPD fraction while the skill is on', () => {
+test('可靠怀表: skill cost scale and floor, the whole ASPD (bonuses included) × 0.75 while the skill is on', () => {
   for (const id of quals(A('4_11'))) {
     const p = bb(id, 'act3autochess_equip_acarm137_global_buff');
     const h = fight({ items: [id], foes: [], op: { skill: { spCost: 20, duration: 5, initSp: 0 } } });
@@ -321,8 +321,19 @@ test('可靠怀表: skill cost scale and floor, ASPD fraction while the skill is
     assert.equal(u.skill.spCost, Math.floor(20 * p.sp_cost_scale));
     assert.equal(u.skill.activate('test', { free: true }), true, id);
     h.run(0.55);
-    close(u.s.aspd, 100 + 100 * p.attack_speed, `${id} aspd`);
+    close(u.s.aspd, 100 * (1 + p.attack_speed), `${id} aspd`);
+    h.b.addBuff(u, { key: 'test', persist: true, mods: { aspd: 80 } });
+    close(u.s.aspd, 180 * (1 + p.attack_speed), `${id} aspd with a bonus`);
+    h.run(6);
+    assert.equal(u.skill.active, false);
+    close(u.s.aspd, 180, `${id} after the skill`);
   }
+  const ids = quals(A('4_11')), two = fight({ items: ids, foes: [], op: { skill: { spCost: 20, duration: 5, initSp: 0 } } });
+  two.step(1);
+  assert.equal(unit(two).skill.activate('test', { free: true }), true);
+  two.run(0.55);
+  const minus = ids.reduce((n, id) => n + bb(id, 'act3autochess_equip_acarm137_global_buff').attack_speed, 0);
+  close(unit(two).s.aspd, 100 * (1 + minus), `two watches: ${minus}`);
   const g = bb(A('4_11').replace('_a', '_b'), 'act3autochess_equip_acarm137_global_buff');
   const low = fight({ items: [A('4_11').replace('_a', '_b')], foes: [], op: { skill: { spCost: 4, duration: 5, initSp: 0 } } });
   low.step(1);
@@ -796,7 +807,12 @@ test('维式重锤 specials and 终极维式重锤 grant field hammers without d
   owned.run(0.6);
   const uo = unit(owned);
   assert.equal(uo.s.aspd, 100 + haste.attack_speed, 'own copy is not doubled');
-  close(uo.s.atk, 500 * (1 + 0.25 + steam.atk_per_hammer), 'steam atk');
+  close(uo.s.atk, 500 * (1 + 0.25 + 2 * steam.atk_per_hammer), 'steam atk');
+
+  const lone = fight({ items: [A('6_11')], foes: [] });
+  lone.step(1);
+  lone.run(0.6);
+  close(unit(lone).s.atk, 500 * (1 + steam.atk_per_hammer), 'the count starts from 1');
 
   const shared = fight({
     foes: [],
@@ -810,7 +826,7 @@ test('维式重锤 specials and 终极维式重锤 grant field hammers without d
   shared.run(0.6);
   const us = unit(shared);
   assert.equal(us.s.aspd, 100 + steam.attack_speed);
-  close(us.s.atk, 500 * (1 + steam.atk_per_hammer), 'field hammer');
+  close(us.s.atk, 500 * (1 + 2 * steam.atk_per_hammer), 'field hammer');
 });
 
 test('a token is not an operator, so installItem does nothing', () => {
