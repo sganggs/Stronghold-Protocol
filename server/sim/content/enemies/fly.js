@@ -3,7 +3,7 @@
 
 import { TICK, PROJECTILE_SPEEDS, ALLY_COLLIDER_RADIUS } from '../../constants.js';
 import {
-  num, T, hurt, targetsNear, allTargets, areaAllies, areaAlliesInTiles, fieldAllies, byPriority, spawnChildren,
+  num, T, hurt, targetsNear, allTargets, areaAllies, areaAlliesInTiles, fieldAllies, byPriority, spawnChildren, remainingRoute,
   setForm, expose, unbalancedNow, attackSkillOf,
 } from './helpers.js';
 import { enemyAura, allyAura, selfFear, skill, kitSelfFear } from './archetypes.js';
@@ -40,6 +40,9 @@ const SHELL_FLIGHT = 3, SHELL_RADIUS = 1.2, SHELL_REACH = SHELL_RADIUS + ALLY_CO
 /** 假想敌：黑云 抓取: the blackboard radius counts ×2.5 (PRTS "2.5倍可变半径": range_radius 1.5 → 3.75), at most 3 prey,
  *  "短暂延迟后" the 延迟吞噬 lands (delay [ASSUMED] 0.5 s); its SP (= 全弹发射 hits) caps at the data's spData.maxSp. */
 const GRAB_RADIUS_SCALE = 2.5, GRAB_MAX_PREY = 3, GRAB_DELAY = 0.5;
+
+/** The length of 枯朽萃聚使徒's cast, s. */
+const WDARFT_CLIP = 0.833;
 
 /** 枯朽之种's self-destruct attack projectile speed (PRTS 枯朽之种). */
 const SEED_PROJECTILE_SPEED = 10;
@@ -256,13 +259,15 @@ export const FLY_KITS = Object.freeze({
   enemy_9009_acfort: kitBlackCloud,                                  // 假想敌：黑云 · devours ≤ 3 normal flyers for ammo, fires it all at random allies
   enemy_1112_emppnt: kitShell,                                       // 帝国炮火先兆者 · attacks are shells landing 3 s later (r 1.2)
   enemy_1112_emppnt_2: kitShell,                                     // 帝国炮火中枢先兆者 · same
-  enemy_1321_wdarft: (ab) => [skill(ab.sk.BornBugs, (b, e) => {
-    // enemy_wdarft[skill]: three delayed summons across the caster's row, which outlive it (_stopSummonIfHostDead 0) and
-    // hold the wave (_dontBlockWave 0).
+  enemy_1321_wdarft: (ab) => [skill(ab.sk.BornBugs, (b, e) => {     // 枯朽萃聚使徒 · spawns 枯朽之种
+    // It stands for the cast. enemy_wdarft[skill]: three summons 0.7 s later across the row where it cast, which outlive it
+    // (_stopSummonIfHostDead 0) and hold the wave (_dontBlockWave 0). The cooldown runs from the end of the cast.
+    const { x, y } = e, route = remainingRoute(e);
+    b.addBuff(e, { key: 'ab:channel', duration: WDARFT_CLIP, flags: { noMove: true } });
     b.after(0.7, () => {
-      for (const dx of [1, 0, -1]) spawnChildren(b, e, 'enemy_1269_nhfly', 1, { pos: [e.y, e.x + dx] });
+      for (const dx of [1, 0, -1]) spawnChildren(b, e, 'enemy_1269_nhfly', 1, { pos: [y, x + dx], route });
     }, { holdsBattle: true });
-  })], // 枯朽萃聚使徒 · spawns 枯朽之种
+  }, { turn: { clip: WDARFT_CLIP } })],
   enemy_1269_nhfly: () => [{                                         // 枯朽之种 · becomes a projectile when self-destructing
     spawn(b, e) { e.profile.noAttack = true; },
     tick(b, e, a) {

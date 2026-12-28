@@ -1329,12 +1329,23 @@ test(`${nm('enemy_10084_hlegle')}: never attacks a flying ally (不会攻击飞�
 test(`${nm('enemy_1321_wdarft')} + ${nm('enemy_1269_nhfly')}: the apostle spawns seeds that dive onto operators and self-destruct`, () => {
   const h = arena({ units: [{ chessId: 't_wall', row: 9, col: 4 }] });
   h.step();
-  put(h, 'enemy_1321_wdarft', [9, 8], { route: 2, move: true });
-  h.run(skb('enemy_1321_wdarft', 'BornBugs').initCooldown + 0.1);
+  const w = put(h, 'enemy_1321_wdarft', [9, 8], { route: 2, move: true });
+  const bugs = skb('enemy_1321_wdarft', 'BornBugs'), at = [], t0 = h.b.time;
+  h.b.on('enemySpawn', ({ enemy }) => at.push([h.b.time - t0, enemy.x]));
+  h.run(bugs.initCooldown + 0.1);
   assert.equal(alive(h, 'enemy_1269_nhfly').length, 0);
+  const x = w.x;
+  assert.ok(x < 8);
   h.run(0.7);
   const seeds = alive(h, 'enemy_1269_nhfly');
   assert.equal(seeds.length, 3);
+  assert.equal(w.x, x, 'it stands for the cast');
+  assert.deepEqual(at.map(([, sx]) => sx), [x + 1, x, x - 1]);
+  h.run(0.2);
+  assert.ok(w.x < x, 'and walks on');
+  h.run(bugs.cooldown + 0.6);
+  assert.equal(at.length, 6);
+  approx(at[3][0] - at[0][0], bugs.cooldown + 0.833, 0.05);
   h.runUntil(() => seeds.some((s) => !s.alive), 60);
   assert.ok(seeds.some((s) => !s.alive), 'a seed self-destructed');
   approx(h.unit('t_wall').stats.taken % E.enemy_1269_nhfly.stats.atk, 0, 1e-6);
