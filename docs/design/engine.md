@@ -316,7 +316,8 @@ stealth therefore prevents selection. The official Attack / Net selectors keep `
 `_forceIgnoreCamouflage:0`; AcidRain's separate damage / debuff uses `ignoreTargetFree:1`, and existing poison
 continues ticking without a fresh selection (SIM.md targeting rules; `test/sim/cocoon-targeting.test.js`).
 
-Below half HP, enemy W can place up to three C4 charges on separate targets within range.
+At half HP or less, enemy W can place up to three C4 charges on separate targets within range. The two forms keep separate C4
+cooldowns: the one she is not in stands still, and the low-HP one is ready the first time she enters it.
 
 [假想敌：茧](https://prts.wiki/w/假想敌：茧) gains physical and Arts dodge the first time its HP falls **below**
 75%, 50% and 25%. Both forms use the enemy record's `Evade.hp_ratio`, `Evade.duration` (15 s) and `Evade.prob`

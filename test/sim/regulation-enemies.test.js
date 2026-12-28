@@ -1067,7 +1067,7 @@ test('速射轻弩手 / 劲弩手 直击: three 100 % ATK physical bolts at the 
 });
 
 test('W places up to three C4 charges below half HP', () => {
-  for (const [ratio, count] of [[1, 1], [0.49, 3]]) {
+  for (const [ratio, count] of [[1, 1], [0.51, 1], [0.5, 3], [0.49, 3]]) {
     const h = fight({ units: [[9, 3], [9, 7], [11, 5]].map(([row, col], uid) => ({ uid, row, col, chessId: 't_wall' })) });
     h.step();
     const e = put(h, 'enemy_1504_cqbw', [9, 5]);
@@ -1076,6 +1076,25 @@ test('W places up to three C4 charges below half HP', () => {
     const marks = h.eventsOf('fx').filter(ev => ev[1] === 'telegraph' && ev[4].kind === 'c4');
     assert.equal(marks.length, count);
   }
+});
+
+test('W keeps one C4 cooldown per form: the low-HP one is ready at once, and the other one waits', () => {
+  const h = fight({ units: [[9, 3], [9, 7], [11, 5]].map(([row, col], uid) => ({ uid, row, col, chessId: 't_wall' })) });
+  h.step();
+  const e = put(h, 'enemy_1504_cqbw', [9, 5]), max = e.s.maxHp;
+  const marks = () => h.eventsOf('fx').filter(ev => ev[1] === 'telegraph' && ev[4].kind === 'c4').length;
+  h.run(5);
+  assert.equal(marks(), 0);
+  e.hp = max * 0.5;
+  h.run(4.5);
+  assert.equal(marks(), 3, 'on her next attack');
+  h.run(1);
+  e.hp = max;
+  h.run(2);
+  assert.equal(marks(), 3, 'the first form still has some 4 s to wait');
+  h.run(7);
+  assert.equal(marks(), 4);
+  assert.equal(h.b.errors.length, 0);
 });
 
 test('无畏掷弹兵: once, the first damage while not silenced and not blocked throws four 200 % ATK bombs (1.1 blast), then speed +0.7 and weight −2 (PRTS)', () => {
