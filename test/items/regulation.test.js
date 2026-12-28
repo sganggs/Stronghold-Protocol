@@ -328,6 +328,12 @@ test('可靠怀表: skill cost scale and floor, the whole ASPD (bonuses included
     assert.equal(u.skill.active, false);
     close(u.s.aspd, 180, `${id} after the skill`);
   }
+  const ids = quals(A('4_11')), two = fight({ items: ids, foes: [], op: { skill: { spCost: 20, duration: 5, initSp: 0 } } });
+  two.step(1);
+  assert.equal(unit(two).skill.activate('test', { free: true }), true);
+  two.run(0.55);
+  const minus = ids.reduce((n, id) => n + bb(id, 'act3autochess_equip_acarm137_global_buff').attack_speed, 0);
+  close(unit(two).s.aspd, 100 * (1 + minus), `two watches: ${minus}`);
   const g = bb(A('4_11').replace('_a', '_b'), 'act3autochess_equip_acarm137_global_buff');
   const low = fight({ items: [A('4_11').replace('_a', '_b')], foes: [], op: { skill: { spCost: 4, duration: 5, initSp: 0 } } });
   low.step(1);

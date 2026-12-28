@@ -689,8 +689,8 @@ const BY_BUFF = {
     });
   },
   // 可靠怀表: skill cost × sp_cost_scale (floor, at least sp_cost_min). During the skill attack_speed −0.25 is a multiplier of
-  // the whole ASPD, its bonuses included (AttributeModifierWithBB ATTACK_SPEED, `_formulaType` MULTIPLIER). [ASSUMED] copies
-  // stack by multiplying both.
+  // the whole ASPD, its bonuses included (AttributeModifierWithBB ATTACK_SPEED, `_formulaType` MULTIPLIER): the fractions of
+  // several copies add up first, two are × 0.5. [ASSUMED] every copy works at the same time; their cost scales multiply.
   act3autochess_equip_acarm137_global_buff(battle, u, p, S) {
     if (!u.skill || !(u.skill.baseSpCost > 0)) return;
     const scale = num(p.sp_cost_scale, 1);
@@ -703,10 +703,14 @@ const BY_BUFF = {
     const raw = Math.floor(u.skill.baseSpCost * u.skill.spCostMul);
     if (minCost > 0 && raw < minCost) S.stat('spmin', { spCostFlat: minCost - raw });
     if (!frac) return;
-    const key = S.key('slow');
+    const key = 'item:acarm137:slow', slow = (u.mem.watchSlow ??= new Map());
+    slow.set(S, frac);
+    S.onDispose(() => slow.delete(S));
     S.every(0.5, () => {
-      if (u.skill && u.skill.active) S.buff(u, { key, duration: 0.6, mods: { aspdMul: Math.max(0, 1 + frac) }, refresh: 'replace' });
-      else battle.removeBuff(u, key);
+      if (u.skill && u.skill.active) {
+        const all = [...slow.values()].reduce((a, b) => a + b, 0);
+        S.buff(u, { key, duration: 0.6, mods: { aspdMul: Math.max(0, 1 + all) }, refresh: 'replace' });
+      } else battle.removeBuff(u, key);
     }, { immediate: true });
   },
   // Named so the key is handled. The 麻痹 itself is the hammer runtime (big_hammer); applying it here would stack twice.
