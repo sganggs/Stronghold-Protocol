@@ -218,17 +218,36 @@ test('烈夏: one ASPD bonus per 乌萨斯学生自治团 operator, the higher o
   done(h);
 });
 
-test('凯瑟琳 S1 岁月锻打: an operator with a device shield holds one ATK / DEF bonus, the first copy\'s even beside an elite; the other\'s takes over', () => {
+test('凯瑟琳 S1 岁月锻打: an operator with a device shield holds one ATK / DEF bonus, the first copy\'s even beside an elite; the other\'s comes with his next shield', () => {
   const h = field([{ uid: 1, chessId: 'chess_char_4_11_a', row: 10, col: 3, skillIndex: 0 }, { uid: 2, chessId: 'chess_char_4_11_b', row: 9, col: 3, skillIndex: 0 }, { uid: 3, chessId: 'chess_char_1_02_a', row: 10, col: 6 }]);
   const [a, b, x] = [h.unit(1), h.unit(2), h.unit(3)];
-  h.b.addBuff(x, { key: 'cathy:shield', shield: 1e6 });
+  const shield = () => h.b.addBuff(x, { key: 'cathy:shield', shield: 1e6 });
+  shield();
   h.run(0.5);
   const bonus = () => held(x, 'cathy:forge').map((y) => [y.source, y.mods.atkPct]);
   assert.ok(b.skill.bb.s1_atk > a.skill.bb.s1_atk);
   assert.deepEqual(bonus(), [[a, a.skill.bb.s1_atk]]);
   h.b.retreat(a);
+  h.run(1);
+  assert.deepEqual(bonus(), [], 'the same shield: nothing more');
+  h.b.removeBuff(x, 'cathy:shield');
+  h.step();
+  shield();
   h.step();
   assert.deepEqual(bonus(), [[b, b.skill.bb.s1_atk]]);
+  done(h);
+});
+
+test('凯瑟琳 S1 岁月锻打: a 凯瑟琳 with a device shield keeps her own bonus only', () => {
+  const id = 'chess_char_4_11_a';
+  const h = field([{ uid: 1, chessId: id, row: 10, col: 3, skillIndex: 0 }, { uid: 2, chessId: id, row: 9, col: 3, skillIndex: 0 }]);
+  const a = h.unit(1);
+  h.step();
+  const atk = a.s.atk;
+  h.b.addBuff(a, { key: 'cathy:shield', shield: 1e6 });
+  h.run(0.5);
+  close(a.s.atk, atk, 'ATK');
+  close(atk, a.base.atk * (1 + a.skill.bb.s1_atk), 'one bonus');
   done(h);
 });
 

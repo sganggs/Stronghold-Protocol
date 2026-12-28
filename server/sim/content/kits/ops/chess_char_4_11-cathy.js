@@ -22,11 +22,11 @@ export default withDefaults({
         onStart({ battle, unit }) {
           if (unit.mem.forgeAura) return;
           unit.mem.forgeAura = true;
-          // cathy_s_1[attr], `overrideType` UNIQUE: one per operator for every 凯瑟琳, the first one's until it ends;
-          // [ASSUMED] the other's aura then gives it
+          // cathy_s_1[attr], `overrideType` UNIQUE: one per operator for every 凯瑟琳, the first one's until it ends; the
+          // other's comes once the operator gets a device shield anew. A 凯瑟琳 with this skill always holds her own (`mods`)
           installHeldAura(battle, unit, {
-            key: 'cathy:forge', effect: { mods: { atkPct: num(bb.s1_atk), defPct: num(bb.s1_def) } },
-            covers: (a) => up(unit) && a !== unit && a.kind === 'op' && a.ownerId === unit.ownerId && up(a) && !!a.findBuff(CAT_SHIELD_KEY),
+            key: 'cathy:forge', unique: true, effect: { mods: { atkPct: num(bb.s1_atk), defPct: num(bb.s1_def) } },
+            covers: (a) => up(unit) && !a.mem.forgeAura && a.kind === 'op' && a.ownerId === unit.ownerId && up(a) && !!a.findBuff(CAT_SHIELD_KEY),
           });
         },
       }),

@@ -36,10 +36,18 @@ export function releaseEffect(battle, source, target, key) {
  * Hold an effect on each of `targets()` while `covers(target)`: it comes with the coverage and goes in the tick the
  * coverage ends, the source's own exit included. `effect` and `rank` may be functions of the target.
  * `restarts(skill)`: starting and ending such a skill of the source puts its aura on anew, behind the other copies'.
+ * `unique` (`overrideType` UNIQUE): offered to a target once per coverage and refused while another copy's is there; it
+ * does not take over later.
  */
-export function installHeldAura(battle, source, { key, covers, effect, rank = 0, targets = () => battle.allyUnits, restarts = null }) {
+export function installHeldAura(battle, source, { key, covers, effect, rank = 0, targets = () => battle.allyUnits, restarts = null, unique = false }) {
+  const offered = new Set();
   const sync = (target) => {
-    if (!covers(target)) { releaseEffect(battle, source, target, key); return; }
+    if (!covers(target)) { offered.delete(target); releaseEffect(battle, source, target, key); return; }
+    if (unique) {
+      if (offered.has(target)) return;
+      offered.add(target);
+      if (target.findBuff(key)) return;
+    }
     holdEffect(battle, source, target, key, typeof effect === 'function' ? effect(target) : effect, typeof rank === 'function' ? rank(target) : rank);
   };
   const syncAll = () => { for (const target of targets()) sync(target); };
