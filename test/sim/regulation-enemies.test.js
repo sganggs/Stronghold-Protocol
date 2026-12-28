@@ -765,6 +765,8 @@ test('蕴核饲育者 children gain move_speed on top of base speed', () => {
   const kids = h.enemies().filter((u) => u.alive);
   assert.equal(kids.length, 1);
   assert.ok(near(kids[0].s.moveSpeed, kids[0].base.moveSpeed * (1 + V.enemies['enemy_1437_dsfull'].talents.bb['0.move_speed'])));
+  h.b.addBuff(kids[0], { key: 't:slow', mods: { movePct: -0.5 } });
+  assert.ok(near(kids[0].s.moveSpeed, kids[0].base.moveSpeed * 2.5), 'the percentages add up');
   assert.equal(h.b.errors.length, 0);
 });
 
