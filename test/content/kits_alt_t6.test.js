@@ -1600,6 +1600,36 @@ test('module 缪尔赛思 落叶四季: copying a 莱茵生命 operator gives he
   }
   approx(sp[M] - sp.none, 10, '+10 SP', 0.02);
 });
+test('module 塑心 音乐家的旅程: S2 and S3 begin her 元素伤害 again as they start and as they end, at once and then every second, ×scale_delta_to_one in S3', () => {
+  const id = ELITE('chess_char_6_09'), M = 'uniequip_003_cello';
+  for (const sid of ['skchr_cello_2', 'skchr_cello_3']) {
+    const h = run({ defs: { enemies: { far: dummy('far') } }, units: [U(id, sid, 10, 4, { moduleId: M, carryState: IDLE })], enemies: [{ key: 'far', pos: [12, 16] }] });
+    const u = h.unit(id), e = enemyOf(h, 'far') ?? (h.run(0.5), enemyOf(h, 'far'));
+    const dots = () => dealt(h, u, (c) => c.target === e && c.type === 'elemental' && tagged('elementDmg')(c));
+    h.b.dealDamage(null, e, { type: 'element', element: 'apoptosis', amount: 5000 });
+    assert.ok(e.findBuff('apoptosisBurst'));
+    h.run(1.5);
+    const base = dots()[0].amount;
+    assert.equal(dots().length, 2);
+    assert.ok(u.skill.activate('test', { free: true }));
+    assert.ok(h.runUntil(() => u.skill.active && !u.skill.cast?.windup, 2));
+    const t0 = h.b.time, n = dots().filter((c) => c.t < t0 - 1e-6).length;
+    h.run(1.4);
+    const on = dots().slice(n);
+    assert.equal(on.length, 2, `${sid}: at once and after a second`);
+    on.forEach((c, i) => assert.ok(Math.abs(c.t - t0 - i) < 0.07, `${c.t - t0}`));
+    for (const c of on) approx(c.amount, base * (sid === 'skchr_cello_3' ? bbOf(id, sid).scale_delta_to_one : 1), 'worth', 1e-3);
+    u.skill.end('test');
+    const t1 = h.b.time, m = dots().length;
+    h.run(1.4);
+    const off = dots().slice(m);
+    assert.equal(off.length, 2, `${sid}: and as it ends`);
+    off.forEach((c, i) => assert.ok(Math.abs(c.t - t1 - i) < 0.07, `${c.t - t1}`));
+    for (const c of off) approx(c.amount, base, 'back to the ordinary amount', 1e-3);
+    done(h);
+  }
+});
+
 
 test('module 迷迭香 特限证章: two hits (one aftershock) instead of three', () => {
   const id = ELITE('chess_char_6_12');

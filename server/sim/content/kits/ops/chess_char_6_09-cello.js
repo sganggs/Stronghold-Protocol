@@ -30,13 +30,13 @@ function cello(bb, chess, def) {
       kind: 'duration',
       mods: { aspd: num(bb.attack_speed) },
       targeting: { maxTargets: 2 },
-      onStart({ battle, unit }) { pickPartner(battle, unit); },
+      onStart({ battle, unit }) { pickPartner(battle, unit); unit.mem.celloRenew?.(); },
       onTick({ battle, unit, dt }) {
         unit.mem.celloPick -= dt;
         if (unit.mem.celloPick > 0 && live(unit.mem.celloPartner)) return;
         pickPartner(battle, unit);
       },
-      onEnd({ unit }) { unit.mem.celloPartner = null; },
+      onEnd({ unit }) { unit.mem.celloPartner = null; unit.mem.celloRenew?.(); },
     },
     // S3 “自由的探戈”: stops attacking, skill range, ATK +atk, 精神逆构 ×scale_delta_to_one; the other operators of her
     // range with the highest max HP / ATK / DEF get +20 % of that stat
@@ -45,7 +45,7 @@ function cello(bb, chess, def) {
       mods: { atkPct: num(bb.atk) },
       ...(skillGridOf(def) ? { targeting: { rangeGrid: skillGridOf(def) } } : {}),
       attack: { noAttack: true },
-      onStart({ unit }) { unit.mem.celloBoost = num(bb.scale_delta_to_one, 1); unit.mem.celloAcc = Infinity; },
+      onStart({ unit }) { unit.mem.celloBoost = num(bb.scale_delta_to_one, 1); unit.mem.celloAcc = Infinity; unit.mem.celloRenew?.(); },
       onTick({ battle, unit, dt }) {
         unit.mem.celloAcc += dt;
         if (unit.mem.celloAcc < 0.5) return;
@@ -57,7 +57,7 @@ function cello(bb, chess, def) {
         give(top((a) => a.base.atk), 'cello:tango:atk', { atkPct: num(bb['cello_s_3[atk].atk']) });
         give(top((a) => a.base.def), 'cello:tango:def', { defPct: num(bb['cello_s_3[def].def']) });
       },
-      onEnd({ unit }) { unit.mem.celloBoost = 1; },
+      onEnd({ unit }) { unit.mem.celloBoost = 1; unit.mem.celloRenew?.(); },
     },
   };
   return {
@@ -101,7 +101,8 @@ function cello(bb, chess, def) {
         const amp = num(t1.ep_damage_scale, 1), frag = num(t1.damage_scale, 1) - 1, elite = num(tb.ep_damage_scale, 1);
         // module 音乐家的旅程: "在场时，全场敌人…" (field-wide) + damage_value 元素伤害 as the burst starts (or she arrives in it)
         // and every second of it from there, on each enemy's own clock and worth what 精神逆构 was then; one at a time per
-        // enemy (cello_e_003_t_2[damage], UNIQUE), gone with the burst or with her
+        // enemy (cello_e_003_t_2[damage], UNIQUE), gone with the burst or with her. S2 and S3 put her in another mode, and each
+        // mode attaches the talent anew: as either starts or ends, every damage of hers begins again with what 精神逆构 is then
         const dot = num(t1.damage_value), fieldWide = t1.damage_value != null, dotIv = Math.max(0.1, num(t1.interval, 1));
         unit.mem.celloAmp = amp;
         unit.mem.celloWide = fieldWide;
@@ -142,9 +143,17 @@ function cello(bb, chess, def) {
               },
             });
           };
+          unit.mem.celloRenew = () => {
+            if (!live(unit)) return;
+            for (const e of battle.enemies) {
+              if (!e.alive || !e.findBuff('apoptosisBurst')) continue;
+              if (e.findBuff('cello:journey')?.source === unit) battle.removeBuff(e, 'cello:journey');
+              start(e, false);
+            }
+          };
           battle.on('elementBurst', (c) => { if (c.element === 'apoptosis' && c.target?.side === 'enemy' && live(unit)) start(c.target, true); }, { owner: unit });
           battle.on('deploy', (c) => {
-            if (c.unit === unit) for (const e of battle.enemies) if (e.alive && e.findBuff('apoptosisBurst')) start(e, false);
+            if (c.unit === unit) unit.mem.celloRenew();
           }, { owner: unit });
           battle.on('death', (c) => {
             if (c.unit === unit) for (const e of battle.enemies) if (e.findBuff('cello:journey')?.source === unit) battle.removeBuff(e, 'cello:journey');
