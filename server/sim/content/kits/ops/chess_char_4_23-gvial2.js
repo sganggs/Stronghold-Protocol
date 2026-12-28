@@ -30,11 +30,11 @@ export default withDefaults({
           kind: 'duration',
           mods: { atkPct: num(bb.atk), defPct: num(bb.def) },
           targeting: g ? { rangeGrid: g } : undefined,
-          // the hit throws a hook (gvial2_s_2[drag] → projectile_chr_gvial2_s2) at an unblocked enemy, which pulls as it arrives
+          // the hit throws a hook (gvial2_s_2[drag] → projectile_chr_gvial2_s2) at an unblocked enemy, which pulls as it arrives, whoever blocks it by then
           attack: { onEachHit({ battle, unit, target }) {
             if (!target || !target.alive || target.blockedBy) return;
             battle.addProjectile({ from: unit, target, speed: HOOK_SPEED, visual: 'none', source: unit,
-              onHit: ({ target: e }) => { if (e && !e.blockedBy && unit.alive) pullToFront(battle, unit, e, num(bb['attack@force'], 1)); } });
+              onHit: ({ target: e }) => { if (e && unit.alive) pullToFront(battle, unit, e, num(bb['attack@force'], 1)); } });
           } },
           onStart({ battle, unit }) { battle.fx('overload', { x: unit.x, y: unit.y, id: unit.id }); },
         }),

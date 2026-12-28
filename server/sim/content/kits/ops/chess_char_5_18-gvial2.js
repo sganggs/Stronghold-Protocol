@@ -28,10 +28,10 @@ export default {
       attack: {
         onHit({ battle, unit, target }) {
           if (!target || !target.alive || target.side !== 'enemy' || target.blockedBy) return;
-          // the hit throws a hook (gvial2_s_2[drag] → projectile_chr_gvial2_s2), which pulls as it arrives: the official 力度 − 重量
+          // the hit throws a hook (gvial2_s_2[drag] → projectile_chr_gvial2_s2), which pulls as it arrives, whoever blocks the enemy by then: the official 力度 − 重量
           // pull (Battle.pullToFront)
           battle.addProjectile({ from: unit, target, speed: HOOK_SPEED, visual: 'none', source: unit,
-            onHit: ({ target: e }) => { if (e && !e.blockedBy && unit.alive) battle.pullToFront(e, unit, force); } });
+            onHit: ({ target: e }) => { if (e && unit.alive) battle.pullToFront(e, unit, force); } });
         },
       },
     });

@@ -1264,6 +1264,26 @@ test('百炼嘉维尔 S2 链锯强袭: wider range, ATK/DEF up, unblocked enemie
   }
 });
 
+test('百炼嘉维尔 S2: an enemy another operator blocks by the time the hook arrives is still pulled', () => {
+  for (const id of pair('chess_char_4_23_a')) {
+    const other = 'chess_char_4_23_a' === id ? 'chess_char_4_23_b' : 'chess_char_4_23_a';
+    const h = battle([U(id, 10, 4, 1), U(other, 10, 6, 0)]);
+    h.step();
+    const u = h.b.allyUnits.find((a) => a.tileC === 4), g = h.b.allyUnits.find((a) => a.tileC === 6);
+    g.atkCd = 999;
+    h.b.addBuff(g, { key: 'test:open', flags: { noBlock: true } });
+    const e = h.spawn('enemy_dummy', { pos: [10, 6] });
+    h.step();
+    assert.ok(u.skill.activate('test', { free: true }));
+    assert.ok(h.runUntil(() => dmgBy(h, u).length > 0, 5));
+    h.b.removeBuff(g, 'test:open');
+    h.step(3);
+    assert.equal(e.blockedBy, g, 'blocked while the hook flies');
+    h.run(1);
+    assert.ok(e.x < 6 - 0.4, `pulled all the same (${e.x})`);
+  }
+});
+
 test('百炼嘉维尔 module CEN-Y 好锯多磨: −20 % physical damage taken above 50 % HP', () => {
   const taken = (m, ratio) => {
     const h = battle([U('chess_char_4_23_b', 10, 4, 0, m)], { enemies: { enemy_hitter: dummy({ key: 'enemy_hitter', atk: 3000, bat: 1 }) } });
