@@ -1147,6 +1147,23 @@ test('内测版自助出餐终端 stands 2.5 s for each cast, a helper comes out
   assert.equal(h.b.errors.length, 0);
 });
 
+test('内测版自助出餐终端: 迟钝 stretches its cast, the helper and the stand alike', () => {
+  const h = fight({ defs: { enemies: V11.enemies, chess: CHESS } });
+  h.step();
+  const e = h.spawn('enemy_10077_mpbarr', { pos: [9, 12], route: { motion: 'WALK', start: [9, 12], end: [9, 2], steps: [] } });
+  assert.ok(h.runUntil(() => e.findBuff('ab:channel') || e.mem.ab.list[0].left < 0.2, 5));
+  h.b.addBuff(e, { key: 'test:slow', persist: true, mods: { slowDownMul: 0.6 } });
+  const k = 1 / (e.s.slowDown ?? 1);
+  let out = null;
+  h.b.on('enemySpawn', () => { out ??= h.b.time; });
+  assert.ok(h.runUntil(() => e.findBuff('ab:channel'), 1));
+  const from = h.b.time;
+  assert.ok(h.runUntil(() => !e.findBuff('ab:channel'), 6));
+  assert.ok(near(h.b.time - from, 2.5 * k, 0.1), `${h.b.time - from}`);
+  assert.ok(near(out - from, 0.9 * k, 0.1), `${out - from}`);
+  assert.equal(h.b.errors.length, 0);
+});
+
 test('萨卡兹子裔补给车: each 重生造物 gets ATK +10 % per cart of a kind (5 at most) and that many 10 % 凋亡 riders on its attacks; 改装 counts apart; silence stops a cart (PRTS)', () => {
   const CART = 'enemy_1224_dsuply', CART_2 = 'enemy_1224_dsuply_2', TOUCH = 'enemy_1220_dzoms';
   const bb = V.enemies[CART].talents.bb;

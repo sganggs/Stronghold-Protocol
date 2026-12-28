@@ -14,6 +14,7 @@ import {
   hurt, elem, areaAllies, areaAlliesInTiles, fieldAllies, targetsNear, auraAllies, remainingRoute, stayRoute, spawnChildren, nthOf, canCast, BOOM_RADIUS, auraBuff, watchDeaths,
   unbalancedNow, castSlot, stepToward, setForm, directShotPick,
 } from './helpers.js';
+import { clipStretch } from './helpers.js';
 import { skill, stealth, ep, refraction, reborn, deathBoom, blockWeight, noAirTargets } from './archetypes.js';
 
 const num = (v, d) => {
@@ -1499,7 +1500,7 @@ function kitNsbomb(ab) {
   }];
 }
 
-/** 内测版自助出餐终端's cast: the length of its clip and when the helper comes out, in s. */
+/** 内测版自助出餐终端's cast: the length of its clip and when the helper comes out, in s (clipStretch). */
 const MPBARR_CLIP = 2.5, MPBARR_RELEASE = 0.9;
 
 /**
@@ -1519,8 +1520,8 @@ function kitMpbarr(ab) {
     if (key) spawnChildren(b, e, key, 1, { route });
   };
   return [skill(sk, (b, e, a) => {
-    const from = b.time;
-    const stand = b.addBuff(e, { key: 'ab:channel', duration: MPBARR_CLIP, flags: { disarm: true } });
+    const from = b.time, k = clipStretch(e);
+    const stand = b.addBuff(e, { key: 'ab:channel', duration: MPBARR_CLIP * k, flags: { disarm: true } });
     let out = false;
     const cast = b.every(TICK, () => {
       const past = b.time - from + 1e-9;
@@ -1530,8 +1531,8 @@ function kitMpbarr(ab) {
         cast.cancel();
         return;
       }
-      if (!out && past >= MPBARR_RELEASE) { out = true; release(b, e); }
-      if (past >= MPBARR_CLIP) cast.cancel();
+      if (!out && past >= MPBARR_RELEASE * k) { out = true; release(b, e); }
+      if (past >= MPBARR_CLIP * k) cast.cancel();
     }, { owner: e });
   }, { sil: true, cond: (b, e) => !e.swing, turn: { clip: MPBARR_CLIP } })];
 }
