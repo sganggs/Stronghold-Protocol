@@ -6,7 +6,7 @@ import {
 } from '../shared/tier5.js';
 
 import { damageApplyWay } from '../../../attack.js';
-import { clipScale, clipTicks, reachTicks } from '../../../ai.js';
+import { clipScale, clipTicks, reachTicks, restartAttack } from '../../../ai.js';
 import { TICK } from '../../../constants.js';
 
 /** S3's closing blow (S3_End, clip Skill_3_End): its length in s and the ticks to its strike. */
@@ -35,7 +35,8 @@ export default {
   // S1 遗嘱执行 (ammo 8, attack SP): skill range, ATK +, ignores def_penetrate_fixed DEF.
   // S3 圣约决裁 (ammo 16): skill range, BAT +0.5 s, ATK +; +attack@atk ATK per bullet spent (≤ attack@max_stack_cnt),
   // reaper self-heal ×trait_ratio; as it ends, a closing blow of its own clip (1 s; no attack, no SP, its ATK kept until then)
-  // hits every enemy attacked during the skill for attack@final_atk_scale × ATK phys on frame 12; a stun or 缴械 cuts it.
+  // hits every enemy attacked during the skill for attack@final_atk_scale × ATK phys on frame 12. It starts once he can attack;
+  // a stun or 缴械 after that cuts it. The self-heal stays doubled until it is over.
   // Module REA-Y (elite): ASPD +12 with ≥ 2 enemies in range.
   chess_char_5_01_a: (bb, chess, def) => {
     const t0 = talent(chess, 0), t1 = talent(chess, 1), tm = talent(chess, -1);
@@ -77,22 +78,30 @@ export default {
           onEnd({ battle, unit, reason }) {
             const hit = unit.mem.verdict;
             unit.mem.verdict = null;
-            if (unit.profile && unit.mem.verdictHeal0 != null) unit.profile.selfHeal = unit.mem.verdictHeal0;
+            const over = () => {
+              if (unit.profile && unit.mem.verdictHeal0 != null) unit.profile.selfHeal = unit.mem.verdictHeal0;
+              battle.removeBuff(unit, 'excu2:verdict');
+            };
+            if (reason === 'death' || !hit) { over(); return; }
             const able = () => unit.canAct && !unit.s.flags.disarm;
-            if (reason === 'death' || !hit || !able()) { battle.removeBuff(unit, 'excu2:verdict'); return; }
-            const at = battle.tickCount + FINAL_WIND;
-            battle.addBuff(unit, {
-              key: FINAL, duration: FINAL_TIME, mods: mods({ atkPct: num(bb.atk) }), flags: { noSp: true }, tags: ['skill'],
-              onTick({ buff }) {
-                if (!able()) { battle.removeBuff(unit, buff); battle.removeBuff(unit, 'excu2:verdict'); return; }
-                if (battle.tickCount !== at) return;
+            const start = (buff, duration) => { buff.data.at = battle.tickCount + FINAL_WIND; buff.timeLeft = buff.duration = duration; };
+            const final = battle.addBuff(unit, {
+              key: FINAL, mods: mods({ atkPct: num(bb.atk) }), flags: { noSp: true }, tags: ['skill'],
+              onTick({ buff, dt }) {
+                if (buff.data.at == null) {   // held up as the skill ended: it starts now if he can attack
+                  if (able()) { start(buff, FINAL_TIME + dt); restartAttack(battle, unit); }   // (this tick is taken off right after)
+                  return;
+                }
+                if (!able()) { battle.removeBuff(unit, buff); return; }
+                if (battle.tickCount !== buff.data.at) return;
                 for (const e of hit) {
                   if (e.alive) battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb['attack@final_atk_scale']), type: 'phys', isSkill: true, tags: ['skill', 'verdict'] });
                 }
                 battle.fx('aoe', { x: unit.x, y: unit.y, id: unit.id, r: 1.5, skill: 'excu2' });
               },
-              onExpire() { battle.removeBuff(unit, 'excu2:verdict'); },
+              onExpire: over, onRemove: over,
             });
+            if (final && able()) start(final, FINAL_TIME);
           },
         }),
       }),
@@ -153,7 +162,8 @@ export default {
         // (server/sim/content/traitMods.js, applied from battle/players.js _setupUnit for every operator) — a second
         // implementation here would count the same 12 points twice.
         if (sid === 'skchr_excu2_3') { // S3: +attack@atk ATK per bullet spent
-          unit.attackAnew = () => (unit.findBuff(FINAL) ? FINAL_TIME : 0);   // the next attack follows its closing blow
+          battle.on('deploy', (c) => { if (c.unit === unit && unit.profile && unit.mem.verdictHeal0 != null) unit.profile.selfHeal = unit.mem.verdictHeal0; });
+          unit.attackAnew = () => (unit.findBuff(FINAL)?.data.at != null ? FINAL_TIME : 0);   // the next attack follows its closing blow
           battle.on('ammoUsed', (c) => {
             if (c.unit !== unit || !unit.skill?.active) return;
             battle.addBuff(unit, { key: 'excu2:verdict', refresh: 'stack', maxStacks: Math.max(1, num(bb['attack@max_stack_cnt'], 30)), mods: mods({ atkPct: num(bb['attack@atk']) }) });

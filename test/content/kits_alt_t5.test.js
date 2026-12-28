@@ -160,13 +160,14 @@ test('圣约送葬人 S3 圣约决裁: BAT +0.5 s, ATK + and +attack@atk per bul
     const fin = tagged(h, u, 'verdict');
     assert.equal(new Set(fin.map((c) => c.target)).size, 2, 'both attacked enemies');
     for (const c of fin) approx(c.amount, endAtk * bb['attack@final_atk_scale'], 'final 200 %');
-    assert.equal(u.profile.selfHeal, heal0, 'heal restored');
+    assert.equal(u.profile.selfHeal, heal0 * bb.trait_ratio, 'its heal is doubled too');
     approx(u.s.atk, endAtk, 'its ATK stays until the clip is over');
     h.step(16);
     assert.equal(attacks(h, u).length, n, 'no attack meanwhile');
     assert.equal(u.skill.sp, 0, 'no SP either');
     h.step(3);
     approx(u.s.atk, atk0, 'back to normal');
+    assert.equal(u.profile.selfHeal, heal0, 'heal restored');
     assert.equal(u.findBuff('excu2:verdict'), null, 'stacks reset');
     assert.ok(h.runUntil(() => attacks(h, u).length > n, 1.5), 'and he attacks again');
     done(h);
@@ -214,6 +215,39 @@ test('圣约送葬人 受选之人: a double attack strikes first on its own cli
       assert.equal(rolls, 1, `${skillId}: one roll an attack`);
       done(h);
     }
+  }
+});
+
+test('圣约送葬人 S3: stunned or disarmed as the skill ends, he makes the closing blow once that is over', () => {
+  const id = pair('01')[0];
+  for (const hold of [(b, u) => b.applyStatus(u, 'stun', { duration: 1 }), (b, u) => b.addBuff(u, { key: 'test:disarm', duration: 1, flags: { disarm: true } })]) {
+    const h = run({
+      defs: { enemies: { enemy_dummy: dummy('enemy_dummy') } },
+      units: [entry(id, 'skchr_excu2_3', { row: 10, col: 4 })], enemies: [{ key: 'enemy_dummy', pos: [10, 5] }],
+    });
+    const u = sel(h, id, 'skchr_excu2_3');
+    h.step();
+    const atk0 = u.s.atk;
+    cast(h, u);
+    h.run(3);
+    hold(h.b, u);
+    h.step(2);
+    u.skill.end('test');
+    const n = attacks(h, u).length;
+    h.run(0.8);
+    assert.equal(tagged(h, u, 'verdict').length, 0, 'held up');
+    assert.ok(u.s.atk > atk0, 'its ATK is kept');
+    assert.ok(h.runUntil(() => u.canAct && !u.s.flags.disarm, 1));
+    const from = h.b.tickCount;
+    assert.ok(h.runUntil(() => tagged(h, u, 'verdict').length > 0, 1));
+    const wait = h.b.tickCount - from;
+    assert.ok(wait >= 13 && wait <= 14, `its strike frame: ${wait}`);
+    h.step(15);
+    assert.equal(attacks(h, u).length, n, 'no attack meanwhile');
+    assert.equal(u.skill.sp, 0, 'no SP either');
+    assert.ok(h.runUntil(() => attacks(h, u).length > n, 1.5), 'then he attacks again');
+    approx(u.s.atk, atk0, 'back to normal');
+    done(h);
   }
 });
 
