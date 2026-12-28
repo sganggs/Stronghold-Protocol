@@ -1494,6 +1494,16 @@ test(`${nm('enemy_1320_wdrrl_2')}: only blockers with block ≥3; first attack h
   assert.ok(h2.runUntil(() => main.stats.taken > first, 20));
   approx(main.stats.taken, first + e2.s.atk);
   approx(side.stats.taken, first);
+  // stunned in the first swing: the next attack is a plain one
+  const h3 = arena({ units: [{ chessId: 't_wall', row: 9, col: 5 }, { chessId: 't_wall2', row: 10, col: 5 }] });
+  h3.step();
+  const e3 = put(h3, 'enemy_1320_wdrrl_2', [9, 5]);
+  assert.ok(h3.runUntil(() => e3.swing, 5));
+  h3.run(0.2);
+  h3.b.addBuff(e3, { key: 't:stun', duration: 0.5, flags: { stun: true } });
+  assert.ok(h3.runUntil(() => h3.unit('t_wall').stats.taken > 0, 20));
+  approx(h3.unit('t_wall').stats.taken, e3.s.atk);
+  assert.equal(h3.unit('t_wall2').stats.taken ?? 0, 0);
 });
 
 test(`${nm('enemy_1302_ymtro_2')}: only blockers with block ≥4`, () => {

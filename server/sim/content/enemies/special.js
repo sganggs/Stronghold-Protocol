@@ -184,17 +184,26 @@ function kitRush(ab) {
 /**
  * 萨卡兹悖谬暴虐兵长: blocked only by a blocker with ≥ 3 free block; its first hit also strikes the units around its target
  * (PRTS 技能0 暴击 "对目标和周围4格的我方单位造成攻击力150%的物理普通伤害（无视无法选择，无视迷彩）※此技能仅能触发一次"):
- * the splash ignores 无法选择, so it reaches an airborne 起飞 ally too (`ignoreSelect`).
+ * the splash ignores 无法选择, so it reaches an airborne 起飞 ally too (`ignoreSelect`). The 暴击 is spent as its first swing
+ * starts: a swing cut before it lands loses it.
  */
 function kitFirstAoe(ab) {
   const scale = T(ab, 'AOEAttack.atk_scale') ?? 0;
   return [blockWeight(3), {
+    tick(b, e, a) {
+      if (!a.swing) a.swing = e.swing;
+      else if (e.swing !== a.swing) a.spent = true;
+    },
     // the splashing first attack is its AOEAttack: the skill slot for the client (castSlot, display only)
-    before(c, b, e, a) { if (!a.done && !a.cast) { a.cast = true; castSlot(b, e, ab.sk.AOEAttack); } },
-    hitOut(c, b, e, a) { if (!a.done && c.dmg.isAttack) c.dmg.amount *= scale; },
+    before(c, b, e, a) {
+      a.now = !a.spent;
+      a.spent = true;
+      if (a.now) castSlot(b, e, ab.sk.AOEAttack);
+    },
+    hitOut(c, b, e, a) { if (a.now && c.dmg.isAttack) c.dmg.amount *= scale; },
     dealt(c, b, e, a) {
-      if (a.done) return;
-      a.done = true;
+      if (!a.now) return;
+      a.now = false;
       b.fx('explode', { x: c.target.x, y: c.target.y, r: 1, kind: 'aoeAttack' });
       for (const u of b.alliesInRadius(c.target.x, c.target.y, 1)) {
         if (u !== c.target) hurt(b, e, u, e.s.atk * scale, 'phys', { ignoreSelect: true, tags: ['aoeAttack'] });
