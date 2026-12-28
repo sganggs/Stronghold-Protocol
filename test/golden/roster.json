@@ -3037,20 +3037,20 @@
       "round": 10,
       "seed": 2209118544,
       "waveId": "act1autochess_h03",
-      "time": 190,
-      "ticks": 5700,
-      "reason": "timeout",
-      "killed": 35,
+      "time": 181.6,
+      "ticks": 5448,
+      "reason": "cleared",
+      "killed": 38,
       "total": 62,
       "unspawned": 0,
       "bossHpLeft": null,
       "rngDraws": 0,
       "errors": {"count":0,"kinds":[]},
-      "players": {"p1":{"killed":35,"total":62,"perfect":false,"leaks":29,"leaksUncounted":0,"coins":6,"dmg":548143,"bossDmg":0,"heal":0,"deaths":6,"layerGains":{}}},
+      "players": {"p1":{"killed":38,"total":62,"perfect":false,"leaks":26,"leaksUncounted":0,"coins":6,"dmg":579464,"bossDmg":0,"heal":0,"deaths":5,"layerGains":{}}},
       "units": [
-        ["p1",1,"op","chess_char_4_23_b",2,"none",0,0,1,6,74890,4976,0,29,1],
-        ["p1",2,"op","chess_char_3_04_b",1,"none",0,0,62,4,73593,4825,0,110,0],
-        ["p1",3,"op","chess_char_4_09_b",1,"none",0,0,3,14,173394,2844,0,20,2],
+        ["p1",1,"op","chess_char_4_23_b",2,"none",0,0,1,6,77099,4976,0,30,1],
+        ["p1",2,"op","chess_char_3_04_b",1,"none",2412.3,1,74,2,54705,3386,0,77,0],
+        ["p1",3,"op","chess_char_4_09_b",1,"none",2844.16,1,73,19,221395,2844,0,27,3],
         ["p1",4,"op","chess_char_3_21_b",2,"none",1749,1,70,6,110897,1749,0,95,3],
         ["p1",5,"op","chess_char_4_13_b",1,"none",3004.98,1,65,5,115369,3005,0,73,18]
       ],
@@ -3062,16 +3062,16 @@
         "enemy_1196_msfyin": [2,2,0,0,6],
         "enemy_1251_lysyta": [1,1,0,0,4562],
         "enemy_1355_mrfly": [1,1,0,0,9953],
-        "enemy_1381_winman": [27,15,12,0,167290],
-        "enemy_1381_winman_2": [15,7,8,23,113424],
-        "enemy_1387_winshd": [12,5,4,1020,147620],
-        "enemy_1513_dekght": [1,0,1,10080,64494],
-        "enemy_9009_acfort": [1,0,1,6269,39432]
+        "enemy_1381_winman": [27,17,10,18,180392],
+        "enemy_1381_winman_2": [15,7,8,47,114527],
+        "enemy_1387_winshd": [12,6,6,448,161419],
+        "enemy_1513_dekght": [1,0,1,9901,65291],
+        "enemy_9009_acfort": [1,0,1,5477,39432]
       },
-      "hooks": [1,72,5700,371,369,1805,1806,0,41,67,24,26,0,3293,680,10,64,26,1,42,0,0,0],
-      "events": {"atk":458,"bounty":3,"cast":3,"deploy":8,"die":41,"dmg":1805,"engage":5,"fx":40,"leak":26,"rate":314,"skill":48,"spawn":69,"status":326,"swing":378},
-      "fx": {"coin":8,"dilemma":2,"explode":2,"frostNova":18,"gvialBleed":1,"jungleSoul":1,"revive":1,"shield":2,"shieldBreak":1,"summon":1,"telegraph":3},
-      "snaps": "5d8c2598 ed44c86f aa60ba30 d8f19969 1ce6fb60 b0117c00 f7695432 f99c7583 81ca9846 3f28e0e2 6465dba0 a500bb24 081b1984 a575f379 3735ce1c 240fad2a d4c0f503 e3173681 8ed63c00"
+      "hooks": [1,74,5448,334,333,1729,1742,0,43,70,25,26,0,3328,645,9,64,26,1,44,0,0,0],
+      "events": {"atk":435,"bounty":3,"cast":2,"deploy":10,"die":44,"dmg":1741,"engage":5,"fx":42,"leak":26,"rate":314,"skill":49,"spawn":69,"status":338,"swing":342},
+      "fx": {"coin":11,"dilemma":3,"explode":1,"frostNova":18,"gvialBleed":1,"jungleSoul":1,"revive":1,"shield":2,"shieldBreak":1,"summon":1,"telegraph":2},
+      "snaps": "5d8c2598 ed44c86f aa60ba30 d8f19969 1ce6fb60 b0117c00 f7695432 51f25362 5031dbbd d3166b48 9c5ae66a 48b8897e df5f7493 89af42ae f7867f2c 091bb69b 32a3e152 249a4878 a1874a57"
     }
   }
 }

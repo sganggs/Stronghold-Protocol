@@ -184,17 +184,87 @@ test('茧 consumes skipped thresholds together and never re-arms them after heal
   assert.equal(e.s.dodgePhys, 0.5);
 });
 
-test('鳍 holds a damage cut while it is not blocked', () => {
+test('鳍 raises its damage-cut shield after ShieldGen 0.1 s poll and Skill2 wind-up', () => {
   const h = fight();
   const e = put(h, EEL, [9, 8]);
-  h.step(1);
+  h.run(0.5);
+  assert.ok(near(e.s.physTakenMul, 1), 'no shield before Skill2 OnAttack completes');
+  assert.ok(e.findBuff('ab:channel'), 'holds position during Skill2');
+  h.run(0.6);
   assert.ok(near(e.s.physTakenMul, 0.6));
   assert.ok(near(e.s.artsTakenMul, 0.6));
+  h.run(0.8);
+  assert.equal(e.findBuff('ab:channel'), null, 'free to walk after the Skill2 clip');
+
   const h2 = fight();
   const e2 = put(h2, EEL_2, [9, 8]);
-  h2.step(1);
+  h2.run(0.5);
+  assert.ok(near(e2.s.physTakenMul, 1));
+  h2.run(0.6);
   assert.ok(near(e2.s.physTakenMul, 0.3));
   assert.ok(near(e2.s.artsTakenMul, 0.3));
+});
+
+test('鳍 ShieldGen: hard CC cancels mid-cast, silence does not, and unblocking requires a fresh wind-up', () => {
+  // 1. Mid-cast levitate (Eel is stun/freeze/sleep immune, not levitate immune; weight > 3 halves levitate to 0.5 s) cancels Skill2 on the same frame.
+  const h = fight();
+  const e = put(h, EEL_2, [9, 8]);
+  h.run(0.5);
+  assert.ok(e.findBuff('ab:channel'));
+  h.b.applyStatus(e, 'levitate', { duration: 1.0 });
+  assert.equal(e.findBuff('ab:channel'), null, 'levitate cancels ShieldGen on the same frame');
+  h.run(1.0);
+  assert.equal(e.findBuff('reg:shield'), null, 'not yet shielded during fresh wind-up after levitate');
+  h.run(0.6);
+  assert.ok(near(e.s.physTakenMul, 0.3));
+
+  // 2. Silence does not block or interrupt ShieldGen (_ignoreSilence: 1).
+  const h2 = fight();
+  const e2 = put(h2, EEL_2, [9, 8]);
+  h2.b.applyStatus(e2, 'silence', { duration: 5.0 });
+  h2.run(1.1);
+  assert.ok(near(e2.s.physTakenMul, 0.3), 'silence does not prevent ShieldGen');
+
+  // 3. Blocking drops shield on the same frame; non-KO unblock (retreat) does not restore shield instantaneously.
+  const h3 = fight({ units: [{ uid: 1, chessId: 't_wall', row: 9, col: 8 }] });
+  h3.step(1);
+  const wall = h3.unit(1);
+  const e3 = put(h3, EEL_2, [9, 10]);
+  h3.run(1.1);
+  assert.ok(near(e3.s.physTakenMul, 0.3));
+  e3.x = 8;
+  h3.step(1);
+  assert.equal(e3.blockedBy, wall);
+  assert.ok(near(e3.s.physTakenMul, 1), 'shield drops immediately on block');
+  h3.b.retreat(wall, { reason: 'retreat', permanent: true });
+  h3.step(1);
+  assert.equal(e3.blockedBy, null);
+  assert.ok(near(e3.s.physTakenMul, 1), 'non-KO unblock does not restore shield immediately');
+  h3.run(1.1);
+  assert.ok(near(e3.s.physTakenMul, 0.3), 'shield returns after poll + Skill2 wind-up');
+});
+
+test('鳍 ShieldGen waits for an attack under way (CheckUnitInCombatState), and is cast on the tick of its poll: up 27 ticks later, over after 50', () => {
+  const h = fight({ units: [{ uid: 1, chessId: 't_wall', row: 9, col: 8 }] });
+  h.step(1);
+  const wall = h.unit(1), e = put(h, EEL, [9, 8]);
+  assert.ok(h.runUntil(() => !!e.swing, 5), 'it attacks its blocker');
+  const due = e.swing.at;
+  h.step(5);
+  h.b.retreat(wall, { reason: 'retreat', permanent: true });
+  h.step(6);
+  assert.ok(e.swing && !e.findBuff('ab:channel'), 'two polls later: still in its attack');
+  h.runUntil(() => !!e.findBuff('ab:channel'), 5);
+  const from = h.b.tickCount;
+  assert.ok(from >= due && from <= due + 40, `once that is over: ${from - due}`);
+  h.step(26);
+  assert.equal(e.findBuff('reg:shield'), null);
+  h.step(1);
+  assert.ok(e.findBuff('reg:shield') && e.findBuff('ab:channel'), 'on the tick that reaches frame 26');
+  h.step(22);
+  assert.ok(e.findBuff('ab:channel') && e.s.flags.disarm, 'it stands to the last of the 50 ticks');
+  h.step(1);
+  assert.equal(e.findBuff('ab:channel'), null, 'the clip is over');
 });
 
 test('矩兽 tramples on its interval, overloads below half health, and 后兽 drops untargetable when 矩兽 dies', () => {
@@ -841,7 +911,7 @@ test('规程 3.1.2 co-op 终极 follows the 2026-12-23 adjustment: the measured 
   for (const [mode, m] of Object.entries(V12.config.modes)) if (mode !== 'mode_multi_abyss') assert.deepEqual(m.enemyScale, V11.config.modes[mode].enemyScale, mode);
 });
 
-test('第三期下半 solo 规程等级20 follows the server list of 20 live solo matches; 规程等级15–19 keep the stack table (#1015)', () => {
+test('第三期下半 solo 规程等级15–20 follow measured live solo server lists; 规程等级1–14 and 3.1.0 keep the stack table (#1015)', () => {
   // GitHub #1015 (2026-12-12): global_effects of 20 CN solo 规程等级20 matches on 2.8.01, one list whatever the map:
   // 7, 7, —, 7, 2_3, 7, 11, —, 16, 38, 7, 2_3, 27, 27, 2
   const scales = V11.config.modes.mode_single_20.enemyScale;
@@ -864,12 +934,59 @@ test('第三期下半 solo 规程等级20 follows the server list of 20 live sol
     else assert.ok(near(r.supplyHp, supply[i]), `R${i + 1} supply ${r.supplyHp}`);
   }
   assert.ok(scales[14].hp < abyss[14].hp - 1, 'HP is not co-op 终极 (R14 ×8.89 against ×10.36)');
-  // the stack table stays where no list was measured, and 第三期上半 keeps its own
-  for (const id of ['mode_single_15', 'mode_single_19']) {
-    assert.deepEqual(V11.config.modes[id].enemyScale, V.config.modes[id].enemyScale, id);
-    assert.ok(near(V11.config.modes[id].enemyScale[14].hp, 3.583181), id);
+  // Solo 规程等级15–19 measured R1–R15 server global_effects (no move speed, no ASPD)
+  const measured = {
+    mode_single_15: {
+      excludeEffect: 'aceffect_enemy_31',
+      hp: [0.8, 0.96, 0.96, 1.152, 1.24416, 1.343693, 1.451188, 1.741426, 2.089711, 2.256888, 2.708266, 3.249919, 3.899902, 3.899902, 4.211895],
+      atk: [0.95, 1.045, 1.045, 1.1495, 1.1495, 1.1495, 1.206975, 1.206975, 1.267324, 1.267324, 1.394056, 1.533462, 1.686808, 1.855489, 1.855489],
+      supplyHp: [null, null, null, null, 1.08, 1.1664, 1.259712, 1.259712, 1.259712, 1.360489, 1.360489, 1.360489, 1.360489, 1.360489, 1.469328],
+    },
+    mode_single_16: {
+      excludeEffect: 'aceffect_enemy_23',
+      hp: [0.8, 0.96, 0.96, 1.152, 1.24416, 1.343693, 1.451188, 1.741426, 2.089711, 2.256888, 2.708266, 3.249919, 3.737406, 3.737406, 4.036399],
+      atk: [1.1, 1.21, 1.21, 1.331, 1.331, 1.4641, 1.4641, 1.4641, 1.4641, 1.61051, 1.771561, 1.771561, 1.948717, 2.143589, 2.143589],
+      supplyHp: [null, null, null, null, 1.08, 1.1664, 1.259712, 1.259712, 1.259712, 1.360489, 1.360489, 1.360489, 1.360489, 1.360489, 1.469328],
+    },
+    mode_single_17: {
+      excludeEffect: 'aceffect_enemy_33',
+      hp: [0.85, 1.02, 1.02, 1.224, 1.3464, 1.454112, 1.744934, 2.006675, 2.408009, 2.64881, 3.178573, 3.814287, 4.38643, 4.605752, 4.974212],
+      atk: [1.1, 1.21, 1.21, 1.331, 1.331, 1.4641, 1.4641, 1.4641, 1.4641, 1.61051, 1.771561, 1.771561, 1.948717, 2.143589, 2.143589],
+      supplyHp: [null, null, null, null, 1.1, 1.188, 1.4256, 1.4256, 1.4256, 1.56816, 1.56816, 1.56816, 1.56816, 1.56816, 1.693613],
+    },
+    mode_single_18: {
+      excludeEffect: 'aceffect_enemy_36',
+      hp: [0.9, 1.08, 1.08, 1.296, 1.5552, 1.679616, 2.015539, 2.217093, 2.771366, 3.048503, 3.658204, 4.389844, 4.828829, 5.07027, 5.475892],
+      atk: [1.1, 1.21, 1.21, 1.331, 1.331, 1.4641, 1.4641, 1.4641, 1.4641, 1.61051, 1.771561, 1.771561, 1.948717, 2.143589, 2.143589],
+      supplyHp: [null, null, null, null, 1.2, 1.296, 1.296, 1.296, 1.62, 1.62, 1.62, 1.62, 1.62, 1.62, 1.7496],
+    },
+    mode_single_19: {
+      excludeEffect: 'aceffect_enemy_7',
+      hp: [1.2, 1.44, 1.44, 1.728, 1.9008, 2.052864, 2.217093, 2.549657, 3.187071, 3.824486, 4.589383, 5.507259, 6.057985, 6.663784, 7.196886],
+      atk: [1.1, 1.21, 1.21, 1.331, 1.331, 1.4641, 1.4641, 1.4641, 1.4641, 1.61051, 1.771561, 1.771561, 1.948717, 2.143589, 2.143589],
+      supplyHp: [null, null, null, null, 1.1, 1.188, 1.28304, 1.28304, 1.6038, 1.6038, 1.6038, 1.92456, 1.92456, 1.92456, 2.078525],
+    },
+  };
+  for (const [id, exp] of Object.entries(measured)) {
+    const modeScales = V11.config.modes[id].enemyScale;
+    assert.equal(Object.keys(modeScales).length, 15, id);
+    for (let i = 0; i < 15; i++) {
+      const r = modeScales[i + 1];
+      assert.ok(near(r.hp, exp.hp[i]), `${id} R${i + 1} HP: ${r.hp}`);
+      assert.ok(near(r.atk, exp.atk[i]), `${id} R${i + 1} ATK: ${r.atk}`);
+      assert.equal(r.speed, 1, `${id} R${i + 1} speed`);
+      assert.equal(r.aspdAdd, 0, `${id} R${i + 1} aspdAdd`);
+      assert.equal(r.excludeEffect, exp.excludeEffect, `${id} R${i + 1} excludeEffect`);
+      if (exp.supplyHp[i] == null) assert.equal(r.supplyHp, undefined, `${id} R${i + 1} supplyHp`);
+      else assert.ok(near(r.supplyHp, exp.supplyHp[i]), `${id} R${i + 1} supplyHp: ${r.supplyHp}`);
+    }
+    assert.deepEqual(V12.config.modes[id].enemyScale, modeScales, `${id} inherited by 3.1.2`);
   }
-  assert.ok(near(V.config.modes.mode_single_20.enemyScale[14].hp, 3.583181));
+  // the stack table stays where no list was measured (1–14), and 规程 3.1.0 keeps its own
+  assert.deepEqual(V11.config.modes.mode_single_14.enemyScale, V.config.modes.mode_single_14.enemyScale, 'mode_single_14');
+  for (const id of ['mode_single_15', 'mode_single_19', 'mode_single_20']) {
+    assert.ok(near(V.config.modes[id].enemyScale[14].hp, 3.583181), `3.1.0 ${id}`);
+  }
   // the scale reaches the match: a normal R10 spawn and the leader round's escorts / ATK
   const gd = new GameData(V11, 'mode_single_20');
   assert.ok(near(gd.enemyScale(10).hpMul, 4.6656));

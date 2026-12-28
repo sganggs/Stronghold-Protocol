@@ -621,7 +621,8 @@ function layerBondsOf(p, gd) {
  * traits hand out (`give_garrison_id`, counted for every operator of the player — "所有【X】" reaches them all), each on
  * the bonds it names (`bond_by_id` ids; `bond_self` / `bond_actived_maxstack`: every bond of the player's snapshot and
  * units), up to the per-battle cap the sim applies (content/garrisons/battle.js: `max_add_count_per_battle` — a handed-out
- * trait's too, 华法琳's 7 / 14, GitHub #175). A trait the data gives no cap (初雪 / 银灰's freeze trait, 菲莱 / 百炼嘉维尔's per-skill
+ * trait's too, 华法琳's 7 / 14, GitHub #175) as the 规程 traits beside it may raise it (`max_factor` of the cap itself, then `max_add`:
+ * garrisons/regulation.js applyStackMax, §37.560 — every one counted, wherever it stands). A trait the data gives no cap (初雪 / 银灰's freeze trait, 菲莱 / 百炼嘉维尔's per-skill
  * 萨尔贡, 斯卡蒂's per-kill …) — or a 魔王, whose +extra on every trait gain counts toward no cap — leaves its bonds bounded
  * only by the room under 999 (Infinity here): such boards legitimately gain hundreds of layers a battle.
  * @returns {Map<string, number>} bondId → extra allowance (Infinity: uncapped)
@@ -632,7 +633,12 @@ function layerAllowanceOf(p, gd) {
   const units = (Array.isArray(p.units) ? p.units : []).filter((u) => u && u.kind !== 'token' && typeof u.chessId === 'string');
   const lineup = new Set(Object.keys(p.bonds && typeof p.bonds === 'object' ? p.bonds : {}));
   for (const u of units) for (const b of gd.chess(u.chessId)?.bonds || []) lineup.add(b);
-  let extra = false;
+  let extra = false, factor = 0, more = 0;
+  for (const u of units) for (const gid of gd.chess(u.chessId)?.garrisonIds || []) {
+    const bb = gd.garrison(gid)?.bb;
+    factor += Number(bb?.max_factor) || 0;
+    more += Number(bb?.max_add) || 0;
+  }
   // times copies of the trait, each capped by max_add_count_per_battle, plus the 规程 指令 cap raises of their holders
   const credit = (g, times, bonus = 0) => {
     const bb = g.bb || {};
@@ -640,7 +646,8 @@ function layerAllowanceOf(p, gd) {
     if (!Number.isFinite(bb.bond_add_count) && !Number.isFinite(bb.bond_add_count_multi)) return;
     const s = g.bbStr || {};
     const bonds = s.bond_type === 'bond_by_id' ? String(s.bond_id ?? '').split(',').map((x) => x.trim()).filter((x) => gd.bond(x)) : [...lineup];
-    const cap = Number(bb.max_add_count_per_battle) > 0 ? Number(bb.max_add_count_per_battle) * times + bonus : Infinity;
+    const base = Number(bb.max_add_count_per_battle);
+    const cap = base > 0 ? (Math.ceil(base * (1 + factor) - 1e-9) + more) * times + bonus : Infinity;
     for (const b of bonds) out.set(b, (out.get(b) || 0) + cap);
   };
   // a handed-out trait is installed on its receiver, whose cap the receiver's own 指令 raise lifts (garrisons/battle.js

@@ -91,14 +91,18 @@ function farToothGrants() {
 
 function makeInstance(unit, g, grantedBy = null) {
   const bb = g.bb || {};
-  // a 规程 指令 may raise the per-battle cap (unit.commandLayerCapBonus, bandCommands.js)
-  const cap = S.num(bb.max_add_count_per_battle, 0) > 0
-    ? S.num(bb.max_add_count_per_battle) + S.num(unit.commandLayerCapBonus) : Infinity;
+  // a 规程 指令 may raise the per-battle cap (unit.commandLayerCapBonus, bandCommands.js). Keep the original cap and
+  // the flat command bonus separate: a 叠层上限 max_factor percentage scales only the original cap (PRTS 帮助 v2:
+  // 多个提升叠层上限效果叠加时，优先进行乘算; the percentage rounds up).
+  const baseCap = S.num(bb.max_add_count_per_battle, 0);
+  const commandBonus = S.num(unit.commandLayerCapBonus);
+  const cap = baseCap > 0 ? baseCap + commandBonus : Infinity;
   // each copy keeps its own per-battle cap: a copy another granter handed over counts apart (two 华法琳 behind one
   // operator: 「每场战斗至多14层」 each, as fields.js layerAllowanceOf already credits them)
   const from = grantedBy && grantedBy.unit !== unit ? `@${grantedBy.unit.id}` : '';
   return {
     unit, g, gid: g.garrisonId, key: g.effectKey, bb, bbStr: g.bbStr || {}, grantedBy,
+    _capBase: baseCap, _capAdd: commandBonus,
     cap, capKey: `gar:${g.garrisonId}:${unit.id}${from}`, cnt: 0, k: -1,
   };
 }

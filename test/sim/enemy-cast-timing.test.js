@@ -102,6 +102,20 @@ test('假想敌：鳍: Discharge needs an operator in its circle, strikes those 
   }
 });
 
+test('假想敌：鳍: ShieldGen does not begin while Discharge plays; it is cast once the clip is over', () => {
+  const free = chessRec({ id: 't_free', profession: 'TANK', stats: { atk: 0, maxHp: 1e7, def: 0, res: 0, blockCnt: 0 }, rangeGrid: [[0, 0]], skill: null });
+  const h = field({ defs: { enemies: V.enemies, chess: { ...CHESS, t_free: free } }, units: [{ chessId: 't_free', row: 9, col: 7 }] });
+  const e = put(h, 'enemy_9037_aceel', [9, 7]), sk = skillOf(e, 'Discharge');
+  ticks(h, () => sk.casts === 1);
+  const at = h.b.tickCount;
+  h.b.removeBuff(e, 'reg:shield');   // it has no shield as the clip begins
+  ticks(h, () => !e.findBuff('ab:channel'));
+  assert.equal(h.b.tickCount - at, 88, 'it stands for the whole 2.933 s clip');
+  assert.equal(e.findBuff('reg:shield'), null, 'no shield came up during the clip');
+  ticks(h, () => !!e.findBuff('reg:shield'), 60);
+  assert.equal(h.b.errors.length, 0);
+});
+
 test('假想敌：鳍: a silence after Discharge began does not cut it', () => {
   const h = field({ units: [{ chessId: 't_def', row: 10, col: 7 }] });
   const e = put(h, 'enemy_9037_aceel', [9, 7]), sk = skillOf(e, 'Discharge'), [u] = h.allies();

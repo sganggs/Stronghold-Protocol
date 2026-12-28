@@ -6,6 +6,7 @@
 //
 // Official numbers come from the built enemy record (talents / skills). Points with no blackboard are marked [ASSUMED].
 
+import { reachTicks, waitTicks } from '../attackClock.js';
 import { COLS } from '../constants.js';
 import { DIR_VEC } from '../dir.js';
 import { hypot } from '../detmath.js';
@@ -525,6 +526,12 @@ function kitWeb(ab) {
 
 /** Discharge on its clip Skill1 (2.933 s, OnAttack at 2.433 s), in the attack's turn; the attack interval runs from the clip's end. */
 const EEL_DISCHARGE = Object.freeze({ atk: true, own: true, clip: 2.933, wind: 2.433, resets: true });
+/**
+ * Its shield is a skill, ShieldGen: its buff aceel[shield-provider] asks for it every 0.1 s (the first time after 0.1 s) while nobody blocks it, it has
+ * none and it is not in an attack (CheckUnitInCombatState); it stands for the 50 frames of its Skill2 clip, the shield up on frame 26. Being blocked or
+ * a hard control ends the cast at once (`_immuneStunWhenAffecting` 0), 沉默 does not (`_ignoreSilence` 1). In ticks (attackClock.js).
+ */
+const EEL_POLL = waitTicks(0.1), EEL_SHIELD_AT = reachTicks(26), EEL_SHIELD_END = waitTicks(50 / 30);
 
 function kitEel(ab) {
   const ratio = tv(ab, 'Passive.attack@ep_damage_ratio', 0.4);
@@ -536,20 +543,45 @@ function kitEel(ab) {
   const weatherIv = tv(ab, 'Weather.interval', 0);
   const inCircle = (b, e2) => areaAllies(b, e2, e2.x, e2.y, bb(ab.sk.Discharge, 'range_radius', 1.5));
   let boosted = () => false;   // the 蓄势 attack on its blocker (PowerAtk, priority 90) goes before Discharge (80)
+  const endCast = (b, e2, a) => {
+    if (a.cast == null) return;
+    a.cast = null;
+    b.removeBuff(e2, 'ab:channel');
+  };
+  /** An operator blocks it: the shield breaks — its next blow is the stronger one (aceel[power-atk]) — and a cast of it ends. */
+  const onBlocked = (b, e2, a) => {
+    endCast(b, e2, a);
+    if (e2.findBuff('reg:shield')) {
+      b.removeBuff(e2, 'reg:shield');
+      a.boost = true;
+    }
+  };
   return [
     {
-      spawn(b, e2, a) { a.stacks = {}; boosted = () => !!a.boost && !!e2.blockedBy; },
+      spawn(b, e2, a) {
+        a.stacks = {};
+        a.polls = 0;
+        a.cast = null;   // ticks since ShieldGen began
+        boosted = () => !!a.boost && !!e2.blockedBy;
+        b.on('blocked', (c) => { if (c.enemy === e2) onBlocked(b, e2, a); }, { owner: e2 });
+        b.on('statusApplied', (c) => { if (c.target === e2 && !canCast(e2, false, b)) endCast(b, e2, a); }, { owner: e2 });
+      },
       tick(b, e2, a, dt) {
-        if (e2.blockedBy) {
-          if (e2.findBuff('reg:shield')) {
-            b.removeBuff(e2, 'reg:shield');
-            a.boost = true;
+        if (e2.blockedBy) onBlocked(b, e2, a);
+        else if (a.cast != null && !canCast(e2, false, b)) endCast(b, e2, a);
+        else if (a.cast != null) {
+          if (++a.cast === EEL_SHIELD_AT) {
+            b.addBuff(e2, { key: 'reg:shield', persist: true, mods: { physTakenMul: Math.max(0, 1 - dr), artsTakenMul: Math.max(0, 1 - dr) } });
           }
-        } else if (!e2.findBuff('reg:shield')) {
-          b.addBuff(e2, {
-            key: 'reg:shield', persist: true,
-            mods: { physTakenMul: Math.max(0, 1 - dr), artsTakenMul: Math.max(0, 1 - dr) },
-          });
+          if (a.cast >= EEL_SHIELD_END) endCast(b, e2, a);
+        }
+        // (not in an attack: neither a blow nor the clip of Discharge, which it plays in the attack's turn)
+        const free = !e2.blockedBy && !e2.swing && b.time >= e2.atkStandUntil - 1e-6 && !e2.findBuff('ab:channel');
+        if (++a.polls % EEL_POLL === 0 && free && a.cast == null && !e2.findBuff('reg:shield') && canCast(e2, false, b)) {
+          a.cast = 0;
+          // (it stands through the channel buff, not `noMove`: ai.js updateEnemy; until endCast, which comes after the enemies' moves of the last tick)
+          b.addBuff(e2, { key: 'ab:channel', persist: true, flags: { disarm: true } });
+          if (shield) castSlot(b, e2, shield);
         }
         if (!(weatherIv > 0)) return;
         a.weather = (a.weather ?? 0) + dt;

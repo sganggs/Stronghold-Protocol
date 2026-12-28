@@ -13,6 +13,7 @@ import {
   freeAllPrisoners, reborn, frontGuard, faceCrowd, unbalanced, artsBarrier, skill, blinkForward,
 } from './archetypes.js';
 import { hypot, powi } from '../../detmath.js';
+import { startAttackClock } from '../../ai.js';
 import { resetClock } from '../../attackClock.js';
 import { bbCap } from '../../../../shared/plugins/officialBounds.js';
 import { burstLimit, stepOf, STEP_PER_TICK } from '../../../../shared/plugins/steps.js';
@@ -25,6 +26,9 @@ import { burstLimit, stepOf, STEP_PER_TICK } from '../../../../shared/plugins/st
 export const TRANSLATOR_CHANGE = 2;
 
 const TRANSLATOR_IMMUNE = Object.freeze(['stun', 'sleep', 'cold', 'freeze', 'levitate', 'fear']);
+
+/** The statuses that end a cast the client leaves open to them (`_immuneStunWhenAffecting` 0). */
+const HARD_CONTROL = new Set(['stun', 'freeze', 'sleep', 'levitate']);
 
 /** “邪魔的利刃”'s 【国度】 on screen: the [r, c] of the 3×3 around (r, c) inside the field (its 'domain' fx). */
 function boxTiles(r, c) {
@@ -192,13 +196,28 @@ function kitLeaderMisc(key, ab, e) {
       const s = ab.sk.ChargeAttack;
       // the 周围四格 of every attack (PRTS "对溅射目标造成物理溅射伤害") and 【蓄力锤】's cross: area selections
       return [kitDekght(ab), { before(c, b, e2) { const t = c.targets[0]; if (t) for (const u of areaAlliesInTiles(b, e2, t.tileR, t.tileC, 'plus', 1)) if (!c.targets.includes(u)) c.targets.push(u); } },
-        skill(s, (b, e2) => {
+        skill(s, (b, e2, a) => {
           const t = e2.blockedBy;
           const dur = s.bb.duration ?? 0, r = t.tileR, cc = t.tileC;
           b.addBuff(e2, { key: 'ab:charging', duration: dur, visible: true, flags: { disarm: true } });
           b.fx('telegraph', { x: cc, y: r, r: 1, dur, kind: 'chargeAttack', tiles: 'plus', id: e2.id });
-          b.after(dur, () => {
-            if (!e2.alive || e2.s.flags.stun) return;
+          // a hard control ends the charge at once (`_immuneStunWhenAffecting` 0), however short it is; its cooldown runs from the charge's end,
+          // cut or not (the client's EnemySkill._OnCastFinish; PRTS 「同一技能的冷却时间于该技能结束时开始计时」), and so does the interval of
+          // its ordinary attack (`_resetMainAbilityCdWhenCastEnd` 1)
+          let hook = null, timer = null;
+          const end = () => {
+            if (hook) b.off(hook);
+            timer?.cancel();
+            hook = timer = null;
+            b.removeBuff(e2, 'ab:charging');
+            if (a && a.cd != null) a.left = Math.max(a.left, a.cd);
+            if (e2.alive) startAttackClock(b, e2);
+          };
+          hook = b.on('statusApplied', (c) => { if (hook && c.target === e2 && HARD_CONTROL.has(c.status)) end(); }, { owner: e2 });
+          timer = b.after(dur, () => {
+            const cut = !e2.alive || e2.s.flags.stun;   // (冻结 / 沉睡 / 浮空 set the same flag: units.js)
+            end();
+            if (cut) return;
             b.fx('explode', { x: cc, y: r, r: 1, kind: 'chargeAttack', tiles: 'plus' });
             for (const u of areaAlliesInTiles(b, e2, r, cc, 'plus', 1)) hurt(b, e2, u, e2.s.atk * (s.bb['dekght[aoe].atk_scale'] ?? s.bb.atk_scale ?? 1), 'phys');
           }, { owner: e2 });

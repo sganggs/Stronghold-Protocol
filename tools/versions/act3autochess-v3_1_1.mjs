@@ -84,11 +84,18 @@ export default Object.freeze({
     // same ordinary-enemy HP and ATK as these three lists in every round (标准 R1–R14, 险境 and 绝境 R1–R15, 绝境 R15
     // from a second match whose R1–R14 agree), each round's new factor equal to that suffix's blackboard, and no ASPD
     // or move speed. [ASSUMED] each list applies on every battlefield of that co-op mode (the measurements do not name
-    // the battlefields). Solo 规程等级20 has its own server list (below); 规程等级15–19 stay on 下半's stack counts: no
-    // source has a list for them. Solo 规程等级15–20 share level_event_1 with co-op 险境/标准, while 绝境 and 终极 both
-    // use level_event_2 and still differ, so the event id does not give a solo list. 标准 is 14 rounds in the preview
-    // (no hidden round).
+    // the battlefields). Solo 规程等级15–20 each have their own measured server lists (below); 规程等级1–14 stay on 下半's
+    // stack counts: no source has a list for them. Solo 规程等级15–20 share level_event_1 with co-op 险境/标准, while 绝境
+    // and 终极 both use level_event_2 and still differ, so the event id does not give a solo list. 标准 is 14 rounds in
+    // the preview (no hidden round).
     enemyRoundEffects: Object.freeze({
+      // Solo 规程等级15–19 (2.8.01): measured from live V3_1_1 solo matches' per-round global_effects (R1–R15; level 16
+      // also verified unchanged after the 2026-12-23 update). None adds move speed or attack speed (GitHub #1015).
+      mode_single_15: roundEffects(['31', '7', null, '7', '2', '2', '24', '11', '32', '2', '7', '7', '7', '18', '2']),
+      mode_single_16: roundEffects(['23', '7', null, '7', '2', '19', '2', '11', '11', '19', '7', '11', '27', '18', '2']),
+      mode_single_17: roundEffects(['33', '7', null, '7', '2_5', '19', '2_3', '30', '11', '39', '7', '11', '27', '35', '2']),
+      mode_single_18: roundEffects(['36', '7', null, '7', '2_3', '19', '11', '28', '16', '21', '7', '11', '21', '35', '2']),
+      mode_single_19: roundEffects(['7', '7', null, '7', '2_5', '19', '2', '30', '16', '7', '7', '2_3', '21', '21', '2']),
       // Solo 规程等级20 (2.8.01): the server's per-round global_effects of 20 CN solo matches (12-07 / 12-08, 5 maps,
       // 134 rounds), the same list in every match whatever the map (GitHub #1015, 2026-12-12). ATK equals co-op 终极 in
       // every round; HP does not (R3 ×1.44 against ×1.5552, R14 ×8.89 against ×10.36), no move speed, no attack speed.
