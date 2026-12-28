@@ -1224,6 +1224,63 @@ test('无畏掷弹兵: once, the first damage while not silenced and not blocked
   assert.equal(h.b.errors.length + blocked.b.errors.length, 0);
 });
 
+test('内测版自助出餐终端 stands 2.5 s for each cast, a helper comes out 0.9 s in, and the next cast is 5 s after the end', () => {
+  const h = fight({ timeLimit: 60, defs: { enemies: V11.enemies, chess: CHESS } });
+  h.step();
+  const e = h.spawn('enemy_10077_mpbarr', { pos: [9, 12], route: { motion: 'WALK', start: [9, 12], end: [9, 2], steps: [{ t: 'move', p: [9, 7] }, { t: 'wait', s: 30 }] } });
+  const from = h.b.time;
+  const cars = [], at = [];
+  h.b.on('enemySpawn', ({ enemy }) => { if (enemy.defId === 'enemy_10073_mpcar') { cars.push(enemy); at.push(h.b.time - from); } });
+  h.run(3.1);
+  const x = e.x;
+  assert.ok(x < 12);
+  h.run(2.3);
+  assert.equal(e.x, x, 'it stands for the cast');
+  assert.ok(cars[0].x < x, 'the helper walks on');
+  h.run(0.5);
+  assert.ok(e.x < x);
+  h.run(6);
+  assert.equal(at.length, 2);
+  for (const [i, t] of [3.9, 11.4].entries()) assert.ok(Math.abs(at[i] - t) < 0.1, `${at[i]}`);
+  const until = (t) => h.run(t - (h.b.time - from));
+  const last = (n, t) => { assert.equal(at.length, n); assert.ok(Math.abs(at[n - 1] - t) < 0.15, `${at[n - 1]}`); };
+  // silenced in the third cast, begun at 18 s: its helper comes all the same
+  until(18.5);
+  h.b.applyStatus(e, 'silence', { duration: 1 });
+  until(20);
+  last(3, 18.9);
+  // silenced as the fourth is due (25.5 s): it begins when the silence ends
+  until(24);
+  h.b.applyStatus(e, 'silence', { duration: 2 });
+  until(27.5);
+  last(4, 26.9);
+  // stunned in the fifth, begun at 33.5 s, before its helper: none, and 5 s of cooldown from there
+  until(34);
+  h.b.applyStatus(e, 'stun', { duration: 0.2 });
+  until(39.6);
+  last(4, 26.9);
+  until(40.5);
+  last(5, 39.9);
+  assert.equal(h.b.errors.length, 0);
+});
+
+test('内测版自助出餐终端: 迟钝 stretches its cast, the helper and the stand alike', () => {
+  const h = fight({ defs: { enemies: V11.enemies, chess: CHESS } });
+  h.step();
+  const e = h.spawn('enemy_10077_mpbarr', { pos: [9, 12], route: { motion: 'WALK', start: [9, 12], end: [9, 2], steps: [] } });
+  assert.ok(h.runUntil(() => e.findBuff('ab:channel') || e.mem.ab.list[0].left < 0.2, 5));
+  h.b.addBuff(e, { key: 'test:slow', persist: true, mods: { slowDownMul: 0.6 } });
+  const k = 1 / (e.s.slowDown ?? 1);
+  let out = null;
+  h.b.on('enemySpawn', () => { out ??= h.b.time; });
+  assert.ok(h.runUntil(() => e.findBuff('ab:channel'), 1));
+  const from = h.b.time;
+  assert.ok(h.runUntil(() => !e.findBuff('ab:channel'), 6));
+  assert.ok(near(h.b.time - from, 2.5 * k, 0.1), `${h.b.time - from}`);
+  assert.ok(near(out - from, 0.9 * k, 0.1), `${out - from}`);
+  assert.equal(h.b.errors.length, 0);
+});
+
 test('萨卡兹子裔补给车: each 重生造物 gets ATK +10 % per cart of a kind (5 at most) and that many 10 % 凋亡 riders on its attacks; 改装 counts apart; silence stops a cart (PRTS)', () => {
   const CART = 'enemy_1224_dsuply', CART_2 = 'enemy_1224_dsuply_2', TOUCH = 'enemy_1220_dzoms';
   const bb = V.enemies[CART].talents.bb;

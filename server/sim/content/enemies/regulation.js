@@ -6,7 +6,7 @@
 // Official numbers are read from the enemy record. Points with no blackboard are marked [ASSUMED].
 
 import { hypot, sin, cos } from '../../detmath.js';
-import { ALLY_COLLIDER_RADIUS, PROJECTILE_SPEEDS, MOVE_SCALE } from '../../constants.js';
+import { ALLY_COLLIDER_RADIUS, PROJECTILE_SPEEDS, MOVE_SCALE, TICK } from '../../constants.js';
 import { canTargetAlly, areaSelectable } from '../../targeting.js';
 import { isHpLoss } from '../../attack.js';
 import { attackWindup } from '../../ai.js';
@@ -14,6 +14,7 @@ import {
   hurt, elem, areaAllies, areaAlliesInTiles, fieldAllies, targetsNear, auraAllies, remainingRoute, stayRoute, spawnChildren, nthOf, canCast, BOOM_RADIUS, auraBuff, watchDeaths,
   unbalancedNow, castSlot, stepToward, setForm, directShotPick,
 } from './helpers.js';
+import { clipStretch } from './helpers.js';
 import { skill, stealth, ep, refraction, reborn, deathBoom, blockWeight, noAirTargets } from './archetypes.js';
 
 const num = (v, d) => {
@@ -1499,6 +1500,43 @@ function kitNsbomb(ab) {
   }];
 }
 
+/** 内测版自助出餐终端's cast: the length of its clip and when the helper comes out, in s (clipStretch). */
+const MPBARR_CLIP = 2.5, MPBARR_RELEASE = 0.9;
+
+/**
+ * 内测版自助出餐终端 (enemy_10077_mpbarr): skill Spawn (`initCooldown` 3, `cooldown` 5 counted from the end of the cast, silenceable).
+ * The terminal stands and does not attack for MPBARR_CLIP; at MPBARR_RELEASE one 迷茫的修理小助手 (`enemy_key`) appears on its spot,
+ * blocked or not. A stun, 失衡 or 恐惧 ends the cast: no helper if none has come out yet, and the cooldown starts. A silence only
+ * keeps a cast from starting: it does not cut one under way.
+ * A swing under way is finished first. The helper takes the terminal's remaining route without its waits (buff template
+ * enemy_mpbarr_summon: IgnoreAllButMoveCp).
+ */
+function kitMpbarr(ab) {
+  const sk = ab.sk.Spawn;
+  const key = sv(sk && sk.bs, 'enemy_key');
+  const release = (b, e) => {
+    const route = remainingRoute(e);
+    if (route.steps) route.steps = route.steps.filter((s) => s.t !== 'wait');
+    if (key) spawnChildren(b, e, key, 1, { route });
+  };
+  return [skill(sk, (b, e, a) => {
+    const from = b.time, k = clipStretch(e);
+    const stand = b.addBuff(e, { key: 'ab:channel', duration: MPBARR_CLIP * k, flags: { disarm: true } });
+    let out = false;
+    const cast = b.every(TICK, () => {
+      const past = b.time - from + 1e-9;
+      if (!canCast(e, false, b) || e.s.flags.fear) {
+        a.left = a.cd;
+        b.removeBuff(e, stand);
+        cast.cancel();
+        return;
+      }
+      if (!out && past >= MPBARR_RELEASE * k) { out = true; release(b, e); }
+      if (past >= MPBARR_CLIP * k) cast.cancel();
+    }, { owner: e });
+  }, { sil: true, cond: (b, e) => !e.swing, turn: { clip: MPBARR_CLIP } })];
+}
+
 /** 赏金猎人“骑士” (enemy_mmstck_t_listener[a/b], enemy_mmstck_t_atk). Neither talent is silenceable.
  * Blocking gates starting a rush (`listener[b]`), not stacking once started (`trigger` has no block check,
  * same structure as 萨卡兹穿刺手 `kitRush`). Only stun / bind clear the rush (`STUNNED` / `UNMOVABLE`).
@@ -1652,6 +1690,7 @@ export const REGULATION_KITS = Object.freeze({
   enemy_1361_dthrow: kitDthrow,
   enemy_1361_dthrow_2: same(kitDthrow),
   enemy_1363_spnshd_2: kitSpnshd,
+  enemy_10077_mpbarr: kitMpbarr,
   enemy_1360_dfello: kitDfello,
   enemy_1224_dsuply: kitDsuply,
   enemy_1224_dsuply_2: same(kitDsuply),
