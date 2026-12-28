@@ -167,7 +167,7 @@ function wolf() {
   return { h, e, hits, strikes, attack: () => { const n = strikes.length; assert.ok(h.runUntil(() => strikes.length > n, 10), 'an attack'); } };
 }
 
-test('扎罗, second form: its second hit comes on the second strike frame of its slowed clip; a stun or 缴械 between the two takes it away', () => {
+test('扎罗, second form: its second hit comes on the second strike frame of its slowed clip; a stun between the two takes it away, 缴械 and 恐惧 do not', () => {
   const { h, e, hits, strikes, attack } = wolf();
   attack();
   h.run(2);
@@ -178,13 +178,13 @@ test('扎罗, second form: its second hit comes on the second strike frame of it
   assert.ok(Math.abs(hits[1][0] - strikes[0] - gap) <= 1, `${hits[1][0] - strikes[0]} ticks after the first (${gap})`);
   assert.equal(hits[1][1], hits[0][1], 'at 100 % ATK too');
 
-  for (const status of ['stun', 'disarm']) {
+  for (const [status, second] of [['stun', 0], ['disarm', 1], ['fear', 1]]) {
     attack();
     hits.length = 0;
     h.step(5);
     h.b.applyStatus(e, status, { duration: 0.2, source: null });
     h.run(1.5);
-    assert.equal(hits.length, 0, `${status}: no second hit`);
+    assert.equal(hits.length, second, status);
   }
   assert.equal(h.b.errors.length, 0);
 });

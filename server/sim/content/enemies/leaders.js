@@ -386,7 +386,7 @@ const SECOND_HIT_AT = Object.freeze({ enemy_1535_wlfmster: 0.933 });
 /**
  * A second normal hit on the same target ("二连击"): same damage type, no further on-hit procs. On the strike itself, or on the later
  * frame SECOND_HIT_AT: as long after the first as the clip, at the speed it is played at, takes between the two. That one goes to
- * the operators the swing had locked, and what cuts a swing before then (stun, 失衡, 缴械, 恐惧 …) takes it away.
+ * the operators the swing had locked, and 晕眩, 冻结, 浮空, 失衡, or 战栗 while it is blocked, before then takes it away; 缴械 and 恐惧 do not.
  */
 const doubleHit = (on = () => true, extra = null) => ({
   dealt(c, b, e, a) {
@@ -403,8 +403,7 @@ const doubleHit = (on = () => true, extra = null) => ({
   },
   tick(b, e, a) {
     if (a.due == null) return;
-    const f = e.s.flags;
-    if (!canCast(e, false, b) || f.disarm || f.fear || (f.tremble && e.blockedBy)) { a.due = null; return; }
+    if (!canCast(e, false, b) || (e.s.flags.tremble && e.blockedBy)) { a.due = null; return; }
     if (b.tickCount < a.due) return;
     a.due = null;
     for (const [t, seq] of a.targets) {
