@@ -1108,7 +1108,7 @@ test('无畏掷弹兵: once, the first damage while not silenced and not blocked
 });
 
 test('内测版自助出餐终端 stands 2.5 s for each cast, a helper comes out 0.9 s in, and the next cast is 5 s after the end', () => {
-  const h = fight({ defs: { enemies: V11.enemies, chess: CHESS } });
+  const h = fight({ timeLimit: 60, defs: { enemies: V11.enemies, chess: CHESS } });
   h.step();
   const e = h.spawn('enemy_10077_mpbarr', { pos: [9, 12], route: { motion: 'WALK', start: [9, 12], end: [9, 2], steps: [{ t: 'move', p: [9, 7] }, { t: 'wait', s: 30 }] } });
   const from = h.b.time;
@@ -1125,14 +1125,25 @@ test('内测版自助出餐终端 stands 2.5 s for each cast, a helper comes out
   h.run(6);
   assert.equal(at.length, 2);
   for (const [i, t] of [3.9, 11.4].entries()) assert.ok(Math.abs(at[i] - t) < 0.1, `${at[i]}`);
-  // the third cast, at 18 s, is silenced before its helper: none, and 5 s of cooldown from there
-  h.run(18.5 - (h.b.time - from));
+  const until = (t) => h.run(t - (h.b.time - from));
+  const last = (n, t) => { assert.equal(at.length, n); assert.ok(Math.abs(at[n - 1] - t) < 0.15, `${at[n - 1]}`); };
+  // silenced in the third cast, begun at 18 s: its helper comes all the same
+  until(18.5);
   h.b.applyStatus(e, 'silence', { duration: 1 });
-  h.run(5.5);
-  assert.equal(at.length, 2);
-  h.run(1);
-  assert.equal(at.length, 3);
-  assert.ok(Math.abs(at[2] - 24.4) < 0.1, `${at[2]}`);
+  until(20);
+  last(3, 18.9);
+  // silenced as the fourth is due (25.5 s): it begins when the silence ends
+  until(24);
+  h.b.applyStatus(e, 'silence', { duration: 2 });
+  until(27.5);
+  last(4, 26.9);
+  // stunned in the fifth, begun at 33.5 s, before its helper: none, and 5 s of cooldown from there
+  until(34);
+  h.b.applyStatus(e, 'stun', { duration: 0.2 });
+  until(39.6);
+  last(4, 26.9);
+  until(40.5);
+  last(5, 39.9);
   assert.equal(h.b.errors.length, 0);
 });
 

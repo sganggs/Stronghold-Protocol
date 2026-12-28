@@ -1505,7 +1505,8 @@ const MPBARR_CLIP = 2.5, MPBARR_RELEASE = 0.9;
 /**
  * 内测版自助出餐终端 (enemy_10077_mpbarr): skill Spawn (`initCooldown` 3, `cooldown` 5 counted from the end of the cast, silenceable).
  * The terminal stands and does not attack for MPBARR_CLIP; at MPBARR_RELEASE one 迷茫的修理小助手 (`enemy_key`) appears on its spot,
- * blocked or not. A stun, silence, 失衡 or 恐惧 ends the cast: no helper if none has come out yet, and the cooldown starts.
+ * blocked or not. A stun, 失衡 or 恐惧 ends the cast: no helper if none has come out yet, and the cooldown starts. A silence only
+ * keeps a cast from starting: it does not cut one under way.
  * A swing under way is finished first. The helper takes the terminal's remaining route without its waits (buff template
  * enemy_mpbarr_summon: IgnoreAllButMoveCp).
  */
@@ -1523,7 +1524,7 @@ function kitMpbarr(ab) {
     let out = false;
     const cast = b.every(TICK, () => {
       const past = b.time - from + 1e-9;
-      if (!canCast(e, true, b) || e.s.flags.fear) {
+      if (!canCast(e, false, b) || e.s.flags.fear) {
         a.left = a.cd;
         b.removeBuff(e, stand);
         cast.cancel();
