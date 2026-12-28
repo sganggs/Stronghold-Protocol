@@ -228,6 +228,7 @@ test('S2 模型扩展: +cost DP at once and 15 one per 2 s; ATK +atk, 2 targets;
     const d0 = dpOf(h);
     h.b.kill(yak, null);
     h.b.redeploy(yak, { free: true });
+    h.step();
     approx(dpOf(h) - d0, Math.ceil(yak.base.cost * 0.4), `${label(f)}: ceil(40 % × ${yak.base.cost})`);
     const d1 = dpOf(h);
     h.b.kill(podego, null);

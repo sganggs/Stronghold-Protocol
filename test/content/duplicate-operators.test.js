@@ -197,6 +197,34 @@ test('可露希尔 S2 模型扩展: a 援军 of two holds one DEF / block bonus;
   done(h);
 });
 
+test('可露希尔 S2 【返费】: beside another copy the second refund comes when hers takes over, if the operator has stayed', () => {
+  const pick = diy('char_4228_closur', 1);
+  const base = (uid, ownerUid, row, col) => ({ uid, kind: 'token', tokenId: 'token_10066_closur_ourbase', ownerUid, row, col });
+  const play = (stays) => {
+    const h = field([{ uid: 1, diy: pick, row: 10, col: 4 }, { uid: 2, diy: pick, row: 9, col: 4 }, base(3, 1, 10, 6), base(4, 2, 9, 6), { uid: 5, chessId: 'chess_char_1_02_a', row: 10, col: 7 }]);
+    h.step();
+    const [a, b, x] = [h.unit(1), h.unit(2), h.unit(5)];
+    for (const u of [a, b]) { assert.ok(u.skill.activate('test', { free: true })); h.begun(u); rest(u); }
+    h.step();
+    const paid = [], addDp = h.b.addDp;
+    h.b.addDp = function (owner, n, ...rest) { if (n > 1) paid.push(n); return addDp.call(this, owner, n, ...rest); };
+    const back = Math.ceil(x.base.cost * a.skill.bb.cost_return);
+    assert.ok(back > 1);
+    h.b.retreat(x);
+    h.b.redeploy(x, { free: true });
+    h.run(1);
+    assert.deepEqual(paid, [back], 'one refund');
+    if (!stays) { h.b.moveRedeploy(x, 12, 4); h.step(); h.b.moveRedeploy(x, 10, 7); h.step(); }
+    a.skill.end('test');
+    h.run(1);
+    assert.deepEqual(held(x, 'closur:s2').map((y) => y.source), [b]);
+    assert.deepEqual(paid, stays ? [back, back] : [back]);
+    done(h);
+  };
+  play(true);
+  play(false);
+});
+
 test('烈夏: one ASPD bonus per 乌萨斯学生自治团 operator, the higher of two; it goes with the skill that gives it', (t) => {
   const id = regulationChess('char_194_leto'), elite = regulationChess('char_194_leto', true);
   const h = field([{ uid: 1, chessId: id, row: 10, col: 3 }, { uid: 2, chessId: elite, row: 9, col: 3 }, { uid: 3, chessId: regulationChess('char_195_glassb'), row: 11, col: 3 }], { regulation: t });
