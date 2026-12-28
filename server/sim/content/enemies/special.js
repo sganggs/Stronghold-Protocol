@@ -1,8 +1,7 @@
 // server/sim/content/enemies/special.js — SPECIAL 特异 kits (prisoners, 穿刺手, 暴虐兵长, 镜卫, chimeras, 圣杯, the act-2 specials
 // …) and their part of KITS (split from content/enemies.js).
 
-import { ALLY_COLLIDER_RADIUS, TICK } from '../../constants.js';
-import { startClock, swingPlan } from '../../attackClock.js';
+import { ALLY_COLLIDER_RADIUS } from '../../constants.js';
 import { canTargetAlly, areaSelectable } from '../../targeting.js';
 import { periodicDamage } from '../../attack.js';
 import {
@@ -14,10 +13,11 @@ import {
   reborn, frontGuard, unbalanced, skill, kitEp, kitPrisoner, kitStun3,
 } from './archetypes.js';
 import { hypot } from '../../detmath.js';
+import { startClock, swingPlan } from '../../attackClock.js';
 import { passengerBus } from './passengers.js';
 import { boundedCount, PLUGIN_TIMES_MAX } from '../../../../shared/plugins/limits.js';
 import { bbCap } from '../../../../shared/plugins/officialBounds.js';
-import { stepOf, STEP_PER_TICK } from '../../../../shared/plugins/steps.js';
+import { stepOf, STEP_PER_TICK, STEP_TICK } from '../../../../shared/plugins/steps.js';
 
 // ---------------------------------------------------------------------------------------------------------------
 // constants (numbers that exist nowhere in the data)
@@ -476,8 +476,8 @@ export const SPECIAL_KITS = Object.freeze({
         startClock(e, at, e.s.intervalExact, plan);
         e.atkOpen = !e.blockedBy;
         e.swing = a.swing = { at: at + plan.wind, targets: [], seqs: [], clip };
-        a.rest = (plan.end - plan.wind + 1) * TICK;
-        b.addBuff(e, { key: 'ab:channel', duration: (plan.wind + 1) * TICK });
+        a.rest = (plan.end - plan.wind + 1) * STEP_TICK;
+        b.addBuff(e, { key: 'ab:channel', duration: (plan.wind + 1) * STEP_TICK });
       },
       before(c, b, e, a) {
         if (!a.swing) return;
