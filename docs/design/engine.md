@@ -97,6 +97,10 @@ Base stats (from data): `maxHp, atk, def, res` (0–100), `aspd` (100 base), `ba
 
 **Elite (精锐) chess** have their own stats in data (golden chess id). The module bonus is already folded into data stats by build-data.
 
+练度 is already in the owned operator's base before §5.2's formula (SIM §12, #1124).
+The card, devour planner and battle use the same single-precision product and nearest-even integer writeback.
+Neither flat bonuses nor final additions are multiplied by the holder's 练度. Combat stats still keep fractions.
+
 ### 5.3 Buffs & statuses
 
 `Buff = { key, source, duration /*s, Infinity*/, stacks=1, maxStacks=1, refresh: 'replace'|'extend'|'stack', mods, flags, onTick?, onExpire?, tags[] }`

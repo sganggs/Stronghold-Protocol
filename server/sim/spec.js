@@ -27,8 +27,8 @@
 // simdata getChess(id, { diy }).
 // Potential and 练度 (0.2.2, shared/potential.js — the player's 干员调配 settings, the owner's decision of 2026-10-08): an
 // operator entry may carry `potential` (潜能 1–6: the def at that potential, its summons' talents at it) and
-// `cultivate` (练度 0–3: the effects.json CHAR_MAP aceffect_char_1…4 — a ×ATK / ×DEF / ×max HP of the unit, its own
-// multiplier); each kept only when well-formed and never on a stand-in. Absent: full potential and no 练度 (a raw
+// `cultivate` (练度 0–3: the effects.json CHAR_MAP aceffect_char_1…4 — written into the owned unit's
+// base ATK / DEF / max HP before combat); each kept only when well-formed and never on a stand-in. Absent: full potential and no 练度 (a raw
 // unit — the match always states both for an owned operator: PlayerState.battleInput).
 // Content identity (DESIGN §32): `cs`, the content hash of the room's content set (shared/plugins/identity.js; 64 hex
 // digits), is kept when well-formed and left out otherwise — a spec built without one is what it always was. The sim

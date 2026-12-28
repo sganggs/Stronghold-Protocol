@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { devourFeedSteps, positionPlanSteps, createRehearsal, arrange, LayoutPlan, fieldModel, fedAtk } from '../../server/match/bot.js';
+import { cultivatedStats } from '../../shared/potential.js';
 import { Unit } from '../../server/sim/units.js';
 import { rotateOffset } from '../../server/sim/dir.js';
 import { tileKey, parseKey, legalTiles, placeClass } from '../../server/match/board.js';
@@ -61,10 +62,14 @@ function marksOf(m, plan, pieces) {
 }
 
 /** The base ATK a plan's devour hands its members, by the records. */
+function ownedAtk(rec) {
+  return cultivatedStats(rec.stats, { hp: 1.1, atk: 1.1, def: 1.1 }).atk; // default 精英2 Lv.60
+}
+
 function devouredAtk(m, plan, pieces) {
   const byUid = new Map(pieces.map((p) => [p.uid, p]));
   let F = 0;
-  for (const mine of marksOf(m, plan, pieces).values()) for (const q of mine) F += m.gd.chess(byUid.get(q).id).stats.atk;
+  for (const mine of marksOf(m, plan, pieces).values()) for (const q of mine) F += ownedAtk(m.gd.chess(byUid.get(q).id));
   return F;
 }
 
@@ -246,9 +251,8 @@ test('a 鼓舞 holder counts by its skill: fed, 浊心斯卡蒂 raises the true 
     const rate = (q) => run(positionPlanSteps(m, ps, pieces, q, { focus: 'egirShip' }, { feed: true, rate: true }));
     // nobody in her range: the difference is her true damage on the leader alone, for the part of the fight the skill runs
     const sk = rec.skill;
-    const mul = 1.1; // 精英2 Lv.60 (练度 3)
     const duty = sk.duration / (sk.duration + sk.spCost);
-    const want = duty * sk.bb.atk_scale * m.gd.chess(food.id).stats.atk * mul;
+    const want = duty * sk.bb.atk_scale * ownedAtk(m.gd.chess(food.id));
     const got = rate(plan(spot.dir)) - rate(plan(away));
     assert.ok(Math.abs(got - want) < 1e-6, `${got} = ${want}`);
     // a dealer in her range that reaches the leader: feeding her is worth more
@@ -280,7 +284,7 @@ test('the model hands the members what the sim hands them: a rehearsal candidate
     let total = 0;
     for (const u of battle.allyUnits) {
       if (u.ownerId !== ps.playerId || !marks.has(u.uid)) continue;
-      const want = [...marks.get(u.uid)].reduce((s, q) => s + m.gd.chess(byUid.get(q).id).stats.atk, 0);
+      const want = [...marks.get(u.uid)].reduce((s, q) => s + ownedAtk(m.gd.chess(byUid.get(q).id)), 0);
       const got = u.buffs.find((b) => b.key === 'bond:egir:devour')?.mods?.atkFinal || 0;
       assert.equal(got, want, `${u.name}'s devoured ATK`);
       total += got;
@@ -292,10 +296,12 @@ test('the model hands the members what the sim hands them: a rehearsal candidate
 test('a blower scales the holder\'s own ATK, not the devoured ATK: the rating\'s ATK is the sim\'s', () => {
   const u = new Unit({ id: 1, side: 'ally', kind: 'op', base: { maxHp: 1000, atk: 640, def: 0, res: 0, aspd: 100, bat: 1 } });
   u.alive = true;
-  u.cultMul = { hp: 1.1, atk: 1.1, def: 1.1 };
+  u.base = cultivatedStats(u.base, { hp: 1.1, atk: 1.1, def: 1.1 });
   u.buffs.push({ key: 'air', stacks: 1, mods: { atkPct: 0.3 } }, { key: 'fed', stacks: 1, mods: { atkFinal: 875 } });
   u.markDirty();
-  assert.ok(Math.abs(u.s.atk - fedAtk(640, 875, 1.1, 1.3)) < 1e-9, `${u.s.atk} vs ${fedAtk(640, 875, 1.1, 1.3)}`);
+  assert.equal(u.base.atk, 704);
+  assert.ok(Math.abs(u.s.atk - (704 * 1.3 + 875)) < 1e-9);
+  assert.equal(fedAtk(704, 875, 1.3), u.s.atk);
 });
 
 test('no feeding candidate: a normal round, the hidden core, or without an active 阿戈尔', () => {

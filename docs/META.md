@@ -484,7 +484,7 @@ lineup that differs by chess and items gets one default plan after the usual can
 With an active 阿戈尔, a normal round's battle-start devour is scored by the bot's model of the sim's (§37.70,
 `devourModel` / `devourMarks`): the members mark in the sim's order, each the piece in front of it (a 海沟实验体 holder: its
 four neighbours) and, through marked members, theirs, never one that marked it; a mark is one `damage_value` 物理流失 less
-the piece's DEF against its HP (the record × its 练度, a member × (1 + base_max_hp + max_hp_per_stack · L)), and members
+the piece's DEF against its HP (the base after 练度 writeback, a member × (1 + base_max_hp + max_hp_per_stack · L)), and members
 knocked out revive in the sim's scan order while the 5-member tier's revives last. The positional plan (§37.37) counts a
 devoured piece's tier for the plan and a piece that stays down (a non-member, or a member past the revives) against it.
 Every candidate the rehearsal takes that feeds a piece that stays down also gets a devour-safe twin — the positional
@@ -494,7 +494,7 @@ else the original, whose knocked-out pieces' tiers count among the layers the ba
 Assault, the hidden core) gains no layers and its positional plan scores no devour: there it moves the victims' base ATK
 and block onto the members, and the devour-safe candidates dealt less leader damage.
 The Final Assault goes for it (§37.77, `devourFeedSteps`): `feedDps` rates a plan's damage per second on the leader — each
-dealer's hits against the field's armour at (its ATK × airflow + the base ATK of all it marks) × 练度, × its share of the
+dealer's hits against the field's armour at (its ATK × airflow + the base ATK of all it marks), with each base already including its own 练度, × its share of the
 fight with the leader in range (`leaderShareOf`: a self-bound leader's body, whole on any touch; a walking leader, its
 route's time on the covered tiles), less the redeploy time of a piece that stays down; 浊心斯卡蒂's S3 (`TIDE_SKILL`) counts
 from the skill's numbers for the part of the fight it runs, its 鼓舞 on the dealers in its range and its true damage on the

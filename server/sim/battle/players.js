@@ -9,7 +9,7 @@ import { normDir, mirrorDir } from '../dir.js';
 import { SkillRuntime } from '../skills.js';
 import { resolveProfile } from '../professions.js';
 import { normalizeToken } from '../simdata.js';
-import { isPotential, isCultivate } from '../../../shared/potential.js';
+import { isPotential, isCultivate, cultivatedStats } from '../../../shared/potential.js';
 import { setupUnitKit } from '../content/index.js';
 import { installTraitAttackSpeed } from '../content/traitMods.js';
 import { clone } from './util.js';
@@ -180,11 +180,17 @@ export class BattlePlayers {
     if (inp.itemProgress) u.itemProgress = inp.itemProgress.map(p => ({ ...p }));
     if (inp.garrisonTags) u.garrisonTags = structuredClone(inp.garrisonTags);
     u.carry = inp.carryState ?? null;
-    // 练度 (自持有, 0.2.2): the owned operator's ×ATK / ×DEF / ×max HP (units.js Πmul) — never a 补位 stand-in's nor a
+    // 练度 (自持有, 0.2.2): the owned operator's ×ATK / ×DEF / ×max HP — never a 补位 stand-in's nor a
     // prototype 自选 pick's (another character than the one the player owns)
     if (isCultivate(inp.cultivate) && !def.standInFor && !def.raw?.diyProto) {
       const mul = typeof this.data.cultivateMul === 'function' ? this.data.cultivateMul(inp.cultivate) : null;
-      if (mul) { u.cultivate = inp.cultivate; u.cultMul = Object.freeze({ ...mul }); u.markDirty(); }
+      if (mul) {
+        u.cultivate = inp.cultivate;
+        // Only the unit's private base changes. Its potential and module are already included.
+        u.base = cultivatedStats(u.base, mul);
+        u.hp = u.base.maxHp;
+        u.markDirty();
+      }
     }
     return u;
   }

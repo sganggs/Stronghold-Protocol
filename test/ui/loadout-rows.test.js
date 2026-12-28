@@ -178,7 +178,7 @@ test('局内数值 at the operator\'s settings: 刺玫 at 潜能1 / 未精英化
   const g = get(v.goldenId);
   const pv = (ops, level = 'normal') => statsPreview(v, g, {}, level, get, ops).record.stats;
   assert.deepEqual([pv({ [v.charId]: { potential: 1, cultivate: 0 } }).atk, pv({ [v.charId]: { potential: 1, cultivate: 0 } }).cost], [413, 17]);
-  assert.equal(pv({}).atk, 435 * 1.1, 'none set: 满潜 + 精英2 Lv.60');
+  assert.equal(pv({}).atk, 478, 'none set: 满潜 + 精英2 Lv.60');
   assert.equal(pv({ [v.charId]: { potential: 1, cultivate: 0 } }, 'elite').atk, 508 + 23, 'the elite: statsBase at 潜能1 + INC-X');
   assert.ok(statsPreview(v, g, {}, 'normal', get, {}).lo.cultivation);
   // the caption says the numbers carry 潜能 and 练度 (an owned operator; effects.json loaded)

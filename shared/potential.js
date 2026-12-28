@@ -20,7 +20,7 @@
 //
 // 练度 (cultivate 0–3, activity_table autoChessData.cultivateEffectList): the effects.json CHAR_MAP records
 // aceffect_char_1 … 4 — 未精英化 / 精英阶段1 / 精英阶段2 / 精英阶段2-60级 — whose `char_attribute_mul` buff multiplies ATK /
-// DEF / max HP (×1 / ×1.05 ATK, DEF / ×1.1 ATK, ×1.05 DEF, HP / ×1.1 all three): a multiplier of its own (the sim's Πmul),
+// DEF / max HP (×1 / ×1.05 ATK, DEF / ×1.1 ATK, ×1.05 DEF, HP / ×1.1 all three): independent of combat bonuses,
 // never summed with the 直接乘算 bonuses (PRTS 盟约记录 「…均为直接乘算，与自持有干员的属性加成独立」). Only an owned operator
 // of the same name has it — initial, elite and 自选 forms alike; a 补位 stand-in and a prototype 自选 pick have neither
 // potential nor 练度 (`cultivationOf`).
@@ -177,17 +177,28 @@ export function cultivateMul(effects, cultivate) {
   return { atk: m('atk'), def: m('def'), hp: m('max_hp') };
 }
 
+// The owned-card rune writes integer fields before combat (#1124, #1157). The client
+// converts the product to single precision before rounding to nearest, ties to even.
+// [ASSUMED] The same CHAR_MAP preprocessing applies to all seasons. Rounding was measured on V3_1_1.
+function cultivatedBase(value, mul, min) {
+  if (mul === 1) return value;
+  const scaled = Math.fround(Math.fround(value) * Math.fround(mul));
+  const whole = Math.floor(scaled);
+  const frac = scaled - whole;
+  return Math.max(min, frac === 0.5 && whole % 2 === 0 ? whole : Math.round(scaled));
+}
+
 /**
  * Stats with a 练度 multiplier applied to ATK / DEF / max HP (what the unit's own numbers read: the detail card, the
- * 干员调配 局内数值). The sim keeps the multiplier on the unit (units.js Πmul): these are the same products.
+ * 干员调配 局内数值). Also used for the battle unit's private base, before flat and percentage bonuses.
  * @param {any} stats @param {{ atk: number, def: number, hp: number } | null} mul
  */
 export function cultivatedStats(stats, mul) {
   if (!isObj(stats) || !mul) return stats;
   const out = { ...stats };
-  if (typeof out.atk === 'number') out.atk *= mul.atk;
-  if (typeof out.def === 'number') out.def *= mul.def;
-  if (typeof out.maxHp === 'number') out.maxHp *= mul.hp;
+  if (typeof out.atk === 'number') out.atk = cultivatedBase(out.atk, mul.atk, 0);
+  if (typeof out.def === 'number') out.def = cultivatedBase(out.def, mul.def, 0);
+  if (typeof out.maxHp === 'number') out.maxHp = cultivatedBase(out.maxHp, mul.hp, 1);
   return out;
 }
 
