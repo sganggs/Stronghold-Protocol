@@ -605,14 +605,13 @@ function pollution(b, src, x, y, r, life, low, high) {
  * enemy — PRTS 集团军重型火炮 【燃烧区域】 "碰撞不受迷彩制约，不可对空": 迷彩 only). A sourceless zone (`src` null: 假想敌：蚀裂's
  * 毒雾, an enemy's 死亡爆炸 with no 无视可选性 note on PRTS) selects as an effect with no selecting enemy: 隐匿 kept out, an
  * airborne 起飞 ally reached (§21.22; until 0.1.2 it took everyone inside). `noAir`: "不可对空" — a flying ally (the 炎佑
- * dragon) is skipped too (集团军重型火炮's 【燃烧区域】, since 0.1.3).
+ * dragon) is skipped too (集团军重型火炮's 【燃烧区域】, since 0.1.3). `noSp`: its
+ * ticks give no hit SP.
  */
-function dmgZone(b, src, x, y, r, life, iv, amount, type = 'arts', kind = 'zone', el = null, elAmount = 0, { noAir = false, damageSource = src, noSp = false } = {}) {
+function dmgZone(b, src, x, y, r, life, iv, amount, type = 'arts', kind = 'zone', el = null, elAmount = 0, { noAir = false, noSp = false } = {}) {
   zone(b, { x, y, r, life, iv, kind, pick: (zx, zy, zr) => areaAllies(b, src, zx, zy, zr).filter((u) => !(noAir && u.isFlying)), tick(units) {
     for (const u of units) {
-      // The zone already selected its targets. Do not run the caster's ground-only check again.
-      if (noSp) b.dealDamage(damageSource, u, { amount, type, noSp, ignoreSelect: true, isSkill: true, canDodge: false, tags: ['enemyAbility', kind] });
-      else hurt(b, damageSource, u, amount, type, { tags: [kind] });
+      hurt(b, src, u, amount, type, { tags: [kind], noSp });
       if (el && elAmount > 0) elem(b, src, u, el, elAmount, { tags: [kind] });
     }
   } });
