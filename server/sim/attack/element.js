@@ -260,7 +260,7 @@ function resolveBurst(battle, source, target, el, credit) {
 
 /**
  * 抵抗 takes the stacks of a 麻痹 off one by one: the template's `palsy_resistance_timer` starts once the unit has both, takes its interval
- * from the 抵抗 as it starts and after each stack, and ends when it runs out with the 抵抗 gone. [ASSUMED] the interval's formula.
+ * from the 抵抗 as it starts and after each stack, and ends when it runs out with the 抵抗 gone.
  */
 function resistedPalsyDecay({ battle, unit, buff, dt }) {
   const resist = battle.resistOf(unit);
