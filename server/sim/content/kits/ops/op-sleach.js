@@ -40,9 +40,9 @@
 // - S1 支援号令·γ型 (MANUAL, data SP_FULL — the official ALWAYS of the 执旗手 row; 8 s): +cost DP every `interval` s (the first
 //   after one interval), `value` in all (18 at 0.44 s: the last at 7.92 s).
 // - S2 信仰传承 (MANUAL, SP_FULL, 15 s): 20 DP (sleach_s_2[cost].cost every …interval 0.75 s, the 20th as the skill ends);
-//   the flag is thrown (`_immediatelyReach`: at once) to the tile of the operator with the lowest HP share on the x-1, her
-//   aside (Flag `_excludeTargetType` SOURCE; summons / devices never; a 孤立 one neither — the selector does not ignore it),
-//   on her own tile when there is none (Terra Wiki), ties broken by the earliest deployed [ASSUMED]. The operator standing on that tile (a tile effect: whoever stands there,
+//   the flag is thrown (`_immediatelyReach`: at once) to the tile of the operator with the lowest HP share on the x-1, herself
+//   included (Flag `_excludeOwner` 0, sleach_s_2 `_excludeTarget` false; summons / devices never; a 孤立 one neither — the selector does not ignore it),
+//   on her own tile when there is none (Terra Wiki), ties broken by the latest deployed (`_postFilter` 39 HP_RATIO_ASC_CREATED_TIME_DES). The operator standing on that tile (a tile effect: whoever stands there,
 //   herself included) has DEF +def (MULTIPLIER = Σpct) and 生命回复速度 +atk_to_hp_recovery_ratio × her ATK (an hpRegen buff,
 //   never a heal: 禁疗 / 无法被友方治疗 do not stop it — kits/README.md checklist 11), the value read from her ATK at the throw
 //   and every 1 s after (the template's 1 s trigger). T1's area follows the flag. Back to her when the skill ends.
@@ -128,13 +128,13 @@ function dpOverTime({ total, step = 1, iv, first = iv }) {
 }
 
 /**
- * S2's target tile: the operator with the lowest HP share on the x-1 (not her; not a 孤立 one — the selector, unlike the flag's
+ * S2's target tile: the operator with the lowest HP share on the x-1 (herself included; ties: the latest deployed; not a 孤立 one — the selector, unlike the flag's
  * own effects, does not ignore 孤立), else her own tile.
  */
 function s2Tile(battle, unit, grid) {
   const keys = new Set(absoluteRangeKeys(grid, unit.tileR, unit.tileC, unit.dir, 0));
-  const cands = battle.allyUnits.filter((a) => isOp(a) && a !== unit && battle.allySelectable(a, unit) && keys.has(tileKey(a.tileR, a.tileC)));
-  cands.sort((a, b) => a.hpRatio - b.hpRatio || a.deploySeq - b.deploySeq || a.id - b.id);
+  const cands = battle.allyUnits.filter((a) => isOp(a) && battle.allySelectable(a, unit) && keys.has(tileKey(a.tileR, a.tileC)));
+  cands.sort((a, b) => a.hpRatio - b.hpRatio || b.deploySeq - a.deploySeq || a.id - b.id);
   const t = cands[0];
   return t ? [t.tileR, t.tileC] : [unit.tileR, unit.tileC];
 }

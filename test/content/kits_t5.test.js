@@ -653,6 +653,29 @@ test('【深海猎人】 = groupId abyssal: 归溟 T2 / 乌尔比安 T2 reach �
 });
 
 // ------------------------------------------------------------------------------------------------------------------
+test('凛御银灰 S2: a stun during its wind-up does not stop the slash (`_uninterruptibleOnAbilityPredelay`)', () => {
+  const id = 'chess_char_5_14_a';
+  const strike = (stun) => {
+    const h = makeBattle({
+      defs: { enemies: { enemy_dummy: dummy() } }, units: [{ chessId: id, row: 10, col: 4 }], enemies: [{ key: 'enemy_dummy', pos: [10, 5] }],
+      hooks: ['damaged'], captureNoisy: true, autoFinish: false, timeLimit: 30,
+    });
+    const u = h.unit(id);
+    h.step();
+    u.skill.gainSp(999);
+    assert.ok(h.runUntil(() => u.skill.activations === 1, 5));
+    const t0 = h.b.tickCount;
+    h.step(3);
+    if (stun) h.b.applyStatus(u, 'stun', { duration: 2, force: true });
+    assert.equal(u.canAct, !stun);
+    assert.ok(h.runUntil(() => tagged(h, 'svash2').length > 0, 1), stun ? 'slashes though stunned' : 'slashes');
+    const at = h.b.tickCount - t0;
+    clean(h);
+    return at;
+  };
+  assert.equal(strike(true), strike(false));
+});
+
 test('凛御银灰 S2: 6 front enemies in the skill range take 260 % ATK phys + cold/reveal; T1 SP +4 left of the eye; T2 Kjerag DEF/regen/freeze-immune', () => {
   const tiles = [[9, 4], [9, 5], [9, 6], [10, 3], [10, 4], [10, 5], [11, 3], [11, 4]];
   const h = makeBattle({

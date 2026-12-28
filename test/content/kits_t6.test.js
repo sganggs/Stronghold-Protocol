@@ -247,6 +247,21 @@ test('圣聆初雪: S3 诱导 — enemies in range become unblockable and WALK (
   checkInvariants(h.b);
 });
 
+test('圣聆初雪: S3 lures to her own tile or the four next to it, not to a diagonal one', () => {
+  const h = battle({
+    units: [{ chessId: 'chess_char_6_02_a', row: 10, col: 4, carryState: { sp: 56 } }],
+    enemies: [{ key: 'enemy_walker', pos: [11, 5], route: { motion: 'WALK', start: [11, 5], end: [11, 9], checkpoints: [] } }],
+  });
+  const u = h.unit('chess_char_6_02_a');
+  assert.ok(h.runUntil(() => u.skill.active, 2));
+  const { r, c } = enemyAt(h, 'enemy_walker').findBuff('attract').data.attract;
+  assert.equal(Math.abs(r - 10) + Math.abs(c - 4), 1, `[${r}, ${c}]`);
+  h.run(4);
+  const e = enemyAt(h, 'enemy_walker');
+  assert.ok(Math.hypot(e.x - u.x, e.y - u.y) <= 1 + 1e-6, 'she draws it to a side of her tile');
+  checkInvariants(h.b);
+});
+
 test('圣聆初雪: S3 180 % group arts attacks; 圣山的祝福 prevents death once and freezes range', () => {
   const h = battle({
     units: [{ chessId: 'chess_char_6_02_a', row: 10, col: 4, carryState: { sp: 55 } }],
@@ -343,6 +358,33 @@ test('浊心斯卡蒂: S3 = true damage in her + 海嗣 ranges, 鼓舞 +65 % of 
   assert.ok(h.b.time > 19 && h.b.time < 22, `gone at the last tick, not early (${h.b.time})`);
   assert.equal(u.hp, 0);
   assert.equal(u.removeReason, 'killed');
+  checkInvariants(h.b);
+});
+
+test('浊心斯卡蒂 S3: each enemy takes the damage on its own clock — 0.9 s after it came in (0.85 s from a 海嗣), then every second', () => {
+  const h = battle({
+    units: [{ chessId: 'chess_char_6_04_a', row: 11, col: 4, carryState: { sp: 38 } }, { kind: 'token', tokenId: 'token_10017_skadi2_dedant', row: 10, col: 8, ownerUid: 1 }],
+    enemies: [{ key: 'enemy_dummy', pos: [11, 5] }, { key: 'enemy_dummy2', pos: [9, 9] }],
+  });
+  const u = h.unit('chess_char_6_04_a');
+  assert.ok(h.runUntil(() => u.skill.active, 5));
+  const t0 = h.b.time, times = new Map();
+  h.b.on('damaged', (c) => { if (c.dmg?.tags?.includes('tide')) times.set(c.target, [...(times.get(c.target) ?? []), Math.round((h.b.time - t0) * 30)]); });
+  const own = enemyAt(h, 'enemy_dummy'), far = enemyAt(h, 'enemy_dummy2');
+  h.run(0.4);
+  const late = h.spawn('enemy_dummy', { pos: [11, 5] });
+  const from = Math.round((h.b.time - t0) * 30);
+  h.run(3);
+  const near1 = (a, b) => a.length === b.length && a.every((x, i) => Math.abs(x - b[i]) <= 1);
+  assert.ok(near1(times.get(own), [27, 57, 87]), `her range: ${times.get(own)}`);
+  assert.ok(near1(times.get(far), [26, 56, 86]), `the 海嗣's range: ${times.get(far)}`);
+  assert.ok(near1(times.get(late).map((x) => x - from), [27, 57, 87]), `came in at ${from}: ${times.get(late)}`);
+  own.x = 0; own.y = 0;
+  h.run(0.2);
+  const n = times.get(own).length;
+  own.x = 5; own.y = 11;
+  h.run(0.6);
+  assert.equal(times.get(own).length, n, 'leaving drops the clock');
   checkInvariants(h.b);
 });
 

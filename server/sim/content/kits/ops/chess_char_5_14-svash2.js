@@ -82,6 +82,7 @@ export default {
     const s2 = () => ({
       kind: 'charges',
       cast: 'client',   // the slash on the clip's strike frame, on the enemies there then (§37.548)
+      uninterruptible: true,
       onCast({ battle, unit }) {
         slash(battle, unit, unit.s.atk);
         // cost cut: nearest to the eye, right side guard/caster/sniper preferred

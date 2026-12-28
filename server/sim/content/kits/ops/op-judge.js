@@ -34,7 +34,8 @@
 //   physical one). 蓄力 (maxChargeTime 2): SP runs on to twice the cost; casting from there (the client's "available count
 //   ≥ 1" after the cast) also stuns the target `stun` s (before the arts hit) and raises every damage she deals until the
 //   attack is done ×judge_s_1_enhance_checker.atk_scale (an 攻击力倍率: atkScaleMul). Every cast spends ALL the SP
-//   (ClearCharacterSp). The moment the SP reaches the 蓄力 mark her attack cycle restarts (judge_s_1[mode] SwitchMode with
+//   (ClearCharacterSp). The skill's attack plays the ordinary attack clip (`_animKey` Attack, strike 0.567 s); only the 蓄力 mode
+//   replaces it with Skill_1_Attack (S1_Charge `_replaceAnimPairs`, strike 0.3 s), for an ordinary attack made in it too (沉默 keeps the skill). The moment the SP reaches the 蓄力 mark her attack cycle restarts (judge_s_1[mode] SwitchMode with
 //   restartFSM, "无关乎能否开启技能"; PRTS 备注 "存在可攻击目标且未被控制的情况下切换后会立刻触发技能"): restartAttack. The refund of a
 //   cast whose target died (_recoverSpIfTargetDead) is not modelled [ASSUMED]: a melee cast and its attack resolve in one
 //   tick here.
@@ -50,6 +51,8 @@ import { num, traitBb, talentBb, skillRec, toggleBuff, batMod, up, enemiesInGrid
 import { restartAttack } from '../../../ai.js';
 
 const S1 = 'skchr_judge_1';
+/** S1's 蓄力 is full: she stands in its mode. */
+const full = (unit) => unit.skill.maxCharges > 1 && unit.skill.charges >= unit.skill.maxCharges;
 const S2 = 'skchr_judge_2';
 const S3 = 'skchr_judge_3';
 const BARRIER = 'talent:judge:barrier';
@@ -95,6 +98,7 @@ export default {
         [S1]: {
           kind: 'charges',
           attack: {
+            ownClip: (unit) => !!unit.mem.judgeCharged || full(unit),
             onHit({ battle, unit, target }) {
               if (!target || !target.alive) return;
               if (unit.mem.judgeCharged) battle.applyStatus(target, 'stun', { duration: num(b1.stun), source: unit });
@@ -165,12 +169,12 @@ export default {
       install(battle, unit) {
         // S1 蓄力: the moment the SP reaches twice the cost her attack cycle restarts (judge_s_1[mode], restartFSM)
         if (unit.skill?.id === S1) {
-          let full = false;
+          let was = false;
           battle.on('tick', () => {
             const sk = unit.skill;
-            const now = !!sk && up(unit) && sk.maxCharges > 1 && sk.charges >= sk.maxCharges;
-            if (now && !full) restartAttack(battle, unit);
-            full = now;
+            const now = !!sk && up(unit) && full(unit);
+            if (now && !was) restartAttack(battle, unit);
+            was = now;
           }, { owner: unit });
         }
         // UNY-X: 受到来自自身阻挡单位的伤害降低15%

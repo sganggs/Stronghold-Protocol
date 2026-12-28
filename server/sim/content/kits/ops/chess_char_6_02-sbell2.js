@@ -3,7 +3,7 @@
 
 import { COLS } from '../../../constants.js';
 import { bodyInKeys } from '../../../body.js';
-import { num, tbb, moduleBb, live, keyOf, enemiesIn, isTok, instantKind, AROUND8, aura } from '../shared/tier6.js';
+import { num, tbb, moduleBb, live, keyOf, enemiesIn, isTok, instantKind, aura } from '../shared/tier6.js';
 import { hypot } from '../../../detmath.js';
 
 // ------------------------------------------------------------------------------------------------------------------
@@ -213,10 +213,10 @@ function sbell2(bb, chess, def) {
   };
 }
 
-/** The nearest ground tile around `unit` to `e` ("自身周围的可达地面"), or null. */
+/** The ground tile nearest to `e` among her own and the four next to it ("自身周围的可达地面": her TileSelector's x-5), or null. */
 function lureGoal(battle, unit, e) {
   let goal = null, bd = Infinity;
-  for (const [dr, dc] of AROUND8) {
+  for (const [dr, dc] of [[1, 0], [0, -1], [0, 0], [0, 1], [-1, 0]]) {
     const r = unit.tileR + dr, c = unit.tileC + dc;
     if (!battle.grid.groundPassable(r, c)) continue;
     const d = hypot(e.x - c, e.y - r);

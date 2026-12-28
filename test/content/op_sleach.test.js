@@ -110,7 +110,7 @@ test('S1 支援号令·γ型: cast as soon as its SP is full (no enemy needed), 
   }
 });
 
-test('S2 信仰传承: the flag goes to the operator with the lowest HP share on the x-1 (not her, not a 孤立 one, not out of range): DEF +def and 生命回复速度 ATK × ratio there (through 禁疗), T1\'s area follows the flag; 20 DP over 15 s; back to her after', () => {
+test('S2 信仰传承: the flag goes to the operator with the lowest HP share on the x-1 (not a 孤立 one, not out of range): DEF +def and 生命回复速度 ATK × ratio there (through 禁疗), T1\'s area follows the flag; 20 DP over 15 s; back to her after', () => {
   for (const [tier, elite, mod] of [[5, false, null], [6, true, BY]]) {
     const sk = skillOf(tier, elite, S2);
     const others = [
@@ -123,7 +123,6 @@ test('S2 信仰传承: the flag goes to the operator with the lowest HP share on
     const yak = h.unit(2), texas = h.unit(3), prove = h.unit(4);
     assert.deepEqual([sk.duration, sk.bb.value, sk.bb['sleach_s_2[cost].interval'], sk.rangeId, sk.bb.def, sk.bb.atk_to_hp_recovery_ratio], [15, 20, 0.75, 'x-1', elite ? 0.35 : 0.22, elite ? 0.35 : 0.22], `T${tier}`);
     yak.hp = yak.s.maxHp * 0.8; texas.hp = texas.s.maxHp * 0.4; prove.hp = prove.s.maxHp * 0.1;
-    u.hp = u.s.maxHp * 0.05; // her own share never makes her the target
     const iso = h.unit(5);
     iso.hp = iso.s.maxHp * 0.05;
     h.b.addBuff(iso, { key: 'test:isolated', flags: { isolated: true } });
@@ -167,6 +166,23 @@ test('S2 信仰传承: the flag goes to the operator with the lowest HP share on
   assert.deepEqual([u.mem.sleachFlag.r, u.mem.sleachFlag.c], [10, 5], 'her own tile');
   approx(u.findBuff(`${S2_KEY}:${u.id}`)?.mods.defPct ?? 0, sk.bb.def, 'on herself');
   done(h);
+});
+
+test('S2 信仰传承: the flag can stay with her — the lowest HP share, or the latest deployed at the same share', () => {
+  const flagOf = (order, hurt) => {
+    const { h, u } = field({ tier: 6, elite: true, mod: BX, skill: 1, row: 10, col: 5, others: [{ uid: 2, chessId: TEXAS, row: 11, col: 4 }] });
+    const t = h.unit(2);
+    if (order === 'her') u.deploySeq = t.deploySeq + 1; else t.deploySeq = u.deploySeq + 1;
+    if (hurt) { u.hp = u.s.maxHp * 0.3; t.hp = t.s.maxHp * 0.6; }
+    u.skill.gainSp(999);
+    assert.ok(h.runUntil(() => u.skill.active, 1));
+    const at = [u.mem.sleachFlag.r, u.mem.sleachFlag.c];
+    done(h);
+    return at;
+  };
+  assert.deepEqual(flagOf('texas', true), [10, 5], 'she has the lowest share');
+  assert.deepEqual(flagOf('her', false), [10, 5], 'the same share: she was deployed last');
+  assert.deepEqual(flagOf('texas', false), [11, 4], 'the same share: 德克萨斯 was deployed last');
 });
 
 test('S3 光辉旗帜: +10 DP at once; the flag on the ground tile of the enemy ranked first in the 2-1 (never a flyer): 停顿 + 脆弱 on its 3×3 at once, the strike 1 s later — atk_scale × ATK physical and 3 s 晕眩 to ground and air enemies of the 3×3; no ground enemy → her own tile', () => {

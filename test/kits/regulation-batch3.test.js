@@ -574,6 +574,9 @@ test('水灯心: dodge count, S1 bounces then a catch, S2 cuts, module, knock-ou
     const u = h.unit(1);
     assert.ok(h.runUntil(() => u.stats.attacks >= 1, 3));
     assert.ok(h.runUntil(() => of(outs, u, (o) => o.isAttack).length >= 1 + times, 3));
+    // 1 tile between the two: 5 ticks a bounce at 6 tiles/s
+    const at = of(outs, u, (o) => o.isAttack).map((o) => Math.round(o.t * 30));
+    for (let i = 1; i <= times; i++) assert.equal(at[i] - at[i - 1], 5);
     assert.equal(u.stats.attacks, 1);
     assert.ok(h.runUntil(() => u.stats.attacks >= 2, 5));
     noErrors(h);

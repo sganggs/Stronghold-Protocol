@@ -47,15 +47,15 @@
 //   targetable enemy within 1.5, each 灼痕 0.8 s after it was left atk_scale_2 × ATK within 1.1 (中点判定; air units too
 //   [ASSUMED: no 不可对空 note]). Her ATK when each blast goes off [ASSUMED].
 // - S3 “你须偿还” (MANUAL, attack SP, data DEFAULT, 持续时间无限 — a toggle; ba.permanentatk 持续攻击 "无论攻击范围内是否有攻击
-//   目标，都会持续进行攻击"): every attack interval, enemy or not, a shell (S3_SPEED [ASSUMED]) to the centre of the farthest
-//   tile of her range on her own line ahead; PRTS 备注 "爆炸范围扩大至半径2.0…爆炸中心为半径1.1的圆（中点判定）；爆炸中心攻击倍率
+//   目标，都会持续进行攻击"): every attack interval, enemy or not, a shell on the centre of the farthest tile of her range on
+//   her own line ahead, going off S3_LIFE s after she fired whatever the distance (projectile_chr_phenxi_s3 does not fly); PRTS 备注 "爆炸范围扩大至半径2.0…爆炸中心为半径1.1的圆（中点判定）；爆炸中心攻击倍率
 //   提升效果不叠加，取最高": every targetable enemy within 2.0 takes attack@atk_scale_2 × ATK, within attack@dist (1.1) of
 //   the centre attack@atk_scale instead, physical, air units too [ASSUMED: no 不可对空 note]. These shells are her attacks
 //   (isAttack, every victim a splash victim: the shot aims at a tile); a stun / freeze holds the cycle, disarm stops it.
 
 import { num, talentBb, traitBb, moduleOn, skillRec, up, statBuff } from '../shared/tier1.js';
 import { toLocal } from '../../../dir.js';
-import { COLS, PROJECTILE_SPEEDS } from '../../../constants.js';
+import { COLS } from '../../../constants.js';
 import { hypot } from '../../../detmath.js';
 
 const S1 = 'skchr_phenxi_1';
@@ -76,8 +76,8 @@ const MARK_DELAY = 0.8;
 const MARK_RADIUS = 1.1;
 /** PRTS S3 备注 "爆炸范围扩大至半径2.0". */
 const S3_RADIUS = 2.0;
-/** S3's shells fly as bombs [ASSUMED: the engine's bomb projectile speed]. */
-const S3_SPEED = PROJECTILE_SPEEDS.bomb;
+/** Seconds from an S3 shot to its blast (projectile_chr_phenxi_s3 `_lifeTime`; `AttachToTarget`: it stands on its tile). */
+const S3_LIFE = 0.7;
 const PEAK_KEY = 'talent:phenxi:peak';
 const ASPD_KEY = 'talent:phenxi:aspd';
 const BLEED_TAG = 'phenxi:bleed';
@@ -134,7 +134,7 @@ function s3Shot(battle, unit, b3) {
   const lo = num(b3['attack@atk_scale_2'], 1), hi = Math.max(lo, num(b3['attack@atk_scale'], lo)), core = num(b3['attack@dist'], 1.1);
   unit.stats.attacks++;
   unit.lastAttackAt = battle.time;
-  battle.addProjectile({ from: unit, to: { x, y }, speed: S3_SPEED, visual: 'bomb', source: unit, onHit: () => {
+  battle.addProjectile({ from: unit, to: { x, y }, life: S3_LIFE, visual: 'bomb', source: unit, onHit: () => {
     battle.fx('aoe', { x, y, radius: S3_RADIUS, id: unit.id, skill: 'phenxi:s3' });
     for (const e of battle.foesInRadius(x, y, S3_RADIUS, true)) {
       const sc = hypot(e.x - x, e.y - y) <= core + 1e-9 ? hi : lo;

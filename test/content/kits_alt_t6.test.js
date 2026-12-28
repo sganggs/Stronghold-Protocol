@@ -610,6 +610,23 @@ test('6_08 焰影苇草 S2 枯荣共息: fireballs on ground operators of her ra
   }
 });
 
+test('6_08 焰影苇草 S2: the fireballs go to the operators on low ground, the latest deployed first, whatever their HP', () => {
+  const id = 'chess_char_6_08_a', sid = 'skchr_reed2_2', n = bbOf(id, sid).max_target;
+  const h = run({
+    defs: { chess: { g1: plain('g1'), g2: plain('g2'), g3: plain('g3') }, enemies: { e: dummy('e') } },
+    units: [U(id, sid, 10, 3, { carryState: READY }), { chessId: 'g1', row: 10, col: 5 }, { chessId: 'g2', row: 11, col: 5 }, { chessId: 'g3', row: 9, col: 5 }],
+    enemies: [{ key: 'e', pos: [10, 6] }],
+  });
+  const u = h.unit(id), g = ['g1', 'g2', 'g3'].map((x) => h.unit(x));
+  h.step();
+  g[0].hp = g[0].s.maxHp * 0.1;
+  const low = [u, ...g].filter((a) => a.ground).sort((a, b) => b.deploySeq - a.deploySeq);
+  assert.ok(low.length > n && low.indexOf(g[0]) >= n, 'the wounded one is not among the latest');
+  assert.ok(h.runUntil(() => u.skill.active, 5));
+  assert.deepEqual(u.mem.reedFire.map((f) => f.a.defId), low.slice(0, n).map((a) => a.defId));
+  done(h);
+});
+
 // =================================================================================================================
 // 6_09 塑心
 

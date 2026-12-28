@@ -21,13 +21,16 @@ function enemiesAround(battle, unit, x, y, r, skip = null) {
 }
 /** 周围 (around a target) for 空弦's scatter / bounce arrows [ASSUMED radius, tiles: not in the data]. */
 const AROUND_R = 1.5;
+/** S2's arrow (projectile_chr_archet_s2): tiles/s to the first target (`_speed`) and between two (`_speedAfterFirstReach`), and the
+ *  seconds between its hits on one target (`_perDamageInterval`). */
+const PURSUIT_SPEED = 10, PURSUIT_BOUNCE = 6, PURSUIT_GAP = 0.15;
 
 export default {
   // ---- 3_21 空弦 · 速射手 — S3 箭矢·暴风: ATK +, range +1, 3 hits × 2 targets; 兰登战术: attack-SP snipers +1 SP / 2.5 s;
   //      铁弦: one-hit shield at deployment, +7 SP when it breaks; 精锐 module MAR-Y: ASPD + with ground enemies in range
   //      S1 箭矢·散逸: next attack ×atk_scale + up to max_target−1 other enemies around the target × atk_scale_2;
-  //      S2 箭矢·追猎 (charges): an arrow fired at once hits its target `times` times, then bounces to the nearest enemy
-  //      around not hit yet with one hit fewer each bounce (5, 4, 3, 2, 1). 精锐 MAR-X: fly × (profession layer);
+  //      S2 箭矢·追猎 (charges): an arrow hits its target `times` times, 0.15 s apart, and bounces on at the first hit to the
+  //      nearest enemy around not hit yet with one hit fewer each bounce (5, 4, 3, 2, 1). 精锐 MAR-X: fly × (profession layer);
   //      ISW-A (集成战略 only): no range bonus here.
   chess_char_3_21_a: (bb, chess, def) => {
     const d = defOf(chess, def);
@@ -73,19 +76,22 @@ export default {
             onCast({ battle, unit, targets: [first] }) {
               if (!first) return;
               const seen = new Set();
-              const fire = (from, target, n) => {
+              const fire = (from, target, n, speed) => {
                 seen.add(target);
                 battle.addProjectile({
-                  from, target, speed: 16, visual: 'arrow', source: unit, hitDead: true,
+                  from, target, speed, visual: 'arrow', source: unit, hitDead: true,
                   onHit: ({ target: t, x, y }) => {
-                    if (t && t.alive) for (let i = 0; i < n && t.alive; i++) physHit(battle, unit, t, sc, 'archetPursuit');
+                    const life = t?.deploySeq;
+                    const hit = () => { if (t && t.alive && t.deploySeq === life) physHit(battle, unit, t, sc, 'archetPursuit'); };
+                    for (let i = 1; i < n; i++) battle.after(PURSUIT_GAP * i, hit);
+                    hit();
                     if (n <= 1) return;
                     const next = enemiesAround(battle, unit, x, y, AROUND_R, seen)[0];
-                    if (next) fire({ x, y }, next, n - 1);
+                    if (next) fire({ x, y }, next, n - 1, PURSUIT_BOUNCE);
                   },
                 });
               };
-              fire(unit, first, times);
+              fire(unit, first, times, PURSUIT_SPEED);
               fx(battle, 'volley', unit, { target: first.id, skill: 'archet_2' });
             },
           };

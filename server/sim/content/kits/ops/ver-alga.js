@@ -4,7 +4,8 @@
 // that grid means she is one of the 干员 (the words say 周围8格). [ASSUMED] a token is not a 干员.
 // [ASSUMED] 精英及领袖 is an elite-rank enemy, a boss-rank enemy, or a boss tag. [ASSUMED] two of them at
 // the same ATK: the smaller id. [ASSUMED] S1 连续攻击两次 is the same attack's second hit (no times key);
-// both hits use atk_scale.
+// both hits use atk_scale. Every hit of S2 ends this 奥尔佳's taunt on every enemy, then puts one on its target for the
+// whole debuff_duration.
 
 import { absoluteRangeKeys } from '../../../targeting.js';
 import { installAura, num, talentBb, talentGrid } from '../shared/tier1.js';
@@ -58,7 +59,12 @@ function alga(_bb, chess) {
           onHit({ battle, unit, target }) {
             if (!target?.alive) return;
             if (dur > 0) battle.applyStatus(target, 'sluggish', { duration: dur, source: unit });
-            if (taunt) battle.applyStatus(target, 'taunt', { value: taunt, duration: dur > 0 ? dur : undefined, source: unit });
+            if (!taunt) return;
+            for (const e of battle.enemies) {
+              const b = e.findBuff('taunt');
+              if (b && b.source === unit) battle.removeBuff(e, b);
+            }
+            battle.applyStatus(target, 'taunt', { value: taunt, duration: dur > 0 ? dur : undefined, source: unit });
           },
         },
       };

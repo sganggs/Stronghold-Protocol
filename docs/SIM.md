@@ -1303,7 +1303,8 @@ flag alters movement or 失衡.
   — no attack, no other cast, no SP of any kind — and `onCast` runs `hit` after the cast; the attack it was cast before
   is not made. A clip with several hits gives `hits` [s, …] instead: `onCast` runs
   at each, its ctx `hit` = the index and `hits` = the count (DESIGN §37.519: 左乐 S3's 7 slashes). [ASSUMED] a unit that
-  cannot act at a hit loses that hit (as an enemy swing cut before its damage frame); the clip runs on. Clips from frame
+  cannot act at a hit loses that hit (as an enemy swing cut before its damage frame); the clip runs on. With SkillSpec
+  `uninterruptible` (the client's `_uninterruptibleOnAbilityPredelay`: 凛御银灰 S2) the hit comes all the same. Clips from frame
   data so far: 莫菲丝 S1, 冻河 S1 / S2, 左乐 S3 (§37.519 — the video frames are the skeleton's hit frames +1 for three of
   them and +0 for 冻河 S2, so there is no general offset), and from round 115 (DESIGN §37.520) 塔露拉 S1 / S2, 贝洛内 S1,
   号角 S1, 忍冬 S2, 黑键 S2, 艾丽妮 S2, 纯烬艾雅法拉 S2, 重岳 S2 (two hits), 白铁's device, 凛御银灰 S1 and 引星棘刺 S1 / S3,
@@ -1587,6 +1588,7 @@ Element conventions of the kits (user playtest #5 #3; official term dictionary: 
   ammo,                  // attacks (ammo kind)
   spCost, initSp, charges, spType: 'time'|'attack'|'hurt'|'none',   // optional overrides of the data values
   trigger: 'DEFAULT' | { rule, grid, allies?, hpAtMost?, enemies? },     // optional override (allies / hpAtMost: an injured ally condition, or allies = the kit's own (battle, unit) test, §7.1)
+  uninterruptible: bool, // its `cast` strikes although the unit is stunned / frozen by then
   heal: bool,            // heal-type skill for the DEFAULT trigger (default: unit is a healer); trigger.enemies also permits enemies
   mods: { …mod keys },   // buff while active (instant: only during the pending attack)
   flags: { …flags },
@@ -1595,6 +1597,7 @@ Element conventions of the kits (user playtest #5 #3; official term dictionary: 
                showOwnRange /* rangeGrid only selects targets, no official range change: the card keeps the unit's own range */ },
   attack: { dmgType, atkScale, healScale, splashRadius, splashScale, hits, funnelMul, funnelBodyHits, projectile, maxTargets, dmgMul,
             chain: {count, falloff, radius, sluggish}, heal: {mode, count, falloff, hpAtMost /* targets at or below this HP ratio only */}, onHitStatus: {key, duration, value},
+            ownClip(unit),                        // false: this cast of a "next attack" swings with the unit's attack clip, not its skill's (斥罪 S1 without 蓄力); true: every attack does with the skill's, cast or not (her 蓄力 full)
             onHit(ctx),                           // once per attack (main target; target may be null for a splash landing)
             onEachHit(ctx) },                     // per victim: main, every splash / chain victim — ctx += { dealt, kind:'main'|'splash'|'chain', isSplash, isChain, main, attackId }
                                                   // (overrides the profession profile while active; profiles may define onEachHit(b, u, victim, hctx) too)

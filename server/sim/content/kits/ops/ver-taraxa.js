@@ -11,6 +11,8 @@ const S2 = 'skchr_taraxa_2';
 const LIFTOFF = Object.freeze({ liftoff: true, blockFly: true });
 // [ASSUMED] 周围 has no radius key. Chebyshev 1 is the eight tiles around the healed ally.
 const SPLASH_R = 1;
+/** Tiles/s of the healing seed that leaves the healed ally for each splash target (projectile_chr_taraxa_s2_2 `_speed`). */
+const SPLASH_SPEED = 5;
 
 const airborne = (a) => !!(a && (a.s.flags.liftoff || a.isFlying));
 
@@ -31,8 +33,10 @@ function splashHeal(battle, unit, target, scale, n) {
     near.push(a);
   }
   near.sort((a, b) => a.hpRatio - b.hpRatio || a.deploySeq - b.deploySeq);
-  const amount = unit.s.atk * scale;
-  for (const a of near.slice(0, n)) battle.heal(unit, a, amount);
+  for (const a of near.slice(0, n)) {
+    battle.addProjectile({ from: target, target: a, speed: SPLASH_SPEED, visual: 'orb', source: unit,
+      onHit: (c) => { if (c.target) battle.heal(unit, c.target, unit.s.atk * scale); } });
+  }
 }
 
 function taraxa(_bb, chess, def) {
@@ -81,16 +85,12 @@ function taraxa(_bb, chess, def) {
           return;
         }
         if (unit.skill.id !== S2) return;
+        // the most injured of the allies that block flyers, else the most injured ally; a heal of one that blocks flyers comes with
+        // one of the most injured other ally, in the air or not (taraxa_s2[second_heal])
         const injured = battle.injuredAlliesInKeys(unit.rangeKeys, unit);
-        const targets = [];
-        if (injured[0]) targets.push(injured[0]);
-        // [ASSUMED] the extra 起飞 ally is added only once a heal target exists: a heal attack does not start otherwise.
-        // 「可以额外治疗一名起飞的干员」: the most injured airborne ally (then deploy order, as splashHeal) — not the first in deploy
-        // order, which a full-HP self could be (round 107 kit audit); she stays eligible (no 其他 in the text)
-        const extra = alliesInGridOf(battle, unit).filter((a) => a !== injured[0] && airborne(a))
-          .sort((a, b) => a.hpRatio - b.hpRatio || a.deploySeq - b.deploySeq)[0];
-        if (extra) targets.push(extra);
-        if (targets.length) ctx.targets = targets;
+        const flyer = injured.find((a) => a.s.flags.blockFly);
+        if (flyer) ctx.targets = [flyer, ...injured.filter((a) => a !== flyer).slice(0, 1)];
+        else if (injured.length) ctx.targets = injured.slice(0, 1);
       }, { owner: unit });
       if (!(resist > 0) && !(block > 0)) return;
       const key = `taraxa:block:${unit.id}`;

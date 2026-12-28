@@ -2,7 +2,6 @@
 // The loopshooter boomerang flight stays the profession. The kit owns the extra bounces and the stuck cuts, and it
 // calls comeBack itself: the engine does not, once boomerangOnward returns.
 
-import { PROJECTILE_SPEEDS } from '../../../constants.js';
 import { isHpLoss } from '../../../attack.js';
 import { canTargetEnemy } from '../../../targeting.js';
 import { cheb, num, onHitBy, RING1, talentBb, traitBb, up } from '../shared/tier1.js';
@@ -10,6 +9,8 @@ import { kitSkills, posDur } from '../shared/version.js';
 
 const S1 = 'skchr_brigid_1';
 const S2 = 'skchr_brigid_2';
+/** Tiles/s of S1's boomerang between two enemies (projectile_chr_brigid_s1 `_speedAfterFirstReach`; 15 on its way to the first). */
+const BOUNCE_SPEED = 6;
 
 function brigid(_bb, chess, def) {
   const tb = traitBb(chess);
@@ -20,7 +21,7 @@ function brigid(_bb, chess, def) {
       attack: {
         atkScale: num(sbb.atk_scale, 1),
         // [ASSUMED] the official blackboard has only atk_scale and times. The next bounce is the nearest other enemy
-        // within the 8-neighbour ring (1.5), preferring one this throw has not hit, at the boomerang's outbound speed.
+        // within the 8-neighbour ring (1.5), preferring one this throw has not hit.
         boomerangOnward(ctx) {
           const { battle, unit } = ctx;
           const hit = new Set(ctx.target ? [ctx.target] : []);
@@ -35,7 +36,7 @@ function brigid(_bb, chess, def) {
             const tgt = cands[0];
             left--;
             battle.addProjectile({
-              from: { x, y }, target: tgt, speed: PROJECTILE_SPEEDS.boomerang, visual: 'boomerang', source: unit, hitDead: true,
+              from: { x, y }, target: tgt, speed: BOUNCE_SPEED, visual: 'boomerang', source: unit, hitDead: true,
               onHit: (c) => {
                 x = c.x; y = c.y;
                 on = c.target;

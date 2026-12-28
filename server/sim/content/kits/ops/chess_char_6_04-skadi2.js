@@ -12,6 +12,12 @@ import {
 } from '../shared/tier6.js';
 import { abyssalOf } from '../shared/tier5.js';
 
+/**
+ * S3's damage (skadi2_s_3[damage]): her DamageAura and each 海嗣's put one on every enemy in their range; it triggers first
+ * `first` s after the enemy came in, then every second, and goes as the enemy leaves.
+ */
+const TIDE = Object.freeze({ own: 0.9, token: 0.85, every: 1 });
+
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 /**
@@ -80,7 +86,24 @@ function skadi2(bb, chess, def) {
       kind: 'duration', // effects run in the trait pulse below ("特性变为…")
       onStart({ battle, unit }) {
         unit.mem.tideTicks = 0;
+        unit.mem.tideNext = new Map();
         battle.fx('tide', { x: unit.x, y: unit.y, id: unit.id });
+      },
+      onTick({ battle, unit }) {
+        if (!live(unit)) return;
+        const clocks = unit.mem.tideNext, now = new Map();
+        for (const src of [unit, ...seaborns(battle, unit)]) {
+          const held = clocks.get(src), next = new Map();
+          for (const e of enemiesIn(battle, src)) next.set(e, held?.get(e) ?? battle.time + (src === unit ? TIDE.own : TIDE.token));
+          now.set(src, next);
+        }
+        unit.mem.tideNext = now;
+        const dmg = unit.s.atk * num(bb.atk_scale);
+        for (const next of now.values()) for (const [e, at] of next) {
+          if (battle.time + 1e-9 < at) continue;
+          next.set(e, at + TIDE.every);
+          if (dmg > 0 && e.alive) battle.dealDamage(unit, e, { amount: dmg, type: 'true', isSkill: true, tags: ['skill', 'tide'] });
+        }
       },
       // The drain rides the trait's 0.5 s pulse, which is aligned to her deployment, not to the cast. When the cast
       // starts and ends on a pulse, the pulse runs before the cast on the first beat and after its end on the last one,
@@ -97,7 +120,7 @@ function skadi2(bb, chess, def) {
       },
     },
     trait: {
-      install(battle, unit) { // replaces the bard aura: 生命回复速度 normally, tide (true damage + 鼓舞 + self drain) during S3
+      install(battle, unit) { // replaces the bard aura: 生命回复速度 normally, tide (true damage + 鼓舞 + self drain) during S3 (its damage: the skill's onTick)
         unit.mem.noInspire = true; // 自身不受鼓舞影响
         const isInspire = (b) => b.key === 'inspire' || b.status === 'inspire' || b.key.startsWith('inspire:') || b.key.endsWith(':inspire');
         // "海嗣的攻击范围视为自身攻击范围的延伸": an enemy in a 海嗣's range also satisfies her DEFAULT trigger
@@ -122,10 +145,6 @@ function skadi2(bb, chess, def) {
             const val = unit.s.atk * num(bb.atk);
             for (const a of allies) if (a !== unit) inspire(battle, a, val, unit);
             if (n % 2 === 0) {
-              const dmg = unit.s.atk * num(bb.atk_scale);
-              if (dmg > 0) for (const src of [unit, ...toks]) for (const e of enemiesIn(battle, src)) {
-                battle.dealDamage(unit, e, { amount: dmg, type: 'true', isSkill: true, tags: ['skill', 'tide'] });
-              }
               // 流失 hp_ratio of max HP each second (skill text / blackboard). It is ordinary 流失: the tick that
               // reaches 0 knocks her out (loseHp → kill). A 1 HP floor left her deployed after S3 (issue #975).
               const loss = unit.s.maxHp * num(bb.hp_ratio);

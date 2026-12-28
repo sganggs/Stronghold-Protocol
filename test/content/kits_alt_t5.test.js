@@ -394,7 +394,7 @@ test('乌尔比安 S1 必须促成的接触: the anchor drags up to 2 enemies ar
     const h = run({
       defs: { enemies: { enemy_dummy: dummy('enemy_dummy') } },
       units: [entry(id, 'skchr_ulpia_1', { row: 10, col: 3 })],
-      enemies: [{ key: 'enemy_dummy', pos: [10, 4] }, { key: 'enemy_dummy', pos: [10, 6] }, { key: 'enemy_dummy', pos: [11, 6] }, { key: 'enemy_dummy', pos: [9, 9] }],
+      enemies: [{ key: 'enemy_dummy', pos: [10, 4] }, { key: 'enemy_dummy', pos: [10, 6] }, { key: 'enemy_dummy', pos: [10.85, 6] }, { key: 'enemy_dummy', pos: [9, 9] }],
     });
     const u = sel(h, id, 'skchr_ulpia_1');
     const bb = bbOf(u);
@@ -411,6 +411,22 @@ test('乌尔比安 S1 必须促成的接触: the anchor drags up to 2 enemies ar
     assert.equal(front.x, 4);
     done(h);
   }
+});
+
+test('乌尔比安 S1: the net catches enemies touching the 0.8 circle on its target, not one a tile away', () => {
+  const h = run({
+    defs: { enemies: { enemy_dummy: dummy('enemy_dummy') } },
+    units: [entry('chess_char_5_05_a', 'skchr_ulpia_1', { row: 10, col: 3 })],
+    enemies: [{ key: 'enemy_dummy', pos: [10, 4] }, { key: 'enemy_dummy', pos: [10, 6] }, { key: 'enemy_dummy', pos: [11, 6] }],
+  });
+  const u = sel(h, 'chess_char_5_05_a', 'skchr_ulpia_1');
+  const [, on, near] = h.b.enemies;
+  h.step();
+  cast(h, u);
+  h.castHits(u);
+  assert.deepEqual(tagged(h, u, 'anchorPull').map((c) => c.target), [on]);
+  assert.equal(near.y, 11);
+  done(h);
 });
 
 test('乌尔比安 S2 必须维系的界限: never ends; ATK +, max HP +, block +1; T1 heals ×talent_scale', () => {

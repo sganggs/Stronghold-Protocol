@@ -26,6 +26,8 @@ export const S3_THROW = 16 / 30;
 export const S1_CAST = Object.freeze({ time: 53 / 30, hit: 23 / 30 });
 export const ANCHOR_SPEED = 15;
 const THROW_KEY = 'ulpia:s3:throw';
+/** Radius of S1's 捕网 around its target (skchr_ulpia_1 Selector, CircleCollider2D). */
+const S1_NET = 0.8;
 
 export default {
   // ---------------------------------------------------------------------------------------------------------------
@@ -40,7 +42,7 @@ export default {
   // T1 本性的坚守: heal 100 (160 below 50 %) on every hit taken. T2 血脉的哺养: per kill +120 max HP / +30 ATK (×9),
   // other Abyssal Hunters +50 %. Module (elite): healing received ×1.2.
   // S1 必须促成的接触 (instant): the anchor lands on the best enemy of the skill range (beyond his own range, unblocked
-  // first) and drags up to max_target enemies around it (RING1) in front of him (中等力度), atk_scale × ATK phys each;
+  // first) and drags up to max_target enemies around it (S1_NET) in front of him (中等力度), atk_scale × ATK phys each;
   // a 捕网 — ground enemies only ([ASSUMED] like 雪雉's "不对空" net). S3's anchor blast has no such note: it hits air
   // units too [ASSUMED].
   // S2 必须维系的界限 (toggle, 持续时间无限): T1 ×talent_scale, block +1, max HP +, ATK +.
@@ -68,11 +70,11 @@ export default {
           },
           onCast({ battle, unit, targets: [main] }) {
             if (!main) return;
-            const near = battle.foesInRadius(main.x, main.y, RING1).filter((e) => !e.isFlying && !e.s.flags.untargetable && !e.s.flags.sleep)
+            const near = battle.foesInColliderRadius(main.x, main.y, S1_NET).filter((e) => !e.isFlying && !e.s.flags.untargetable && !e.s.flags.sleep)
               .sort((a, b) => (a === main ? -1 : b === main ? 1 : 0) || dist(a, main) - dist(b, main) || a.spawnSeq - b.spawnSeq)
               .slice(0, Math.max(1, num(bb.max_target, 2)));
             const force = num(bb.force, 1);
-            battle.fx('anchor', { x: main.x, y: main.y, id: unit.id, fromX: unit.x, fromY: unit.y, r: RING1 });
+            battle.fx('anchor', { x: main.x, y: main.y, id: unit.id, fromX: unit.x, fromY: unit.y, r: S1_NET });
             for (const e of near) {
               // "中等力度地拖拽至面前": the 捕网's pull uses the 拖拽 rules (PRTS 推与拉 §捕网 "力的大小：同拖拽") —
               // Battle.pullToFront, the official 力度 − 重量 pull
