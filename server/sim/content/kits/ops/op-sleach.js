@@ -255,7 +255,7 @@ export default {
                 battle.dealDamage(unit, e, { amount: atk * scale, type: 'phys', isSkill: true, tags: ['skill', 'sleach:strike'] });
                 if (e.alive && stun > 0) battle.applyStatus(e, 'stun', { duration: stun, source: unit });
               }
-            }, { owner: unit, stopWithSource: true });   // projectile_chr_sleach_s3 `_stopWhenSourceInvalid`
+            }, { owner: unit });
           },
           onTick({ battle, unit, dt }) {
             const f = unit.mem.sleachFlag;

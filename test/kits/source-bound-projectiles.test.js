@@ -46,7 +46,6 @@ const tag = (t) => (c) => !!c.dmg?.tags?.includes(t);
 const CASES = [
   ['妮芙 S2: the bolt', { op: { chessId: 'chess_char_5_22_b' }, pick: (c, hook) => hook === 'damaged' && !!c.dmg.isSkill }],
   ['妮芙 S2 (规程): the bolt', { op: { chessId: 'chess_char_6_10_b', skillIndex: 1 }, pick: (c, hook) => hook === 'damaged' && !!c.dmg.isSkill }],
-  ['琴柳 S3: the flag', { op: diy('chess_char_6_diy1_a', 'char_479_sleach', 2), pick: tag('sleach:strike') }],
   ['提丰 S3: the later arrows of a round', { op: diy('chess_char_6_diy1_a', 'char_2012_typhon', 2), pick: tag('typhon:rain'), later: true }],
   ['克莱门莎 S3: the later bombs of a mark', { op: diy('chess_char_6_diy1_a', 'char_4231_clemnt', 2), pick: tag('clemnt:bomb'), later: true }],
   ['流明 S1: the rain', { op: { chessId: 'chess_char_6_14_b', skillIndex: 0 }, pick: (c, hook) => hook === 'heal' && !!c.opts?.hot, later: true }],
@@ -69,6 +68,13 @@ test('an ordinary shot still lands after its shooter is gone', () => {
   const c = { op: { chessId: 'chess_char_5_22_b', skillIndex: 0 }, pick: (x, hook) => hook === 'damaged' && !!x.dmg.isAttack };
   const [first] = landings(c);
   assert.deepEqual(landings(c, first - 1, (h, u) => h.b.kill(u, null)), [first]);
+});
+
+test('琴柳 S3: the blow of her flag lands all the same', () => {
+  const c = { op: diy('chess_char_6_diy1_a', 'char_479_sleach', 2), pick: tag('sleach:strike') };
+  const all = landings(c);
+  assert.ok(all.length);
+  assert.deepEqual(landings(c, all[0] - 2, (h, u) => h.b.kill(u, null)), all);
 });
 
 test('`stopWithSource` of a timer and of a projectile: dropped with the deployment it came from, kept without it', () => {
