@@ -80,7 +80,7 @@ import {
   remainingRoute, stayRoute, stepToward, setHits, hitCount, lpLoss, blinkForward, canCast, unbalancedNow, nthOf,
   castSlot, attackTurnSkill,
 } from './enemies.js';
-import { clipSpeed } from './enemies/helpers.js';
+import { branchRoute, clipSpeed } from './enemies/helpers.js';
 import { REGULATION_BOSS_KITS } from './regulation-bosses.js';
 import { hypot, powi } from '../detmath.js';
 import { damageAttackType, isHpLoss } from '../attack.js';
@@ -273,13 +273,6 @@ function toGoal(b, x, y, motion = 'WALK') {
   let best = ends[0] ?? [Math.round(y), Math.round(x)], bd = Infinity;
   for (const p of ends) { const d = hypot(p[0] - y, p[1] - x); if (d < bd) { bd = d; best = p; } }
   return { motion, start: [y, x], end: best, checkpoints: [] };
-}
-
-/** The extra route of a template branch's first spawn (or null). */
-function branchRoute(tpl, name) {
-  const br = tpl && tpl.branches && tpl.branches[name];
-  const s = Array.isArray(br) && Array.isArray(br[0]) ? br[0][0] : null;
-  return (s && tpl.extraRoutes && tpl.extraRoutes[s.routeIndex]) || null;
 }
 
 /** Spawn one phase of a template branch. Returns the spawned enemies. The loop stops at MAX_ALIVE_ENEMIES and does not allocate a refusal per extra count. */

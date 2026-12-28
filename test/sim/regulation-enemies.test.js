@@ -656,24 +656,45 @@ test('械 洪流攻势: one 量变之械 on each walkable side of the highest-bl
   }
 });
 
-test('械 洪流攻势: a 量变之械 walks to the operator it was made for before it goes to the end; one made for a high-ground operator goes to the end', () => {
+test('械 洪流攻势: a 量变之械 walks to the operator it was made for and then takes its stage route, by the side of the boss it is on; one made for a high-ground operator takes that route at once', () => {
   const GEAR = 'enemy_9028_acfncb';
-  const make = (row, col, chessId, o = {}) => {
-    const h = fight({ ...o, units: [{ chessId, row, col }], hooks: ['blocked'], timeLimit: 60 });
-    put(h, MECH_2, [9, 12]);
-    h.runUntil(() => living(h, GEAR).length > 0, 32);
+  const lane = (c) => ({ motion: 'WALK', start: [9, c], end: [12, c], checkpoints: [[9, c]] });
+  const GEAR_STAGE = {
+    routes: [], spawns: [], extraRoutes: [lane(3), lane(10)],
+    branches: { left_acfncb: [[{ key: GEAR, routeIndex: 0 }]], right_acfncb: [[{ key: GEAR, routeIndex: 1 }]] },
+  };
+  const legs = (g) => g.route.legs.map((l) => [l.r, l.c]);
+  const make = (row, col, chessId, { boss = [9, 10], ...o } = {}) => {
+    const h = fight({ ...o, setup: (b) => { b.opts.waveTemplate = GEAR_STAGE; }, units: [{ chessId, row, col }], hooks: ['blocked'], timeLimit: 60 });
+    put(h, MECH_2, boss);
+    h.runUntil(() => living(h, GEAR).length > 1, 32);
     const gears = living(h, GEAR);
     assert.ok(gears.length >= 2, 'gears');
     return { h, gears, u: h.allies()[0] };
   };
   {
     const { h, gears, u } = make(9, 8, 't_wall');
-    // the end is on the left (column 2): the gear on the operator's left turns back to it
+    // the route is on the left (column 3): the gear on the operator's left turns back to it
     const left = gears.find((g) => g.x < u.x - 0.5);
     assert.ok(left, 'a gear on the left side');
     assert.ok(h.runUntil(() => !!left.blockedBy, 10), 'it walks into the operator');
     assert.equal(left.blockedBy, u);
-    assert.deepEqual([left.route.legs.at(-1).r, left.route.legs.at(-1).c], h.b.grid.specialTiles('end')[0], 'and has the end as its last leg');
+    for (const g of gears) assert.deepEqual(legs(g), [[9, 8], [9, 3], [12, 3]], 'left of the boss: the left route');
+    assert.equal(h.b.errors.length, 0);
+  }
+  {
+    const { h, gears } = make(9, 8, 't_wall', { boss: [9, 9] });
+    for (const g of gears) assert.deepEqual(legs(g).slice(-2), g.x < 8.5 ? [[9, 3], [12, 3]] : [[9, 10], [12, 10]], 'its column against the boss\'s');
+    assert.ok(gears.some((g) => g.x < 8.5) && gears.some((g) => Math.round(g.x) === 9), 'the boss\'s own column counts as right');
+    assert.equal(h.b.errors.length, 0);
+  }
+  {
+    // a gear of its attack
+    const h = fight({ setup: (b) => { b.opts.waveTemplate = GEAR_STAGE; }, units: [{ chessId: 't_wall', row: 9, col: 9 }] });
+    const e = put(h, MECH, [9, 9]);
+    h.step();
+    h.b.dealDamage(e, h.allies()[0], { amount: 1, type: 'phys', isAttack: true });
+    assert.deepEqual(living(h, GEAR).map(legs), [[[9, 10], [12, 10]]], 'its stage route too');
     assert.equal(h.b.errors.length, 0);
   }
   {
@@ -681,7 +702,7 @@ test('械 洪流攻势: a 量变之械 walks to the operator it was made for bef
     const stage = flatStage({ rows: { 10: '##hrrrrrhrfrrrrrrrf##' } });
     const { h, gears } = make(10, 8, 't_gun', { stage });
     assert.ok(!h.b.grid.walkable(10, 8), 'the operator stands on high ground');
-    for (const g of gears) assert.equal(g.route.legs.filter((l) => !l.final).length, 0, 'straight to the end');
+    for (const g of gears) assert.deepEqual(legs(g), [[9, 3], [12, 3]], 'its stage route alone');
     assert.equal(h.b.errors.length, 0);
   }
 });

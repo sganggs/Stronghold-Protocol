@@ -359,6 +359,13 @@ export function zone(b, { x, y, r, life, iv = 1, kind = 'zone', tick, pick = nul
   return h;
 }
 
+/** The extra route of a wave template branch's first spawn (or null). */
+export function branchRoute(tpl, name) {
+  const br = tpl && tpl.branches && tpl.branches[name];
+  const s = Array.isArray(br) && Array.isArray(br[0]) ? br[0][0] : null;
+  return (s && tpl.extraRoutes && tpl.extraRoutes[s.routeIndex]) || null;
+}
+
 /** Remaining route of an enemy from its current position (for summons / phantoms that continue its path). */
 export function remainingRoute(e) {
   const R = e.route;

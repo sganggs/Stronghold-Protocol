@@ -10,7 +10,7 @@ import { COLS } from '../constants.js';
 import { DIR_VEC } from '../dir.js';
 import { hypot } from '../detmath.js';
 import {
-  hurt, elem, areaAllies, allTargets, lpLoss, canCast, castSlot, watchDeaths,
+  hurt, elem, areaAllies, allTargets, lpLoss, canCast, castSlot, watchDeaths, branchRoute,
 } from './enemies/helpers.js';
 import { skill, blinkForward } from './enemies/archetypes.js';
 
@@ -130,14 +130,17 @@ function squadTargets(b, cap) {
 const SQUAD_SIDES = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 
 /**
- * A 量变之械 on (at.x, at.y): it walks to the tile `via` ([row, col]) of the operator it was made for first, then to the end.
- * An operator's tile that cannot be reached on foot (a high-ground one) is left out of its route.
+ * A 量变之械 on (at.x, at.y): it walks to the tile `via` ([row, col]) of the operator it was made for first, then along the
+ * route the stage has for it: the branch `left_acfncb` when it is in a column left of the boss, else `right_acfncb` (a
+ * template without them: to the end). An operator's tile that cannot be reached on foot (a high-ground one) is left out.
  */
-function spawnGear(b, boss, at, key, via = null) {
+function spawnGear(b, boss, at, key, tpl, via = null) {
   if (!key || !at) return null;
   const route = toEnd(b, at.y, at.x, 'WALK');
+  const own = branchRoute(tpl, Math.round(at.x) < Math.round(boss.x) ? 'left_acfncb' : 'right_acfncb');
+  if (own) { route.end = own.end; route.steps = own.steps ?? own.checkpoints.map((p) => ({ t: 'move', p })); }
   if (via && b.grid.walkable(via[0], via[1]) && b.grid.waypoints(Math.round(at.y), Math.round(at.x), via[0], via[1])) {
-    route.steps = [{ t: 'move', p: via }];
+    route.steps = [{ t: 'move', p: via }, ...(route.steps ?? [])];
   }
   return b.spawnEnemy(key, partOpts(boss, [at.y, at.x], route));
 }
@@ -280,7 +283,7 @@ function applyBound(b, e, aspd) {
 /** 【洪流攻势】 (SommonSquad) on its clip Skill_1 (3.467 s, OnAttack at 2 s), in the attack's turn; the attack interval runs from the clip's end. */
 const MECH_SQUAD = Object.freeze({ atk: true, own: true, clip: 3.467, wind: 2, resets: true });
 
-function kitMech(ab) {
+function kitMech(ab, _e, _b, tpl) {
   const half = ab.t['Armor.hp_ratio'];
   const halfRatio = typeof half === 'number' && half > 0 ? half : 0;
   const cut = tv(ab, 'Armor.damage_scale', 0.5);
@@ -316,7 +319,7 @@ function kitMech(ab) {
       },
       dealt(c, b, e) {
         const t = c.target;
-        if (t) spawnGear(b, e, t, gearKey);
+        if (t) spawnGear(b, e, t, gearKey, tpl);
         if (!(jumps > 0) || !t) return;
         let from = t;
         const seen = new Set([t.id]);
@@ -349,7 +352,7 @@ function kitMech(ab) {
         for (const [dr, dc] of SQUAD_SIDES.slice(0, squadSides)) {
           const r = r0 + dr, c = c0 + dc;
           if (!b.grid.walkable(r, c)) continue;                 // 对应地块不可通行时取消该地块的召唤
-          spawnGear(b, e, { x: c, y: r }, key, [r0, c0]);
+          spawnGear(b, e, { x: c, y: r }, key, tpl, [r0, c0]);
         }
       }
     }, {
