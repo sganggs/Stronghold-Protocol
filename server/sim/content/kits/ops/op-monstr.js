@@ -87,6 +87,7 @@ const RETURN_UNDEAD = 1;
 /** How often a waiting 重构体 tries to come back once ready. */
 const RETRY = 0.1;
 
+const CHAR = 'char_4179_monstr';
 /** On a unit: + her id. */
 const T2_KEY = 'talent:monstr:aspd';
 const PROSTS_ATK_KEY = 'talent:monstr:prostsAtk';
@@ -246,7 +247,7 @@ export default {
             for (const t of prostsOf(battle, unit)) if (!t.alive && !t.removed) t.mem.readyAt = battle.time;
           }, { owner: unit });
         } },
-        { install(battle, unit) { // 战术协同: every heal of hers ⇒ target and herself ASPD + (×talent_scale under S2)
+        { install(battle, unit) { // 战术协同: every heal of hers ⇒ target and herself ASPD + (×talent_scale under S2); healing a Mon3tr, the target only
           const d = num(t1.buff_duration), v0 = num(t1.attack_speed);
           if (!(d > 0) || !(v0 > 0)) return;
           battle.on('heal', (c) => {
@@ -254,7 +255,7 @@ export default {
             const v = v0 * (skillOn(unit, S2) ? num(b2.talent_scale, 1) : 1);
             const give = (x) => battle.applyStrongest(x, `${T2_KEY}:${unit.id}`, { duration: d, value: v, mods: (a) => ({ aspd: a }), source: unit });
             give(c.target);
-            if (c.target !== unit && unit.alive) give(unit);
+            if (c.target.def?.charId !== CHAR && unit.alive) give(unit);
           }, { owner: unit });
         } },
       ],

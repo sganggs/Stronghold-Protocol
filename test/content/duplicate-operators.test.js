@@ -340,6 +340,17 @@ test('Mon3tr T2 战术协同: the ASPD bonuses of two copies add up; each one\'s
   done(h);
 });
 
+test('Mon3tr T2 战术协同: healing another Mon3tr speeds up the healed one only', () => {
+  const pick = diy('char_4179_monstr', 0);
+  const h = field([{ uid: 1, diy: pick, row: 10, col: 3 }, { uid: 2, diy: pick, row: 9, col: 3 }]);
+  const [a, b] = [h.unit(1), h.unit(2)], up = a.def.talents.find((t) => t.bb.attack_speed).bb.attack_speed;
+  b.hp = 1;
+  h.b.heal(a, b, 10);
+  close(b.s.aspd - b.base.aspd, up, 'healed');
+  close(a.s.aspd - a.base.aspd, 0, 'healer');
+  done(h);
+});
+
 test('迷迭香 感知稳定: a caster picked by two copies holds both ATK bonuses, each copy her own', () => {
   const id = 'chess_char_6_12_a', caster = 'chess_char_4_14_a';
   const h = field([{ uid: 1, chessId: id, row: 10, col: 3 }, { uid: 2, chessId: id, row: 9, col: 3 }, { uid: 3, chessId: caster, row: 11, col: 3 }]);
