@@ -94,6 +94,7 @@ Base stats (from data): `maxHp, atk, def, res` (0–100), `aspd` (100 base), `ba
 - `interval = bat × (1 + ΣbatPct) × 100 / aspd` (blackboard `base_attack_time` is treated as `batPct`, e.g. −0.3 → 70%).
 - Changing `maxHp` keeps the HP **ratio**.
 - Stats are rounded only for display; the sim keeps floats.
+- `movePct`: the "+X%" move speed gains add up, `moveSpeed = (base + ΣmoveFlat) × (1 + ΣmovePct) × ΠmoveMul`.
 
 **Elite (精锐) chess** have their own stats in data (golden chess id). The module bonus is already folded into data stats by build-data.
 
