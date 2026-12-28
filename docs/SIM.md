@@ -746,7 +746,7 @@ one of n and a half counts as n + 1.
 Moments a kit times itself, all from the client's prefabs and templates:
 - 车尔尼 S2 stops attacking `interval` s (18.6) into the skill and deals its closing burst 0.5 s later, on those in reach as it stopped; the ATK stacks stay until the skill ends at 20 s.
 - 雪猎's 裂云兽 lands (damage, 寒冷) 0.1 s after the skill starts, whatever the distance.
-- 复奏 S2's three strikes land 1.2, 1.6 and 2 s after the cast's strike frame, each with the enemies around its target then; the DoT is one an
+- 复奏 S2's three strikes leave a tick apart and land 1.2, 1.6 and 2 s after that, each with the enemies around its target then; the DoT is one an
   enemy, prolonged by a further strike.
 - 圣约送葬人 S3 ends in a blow of its own clip: 1 s without attacks or SP, the skill's ATK and its stacks kept, striking every enemy it attacked on
   frame 12. A stun or 缴械 cuts it. The extra strike of his talent follows the first by 2 ticks, 4 in S2 and S3, fewer as his attacks speed up.

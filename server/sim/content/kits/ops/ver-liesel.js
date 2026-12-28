@@ -4,8 +4,8 @@
 
 /** [ASSUMED] 溅射范围扩大 has no radius in the chess blackboard. 夕 S1 uses 1.7 for the same words (PRTS 溅射半径扩大至1.7). */
 const LIESEL_SPLASH = 1.7;
-/** S2's strikes land this long after they leave, whatever the distance (projectile_chr_liesel_s2_1 … _3 `_lifeTime`); the last two leave a tick later. */
-const LIESEL_FLIGHT = Object.freeze([1.2, 1.6 + TICK, 2 + TICK]);
+/** S2's strikes land this long after they leave, whatever the distance (projectile_chr_liesel_s2_1 … _3 `_lifeTime`); each leaves a tick after the one before. */
+const LIESEL_FLIGHT = Object.freeze([1.2, 1.6 + TICK, 2 + 2 * TICK]);
 
 import { TICK } from '../../../constants.js';
 import { enemiesInGrid, num, talentBb, up } from '../shared/tier1.js';
