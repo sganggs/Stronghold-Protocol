@@ -81,8 +81,7 @@ const stacked = (g) => (g.mem.morphsStacks ?? 0) > 0;
 const NIGHT_RULES = new WeakSet();
 /**
  * The 噩梦 rules, once per battle and with no owner: the 噩梦 is the enemy's own (buff_table nightmare counts the damage its
- * holder takes and refuses 沉睡; morphs_s_2[nightmare_listener] keeps the ATK on the same unit), so both hold on after 莫菲丝
- * has left the field.
+ * holder takes and refuses 沉睡), so both hold on after 莫菲丝 has left the field. The splash of a wake is hers (wakeSplash).
  */
 function installNightRules(battle) {
   if (NIGHT_RULES.has(battle)) return;
@@ -268,10 +267,10 @@ export default {
       for (let i = 0; i < crashes; i++) crash(battle, unit, at);
     };
 
-    /** The wake of a 噩梦: radius 1.0 at 300 % of the ATK recorded on entry, whether 莫菲丝 is still on the field or not. */
+    /** The wake of a 噩梦: radius 1.0 at 300 % of the ATK recorded on entry, while 莫菲丝 is on the field. */
     const wakeSplash = (battle, unit, enemy, atk) => {
       const scale = num(b2['attack@wake_atk_scale']);
-      if (!(scale > 0)) return;
+      if (!(scale > 0) || !up(unit)) return;
       const amount = atk * scale;
       for (const e of battle.foesInRadius(enemy.x, enemy.y, WAKE_RADIUS, true)) {
         if (e.alive) battle.dealDamage(unit, e, { amount, type: 'arts', isSkill: true, ignoreSleep: true, tags: ['skill', 'morphs:wake'] });
