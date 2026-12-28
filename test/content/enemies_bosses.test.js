@@ -3186,6 +3186,27 @@ test('假想敌：铳 最终之罚: charges at the highest-DEF ground unit, tram
   assert.ok(h.unit('t_wall2').stats.taken >= e.s.atk * tb('enemy_9017_achunt', '3.atk_scale') - 1e-6, 'trampled on the way');
 });
 
+test('假想敌：铳: a hit stopped by a shield or dodged still adds its erosion', () => {
+  const ratio = tb('enemy_9017_achunt', '1.ep_damage_ratio');
+  const h = bossArena({ units: [{ chessId: 't_wall', row: 10, col: 5 }, { chessId: 't_wall2', row: 10, col: 7 }], chess: { t_wall: WALL('t_wall', { def: 300 }) } });
+  h.step();
+  const e = put(h, 'enemy_9017_achunt', [3, 10], { tag: 'boss' }), w = h.unit('t_wall2');
+  h.b.addBuff(w, { key: 't:shield', persist: true, shieldHits: 99 });
+  assert.ok(h.runUntil(() => h.eventsOf('fx').some((f) => f[1] === 'charge'), 30));
+  assert.ok(h.runUntil(() => w.elem[EROSION] > 0, 8));
+  assert.equal(w.stats.taken, 0);
+  assert.equal(w.elem[EROSION], e.s.atk * ratio, 'the charge');
+  for (const guard of [{ shieldHits: 99 }, { mods: { dodgePhys: 1, dodgeArts: 1 } }]) {
+    const g = bossArena({ units: [{ chessId: 't_wall', row: 10, col: 5 }] });
+    g.step();
+    const gun = put(g, 'enemy_9017_achunt', [3, 6], { tag: 'boss', mods: { speedMul: 0 } }), u = g.unit('t_wall');
+    g.b.addBuff(u, { key: 't:guard', persist: true, ...guard });
+    assert.ok(g.runUntil(() => u.elem[EROSION] > 0, 10));
+    assert.equal(u.stats.taken, 0);
+    assert.equal(u.elem[EROSION], gun.s.atk * ratio, 'the attack');
+  }
+});
+
 test('假想敌：铳 (h07_02 override) never uses 最终之罚 in the regular boss round', () => {
   const h = bossArena({ units: [{ chessId: 't_wall', row: 10, col: 5 }], setup(b) { b.enemyOverrides = W.act1autochess_h07_02.overrides; } });
   h.step();
