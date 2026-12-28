@@ -210,12 +210,13 @@ function installShared(battle) {
 }
 
 /**
- * S1's barrier on `holder`: max(what is left of `source`'s S1 barrier, `amount`) — the old one cleared first (PRTS S1 备注) — losing a fixed
- * initial / `dur` every second until it is gone (tocka_s1[shield] triggerInterval 1).
+ * S1's barrier on `holder`: max(old, `amount`), `source`'s own old one cleared first (PRTS S1 备注) — losing a fixed initial / `dur`
+ * every second until it is gone (tocka_s1[shield] triggerInterval 1). `old` counts only when `source` has a barrier there,
+ * and is what is left of the oldest S1 barrier on the holder, another 冻河's included.
  */
 function barrier(battle, holder, amount, dur, source) {
   const old = holder.findBuff(BARRIER + source.id);
-  const total = Math.max(amount, old ? old.shield : 0);
+  const total = Math.max(amount, old ? holder.buffs.find((b) => b.key.startsWith(BARRIER)).shield : 0);
   if (old) battle.removeBuff(holder, old);
   if (!(total > 0)) return;
   const step = dur > 0 ? total / dur : 0;

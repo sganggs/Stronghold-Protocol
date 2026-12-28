@@ -377,6 +377,33 @@ test('冻河 S1 一无所有之人: a hit fires the effects of both copies; the 
   done(h);
 });
 
+test('冻河 S1 一无所有之人: a new barrier takes the higher of her new amount and what is left of the oldest one there', () => {
+  const pick = diy('char_4244_tocka', 0);
+  const h = field([{ uid: 1, diy: pick, row: 10, col: 3 }, { uid: 2, diy: pick, row: 9, col: 3 }, { uid: 3, chessId: 'chess_char_1_02_a', row: 10, col: 5 }]);
+  const [a, b, x] = [h.unit(1), h.unit(2), h.unit(3)];
+  const barrier = (u) => held(x, 'tocka:s1:barrier').find((y) => y.source === u);
+  const fire = (u) => {
+    x.hp = x.s.maxHp * 0.5;
+    u.skill.setSpTotal(999);
+    assert.ok(h.runUntil(() => x.findBuff(`tocka:s1:${u.id}`), 5));
+    rest(u);
+    const left = held(x, 'tocka:s1:barrier')[0]?.shield;
+    h.b.dealDamage(foe(h, 10, 9), x, { amount: 1, type: 'true' });
+    return left;
+  };
+  const full = a.s.atk * a.skill.bb.shield_atk_scale;
+  fire(a);
+  barrier(a).shield = 3 * full;
+  const oldest = barrier(a);
+  fire(b);
+  close(barrier(b).shield, full, 'her first one there: her own amount');
+  oldest.shield = 3 * full;
+  const left = fire(b);
+  assert.ok(left > 2 * full);
+  close(barrier(b).shield, left, 'the first copy\'s is the oldest', 1e-3);
+  done(h);
+});
+
 test('夜莺 S2 法术护盾: the RES bonuses of two copies add up; each goes with its own copy\'s last barrier', () => {
   const pick = diy('char_179_cgbird', 1);
   const h = field([{ uid: 1, diy: pick, row: 10, col: 3 }, { uid: 2, diy: pick, row: 9, col: 3 }, { uid: 3, chessId: 'chess_char_1_02_a', row: 10, col: 4 }]);
