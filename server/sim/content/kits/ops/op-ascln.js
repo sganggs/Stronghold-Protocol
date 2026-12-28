@@ -69,6 +69,8 @@ const ADJ4 = Object.freeze([[1, 0], [-1, 0], [0, 1], [0, -1]]);
 const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 /** Buff key of 死亡拘审 on an enemy (one, shared by every 阿斯卡纶; its source is the first one). */
 export const DREAD_KEY = 'ascln:dread';
+/** Buff key of AMB-Y's mark on an enemy: its source heals as the enemy is knocked out. One per enemy too, of the first who wears the module. */
+export const HEAL_KEY = 'ascln:heal';
 
 /**
  * The S2 kill circle's visual (ascln_buff_01). `data.fx` is display only: nothing in the damage reads it.
@@ -100,6 +102,11 @@ function noteDread(battle, src, e, buff, dur) {
  */
 export function addDread(battle, src, e, tb, visual = false) {
   if (!e || !e.alive || e.side !== 'enemy' || !hasHp(e)) return null;
+  if (num(tb.hp_ratio) > 0) {
+    const life = num(tb.debuff_duration, 25), mark = e.findBuff(HEAL_KEY);
+    if (mark) mark.timeLeft = mark.duration = Math.max(mark.timeLeft, life);
+    else battle.addBuff(e, { key: HEAL_KEY, duration: life, source: src, data: { ratio: num(tb.hp_ratio) }, tags: ['talent'] });
+  }
   const old = e.findBuff(DREAD_KEY);
   if (old) tb = old.data.tb;
   const max = Math.max(1, Math.floor(num(tb.max_stack_cnt, 3)));
@@ -215,15 +222,15 @@ export default {
             if (ctx.source !== unit || !up(unit) || !d || !d.isAttack || !e || e.side !== 'enemy' || d.type === 'element') return;
             addDread(battle, unit, e, t0);
           }, { owner: unit });
-          const mine = (e) => e.findBuff(DREAD_KEY)?.source === unit;
+          const mine = (e, key) => { const b = e.findBuff(key); return b?.source === unit ? b : null; };
           battle.on('death', (ctx) => {
             const u = ctx.unit;
             if (u === unit) { // 自身退场后，所有已施加的本天赋效果将立刻结束
-              for (const e of battle.enemies) if (mine(e)) battle.removeBuff(e, DREAD_KEY);
+              for (const e of battle.enemies) for (const key of [DREAD_KEY, HEAL_KEY]) if (mine(e, key)) battle.removeBuff(e, key);
               return;
             }
-            const hr = num(t0.hp_ratio);
-            if (hr > 0 && u.side === 'enemy' && ctx.reason === 'killed' && up(unit) && mine(u)) battle.heal(unit, unit, unit.s.maxHp * hr, { self: true });
+            const mark = u.side === 'enemy' && ctx.reason === 'killed' && up(unit) ? mine(u, HEAL_KEY) : null;
+            if (mark) battle.heal(unit, unit, unit.s.maxHp * mark.data.ratio, { self: true });
           }, { owner: unit });
         } },
         { install(battle, unit) { // 噬光残影: ASPD +10, +6 with 高台 among the four tiles next to her

@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
 import { KITTED_CHARS, OPERATOR_KITS, KITS } from '../../server/sim/content/kits/index.js';
 import { diyPool, validateDiyPicks } from '../../shared/diy.js';
-import { DREAD_KEY, DREAD_TAG, addDread } from '../../server/sim/content/kits/ops/op-ascln.js';
+import { DREAD_KEY, DREAD_TAG, HEAL_KEY, addDread } from '../../server/sim/content/kits/ops/op-ascln.js';
 
 const load = (f) => JSON.parse(readFileSync(new URL(`../../data/${f}.json`, import.meta.url), 'utf8'));
 const CHESS = load('chess');
@@ -344,5 +344,28 @@ test('T1 死亡拘审 of two 阿斯卡纶: one effect on an enemy, three layers 
   assert.equal(dread().length, 0, 'gone with the first one');
   addDread(h.b, v, e, tb);
   assert.deepEqual(dread().map((b) => [b.source, b.data.n]), [[v, 1]], 'then the other\'s own');
+  done(h);
+});
+
+test('AMB-Y of the second of two 阿斯卡纶: the 死亡拘审 is the first one\'s, the heal hers', () => {
+  const other = { uid: 2, diy: { slot: SLOT[6], charId: ASC, skillIndex: 0, uniEquipId: AY }, elite: true, row: 11, col: 5 };
+  const { h, u } = field({ others: [other] });
+  const v = h.unit(2);
+  for (const a of [u, v]) { noSkill(h, a); a.atkCd = 1e9; a.hp = 100; }
+  const plain = formOf(5, false).talents.find((t) => t.index === 0).bb;
+  const y = modOf(6, AY).talentChanges.find((t) => t.talentIndex === 0).bb;
+  const e = h.spawn('enemy_dummy', { pos: [10, 6] }), f = h.spawn('enemy_dummy', { pos: [10, 7] });
+  h.step();
+  for (const x of [e, f]) { addDread(h.b, u, x, plain); addDread(h.b, v, x, y); }
+  assert.equal(e.findBuff(DREAD_KEY).source, u);
+  assert.equal(e.findBuff(HEAL_KEY).source, v);
+  const n0 = h.hooksOf('heal').length;
+  h.b.kill(e, null);
+  const heals = h.hooksOf('heal').slice(n0);
+  assert.deepEqual(heals.map((c) => c.target), [v], 'only she heals');
+  approx(heals[0].amount, v.s.maxHp * 0.1);
+  h.b.kill(v, null);
+  assert.equal(f.findBuff(HEAL_KEY), null, 'the mark leaves with her');
+  assert.ok(f.findBuff(DREAD_KEY), 'the first one\'s goes on');
   done(h);
 });
