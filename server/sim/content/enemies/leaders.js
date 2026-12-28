@@ -148,7 +148,7 @@ function kitLeaderMisc(key, ab, e) {
           b.after(C4_FUSE, () => { b.fx('explode', { x, y, r: C4_RADIUS, kind: 'c4' }); for (const u of targetAndArea(t, areaAllies(b, e2, x, y, C4_RADIUS))) hurt(b, e2, u, e2.s.atk * (s.bb.atk_scale ?? 1), 'phys'); });
         }
       }, { icd, cond: (b, e2) => low(e2) === isLow && targetsNear(b, e2, s.bb.range_radius ?? e2.base.rangeRadius).length > 0, turn: attackSkillOf(key, 'C4') }),
-      tick(b, e2, a, dt) { if (low(e2) !== isLow) a.left += dt; } });
+      tick(b, e2, a) { if (low(e2) === isLow) a.held = null; else a.left = a.held ??= a.left; } });
       return s ? [c4(false, 1, null), c4(true, 3, 0)] : [];
     }
     case 'enemy_1509_mousek': {

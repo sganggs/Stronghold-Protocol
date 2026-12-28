@@ -1078,6 +1078,25 @@ test('W places up to three C4 charges below half HP', () => {
   }
 });
 
+test('W: the C4 cooldown of the form she is not in stands still, under 迟钝 too', () => {
+  for (const slow of [1, 0.6]) {
+    const h = fight();
+    h.step();
+    const e = put(h, 'enemy_1504_cqbw', [9, 5]), max = e.s.maxHp;
+    h.b.addBuff(e, { key: 'test:slow', persist: true, mods: { slowDownMul: slow } });
+    const [high, low] = e.mem.ab.list.filter((a) => a.sk?.prefabKey === 'C4' || a.sk === e.mem.ab.sk.C4);
+    h.run(5);
+    assert.ok(near(low.left, 0, 0.05), `${low.left}`);
+    e.hp = max * 0.5;
+    h.run(0.1);
+    const left = high.left;
+    assert.ok(left > 3);
+    h.run(5);
+    assert.ok(near(high.left, left, 0.05), `${high.left}, not ${left}`);
+    assert.equal(h.b.errors.length, 0);
+  }
+});
+
 test('W keeps one C4 cooldown per form: the low-HP one is ready at once, and the other one waits', () => {
   const h = fight({ units: [[9, 3], [9, 7], [11, 5]].map(([row, col], uid) => ({ uid, row, col, chessId: 't_wall' })) });
   h.step();
