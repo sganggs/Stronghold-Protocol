@@ -1,7 +1,7 @@
 // server/sim/content/kits/ops/ver-cuttle.js — 安哲拉 (char_218_cuttle), 第一期 (DESIGN §35.22.9).
 // 优先攻击防御力最低 is the longrange profile. The distance scale is the elite trait blackboard (same shape as 伊芙利特).
-// 天赋「编入队伍时…」 is a deck buff (disableOverride): the 【深海猎人】 operators of her player's squad have it all battle, she and
-// they standing or not, and each 安哲拉 of the squad adds her own. [ASSUMED]「编入队伍」is the board, not the bench.
+// 天赋「编入队伍时…」 is a deck buff (disableOverride): every 【深海猎人】 operator on the field has it all battle, she and
+// they standing or not, a teammate's too, and each 安哲拉 of a squad, on the board or in the 整备区, adds her own.
 
 import { hypot } from '../../../detmath.js';
 import { num, talentBb, traitBb, up } from '../shared/tier1.js';
@@ -31,18 +31,19 @@ function cuttle(_bb, chess, def) {
   });
   return {
     skills, skill,
+    squad(battle, piece) {
+      if (!aspd) return;
+      const key = `cuttle:abyss:${piece}`;
+      const give = (a) => {
+        if (!isOp(a) || !isAbyssal(a) || a.findBuff(key)) return;
+        battle.addBuff(a, { key, mods: { aspd }, persist: true, allowDead: true, tags: ['talent'] });
+      };
+      const all = () => battle.allyUnits.forEach(give);
+      if (battle.started) all();
+      else battle.on('battleStart', all);
+      battle.onArrival(give);
+    },
     install(battle, unit) {
-      if (aspd) {
-        const key = `cuttle:abyss:${unit.id}`;
-        const give = (a) => {
-          if (!isOp(a) || a.ownerId !== unit.ownerId || !isAbyssal(a) || a.findBuff(key)) return;
-          battle.addBuff(a, { key, mods: { aspd }, persist: true, allowDead: true, source: unit, tags: ['talent'] });
-        };
-        const squad = () => battle.allyUnits.forEach(give);
-        if (battle.started) squad();
-        else battle.on('battleStart', squad, { owner: unit });
-        battle.on('deploy', (c) => give(c.unit), { owner: unit });
-      }
       const ds = num(tb.damage_scale);
       if (ds > 0 && tb.max_dist != null) {
         const lo = num(tb.min_dist), hi = num(tb.max_dist, 4);

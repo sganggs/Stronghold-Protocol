@@ -10,7 +10,7 @@ import { SkillRuntime } from '../skills.js';
 import { resolveProfile } from '../professions.js';
 import { normalizeToken } from '../simdata.js';
 import { isPotential, isCultivate } from '../../../shared/potential.js';
-import { setupUnitKit } from '../content/index.js';
+import { setupUnitKit, squadPiece } from '../content/index.js';
 import { installTraitAttackSpeed } from '../content/traitMods.js';
 import { clone } from './util.js';
 
@@ -297,6 +297,7 @@ export class BattlePlayers {
       if (t && typeof t.install === 'function') this._safe(() => t.install(this, u), 'talent.install', u);
     }
     if (typeof u.kit.install === 'function') this._safe(() => u.kit.install(this, u), 'kit.install', u);
+    if (typeof u.kit.squad === 'function') this._safe(() => u.kit.squad(this, squadPiece(u.ownerId, u.uid, u.id)), 'kit.squad', u);
     // trait lines the ENGINE owns for every operator (content/traitMods.js: the module attack-speed riders whose
     // condition is a pure function of the field — 「攻击范围内存在N名及以上敌人时攻击速度+X」). Runs after kit.install:
     // a kit that implements its own line for this trait is never double-counted — traitMods.js refuses every condition

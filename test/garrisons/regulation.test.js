@@ -623,6 +623,14 @@ test('battle input carries the bench only when a board piece has a switch garris
   assert.equal(ps.battleInput().bench, undefined, 'default tables have no switch key');
 });
 
+test('battle input carries the bench while 安哲拉 is in the 整备区', () => {
+  const s = setup();
+  const id = Object.keys(RAW.chess).find((k) => RAW.chess[k].charId === 'char_218_cuttle' && k.endsWith('_a'));
+  give(s.m, s.ps, 'chess_char_1_06_a', 'board', [10, 4]);
+  give(s.m, s.ps, id, 'hand');
+  assert.deepEqual(s.ps.battleInput().bench.map((u) => u.chessId), [id]);
+});
+
 test('enemykilled in range: one layer per enemy, the cap holds, a knocked-out carrier skips', () => {
   const h = battle(
     [{ id: 'op', g: ['garrison_01_a'], row: 10, col: 4, bonds: ['lethaniaShip'] }],

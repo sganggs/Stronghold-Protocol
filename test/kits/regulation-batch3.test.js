@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadData } from '../../server/data.js';
 import { DataSource } from '../../server/sim/simdata.js';
-import { setGameData } from '../../server/sim/content/support/index.js';
+import { fieldBenchEntry, setGameData } from '../../server/sim/content/support/index.js';
 import { moduleBb, num, skillBbOf, skillRec, talentBb, traitBb } from '../../server/sim/content/kits/shared/tier1.js';
 import { descOf } from '../../server/sim/content/kits/shared/version.js';
 import { textCount } from '../../shared/plugins/textNumber.js';
@@ -415,6 +415,32 @@ test('安哲拉: the squad\'s 【深海猎人】 ASPD holds with her off the fie
   two.run(1);
   close(gain(two, two.unit(2)), 2 * v);
   noErrors(two);
+});
+
+test('安哲拉: in the 整备区 she gives the ASPD too, on the operators of every player, and once when she comes in from there', (t) => {
+  const id = 'char_218_cuttle', ghost = 'char_143_ghost';
+  const v = num(talentBb(chess(id), 0).attack_speed);
+  const gain = (u) => u.buffs.filter((b) => b.key.startsWith('cuttle:abyss')).reduce((n, b) => n + b.mods.aspd, 0);
+  use(t);
+  const piece = { uid: 9, kind: 'chess', chessId: chessId(id), idx: 0, dir: 'RIGHT', items: [], bonds: [] };
+  const h = makeBattle({
+    data: DATA, seed: 1, timeLimit: 20, autoFinish: false, enemies: [foe('enemy_b3b', R, C + 4)],
+    players: [
+      { playerId: 'p1', seat: 0, units: [op(1, id, R, C), op(2, ghost, R + 1, C)], bench: [piece] },
+      { playerId: 'p2', seat: 1, units: [op(3, ghost, R + 2, C)] },
+    ],
+  });
+  h.step();
+  close(gain(h.unit(2)), 2 * v);
+  close(gain(h.unit(3)), 2 * v);
+  const her = h.unit(1);
+  h.b.retreat(her, { permanent: true });
+  const u = fieldBenchEntry(h.b, her, piece);
+  assert.ok(u);
+  h.step();
+  close(gain(h.unit(2)), 2 * v);
+  close(gain(u), 2 * v);
+  noErrors(h);
 });
 
 test('Miss.Christine: feast on a burst, spirit pulses, and a knock-out stops the spirit', (t) => {
