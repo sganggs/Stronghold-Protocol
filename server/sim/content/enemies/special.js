@@ -2,7 +2,7 @@
 // …) and their part of KITS (split from content/enemies.js).
 
 import { ALLY_COLLIDER_RADIUS } from '../../constants.js';
-import { canTargetAlly, areaSelectable } from '../../targeting.js';
+import { aggroCmp, canTargetAlly, areaSelectable } from '../../targeting.js';
 import { periodicDamage } from '../../attack.js';
 import {
   BOOM_RADIUS, nthOf, stOf, T, elem, hurt, targetsNear, allTargets, areaAllies, areaAlliesInTiles, byPriority,
@@ -26,10 +26,11 @@ import { stepOf, STEP_PER_TICK } from '../../../../shared/plugins/steps.js';
 const CHIMERA_AURA_RADIUS = 1.2, CHIMERA_AURA_EVERY = 0.5;
 
 /** 自行炮 Cannon (PRTS 高准度伦蒂尼姆城防自行炮 技能 "以攻击范围内生命上限最高的我方单位为中心，生成9格的炮击区域，6s内每0.5s对炮击
- *  区域中生命比例最高的我方单位进行攻击…(最多进行10次攻击)"): shot interval (s), shot cap. The shell goes up on the OnAttack of the clip
+ *  区域中生命比例最高的我方单位进行攻击…(最多进行10次攻击)"): interval (s) at which its shell picks a target,
+ *  how long the shell lasts, and its hits; a pick that finds nobody is none of them. The shell goes up on the OnAttack of the clip
  *  Skill (`CANNON_WIND` s into its 10 s), its first shot an interval later (`_waitFirstPeriod`); a shot lays the buff enemy_stmgun_s on its
  *  target, whose one trigger is the damage `CANNON_DELAY` s later. 备注: during the skill animation 失衡免疫 + 晕眩 / 冻结 / 浮空 / 沉睡免疫. */
-const CANNON_EVERY = 0.5, CANNON_SHOTS = 10, CANNON_WIND = 4.033, CANNON_DELAY = 0.2;
+const CANNON_EVERY = 0.5, CANNON_LIFE = 6, CANNON_HITS = 10, CANNON_WIND = 4.033, CANNON_DELAY = 0.2;
 
 const CANNON_IMMUNE = Object.freeze(['stun', 'freeze', 'cold', 'levitate', 'sleep']);
 
@@ -342,13 +343,15 @@ export const SPECIAL_KITS = Object.freeze({
     const inRange = (b, e) => allTargets(b, e).filter((a) => hypot(a.x - e.x, a.y - e.y) <= (e.base.rangeRadius || 0) + ALLY_COLLIDER_RADIUS + 1e-9);
     return [skill(ab.sk.Cannon, (b, e, a) => {
       const { r0, c0 } = a.aimed;
-      for (let i = 1; i <= CANNON_SHOTS; i++) b.after(i * CANNON_EVERY, () => {
-        if (!e.alive) return;
+      let hits = 0;
+      for (let t0 = CANNON_EVERY; t0 < CANNON_LIFE - 1e-9; t0 += CANNON_EVERY) b.after(t0, () => {
+        if (!e.alive || hits >= CANNON_HITS) return;
         // each shot picks inside the 9-tile zone (格子判定): an area selection — a 迷彩 ally may be shot, an unblocking 隐匿
         // one not (areaSelectable; it used to skip 迷彩 like a normal attack)
         const t = b.allies().filter((u) => areaSelectable(e, u) && Math.abs(Math.round(u.y) - r0) <= 1 && Math.abs(Math.round(u.x) - c0) <= 1)
-          .sort((p, q) => q.hpRatio - p.hpRatio)[0];
+          .sort((p, q) => q.hpRatio - p.hpRatio || aggroCmp(p, q))[0];
         if (!t) return;
+        hits++;
         b.fx('explode', { x: t.x, y: t.y, r: 0.5, kind: 'cannon' });
         b.after(CANNON_DELAY, () => { if (t.alive) hurt(b, e, t, e.s.atk * (ab.sk.Cannon.bb.atk_scale ?? 0), 'arts'); }, { owner: e });
       }, { owner: e });
@@ -357,7 +360,7 @@ export const SPECIAL_KITS = Object.freeze({
       turn: {   // the attack's turn (DESIGN §35.52)
         ...attackSkillOf('enemy_1273_stmgun_2', 'Cannon'), wind: CANNON_WIND,
         aim(b, e, a) {
-          const lock = inRange(b, e).sort((p, q) => q.s.maxHp - p.s.maxHp)[0];
+          const lock = inRange(b, e).sort((p, q) => q.s.maxHp - p.s.maxHp || aggroCmp(p, q))[0];
           const r0 = Math.round(lock.y), c0 = Math.round(lock.x), ab2 = e.mem.ab;
           b.fx('telegraph', { x: c0, y: r0, r: 1.5, dur: a.castLeft, kind: 'cannon' });
           b.addBuff(e, { key: 'ab:cannon', persist: true, flags: { noDisplace: true } });

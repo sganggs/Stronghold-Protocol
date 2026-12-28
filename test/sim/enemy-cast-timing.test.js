@@ -153,6 +153,22 @@ test('高准度伦蒂尼姆城防自行炮: the shell of its 10 s cast goes up a
   assert.equal(h.b.errors.length, 0);
 });
 
+test('高准度伦蒂尼姆城防自行炮: the shell lasts 6 s; a pick that finds nobody is no hit of its 10, and of equal HP ratios the latest deployed operator is picked', () => {
+  const h = field({ units: [{ chessId: 't_wall', row: 9, col: 5 }, { chessId: 't_wall', row: 10, col: 5 }] });
+  const e = put(h, 'enemy_1273_stmgun_2', [9, 7]), sk = skillOf(e, 'Cannon'), hits = [], [, late] = h.allies();
+  ticks(h, () => sk.casts === 1);
+  const at = h.b.tickCount - 1, on = (t) => { while (h.b.tickCount - at < t) h.step(); };
+  h.b.on('damaged', (c) => { if (c.source === e) hits.push([h.b.tickCount - at, c.target]); });
+  on(145);
+  assert.deepEqual(hits, [[143, late]]);
+  hits.length = 0;
+  const hide = (u) => h.b.addBuff(u, { key: 'test', duration: 1, flags: { untargetable: true } });
+  h.allies().forEach(hide);   // the picks 2 and 3, in ticks 152 and 167
+  on(300);
+  assert.deepEqual(hits.map((x) => x[0]), Array.from({ length: 8 }, (_, i) => 188 + 15 * i), 'to the 11th pick, 5.5 s after the shell went up');
+  assert.equal(h.b.errors.length, 0);
+});
+
 test('“复仇者”: 冲锋 — it stands for a 17-frame clip, then the speed comes; a stun cuts the clip, but not after its 重生', () => {
   for (const reborn of [false, true]) {
     const h = field({ units: [{ chessId: 't_wall', row: 9, col: 5 }] });
