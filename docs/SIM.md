@@ -221,6 +221,10 @@ piece with 耀骑士临光's or 历阵锐枪芬's 特质, 卡西米尔 6 (`bonde
 leaves, on its tile and facing as it did; `Battle.onArrival` gives it the bonds, strategies, cards, 特质 and equipment (§37.555). Without `bench`
 (tests, the Studio) a bond switch fields the bare chess of `contentInfo.handPieces`.
 
+The bench is sent while 黍 is on the board or in the 整备区 too: her 四名【岁】 are counted once as the battle starts, in both, and the ATK and SP
+then go to every operator on the field, whoever falls or comes in later (`squad(battle, piece)` of a kit, run for the operators of both;
+`piece` names the piece). 【统御号令】 counts the elites for each elite as it takes the field: an arrival with the one it replaces, without itself.
+
 ### Regulation command inputs
 
 Command-enabled `PlayerBattleInput` adds `commandEffectId` (the live band effect), `commandMarks` (uid/tile targets,

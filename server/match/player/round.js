@@ -243,8 +243,15 @@ function bondNeedsBench(ps) {
   });
 }
 
+/** 黍 on the board or in the hand: her 四名【岁】 are counted in both, and she counts from both (kits/ops/op-shu.js). */
+function shuCountsBench(ps) {
+  const isShu = (piece) => piece?.kind === 'chess'
+    && (ps.diyPickOf(piece.id)?.charId ?? (ps.fieldsStandIn(piece.id) ? null : ps.gd.chess(piece.id)?.charId)) === 'char_2025_shu';
+  return ps.hand.some(isShu) || boardOrder(ps.board).some((x) => isShu(x.piece));
+}
+
 function boardNeedsBench(ps) {
-  if (bondNeedsBench(ps)) return true;
+  if (bondNeedsBench(ps) || shuCountsBench(ps)) return true;
   for (const { piece } of boardOrder(ps.board)) {
     if (!piece || piece.kind !== 'chess') continue;
     const rec = ps.gd.chess(piece.id);

@@ -97,25 +97,32 @@ test('「编入队伍时，所有…」 talents reach an arrival of that kind: �
   }
 });
 
-test('统御号令: an elite arrival takes the bonus of the opening count, a normal one nothing', () => {
-  const d = data([plain('arr_kz', ['kazimierzShip'])]);
+test('统御号令: an elite takes the count of the line-up it comes into, with the one it replaces and without itself; the others keep theirs', () => {
+  const kz = plain('arr_kz', ['kazimierzShip']), kzElite = { ...kz, chessId: 'arr_kz_e', baseId: 'arr_kz', isGolden: true };
+  const d = data([kz, kzElite]);
   const band = Object.values(D.bands).find((b) => JSON.stringify(b).includes('act2autochess_band3_buff'));
-  const key = `band:${band.bandId}`;
-  for (const [id, opening, elites] of [['chess_char_3_12_b', 'chess_char_1_18_b', 1], ['chess_char_3_12_a', 'chess_char_1_18_b', 1], ['chess_char_3_12_b', 'chess_char_1_18_a', 0]]) {
-    const own = entry(77, 5, D.chess[id]);
-    const h = field(d, { bandId: band.bandId, bonds: { kazimierzShip: on(6) }, bondEffectOverrides: EGIR2, bench: [own],
-      units: [{ uid: 1, chessId: 'arr_kz', row: 10, col: 4 }, { uid: 2, chessId: opening, row: 12, col: 8 }] });
+  /** The elites each one counted, as `fell` operators are replaced by `bench` ones in turn. */
+  const run = (board, bench) => {
+    const h = field(d, { bandId: band.bandId, bonds: { kazimierzShip: on(6) }, bondEffectOverrides: EGIR2,
+      bench: bench.map((id, i) => entry(77 - i, 9 - i, d.chess[id])), units: board.map((chessId, i) => ({ uid: 1 + i, chessId, row: 10, col: 4 + i })) });
     h.step();
-    const held = byUid(h, 2).findBuff(key)?.mods;
-    assert.equal(!!held, elites === 1);
-    h.b.kill(byUid(h, 1));
-    assert.ok(byUid(h, 77)?.deployed);
-    assert.deepEqual(byUid(h, 77).findBuff(key)?.mods, D.chess[id].isGolden ? held : undefined, id);
+    const one = h.b.allyUnits.map((u) => u.findBuff(`band:${band.bandId}`)?.mods.atkPct).find(Boolean) / board.filter((id) => d.chess[id].isGolden).length;
+    const counts = () => h.b.allyUnits.filter((u) => !u.removed).map((u) => [u.uid, Math.round((u.findBuff(`band:${band.bandId}`)?.mods.atkPct ?? 0) / one)]);
+    const out = [counts()];
+    bench.forEach((_, i) => {
+      h.b.kill(byUid(h, 1 + i));
+      assert.ok(byUid(h, 77 - i)?.deployed);
+      out.push(counts());
+    });
     assert.equal(h.b.errorCount, 0, JSON.stringify(h.b.errors));
-  }
+    return out;
+  };
+  assert.deepEqual(run(['arr_kz', 'arr_kz', 'arr_kz_e'], ['arr_kz_e', 'arr_kz_e']),
+    [[[1, 0], [2, 0], [3, 1]], [[2, 0], [3, 1], [77, 1]], [[3, 1], [77, 1], [76, 2]]], 'two normal ones replaced by elites');
+  assert.deepEqual(run(['arr_kz_e', 'arr_kz_e'], ['arr_kz', 'arr_kz_e']), [[[1, 2], [2, 2]], [[2, 2], [77, 0]], [[77, 0], [76, 1]]], 'an elite by a normal one, then by an elite');
 });
 
-test('黍 四名【岁】: an arrival takes the talent and may be the fourth; 黍 herself may be it', () => {
+test('黍 四名【岁】: counted once as the battle starts, on the board and in the 整备区, 黍 herself too', () => {
   // 岁 pieces without the talents of 年 / 夕 …, so whatever they hold is 黍's
   const sui = (n, bonds = []) => plain(`arr_sui_${n}`, bonds, { charId: ['char_2014_nian', 'char_2015_dusk', 'char_2026_yu', 'char_2023_ling'][n] });
   const shuId = Object.keys(D.chess).find((id) => D.chess[id].charId === 'char_2025_shu');
@@ -135,11 +142,42 @@ test('黍 四名【岁】: an arrival takes the talent and may be the fourth; �
     assert.equal(h.b.errorCount, 0, JSON.stringify(h.b.errors));
     return [before, holds()];
   };
-  assert.deepEqual(run(['arr_shu', 'arr_sui_0', 'arr_sui_1', 'arr_sui_2'], 'chess_char_3_12_a'), [[1, 2, 3, 4, 5], [2, 3, 4, 5, 77]], 'any operator');
-  assert.deepEqual(run(['arr_shu', 'arr_sui_0', 'arr_sui_1'], 'arr_sui_3'), [[], [2, 3, 4, 77]], 'the fourth 岁');
-  assert.deepEqual(run(['arr_sui_0', 'arr_sui_1', 'arr_sui_2'], 'arr_shu'), [[], [2, 3, 4, 77]], '黍 last');
+  assert.deepEqual(run(['arr_shu', 'arr_sui_0', 'arr_sui_1', 'arr_sui_2'], 'chess_char_3_12_a'), [[1, 2, 3, 4, 5], [2, 3, 4, 5, 77]], 'any arrival takes it');
+  assert.deepEqual(run(['arr_shu', 'arr_sui_0', 'arr_sui_1'], 'arr_sui_3'), [[1, 2, 3, 4], [2, 3, 4, 77]], 'the fourth 岁 in the 整备区');
+  assert.deepEqual(run(['arr_sui_0', 'arr_sui_1', 'arr_sui_2'], 'arr_shu'), [[1, 2, 3, 4], [2, 3, 4, 77]], '黍 in the 整备区');
   assert.deepEqual(run(['arr_shu', 'arr_sui_0', 'arr_sui_1'], 'chess_char_3_12_a'), [[], []], 'three are not enough');
-  assert.deepEqual(run(['arr_shu', 'arr_sui_0'], 'arr_sui_2', 'arr_sui_3'), [[], []], 'the one that left does not count');
+  assert.deepEqual(run(['arr_shu', 'arr_sui_0', 'arr_sui_1'], 'chess_char_3_12_a', 'arr_sui_3'), [[1, 2, 3, 4], [2, 3, 4, 77]], 'one of the four falls and is replaced');
+});
+
+test('黍 四名【岁】: each player counts the own squad, the operators of both on the field take it', () => {
+  const sui = (n) => plain(`arr_sui_${n}`, [], { charId: ['char_2014_nian', 'char_2015_dusk', 'char_2026_yu'][n] });
+  const shuId = Object.keys(D.chess).find((id) => D.chess[id].charId === 'char_2025_shu');
+  const d = data([plain('arr_kz', []), sui(0), sui(1), sui(2)]);
+  const holds = (a, b) => {
+    const side = (playerId, seat, ids) => ({ playerId, seat, side: 'L', colOffset: 0, bonds: {}, units: ids.map((chessId, i) => ({ uid: 10 * (seat + 1) + i, kind: 'chess', chessId, row: 9 + 2 * seat, col: 4 + i })) });
+    const h = makeBattle({ seed: 3, data: d, timeLimit: 90, autoFinish: false, players: [side('p1', 0, a), side('p2', 1, b)] });
+    h.step();
+    assert.equal(h.b.errorCount, 0, JSON.stringify(h.b.errors));
+    return h.b.allyUnits.filter((u) => u.findBuff('talent:shu:sui')).length;
+  };
+  assert.equal(holds([shuId, 'arr_sui_0', 'arr_sui_1', 'arr_sui_2'], ['arr_kz']), 5);
+  assert.equal(holds([shuId, 'arr_sui_0'], ['arr_sui_1', 'arr_sui_2']), 0);
+});
+
+test('the battle input carries the 整备区 while 黍 is on the board or in it', () => {
+  const shuId = Object.keys(D.chess).find((id) => D.chess[id].charId === 'char_2025_shu' && id.endsWith('_a'));
+  const h = makeMatch({ mode: 'solo', difficulty: 'HARD', modeId: 'mode_single_12', seed: 70, registry: createRegistry({ log: QUIET }), fake: true, data: D }).start();
+  h.toPrep(1, { band: 'band_sarkazb' });
+  const ps = h.ps('p_0');
+  for (const [where, other] of [['board', 'hand'], ['hand', 'board']]) {
+    for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
+    ps.board.clear();
+    ps.hand.fill(null);
+    give(h.m, ps, 'chess_char_1_06_a', other, other === 'board' ? [10, 4] : undefined);
+    assert.equal(ps.battleInput().bench, undefined);
+    give(h.m, ps, shuId, where, where === 'board' ? [10, 4] : undefined);
+    assert.deepEqual(ps.battleInput().bench.map((u) => u.chessId), [where === 'hand' ? shuId : 'chess_char_1_06_a']);
+  }
 });
 
 test('阿戈尔_2: the arrival is a member and is replaced in turn, three times in all, each on its first knock-out', () => {

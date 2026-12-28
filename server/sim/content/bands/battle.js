@@ -31,8 +31,8 @@
 //                                               elite or not) stand on the field get ATK +atk
 //   act2autochess_band3_buff  伊奥莱塔 统御号令 at combat start n = elite operators on the field ⇒ every elite operator
 //                                               ATK +atk_per_cnt × n, HP +max_hp_per_cnt × n (all 直接乘算);
-//                                               an elite operator fielded during the battle takes the same numbers
-//                                               ([ASSUMED] n stays the count at combat start)
+//                                               an elite operator fielded during the battle takes n of the line-up as it
+//                                               comes in: with the one it replaces, without itself; n of the others stays
 //   auto_chess_change_map     Touch 外勤医疗    "所有玩家场地上出现一名<预备干员-医疗>": once selected in this match, its
 //                                               retained team grant gives every player's field the map character of the
 //                                               variant whose common_condition holds for that player's elites on the field
@@ -227,12 +227,17 @@ const BY_KEY = {
     const a = num(p.atk_per_cnt), h = num(p.max_hp_per_cnt);
     if (!(a > 0 || h > 0)) return;
     battle.on('battleStart', () => {
-      const elites = deployedOps(battle, ps.playerId).filter(isElite);
-      const n = elites.length;
-      if (!n) return;
-      const mods = directMods({ atk: a * n, hp: h * n });
-      for (const u of elites) passiveBuff(battle, u, keyOf(bandId), mods);
-      battle.onArrival((u) => { if (u.ownerId === ps.playerId && isElite(u)) passiveBuff(battle, u, keyOf(bandId), mods); });
+      let line = deployedOps(battle, ps.playerId);
+      const give = (u) => {
+        const n = line.filter(isElite).length;
+        if (n && isElite(u)) passiveBuff(battle, u, keyOf(bandId), directMods({ atk: a * n, hp: h * n }));
+      };
+      line.forEach(give);
+      battle.onArrival((u) => {
+        if (u.ownerId !== ps.playerId) return;
+        give(u);
+        line = [...line.filter((x) => !(x.removed && x.tileR === u.tileR && x.tileC === u.tileC)), u];
+      });
     });
   },
 };
