@@ -6,7 +6,7 @@
 // Official numbers are read from the enemy record. Points with no blackboard are marked [ASSUMED].
 
 import { hypot, sin, cos } from '../../detmath.js';
-import { ALLY_COLLIDER_RADIUS, PROJECTILE_SPEEDS, MOVE_SCALE } from '../../constants.js';
+import { ALLY_COLLIDER_RADIUS, PROJECTILE_SPEEDS, MOVE_SCALE, TICK } from '../../constants.js';
 import { canTargetAlly, areaSelectable } from '../../targeting.js';
 import { isHpLoss } from '../../attack.js';
 import { attackWindup } from '../../ai.js';
@@ -74,18 +74,20 @@ function nearestAlly(b, src, from, range, seen) {
 
 // --- CRITIC ----------------------------------------------------------------------------------------------
 
-/** 战线推进者: the first attack after each block has ATK ×sheltr ×(1+atk), before DEF. PowerHit is not a cooldown. */
+/** 战线推进者: PowerHit adds `atk` to the ATK percentage bonuses for the first attack after each block.
+ *  enemy_chghmr_t gates DmgUp.sheltr_atk_scale on the target's trap_sheltr_mode_0[effect] (PRTS: 封阻物 / 作战专用掩体).
+ *  [ASSUMED] No such cover in the official pools. Custom cover mechanics are outside this kit. */
 function kitChghmr(ab) {
-  const sheltr = tv(ab, 'DmgUp.sheltr_atk_scale', 2.5);
   const atk = bb(ab.sk.PowerHit, 'atk', 0.8);
   return [{
     sil: true,
     blocked(c, b, e, a) { a.armed = true; },
-    hitOut(c, b, e, a) {
-      if (!a.armed || !c.dmg || !c.dmg.isAttack) return;
+    before(c, b, e, a) {
+      if (!a.armed) return;
       a.armed = false;
-      c.dmg.amount *= sheltr * (1 + atk);
+      b.addBuff(e, { key: 'reg:powerhit', duration: TICK, mods: { atkPct: atk } });
     },
+    attack(c, b, e) { b.removeBuff(e, 'reg:powerhit'); },
   }];
 }
 
@@ -189,11 +191,10 @@ function kitSnslime(ab, e) {
   return [deathBoom({ scale, r, status: cold > 0 ? { key: 'cold', dur: cold } : null })];
 }
 
-/** 冰原卫法者: silenced death boom (cold and freeze); unbalanced self HP loss is not silenced. */
+/** 冰原卫法者: silenced death boom (enemy_krgrg_boom applies cold only); unbalanced self HP loss is not silenced. */
 function kitKrgrg(ab) {
   const scale = tv(ab, 'boom.atk_scale', 1);
   const cold = tv(ab, 'boom.cold', 0);
-  const freeze = tv(ab, 'boom.freeze', 0);
   const bleed = tv(ab, 'unbalanced_bleed.damage', 0);
   const iv = tv(ab, 'unbalanced_bleed.interval', 0.066);
   return [
@@ -205,7 +206,6 @@ function kitKrgrg(ab) {
           if (scale > 0) hurt(b, e, u, e.s.atk * scale, 'arts');
           if (!u.alive) continue;
           if (cold > 0) b.applyStatus(u, 'cold', { duration: cold, source: e });
-          if (freeze > 0 && u.alive) b.applyStatus(u, 'freeze', { duration: freeze, source: e });
         }
       },
     },
@@ -222,25 +222,26 @@ function kitKrgrg(ab) {
   ];
 }
 
-/** 寻路者信使: one headshot (handbook ammo cap; no ammo key), then melee. */
+/** 寻路者信使: one headshot (handbook ammo cap; no ammo key), then melee. The round is spent as the shot leaves, whether or not it
+ *  lands. A hit disarms and silences the target for `headshot_disarmed_duration`. */
 function kitMtrbty(ab) {
   const scale = tv(ab, 'shotbuff.attack@headshot_atk_scale', 1.5);
   const disarm = tv(ab, 'shotbuff.attack@headshot_disarmed_duration', 15);
-  const sp = tv(ab, 'shotbuff.attack@headshot_sp', -1);
+  // headshot_sp is the round the shooter itself pays (enemy_mtrbty_sp_reduce on the owner): a.shot, the attack it went with.
   const trap = tv(ab, 'shotbuff.attack@headshot_trapdamage', 5000);
   return [{
-    hitOut(c, b, e, a) {
-      if (a.spent || !c.dmg || !c.dmg.isAttack) return;
-      a.spent = true;
-      c.dmg.mul *= scale;
+    attack(c, b, e, a) {
+      if (a.shot != null) return;
+      a.shot = c.attackId;
       e.profile.melee = true;
     },
+    hitOut(c, b, e, a) {
+      if (c.dmg.isAttack && (a.shot ?? c.dmg.attackId) === c.dmg.attackId) c.dmg.mul *= scale;
+    },
     dealt(c, b, e, a) {
-      if (a.paid || !c.target) return;
-      a.paid = true;
+      if (!c.target || (a.shot ?? c.dmg.attackId) !== c.dmg.attackId) return;
       const u = c.target;
-      if (disarm > 0 && u.alive) b.applyStatus(u, 'disarm', { duration: disarm, source: e });
-      if (u.skill && sp !== 0) u.skill.sp = Math.max(0, (u.skill.sp ?? 0) + sp);
+      if (disarm > 0 && u.alive) for (const s of ['disarm', 'silence']) b.applyStatus(u, s, { duration: disarm, source: e });
       if (trap > 0 && u.kind === 'device' && u.alive) hurt(b, e, u, trap, 'arts');
     },
   }];
@@ -682,7 +683,8 @@ function kitDkmage(ab) {
 function kitDsfull(ab) {
   const p1 = tv(ab, '0.prob1', 0.2);
   const p2 = tv(ab, '0.prob2', 0.5);
-  const mul = tv(ab, '0.move_speed', 2);
+  // dsfull_tr_1[speed_up]: a MULTIPLIER modifier, so move_speed 2 is +200% on the child.
+  const pct = tv(ab, '0.move_speed', 2);
   const cnt = tv(ab, '0.cnt', 1);
   return [{
     death(c, b, e) {
@@ -696,16 +698,17 @@ function kitDsfull(ab) {
       const route = remainingRoute(e);
       const kids = spawnChildren(b, e, key, cnt, { pos, route });
       for (let i = 0; i < kids.length; i++) {
-        b.addBuff(kids[i], { key: 'reg:fast', persist: true, mods: { moveMul: mul } });
+        b.addBuff(kids[i], { key: 'reg:fast', persist: true, mods: { movePct: pct } });
       }
     },
   }];
 }
 
 /**
- * “左手”泰特斯: reborn() plus a silenced ATK cut on the highest-ATK ally. The cut shows on that operator as the 'weaken'
- * status icon (round 83: a report said it did not seem to work — it did, with nothing drawn on the operator; the official
- * skill keeps wind_buff_01 on its target meanwhile). Its value stays the additive atkPct of the blackboard.
+ * 锋盔骑士团学徒 / “左手”泰特斯: reborn() plus a silenced ATK cut on the highest-ATK ally. The cut shows on that operator
+ * as the 'weaken' status icon (round 83: a report said it did not seem to work — it did, with nothing drawn on the
+ * operator; the official skill keeps wind_buff_01 on its target meanwhile). lfkght_s[weaken] is a FINAL_SCALER modifier:
+ * it scales the ATK left after the percentage bonuses.
  */
 function kitLfkght(ab) {
   const sk = ab.sk.AtkDesWeaken;
@@ -718,7 +721,7 @@ function kitLfkght(ab) {
         if (!best || u.s.atk > best.s.atk || (u.s.atk === best.s.atk && u.id < best.id)) best = u;
       }
       if (!best) return;
-      b.addBuff(best, { key: 'reg:weaken', duration: bb(sk, 'duration', 25), mods: { atkPct: bb(sk, 'atk', -0.5) }, visible: true, status: 'weaken' });
+      b.addBuff(best, { key: 'reg:weaken', duration: bb(sk, 'duration', 25), mods: { atkMul: 1 + bb(sk, 'atk', -0.5) }, visible: true, status: 'weaken' });
       // cosmetic fx (round 87): enemy_lfkght_skill_01_hit on that ally. No state and no RNG.
       b.fx('lfkghtHit', { x: best.x, y: best.y, id: e.id, target: best.id });
     }, { sil: true }),
@@ -779,7 +782,7 @@ function kitAcpara(ab) {
       if (c.reason !== 'killed' || !v || v === e || v.side !== 'enemy' || !key) return;
       if (v.defId === key) return;
       if (hypot(v.x - e.x, v.y - e.y) > radius + 1e-9) return;
-      spawnChildren(b, e, key, 1, { pos: [v.y, v.x], route: remainingRoute(e) });
+      spawnChildren(b, e, key, 1, { pos: [v.y, v.x], route: remainingRoute(v) });
     },
   }];
 }
@@ -795,7 +798,7 @@ function kitAcblk(ab) {
     {
       tick(b, e) {
         for (const u of auraAllies(b, e, e.x, e.y, radius)) {
-          if (u.kind !== 'op') continue;
+          if (u.kind !== 'op' && u.kind !== 'token') continue;
           auraBuff(b, u, 'reg:blockdown', 0.25, { blockCnt: block }, null, true);
         }
       },
@@ -832,15 +835,65 @@ function kitAcrefd(ab) {
       sil: true,
       death(c, b, e) {
         if (c.reason !== 'killed' || !(bonus > 0)) return;
-        let best = null;
+        let best = null, distance = Infinity;
         for (const o of b.enemiesInRadius(e.x, e.y, radius)) {
           if (!o.alive || o === e) continue;
-          if (!best || o.s.res < best.s.res || (o.s.res === best.s.res && o.id < best.id)) best = o;
+          const d = hypot(o.x - e.x, o.y - e.y);
+          if (!best || o.s.res < best.s.res || (o.s.res === best.s.res && d < distance)) {
+            best = o;
+            distance = d;
+          }
         }
-        if (best) b.addBuff(best, { key: 'reg:res', persist: true, mods: { resFlat: bonus } });
+        // projectile_enemy_acrefd flies at speed 4; acrefd[magic-resistance] does not override itself, so each impact adds a permanent stack.
+        if (best) b.addProjectile({ from: e, target: best, speed: 4, source: e, onHit({ target }) {
+          b.addBuff(target, { key: 'reg:res', persist: true, refresh: 'stack', maxStacks: Infinity, mods: { resFlat: bonus } });
+        } });
       },
     },
   ];
+}
+
+/**
+ * 聆风猎手's landing tile (enemy_shkrbt_blink_check, AssignNearestReachableTileToBB from the hunter around the damage's source):
+ * of the nine tiles around its attacker, the attacker's own included, the one nearest to the hunter with a path to the exit,
+ * by row then column; never the exit. `_checkOnSameTile`: null when that is the tile the hunter stands on.
+ */
+function hunterLanding(b, e, source) {
+  const [er, ec] = remainingRoute(e).end;
+  const row = Math.round(source.y), col = Math.round(source.x);
+  let best = null, distance = Infinity;
+  for (let r = row - 1; r <= row + 1; r++) for (let c = col - 1; c <= col + 1; c++) {
+    const dy = r - e.y, dx = c - e.x, d = dy * dy + dx * dx;
+    if (d >= distance || (r === er && c === ec) || !b.grid.groundPassable(r, c) || b.grid.tile(r, c).key === 'tile_end'
+      || !b.grid.findPath(r, c, er, ec)) continue;
+    best = [r, c];
+    distance = d;
+  }
+  return best && best[0] === Math.round(e.y) && best[1] === Math.round(e.x) ? null : best;
+}
+
+function kitShkrbt(ab) {
+  const sk = ab.sk.Blink;
+  return [{
+    taken({ source }, b, e, a) {
+      if (!source?.alive || source.side !== 'ally' || e.blockedBy || e.hp <= 0 || !canCast(e, false, b)) return;
+      if (b.time < (a.ready ?? 0)) return;
+      const tile = hunterLanding(b, e, source);
+      if (!tile) return;
+      a.ready = b.time + sk.cd;
+      castSlot(b, e, sk);
+      // enemy_shkrbt_blink (BlinkNode): 0.25 s to vanish, 0.25 s to appear on the landing tile, protected throughout.
+      b.addBuff(e, { key: 'reg:hunterBlink', duration: 0.5,
+        flags: { noMove: true, noDisplace: true, disarm: true, invulnerable: true, unblockable: true } });
+      b.after(0.25, () => {
+        if (!e.alive) return;
+        const fx = e.x, fy = e.y;
+        [e.y, e.x] = tile;
+        if (e.route) e.route.pts = null;
+        b.fx('blink', { x: e.x, y: e.y, id: e.id, fx, fy });
+      }, { owner: e });
+    },
+  }];
 }
 
 /** “模拟宝藏”: a hostage when the enemy record itself is spawned. It does not attack (applyWay NONE)
@@ -1634,6 +1687,13 @@ export const REGULATION_KITS = Object.freeze({
   enemy_1191_krgrg_2: same(kitKrgrg),
   enemy_1064_snsbr: kitSnsbr,
   enemy_1067_snslime_2: kitSnslime,
+  // 寻路者狙击手: enters with one round (sp.initSp 1, increment 0) and never refills it.
+  enemy_1213_mtrsnp: (ab) => [{
+    before(c, b, e, a) { a.loaded = !a.spent; a.spent = true; },
+    hitOut(c, b, e, a) {
+      if (a.loaded && c.dmg.isAttack) c.dmg.amount *= tv(ab, 'shotbuff.attack@headshot_atk_scale', 1);
+    },
+  }],
   enemy_1219_mtrbty: kitMtrbty,
   enemy_1409_bdguad_2: kitBdguad,
   enemy_1429_lrwzrd: kitLrwzrd,
@@ -1674,6 +1734,7 @@ export const REGULATION_KITS = Object.freeze({
   enemy_1104_lfkght: same(kitLfkght),
   enemy_1103_wdkght_2: kitWdkght,
   enemy_1133_harchn: kitHarchn,
+  enemy_2135_shkrbt: kitShkrbt,
   enemy_1133_harchn_2: same(kitHarchn),
   enemy_1131_sbeast: same(kitHarchn),
   enemy_1131_sbeast_2: same(kitHarchn),

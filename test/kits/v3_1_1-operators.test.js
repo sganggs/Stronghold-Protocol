@@ -450,6 +450,23 @@ test('swire elite INS-X scales attacks against enemies she does not block', () =
 // ---------------------------------------------------------------------------------------------------------------
 // chess-id moves, 存折, 合成, tokens, 莫菲丝
 
+test('影役 reduces the block count of a selectable 小自在', () => {
+  const h = makeBattle({
+    data: new DataSource(V31), autoFinish: false, seed: 1,
+    units: [{ chessId: 'chess_char_6_17_b', row: 10, col: 4, uid: 1 }],
+  });
+  h.step();
+  h.spawn('enemy_1007_slime', { pos: [10, 5], mods: { hpMul: 100, speedMul: 0 } });
+  const dragon = () => h.b.allyUnits.find((x) => x.defId === 'token_10015_dusk_drgn' && x.alive);
+  assert.ok(h.runUntil(dragon, 5));
+  const t = dragon();
+  const block = t.s.blockCnt;
+  assert.ok(block > 0);
+  h.spawn('enemy_9034_acblk', { pos: [t.tileR + 1, t.tileC], mods: { speedMul: 0 } });
+  h.run(0.3);
+  assert.equal(t.s.blockCnt, block - 1);
+});
+
 test('moved chess ids resolve to the operator who holds them on that version', () => {
   const v31 = new DataSource(V31);
   const v3 = new DataSource(V3);

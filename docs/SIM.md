@@ -821,7 +821,7 @@ damageReduction, reductionGroup, injury(event), observeInjury(event), injuryPrio
 
 **Mod keys** — additive: `atkFlat atkPct atkFinal defFlat defPct hpFlat hpPct hpFinal resFlat aspd batPct blockCnt rangeExtend
 artsAttackAddition defIgnoreFlat defIgnorePct resIgnoreFlat resIgnorePct dodgePhys dodgeArts spRecoveryFlat maxTargets taunt hpRegen
-hpRegenRatio spCostFlat moveFlat massFlat blockRadiusScale` (重量 levels: 失重 = `massFlat: −1`; never edit `base.massLevel`;
+hpRegenRatio spCostFlat moveFlat movePct massFlat blockRadiusScale` (重量 levels: 失重 = `massFlat: −1`; never edit `base.massLevel`;
 `blockRadiusScale` = 阻挡半径倍率 − 1, the air-block radius of §1.2; `artsAttackAddition` = 法术攻击加算, added to an arts
 hit's attack at the target's calculation, design/engine.md §5.5);
 multiplicative: `atkMul defMul hpMul resMul moveMul dmgDealtMul dmgTakenMul physTakenMul artsTakenMul trueTakenMul
@@ -881,6 +881,8 @@ rather than earliest is [ASSUMED]. Known deviation [ASSUMED]: an earlier revisio
 while the unit's own instance lasts, so it would lapse 3 s after the first hit and return with the next arts hit —
 whereas an equal-value hit here refreshes the instance to a fresh 3 s; slightly stronger (at most one attack interval
 of coverage per 3 s), kept because the current wording no longer says so (feedback after 0.1.0).
+
+The death blast of 冰原卫法者 and 冰原御法者 applies cold once. A second cold application can freeze the target.
 
 | key | effect | value |
 |---|---|---|
@@ -1008,6 +1010,8 @@ Amounts include the caller's authored attack scale. `calculation: 'base'` (defau
 calculation; `precomputed` skips source calculation but retains target calculation and DEF/RES; `resolved` skips
 calculation events and DEF/RES. Precomputed does not mean source-less, undodgeable or immune to target effects.
 Fixed DEF/RES penetration is subtracted and clamped at zero before percentage penetration.
+
+战线推进者 adds `PowerHit.atk` to its ATK percentage bonuses for its first strike after each block. A blocking operator does not qualify for `sheltr_atk_scale`.
 
 HP damage follows guards (including sleep/selectability), legacy `hit`, permitted calculation events, numerical
 calculation, `damageOutput`, `damageBeforeApply`, `damageApplying`, the mode hit-limit check, ordered injury
