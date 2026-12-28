@@ -55,8 +55,8 @@ const MCM_RANGE = 2.5, MCM_BOMB_DELAY = 2.17;
  *  one used. Until 0.1.3: any unit within 1.5, 隐匿 / 迷彩 ones included. */
 const RUSH_RADIUS = 3;
 
-/** W's C4: its fuse [ASSUMED] and the radius of its mark (display only). */
-const C4_FUSE = 1, C4_MARK = 0.5;
+/** W's C4: its fuse (s) and the radius of its mark (display only). */
+const C4_FUSE = 3.2, C4_MARK = 0.5;
 
 /** 鼠王 【唱沙】 cross reach and 【沙狱】 "及其周围" radius [ASSUMED]. */
 const DRIFT_REACH = 1, SANDSTORM_RADIUS = 1;

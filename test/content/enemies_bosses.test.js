@@ -1922,7 +1922,9 @@ test(`${nm('enemy_1504_cqbw')}: C4 blasts (ATK×${skb('enemy_1504_cqbw', 'C4').b
   h.step();
   const e = put(h, 'enemy_1504_cqbw', [10, 7]);
   e.profile.noAttack = true;
-  h.run(skb('enemy_1504_cqbw', 'C4').initCooldown + 1.2);
+  h.run(skb('enemy_1504_cqbw', 'C4').initCooldown + 3.1);
+  assert.equal(h.unit('t_wall').stats.taken, 0, 'a 3.2 s fuse');
+  h.run(0.3);
   approx(h.unit('t_wall').stats.taken, e.s.atk * skb('enemy_1504_cqbw', 'C4').bb.atk_scale);
 });
 
@@ -1931,7 +1933,7 @@ test(`${nm('enemy_1504_cqbw')}: a C4 strikes the unit it sits on, not the one be
   h.step();
   const e = put(h, 'enemy_1504_cqbw', [10, 7]);
   e.profile.noAttack = true;
-  h.run(skb('enemy_1504_cqbw', 'C4').initCooldown + 1.2);
+  h.run(skb('enemy_1504_cqbw', 'C4').initCooldown + 3.4);
   const taken = h.allies().map((u) => u.stats.taken).sort((p, q) => p - q);
   approx(taken[0], 0);
   approx(taken[1], e.s.atk * skb('enemy_1504_cqbw', 'C4').bb.atk_scale);
