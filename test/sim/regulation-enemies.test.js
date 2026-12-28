@@ -1107,24 +1107,32 @@ test('无畏掷弹兵: once, the first damage while not silenced and not blocked
   assert.equal(h.b.errors.length + blocked.b.errors.length, 0);
 });
 
-test('内测版自助出餐终端: a moving helper at 3 s and another at 8 s', () => {
+test('内测版自助出餐终端 stands 2.5 s for each cast, a helper comes out 0.9 s in, and the next cast is 5 s after the end', () => {
   const h = fight({ defs: { enemies: V11.enemies, chess: CHESS } });
   h.step();
-  h.spawn('enemy_10077_mpbarr', { pos: [9, 12], route: { motion: 'WALK', start: [9, 12], end: [9, 2], steps: [{ t: 'wait', s: 30 }] } });
-  const cars = [];
-  h.b.on('enemySpawn', ({ enemy }) => { if (enemy.defId === 'enemy_10073_mpcar') cars.push(enemy); });
-  h.run(2.9);
-  assert.equal(cars.length, 0);
-  h.run(0.2);
-  assert.equal(cars.length, 1);
-  h.run(5);
-  assert.equal(cars.length, 2);
-  assert.ok(cars[0].x < 12, 'the helper does not take the terminal\'s wait');
-  h.b.applyStatus(living(h, 'enemy_10077_mpbarr')[0], 'silence', { duration: 6 });
+  const e = h.spawn('enemy_10077_mpbarr', { pos: [9, 12], route: { motion: 'WALK', start: [9, 12], end: [9, 2], steps: [{ t: 'move', p: [9, 7] }, { t: 'wait', s: 30 }] } });
+  const from = h.b.time;
+  const cars = [], at = [];
+  h.b.on('enemySpawn', ({ enemy }) => { if (enemy.defId === 'enemy_10073_mpcar') { cars.push(enemy); at.push(h.b.time - from); } });
+  h.run(3.1);
+  const x = e.x;
+  assert.ok(x < 12);
+  h.run(2.3);
+  assert.equal(e.x, x, 'it stands for the cast');
+  assert.ok(cars[0].x < x, 'the helper walks on');
+  h.run(0.5);
+  assert.ok(e.x < x);
+  h.run(6);
+  assert.equal(at.length, 2);
+  for (const [i, t] of [3.9, 11.4].entries()) assert.ok(Math.abs(at[i] - t) < 0.1, `${at[i]}`);
+  // the third cast, at 18 s, is silenced before its helper: none, and 5 s of cooldown from there
+  h.run(18.5 - (h.b.time - from));
+  h.b.applyStatus(e, 'silence', { duration: 1 });
   h.run(5.5);
-  assert.equal(cars.length, 2, 'silence stops the skill');
+  assert.equal(at.length, 2);
   h.run(1);
-  assert.equal(cars.length, 3);
+  assert.equal(at.length, 3);
+  assert.ok(Math.abs(at[2] - 24.4) < 0.1, `${at[2]}`);
   assert.equal(h.b.errors.length, 0);
 });
 

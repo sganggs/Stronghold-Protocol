@@ -6,7 +6,7 @@
 // Official numbers are read from the enemy record. Points with no blackboard are marked [ASSUMED].
 
 import { hypot, sin, cos } from '../../detmath.js';
-import { ALLY_COLLIDER_RADIUS, PROJECTILE_SPEEDS, MOVE_SCALE } from '../../constants.js';
+import { ALLY_COLLIDER_RADIUS, PROJECTILE_SPEEDS, MOVE_SCALE, TICK } from '../../constants.js';
 import { canTargetAlly, areaSelectable } from '../../targeting.js';
 import { isHpLoss } from '../../attack.js';
 import { attackWindup } from '../../ai.js';
@@ -1499,19 +1499,40 @@ function kitNsbomb(ab) {
   }];
 }
 
+/** 内测版自助出餐终端's cast: the length of its clip and when the helper comes out, in s. */
+const MPBARR_CLIP = 2.5, MPBARR_RELEASE = 0.9;
+
 /**
- * 内测版自助出餐终端 (enemy_10077_mpbarr): skill Spawn (`initCooldown` 3, `cooldown` 5, silenceable) puts one 迷茫的修理小助手
- * (`enemy_key`) on its spot, blocked or not. The helper takes the terminal's remaining route without its waits (buff
- * template enemy_mpbarr_summon: IgnoreAllButMoveCp). [ASSUMED] The helper appears at the cast, not on the clip's event.
+ * 内测版自助出餐终端 (enemy_10077_mpbarr): skill Spawn (`initCooldown` 3, `cooldown` 5 counted from the end of the cast, silenceable).
+ * The terminal stands and does not attack for MPBARR_CLIP; at MPBARR_RELEASE one 迷茫的修理小助手 (`enemy_key`) appears on its spot,
+ * blocked or not. A stun, silence, 失衡 or 恐惧 ends the cast: no helper if none has come out yet, and the cooldown starts.
+ * A swing under way is finished first. The helper takes the terminal's remaining route without its waits (buff template
+ * enemy_mpbarr_summon: IgnoreAllButMoveCp).
  */
 function kitMpbarr(ab) {
   const sk = ab.sk.Spawn;
   const key = sv(sk && sk.bs, 'enemy_key');
-  return [skill(sk, (b, e) => {
+  const release = (b, e) => {
     const route = remainingRoute(e);
     if (route.steps) route.steps = route.steps.filter((s) => s.t !== 'wait');
     if (key) spawnChildren(b, e, key, 1, { route });
-  }, { sil: true })];
+  };
+  return [skill(sk, (b, e, a) => {
+    const from = b.time;
+    const stand = b.addBuff(e, { key: 'ab:channel', duration: MPBARR_CLIP, flags: { disarm: true } });
+    let out = false;
+    const cast = b.every(TICK, () => {
+      const past = b.time - from + 1e-9;
+      if (!canCast(e, true, b) || e.s.flags.fear) {
+        a.left = a.cd;
+        b.removeBuff(e, stand);
+        cast.cancel();
+        return;
+      }
+      if (!out && past >= MPBARR_RELEASE) { out = true; release(b, e); }
+      if (past >= MPBARR_CLIP) cast.cancel();
+    }, { owner: e });
+  }, { sil: true, cond: (b, e) => !e.swing, turn: { clip: MPBARR_CLIP } })];
 }
 
 /** 赏金猎人“骑士” (enemy_mmstck_t_listener[a/b], enemy_mmstck_t_atk). Neither talent is silenceable.
