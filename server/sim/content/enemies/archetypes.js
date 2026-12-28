@@ -7,7 +7,7 @@ import { MOVE_SCALE, COLS, STEALTH_RESTORE } from '../../constants.js';
 import {
   HUSK_REBIRTH, BOOM_RADIUS, POLLUTION_INTERVAL, STEALTH_RESTORE_BY_KEY, DUCK_STEALTH_RESTORE, nthOf, stOf, safe, num, T, elem, hurt,
   areaAllies, areaAlliesInTiles, zone, spawnChildren, stepToward, setHits, hitCount, setForm, auraBuff,
-  unbalancedNow, castSlot,
+  unbalancedNow, castSlot, scatterChildren,
 } from './helpers.js';
 import { hypot } from '../../detmath.js';
 import { resetClock } from '../../attackClock.js';
@@ -665,7 +665,11 @@ const kitRefraction = (ab) => [refraction(T(ab, 'refracting.magic_resistance', '
 
 const kitPrisoner = (freeAll = false) => (ab) => [prisoner(ab, { freeAll })];
 
-const kitDeathSpawn = (extra = []) => (ab) => [deathSpawn(ab.tS['DeadSpawn.enemy_key'], T(ab, 'DeadSpawn.cnt') ?? 0), ...extra];
+/** 磨砻 / 俗心 / 身观 / 清明 / 烹泉 and their stronger versions: DeadSpawn.cnt children, scattered (scatterChildren). */
+const kitDeathSpawn = (extra = []) => (ab) => {
+  const key = ab.tS['DeadSpawn.enemy_key'], cnt = T(ab, 'DeadSpawn.cnt') ?? 0;
+  return [{ death(c, b, e) { if (c.reason === 'killed' && key) scatterChildren(b, e, key, cnt); } }, ...extra];
+};
 
 const kitStun3 = (ab) => [nthAttackStatus(nthOf(ab.sk.stuncombat), 'stun', (ab.sk.stuncombat && ab.sk.stuncombat.bb.stun) || 0, true, ab.sk.stuncombat)];
 

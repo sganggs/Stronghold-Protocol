@@ -388,7 +388,7 @@ test('频次 器物: hits = data × hpMul / supplyHpMul (补给线\'s share out,
   const parent = put(h, 'enemy_1199_sfjin', [10, 9], { mods });
   approx(parent.s.maxHp, E.enemy_1199_sfjin.stats.maxHp * 2.239488, 1e-9, '身观 itself takes 补给线');
   h.b.kill(parent, null);
-  h.step();
+  h.run(0.8);
   const child = h.enemies().find((e) => e.defId === 'enemy_1200_msfjin' && e !== jin);
   assert.ok(child, '身观 leaves its 青铜镜');
   assert.equal(child.s.maxHp, 62);
@@ -448,10 +448,19 @@ for (const [key, n] of Object.entries(DEATH_SPAWN)) {
     h.step();
     const e = put(h, key, [10, 7], { move: true });
     h.run(1);
+    const at = [];
+    h.b.on('enemySpawn', ({ enemy }) => at.push([h.b.time, enemy.x, enemy.y]));
+    const t0 = h.b.time;
     killed(h, e, null);
     const child = E[key].talents.bbStr['DeadSpawn.enemy_key'];
+    h.run(0.8);
     const kids = alive(h, child);
     assert.equal(kids.length, n);
+    for (const [t, x, y] of at) {
+      assert.ok(t > t0 && t < t0 + 0.75);
+      assert.ok(Math.abs(x - e.x) <= 0.5 && Math.abs(y - e.y) <= 0.5);
+    }
+    assert.equal(new Set(at.map(([, x]) => x)).size, n);
     assert.equal(kids[0].s.maxHp, E[child].stats.maxHp);
     h.run(3);
     assert.ok(kids[0].x < 7, 'the children walk on');
@@ -494,11 +503,9 @@ for (const key of ['enemy_1207_sfji', 'enemy_1207_sfji_2']) {
     h3.step();
     const e3 = put(h3, key, [10, 7]);
     killed(h3, e3, null);
-    if (key === 'enemy_1207_sfji_2') {
-      assert.equal(alive(h3, child).length, 0);
-      h3.run(0.8);
-      assert.ok(alive(h3, child).some((u) => u.y !== e3.y));
-    }
+    assert.equal(alive(h3, child).length, 0);
+    h3.run(0.8);
+    assert.ok(alive(h3, child).some((u) => u.y !== e3.y));
     assert.equal(alive(h3, child).length, cnt);
     // the last enemy of the battle: the field stays open for its 矛头
     const h4 = arena({ autoFinish: true, enemies: [{ key, pos: [10, 7], time: 0, mods: { speedMul: 0 } }] });
@@ -509,6 +516,18 @@ for (const key of ['enemy_1207_sfji', 'enemy_1207_sfji_2']) {
     assert.equal(h4.b.finished, false);
   });
 }
+
+test('沉沙: a 矛头 whose spot cannot be walked on comes out where its parent died', () => {
+  const h = arena();
+  h.step();
+  const e = put(h, 'enemy_1207_sfji', [10, 7]);
+  h.b.grid.groundPassable = () => false;
+  killed(h, e, null);
+  const at = [];
+  h.b.on('enemySpawn', ({ enemy }) => at.push([enemy.x, enemy.y]));
+  h.run(0.8);
+  assert.deepEqual(at, Array(4).fill([7, 10]));
+});
 
 for (const key of ['enemy_1209_sfden', 'enemy_1209_sfden_2']) {
   // PRTS 清明 / 堂皇 辉光照耀 "使【范围隐匿】生效3s" = the talent's InvisibleShield.duration (清明's skill blackboard says 5 — used
@@ -550,14 +569,15 @@ for (const key of ['enemy_1203_sfhu', 'enemy_1203_sfhu_2']) {
     const atk = e.s.atk;
     const taken0 = new Map(h.allies().map((u) => [u, u.stats.taken]));
     killed(h, e, null);
-    assert.equal(alive(h, E[key].talents.bbStr['DeadSpawn.enemy_key']).length, tb(key, 'DeadSpawn.cnt'));
     const g = h.unit('t_gun'), w = h.unit('t_wall'), w2 = h.unit('t_wall2');
     approx(g.stats.taken - taken0.get(g), atk, 1e-6, '1.0 away: blasted');
     assert.equal(w2.stats.taken - taken0.get(w2), 0, '2.0 away: outside 1.25');
     assert.equal(w.stats.taken - taken0.get(w), 0, '√2 away: outside 1.25');
     approx(g.s.aspd, 100 + tb(key, 'DeadBoom.attack_speed'));
     assert.equal(w.s.aspd, 100);
-    h.run(tb(key, 'DeadBoom.duration') - 0.5);
+    h.run(0.8);
+    assert.equal(alive(h, E[key].talents.bbStr['DeadSpawn.enemy_key']).length, tb(key, 'DeadSpawn.cnt'));
+    h.run(tb(key, 'DeadBoom.duration') - 1.3);
     approx(g.s.aspd, 100 + tb(key, 'DeadBoom.attack_speed'), 1e-6, 'one layer for 15 s');
     h.run(1);
     assert.equal(g.s.aspd, 100);

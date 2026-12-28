@@ -392,6 +392,24 @@ export function spawnChildren(b, parent, key, n, opts = {}) {
   return out;
 }
 
+/** The children of enemy_dead_spawn[sfji]: each comes out by itself within SCATTER_DELAY s, up to SCATTER_OFFSET tiles off in x and in y. */
+const SCATTER_DELAY = 0.7, SCATTER_OFFSET = 0.5;
+
+/**
+ * Death spawn of the 器物 creators: `n` children, each after its own random delay and then at its own random offset from the
+ * spot (both uniform), on the spot itself when the ground there cannot be walked on. The battle waits for the last one.
+ */
+export function scatterChildren(b, parent, key, n) {
+  const route = remainingRoute(parent), { x, y } = parent;
+  for (let i = 0; i < n; i++) {
+    b.after(b.rng() * SCATTER_DELAY, () => {
+      const dx = (b.rng() * 2 - 1) * SCATTER_OFFSET, dy = (b.rng() * 2 - 1) * SCATTER_OFFSET;
+      const pos = b.grid.groundPassable(Math.round(y + dy), Math.round(x + dx)) ? [y + dy, x + dx] : [y, x];
+      spawnChildren(b, parent, key, 1, { pos, route });
+    }, { holdsBattle: true });
+  }
+}
+
 /** Move a unit straight toward (tx, ty) by `dist` tiles. Returns true on arrival. */
 export function stepToward(u, tx, ty, dist) {
   const dx = tx - u.x, dy = ty - u.y;

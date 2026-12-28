@@ -2197,7 +2197,9 @@ open normally. Ordinary cosmetic callbacks do not receive this flag. Regulation'
 remaining route and position at death, uses this flag for positive delays and spawns zero-delay replacements
 immediately. See [the source record](research/sarkaz-death-spawns-20261113.md).
 
-新硎 scatters its remaining spearheads inside a one-tile square within 0.7 s of death. 沉沙 retains its original placement.
+The 器物 creators (磨砻, 俗心, 身观, 沉沙, 清明, 烹泉 and their stronger versions) scatter their children (`scatterChildren`): each one
+comes out after its own random delay of up to 0.7 s, at its own random spot within a one-tile square around the death, or where the
+parent died when that spot cannot be walked on.
 
 ### Salt cannon passenger projectiles
 
