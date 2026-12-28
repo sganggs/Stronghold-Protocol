@@ -203,6 +203,51 @@ test('阿利斯泰尔: 【王权号令】 needs a target in its own range — an
   assert.ok(e.stats.attacks >= 4, `the turns stay attacks (${e.stats.attacks})`);
 });
 
+/** The tick a leader casts `prefabKey` at, and the ticks (from the cast) an operator is hit by that skill's damage. */
+function fieldStrike(h, e, prefabKey, scale, seconds, at = () => {}) {
+  const hits = [];
+  h.b.on('damaged', (c) => { if (c.source === e && c.dmg.type === 'arts' && !c.dmg.isAttack && Math.abs(c.dmg.amount - e.s.atk * scale) < 1e-6) hits.push([h.b.tickCount, c.target.defId]); });
+  const ab = abilityOf(e, prefabKey);
+  ab.left = 0;
+  h.runUntil(() => (ab.casts ?? 0) > 0, 20);
+  assert.equal(ab.casts, 1, `${prefabKey} cast`);
+  const t0 = h.b.tickCount - 1;   // (the step that cast it is over)
+  for (let i = 1; i <= seconds * 30; i++) { at(i); h.step(); }
+  return hits.map(([t, id]) => [t - t0, id]);
+}
+
+test('斥退 / Doom land at their clip\'s damage frame (4.3 s / 2 s after the cast), on the operators there then; a stun before it breaks 斥退, not Doom', () => {
+  for (const [key, prefabKey, frame, pos] of [['enemy_9032_aclionk', 'Suicide', 129, [3, 11]], ['enemy_9033_acdeer', 'Doom', 60, [3, 10]]]) {
+    const scale = sk(key, prefabKey).bb.atk_scale;
+    const start = () => { const h = field([{ chessId: 't_wall', row: 10, col: 9 }, { chessId: 't_wall2', row: 11, col: 9 }]); return [h, put(h, key, pos)]; };
+    {
+      const [h, e] = start();
+      const hits = fieldStrike(h, e, prefabKey, scale, 5);
+      assert.deepEqual(hits, [[frame, 't_wall'], [frame, 't_wall2']], `${prefabKey}: both operators at the frame`);
+    }
+    {
+      const [h, e] = start();
+      const hits = fieldStrike(h, e, prefabKey, scale, 5, (i) => { if (i === 30) h.b.retreat(h.unit('t_wall2'), { reason: 'manual' }); });
+      assert.deepEqual(hits, [[frame, 't_wall']], `${prefabKey}: an operator that left before the frame is not hit`);
+    }
+    {
+      const [h, e] = start();
+      const hits = fieldStrike(h, e, prefabKey, scale, 5, (i) => { if (i === 30) h.b.addBuff(e, { key: 'test:stun', duration: 0.5, flags: { stun: true } }); });
+      assert.equal(hits.length, prefabKey === 'Doom' ? 2 : 0, `${prefabKey}: stunned for 0.5 s before the frame`);
+    }
+  }
+});
+
+test('斥退 / Doom strike as much later as 迟钝 slows their clip', () => {
+  for (const [key, prefabKey, seconds, pos] of [['enemy_9032_aclionk', 'Suicide', 4.3, [3, 11]], ['enemy_9033_acdeer', 'Doom', 2, [3, 10]]]) {
+    const h = field([{ chessId: 't_wall', row: 10, col: 9 }]), e = put(h, key, pos);
+    h.b.addBuff(e, { key: 'test:slow', persist: true, mods: { slowDownMul: 0.6 } });
+    const want = Math.round(seconds * 30 / (e.s.slowDown ?? 1)), hits = fieldStrike(h, e, prefabKey, sk(key, prefabKey).bb.atk_scale, 9);
+    assert.equal(hits.length, 1, prefabKey);
+    assert.ok(Math.abs(hits[0][0] - want) <= 1, `${prefabKey}: ${hits[0][0]}, not ${want}`);
+  }
+});
+
 test('“萨米的意志”: 【自然涌动】 takes a 冰凌 turn', () => {
   const key = 'enemy_9033_acdeer';
   const h = field([{ chessId: 't_wall', row: 9, col: 6 }, { chessId: 't_wall2', row: 12, col: 6 }]);

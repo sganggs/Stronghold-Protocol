@@ -1526,6 +1526,17 @@ test(`${nm('enemy_1025_reveng')}: ATK +${tb('enemy_1025_reveng', 'atkup.atk') * 
   approx(e.s.atk, E.enemy_1025_reveng.stats.atk * (1 + tb('enemy_1025_reveng', 'atkup.atk')));
 });
 
+test(`${nm('enemy_1430_lrrook')}: 斩杀 damage is not shared`, () => {
+  const h = arena();
+  h.step();
+  const c = put(h, 'enemy_1430_lrrook', [10, 7], { route: 2 });
+  const o = put(h, 'enemy_1007_slime', [10, 6]);
+  // 逻各斯 S1's execution (logos_s_1: `_instantKillLikeDamage`)
+  h.b.dealDamage({ source: null, target: o, amount: 9999999, type: 'true', isSkill: true, tags: ['skill', 'execute'] });
+  assert.equal(o.alive, false);
+  approx(c.hp, c.s.maxHp);
+});
+
 test(`${nm('enemy_1021_bslime')}: death blast deals ATK×${tb('enemy_1021_bslime', 'boom.atk_scale')} physical around it`, () => {
   const h = arena({ units: [{ chessId: 't_wall', row: 10, col: 6 }] });
   h.step();
@@ -1640,7 +1651,9 @@ test(`${nm('enemy_10027_vtsk')}: entrance barrage (${skb('enemy_10027_vtsk', 'Ap
   const h = arena({ units: [{ chessId: 't_wall', row: 10, col: 7 }, { chessId: 't_gun', row: 12, col: 3 }], captureNoisy: true, hooks: ['damaged'], chess: { t_wall: WALL('t_wall', { stats: { maxHp: 2e7 } }) } });
   h.step();
   const e = put(h, 'enemy_10027_vtsk', [10, 8]);
-  h.run(0.6);
+  h.run(1.2);
+  assert.equal(h.hooksOf('damaged').filter((c) => c.source === e).length, 0, 'nothing during its entrance (1.333 s)');
+  h.run(0.2);
   const barrage = h.hooksOf('damaged').filter((c) => c.source === e && !c.dmg.isAttack);
   assert.equal(barrage.length, skb('enemy_10027_vtsk', 'Appear').bb.times);
   assert.ok(barrage.every((c) => c.target === h.unit('t_wall')), 'the highest-HP unit');
@@ -1909,8 +1922,21 @@ test(`${nm('enemy_1504_cqbw')}: C4 blasts (ATK×${skb('enemy_1504_cqbw', 'C4').b
   h.step();
   const e = put(h, 'enemy_1504_cqbw', [10, 7]);
   e.profile.noAttack = true;
-  h.run(skb('enemy_1504_cqbw', 'C4').initCooldown + 1.2);
+  h.run(skb('enemy_1504_cqbw', 'C4').initCooldown + 3.1);
+  assert.equal(h.unit('t_wall').stats.taken, 0, 'a 3.2 s fuse');
+  h.run(0.3);
   approx(h.unit('t_wall').stats.taken, e.s.atk * skb('enemy_1504_cqbw', 'C4').bb.atk_scale);
+});
+
+test(`${nm('enemy_1504_cqbw')}: a C4 strikes the unit it sits on, not the one beside it`, () => {
+  const h = arena({ units: [{ chessId: 't_wall', row: 10, col: 6, uid: 1 }, { chessId: 't_wall', row: 11, col: 6, uid: 2 }] });
+  h.step();
+  const e = put(h, 'enemy_1504_cqbw', [10, 7]);
+  e.profile.noAttack = true;
+  h.run(skb('enemy_1504_cqbw', 'C4').initCooldown + 3.4);
+  const taken = h.allies().map((u) => u.stats.taken).sort((p, q) => p - q);
+  approx(taken[0], 0);
+  approx(taken[1], e.s.atk * skb('enemy_1504_cqbw', 'C4').bb.atk_scale);
 });
 
 test(`${nm('enemy_1509_mousek')}: opening arts-only barrier (${tb('enemy_1509_mousek', 'shield.dynamic')}) with DEF +${tb('enemy_1509_mousek', 'defup.def')} while it holds; ×${tb('enemy_1509_mousek', 'enrage.damage_scale')} damage below half`, () => {
@@ -2369,6 +2395,32 @@ test(`#869 ${nm('enemy_10097_crshd')}: while blocked, front 80% follows the bloc
   assert.equal(e.facing, 1, 'a blocker on the same column keeps the last facing');
   e.x = x;
   checkInvariants(h.b);
+});
+
+test(`${nm('enemy_2085_skzjxd')}: looks which side has more operators every 0.3 s, not every tick`, () => {
+  const h = arena({ units: [{ chessId: 't_gun', row: 10, col: 3 }, { chessId: 't_mage', row: 12, col: 3 }, { chessId: 't_blade', row: 11, col: 9 }], kits: { t_gun: NOATK, t_mage: NOATK, t_blade: NOATK } });
+  h.step();
+  const y = put(h, 'enemy_2085_skzjxd', [9, 6]);
+  const guard = y.mem.ab.list.find((a) => a.facing != null);
+  const turns = [];
+  let last = guard.facing;
+  for (let i = 1; i <= 60; i++) {
+    if (i === 10) { h.unit('t_gun').x = 9; h.unit('t_mage').x = 9; }   // all three on the right, just after a look
+    h.step();
+    if (guard.facing !== last) { turns.push(i); last = guard.facing; }
+  }
+  assert.deepEqual(turns, [18], 'the turn waits for the next look');
+});
+
+test(`${nm('enemy_2085_skzjxd')}: the sides are tile columns — an operator in its own column is on neither, and its damage is not reduced`, () => {
+  const h = arena({ units: [{ chessId: 't_gun', row: 10, col: 6 }, { chessId: 't_mage', row: 12, col: 6 }, { chessId: 't_blade', row: 11, col: 9 }], kits: { t_gun: NOATK, t_mage: NOATK, t_blade: NOATK } });
+  h.step();
+  const y = put(h, 'enemy_2085_skzjxd', [9, 6.3]);   // off the centre of column 6: two operators in it, one on the right
+  h.run(0.5);
+  const hit = (id) => h.b.dealDamage(h.unit(id), y, { amount: 1000, type: 'arts' }), full = 1000 * (1 - y.s.res / 100);
+  approx(hit('t_blade'), full * (1 - tb('enemy_2085_skzjxd', 'Weakness.damage_resistance')), 1e-6, 'it faces right');
+  y.x = 5.7;
+  approx(hit('t_gun'), full, 1e-6, 'its own column');
 });
 
 for (const key of ['enemy_2085_skzjxd', 'enemy_2085_skzjxd_2']) {

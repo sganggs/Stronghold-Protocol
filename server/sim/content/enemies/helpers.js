@@ -71,7 +71,7 @@ const STATE = new WeakMap();
 
 function stOf(b) {
   let st = STATE.get(b);
-  if (!st) { st = { lpLoss: 0, freedAll: false, deathWatch: new Set() }; STATE.set(b, st); }
+  if (!st) { st = { lpLoss: 0, deathWatch: new Set() }; STATE.set(b, st); }
   return st;
 }
 
@@ -208,6 +208,9 @@ const num = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 
 /** First finite talent value among keys. */
 export function T(ab, ...keys) { for (const k of keys) { const v = ab.t[k]; if (typeof v === 'number' && Number.isFinite(v)) return v; } return undefined; }
+
+/** How many times its length a skill clip of enemy `e` takes now: 1 ÷ `e.s.slowDown` (迟钝), 1 without such a stat. */
+export const clipStretch = (e) => 1 / (e.s.slowDown || 1);
 
 export function silenced(e) { return !!e.s.flags.silence; }
 

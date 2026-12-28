@@ -469,6 +469,14 @@ the projectile, cannot be targeted or damaged, and self-destructs on impact. A p
 the already launched projectile continues flying. 逻各斯 S3 slows it as an enemy bullet and can clear it; if its locked
 target leaves, it bursts at the last known position without damage [ASSUMED].
 
+阿利斯泰尔's 斥退 and “萨米的意志”'s Doom strike at the damage frame of their own clip, 4.3 s and 2 s after the cast
+(`content/bosses.js clipStrike`), every operator they can select at that moment. A stun or 失衡 before the frame breaks 斥退;
+Doom is only stopped by the fall of its caster.
+
+Some enemies have an entrance (`content/enemies/born.js BORN_DELAY`: “帝国的甲胄” 1.333 s, 冲击之械 2.5 s, 量变之械,
+大君之触, 大君之赐 and 血珀 1 s …): from the moment they are placed they neither move nor attack for that long, but they can be blocked,
+selected and damaged. “帝国的甲胄” casts its entrance barrage as it ends.
+
 Crates (stage devices with
 role `crate`, 100 HP) are ground obstacles; an enemy forced through one is blocked by it and destroys it. A device is
 present when data/stages.json says `active: true` (this wins over the level file's `hidden`: act1 m02's crates);
@@ -1019,8 +1027,8 @@ stages; gauge intake has its own pipeline.
 
 For example, 搏命养家者 (`enemy_10196_ubba`, both regulation versions, DESIGN §37.528, PR #1106) scales physical and
 arts damage to enemies at `damageApplying` by 0.75, before injury effects; true / elemental damage, HP loss and hits
-on operators are untouched. [ASSUMED] Once per hit however many sources cover the target: the official buffs of one
-key override each other (`disableOverride` false, as 庇护), though PRTS says 可叠加. [ASSUMED] Check centre distance ≤ 1.7 at application, including the source itself. Hidden
+on operators are untouched. Every source that covers the target cuts the hit again (the aura's buff has
+`disableOverride` 1; PRTS 可叠加). [ASSUMED] Check centre distance ≤ 1.7 at application, including the source itself. Hidden
 or carried sources give no reduction.
 
 Final HP handling includes special-HP mapping, `fatal` prevention, statistics, `hpChanged` for nonzero HP loss,

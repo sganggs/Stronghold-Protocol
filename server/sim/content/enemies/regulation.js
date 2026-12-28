@@ -485,18 +485,23 @@ function kitDthrowDeath(ab) {
   return [{ death(c, b, e) { if (c.reason === 'killed') replaceLater(b, e, key, delay); } }];
 }
 
+/** Blast radius of the 萨卡兹子裔轰击者 / 毁击者 shell: its collider. A projectile takes a radius from the blackboard only as
+ *  `projectile_range`; the record's `attack@projectile_radius` 1.1 is read by nothing [ASSUMED]. */
+const DTHROW_RADIUS = 1;
+
 /**
- * 萨卡兹子裔轰击者 / 毁击者: PRTS 萨卡兹子裔轰击者 「攻击发射高爆弹，抵达目标位置后延迟4s引爆，对半径1.1范围内的我方单位造成物理伤害」.
+ * 萨卡兹子裔轰击者 / 毁击者: PRTS 萨卡兹子裔轰击者 「攻击发射高爆弹，抵达目标位置后延迟4s引爆，对半径1.1范围内的我方单位造成物理伤害」;
+ * the shell's own collider (projectile_enemy_dthrow, a CircleCollider2D) has radius 1, DTHROW_RADIUS.
  * The attack is the engine's (cooldown, stand, the 'atk' event of kind 'bomb'); its shell (projectile_enemy_dthrow: a
  * ParacurveMovement at `_speed` 8 = PROJECTILE_SPEEDS.bomb, `_delayTime` 4) flies to where the target stood, then blows up
  * `Attack.attack@projectile_delay_time` s later on every ally its area selection takes within
- * `Attack.attack@projectile_radius` — whoever stands there then, the dead thrower's shell too (the projectile is not
+ * DTHROW_RADIUS — whoever stands there then, the dead thrower's shell too (the projectile is not
  * managed by its source). [ASSUMED] 100 % of the ATK at the throw (no multiplier in the data or the PRTS line). The death
  * replacement stays kitDthrowDeath's.
  */
 function kitDthrow(ab) {
   const delay = tv(ab, 'Attack.attack@projectile_delay_time', 4);
-  const radius = tv(ab, 'Attack.attack@projectile_radius', 1.1);
+  const radius = DTHROW_RADIUS;
   const blast = (b, e, atk, x, y) => {
     b.fx('explode', { x, y, r: radius, kind: 'dthrowShell' });
     for (const u of areaAllies(b, e, x, y, radius)) hurt(b, e, u, atk, 'phys', { isSkill: false, tags: ['shell'] });
@@ -764,10 +769,15 @@ function kitHarchn(ab) {
   ];
 }
 
+/** Is `v` in the aura of a 寄生者 that came on before `e` too? That one leaves the gift. */
+const olderParasiteNear = (b, e, v, radius) => b.enemies.some((o) => o.defId === e.defId && o.id < e.id && o.alive
+  && !o.s.flags.silence && hypot(v.x - o.x, v.y - o.y) <= radius + 1e-9);
+
 /** 寄生者: a nearby enemy's knock-down summons 大君之赐. Not its own death.
  *  被击倒 is reason 'killed' (a leak is not a knock-down). The summoned gift's own
- *  knock-down does not count: each parasite in range would replace one dead gift
- *  with another, and two of them grow without bound [ASSUMED]. */
+ *  knock-down does not count. One enemy leaves one gift however many parasites it stood
+ *  near: their auras give the same buff, whose copies only stack a count, and its
+ *  knock-down effect runs once. The gift walks on along the fallen enemy's route. */
 function kitAcpara(ab) {
   const key = sv(ab.tS, 'Aura.enemy_key');
   const radius = tv(ab, 'Aura.range_radius', 1.5);
@@ -777,9 +787,9 @@ function kitAcpara(ab) {
     otherDeath(c, b, e) {
       const v = c.unit;
       if (c.reason !== 'killed' || !v || v === e || v.side !== 'enemy' || !key) return;
-      if (v.defId === key) return;
+      if (v.defId === key || olderParasiteNear(b, e, v, radius)) return;
       if (hypot(v.x - e.x, v.y - e.y) > radius + 1e-9) return;
-      spawnChildren(b, e, key, 1, { pos: [v.y, v.x], route: remainingRoute(e) });
+      spawnChildren(b, e, key, 1, { pos: [v.y, v.x], route: remainingRoute(v) });
     },
   }];
 }
@@ -1594,13 +1604,9 @@ function kitLtnhor(ab) {
 
 /** 搏命养家者 (enemy_10196_ubba): Talent1 (enm_pfb_30 CircleCollider2D 1.7, ground and air, not silenceable) puts
  * `enemy_ubba_damage_resistance` on every enemy in range: DamageScale ×(1 − damage_resistance) on physical / arts damage at
- * ON_APPLYING_MODIFIER (after DEF / RES, before injury effects). [ASSUMED] One cut per hit however many sources cover the
- * target: buffs of this key override each other (`overrideType` DEFAULT, `disableOverride` false), the way 庇护 「同名效果
- * 取最高」 is built (`damage_resistance[bonus]`, also an event DamageScale); 极速闪避's `charge_atk_speed_on_evade` has the
- * same flags and its text says 「不可叠加」. PRTS's 「可叠加」 disagrees — the template wins, DESIGN §37.528.
- * [ASSUMED] Include self and check centres at damage application. Suspend while hidden or carried. The template's
- * FinishBuffsById (`_checkBuffSource` false) would also lift the cut when one of two overlapping sources ends; not
- * modelled — the cut holds while any source covers the target.
+ * ON_APPLYING_MODIFIER (after DEF / RES, before injury effects). Every source in range cuts the hit, one after another: the
+ * aura's buff has `disableOverride` 1, so buffs of this key from several sources stand side by side (PRTS 「可叠加」).
+ * [ASSUMED] Include self and check centres at damage application. Suspend while hidden or carried.
  * [ASSUMED] No source of ubtower_warning_mask[target] found in regulation. Leave pursuit inactive. */
 const UBBA_RADIUS = 1.7;
 function kitUbba(ab) {
@@ -1609,11 +1615,10 @@ function kitUbba(ab) {
     spawn(b, e) {
       // Read membership at damage time, including movement and non-death removal earlier in this frame.
       b.on('damageApplying', (c) => {
-        if (c.ubbaCut || !e.alive || !e.deployed || e.hidden || e.removed || e.mem.carrier) return;
+        if (!e.alive || !e.deployed || e.hidden || e.removed || e.mem.carrier) return;
         const t = c.target;
         if (t.side !== 'enemy' || (c.dmg.type !== 'phys' && c.dmg.type !== 'arts')) return;
         if (hypot(t.x - e.x, t.y - e.y) > UBBA_RADIUS + 1e-9) return;
-        c.ubbaCut = true;
         c.amount *= factor;
       }, { owner: e });
     },

@@ -5,7 +5,7 @@
 
 import { MOVE_SCALE, COLS, STEALTH_RESTORE } from '../../constants.js';
 import {
-  HUSK_REBIRTH, BOOM_RADIUS, POLLUTION_INTERVAL, STEALTH_RESTORE_BY_KEY, DUCK_STEALTH_RESTORE, nthOf, stOf, safe, num, T, elem, hurt,
+  HUSK_REBIRTH, BOOM_RADIUS, POLLUTION_INTERVAL, STEALTH_RESTORE_BY_KEY, DUCK_STEALTH_RESTORE, nthOf, safe, num, T, elem, hurt,
   areaAllies, areaAlliesInTiles, zone, spawnChildren, stepToward, setHits, hitCount, setForm, auraBuff,
   unbalancedNow, castSlot,
 } from './helpers.js';
@@ -288,11 +288,7 @@ function prisoner(ab, { freeAll = false } = {}) {
     b.addBuff(e, { key: 'ab:liberty', persist: true, visible: true, mods: {
       atkPct: t('liberty.atk'), defIgnorePct: t('liberty.def_penetrate'), resFlat: t('liberty.magic_resistance'), hpRegen: t('liberty.hp_recovery_per_sec') } });
     setForm(b, e, 'liberty', 'liberate');
-    if (freeAll && !stOf(b).freedAll) {
-      // "第一次解放时同时解放全场敌人"
-      stOf(b).freedAll = true;
-      for (const o of b.aliveEnemies()) for (const x of (o.mem.ab ? o.mem.ab.list : [])) if (x.liberate && !x.free) x.liberate(b, o, x);
-    }
+    if (freeAll) freeAllPrisoners(b);   // each 重犯's own liberation frees whoever is confined on the field then
   };
   return {
     liberate,
@@ -308,7 +304,7 @@ function prisoner(ab, { freeAll = false } = {}) {
   };
 }
 
-/** Free every confined prisoner on the field (重犯's first liberation, 杰斯顿's killer form). */
+/** Free every confined prisoner on the field (a 重犯's liberation, 杰斯顿's killer form). */
 function freeAllPrisoners(b) {
   for (const o of b.aliveEnemies()) for (const x of (o.mem.ab ? o.mem.ab.list : [])) if (x.liberate && !x.free) x.liberate(b, o, x);
 }
@@ -394,15 +390,17 @@ function reborn({ dur = 0, hpRatio = 1, invincible = 0, invincibleUntargetable =
   };
 }
 
-/** 正面减伤: phys/arts damage from allies in front of the enemy (`a.facing` side) × (1 − cut); `face` updates a.facing. */
-function frontGuard(cut, face) {
+/** 正面减伤: phys/arts damage from allies in a column in front of the enemy's (`a.facing` side; none in its own) × (1 − cut); `face` updates a.facing
+ *  every tick, or every `iv` s (the first time `iv` s after the spawn). */
+function frontGuard(cut, face, iv = undefined) {
   return {
+    iv,
     spawn(b, e, a) { a.facing = -1; a.px = e.x; },
     tick(b, e, a) { face(b, e, a); },
     hitIn(c, b, e, a) {
       const s = c.source, ty = c.dmg.type;
       if (!s || s.side !== 'ally' || (ty !== 'phys' && ty !== 'arts') || !(cut > 0)) return;
-      if ((s.x - e.x) * a.facing > 1e-6) c.dmg.mul *= Math.max(0, 1 - cut);
+      if ((Math.round(s.x) - Math.round(e.x)) * a.facing > 0) c.dmg.mul *= Math.max(0, 1 - cut);
     },
   };
 }
@@ -410,11 +408,12 @@ function frontGuard(cut, face) {
 /** Faces its walking direction (horizontal component; keeps the last one while standing). */
 const faceMove = (b, e, a) => { const dx = e.x - a.px; if (Math.abs(dx) > 1e-6) a.facing = dx > 0 ? 1 : -1; a.px = e.x; };
 
-/** "始终面向我方干员数量较多的方向": the side with more deployed operators (ties keep the current facing; PRTS 圆仔 "无视其可选性":
+/** "始终面向我方干员数量较多的方向": the side with more deployed operators, by tile column, those in its own column on neither (ties keep the current facing; PRTS 圆仔 "无视其可选性":
  *  隐匿 operators count). */
 const faceCrowd = (b, e, a) => {
+  const at = Math.round(e.x);
   let l = 0, r = 0;
-  for (const u of b.allies()) { if (u.kind !== 'op') continue; if (u.x > e.x + 1e-6) r++; else if (u.x < e.x - 1e-6) l++; }
+  for (const u of b.allies()) { if (u.kind !== 'op') continue; const c = Math.round(u.x); if (c > at) r++; else if (c < at) l++; }
   if (r !== l) a.facing = r > l ? 1 : -1;
 };
 

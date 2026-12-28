@@ -14,6 +14,7 @@ import {
 } from './archetypes.js';
 import { hypot } from '../../detmath.js';
 import { passengerBus } from './passengers.js';
+import { BORN_DELAY } from './born.js';
 import { boundedCount, PLUGIN_TIMES_MAX } from '../../../../shared/plugins/limits.js';
 import { bbCap } from '../../../../shared/plugins/officialBounds.js';
 import { stepOf, STEP_PER_TICK } from '../../../../shared/plugins/steps.js';
@@ -416,7 +417,7 @@ export const SPECIAL_KITS = Object.freeze({
     return [{
       spawn(b, e) {
         const n = boundedCount(ap ? ap.bb.times ?? 0 : 0, PLUGIN_TIMES_MAX, 0);
-        b.after(0.5, () => {
+        b.after(BORN_DELAY.enemy_10027_vtsk, () => {   // the skill is cast as the entrance ends
           if (!e.alive || !n) return;
           const lock = allTargets(b, e).sort((p, q) => q.hp - p.hp)[0];
           if (!lock) return;

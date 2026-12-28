@@ -109,6 +109,7 @@
 //                   several keys (kitEp, kitStealth, kitTimes, kitRefraction, kitPrisoner, kitDeathSpawn, kitStun3 …)
 //   invisible.js, times.js, element.js, dot.js, reflection.js, fly.js, special.js — one file per special type
 //                   (factions.json): its kits, its kit-only constants and its part of KITS
+//   born.js         the entrance delay of some enemies (no move, no attack)
 //   passengers.js   shared 载客 for the two carriers in special.js (伊利昂的木驮兽, “越长尘”)
 //   leaders.js      bounty (悬赏) leaders: kitLeaderMisc (single form) and the multi-form kits
 // Every name this file exported before the split is still exported from here.
@@ -126,6 +127,7 @@ import { LEADER_KITS } from './enemies/leaders.js';
 import { REGULATION_KITS } from './enemies/regulation.js';
 import { hypot } from '../detmath.js';
 import { attackUnused, startAttackClock } from '../ai.js';
+import { enterBorn } from './enemies/born.js';
 
 export {
   EROSION, EROSION_BURST, HUSK_REBIRTH, nthOf, abOf, attach, T, silenced, canCast, unbalancedNow, elem, hurt, alliesInTiles,
@@ -183,6 +185,7 @@ function onSpawn(b, e) {
   // Regulation-only keys stay out of KITS: test/content/enemies_bosses.test.js requires every KITS key in the default
   // enemies.json. The fallback is the act3 record (absent from the default table).
   const key = e.def.raw?.effectRef ?? e.defId;
+  enterBorn(b, e, key);
   const kit = KITS[key] || REGULATION_KITS[key];
   if (typeof kit !== 'function') return;
   const ab = abOf(b, e);
@@ -392,6 +395,8 @@ function chaliceShare(b, c) {
   if (!(st.chalices > 0)) return;
   const t = c.target;
   if (!t || t.side !== 'enemy' || t.isFlying || c.dmg.cancel || c.dmg.type === 'element' || (c.dmg.tags && c.dmg.tags.includes('chalice'))) return;
+  // enemy_lrrook[dmgCore] lets instant-kill damage through whole (CheckIfDamageHasSharedFlags INSTANT_KILL_LIKE_DAMAGE, unset)
+  if (c.dmg.tags && c.dmg.tags.includes('execute')) return;
   for (const o of b.enemies) {
     if (!o.alive || o === t || o.defId !== 'enemy_1430_lrrook' || !o.mem.ab) continue;
     const a = o.mem.ab.list[0];

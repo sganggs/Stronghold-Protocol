@@ -76,6 +76,24 @@ test('重犯 / 传奇重犯: the first liberation frees every prisoner on the fi
   }
 });
 
+test('重犯 / 传奇重犯: a second one frees the prisoners that came on after the first one\'s liberation', () => {
+  for (const key of ['enemy_1121_lifbos', 'enemy_1121_lifbos_2']) {
+    const h = arena();
+    h.step();
+    const first = put(h, key, [9, 5]);
+    assert.ok(h.runUntil(() => first.form === 'liberty', 120));
+    h.b.kill(first, null);
+    const later = put(h, 'enemy_1116_liprr', [11, 8]);
+    const second = put(h, key, [9, 5]);
+    h.run(1);
+    assert.ok(later.findBuff('ab:confined'), `${key}: a prisoner that comes on later is confined`);
+    assert.ok(h.runUntil(() => second.form === 'liberty', 120));
+    assert.equal(later.form, 'liberty', `${key}: freed by the second one`);
+    assert.ok(!later.findBuff('ab:confined'));
+    assert.equal(h.b.errors.length, 0);
+  }
+});
+
 test('拳师囚犯 (PRTS 天赋 "在持有麻痹的情况下，攻击不计数"): an attack 麻痹 interrupts spends no charge', () => {
   const key = 'enemy_1118_lidbox_2';
   const h = arena();

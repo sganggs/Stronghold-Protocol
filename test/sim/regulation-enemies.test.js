@@ -297,6 +297,60 @@ test('矩兽 tramples on its interval, overloads below half health, and 后兽 d
   assert.ok(!t3.s.flags.untargetable);
 });
 
+test('矩兽 stomps once 1.1 s into each new block, whatever the cooldown; a stun during the wind-up cuts it', () => {
+  const h = fight({ units: [{ chessId: 't_wall', row: 9, col: 9 }] });
+  h.step(1);
+  const wall = h.unit('t_wall');
+  const release = () => h.b.addBuff(wall, { key: 'test:open', duration: 0.2, flags: { noBlock: true } });
+  const e = put(h, BEAST, [9, 9]);
+  const stomps = [];
+  h.b.on('damaged', (c) => { if (c.source === e && near(c.dmg.amount, e.s.atk * 2)) stomps.push(h.b.time); });
+  assert.ok(h.runUntil(() => e.blockedBy === wall, 1));
+  let from = h.b.time;
+  h.run(6);
+  assert.equal(stomps.length, 1, 'a block that goes on brings one stomp');
+  assert.ok(near(stomps[0] - from, 1.1, 0.07), `${stomps[0] - from}`);
+  const again = () => {
+    release();
+    h.step(2);
+    assert.equal(e.blockedBy, null);
+    assert.ok(h.runUntil(() => e.blockedBy === wall, 1));
+    from = h.b.time;
+  };
+  again();
+  h.run(1.2);
+  assert.equal(stomps.length, 2);
+  again(); // inside the 2 s cooldown
+  h.run(1.2);
+  assert.equal(stomps.length, 3);
+  again();
+  h.run(0.2);
+  again(); // the wind-up starts over
+  h.run(3);
+  assert.equal(stomps.length, 4);
+  assert.ok(near(stomps[3] - from, 1.1, 0.07));
+  again();
+  h.run(0.3);
+  h.b.applyStatus(e, 'stun', { duration: 0.5 });
+  h.run(3);
+  assert.equal(stomps.length, 4);
+  assert.equal(h.b.errors.length, 0);
+});
+
+test('矩兽: 迟钝 stretches the 0.6 s of its stomp\'s clip, not the 0.5 s after it', () => {
+  const h = fight({ units: [{ chessId: 't_wall', row: 9, col: 9 }] });
+  h.step(1);
+  const wall = h.unit('t_wall'), e = put(h, BEAST, [9, 9]), stomps = [];
+  h.b.addBuff(e, { key: 'test:slow', persist: true, mods: { slowDownMul: 0.6 } });
+  h.b.on('damaged', (c) => { if (c.source === e && near(c.dmg.amount, e.s.atk * 2)) stomps.push(h.b.time); });
+  assert.ok(h.runUntil(() => e.blockedBy === wall, 1));
+  const from = h.b.time;
+  h.run(2);
+  assert.equal(stomps.length, 1);
+  assert.ok(near(stomps[0] - from, 0.6 / (e.s.slowDown ?? 1) + 0.5, 0.07), `${stomps[0] - from}`);
+  assert.equal(h.b.errors.length, 0);
+});
+
 test('矩兽 alone: escorts walking past it are not 退场ed, and nothing reaches an operator outside its 1.6 trample while it lives', () => {
   const far = chessRec({ id: 't_far', profession: 'SNIPER', projectile: 'none', stats: { atk: 0, maxHp: 1e7, def: 0, res: 0, blockCnt: 0 }, rangeGrid: [[0, 0]], skill: null });
   const h = fight({
@@ -323,10 +377,8 @@ test('寄生者 summons one 大君之赐 per nearby knock-down and does not chai
   put(h, PARA, [9, 8.2]);
   const nearFodder = put(h, FODDER, [9, 8]);
   h.b.kill(nearFodder, null);
-  assert.equal(living(h, GIFT).length, 2);
-  const gifts = living(h, GIFT);
-  h.b.kill(gifts[0], null);
-  h.b.kill(gifts[1], null);
+  assert.equal(living(h, GIFT).length, 1, 'one, with two parasites near');
+  h.b.kill(living(h, GIFT)[0], null);
   assert.equal(living(h, GIFT).length, 0);
   const outside = put(h, FODDER, [9, 14]);
   h.b.kill(outside, null);
@@ -334,6 +386,18 @@ test('寄生者 summons one 大君之赐 per nearby knock-down and does not chai
   const leaker = put(h, FODDER, [9, 8]);
   h.b.leak(leaker);
   assert.equal(living(h, GIFT).length, 0);
+  assert.equal(h.b.errors.length, 0);
+});
+
+test('寄生者: the 大君之赐 walks on along the route of the enemy that fell', () => {
+  const h = fight();
+  put(h, 'enemy_9030_acpara', [9, 8]);
+  const v = h.spawn('enemy_1000_gopro_2', { pos: [9, 8], route: { motion: 'WALK', start: [9, 8], end: [12, 4], checkpoints: [[11, 7]] } });
+  h.step();
+  h.b.kill(v, null);
+  const [g] = living(h, 'enemy_1221_dzomg');
+  assert.deepEqual([Math.round(g.y), Math.round(g.x)], [9, 8]);
+  assert.deepEqual(g.route.legs.map((l) => [l.r, l.c]), [[11, 7], [12, 4]]);
   assert.equal(h.b.errors.length, 0);
 });
 
@@ -1288,16 +1352,19 @@ test('新生血裔: melee arts at ATK × (1 + 0.2 × the enemies its target bloc
 test('萨卡兹子裔轰击者 / 毁击者: the shell lands where the target stood and blows up 4 s later on every ally within 1.1 (PRTS)', () => {
   for (const key of ['enemy_1361_dthrow', 'enemy_1361_dthrow_2']) {
     const rec = V.enemies[key];
+    // the table's 1.1 goes unread: the blast is the shell's collider, 1 tile
     assert.deepEqual([rec.talents.bb['Attack.attack@projectile_delay_time'], rec.talents.bb['Attack.attack@projectile_radius']], [4, 1.1], key);
     const h = fight({
       units: [
         { chessId: 't_gun', row: 9, col: 7, uid: 1 },   // the target (nearest)
         { chessId: 't_gun', row: 10, col: 7, uid: 2 },  // 1.0 from it
         { chessId: 't_gun', row: 11, col: 7, uid: 3 },  // 2.0 from it, out of the dthrow's reach too
+        { chessId: 't_gun', row: 9, col: 6, uid: 4 },   // moved to 1.05 from it below
       ],
       hooks: ['damaged'], captureNoisy: true,
     });
     h.step(1);
+    byUid(h, 4).x = 5.95;
     const e = put(h, key, [9, 8.5]);
     assert.equal(h.runUntil(() => h.eventsOf('atk').some((ev) => ev[1] === e.id), 5), true, key);
     const t0 = h.b.time;
@@ -1307,6 +1374,8 @@ test('萨卡兹子裔轰击者 / 毁击者: the shell lands where the target sto
     h.runUntil(() => h.b.time >= t0 + 4.5, 2);
     for (const uid of [1, 2]) assert.ok(near(byUid(h, uid).stats.taken, rec.stats.atk), `${key} uid ${uid}: ${byUid(h, uid).stats.taken}`);
     assert.equal(byUid(h, 3).stats.taken, 0, key);
+    assert.equal(byUid(h, 4).stats.taken, 0, `${key}: 1.05 from the impact`);
+    assert.deepEqual(h.eventsOf('fx').filter((f) => f[1] === 'explode' && f[4].kind === 'dthrowShell').map((f) => f[4].r), [1], key);
     assert.equal(h.b.errors.length, 0, key);
   }
 });
@@ -1816,7 +1885,7 @@ test('赏金猎人“骑士” re-arms on lost block capacity, push and pull wit
   }
 });
 
-test('搏命养家者 cuts physical and arts hits after defence, itself included, once however many sources cover the target', () => {
+test('搏命养家者 cuts physical and arts hits after defence, itself included, once for every source that covers the target', () => {
   for (const defs of [V, V11]) {
     const h = fight({ defs: { enemies: defs.enemies, chess: CHESS } });
     const e = put(h, 'enemy_10196_ubba', [9, 9]);
@@ -1830,10 +1899,11 @@ test('搏命养家者 cuts physical and arts hits after defence, itself included
     assert.ok(near(hit('elemental'), 400));
     assert.ok(near(h.b.dealHPLose({ target: e, amount: 1400, type: 'phys' }), 1400 - e.s.def));
     assert.ok(near(e.s.moveSpeed, e.base.moveSpeed));
-    // same-key official buffs override each other (overrideType DEFAULT, disableOverride false, as 庇护): a second
-    // source in range does not cut again (DESIGN §37.528)
-    put(h, 'enemy_10196_ubba', [9, 8]);
-    assert.ok(near(hit('arts'), 400 * (1 - e.s.res / 100) * 0.75));
+    // the aura's buff has disableOverride 1: each further source in range cuts again
+    for (const n of [2, 3]) {
+      put(h, 'enemy_10196_ubba', [9, 8]);
+      assert.ok(near(hit('arts'), 400 * (1 - e.s.res / 100) * 0.75 ** n), `${n} sources`);
+    }
     assert.equal(h.b.errors.length, 0);
   }
 });
