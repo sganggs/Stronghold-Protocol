@@ -777,7 +777,7 @@ const olderParasiteNear = (b, e, v, radius) => b.enemies.some((o) => o.defId ===
  *  被击倒 is reason 'killed' (a leak is not a knock-down). The summoned gift's own
  *  knock-down does not count. One enemy leaves one gift however many parasites it stood
  *  near: their auras give the same buff, whose copies only stack a count, and its
- *  knock-down effect runs once. */
+ *  knock-down effect runs once. The gift walks on along the fallen enemy's route. */
 function kitAcpara(ab) {
   const key = sv(ab.tS, 'Aura.enemy_key');
   const radius = tv(ab, 'Aura.range_radius', 1.5);
@@ -789,7 +789,7 @@ function kitAcpara(ab) {
       if (c.reason !== 'killed' || !v || v === e || v.side !== 'enemy' || !key) return;
       if (v.defId === key || olderParasiteNear(b, e, v, radius)) return;
       if (hypot(v.x - e.x, v.y - e.y) > radius + 1e-9) return;
-      spawnChildren(b, e, key, 1, { pos: [v.y, v.x], route: remainingRoute(e) });
+      spawnChildren(b, e, key, 1, { pos: [v.y, v.x], route: remainingRoute(v) });
     },
   }];
 }

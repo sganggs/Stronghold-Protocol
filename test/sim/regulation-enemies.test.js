@@ -305,6 +305,18 @@ test('寄生者 summons one 大君之赐 per nearby knock-down and does not chai
   assert.equal(h.b.errors.length, 0);
 });
 
+test('寄生者: the 大君之赐 walks on along the route of the enemy that fell', () => {
+  const h = fight();
+  put(h, 'enemy_9030_acpara', [9, 8]);
+  const v = h.spawn('enemy_1000_gopro_2', { pos: [9, 8], route: { motion: 'WALK', start: [9, 8], end: [12, 4], checkpoints: [[11, 7]] } });
+  h.step();
+  h.b.kill(v, null);
+  const [g] = living(h, 'enemy_1221_dzomg');
+  assert.deepEqual([Math.round(g.y), Math.round(g.x)], [9, 8]);
+  assert.deepEqual(g.route.legs.map((l) => [l.r, l.c]), [[11, 7], [12, 4]]);
+  assert.equal(h.b.errors.length, 0);
+});
+
 test('丛生 doubles the first hit and locks healing; 左手泰特斯 revives once', () => {
   const h = fight({ units: [{ chessId: 't_wall', row: 9, col: 9 }] });
   const wall = h.unit('t_wall');
