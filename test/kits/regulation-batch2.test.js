@@ -802,6 +802,21 @@ test('pianst elite trait adds 10% ATK arts when he is hit', () => {
 
 test('hbound S1 pulse slows ground enemies and keeps ticking after she leaves', () => {
   const h = battle([op(1, ID.hbound, 5, 0)], { timeLimit: 20 });
+test('pianst S2 closing blow: its targets are those in reach as it starts', () => {
+  const h = battle([op(1, ID.pianst, 5, 1)]);
+  const leaves = foe(h.battle, 9, 6, { hp: 200000 }), comes = foe(h.battle, 9, 9, { hp: 200000 });
+  h.battle.on('battleStart', () => { h.unit(1).atkCd = 999; });
+  h.step();
+  const u = h.unit(1);
+  assert.ok(open(u));
+  h.run(18.8);
+  [leaves.x, comes.x] = [comes.x, leaves.x];
+  const hp = [leaves.hp, comes.hp];
+  assert.ok(h.runUntil(() => !u.skill.active, 2));
+  assert.ok(leaves.hp < hp[0], 'gone by the hit');
+  assert.equal(comes.hp, hp[1], 'came after the start');
+});
+
   const e = foe(h.battle, 9, 6, { atk: 0 });
   h.battle.on('battleStart', () => {
     const u = h.unit(1);
