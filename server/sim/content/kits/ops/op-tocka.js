@@ -341,7 +341,7 @@ export default {
     });
     /**
      * One 雪的印痕 DoT on `e`. A target runs one of hers at a time: a later one waits with its own time running down
-     * [ASSUMED] and starts its 1 s clock anew when the one before it ends [ASSUMED]; every one of them deals the highest
+     * and starts its 1 s clock anew when the one before it ends; every one of them deals the highest
      * value (tocka_mx_a[t2_dot] AssignBuffBlackboard MAX, `_includeDisableBuffs`).
      */
     const laySnow = (battle, unit, e, amount) => {
