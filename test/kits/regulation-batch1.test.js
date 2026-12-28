@@ -145,7 +145,7 @@ describe('regulation batch 1 kits', { concurrency: 1 }, () => {
     assert.ok(aspd, 'evade aspd');
     assert.equal(aspd.mods.aspd, talent['charge_atk_speed_on_evade.attack_speed']);
     close(aspd.duration, talent['charge_atk_speed_on_evade.duration'], 1e-6, 'evade aspd duration');
-    // a blow at him again while the counter is on its way starts no other one; a stun stops it
+    // a blow at him again while the counter is on its way starts no other one; a stun in it does not stop it
     assert.ok(h2.runUntil(() => h2.battle.tickCount >= j.mem.jakselReady, 3));
     const n = counters.length;
     const blow = () => h2.battle.dealDamage({ source: wolf, target: j, amount: 10, type: 'phys', isAttack: true });
@@ -158,8 +158,36 @@ describe('regulation batch 1 kits', { concurrency: 1 }, () => {
     blow();
     h2.step(2);
     h2.battle.applyStatus(j, 'stun', { duration: 1 });
+    const due = j.mem.jakselReady;
     h2.step(20);
-    assert.equal(counters.length, n + 1, 'cut by the stun');
+    assert.equal(counters.length, n + 2, 'the stun does not cut it');
+    assert.equal(counters.at(-1), due, 'it lands as the clip is over');
+    j.skill.setSpTotal(0);
+    assert.ok(h2.runUntil(() => j.canAct && j.skill.active && h2.battle.tickCount >= j.mem.jakselReady, 3));
+    blow();
+    h2.step(2);
+    h2.battle.addBuff(j, { key: 'test:disarm', duration: 1, flags: { disarm: true } });
+    h2.step(20);
+    assert.equal(counters.length, n + 3, 'nor does 缴械');
+  });
+
+  test('杰克 S2 counters a ground enemy he blocks first, whoever struck him, and nobody out of his reach', (t) => {
+    const h = field(t, [{ charId: 'char_347_jaksel', row: 10, col: 5, skillIndex: 1 }]);
+    const j = h.unit(1);
+    h.battle.addBuff(j, { key: 'test:dodge', mods: { dodgePhys: 1 } });
+    const struckBy = [];
+    h.battle.on('hit', ({ source, target }) => { if (source === j) struckBy.push(target); });
+    const far = foe(h, [10, 9], { atkMul: 0 });
+    h.step();
+    cast(j);
+    assert.ok(h.runUntil(() => j.skill.active, 3));
+    const blow = () => { h.battle.dealDamage({ source: far, target: j, amount: 10, type: 'phys', isAttack: true }); h.step(25); };
+    blow();
+    assert.equal(struckBy.length, 0, 'nobody in reach');
+    const held = foe(h, [10, 5], { atkMul: 0 });
+    assert.ok(h.runUntil(() => held.blockedBy === j, 3));
+    blow();
+    assert.deepEqual(struckBy, [held]);
   });
 
   test('霜叶 S1 slows; S2 raises ASPD and slows; elite talent widens range and attack interval', (t) => {

@@ -751,8 +751,8 @@ Moments a kit times itself, all from the client's prefabs and templates:
 - 圣约送葬人 S3 ends in a blow of its own clip: 1 s without attacks or SP, the skill's ATK and its stacks kept, striking every enemy it attacked on
   frame 12, his heal ×`trait_ratio` for it too. It starts once he can attack; a stun or 缴械 after that cuts it. The extra strike of his talent follows the first by 2 ticks, 4 in S2 and S3, fewer as his attacks speed up.
 - 杰克 S2's counter is a swing of the skill's clip: it strikes halfway through his attack time × `base_attack_time` after the dodge, and a dodge meanwhile
-  starts no other one.
-- 予愿安洁莉娜 lands for 1 s after each of her skills: no attack until then.
+  starts no other one. Only the skill's end cuts it.
+- 予愿安洁莉娜 lands for 1 s after each of her skills: airborne and without attacks until then.
 - 承曦格雷伊 S2's ball flies at 8 tiles/s and pulses from its arrival on.
 - 陨星 S2's shell flies at 8 tiles/s and bursts where it lands.
 - 百炼嘉维尔 S2 deals its damage at the hit; the hook then flies at 10 tiles/s and pulls as it arrives.
