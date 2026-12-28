@@ -10,7 +10,7 @@ import { TICK } from '../../server/sim/constants.js';
 import { attackStand, attackWindup } from '../../server/sim/ai.js';
 import * as enemiesMod from '../../server/sim/content/enemies.js';
 import * as bossesMod from '../../server/sim/content/bosses.js';
-import { FORM_ATTACKS, STEALTH_FORMS } from '../../shared/enemyForms.js';
+import { FORM_ATTACKS } from '../../shared/enemyForms.js';
 import { FORMS } from '../../public/js/render/units.js';
 
 const read = (p) => JSON.parse(readFileSync(new URL(`../../data/${p}`, import.meta.url), 'utf8'));
@@ -102,12 +102,38 @@ test('假想敌：骨刺: Attack_A while hidden, Attack_B once revealed or block
   assert.equal(e.form, null, 'back before it looks: nothing changes');
 });
 
-test('咸鳞汁推荐者: the barrel blow on Attack, the later ones on B_Attack', () => {
+const pours = (h) => h.eventsOf('fx').filter((f) => f[1] === 'zone' && f[4]?.kind === 'barrel').length;
+
+test('咸鳞汁推荐者: its first block changes its form, then it pours the barrel out on Attack, and strikes on B_Attack', () => {
   const { h, e } = field('enemy_10044_wintun');
-  assert.equal(e.form, null);
-  assert.deepEqual(winds(h, e, 3), [22, 15, 15]);
+  assert.ok(h.runUntil(() => e.blockedBy, 1));
   assert.equal(e.form, 'poured');
+  assert.equal(e.findBuff('ab:barrel'), null);
+  const from = h.b.tickCount;
+  assert.ok(h.runUntil(() => pours(h), 2));
+  assert.ok(Math.abs(h.b.tickCount - from - 22) <= 1, `${h.b.tickCount - from}`);
+  assert.equal(e.stats.attacks, 0);
+  assert.deepEqual(winds(h, e, 2), [15, 15]);
+  h.run(10);
+  assert.equal(pours(h), 1);
   assert.equal(h.eventsOf('fx').filter((f) => f[4]?.form === 'poured').length, 1);
+});
+
+test('咸鳞汁推荐者 pours the barrel out where it is no longer blocked too; a stun or 麻痹 before the strike frame costs it', () => {
+  const free = field('enemy_10044_wintun');
+  assert.ok(free.h.runUntil(() => free.e.swing, 1));
+  free.h.b.retreat(free.h.unit('t_wall'), {});
+  free.h.run(1);
+  assert.equal(pours(free.h), 1);
+  for (const [status, duration] of [['stun', 0.5], ['palsy', 5]]) {
+    const { h, e } = field('enemy_10044_wintun');
+    assert.ok(h.runUntil(() => e.swing, 1));
+    h.b.applyStatus(e, status, { duration, source: null, value: 1 });
+    h.run(12);
+    assert.equal(pours(h), 0, status);
+    assert.ok(e.stats.attacks > 1, 'its blows go on');
+    assert.equal(h.b.errors.length, 0);
+  }
 });
 
 test('寻路者阵地破坏者 and 寻路者信使 shoot on Attack_B while they carry ammo (two rounds, one), then strike on Attack_A at their blocker only', () => {

@@ -1,12 +1,13 @@
 // server/sim/content/enemies/special.js — SPECIAL 特异 kits (prisoners, 穿刺手, 暴虐兵长, 镜卫, chimeras, 圣杯, the act-2 specials
 // …) and their part of KITS (split from content/enemies.js).
 
-import { ALLY_COLLIDER_RADIUS } from '../../constants.js';
+import { ALLY_COLLIDER_RADIUS, TICK } from '../../constants.js';
+import { startClock, swingPlan } from '../../attackClock.js';
 import { canTargetAlly, areaSelectable } from '../../targeting.js';
 import { periodicDamage } from '../../attack.js';
 import {
   BOOM_RADIUS, nthOf, stOf, T, elem, hurt, targetsNear, allTargets, areaAllies, areaAlliesInTiles, byPriority,
-  stayRoute, spawnChildren, expose, auraBuff, watchDeaths, onTerrain, castSlot, grantHitShield, attackSkillOf, setForm,
+  stayRoute, spawnChildren, expose, auraBuff, watchDeaths, onTerrain, castSlot, grantHitShield, attackSkillOf, setForm, canCast,
 } from './helpers.js';
 import {
   unblockable, runWhenHit, blockWeight, taunt, maxTargets, ep, nthAttackPower, lowHpBuff, deathBoom, setFloat, float,
@@ -441,27 +442,49 @@ export const SPECIAL_KITS = Object.freeze({
       },
     } : null];
   },
-  enemy_10044_wintun: (ab) => {                                      // 咸鳞汁推荐者 · fast with the barrel; first attack (SILENCE): big hit + buff zone for enemies
+  enemy_10044_wintun: (ab) => {                                      // 咸鳞汁推荐者 · fast with the barrel until its first block; then pours it out once: big hit + buff zone for enemies
     const s = ab.sk.BlockedBoom ? ab.sk.BlockedBoom.bb : {};
+    const pour = (b, e) => {
+      const x = e.x, y = e.y, life = s.fixed_duration ?? 0;
+      castSlot(b, e, ab.sk.BlockedBoom, e.def.attackAnim?.dur ?? 0);
+      if (e.blockedBy) hurt(b, e, e.blockedBy, e.s.atk * (s.blockee_atk_scale ?? 1), 'phys');
+      b.fx('zone', { x, y, r: BARREL_RADIUS, dur: life, kind: 'barrel' });
+      let left = life;
+      const h = b.every(0.5, () => {
+        for (const o of b.enemiesInRadius(x, y, BARREL_RADIUS)) auraBuff(b, o, 'ab:barrelZone', 0.5, { aspd: s.attack_speed ?? 0, dodgePhys: s.prob ?? 0 });
+        left -= 0.5;
+        if (left <= 0) h.cancel();
+      });
+    };
     return [{
-      sil: true,                                                     // silenced: the barrel is kept (and its speed) until an unsilenced attack
+      silAware: true,
       spawn(b, e) { b.addBuff(e, { key: 'ab:barrel', persist: true, mods: { moveMul: T(ab, '1.move_speed') ?? 1 } }); },
-      // the barrel blow is its BlockedBoom: the skill slot for the client (castSlot, display only)
-      before(c, b, e, a) { if (!a.done) castSlot(b, e, ab.sk.BlockedBoom); },
-      hitOut(c, b, e, a) { if (!a.done && c.dmg.isAttack) c.dmg.amount *= s.blockee_atk_scale ?? 1; },
-      attack(c, b, e, a) {
-        if (a.done) return;
-        a.done = true;
+      blocked(c, b, e) {
+        if (e.form === 'poured') return;
         b.removeBuff(e, 'ab:barrel');
         setForm(b, e, 'poured');
-        const x = e.x, y = e.y, life = s.fixed_duration ?? 0;
-        b.fx('zone', { x, y, r: BARREL_RADIUS, dur: life, kind: 'barrel' });
-        let left = life;
-        const h = b.every(0.5, () => {
-          for (const o of b.enemiesInRadius(x, y, BARREL_RADIUS)) auraBuff(b, o, 'ab:barrelZone', 0.5, { aspd: s.attack_speed ?? 0, dodgePhys: s.prob ?? 0 });
-          left -= 0.5;
-          if (left <= 0) h.cancel();
-        });
+      },
+      // BlockedBoom, once it was blocked: the next thing it does while not silenced, whether or not it is still blocked. It is made once:
+      // what cuts it before its strike frame costs it.
+      tick(b, e, a) {
+        if (a.swing && e.swing !== a.swing) { b.removeBuff(e, 'ab:channel'); a.swing = null; }
+        const f = e.s.flags;
+        if (a.done || e.form !== 'poured' || e.swing || b.tickCount < e.atkEnd || !canCast(e, true, b) || f.disarm || f.fear || (f.tremble && e.blockedBy)) return;
+        a.done = true;
+        const clip = { ...e.def.attackAnim, empty: 1 }, at = b.tickCount + 1, plan = swingPlan(clip, e.s.intervalExact);
+        e.atkCd = 0;
+        startClock(e, at, e.s.intervalExact, plan);
+        e.atkOpen = !e.blockedBy;
+        e.swing = a.swing = { at: at + plan.wind, targets: [], seqs: [], clip };
+        a.rest = (plan.end - plan.wind + 1) * TICK;
+        b.addBuff(e, { key: 'ab:channel', duration: (plan.wind + 1) * TICK });
+      },
+      before(c, b, e, a) {
+        if (!a.swing) return;
+        a.swing = null;
+        c.targets = [];
+        pour(b, e);
+        e.atkStandUntil = b.time + a.rest;
       },
     }];
   },

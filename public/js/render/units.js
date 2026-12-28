@@ -437,7 +437,7 @@ export const FORMS = Object.freeze(timedForms({
   }),
   enemy_1216_cansld: LOADED,
   enemy_1219_mtrbty: LOADED,
-  // [ASSUMED] 咸鳞汁推荐者: B_* is the set without its barrel (its first attack pours it out). No change clip.
+  // 咸鳞汁推荐者: B_* is the set without its barrel, from its first block on. No change clip.
   enemy_10044_wintun: Object.freeze({ poured: Object.freeze({ change: null, roles: clipSet('B_Idle', 'B_Move', 'B_Die', 'B_Attack') }) }),
   enemy_1388_wingnt: WINGNT,
   enemy_1388_wingnt_2: WINGNT,
