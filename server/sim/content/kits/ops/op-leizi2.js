@@ -55,7 +55,7 @@
 //   (leizi2_s_2[try_add_atk], the thunder ability's buffsToOwnerOnCast — 追责's strikes too) gives ATK +thunder_atk, up
 //   to thunder_max_stack_cnt stacks, gone when it ends.
 // - S3 天地通明 (MANUAL, data CUSTOM_RANGE on its 2-1): range 2-1, attack interval +base_attack_time s (flat), each attack
-//   hits its target and every enemy within attack@range_radius of it for attack@atk_scale_s3 × ATK physical (air units
+//   hits its target and every enemy within 1 tile of it (S3_SPLASH) for attack@atk_scale_s3 × ATK physical (air units
 //   too: PRTS 普通攻击可对空); after each attack four currents leave the target's spot — up, right, down, left (screen
 //   directions), 0.28 s apart (the first at the hit [ASSUMED]) — at 1 tile/s for 3.1 s, turning back before they would
 //   enter a high tile, her own tile or the field's edge (PRTS "只在即将进入地块时进行反弹判定"), gone when she leaves (they
@@ -94,6 +94,8 @@ const STRIKE_DELAY = 0.15;
 /** 追责: the thunder `_rangeCastDelay` per Manhattan ring; leizi2_t_1[trigger] `_specialRangeCastDelay` under S1. */
 const RING_DELAY = 0.25;
 const RING_DELAY_S1 = 0.07;
+/** S3's area around the target: her S3 mode's attack selector, a circle of m_Radius 1 (char_1043_leizi2). */
+const S3_SPLASH = 1;
 /** projectile_char_leizi2_s3: speed, lifetime, one hit per enemy per this long; the S3 attack's `_triggerDelta`. */
 const CURRENT_SPEED = 1;
 const CURRENT_LIFE = 3.1;
@@ -223,7 +225,7 @@ export default {
           targeting: { rangeGrid: s3?.rangeGrid ?? R2_1, canHitFly: true },
           attack: {
             atkScale: num(b3['attack@atk_scale_s3'], 1),
-            splashRadius: num(b3['attack@range_radius'], 1.65),
+            splashRadius: S3_SPLASH,
             splashScale: 1,
             onHit({ battle, unit, x, y }) {   // the currents leave the target's spot
               const seq = unit.deploySeq;

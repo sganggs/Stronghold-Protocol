@@ -19,8 +19,8 @@
 //   at once on a random targetable enemy of his current range (logos_t_1 EmitProjectileUseAbilitySelector
 //   `_excludeTarget` false, so the attacked target stays in the draw), then 停顿 (the engine `sluggish`) for `sluggish` s. 备注 "该天赋的触发不依赖
 //   普通攻击，不受缴械类效果制约". CCR-Δ stage 2+: prob 0.5 / 0.6 and, on a target in its 凋亡 burst, `element_atk_scale` × ATK
-//   元素伤害 after the arts hit (备注 "先造成法术伤害，后造成元素伤害"). CCR-Y stage 2+: `emit_count` 2 — 备注 "本质上是将该天赋
-//   重复执行2次": two independent executions (each its own roll and random target).
+//   元素伤害 after the arts hit (备注 "先造成法术伤害，后造成元素伤害"). CCR-Y stage 2+: `emit_count` 2 — logos_t_1
+//   rolls one Dice, then EmitProjectileUseAbilitySelector sends emit_count shots: both or none, each at its own random target.
 // - T2 剜魂具辞 "攻击使目标在5秒内法术抗性-10且受到的法术伤害提高150点" (full potential: 165; bb duration / magic_resistance /
 //   atk_addition): each of his attack hits gives the target, for `duration` s, RES `magic_resistance` and +`atk_addition` on
 //   every arts damage it takes (备注 "在计算攻击倍率后、计算法术抗性前增加当次伤害", "可对当次伤害生效", "即使法术伤害的攻击力
@@ -117,11 +117,11 @@ export default {
       elemScale: num(t0.element_atk_scale), emit: Math.max(1, Math.floor(num(t0.emit_count, 1))),
     };
 
-    /** 语汇演化: `emit` executions, each a `prob` roll for a random enemy of his range. */
+    /** 语汇演化: one `prob` roll, then `emit` shots, each at a random enemy of his range. */
     function lexicon(battle, unit) {
-      if (!(lex.prob > 0) || !(lex.scale > 0)) return;
+      if (!(lex.prob > 0) || !(lex.scale > 0) || !up(unit) || !battle.rng.chance(lex.prob)) return;
       for (let k = 0; k < lex.emit; k++) {
-        if (!up(unit) || !battle.rng.chance(lex.prob)) continue;
+        if (!up(unit)) return;
         const t = battle.rng.pick(battle.enemiesInKeys(unit.rangeKeys, unit, ANY));
         if (!t) continue;
         battle.fx('logosLexicon', { x: t.x, y: t.y, id: unit.id, target: t.id });

@@ -308,12 +308,35 @@ describe('regulation K4 shared kits', { concurrency: 1 }, () => {
       const u = h.unit(1);
       const target = foe(h, [10, 8]);
       const aspd = u.s.aspd;
+      h.step(16);
       for (let n = 1; n <= 13; n++) {
         h.b.emit('elementBurst', { element: 'apoptosis', target });
         h.step();
         assert.equal(u.s.aspd - aspd, n >= 10 ? 12 : 0);
         close(u.findBuff('nymph:key').mods.atkPct, 0.03 * Math.min(n, cap), 1e-9, 'ATK stacks');
       }
+    }
+  });
+
+  test('妮芙 窥心钥: a burst on an enemy that cannot be selected as it comes in gives no layer; hidden later, one in range still does, none field-wide', (t) => {
+    for (const moduleId of [null, 'uniequip_002_nymph', 'uniequip_003_nymph']) {   // (null: her default module, 002)
+      const h = field(t, [{ charId: 'char_4146_nymph', row: 10, col: 5, elite: true, moduleId }]);
+      const u = h.unit(1), target = foe(h, [10, 6]);
+      const hide = (e) => h.b.addBuff(e, { key: 'test:unselectable', flags: { untargetable: true } });
+      hide(target);
+      h.step(16);
+      h.b.dealDamage(null, target, { type: 'element', element: 'apoptosis', amount: 1e5 });
+      assert.ok(target.findBuff('apoptosisBurst'), 'the burst itself happens');
+      assert.equal(u.findBuff('nymph:key'), null, `${moduleId}: no layer`);
+      const later = foe(h, [10, 7]), seen = foe(h, [10, 7]);
+      h.step(16);
+      hide(later);
+      h.step(16);
+      h.b.dealDamage(null, later, { type: 'element', element: 'apoptosis', amount: 1e5 });
+      assert.equal(!!u.findBuff('nymph:key'), moduleId === 'uniequip_003_nymph', `${moduleId}: hidden after it came in`);
+      h.b.removeBuff(u, 'nymph:key');
+      h.b.dealDamage(null, seen, { type: 'element', element: 'apoptosis', amount: 1e5 });
+      assert.ok(u.findBuff('nymph:key'), `${moduleId}: one for an ordinary enemy`);
     }
   });
 

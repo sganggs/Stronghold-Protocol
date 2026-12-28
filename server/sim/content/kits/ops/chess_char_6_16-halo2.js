@@ -121,7 +121,8 @@ function halo2(bb, chess, def) {
           unit.mem.haloLinking = true;
           try {
             for (const o of locks) if (o !== ctx.target && o.alive) {
-              battle.dealDamage(ctx.source ?? unit, o, { amount: ctx.dmg.amount * share, type: 'arts', canDodge: false, isSkill: true, tags: ['skill', 'link'] });
+              // 无来源 (halo2_s_3_link_damage FixedValueDamage `_noSourceDamage`): only the stats and the kill are hers
+              battle.dealDamage({ source: null, credit: unit, target: o, amount: ctx.dmg.amount * share, type: 'arts', canDodge: false, isSkill: true, tags: ['skill', 'link'] });
             }
           } finally { unit.mem.haloLinking = false; }
         }, { owner: unit });

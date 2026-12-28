@@ -29,9 +29,9 @@
 //   hit of a deployment is prevented and he heals hp_ratio × max HP (zuole_e_003_trait[heal] HealViaMaxHpRatio, 无视禁疗);
 //   not while a 不死 already holds him ("_dontConsumeWhenUndeadable": 坚固维式重锤's window, items/battle.js holdsUndying).
 // - S1 破虏 (AUTO, 可充能 2 次): the next attack at atk_scale × ATK; "自身生命低于80%时额外攻击1次，低于50%时额外攻击2次"
-//   (hp_ratio_double / hp_ratio_tripple): one / two more strikes on that target at the same scale, separate damage
-//   instances [ASSUMED: the same target — nothing when it fell; the HP read when the skill fires, before the strike's
-//   own trait heal]. The data's DEFAULT trigger (an AUTO "next attack").
+//   (hp_ratio_double / hp_ratio_tripple): one / two more strikes on that target at the same scale, S1_GAP s apart, separate
+//   damage instances [ASSUMED: the same target — nothing when it fell; the HP read when the skill fires, before the strike's
+//   own trait heal]; a 晕眩 in between breaks the attack off and loses the rest. The data's DEFAULT trigger (an AUTO "next attack").
 // - S2 行险 (MANUAL, 12 s): "立即流失50%当前生命" (zuole_s_2[shield] DamageViaCurHpRatio, undeadable: never below 1 HP;
 //   a 流失), then a barrier of scale × max HP (ba.barrier "可以吸收一定数值的伤害") added to the one he still has, capped at
 //   max_scale × max HP at each gain (PRTS "上限于每次获取屏障时实时发生变化"; Terra: the cap counts this skill's barrier
@@ -60,6 +60,8 @@ import { holdsUndying } from '../../items/battle.js';
 const S1 = 'skchr_zuole_1';
 const S2 = 'skchr_zuole_2';
 const S3 = 'skchr_zuole_3';
+/** S1's extra strikes follow the first one, this long (s) apart: `_triggerDelta` of skchr_zuole_1's attacks. */
+export const S1_GAP = 0.1;
 /** S3 "每次对最多3名敌人" — in the text only (no blackboard key). */
 const S3_TARGETS = 3;
 /** S3's cast clip (header): the 7 slashes on the chart's frames, the clip over on the frame before 阻回结束. */
@@ -119,8 +121,13 @@ export default {
               const r = unit.mem.zuoleS1Hp ?? unit.hpRatio;
               unit.mem.zuoleS1Hp = null;
               const extra = (r < num(b1.hp_ratio_double, 0.8) ? 1 : 0) + (r < num(b1.hp_ratio_tripple, 0.5) ? 1 : 0);
-              for (let i = 0; i < extra && target && target.alive; i++) {
-                battle.dealDamage(unit, target, { amount: unit.s.atk * num(b1.atk_scale, 1), type: 'phys', isSkill: true, tags: ['skill'] });
+              if (!target) return;
+              const seq = unit.deploySeq, foe = target.deploySeq;
+              for (let i = 1; i <= extra; i++) { // loop-cap: at most 2
+                battle.after(S1_GAP * i, () => {
+                  if (!unit.canAct || unit.deploySeq !== seq || !target.alive || target.deploySeq !== foe) return;
+                  battle.dealDamage(unit, target, { amount: unit.s.atk * num(b1.atk_scale, 1), type: 'phys', isSkill: true, tags: ['skill'] });
+                }, { owner: unit });
               }
             },
           },

@@ -223,7 +223,7 @@ test('#3 纯烬艾雅法拉 氤氲: the bonus heal recovers heal_scale × the tr
   h.run(1.01);
   approx(n0 - g.elem.neural, u.s.atk * t0.heal_scale * ratio, 'one stack: 10 % × 50 % ATK');
   h.b.heal(u, g, 1); h.b.heal(u, g, 1);    // 3 stacks (max), the duration refreshed
-  const mist = g.findBuff(`agoat2:mist:${u.id}`); // keyed per 纯烬 (two of them keep their own stacks)
+  const mist = g.findBuff('agoat2:mist');
   assert.equal(mist.stacks, t0.max_stack_cnt);
   const n1 = g.elem.neural;
   h.run(1.01);

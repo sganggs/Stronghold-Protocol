@@ -308,7 +308,7 @@ test('S2 正霆摄威 (MANUAL, data SEARCH): range = the low tiles 3 four-way st
   }
 });
 
-test('S3 天地通明 (MANUAL, data CUSTOM_RANGE on 2-1): range 2-1, attack interval 1.2 + 1.7 s, 210 % / 240 % ATK × 1.11 on the target and everyone within 1.65 (air too); then four currents', () => {
+test('S3 天地通明 (MANUAL, data CUSTOM_RANGE on 2-1): range 2-1, attack interval 1.2 + 1.7 s, 210 % / 240 % ATK × 1.11 on the target and everyone within 1 tile of it (air too); then four currents', () => {
   for (const [tier, elite] of [[5, false], [6, true]]) {
     const sk = skillOf(tier, elite, S3);
     assert.deepEqual([sk.bb['attack@atk_scale_s3'], sk.bb.base_attack_time, sk.bb['attack@range_radius'], sk.bb['attack@atk_scale_current'], sk.bb.prob, sk.bb.not_combat, sk.duration, sk.rangeId],
@@ -320,12 +320,13 @@ test('S3 天地通明 (MANUAL, data CUSTOM_RANGE on 2-1): range 2-1, attack inte
     assert.ok(h.runUntil(() => u.skill.active, 2), `T${tier}: a flyer on the 2-1`);
     assert.deepEqual(u.liveRangeGrid, sk.rangeGrid, `T${tier}: 2-1`);
     approx(u.s.interval, 2.9, `T${tier}: 2.9 s`);
-    const e = h.spawn('enemy_dummy', { pos: [10, 6] }), side = h.spawn('enemy_dummy', { pos: [10, 7] }), flyNear = h.spawn('enemy_fly', { pos: [11, 7] });
+    const e = h.spawn('enemy_dummy', { pos: [10, 6] }), side = h.spawn('enemy_dummy', { pos: [10, 6.9] }), flyNear = h.spawn('enemy_fly', { pos: [10.6, 6.6] });
+    h.spawn('enemy_dummy', { pos: [10, 7.5] });   // 1.5 tiles away: outside
     h.b.kill(fly0, null);
     h.runUntil(() => log.some((x) => x.isAttack && x.e === e), 4);
     const a0 = log.find((x) => x.isAttack && x.e === e);
     const one = log.filter((x) => x.isAttack && x.attackId === a0.attackId);
-    assert.deepEqual(new Set(one.map((x) => x.e)), new Set([e, side, flyNear]), `T${tier}: the target and everyone within 1.65`);
+    assert.deepEqual(new Set(one.map((x) => x.e)), new Set([e, side, flyNear]), `T${tier}: the target and everyone within 1 tile`);
     for (const x of one) approx(x.amount, x.atk * sk.bb['attack@atk_scale_s3'] * 1.11, `T${tier}: ${sk.bb['attack@atk_scale_s3'] * 100} % × 1.11`);
     done(h);
   }

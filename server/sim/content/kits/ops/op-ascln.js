@@ -24,7 +24,9 @@
 //   strikes are two attacks) adds a layer (≤ max_stack_cnt) and resets the duration (PRTS 备注); the target moves
 //   ×(1 − 0.18 × layers) (PRTS 最终乘算 (100−18×层数)%) and takes layers × atk_ratio × her CURRENT ATK as arts damage every
 //   `interval` s (Terra Wiki: both parts stack additively; PRTS 伤害分类 法术持续伤害 — not dodgeable, tag 'dot'); "自身退场后，
-//   所有已施加的本天赋效果将立刻结束". One effect per 阿斯卡纶 [ASSUMED]. AMB-X stage 3: 11 %, 30 s (the talent change).
+//   所有已施加的本天赋效果将立刻结束". One effect per enemy whoever applies it (ascln_t_1[debuff] is a STACK buff without
+//   `independentCharacterSource`): another 阿斯卡纶's hits add layers to the first one's and restart its time; it keeps the
+//   first one's numbers and ATK and leaves with her. AMB-X stage 3: 11 %, 30 s (the talent change).
 //   AMB-Y stage 3 adds "拥有该效果的敌人被击倒时阿斯卡纶回复10%生命" (hp_ratio): a heal of hp_ratio × her max HP whoever knocks
 //   such an enemy out, while she is on the field.
 // - T2 噬光残影 "攻击速度+8，自身周围四格有高台时，攻击速度额外+6" (full potential: +10; bb attack_speed / attack_speed_add / cnt): ASPD +10, +6 more
@@ -65,8 +67,10 @@ const ANY = Object.freeze({ canHitFly: true });
 const ADJ4 = Object.freeze([[1, 0], [-1, 0], [0, 1], [0, -1]]);
 
 const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
-/** Buff key of her 死亡拘审 on an enemy (one per 阿斯卡纶). */
-export const dreadKey = (src) => `ascln:dread#${src.id}`;
+/** Buff key of 死亡拘审 on an enemy (one, shared by every 阿斯卡纶; its source is the first one). */
+export const DREAD_KEY = 'ascln:dread';
+/** Buff key of AMB-Y's mark on an enemy: its source heals as the enemy is knocked out. One per enemy too, of the first who wears the module. */
+export const HEAL_KEY = 'ascln:heal';
 
 /**
  * The S2 kill circle's visual (ascln_buff_01). `data.fx` is display only: nothing in the damage reads it.
@@ -75,7 +79,10 @@ export const dreadKey = (src) => `ascln:dread#${src.id}`;
  * (and does not flood the event stream: a refresh per talent hit was thousands of events in one battle).
  */
 function noteDread(battle, src, e, buff, dur) {
+  const end = (b, t, id) => b.fx('asclnDreadEnd', { x: t.x, y: t.y, id, target: t.id, skill: 'ascln:dread' });
+  if (buff.data.fx && buff.data.fxBy !== src.id) end(battle, e, buff.data.fxBy);   // another 阿斯卡纶's copy
   buff.data.fx = true;
+  buff.data.fxBy = src.id;
   // cosmetic fx (round 88)
   battle.fx('asclnDread', { x: e.x, y: e.y, id: src.id, target: e.id, duration: dur, skill: 'ascln:dread' });
   if (buff.data.fxHook) return;
@@ -83,24 +90,28 @@ function noteDread(battle, src, e, buff, dur) {
   const prev = buff.onRemove;
   buff.onRemove = (ctx) => {
     if (typeof prev === 'function') prev(ctx);
-    const t = ctx.unit;
-    // cosmetic fx (round 88)
-    ctx.battle.fx('asclnDreadEnd', { x: t.x, y: t.y, id: src.id, target: t.id, skill: 'ascln:dread' });
+    end(ctx.battle, ctx.unit, buff.data.fxBy);   // cosmetic fx (round 88)
   };
 }
 
 /**
  * One layer of 死亡拘审 from `src` on enemy `e` (talent blackboard `tb`): ≤ max_stack_cnt layers, the duration reset,
- * move ×(1 − ms × layers), layers × atk_ratio × src's current ATK arts every interval s while src is on the field.
+ * move ×(1 − ms × layers), layers × atk_ratio × src's current ATK arts every interval s while src is on the field. On an
+ * enemy that already carries one, the layer joins it: its first source's ATK and blackboard go on.
  * `visual` is the S2 kill circle (ascln_s_2[enemy]). The talent's own apply leaves it false.
  */
 export function addDread(battle, src, e, tb, visual = false) {
   if (!e || !e.alive || e.side !== 'enemy' || !hasHp(e)) return null;
-  const key = dreadKey(src);
+  if (num(tb.hp_ratio) > 0) {
+    const life = num(tb.debuff_duration, 25), mark = e.findBuff(HEAL_KEY);
+    if (mark) mark.timeLeft = mark.duration = Math.max(mark.timeLeft, life);
+    else battle.addBuff(e, { key: HEAL_KEY, duration: life, source: src, data: { ratio: num(tb.hp_ratio) }, tags: ['talent'] });
+  }
+  const old = e.findBuff(DREAD_KEY);
+  if (old) tb = old.data.tb;
   const max = Math.max(1, Math.floor(num(tb.max_stack_cnt, 3)));
   const ms = Math.abs(num(tb.move_speed)), dur = num(tb.debuff_duration, 25), iv = num(tb.interval, 1), ratio = num(tb.atk_ratio);
   if (!(dur > 0)) return null;
-  const old = e.findBuff(key);
   const n = Math.min(max, (old?.data?.n ?? 0) + 1);
   const mods = { moveMul: Math.max(0, 1 - ms * n) };
   if (old) {
@@ -113,7 +124,7 @@ export function addDread(battle, src, e, tb, visual = false) {
     return old;
   }
   const buff = battle.addBuff(e, {
-    key, duration: dur, mods, source: src, interval: iv > 0 ? iv : 1, data: { n }, tags: ['talent', 'dot'],
+    key: DREAD_KEY, duration: dur, mods, source: src, interval: iv > 0 ? iv : 1, data: { n, tb }, tags: ['talent', 'dot'],
     onTick: ({ battle: b, unit: t, buff }) => {
       if (!up(src)) { b.removeBuff(t, buff); return; }
       if (!(ratio > 0)) return;
@@ -211,15 +222,15 @@ export default {
             if (ctx.source !== unit || !up(unit) || !d || !d.isAttack || !e || e.side !== 'enemy' || d.type === 'element') return;
             addDread(battle, unit, e, t0);
           }, { owner: unit });
-          const key = dreadKey(unit);
+          const mine = (e, key) => { const b = e.findBuff(key); return b?.source === unit ? b : null; };
           battle.on('death', (ctx) => {
             const u = ctx.unit;
             if (u === unit) { // 自身退场后，所有已施加的本天赋效果将立刻结束
-              for (const e of battle.enemies) if (e.findBuff(key)) battle.removeBuff(e, key);
+              for (const e of battle.enemies) for (const key of [DREAD_KEY, HEAL_KEY]) if (mine(e, key)) battle.removeBuff(e, key);
               return;
             }
-            const hr = num(t0.hp_ratio);
-            if (hr > 0 && u.side === 'enemy' && ctx.reason === 'killed' && up(unit) && u.findBuff(key)) battle.heal(unit, unit, unit.s.maxHp * hr, { self: true });
+            const mark = u.side === 'enemy' && ctx.reason === 'killed' && up(unit) ? mine(u, HEAL_KEY) : null;
+            if (mark) battle.heal(unit, unit, unit.s.maxHp * mark.data.ratio, { self: true });
           }, { owner: unit });
         } },
         { install(battle, unit) { // 噬光残影: ASPD +10, +6 with 高台 among the four tiles next to her

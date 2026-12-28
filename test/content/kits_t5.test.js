@@ -989,6 +989,37 @@ test('妮芙 S2: 270 % ATK + equal splash, fear, apoptosis = 18 % of damage; T1 
   clean(h);
 });
 
+test('妮芙 T2: an apoptosis burst gives a layer if the enemy could be selected as it came into her range', () => {
+  const h = makeBattle({
+    defs: { enemies: { enemy_dummy: dummy() } },
+    units: [{ chessId: 'chess_char_5_22_a', row: 10, col: 3 }],
+    enemies: [{ key: 'enemy_dummy', pos: [10, 4] }], autoFinish: false, timeLimit: 60,
+  });
+  const u = h.unit('chess_char_5_22_a');
+  h.step();
+  const hide = (e) => h.b.addBuff(e, { key: 'test:unselectable', flags: { untargetable: true } });
+  const burst = (e) => {
+    h.b.dealDamage(null, e, { type: 'element', element: 'apoptosis', amount: 1000 });
+    assert.ok(e.findBuff('apoptosisBurst'));
+  };
+  const layers = () => u.findBuff('nymph:key')?.stacks ?? 0;
+  const [seen] = h.b.enemies;
+  const came = [1, 2].map(() => h.spawn('enemy_dummy', { pos: [10, 9] }));
+  for (const e of came) { hide(e); e.x = 4; }
+  h.step(2);
+  hide(seen);
+  h.step();
+  burst(came[0]);
+  assert.equal(layers(), 0, 'unselectable as it came in');
+  burst(seen);
+  assert.equal(layers(), 1, 'hidden after it came in');
+  h.b.removeBuff(came[1], 'test:unselectable');
+  h.step(10);
+  burst(came[1]);
+  assert.equal(layers(), 2, 'looked at again within 10 frames');
+  clean(h);
+});
+
 // ------------------------------------------------------------------------------------------------------------------
 test('录武官 S2: ATK +45 %; healed allies heal 80 HP per hit taken for 10 s; T1 +1 SP and ASPD +16 when an op in range casts', () => {
   const h = makeBattle({

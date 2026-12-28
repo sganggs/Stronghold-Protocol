@@ -824,6 +824,14 @@ test('溯光星源: 能源解析 fragile 10 % → 14 % after 7 s; S3 links 2 tar
   const link = h.dmg.filter((d) => d.tags.includes('link') && d.t > t0);
   assert.ok(link.length > 0, 'linked transfer');
   assert.ok(near(link[0].amount, direct[0].amount * bb['attack@atk_share'], 1e-2), `share ${link[0].amount} vs ${direct[0].amount}`);
+  // 无来源: a bonus to the damage she deals raises her own hits and leaves the transferred part alone
+  h.b.addBuff(u, { key: 'test:dealt', mods: { dmgDealtMul: 2 } });
+  const t2 = h.b.time;
+  h.run(2);
+  const own = h.dmg.filter((d) => d.src === u.id && d.attack && d.t > t2), passed = h.dmg.filter((d) => d.tags.includes('link') && d.t > t2);
+  assert.ok(own.length && passed.length && u.skill.active);
+  assert.ok(near(own[0].amount, 2 * direct[0].amount, 1e-2), 'her hits double');
+  assert.ok(passed.every((d) => d.src === null && near(d.amount, link[0].amount, 1e-2)), `the transfer does not: ${passed[0].amount} vs ${link[0].amount}`);
   checkInvariants(h.b);
 });
 

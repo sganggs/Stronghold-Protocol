@@ -48,6 +48,7 @@ import { straightClear } from './grid.js';
 import { moveFeared, endFear } from './fear.js';
 import { hypot, powi } from './detmath.js';
 import { PLUGIN_TIMES_MAX } from '../../shared/plugins/limits.js';
+import { clipScale } from './attackClock.js';
 
 // ---------------------------------------------------------------------------------------------------------------
 // profiles
@@ -533,9 +534,14 @@ export function performAttack(b, u, prof, targets, opts = null) {
  * S2's dash) takes the flight over after the first hit — ctx { battle, unit, profile, target, x, y, attackId, isSkill,
  * home(), hit(target, x, y) (resolveHit with this attack's profile), comeBack(x, y) (sends it back from there, once;
  * returns the return projectile or null) } — and a content error there sends it back from the hit point.
+ * An attack of several (`boomerangs`: 跃跃 S2) throws the others `boomerangGap` s apart, a time of its clip that
+ * passes faster as the clip does (attackClock.js clipScale), unless a 晕眩 … breaks it off.
  */
-function throwBoomerang(b, u, prof, t, info) {
+function throwBoomerang(b, u, prof, t, info, more = Math.min(PLUGIN_TIMES_MAX, prof.boomerangs ?? 1) - 1) {
   const seq = u.deploySeq;
+  const clip = more > 0 ? allyClip(b, u) : null;
+  const gap = (prof.boomerangGap ?? 0) * (clip ? clipScale(clip.dur, prof.attackTime ?? u.s.intervalExact, clip.max) : 1);
+  if (more > 0) b.after(waitTicks(gap) * TICK, () => { if (u.canAct && u.deploySeq === seq) throwBoomerang(b, u, prof, t, info, more - 1); }, { owner: u });
   u.trait.boomerangsOut = (u.trait.boomerangsOut || 0) + 1;
   const home = () => u.alive && u.deployed && u.deploySeq === seq;
   let sent = false;

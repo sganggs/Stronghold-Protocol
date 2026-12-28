@@ -3,7 +3,7 @@
 
 import { bodyInRange } from '../../../body.js';
 import { num, tbb, live, elementDmg } from '../shared/tier6.js';
-import { delayedSplash } from './chess_char_5_22-nymph.js';
+import { delayedSplash, keyAura } from './chess_char_5_22-nymph.js';
 
 // ------------------------------------------------------------------------------------------------------------------
 // 妮芙 chess_char_6_10 (本源术师, hidden tier-6 entry) — S2 怵然震爆; 失魂; 窥心钥; module 心声
@@ -89,10 +89,10 @@ function nymph(bb, chess, def) {
         const atk = num(t1.atk), max = Math.max(1, Math.floor(num(t1.max_stack_cnt, 10)));
         const threshold = num(t1.stack_cnt_check, max); // nymph_e_002_t_2: FilterByBuffStackCount GE
         const fieldWide = t1.stack_cnt_check != null, as = num(t1.attack_speed);
+        const marked = keyAura(battle, unit, fieldWide ? null : (e) => bodyInRange(e, unit.rangeKeySet));
         battle.on('deploy', ({ unit: u }) => { if (u === unit) unit.mem.nymphKey = 0; }, { owner: unit });
         battle.on('elementBurst', ({ target, element }) => {
-          if (element !== 'apoptosis' || !live(unit) || !target || target.side !== 'enemy') return;
-          if (!fieldWide && !bodyInRange(target, unit.rangeKeySet)) return;
+          if (element !== 'apoptosis' || !live(unit) || !marked(target)) return;
           unit.mem.nymphKey = Math.min(max, (unit.mem.nymphKey || 0) + 1);
           const n = unit.mem.nymphKey;
           battle.addBuff(unit, { key: 'nymph:key', mods: { atkPct: atk * n, aspd: fieldWide && n >= threshold ? as : 0 } });

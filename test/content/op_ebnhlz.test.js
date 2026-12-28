@@ -293,7 +293,7 @@ test('S1 渐快急板 (MANUAL, data DEFAULT): 5 s, range 4-1, attack interval ×
   }
 });
 
-test('S2 荒芜回响 (AUTO: full SP and one free placeable tile in his range, no enemy needed — PRTS 备注, prefab _minTileNum 1): spends every energy (elite first) on energies + 1 旧日残影 on free tiles of his range — the enemy\'s tile first, then the nearest; fewer tiles ⇒ fewer spent; no free tile ⇒ no cast', () => {
+test('S2 荒芜回响 (AUTO: full SP and one free placeable tile in his range, no enemy needed — PRTS 备注, prefab _minTileNum 1): spends every energy (elite first) on energies + 1 旧日残影 on free tiles of his range — the enemy\'s tile first, the rest at random; fewer tiles ⇒ fewer spent; no free tile ⇒ no cast', () => {
   for (const [tier, elite, mod] of [[5, false, null], [6, true, MX]]) {
     const sk = skillOf(tier, elite, S2);
     assert.deepEqual([sk.skillType, sk.bb.atk_scale, sk.bb.force, sk.spCost, sk.initSp], ['AUTO', elite ? 2 : 1.7, 1, elite ? 14 : 15, 0]);
@@ -323,8 +323,6 @@ test('S2 荒芜回响 (AUTO: full SP and one free placeable tile in his range, n
     const rem = h.b.allyUnits.filter((t) => t.kind === 'token' && t.defId === REMNANT);
     assert.equal(rem.length, N + 2, `${N} + 1 energies + 1 remnants`);
     assert.deepEqual([rem[0].tileR, rem[0].tileC], [10, 7], 'the enemy\'s tile first');
-    const d = (t) => Math.hypot(t.tileC - 7, t.tileR - 10);
-    for (let i = 2; i < rem.length; i++) assert.ok(d(rem[i]) >= d(rem[i - 1]) - 1e-9, 'then by the distance to the enemy');
     assert.deepEqual(stored(u), { n: 0, e: 0 }, 'every energy spent');
     assert.equal(energyHits(h, u).length, 0, 'none left for the attack');
     void e;
@@ -464,4 +462,25 @@ test('S3 寂静之声 (MANUAL, data DEFAULT): 30 s, ASPD +50 / +60, ATK +43 % / 
     void a;
     done(h);
   }
+});
+
+test('S2 荒芜回响: with every enemy on a taken tile, one remnant goes next to each of them and the rest anywhere in his range', () => {
+  const far = new Set();
+  for (let seed = 1; seed <= 6; seed++) {
+    const { h, u } = field({ tier: 5, skill: 1, seed });
+    holdSkill(u);
+    storeUp(h, u, 3, 1);
+    const at = [[11, 5], [9, 7]];
+    for (const pos of at) { h.b.spawnToken(u, REMNANT, pos[0], pos[1], { kit: { skill: null, trait: { noAttack: true } } }); h.spawn('enemy_dummy', { pos }); }
+    const taken = new Set(h.b.allyUnits.filter((t) => t.defId === REMNANT));
+    u.skill.gainSp(999);
+    assert.ok(h.runUntil(() => u.skill.activations === 1 && !(u.skill.cast && u.skill.cast.next === 0), 5), 'cast');
+    const rem = h.b.allyUnits.filter((t) => t.defId === REMNANT && !taken.has(t));
+    assert.equal(rem.length, 5);
+    const near = (t) => at.findIndex(([r, c]) => Math.abs(t.tileR - r) + Math.abs(t.tileC - c) === 1);
+    assert.deepEqual([near(rem[0]), near(rem[1])].sort(), [0, 1], 'one beside each enemy first');
+    for (const t of rem.slice(2)) if (near(t) < 0) far.add(`${t.tileR},${t.tileC}`);
+    done(h);
+  }
+  assert.equal(far.size, 3, `every tile beside neither of them gets one: ${[...far].join(' ')}`);
 });

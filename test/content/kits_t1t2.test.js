@@ -333,7 +333,7 @@ test('1_09 跃跃: 乐趣加倍 throws cnt boomerangs per attack, ATK +atk; 戏�
   done(h2);
 });
 
-test('1_09 跃跃 回环射手: each attack is a boomerang (out 15, back 3.75 tiles/s); faster than its flight she waits for the catch; 乐趣加倍 hits land together', () => {
+test('1_09 跃跃 回环射手: each attack is a boomerang (out 15, back 3.75 tiles/s); faster than its flight she waits for the catch; 乐趣加倍 throws the second 0.1 s after the first', () => {
   const id = 'chess_char_1_09_a', bb = bbOf(id);
   const flight = (d) => d / PROJECTILE_SPEEDS.boomerang + d / BOOMERANG_RETURN_SPEED;
   // ASPD +200 (interval 0.333 s) at 3 tiles: the out-and-back flight (1.0 s) sets the pace
@@ -351,15 +351,29 @@ test('1_09 跃跃 回环射手: each attack is a boomerang (out 15, back 3.75 ti
   for (let i = 1; i < at.length; i++) assert.ok(Math.abs(at[i] - at[i - 1] - (flight(3) + wind)) <= 2 * h.TICK, `gap ${(at[i] - at[i - 1]).toFixed(3)} ≈ ${flight(3) + wind}`);
   assert.ok(h.eventsOf('atk').filter((e) => e[1] === u.id).every((e) => e[3] === 'boomerang'));
   done(h);
-  // 乐趣加倍: cnt boomerangs on the same path — cnt hits at the same moment, then one catch
+  // 乐趣加倍: cnt boomerangs 0.1 s apart — each its own hit and its own catch; the next attack waits for the last
   const h2 = run({ defs: { enemies: { e: dummy('e') }, chess: noGarrison(id) }, units: [{ chessId: id, row: 10, col: 4, carryState: READY }], enemies: [{ key: 'e', pos: [10, 7] }] });
   const u2 = h2.unit(id);
   h2.run(5);
   assert.ok(u2.skill.active);
-  const byT = new Map();
-  for (const c of dealt(h2, u2, (x) => x.dmg.isSkill)) byT.set(c.t, (byT.get(c.t) ?? 0) + 1);
-  assert.ok(byT.size >= 3 && [...byT.values()].every((n) => n === bb.cnt), `hits per landing ${[...byT.values()]}`);
+  const landed = dealt(h2, u2, (x) => x.dmg.isSkill).map((c) => Math.round(c.t * 30));
+  const n = Math.floor(landed.length / bb.cnt);
+  assert.ok(n >= 3, `${n} attacks`);
+  for (let i = 0; i < n * bb.cnt; i++) if (i % bb.cnt) assert.equal(landed[i] - landed[i - 1], 3, 'the second 3 frames after the first');
+  const thrown = h2.hooksOf('attack').filter((c) => c.attacker === u2 && c.isSkill).map((c) => c.t);
+  const wind2 = allyWindup(h2.b, u2) * h2.TICK;
+  for (let i = 1; i < thrown.length; i++) assert.ok(thrown[i] - thrown[i - 1] >= Math.max(u2.s.interval, 0.1 + flight(3) + wind2) - 2 * h2.TICK, `attack ${i} waits for both`);
   done(h2);
+  // ASPD +100: the clip takes half as long, and so does the time between the two (1.5 frames: 2)
+  const h3 = run({ defs: { enemies: { e: dummy('e') }, chess: noGarrison(id) }, units: [{ chessId: id, row: 10, col: 4, carryState: READY }], enemies: [{ key: 'e', pos: [10, 7] }] });
+  const u3 = h3.unit(id);
+  h3.step();
+  h3.b.addBuff(u3, { key: 'test:aspd', mods: { aspd: 100 } });
+  h3.run(3);
+  const quick = dealt(h3, u3, (x) => x.dmg.isSkill).map((c) => Math.round(c.t * 30));
+  assert.ok(quick.length >= 2 * bb.cnt);
+  assert.equal(quick[1] - quick[0], 2);
+  done(h3);
 });
 
 test('1_10 古米: 备用军粮 (自动触发: an injured ally of the skill range) heals the most injured nearby ally for heal_scale × ATK; elite low-HP bonus; pan stun', () => {

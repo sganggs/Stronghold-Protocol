@@ -33,7 +33,8 @@ export default {
       const left = Math.max(0.1, num(unit.skill?.timeLeft, 1));
       for (const e of battle.enemies) {
         // 失重 is one status ("重量下降一个等级"): none while any source's 失重 holds — 予愿安洁莉娜 and op-heyak already wait
-        // for each other and for this one (§37.437; two stacked −1s let a weight-10 leader into 克莱门莎's 8 load)
+        // for each other and for this one (§37.437; two stacked −1s let a weight-10 leader into 克莱门莎's 8 load). The
+        // next source's takes over in the tick the one before it ends (install)
         if (!e.alive || e.buffs.some((b) => b.status === 'weightless')) continue;
         // 失重: weight −1 level (engine mod `massFlat`; massLevel never drops below 0)
         battle.addBuff(e, { key: 'aglina:weightless', status: 'weightless', visible: true, duration: left, data: { src: unit }, mods: { massFlat: -WEIGHTLESS_MASS } });
@@ -49,14 +50,17 @@ export default {
         mods: mods({ atkPct: num(bb.atk) }),
         targeting: skillGrid(chess, def) ? { rangeGrid: skillGrid(chess, def) } : undefined,
         attack: { maxTargets: Math.max(1, num(bb['attack@max_target'], 1)) },
-        onStart({ battle, unit }) { unit.mem.aglAcc = 0; weightless(battle, unit); battle.fx('weightless', { x: unit.x, y: unit.y, id: unit.id }); },
-        onTick({ battle, unit, dt }) { unit.mem.aglAcc += dt; if (unit.mem.aglAcc >= AURA_IV) { unit.mem.aglAcc = 0; weightless(battle, unit); } },
+        onStart({ battle, unit }) { weightless(battle, unit); battle.fx('weightless', { x: unit.x, y: unit.y, id: unit.id }); },
         onEnd({ battle, unit }) {
           for (const e of battle.enemies) { const b = e.findBuff('aglina:weightless'); if (b && b.data.src === unit) battle.removeBuff(e, b); }
         },
       },
       trait: sid === 'skchr_aglina_1' ? undefined : { noAttackUnlessSkill: true },
-      install(battle, unit) { enemySpUp(battle, unit, 'aglina:module', num(tm.sp_recovery_per_sec)); },
+      install(battle, unit) {
+        enemySpUp(battle, unit, 'aglina:module', num(tm.sp_recovery_per_sec));
+        // S3's 失重, a field-wide aura: after 霍尔海雅's and 予愿安洁莉娜's own checks of the tick (priority 0)
+        battle.on('tick', () => { if (unit.skill?.active && unit.skill.id === 'skchr_aglina_3') weightless(battle, unit); }, { owner: unit, priority: -10 });
+      },
       talents: [
         { install(battle, unit) { // 加速力场
           const aspd = num(t0.attack_speed);

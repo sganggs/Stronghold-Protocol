@@ -2318,7 +2318,7 @@ describe('规程·序列Ⅰ bonds', { concurrency: 1 }, () => {
       assert.equal(h.b.heal(agoat, summon, 500), 0, `${expectedId} blocks direct heal from 纯烬艾雅法拉`);
       assert.equal(h.b.heal(summon, summon, 500), 0, `${expectedId} blocks self direct heal`);
       assert.equal(summon.hp, hpBeforeDirect, `${expectedId} HP unchanged after blocked direct heals`);
-      assert.equal(summon.findBuff(`agoat2:mist:${agoat.id}`), null, `${expectedId} does not receive 氤氲`);
+      assert.equal(summon.findBuff('agoat2:mist'), null, `${expectedId} does not receive 氤氲`);
 
       // 纯烬艾雅法拉 S2 AoE direct heal heals the ordinary ally in range, but does NOT heal the summon
       ally.hp = ally.s.maxHp * 0.5;

@@ -23,6 +23,38 @@ export function delayedSplash(battle, unit, main, x, y, r, amount) {
   }, { owner: unit });
 }
 
+/** Ticks until an enemy that could not be selected as it came into the aura of 窥心钥 is looked at again. */
+const KEY_RETRY = 10;
+/** Ticks between two looks of the field-wide aura (uniequip_002_nymph). */
+const KEY_FIELD_LOOK = 15;
+/**
+ * Who carries 窥心钥's mark (nymph_t_2, an aura of `unit`) → `(enemy) => boolean`. In range (`inside(e)`): marked as it comes in if it
+ * can be selected then, else looked at again every KEY_RETRY ticks; marked, it stays so until it leaves. Field-wide (no `inside`):
+ * every KEY_FIELD_LOOK ticks, all that can be selected then.
+ */
+export function keyAura(battle, unit, inside = null) {
+  const held = new Map();   // enemy → true, or the tick of the next look
+  let seq = null, next = 0;
+  battle.on('tick', () => {
+    const now = battle.tickCount;
+    if (seq !== unit.deploySeq) { held.clear(); seq = unit.deploySeq; next = 0; }
+    if (!on(unit)) return;
+    if (!inside) {
+      if (now < next) return;
+      next = now + KEY_FIELD_LOOK;
+      held.clear();
+      for (const e of battle.enemies) if (e.alive && !e.s.flags.untargetable) held.set(e, true);
+      return;
+    }
+    for (const e of battle.enemies) {
+      if (!e.alive || !inside(e)) { held.delete(e); continue; }
+      const at = held.get(e);
+      if (at !== true && !(now < at)) held.set(e, e.s.flags.untargetable ? now + KEY_RETRY : true);
+    }
+  }, { owner: unit });
+  return (e) => held.get(e) === true;
+}
+
 export default {
   // ---------------------------------------------------------------------------------------------------------------
   // 妮芙 — S2 怵然震爆 (1/2 charges): next attack 270/300 % ATK arts + 4/5 s fear on the target and an equal arts splash
@@ -85,8 +117,9 @@ export default {
           }, { owner: unit });
         } },
         { install(battle, unit) { // 窥心钥
+          const marked = keyAura(battle, unit, (e) => inRange(unit, e));
           battle.on('elementBurst', (c) => {
-            if (c.element !== 'apoptosis' || c.target.side !== 'enemy' || !on(unit) || !inRange(unit, c.target)) return;
+            if (c.element !== 'apoptosis' || !on(unit) || !marked(c.target)) return;
             battle.addBuff(unit, { key: 'nymph:key', refresh: 'stack', maxStacks: Math.max(1, num(t1.max_stack_cnt, 10)), mods: { atkPct: num(t1.atk) } });
           }, { owner: unit });
         } },
