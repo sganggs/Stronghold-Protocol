@@ -21,7 +21,10 @@ export const isAbyssal = (u) => u?.def?.raw?.groupId === 'abyssal' || abyssalOf(
  */
 export const NET = Object.freeze({ start: 0.5, dur: 1.8, hit: 11 / 30, close: 0.3 });
 
-/** FinalAttack: a stun before the net leaves puts the throw off — the clip begins anew after it — until her attack time is up. */
+const netCut = (unit) => !!(unit.s.flags.stun || unit.s.flags.sleep || unit.s.flags.silence);
+
+/** FinalAttack: a stun before the net leaves puts the throw off — the clip begins anew after it — until her attack time is up. A stun or
+ *  a silence on her while the net flies ends it: no pull. */
 function throwNet(battle, unit, pull) {
   const seq = unit.deploySeq, interval = unit.s.intervalExact ?? unit.s.interval;
   const here = () => unit.alive && unit.deployed && unit.deploySeq === seq;
@@ -33,7 +36,12 @@ function throwNet(battle, unit, pull) {
     if (unit.s.flags.stun && left > 0) { wait = wind; return; }
     if (--wait > 0 && left > 0) return;
     sc.cancel();
-    b.after(NET.close, () => { if (here()) pull(); }, { owner: unit });
+    let cut = false;
+    const watch = b.every(b.dt, () => { cut ||= netCut(unit); }, { owner: unit });
+    b.after(NET.close, () => {
+      watch.cancel();
+      if (here() && !cut && !netCut(unit)) pull();
+    }, { owner: unit });
   }, { owner: unit });
 }
 

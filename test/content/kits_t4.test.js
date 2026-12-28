@@ -508,7 +508,7 @@ test('歌蕾蒂娅 S3: the tornado pulls at once, then every 1.5 s: 6 times', ()
   pulses.forEach((c, i) => assert.ok(Math.abs(c.t - t0 - D(id).skill.bb.interval * i) < 0.04, `pull ${i + 1} at ${c.t - t0} s`));
 });
 
-test('歌蕾蒂娅 S3: the net is thrown 0.5 s after the skill if she can attack then, and pulls 0.67 s later; a stun meanwhile puts the throw off', () => {
+test('歌蕾蒂娅 S3: the net is thrown 0.5 s after the skill if she can attack then, and pulls 0.67 s later; a stun puts the throw off, and a stun or a silence ends the net on its way', () => {
   const id = 'chess_char_4_12_a';
   /** Seconds from the end of the skill to the net's pull (null: none); `then` runs `at` s after the end. */
   const net = (at = 0, then = () => {}) => {
@@ -534,8 +534,11 @@ test('歌蕾蒂娅 S3: the net is thrown 0.5 s after the skill if she can attack
   assert.equal(net(0.3, (b, u) => b.addBuff(u, { key: 'test:disarm', duration: 1, flags: { disarm: true } })), null, 'disarmed as the throw starts');
   near(net(0, stun(0.3)), 0.5 + 11 / 30 + 0.3, 'a stun over by then');
   near(net(0.65, stun(0.5)), 1.15 + 11 / 30 + 0.3, 'stunned in the throw: anew after the stun');
-  near(net(0.65, stun(4)), 0.5 + 1.8 + 0.3, 'but no later than her attack time');
-  near(net(1, stun(1)), 0.5 + 11 / 30 + 0.3, 'the net is on its way');
+  near(net(0.65, stun(1.5)), 0.5 + 1.8 + 0.3, 'but no later than her attack time');
+  assert.equal(net(0.65, stun(4)), null, 'still stunned as the net leaves');
+  assert.equal(net(1, stun(0.1)), null, 'stunned with the net on its way');
+  assert.equal(net(1, (b, u) => b.applyStatus(u, 'silence', { duration: 0.1 })), null, 'silenced with the net on its way');
+  near(net(0.55, (b, u) => b.applyStatus(u, 'silence', { duration: 0.1 })), 0.5 + 11 / 30 + 0.3, 'a silence over before the net leaves');
 });
 
 test('歌蕾蒂娅 S3: no normal attack while it runs', () => {
