@@ -431,13 +431,13 @@ function installSargon2(battle, pid, effectId, members) {
   const sand = new Set();
   const tracked = new Map();
   // [ASSUMED] skip a tile that is already sand; if every in-range walk tile is sand, the cast lays nothing.
-  // [ASSUMED] nearest is by rows + columns from the operator tile; of equally near tiles, the first one the attack range
-  // lists (range_table order). FindNearestTileInRangeToBB's metric is not in the tables. The operator's own tile is eligible.
+  // Nearest is by rows + columns from the operator tile, then the smaller row, then the smaller col. The operator's own tile
+  // is eligible.
   // [ASSUMED] non-WALK terrain and hard blocks are skipped; a crate stays eligible (grid.walkable).
   function nearestSandTile(unit) {
     if (unit.tileR == null || unit.tileC == null) return null;
     let best = null, bestD = Infinity;
-    for (const k of unit.rangeKeys ?? []) {
+    for (const k of [...(unit.rangeKeys ?? [])].sort((p, q) => p - q)) {   // by row, then col
       const r = (k / COLS) | 0;
       const c = k - r * COLS;
       if (sand.has(k) || !battle.grid.walkable(r, c)) continue;

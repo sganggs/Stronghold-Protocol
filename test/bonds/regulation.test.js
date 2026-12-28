@@ -515,7 +515,7 @@ describe('规程·序列Ⅰ bonds', { concurrency: 1 }, () => {
     close(slowMul(high.e), 0.4, 'L2000 without the aura stays at slow_max', 0.01);
   });
 
-  test('萨尔贡_2 流沙: 落在横竖格数相加最近的一格，一样近时取攻击范围里排在前面的', (t) => {
+  test('萨尔贡_2 流沙: 落在横竖格数相加最近的一格，一样近时取行号小的，再取列号小的', (t) => {
     // from (11,4): the sand tile of one cast with each range
     const laid = (id, rangeGrid) => {
       const h = fight(t, { bonds: { sargonShip: bond(6, 0) }, pieces: [sarPiece(id, { row: 11, col: 4, rangeGrid })] });
@@ -525,8 +525,8 @@ describe('规程·序列Ⅰ bonds', { concurrency: 1 }, () => {
       return rangeGrid.filter((_, i) => slowMul(at[i]) != null);
     };
     assert.deepEqual(laid('reg_sar_d1', [[-2, 2], [0, 3]]), [[0, 3]], '3 tiles against 2 + 2, though (-2, 2) is nearer in a straight line');
-    assert.deepEqual(laid('reg_sar_d2', [[0, 2], [-1, 1]]), [[0, 2]], '2 against 1 + 1: the first in the range');
-    assert.deepEqual(laid('reg_sar_d3', [[-1, 1], [0, 2]]), [[-1, 1]], 'and in the other order');
+    assert.deepEqual(laid('reg_sar_d2', [[0, 2], [-1, 1]]), [[-1, 1]], '2 against 1 + 1: the smaller row, whatever the order of the range');
+    assert.deepEqual(laid('reg_sar_d3', [[1, 0], [0, 1], [0, -1]]), [[0, -1]], 'in one row the smaller col');
   });
 
   test('萨尔贡_2 流沙: 巨型身体压到流沙格，飞行单位站上同样生效', (t) => {
