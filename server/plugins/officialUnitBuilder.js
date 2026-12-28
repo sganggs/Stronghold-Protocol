@@ -414,7 +414,7 @@ const TRIGGER_RENAME = { ALWAYS: 'SP_FULL', CUSTOM_RANGE_SEARCH_ENEMY: 'CUSTOM_R
  * GLOBAL_RANGE_ENEMY; 黍 S3 TRY_SEARCH_ALLY_SKILL ↔ SKILL_RANGE_ALLY + ON_TAKE_DAMAGE …). null = the list states the
  * default strategy — an enemy (the healers' row: an ally) in the attack or skill range, the rows 规程 adds for the 狙击 /
  * 术师 / 医疗 classes — and reads as no row at all. The lists no 盟约 row matches are [ASSUMED].
- * Any one condition of a list casts the skill [ASSUMED: the table only lists them]: a list with ON_TAKE_DAMAGE keeps the
+ * Any one condition of a list casts the skill: a list with ON_TAKE_DAMAGE keeps the
  * strategy of its other condition and also casts on a hit (`onHit`, resolveTrigger).
  */
 const REGULATION_TRIGGER_TYPES = Object.freeze({
