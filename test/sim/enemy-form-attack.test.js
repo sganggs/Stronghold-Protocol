@@ -119,20 +119,48 @@ test('咸鳞汁推荐者: its first block changes its form, then it pours the ba
   assert.equal(h.eventsOf('fx').filter((f) => f[4]?.form === 'poured').length, 1);
 });
 
-test('咸鳞汁推荐者 pours the barrel out where it is no longer blocked too; a stun or 麻痹 before the strike frame costs it', () => {
-  const free = field('enemy_10044_wintun');
-  assert.ok(free.h.runUntil(() => free.e.swing, 1));
+/** 咸鳞汁推荐者 on the tick after it began to pour. */
+function pouring() {
+  const { h, e } = field('enemy_10044_wintun');
+  assert.ok(h.runUntil(() => e.form === 'poured' && e.findBuff('ab:channel'), 1));
+  return { h, e };
+}
+
+test('咸鳞汁推荐者 pours the barrel out where it is no longer blocked too; a stun before the strike frame costs it, 麻痹, 缴械, 恐惧, 战栗 and 沉默 do not', () => {
+  const free = pouring();
   free.h.b.retreat(free.h.unit('t_wall'), {});
   free.h.run(1);
   assert.equal(pours(free.h), 1);
-  for (const [status, duration] of [['stun', 0.5], ['palsy', 5]]) {
-    const { h, e } = field('enemy_10044_wintun');
-    assert.ok(h.runUntil(() => e.swing, 1));
-    h.b.applyStatus(e, status, { duration, source: null, value: 1 });
-    h.run(12);
-    assert.equal(pours(h), 0, status);
-    assert.ok(e.stats.attacks > 1, 'its blows go on');
+  const cut = pouring();
+  cut.h.b.applyStatus(cut.e, 'stun', { duration: 0.5, source: null });
+  cut.h.run(12);
+  assert.equal(pours(cut.h), 0);
+  assert.ok(cut.e.stats.attacks > 1, 'its blows go on');
+  assert.equal(cut.h.b.errors.length, 0);
+  for (const status of ['disarm', 'fear', 'tremble', 'silence']) {
+    const { h, e } = pouring();
+    h.b.applyStatus(e, status, { duration: 1.5, source: null });
+    h.run(1);
+    assert.equal(pours(h), 1, status);
+    assert.equal(e.stats.attacks, 0);
     assert.equal(h.b.errors.length, 0);
+  }
+  const { h, e } = pouring();
+  h.b.applyStatus(e, 'palsy', { duration: 60, value: 2, source: null });
+  h.run(1);
+  assert.equal(pours(h), 1, 'palsy');
+  assert.equal(e.findBuff('palsy').stacks, 2, 'no stack is spent on it');
+  h.run(12);
+  assert.equal(e.findBuff('palsy'), null, 'its blows spend them');
+  for (const status of ['disarm', 'stun']) {
+    const held = field('enemy_10044_wintun');
+    held.h.b.applyStatus(held.e, status, { duration: 2, source: null });
+    held.h.run(1.9);
+    assert.equal(held.e.form, 'poured');
+    assert.equal(held.e.findBuff('ab:channel'), null, `it does not begin under ${status}`);
+    held.h.run(1);
+    assert.equal(pours(held.h), 1, `${status}: the first thing it does after`);
+    assert.equal(held.e.stats.attacks, 0);
   }
 });
 

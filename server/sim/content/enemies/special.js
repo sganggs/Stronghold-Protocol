@@ -464,27 +464,31 @@ export const SPECIAL_KITS = Object.freeze({
         b.removeBuff(e, 'ab:barrel');
         setForm(b, e, 'poured');
       },
-      // BlockedBoom, once it was blocked: the next thing it does while not silenced, whether or not it is still blocked. It is made once:
-      // what cuts it before its strike frame costs it.
+      // BlockedBoom, once it was blocked: the next thing it does while neither silenced nor disarmed, whether or not it is still blocked. A
+      // skill (`_castLikeAttack` 0), made once: 晕眩 / 冻结 / 沉睡 / 浮空 / 失衡 before its strike frame cost it, 麻痹 (no stack spent), 缴械,
+      // 恐惧, 战栗 and 沉默 do not.
       tick(b, e, a) {
-        if (a.swing && e.swing !== a.swing) { b.removeBuff(e, 'ab:channel'); a.swing = null; }
+        if (a.at) {
+          if (!canCast(e, false, b)) { b.removeBuff(e, 'ab:channel'); a.at = 0; return; }
+          if (b.tickCount < a.at) return;
+          a.at = 0;
+          pour(b, e);
+          e.atkStandUntil = b.time + a.rest;
+          return;
+        }
         const f = e.s.flags;
-        if (a.done || e.form !== 'poured' || e.swing || b.tickCount < e.atkEnd || !canCast(e, true, b) || f.disarm || f.fear || (f.tremble && e.blockedBy)) return;
+        if (a.done || e.form !== 'poured' || f.silence) return;
+        // (it goes before a blow: none starts on the tick that frees it)
+        if (!canCast(e, true, b) || f.disarm || f.fear) { e.atkCd = Math.max(e.atkCd, 2 * STEP_TICK); return; }
+        if (e.swing || b.tickCount < e.atkEnd) return;
         a.done = true;
-        const clip = { ...e.def.attackAnim, empty: 1 }, at = b.tickCount + 1, plan = swingPlan(clip, e.s.intervalExact);
+        const at = b.tickCount + 1, plan = swingPlan(e.def.attackAnim, e.s.intervalExact);
         e.atkCd = 0;
         startClock(e, at, e.s.intervalExact, plan);
         e.atkOpen = !e.blockedBy;
-        e.swing = a.swing = { at: at + plan.wind, targets: [], seqs: [], clip };
+        a.at = at + plan.wind;
         a.rest = (plan.end - plan.wind + 1) * STEP_TICK;
         b.addBuff(e, { key: 'ab:channel', duration: (plan.wind + 1) * STEP_TICK });
-      },
-      before(c, b, e, a) {
-        if (!a.swing) return;
-        a.swing = null;
-        c.targets = [];
-        pour(b, e);
-        e.atkStandUntil = b.time + a.rest;
       },
     }];
   },
