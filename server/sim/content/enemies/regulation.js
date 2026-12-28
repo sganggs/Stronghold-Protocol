@@ -5,6 +5,7 @@
 //
 // Official numbers are read from the enemy record. Points with no blackboard are marked [ASSUMED].
 
+import { attackStand } from '../../ai.js';
 import { hypot, sin, cos } from '../../detmath.js';
 import { ALLY_COLLIDER_RADIUS, PROJECTILE_SPEEDS, MOVE_SCALE } from '../../constants.js';
 import { canTargetAlly, areaSelectable } from '../../targeting.js';
@@ -115,6 +116,37 @@ function kitLtnclr(ab) {
       b.removeBuff(e, 'reg:boost');
     },
   }];
+}
+
+/**
+ * 残党乐团鼓手 / 巫王乐团鼓手 (enemy_1376_ltndru / _2): two normal attacks fill the skill `aoeAttack` (`spCost` 2, +1 SP per
+ * attack, silenceable). Its trigger is an AlwaysTrigger and it has `_allowNoTarget`, so it takes the next attack's turn with
+ * nobody in the attack's range too. It plays the attack's clip; on the strike frame it puts the buff enemy_ltndru[AOE] on
+ * the drummer, which ends `lifeTime` 0.2 s later in an AOEDamage around it: radius 2, arts, ground and air, no projectile. A
+ * full charge is kept through silence, as 圆号手 (kitLtnhor). [ASSUMED] No concert variation signal in act1 or act3: Default
+ * mode ([AOE_enthu]'s radius 3 is not used); a drummer gone within the 0.2 s deals no damage.
+ */
+const LTNDRU_AOE_RADIUS = 2, LTNDRU_AOE_DELAY = 0.2, LTNDRU_CLIP = 1.5;
+function kitLtndru(ab) {
+  const sk = ab.sk.aoeAttack;
+  const full = nthOf(sk) - 1;
+  let sp = 0;
+  return [{
+    attack() { sp = Math.min(full, sp + 1); },
+    // charged, its attacks give way to the skill (enemies.js onTick: an `own` skill's turn), which needs no target
+    tick(b, e) { e.profile.noAttack = sp >= full && !e.s.flags.silence; },
+  }, skill(sk, (b, e) => {
+    sp = 0;
+    e.profile.noAttack = false;
+    const { wind, rest } = attackStand(e);
+    b.addBuff(e, { key: 'reg:ltndruBeat', duration: wind + rest, flags: { noMove: true } });
+    b.after(wind, () => {
+      if (!canCast(e, false, b)) return;
+      b.after(LTNDRU_AOE_DELAY, () => {
+        for (const u of areaAllies(b, e, e.x, e.y, LTNDRU_AOE_RADIUS)) hurt(b, e, u, e.s.atk, 'arts');
+      }, { owner: e });
+    }, { owner: e });
+  }, { sil: true, cd: 0, icd: 0, cond: () => sp >= full, turn: { atk: true, clip: LTNDRU_CLIP, own: true } })];
 }
 
 /** Target tile plus its orthogonal neighbours. The handbook cross has no radius. [ASSUMED] plus-1. */
@@ -1624,6 +1656,8 @@ const same = (kit) => kit;
 
 export const REGULATION_KITS = Object.freeze({
   enemy_1406_chghmr: kitChghmr,
+  enemy_1376_ltndru: kitLtndru,
+  enemy_1376_ltndru_2: same(kitLtndru),
   enemy_1375_ltnclr: kitLtnclr,
   enemy_1375_ltnclr_2: same(kitLtnclr),
   enemy_1385_winbom: kitWinbom,
