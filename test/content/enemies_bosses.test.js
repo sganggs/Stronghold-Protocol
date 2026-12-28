@@ -1600,6 +1600,33 @@ test('愧悔魂灵圣杯 splits the damage remaining after DEF', () => {
   approx(target.s.maxHp - target.hp, 20);
 });
 
+test('愧悔魂灵圣杯 splits what fragile adds, nothing a shield or a dodge stopped, and no execution', () => {
+  const h = arena();
+  h.step();
+  const cup = put(h, 'enemy_1430_lrrook', [10, 7], { route: 2 });
+  const target = put(h, 'enemy_1007_slime', [10, 6]);
+  const hit = (mods, d = {}) => {
+    target.hp = target.s.maxHp;
+    const c0 = cup.hp, t0 = target.hp;
+    if (mods) h.b.addBuff(target, { key: 't:mods', mods });
+    h.b.dealDamage(null, target, { amount: 100, type: 'true', ...d });
+    h.b.removeBuff(target, 't:mods');
+    return [c0 - cup.hp, t0 - target.hp];
+  };
+  const [c1, t1] = hit({ dmgTakenMul: 1.5 });
+  approx(c1, 142.5);
+  approx(t1, 7.5);
+  assert.deepEqual(hit({ dodgePhys: 1 }, { type: 'phys', amount: 1000 }), [0, 0]);
+  h.b.addBuff(target, { key: 't:barrier', shield: 60 });
+  approx(hit()[0], 38);
+  h.b.addBuff(target, { key: 't:shield', shieldHits: 1 });
+  assert.deepEqual(hit(), [0, 0]);
+  const c0 = cup.hp;
+  h.b.dealDamage(null, target, { amount: 9999999, type: 'true', tags: ['execute'] });
+  assert.equal(target.alive, false);
+  assert.equal(cup.hp, c0);
+});
+
 test(`${nm('enemy_1430_lrrook')}: a nearby ground enemy keeps ${tb('enemy_1430_lrrook', 'takeDmg.damage_scale') * 100} % of its damage, the chalice takes the rest as true damage`, () => {
   const h = arena();
   h.step();
