@@ -80,7 +80,8 @@ export default withDefaults({
         { install(battle, unit) { spAura(battle, unit, num(t0.sp_recovery_per_sec, 0.4), (a) => a.def?.profession === 'CASTER'); } },
         { install(battle, unit) { // 主观缓时: enemies in range −15 % move speed (×talent_scale during S3)
           // mostma_e_t[slow]: one per enemy; without a `priorityBBKeys` the first 莫斯提马 to reach it keeps it (even
-          // beside another's S3), module 锁与匙之家 stage 2+ ranks by the slow
+          // beside another's S3), module 锁与匙之家 stage 2+ ranks by the slow. Her S3 is another mode of hers: the slow of
+          // the old mode goes and the new one's comes behind the other copy's
           const slow = () => num(t1.move_speed, -0.15) * (S3 && skillActive(unit) ? num(bb.talent_scale, 3) : 1);
           const ranked = t1['mostma_e_t_2[global].move_speed'] != null;
           installHeldAura(battle, unit, {
@@ -88,6 +89,7 @@ export default withDefaults({
             covers: (e) => up(unit) && e.alive && !e.hidden && bodyInRange(e, unit.rangeKeySet),
             effect: () => ({ mods: { moveMul: Math.max(0, 1 + slow()) }, status: 'slow', visible: true }),
             rank: () => (ranked ? Math.abs(slow()) : 0),
+            restarts: () => S3,
           });
         } },
       ],

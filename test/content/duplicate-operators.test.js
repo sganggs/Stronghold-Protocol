@@ -71,6 +71,28 @@ test('莫斯提马 主观缓时: one slow per enemy, the first copy\'s; the othe
   done(h);
 });
 
+test('莫斯提马 主观缓时: starting or ending S3 puts her slow behind the other copy\'s', () => {
+  const id = 'chess_char_4_02_a';
+  const h = field([{ uid: 1, chessId: id, row: 10, col: 3 }, { uid: 2, chessId: id, row: 9, col: 3 }]);
+  const [a, b] = [h.unit(1), h.unit(2)], e = foe(h, 10, 4, { mass: 10 }), v = a.def.talents[1].bb.move_speed;
+  const slow = () => held(e, 'mostma:slow').map((x) => [x.source, x.mods.moveMul]);
+  h.run(0.5);
+  assert.deepEqual(slow(), [[a, 1 + v]]);
+  assert.ok(a.skill.activate('test', { free: true }));
+  h.run(1);
+  assert.ok(a.skill.active);
+  assert.deepEqual(slow(), [[b, 1 + v]], 'her ×3 waits');
+  h.b.retreat(b);
+  h.step();
+  assert.deepEqual(slow(), [[a, 1 + v * a.skill.bb.talent_scale]]);
+  h.b.redeploy(b, { free: true });
+  h.step();
+  a.skill.end('test');
+  h.step();
+  assert.deepEqual(slow(), [[b, 1 + v]], 'after her S3 too');
+  done(h);
+});
+
 test('深巡 细胞活性抑制剂: one DoT per enemy; the other copy\'s hit extends it', () => {
   const id = 'chess_char_1_04_a';
   const h = field([{ uid: 1, chessId: id, row: 10, col: 3 }, { uid: 2, chessId: id, row: 9, col: 3 }]);

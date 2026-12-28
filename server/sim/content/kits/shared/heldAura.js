@@ -10,6 +10,15 @@ const sameMods = (a, b) => {
   return keys.length === Object.keys(y).length && keys.every((k) => x[k] === y[k]);
 };
 
+/** battle → key → the held auras of that key. */
+const AURAS = new WeakMap();
+function aurasOf(battle, key) {
+  let byKey = AURAS.get(battle);
+  if (!byKey) AURAS.set(battle, (byKey = new Map()));
+  if (!byKey.has(key)) byKey.set(key, new Set());
+  return byKey.get(key);
+}
+
 /** Hold `effect` (buff fields) of `source` on `target` under `key`, unless another source's of the same or a higher `rank` is there. */
 export function holdEffect(battle, source, target, key, effect, rank = 0) {
   const held = target.findBuff(key);
@@ -26,15 +35,25 @@ export function releaseEffect(battle, source, target, key) {
 /**
  * Hold an effect on each of `targets()` while `covers(target)`: it comes with the coverage and goes in the tick the
  * coverage ends, the source's own exit included. `effect` and `rank` may be functions of the target.
+ * `restarts(skill)`: starting and ending such a skill of the source puts its aura on anew, behind the other copies'.
  */
-export function installHeldAura(battle, source, { key, covers, effect, rank = 0, targets = () => battle.allyUnits }) {
+export function installHeldAura(battle, source, { key, covers, effect, rank = 0, targets = () => battle.allyUnits, restarts = null }) {
   const sync = (target) => {
     if (!covers(target)) { releaseEffect(battle, source, target, key); return; }
     holdEffect(battle, source, target, key, typeof effect === 'function' ? effect(target) : effect, typeof rank === 'function' ? rank(target) : rank);
   };
   const syncAll = () => { for (const target of targets()) sync(target); };
   for (const event of ['deploy', 'death', 'tick']) battle.on(event, syncAll, { owner: source });
-  for (const event of ['skillStart', 'skillEnd']) battle.on(event, (c) => { if (c.unit === source) syncAll(); }, { owner: source });
+  const auras = aurasOf(battle, key);
+  auras.add(syncAll);
+  for (const event of ['skillStart', 'skillEnd']) battle.on(event, (c) => {
+    if (c.unit !== source) return;
+    if (restarts?.(c.skill) && auras.size > 1) {
+      for (const target of targets()) releaseEffect(battle, source, target, key);
+      for (const other of auras) if (other !== syncAll) other();
+    }
+    syncAll();
+  }, { owner: source });
   // Movement or another hook can change coverage within the same tick.
   battle.on('hit', (c) => { if (c.target) sync(c.target); }, { owner: source });
   syncAll();
