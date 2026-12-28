@@ -105,6 +105,9 @@ test('a route preview due before the wave starts holds the whole queue (R6 / R7 
     [5, ground, [], 0], [6, ground, [], 1], [6, flying, [], 1], [7, ground, [], 1], [7, flying, [], 1], [8, ground, [], 0],
     // R9: the action at 2 s is a walking one, empty in a FLY round unless a bounty walks in it
     [9, ground, [], 1], [9, flying, [], 0], [9, flying, [{ id: 'B', card }], 1],
+    // 寻险水手 / 架桥船工 / 扶桥老手 are started a second before they are on the field
+    [1, 'enemy_10042_prtrop_2', [], 0], [3, 'enemy_10042_prtrop_2', [], 0], [4, 'enemy_10042_prtrop_2', [], 1], [5, 'enemy_10042_prtrop_2', [], 1],
+    [6, 'enemy_10042_prtrop_2', [], 2], [7, 'enemy_10042_prtrop_2', [], 2],
   ]) {
     const w = waveOf(gd, entry, round);
     const own = w.spawns.map((s) => s.time);

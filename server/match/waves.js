@@ -33,7 +33,8 @@
 // Bounties (bountySpawns / withBounties): each bounty unit joins the round template's first `lrsldr` (walker) / `yokai`
 // (flyer) action (else action 0), inserted among that action's own units at floor((i+1)·len/(n+1)), and the whole list
 // is spread over the action window (client `_InsertSpActionToNormal` + `_CalculateActionPredelay`, decoded).
-// Route previews: a marked action's route is drawn 3 s before its first unit; a first unit at 2 s holds every spawn 1 s.
+// Route previews: a marked action's route is drawn 3 s before its first unit; a first unit at 2 s holds every spawn 1 s, 2 s when
+// that unit takes a second to come up (SPAWN_LEAD).
 // 联防 (buildUniteWave): walkers → the escaped template's `lrsldr` action, flyers → `yokai`, tokens → `gopro_2` /
 // `lazerd` (else action 0); owner k starts 0.5·k s after the action, units step min(max(W/M, 0.05·W), 5 s) with M the
 // largest owner group (client `_CalculateActionPredelayConsiderUid`, decoded).
@@ -50,6 +51,8 @@ const DEFAULT_PLACEHOLDERS = Object.freeze({
 const MIN_ACTION_INTERVAL_RATIO = 0.05;
 /** Seconds between a route preview and the first unit of its action (holdForRoutePreview). */
 const ROUTE_PREVIEW_LEAD = 3;
+/** Seconds an enemy takes to come up (its prefab's `_delayToBorn`; 0 for every other one): the queue starts it that much earlier. */
+const SPAWN_LEAD = Object.freeze({ enemy_10043_sailor: 1, enemy_10042_prtrop: 1, enemy_10042_prtrop_2: 1 });
 /** The most units one wave action fields (templateSpawns' count clamp; replacedCount and bountyPlan stay within it) — the
  * data-plugin check caps the replaced counts at the same number (shared/plugins/limits.js). */
 const MAX_ACTION_UNITS = PLUGIN_ACTION_UNITS;
@@ -572,14 +575,14 @@ export function withBounties(gd, round, wave, bounties, playerId, { side = null 
 
 /**
  * An action marked `routePreview` (the level's autoPreviewRoute) draws its route ROUTE_PREVIEW_LEAD s before its first
- * unit. When that is earlier than the start of the wave, the preview is drawn at the start and the whole queue waits for
+ * unit is started, SPAWN_LEAD before it is on the field. When that is earlier than the start of the wave, the preview is drawn at the start and the whole queue waits for
  * it. An action without units (its placeholder is not drawn this round, no bounty joined it) draws no preview.
  */
 function holdForRoutePreview(gd, wave, spawns) {
   const tpl = wave && wave.templateId ? gd.wave(wave.templateId) : null;
   const acts = (tpl && tpl.spawns) || [];
   let first = ROUTE_PREVIEW_LEAD;
-  for (const s of spawns) if (acts[s.actionIndex]?.routePreview) first = Math.min(first, s.time);
+  for (const s of spawns) if (acts[s.actionIndex]?.routePreview) first = Math.min(first, Math.max(0, s.time - (SPAWN_LEAD[s.enemyKey] ?? 0)));
   const hold = ROUTE_PREVIEW_LEAD - first;
   if (hold > 0) for (const s of spawns) s.time += hold;
   return spawns;
