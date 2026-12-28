@@ -221,24 +221,26 @@ function kitKrgrg(ab) {
   ];
 }
 
-/** 寻路者信使: one headshot (handbook ammo cap; no ammo key), then melee. */
+/** 寻路者信使: one headshot (handbook ammo cap; no ammo key), then melee. The round is spent as the shot leaves, whether or not it
+ *  lands. A hit disarms and silences the target for `headshot_disarmed_duration`. */
 function kitMtrbty(ab) {
   const scale = tv(ab, 'shotbuff.attack@headshot_atk_scale', 1.5);
   const disarm = tv(ab, 'shotbuff.attack@headshot_disarmed_duration', 15);
-  // headshot_sp is the round the shooter itself pays (enemy_mtrbty_sp_reduce on the owner): a.spent.
+  // headshot_sp is the round the shooter itself pays (enemy_mtrbty_sp_reduce on the owner): a.shot, the attack it went with.
   const trap = tv(ab, 'shotbuff.attack@headshot_trapdamage', 5000);
   return [{
-    hitOut(c, b, e, a) {
-      if (a.spent || !c.dmg || !c.dmg.isAttack) return;
-      a.spent = true;
-      c.dmg.mul *= scale;
+    attack(c, b, e, a) {
+      if (a.shot != null) return;
+      a.shot = c.attackId;
       e.profile.melee = true;
     },
+    hitOut(c, b, e, a) {
+      if (c.dmg.isAttack && (a.shot ?? c.dmg.attackId) === c.dmg.attackId) c.dmg.mul *= scale;
+    },
     dealt(c, b, e, a) {
-      if (a.paid || !c.target) return;
-      a.paid = true;
+      if (!c.target || (a.shot ?? c.dmg.attackId) !== c.dmg.attackId) return;
       const u = c.target;
-      if (disarm > 0 && u.alive) b.applyStatus(u, 'disarm', { duration: disarm, source: e });
+      if (disarm > 0 && u.alive) for (const s of ['disarm', 'silence']) b.applyStatus(u, s, { duration: disarm, source: e });
       if (trap > 0 && u.kind === 'device' && u.alive) hurt(b, e, u, trap, 'arts');
     },
   }];

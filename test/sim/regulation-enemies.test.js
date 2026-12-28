@@ -1199,6 +1199,30 @@ test('寻路者信使: the opening shot spends no target SP', () => {
   put(h, 'enemy_1219_mtrbty', [9, 7]);
   assert.ok(h.runUntil(() => u.s.flags.disarm, 3));
   assert.equal(u.skill.sp, 10);
+  assert.equal(u.s.flags.silence, true);
+  h.run(14.8);
+  assert.ok(u.s.flags.disarm && u.s.flags.silence);
+  h.run(0.4);
+  assert.ok(!u.s.flags.disarm && !u.s.flags.silence);
+});
+
+test('寻路者信使: a dodged opening shot is spent, and leaves neither disarm nor silence', () => {
+  const t = chessRec({ id: 'receiver', stats: { maxHp: 10000, def: 0, res: 0, atk: 0 }, rangeGrid: [[0, 0]] });
+  const h = fight({ defs: { enemies: V11.enemies, chess: { receiver: t } }, units: [{ chessId: 'receiver', row: 9, col: 5 }], hooks: ['damaged'], captureNoisy: true });
+  h.step();
+  const u = h.unit('receiver');
+  h.b.addBuff(u, { key: 't:dodge', mods: { dodgeArts: 1 }, duration: 3 });
+  const e = put(h, 'enemy_1219_mtrbty', [9, 7]);
+  h.run(2.9);
+  assert.equal(e.stats.attacks, 1);
+  assert.equal(e.profile.melee, true);
+  assert.ok(!u.s.flags.disarm && !u.s.flags.silence);
+  assert.equal(u.hp, u.s.maxHp);
+  e.x = 5;
+  assert.ok(h.runUntil(() => bySource(h, e).length, 10));
+  assert.equal(bySource(h, e)[0].amount, e.s.atk, 'the next one is a plain melee attack');
+  assert.ok(!u.s.flags.disarm && !u.s.flags.silence);
+  assert.equal(h.b.errors.length, 0);
 });
 
 test('新生血裔: melee arts at ATK × (1 + 0.2 × the enemies its target blocks), heals 220 % of the damage dealt, leaves a 血珀 (PRTS)', () => {
