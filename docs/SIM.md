@@ -248,7 +248,7 @@ replace the original body for that battle and are selected from the rightmost le
 ### 1.2 Enemies, routes, ownership
 
 Regulation (both halves), 遮天面包机 — enemy_10147_nsbomb (DESIGN §37.523, PR #1103). Default/Passive reads Passive.interval, range_radius and atk_scale. projectile_enemy_nsbomb has a 0.5 s lifetime and survives loss of its source. [ASSUMED] The bomb snapshots position and ATK at release. A blocked interval skips that drop.
-Regulation (both halves), 开天汽水瓶 — enemy_10146_nscola (`kitNscola`). From its spawn it takes `Passive.fixed_value_damage` (120) source-less true damage per second in 0.1 s ticks. Every `Passive.enemy_nscola[speed].interval` (0.5 s) it gains `move_speed` (+30 % of its base speed), `max_time` (25) steps at most; a check that finds it blocked, stunned or bound resets the steps. Silence stops neither.
+Regulation (both halves), 开天汽水瓶 — enemy_10146_nscola (`kitNscola`). From its spawn it takes `Passive.fixed_value_damage` (120) source-less true damage per second in 0.1 s ticks. Every `Passive.enemy_nscola[speed].interval` (0.5 s) it gains `move_speed` (+30 % of its base speed, added to its other percentages), `max_time` (25) steps at most; a check that finds it blocked, stunned or bound resets the steps. Silence stops neither.
 Regulation (both halves) & act1 (`_2`), 残党乐团圆号手与巫王乐团圆号手 — enemy_1373_ltnhor and its elite variant (DESIGN §37.524, PR #1104). The charge_sp effect gains one SP per normal attack. attackTwoTarget costs two SP and selects at most two targets. [ASSUMED] No concert variation signal in act1/act3, so switchMode stays in Default. Both targets use the attacker's range.
 Regulation (both halves), 赏金猎人“骑士” — enemy_1413_mmstck (DESIGN §37.526, PR #1105). Rush reads `Rush.enemy_mmstck_t[trigger].{interval,move_speed,trig_cnt}`, the first hit `FirstAttack.atk_scale`. Blocking gates starting a rush (`listener[b]`), not stacking once started (`trigger` keeps adding layers up to `trig_cnt` while blocked, as in `kitRush`). `statusApplied` clears the rush on stun or bind; `unblocked` re-arms it even on a same-tick reblock. [ASSUMED] The `dealt` hook samples the knight's own `s.moveSpeed` at impact before clearing the buff and submits one precomputed arts hit (`MELEE`, `NORMAL`, `noSp`, no second dodge roll); the bonus does not trigger another attack.
 Regulation (both halves), 搏命养家者 — enemy_10196_ubba (DESIGN §37.528, PR #1106). Talent1 cuts physical / arts damage to enemies within 1.7 (itself included) to 75 % at `damageApplying`, once per hit whatever the number of sources — see the damage-application note in §4.
@@ -821,7 +821,7 @@ damageReduction, reductionGroup, injury(event), observeInjury(event), injuryPrio
 
 **Mod keys** — additive: `atkFlat atkPct atkFinal defFlat defPct hpFlat hpPct hpFinal resFlat aspd batPct blockCnt rangeExtend
 artsAttackAddition defIgnoreFlat defIgnorePct resIgnoreFlat resIgnorePct dodgePhys dodgeArts spRecoveryFlat maxTargets taunt hpRegen
-hpRegenRatio spCostFlat moveFlat massFlat blockRadiusScale` (重量 levels: 失重 = `massFlat: −1`; never edit `base.massLevel`;
+hpRegenRatio spCostFlat moveFlat movePct massFlat blockRadiusScale` (重量 levels: 失重 = `massFlat: −1`; never edit `base.massLevel`;
 `blockRadiusScale` = 阻挡半径倍率 − 1, the air-block radius of §1.2; `artsAttackAddition` = 法术攻击加算, added to an arts
 hit's attack at the target's calculation, design/engine.md §5.5);
 multiplicative: `atkMul defMul hpMul resMul moveMul dmgDealtMul dmgTakenMul physTakenMul artsTakenMul trueTakenMul

@@ -1227,6 +1227,9 @@ test('开天汽水瓶 drains HP and gains four speed increments in two seconds',
   h.run(2);
   assert.equal(e.s.maxHp - e.hp, 240);
   assert.ok(near(e.s.moveSpeed, e.base.moveSpeed * 2.2));
+  const slow = h.b.addBuff(e, { key: 't:slow', mods: { movePct: -0.5 } });
+  assert.ok(near(e.s.moveSpeed, e.base.moveSpeed * 1.7), 'the percentages add up');
+  h.b.removeBuff(e, slow);
   assert.ok(e.x < 12);
   h.b.applyStatus(e, 'stun', { duration: 0.6 });
   h.run(0.5);

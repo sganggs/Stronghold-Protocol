@@ -925,7 +925,8 @@ const NSCOLA_DRAIN_INTERVAL = 0.1;
 /**
  * 开天汽水瓶 (enemy_10146_nscola; talent Passive, not silenceable): two buff templates run from its spawn.
  * enemy_nscola[passive]: NoSourceDamage of `fixed_value_damage` (120) per second in 0.1 s ticks, true, no 受击回复.
- * enemy_nscola[speed]: every `interval` (0.5 s) one more step of +`move_speed` (0.3 of the base), `max_time` (25) at most;
+ * enemy_nscola[speed]: every `interval` (0.5 s) one more step of +`move_speed` (0.3 of the base, added to its other percentages),
+ * `max_time` (25) at most;
  * a check that finds it blocked, stunned or bound sets the steps back to 0; while blocked the speed itself is left alone.
  */
 function kitNscola(ab) {
@@ -941,7 +942,7 @@ function kitNscola(ab) {
     iv: tv(ab, 'Passive.enemy_nscola[speed].interval', 0.5), steps: 0,
     tick(b, e, a) {
       a.steps = e.blockedBy || held(e) ? 0 : Math.min(cap, a.steps + 1);
-      if (!e.blockedBy) b.addBuff(e, { key: 'reg:cola', persist: true, mods: { moveMul: 1 + a.steps * gain } });
+      if (!e.blockedBy) b.addBuff(e, { key: 'reg:cola', persist: true, mods: { movePct: a.steps * gain } });
     },
   }];
 }
