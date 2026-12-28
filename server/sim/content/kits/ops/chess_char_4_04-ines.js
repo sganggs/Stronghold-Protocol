@@ -32,9 +32,11 @@ export default withDefaults({
               battle.addDp(unit.ownerId, num(bb.cost, 2), unit);
               if (!target || !target.alive || target.side !== 'enemy') return;
               const amount = unit.s.atk * num(bb.bleed_atk_scale, 0.4);   // her ATK as the blade lands (bleed_value)
-              // （不叠加）: one DoT per enemy for every 伊内丝, a later hit extends it (ines_s_1[damage]: `overrideType` EXTEND)
-              battle.addBuff(target, { key: 'ines:bleed', duration: num(bb.bleed_duration, 3) + 1e-6, interval: 1, source: unit, visible: true, refresh: 'extend',
-                onTick: ({ unit: t }) => battle.dealDamage(unit, t, { amount, type: 'arts', isSkill: true, tags: ['skill', 'dot'] }) });
+              // （不叠加）: one DoT per enemy for every 伊内丝 (ines_s_1[damage]: `overrideType` EXTEND, `firstTriggerInterval` 0.9). A later
+              // hit extends it and puts its own amount in; the source and the beat stay
+              const bleed = battle.addBuff(target, { key: 'ines:bleed', duration: num(bb.bleed_duration, 3) + 1e-6, interval: 1, firstTick: 0.9, source: unit, visible: true, refresh: 'extend',
+                onTick: ({ unit: t, buff }) => battle.dealDamage(unit, t, { amount: buff.data.amount, type: 'arts', isSkill: true, tags: ['skill', 'dot'] }) });
+              if (bleed) bleed.data = { amount };
             },
           },
         }),

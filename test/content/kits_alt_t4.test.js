@@ -332,7 +332,7 @@ test('伊内丝 S1 淬影突袭: next attack +2 DP and a 3 s non-stacking arts D
   }
 });
 
-test('伊内丝 S1 淬影突袭: two copies share one DoT per enemy （不叠加）; the other copy\'s hit extends it', () => {
+test('伊内丝 S1 淬影突袭: two copies share one DoT per enemy （不叠加）; the other copy\'s hit extends it with its own amount', () => {
   const id = 'chess_char_4_04_a', bb = D(id, 0).skill.bb;
   const h = battle([U(id, 10, 3, 0, null, { uid: 1 }), U(id, 10, 2, 0, null, { uid: 2 })], { flags: { dpPerSec: 0 } });
   h.step();
@@ -348,16 +348,20 @@ test('伊内丝 S1 淬影突袭: two copies share one DoT per enemy （不叠加
   };
   strike(a);
   h.run(1.2);
+  h.b.addBuff(b, { key: 'test:atk', mods: { atkPct: 1 } });
+  const n = dmgBy(h, a, tagged('dot')).length;
   strike(b);
   const dots = e.buffs.filter((x) => x.key.startsWith('ines:bleed'));
   assert.deepEqual(dots.map((x) => x.source), [a]);
   approx(dots[0].timeLeft, bb.bleed_duration, 0.05, 'extended to the full duration');
   h.run(5);
   assert.ok(dmgBy(h, a, tagged('dot')).length >= 4);
+  approx(dmgBy(h, a, tagged('dot'))[0].amount, a.s.atk * bb.bleed_atk_scale, 1e-6, 'the first hit');
+  approx(dmgBy(h, a, tagged('dot')).slice(n).at(-1).amount, b.s.atk * bb.bleed_atk_scale, 1e-6, 'the last hit, by the other');
   assert.equal(dmgBy(h, b, tagged('dot')).length, 0);
 });
 
-test('伊内丝 S1 淬影突袭: the DoT deals what her ATK was worth as the blade landed, whatever her ATK is later', () => {
+test('伊内丝 S1 淬影突袭: the DoT deals what her ATK was worth as the last blade landed, whatever her ATK is later; first after 0.9 s, then every second', () => {
   const id = 'chess_char_4_04_a', bb = D(id, 0).skill.bb;
   const h = battle([U(id, 10, 4, 0)], { flags: { dpPerSec: 0 } });
   h.step();
@@ -365,13 +369,17 @@ test('伊内丝 S1 淬影突袭: the DoT deals what her ATK was worth as the bla
   h.run(1.5);
   assert.ok(u.skill.activate('test', { free: true }));
   assert.ok(h.runUntil(() => e.findBuff('ines:bleed'), 10));
-  const atk = u.s.atk;
+  const atk = u.s.atk, t0 = h.b.time;
+  u.atkCd = 1e9;
   h.b.addBuff(u, { key: 'test:atk', mods: { atkPct: 1 } });
   assert.ok(u.s.atk > atk * 1.5, 'her ATK is higher now');
   h.run(bb.bleed_duration + 0.5);
   const dot = dmgBy(h, u, tagged('dot'));
   assert.equal(dot.length, bb.bleed_duration);
-  for (const c of dot) approx(c.amount, atk * bb.bleed_atk_scale, 1e-6, 'the ATK of the hit');
+  dot.forEach((c, i) => {
+    approx(c.amount, atk * bb.bleed_atk_scale, 1e-6, 'the ATK of the hit');
+    assert.ok(Math.abs(c.t - t0 - 0.9 - i) < 0.04, `tick ${i + 1} after ${c.t - t0} s`);
+  });
 });
 
 test('伊内丝 S3 独影归途: first deployment leaves a sentry and retreats; the redeploy recalls it through ≤ 4/5 enemies; ATK up; +1 DP per damage', () => {
