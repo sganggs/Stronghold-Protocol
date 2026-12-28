@@ -117,6 +117,9 @@ test('寻路者阵地破坏者 and 寻路者信使 shoot on Attack_B while they 
     assert.deepEqual(winds(h, e, want.length), want, key);
     assert.equal(e.form, null);
     const far = field(key, [9, 7]);
+    assert.ok(far.h.runUntil(() => far.e.stats.attacks === (key === 'enemy_1216_cansld' ? 2 : 1), 20));
+    assert.equal(far.e.form, null, `${key}: the last round is spent as the shot leaves`);
+    assert.ok(far.h.b.projectiles.list.length, 'which is still in flight');
     far.h.run(30);
     assert.equal(far.e.stats.attacks, key === 'enemy_1216_cansld' ? 2 : 1, `${key}: out of ammo it no longer shoots`);
   }

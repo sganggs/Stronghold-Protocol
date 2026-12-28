@@ -169,6 +169,40 @@ function kitWingnt(ab) {
   }];
 }
 
+/** The ammo of the 寻路者 that shoot first (「携带弹药时变为远程攻击」): form 'loaded' for its `rounds`, then melee. A round is spent as
+ *  its shot leaves. */
+const loaded = (rounds) => ({
+  spawn(b, e) { setForm(b, e, 'loaded'); },
+  attack(c, b, e, a) {
+    a.shots = (a.shots ?? 0) + 1;
+    if (a.shots !== rounds) return;
+    e.profile.melee = true;
+    setForm(b, e, null);
+  },
+});
+
+/**
+ * 寻路者阵地破坏者: ranged while it carries ammo (「弹药上限：2」; no ammo key). A shell (projectile_enemy_cansld, a 3×3 box) deals its
+ * damage to the allies on the 8 tiles around the target too, 迷彩 ignored, each of which may dodge it; it bursts where its target stood
+ * when that one is gone. The melee blows are no projectiles and hit one.
+ */
+const CANSLD_AMMO = 2;
+function kitCansld() {
+  const burst = (b, e, r, c, x, y, main, type) => {
+    b.fx('explode', { x, y, r: 1.5, kind: 'splash', tiles: 'box' });
+    for (const u of areaAlliesInTiles(b, e, r, c, 'box', 1)) if (u !== main) hurt(b, e, u, e.s.atk, type, { canDodge: true, isSkill: false, tags: ['splash'] });
+  };
+  return [loaded(CANSLD_AMMO), {
+    spawn(b, e) { e.profile.shotLost = (x, y) => burst(b, e, Math.round(y), Math.round(x), x, y, null, 'phys'); },
+    attack(c, b, e) { if (e.profile.melee) e.profile.shotLost = null; },
+    hitOut(c, b, e) {
+      const t = c.target;
+      if (!c.dmg.isAttack || !c.dmg.isProjectile || !t) return;
+      burst(b, e, t.tileR, t.tileC, t.x, t.y, t, c.dmg.type);
+    },
+  }];
+}
+
 /** 雪怪小队: the same frozen-target amp as 雪怪小队破冰者, at this row's atkup.atk_scale. Regulation-only, so it stays off SPECIAL_KITS. */
 function kitSnsbr(ab) {
   const scale = tv(ab, 'atkup.atk_scale', 1);
@@ -222,58 +256,26 @@ function kitKrgrg(ab) {
   ];
 }
 
-/**
- * 寻路者阵地破坏者: ranged while it carries ammo (「携带弹药时变为远程攻击…弹药上限：2」; no ammo key; the prefab's mode HeadShot, form
- * 'loaded'), then melee. A shell (projectile_enemy_cansld, a 3×3 box) deals its damage to the allies on the 8 tiles around the target
- * too, 迷彩 ignored, each of which may dodge it; it bursts where its target stood when that one is gone. The melee blows are no projectiles and hit one.
- */
-const CANSLD_AMMO = 2;
-function kitCansld() {
-  const burst = (b, e, r, c, x, y, main, type) => {
-    b.fx('explode', { x, y, r: 1.5, kind: 'splash', tiles: 'box' });
-    for (const u of areaAlliesInTiles(b, e, r, c, 'box', 1)) if (u !== main) hurt(b, e, u, e.s.atk, type, { canDodge: true, isSkill: false, tags: ['splash'] });
-  };
-  return [{
-    spawn(b, e) {
-      setForm(b, e, 'loaded');
-      e.profile.shotLost = (x, y) => burst(b, e, Math.round(y), Math.round(x), x, y, null, 'phys');
-    },
-    attack(c, b, e, a) {
-      a.shots = (a.shots ?? 0) + 1;
-      if (a.shots !== CANSLD_AMMO) return;
-      e.profile.melee = true;
-      e.profile.shotLost = null;
-      setForm(b, e, null);
-    },
-    hitOut(c, b, e) {
-      const t = c.target;
-      if (!c.dmg.isAttack || !c.dmg.isProjectile || !t) return;
-      burst(b, e, t.tileR, t.tileC, t.x, t.y, t, c.dmg.type);
-    },
-  }];
-}
-
-/** 寻路者信使: one headshot (handbook ammo cap; no ammo key), form 'loaded', then melee. */
+/** 寻路者信使: one headshot (handbook ammo cap; no ammo key), then melee. The round is spent as the shot leaves, whether or not it
+ *  lands. A hit disarms and silences the target for `headshot_disarmed_duration`. */
 function kitMtrbty(ab) {
   const scale = tv(ab, 'shotbuff.attack@headshot_atk_scale', 1.5);
   const disarm = tv(ab, 'shotbuff.attack@headshot_disarmed_duration', 15);
-  const sp = tv(ab, 'shotbuff.attack@headshot_sp', -1);
+  // headshot_sp is the round the shooter itself pays (enemy_mtrbty_sp_reduce on the owner): a.shot, the attack it went with.
   const trap = tv(ab, 'shotbuff.attack@headshot_trapdamage', 5000);
   return [{
-    spawn(b, e) { setForm(b, e, 'loaded'); },
-    hitOut(c, b, e, a) {
-      if (a.spent || !c.dmg || !c.dmg.isAttack) return;
-      a.spent = true;
-      c.dmg.mul *= scale;
+    attack(c, b, e, a) {
+      if (a.shot != null) return;
+      a.shot = c.attackId;
       e.profile.melee = true;
-      setForm(b, e, null);
+    },
+    hitOut(c, b, e, a) {
+      if (c.dmg.isAttack && (a.shot ?? c.dmg.attackId) === c.dmg.attackId) c.dmg.mul *= scale;
     },
     dealt(c, b, e, a) {
-      if (a.paid || !c.target) return;
-      a.paid = true;
+      if (!c.target || (a.shot ?? c.dmg.attackId) !== c.dmg.attackId) return;
       const u = c.target;
-      if (disarm > 0 && u.alive) b.applyStatus(u, 'disarm', { duration: disarm, source: e });
-      if (u.skill && sp !== 0) u.skill.sp = Math.max(0, (u.skill.sp ?? 0) + sp);
+      if (disarm > 0 && u.alive) for (const s of ['disarm', 'silence']) b.applyStatus(u, s, { duration: disarm, source: e });
       if (trap > 0 && u.kind === 'device' && u.alive) hurt(b, e, u, trap, 'arts');
     },
   }];
@@ -1667,7 +1669,7 @@ export const REGULATION_KITS = Object.freeze({
   enemy_1191_krgrg_2: same(kitKrgrg),
   enemy_1064_snsbr: kitSnsbr,
   enemy_1067_snslime_2: kitSnslime,
-  enemy_1219_mtrbty: kitMtrbty,
+  enemy_1219_mtrbty: (ab) => [...kitMtrbty(ab), loaded(1)],
   enemy_1216_cansld: kitCansld,
   enemy_1409_bdguad_2: kitBdguad,
   enemy_1429_lrwzrd: kitLrwzrd,
