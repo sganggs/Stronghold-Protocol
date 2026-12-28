@@ -339,7 +339,7 @@ test('奥斯塔: the bleed keeps the ATK of the hit and goes on after he leaves 
   });
   h.step();
   const u = h.unit(1), front = h.enemy('enemy_b3b');
-  const key = `aosta:bleed:${u.id}`;
+  const key = 'aosta:bleed';
   assert.ok(h.runUntil(() => front.findBuff(key), 5));
   const atk = u.s.atk;
   h.b.addBuff(u, { key: 'test:atk', mods: { atkPct: 1 } });
@@ -350,6 +350,47 @@ test('奥斯塔: the bleed keeps the ATK of the hit and goes on after he leaves 
   assert.equal(bleed.length - n, 3, 'a tick a second for the 3 s');
   for (const o of bleed) close(o.amount, atk * num(talent.atk_scale));
   assert.equal(front.findBuff(key), null);
+  noErrors(h);
+});
+
+test('奥斯塔: a blocked enemy takes no bleed damage, but the bleed is applied and renewed', (t) => {
+  const { h, outs } = fight(t, { units: [op(1, 'char_346_aosta', R, C, { sp: 0 })], enemies: [foe('enemy_b3', R, C)], timeLimit: 12 });
+  h.step();
+  const u = h.unit(1), e = h.enemy('enemy_b3');
+  const bleed = () => of(outs, u, (o) => o.tags.includes('aosta:bleed'));
+  assert.ok(h.runUntil(() => e.findBuff('aosta:bleed'), 5));
+  assert.equal(e.blockedBy, u);
+  h.run(1.5);
+  assert.equal(bleed().length, 0);
+  h.b.retreat(u);
+  h.run(1);
+  assert.equal(e.blockedBy, null);
+  assert.equal(bleed().length, 1, 'a tick once nobody blocks it');
+  noErrors(h);
+});
+
+test('奥斯塔: two of him share one bleed per enemy, worth the ATK of the one it began with', (t) => {
+  const id = 'char_346_aosta', talent = talentBb(chess(id), 0);
+  const { h, outs } = fight(t, { units: [op(1, id, R, C, { sp: 0 }), op(2, id, R, C - 1, { sp: 0 })], enemies: [foe('enemy_b3b', R, C + 1)], timeLimit: 12 });
+  h.step();
+  const a = h.unit(1), b = h.unit(2), e = h.enemy('enemy_b3b');
+  a.atkCd = b.atkCd = 1e9;
+  const strike = (u) => {
+    const n = of(outs, u, (o) => o.isAttack).length;
+    u.atkCd = 0;
+    assert.ok(h.runUntil(() => of(outs, u, (o) => o.isAttack).length > n, 5));
+    u.atkCd = 1e9;
+  };
+  strike(a);
+  h.b.addBuff(b, { key: 'test:atk', mods: { atkPct: 1 } });
+  strike(b);
+  const held = e.buffs.filter((x) => x.key === 'aosta:bleed');
+  assert.deepEqual(held.map((x) => x.source), [a]);
+  close(held[0].timeLeft, num(talent.duration));
+  h.run(5);
+  const ticks = outs.filter((o) => o.tags.includes('aosta:bleed'));
+  assert.ok(ticks.length >= 3);
+  for (const o of ticks) { assert.equal(o.source, a); close(o.amount, a.s.atk * num(talent.atk_scale)); }
   noErrors(h);
 });
 

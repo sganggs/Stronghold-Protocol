@@ -6,6 +6,7 @@ import { descOf, kitSkills, posDur } from '../shared/version.js';
 
 const S1 = 'skcom_quickattack[3]';
 const S2 = 'skchr_aosta_2';
+const BLEED = 'aosta:bleed';
 
 function aosta(_bb, chess, def) {
   const t0 = talentBb(chess, 0);
@@ -32,27 +33,29 @@ function aosta(_bb, chess, def) {
       const scale = num(t0.atk_scale);
       const dur = num(t0.duration);
       if (!(scale > 0) || !(dur > 0)) return;
-      // aosta_t_1 (EXTEND, one trigger a second, the first after a second): the arts tick is worth his ATK and the S2
-      // multiplier as they were at the latest hit that applied it, and goes on with 奥斯塔 off the field; a further hit
-      // renews the time without moving the beat. Applied from an attack hit only while the target is unblocked, and each
-      // tick skips — it does not remove the buff — while the target is blocked. Not an attack, so it cannot re-apply
-      // itself, and the front-line scale never multiplies it.
+      // aosta_t_1 (EXTEND, one trigger a second, the first after a second): one bleed per enemy for every 奥斯塔. A further
+      // hit renews the time, without moving the beat, and stores the multipliers of that hit with the ATK the bleed's own
+      // 奥斯塔 has then; it goes on with him off the field, at the last ATK stored. A tick deals nothing while the target is
+      // blocked; the hit applies and renews the bleed all the same. Not an attack, so it cannot re-apply itself, and the
+      // front-line scale never multiplies it.
       onHitBy(battle, unit, ({ target, dmg }) => {
-        if (!isMainHit(dmg) || !target?.alive || target.blockedBy) return;
+        if (!isMainHit(dmg) || !target?.alive) return;
         if (dmg.tags && dmg.tags.includes('aosta:bleed')) return;
         const mul = unit.skill?.active && unit.skill.id === S2 ? num(skillBbOf(chess, S2).talent_scale, 1) : 1;
+        const held = target.findBuff(BLEED), by = held?.source ?? unit;
+        const there = !held || (by.alive && by.deploySeq === held.data.seq);
         const bleed = battle.addBuff(target, {
-          key: `aosta:bleed:${unit.id}`, duration: dur, interval: 1, refresh: 'extend', source: unit,
+          key: BLEED, duration: dur, interval: 1, refresh: 'extend', source: unit,
           tags: ['aosta:bleed', 'dot'],
           onTick({ battle: b, unit: tgt, buff }) {
             if (tgt.blockedBy) return;
             b.dealDamage({
-              source: unit, target: tgt, amount: buff.data.amount, type: 'arts',
+              source: buff.source, target: tgt, amount: buff.data.atk * buff.data.scale, type: 'arts',
               attackType: 'BUFF', isSkill: true, tags: ['aosta:bleed', 'dot'],
             });
           },
         });
-        if (bleed) bleed.data = { amount: unit.s.atk * scale * mul };
+        if (bleed) bleed.data = { atk: there ? by.s.atk : held.data.atk, scale: scale * mul, seq: held ? held.data.seq : unit.deploySeq };
       });
     },
   };
