@@ -6,6 +6,7 @@
 //
 // Official numbers come from the built enemy record (talents / skills). Points with no blackboard are marked [ASSUMED].
 
+import { reachTicks, waitTicks } from '../attackClock.js';
 import { COLS } from '../constants.js';
 import { DIR_VEC } from '../dir.js';
 import { hypot } from '../detmath.js';
@@ -504,6 +505,13 @@ function kitWeb(ab) {
 // ---------------------------------------------------------------------------------------------------------------
 // 假想敌：鳍
 
+/**
+ * Its shield is a skill, ShieldGen: its buff aceel[shield-provider] asks for it every 0.1 s (the first time after 0.1 s) while nobody blocks it, it has
+ * none and it is not in an attack (CheckUnitInCombatState); it stands for the 50 frames of its Skill2 clip, the shield up on frame 26. Being blocked or
+ * a hard control ends the cast at once (`_immuneStunWhenAffecting` 0), 沉默 does not (`_ignoreSilence` 1). In ticks (attackClock.js).
+ */
+const EEL_POLL = waitTicks(0.1), EEL_SHIELD_AT = reachTicks(26), EEL_SHIELD_END = waitTicks(50 / 30);
+
 function kitEel(ab) {
   const ratio = tv(ab, 'Passive.attack@ep_damage_ratio', 0.4);
   const chainScale = tv(ab, 'Charge.attack@chain.atk_scale', 0);
@@ -512,20 +520,43 @@ function kitEel(ab) {
   const dr = bb(shield, 'damage_resistance', 0.4);
   const nextScale = bb(shield, 'damage_scale', 1.5);
   const weatherIv = tv(ab, 'Weather.interval', 0);
+  const endCast = (b, e2, a) => {
+    if (a.cast == null) return;
+    a.cast = null;
+    b.removeBuff(e2, 'ab:channel');
+  };
+  /** An operator blocks it: the shield breaks — its next blow is the stronger one (aceel[power-atk]) — and a cast of it ends. */
+  const onBlocked = (b, e2, a) => {
+    endCast(b, e2, a);
+    if (e2.findBuff('reg:shield')) {
+      b.removeBuff(e2, 'reg:shield');
+      a.boost = true;
+    }
+  };
   return [
     {
-      spawn(b, e2, a) { a.stacks = {}; },
+      spawn(b, e2, a) {
+        a.stacks = {};
+        a.polls = 0;
+        a.cast = null;   // ticks since ShieldGen began
+        b.on('blocked', (c) => { if (c.enemy === e2) onBlocked(b, e2, a); }, { owner: e2 });
+        b.on('statusApplied', (c) => { if (c.target === e2 && !canCast(e2, false, b)) endCast(b, e2, a); }, { owner: e2 });
+      },
       tick(b, e2, a, dt) {
-        if (e2.blockedBy) {
-          if (e2.findBuff('reg:shield')) {
-            b.removeBuff(e2, 'reg:shield');
-            a.boost = true;
+        if (e2.blockedBy) onBlocked(b, e2, a);
+        else if (a.cast != null && !canCast(e2, false, b)) endCast(b, e2, a);
+        else if (a.cast != null) {
+          if (++a.cast === EEL_SHIELD_AT) {
+            b.addBuff(e2, { key: 'reg:shield', persist: true, mods: { physTakenMul: Math.max(0, 1 - dr), artsTakenMul: Math.max(0, 1 - dr) } });
           }
-        } else if (!e2.findBuff('reg:shield')) {
-          b.addBuff(e2, {
-            key: 'reg:shield', persist: true,
-            mods: { physTakenMul: Math.max(0, 1 - dr), artsTakenMul: Math.max(0, 1 - dr) },
-          });
+          if (a.cast >= EEL_SHIELD_END) endCast(b, e2, a);
+        }
+        const free = !e2.blockedBy && !e2.swing && b.time >= e2.atkStandUntil - 1e-6;
+        if (++a.polls % EEL_POLL === 0 && free && a.cast == null && !e2.findBuff('reg:shield') && canCast(e2, false, b)) {
+          a.cast = 0;
+          // (it stands through the channel buff, not `noMove`: ai.js updateEnemy; until endCast, which comes after the enemies' moves of the last tick)
+          b.addBuff(e2, { key: 'ab:channel', persist: true, flags: { disarm: true } });
+          if (shield) castSlot(b, e2, shield);
         }
         if (!(weatherIv > 0)) return;
         a.weather = (a.weather ?? 0) + dt;

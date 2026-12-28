@@ -1555,12 +1555,12 @@
       "bossHpLeft": null,
       "rngDraws": 21,
       "errors": {"count":0,"kinds":[]},
-      "players": {"p1":{"killed":63,"total":60,"perfect":true,"leaks":0,"leaksUncounted":1,"coins":6,"dmg":331356,"bossDmg":0,"heal":51664,"deaths":0,"layerGains":{}}},
+      "players": {"p1":{"killed":63,"total":60,"perfect":true,"leaks":0,"leaksUncounted":1,"coins":6,"dmg":331356,"bossDmg":0,"heal":49008,"deaths":0,"layerGains":{}}},
       "units": [
         ["p1",1,"op","chess_char_4_17_b",0,"uniequip_003_huang",3171.3,1,1,0,0,0,0,0,0],
         ["p1",2,"op","chess_char_5_08_a",0,null,2847.9,1,2,0,0,0,0,0,1],
         ["p1",3,"op","chess_char_5_01_a",0,null,2163.7,1,3,1,2313,1020,1020,6,0],
-        ["p1",4,"op","chess_char_5_05_a",0,null,6761.7,1,4,30,183105,35438,35443,52,17],
+        ["p1",4,"op","chess_char_5_05_a",0,null,6761.7,1,4,30,183105,32782,32787,52,17],
         ["p1",5,"op","chess_char_5_04_a",0,null,3182.3,1,11,3,14470,2848,2848,15,10],
         ["p1",6,"op","chess_char_5_07_a",0,null,2437.6,1,12,8,41351,5383,5383,59,16],
         ["p1",7,"op","chess_char_4_18_b",0,"none",1699.5,1,8,0,0,0,0,0,0],
@@ -1582,12 +1582,12 @@
         "enemy_1355_mrfly_2": [1,1,0,0,7500],
         "enemy_1373_ltnhor_2": [12,12,0,6160,81000],
         "enemy_1376_ltndru": [9,9,0,5502,67500],
-        "enemy_1513_dekght": [1,1,0,18061,30000]
+        "enemy_1513_dekght": [1,1,0,15405,30000]
       },
-      "hooks": [1,79,5700,460,456,1043,1073,10065,64,65,64,61,0,18017,328,55,64,0,1,64,0,0,0],
-      "events": {"atk":519,"bounty":3,"cast":19,"deploy":15,"die":65,"dmg":1073,"engage":8,"fx":195,"heal":234,"rate":8,"skill":125,"spawn":77,"status":533,"swing":496},
-      "fx": {"anchor":17,"aoe":5,"displace":4,"explode":4,"mote":127,"summon":1,"telegraph":4,"zone":33},
-      "snaps": "0af8fc90 93e682a7 ce33e488 d9f6eed4 38283a04 a4c5487b 03da7969 c0a970b2 6ae3fff2 55254f72 3a447ff5 d7bba7dd 06afef8b 67a37ca0 69ba1ee8 87648cfa 2046c2e4 3e8913d3 e1581612"
+      "hooks": [1,79,5700,457,454,1040,1070,9695,64,65,64,61,0,18017,328,55,64,0,1,64,0,0,0],
+      "events": {"atk":517,"bounty":3,"cast":18,"deploy":15,"die":65,"dmg":1070,"engage":8,"fx":193,"heal":231,"rate":8,"skill":125,"spawn":77,"status":531,"swing":493},
+      "fx": {"anchor":17,"aoe":5,"displace":4,"explode":3,"mote":127,"summon":1,"telegraph":3,"zone":33},
+      "snaps": "0af8fc90 93e682a7 ce33e488 d9f6eed4 38283a04 a4c5487b c294d633 c32ece9a c520d59d 18cbc7e7 615f55f4 c5124b20 cb76ca5a f38dc9d2 5d6355a4 db5cc84d 07409b77 c813a264 0e616ba5"
     },
     "roster-028": {
       "about": "pass 1 band 6: chess_char_5_11_a chess_char_5_13_a chess_char_5_14_a chess_char_5_05_b chess_char_5_04_b chess_char_5_12_a chess_char_5_15_a chess_char_5_16_a chess_char_5_17_a chess_char_5_18_a chess_char_5_03_b chess_char_5_06_b",

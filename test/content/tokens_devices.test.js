@@ -808,7 +808,7 @@ test('活性源石: one effect per unit — contact restarts its duration, it en
   const u = h2.unit('test_guard');
   approx(u.stats.taken, 3 * bb.duration * bb.damage, 1e-9, 'ally damage');
   approx(u.s.atk, 1000 * (1 + bb.atk), 1e-9);
-  // moved off the tile (Battle.relocate, as 乌尔比安 S3 does), it keeps the effect for its time, then it ends
+  // moved off the tile by Battle.relocate (夕's 小自在), it keeps the effect for its time, then it ends (a 【移动】 drops it: §37.565)
   assert.ok(h2.b.relocate(u, 11, 7));
   const taken0 = u.stats.taken;
   h2.run(3);

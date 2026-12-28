@@ -2207,6 +2207,34 @@ test(`${nm('enemy_1513_dekght')}: 蓄力攻击 — ${skb('enemy_1513_dekght', 'C
   assert.equal(blow('t_wall3').length, 0, 'two tiles away');
 });
 
+test(`${nm('enemy_1513_dekght')}: a hard control ends 蓄力攻击 at once, however short it is; its cooldown runs from the charge's end, cut or not`, () => {
+  const left = (e) => abl(e, 'ChargeAttack').left;
+  for (const cc of ['stun', 'levitate', 'freeze', 'sleep', null]) {
+    const h = arena({ units: [{ chessId: 't_wall', row: 10, col: 5 }, { chessId: 't_wall2', row: 11, col: 5 }], captureNoisy: true, hooks: ['damaged'] });
+    h.step();
+    const e = put(h, 'enemy_1513_dekght', [10, 5]);
+    const s = skb('enemy_1513_dekght', 'ChargeAttack');
+    h.runUntil(() => casts(e, 'ChargeAttack') > 0, s.initCooldown + 2 * e.s.interval + 1);
+    assert.ok(e.findBuff('ab:charging'), `${cc}: charging started`);
+    if (!cc) {
+      h.runUntil(() => !e.findBuff('ab:charging'), s.bb.duration + 1);
+      assert.ok(left(e) > s.cooldown - 0.1, `a whole one after a completed charge: ${left(e)}`);
+      const from = h.b.time, n = e.stats.attacks;
+      h.runUntil(() => e.stats.attacks > n, 10);
+      assert.ok(h.b.time - from >= e.s.interval, `its next blow a whole interval and a wind-up after it: ${h.b.time - from}`);
+      continue;
+    }
+    h.run(1.0);
+    // a brief one, over well before the 4 s charge would have been
+    h.b.applyStatus(e, cc, { duration: 0.8, source: h.unit('t_wall') });
+    assert.equal(e.findBuff('ab:charging'), null, `${cc}: charging cleared immediately`);
+    approx(left(e), s.cooldown, 1e-6, `${cc}: the cooldown starts again`);
+    h.run(s.bb.duration + 0.5);
+    const blow = h.hooksOf('damaged').filter((c) => c.source === e && !c.dmg.isAttack);
+    assert.equal(blow.length, 0, `${cc}: cancelled charge never explodes`);
+  }
+});
+
 test(`${nm('enemy_1513_dekght_2')}: 爆炸箭 — 3 targets, ${skb('enemy_1513_dekght_2', 'TripleAttack').bb['dekght_2[aoe].interval']} s later ATK×${skb('enemy_1513_dekght_2', 'TripleAttack').bb['dekght_2[aoe].atk_scale']} arts on each cross`, () => {
   const h = arena({ units: [{ chessId: 't_wall', row: 10, col: 6 }, { chessId: 't_wall2', row: 11, col: 7 }, { chessId: 't_wall3', row: 9, col: 8 }, { chessId: 't_wall4', row: 12, col: 4 }] });
   h.step();
@@ -3357,8 +3385,8 @@ for (const priority of [1000, -1000]) test(`spring elemental defence follows a b
   assert.equal(b.errors.length, 0);
 });
 
-test('“碎铳之簧”: damage taken costs 假想敌：铳 as much (等量, 无来源) and, split, the other springs (never passed on twice)', () => {
-  // PRTS 碎铳之簧 "受到伤害时令全场范围内仇恨值最高的1名假想敌：铳受到等量的无来源生命流失" (DESIGN §20.10; v2.5: half)
+test('“碎铳之簧”: damage taken costs 假想敌：铳 as much (等量, 无来源) and never splits HP loss to other springs', () => {
+  // PRTS 碎铳之簧 + client BossSelector (_enemyKey enemy_9017_achunt, _maxNum 1)
   assert.equal(PART_TRANSFER, 1);
   const h = bossArena({ units: [{ chessId: 't_gun', row: 12, col: 3 }], kits: { t_gun: NOATK } });
   h.step();
@@ -3373,8 +3401,8 @@ test('“碎铳之簧”: damage taken costs 假想敌：铳 as much (等量, �
   const dealt = h.b.dealDamage(h.unit('t_gun'), a, { amount: 1e5, type: 'true' });
   assert.ok(dealt > 0);
   approx(pool0 - h.b.sharedBoss.hp, dealt);
-  approx(b0 - b.hp, dealt / 2);
-  approx(c0 - c.hp, dealt / 2);
+  assert.equal(b.hp, b0, 'other springs take no shared HP loss');
+  assert.equal(c.hp, c0, 'other springs take no shared HP loss');
   assert.ok(seen.length === 1 && seen[0].source === null && seen[0].credit === h.unit('t_gun'), '无来源, credited to the attacker');
   assert.ok(h.result().perPlayer.p1.bossDamage >= dealt - 1e-6, 'the per-player pool tally');
 });
