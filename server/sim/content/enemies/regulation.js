@@ -6,7 +6,7 @@
 // Official numbers are read from the enemy record. Points with no blackboard are marked [ASSUMED].
 
 import { hypot, sin, cos } from '../../detmath.js';
-import { ALLY_COLLIDER_RADIUS, PROJECTILE_SPEEDS, MOVE_SCALE } from '../../constants.js';
+import { ALLY_COLLIDER_RADIUS, PROJECTILE_SPEEDS, MOVE_SCALE, TICK } from '../../constants.js';
 import { canTargetAlly, areaSelectable } from '../../targeting.js';
 import { isHpLoss } from '../../attack.js';
 import { attackWindup } from '../../ai.js';
@@ -74,7 +74,7 @@ function nearestAlly(b, src, from, range, seen) {
 
 // --- CRITIC ----------------------------------------------------------------------------------------------
 
-/** 战线推进者: PowerHit raises ATK before DEF on the first hit after each block.
+/** 战线推进者: PowerHit adds `atk` to the ATK percentage bonuses for the first attack after each block.
  *  enemy_chghmr_t gates DmgUp.sheltr_atk_scale on the target's trap_sheltr_mode_0[effect] (PRTS: 封阻物 / 作战专用掩体).
  *  [ASSUMED] No such cover in the official pools. Custom cover mechanics are outside this kit. */
 function kitChghmr(ab) {
@@ -82,11 +82,12 @@ function kitChghmr(ab) {
   return [{
     sil: true,
     blocked(c, b, e, a) { a.armed = true; },
-    hitOut(c, b, e, a) {
-      if (!a.armed || !c.dmg || !c.dmg.isAttack) return;
+    before(c, b, e, a) {
+      if (!a.armed) return;
       a.armed = false;
-      c.dmg.amount *= 1 + atk;
+      b.addBuff(e, { key: 'reg:powerhit', duration: TICK, mods: { atkPct: atk } });
     },
+    attack(c, b, e) { b.removeBuff(e, 'reg:powerhit'); },
   }];
 }
 

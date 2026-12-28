@@ -243,19 +243,20 @@ test('乌有 出其不意: the ambush attack\'s ATK is raised before DEF', (t) =
   finish(h);
 });
 
-test('战线推进者: only the first hit on a blocker gains PowerHit before DEF', (t) => {
+test('战线推进者: only its first attack on a blocker gains PowerHit, on top of its other ATK percentages', (t) => {
   use(t, REG);
-  const blocker = chessRec({ id: 'blocker', stats: { def: DEF, maxHp: 2000 } });
+  const blocker = chessRec({ id: 'blocker', stats: { def: DEF, maxHp: 1e5, atk: 0 } });
   const h = makeBattle({
-    data: new DataSource({ ...REG, chess: { ...REG.chess, blocker } }), seed: 1, autoFinish: false, timeLimit: 8,
+    data: new DataSource({ ...REG, chess: { ...REG.chess, blocker } }), seed: 1, autoFinish: false, timeLimit: 30, hooks: ['damaged'], captureNoisy: true,
     units: [{ uid: 1, chessId: 'blocker', row: 10, col: 4 }],
   });
   h.step();
-  const chg = h.spawn('enemy_1406_chghmr', { pos: [10, 5] });
-  const op = h.unit(1);
-  h.b.emit('blocked', { blocker: op, enemy: chg });
-  assertPreDef('chghmr', strike(h, chg, op), 1 + chg.mem.ab.sk.PowerHit.bb.atk);
-  assert.equal(strike(h, chg, op), AMT - DEF);
+  const chg = h.spawn('enemy_1406_chghmr', { pos: [10, 4] });
+  h.b.addBuff(chg, { key: 't:half', persist: true, mods: { atkPct: 0.5 } });
+  const hits = () => h.hooksOf('damaged').filter((c) => c.source === chg).map((c) => c.amount);
+  assert.ok(h.runUntil(() => hits().length === 2, 12));
+  const base = chg.base.atk;
+  for (const [i, k] of [1.5 + chg.mem.ab.sk.PowerHit.bb.atk, 1.5].entries()) assert.ok(Math.abs(hits()[i] - (base * k - DEF)) < 1e-6, `${hits()[i]}`);
   finish(h);
 });
 
