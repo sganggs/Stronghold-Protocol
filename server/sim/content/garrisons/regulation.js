@@ -498,20 +498,27 @@ export const REGULATION_INSTALLERS = {
     });
   },
   act3autochess_gar_effect_attackslow_inrange(battle, list) {
-    battle.on('damaged', ({ source, credit, target, amount }) => {
-      if (!(amount > 0) || !target) return;
+    // Every hit counts once, also one of 0 damage, dodged or blocked.
+    const counted = new WeakSet();
+    const onHit = ({ source, credit, target, dmg }) => {
+      if (!target || (dmg && counted.has(dmg))) return;
+      if (dmg) counted.add(dmg);
       for (const it of list) {
         const steps = bondSteps(battle, it);
         if (!(steps > 0)) continue;
         const dealers = allyOpsInRange(battle, it);
         if (!dealers.some((d) => d === source || d === credit)) continue;
-        // [ASSUMED] each damaging hit (amount > 0) refreshes one slow; 0 damage does not. Bands do not stack.
+        // Template act3autochess_gar_effect_attackslow: every hit creates its own move_speed buff (`disableOverride` true,
+        // FINAL_SCALER) with its own `slow_duration`, so the slows multiply.
         battle.addBuff(target, {
-          key: `gar:${it.gid}:slow`, duration: S.num(it.bb.slow_duration, 0), refresh: 'replace',
+          key: `gar:${it.gid}:slow`, duration: S.num(it.bb.slow_duration, 0), refresh: 'independent', maxStacks: Infinity,
           mods: { moveMul: 1 + S.num(it.bb.numerator, 0) * steps },
         });
       }
-    });
+    };
+    battle.on('damaged', onHit);
+    battle.on('dodge', (c) => { if (c.cancelled) onHit(c); });
+    battle.on('block', (c) => { if (c.cancelled) onHit(c); });
   },
   // Payload of act2autochess_gar_event_onstart. The child does not listen: a battleStart pass would include
   // allies who were not born at the holder's POST_BORN, and a layer listener is not in the template.
