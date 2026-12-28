@@ -104,7 +104,7 @@ test('battle input: every owned operator states 潜能 / 练度 — the human\'s
   const u = b.allyUnits.find((x) => x.defId === VENDLA);
   const e = b.allyUnits.find((x) => x.defId === 'chess_char_1_02_a');
   assert.deepEqual([u.base.atk, u.base.cost, u.cultivate, u.s.atk], [413, 17, 0, 413]);
-  assert.deepEqual([e.cultivate, e.s.maxHp], [3, e.base.maxHp * 1.1]);
+  assert.deepEqual([e.cultivate, e.base.maxHp, e.s.maxHp], [3, 2713, 2713]); // 2466 × 1.1
   // the scouting units carry them (a teammate's card)
   const scout = m.prepFieldMeta(p0).units;
   const sv = scout.find((x) => x.defId === VENDLA);

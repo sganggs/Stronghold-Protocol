@@ -113,7 +113,7 @@ import { HOVER_KEYS } from '../sim/content/enemies.js';
 import { SELF_BOUND, PLUS_STRIKE, REGULATION_SELF_BOUND } from '../sim/content/bosses.js';
 import { bodyKeys, normHitArea } from '../sim/body.js';
 import { attackRangeGrid, loadoutRecord, resolveRecordLoadout } from '../../shared/loadoutRecord.js';
-import { cultivateMul } from '../../shared/potential.js';
+import { cultivateMul, cultivatedStats } from '../../shared/potential.js';
 import { morphSlotPolicy, ruleOption } from '../../shared/plugins/rules.js';
 import { chessIsDiy, itemForbidsDiy } from '../../shared/itemRules.js';
 
@@ -3435,8 +3435,8 @@ const N4 = Object.freeze([[1, 0], [-1, 0], [0, 1], [0, -1]]);
 
 /**
  * §37.70 [ASSUMED] What the battle-start devour does to each piece of a lineup with an active 阿戈尔 (null without):
- * a mark's 物理流失 (bonds.json damage_value) less the piece's DEF, against its HP — the record's stats × its 练度
- * (shared/potential.js cultivateMul), a member's HP × (1 + base_max_hp + max_hp_per_stack · L) as the bond gives it before
+ * a mark's 物理流失 (bonds.json damage_value) less the piece's DEF, against its HP — the record's stats after 练度
+ * (shared/potential.js cultivatedStats), a member's HP × (1 + base_max_hp + max_hp_per_stack · L) as the bond gives it before
  * the devour (items and other bonds' HP not counted) — and the 5-member tier's revives (max_free_respawn_cnt).
  */
 function devourModel(m, ps, chess, bonds) {
@@ -3452,10 +3452,11 @@ function devourModel(m, ps, chess, bonds) {
     const member = (rec?.bonds || []).includes('egirShip');
     const cv = typeof ps.cultivationFor === 'function' ? ps.cultivationFor(rec) : null;
     const mul = cv ? cultivateMul((id) => gd.effect(id), cv.cultivate) : null;
-    const hp = (rec?.stats?.maxHp || 0) * (mul?.hp ?? 1) * (member ? memberHp : 1);
-    const loss = mitigate(hit, 'phys', { def: (rec?.stats?.def || 0) * (mul?.def ?? 1) });
+    const base = cultivatedStats(rec?.stats, mul);
+    const hp = (base?.maxHp || 0) * (member ? memberHp : 1);
+    const loss = mitigate(hit, 'phys', { def: base?.def || 0 });
     const trench = (p.items || []).some((it) => (gd.item(it.id)?.buffs || []).some((b) => b?.bbStr?.key === TRENCH_BUFF));
-    units.set(p.uid, { member, tier: rec?.tier || 1, hp, loss, trench, atk: rec?.stats?.atk || 0, atkMul: mul?.atk ?? 1 });
+    units.set(p.uid, { member, tier: rec?.tier || 1, hp, loss, trench, atk: base?.atk || 0 });
   }
   // the 5-member tier as the sim reads it (bonds/core.js reached): the count, or the tier index of that threshold
   const need = numOr(bb.power_bond_char_cnt);
@@ -3567,15 +3568,15 @@ function leaderShareOf(m, ps) {
 
 /**
  * §37.77 [ASSUMED] A plan's damage per second on the Final Assault leader with the 阿戈尔 devour: each dealer's hits against
- * the field's armour at (its ATK × airflow + the base ATK of all it marks, 最终加算) × 练度 (fedAtk), × its share of the fight
+ * the field's armour at (its ATK × airflow + the base ATK of all it marks, 最终加算) (fedAtk), × its share of the fight
  * with the leader in range (leaderShareOf); a piece the marks knock out that stays down misses its redeploy time (data
  * respawnTime) of the fight. The devour's ATK lasts the whole fight (a match-long buff), the victim comes back. A 鼓舞 skill
  * (TIDE_SKILL) counts from the skill's numbers, for the part of the fight it runs (duration against its SP cost): the
  * dealers in its range at + atk × its holder's ATK, the leader in range taking atk_scale × that ATK a second, true.
  */
 const TIDE_SKILL = 'skchr_skadi2_3';
-/** The sim's order (units.js _recalc): a blower's percentage on the holder's own ATK, then the 最终加算 it marked, then 练度. */
-export const fedAtk = (atk, marked, cultivate, airflow) => (atk * airflow + marked) * cultivate;
+/** The sim's order (units.js _recalc): a blower's percentage on the holder's own ATK, then the marked units’ own bases as 最终加算. */
+export const fedAtk = (atk, marked, airflow) => atk * airflow + marked;
 function feedDps(plan, chess, dm, { recs, unit, share, armor, T }) {
   const { markedBy, down } = devourMarks(planView(plan, chess), dm);
   const dps = (rec, atk) => { let v = 0; for (const a of armor) v += a.w * dpsVs(rec, a.def, a.res, atk); return v; };
@@ -3584,7 +3585,7 @@ function feedDps(plan, chess, dm, { recs, unit, share, armor, T }) {
     const d = dm.units.get(p.uid);
     let F = 0;
     for (const t of markedBy.get(p.uid) || []) F += dm.units.get(t)?.atk || 0;
-    return fedAtk(d.atk, F, d.atkMul, u.atkMul);
+    return fedAtk(d.atk, F, u.atkMul);
   };
   const dealers = [];
   let v = 0;

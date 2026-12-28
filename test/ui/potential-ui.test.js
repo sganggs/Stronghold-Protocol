@@ -201,9 +201,9 @@ test('cards: the record at the player\'s 潜能 with its 练度 multiplier; a te
   const v = CHESS[VENDLA];
   const fx = { effects: EFFECTS };
   const at = (opts) => chessLoadout(v, null, get, { ...fx, ...opts }).record.stats;
-  assert.deepEqual([at({}).atk, at({}).cost], [435 * 1.1, 15], 'no settings: 满潜 + 精英2 Lv.60');
+  assert.deepEqual([at({}).atk, at({}).cost], [478, 15], 'no settings: 满潜 + 精英2 Lv.60');
   assert.deepEqual([at({ ops: { [V]: { potential: 1, cultivate: 0 } } }).atk, at({ ops: { [V]: { potential: 1, cultivate: 0 } } }).cost], [413, 17]);
-  assert.deepEqual([at({ ops: { [V]: { cultivate: 1 } } }).atk, at({ ops: { [V]: { cultivate: 1 } } }).def], [435 * 1.05, 77 * 1.05]);
+  assert.deepEqual([at({ ops: { [V]: { cultivate: 1 } } }).atk, at({ ops: { [V]: { cultivate: 1 } } }).def], [457, 81]);
   assert.equal(chessLoadout(v, null, get, { ops: { [V]: { potential: 4 } }, ...fx }).record.talents.find((t) => t.name === '土壤基肥改良').bb.heal_scale, 1.08);
   assert.deepEqual(chessLoadout(v, null, get, { ops: { [V]: { potential: 2 } }, ...fx }).cultivation, { potential: 2, cultivate: 3 });
   // a teammate's unit: its UnitInfo
@@ -233,5 +233,5 @@ test('自选 cards: the player\'s own pick at its 潜能 (m.private.ops), anothe
   const mate = cardDiy(CHESS[T6], { unit: { diy: { charId: KALTS, skillIndex: 0, uniEquipId: null }, potential: 1, cultivate: 3 }, data });
   assert.equal(mate.stats.atk, 392);
   // the card multiplies the 练度 on top (the composed record is already at its potential)
-  assert.equal(chessLoadout(rec, null, get, { ops: priv.ops, effects: EFFECTS }).record.stats.atk, 392 * 1.1);
+  assert.equal(chessLoadout(rec, null, get, { ops: priv.ops, effects: EFFECTS }).record.stats.atk, 431);
 });

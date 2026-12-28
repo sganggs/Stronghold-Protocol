@@ -1,7 +1,7 @@
 // server/sim/units.js — Unit model (operators, tokens, enemies, devices) and stat aggregation (DESIGN §5.2).
 //
 // Aggregation (recomputed lazily whenever buffs change — `unit.markDirty()`):
-//   ATK/DEF/maxHp = (base + Σflat) × (1 + Σpct) × Πmul        (Πmul includes the unit's 练度 `cultMul`, 0.2.2)
+//   ATK/DEF/maxHp = (base + Σflat) × (1 + Σpct) × Πmul
 //   res           = clamp((base + Σflat) × Πmul, 0, 100)
 //   aspd          = clamp((base + Σaspd) × ΠaspdMul, 20, 600) (base is 100 for almost everyone; floor 20 = PRTS 数值范围)
 //   interval      = bat × (1 + ΣbatPct) × 100 / aspd      (ΣbatPct floored at −0.9), rounded to whole frames (1/30 s,
@@ -18,8 +18,6 @@ import { DIR_VEC, normDir } from './dir.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const EMPTY = Object.freeze({});
-/** No 练度 multiplier (a unit without one: enemies, summons, stand-ins, a raw spec unit). */
-const NO_MUL = Object.freeze({ atk: 1, def: 1, hp: 1 });
 /** Aggregates can overflow (huge stacked *Mul mods → Infinity) — fall back to `d` so no stat is ever non-finite. */
 const fin = (v, d) => (Number.isFinite(v) ? v : d);
 
@@ -143,10 +141,8 @@ export class Unit {
     // here so every unit keeps the same object shape (the hot loops' property reads)
     this.inTotal = false;
     this.bossPool = null;
-    // 练度 (自持有, 0.2.2; battle/players.js): the owned operator's tier (0–3, effects.json aceffect_char_1…4) and its
-    // char_attribute_mul — ATK / DEF / max HP, a multiplier of its own (never summed with the 直接乘算 percentages)
+    // Owned operator's 练度 tier (0–3). Its bonus is already included in this.base.
     this.cultivate = null;
-    this.cultMul = null;
   }
 
   markDirty() { this._dirty = true; }
@@ -173,13 +169,12 @@ export class Unit {
     const a = (k) => add[k] ?? 0;
     const m = (k) => mul[k] ?? 1;
     const b = this.base;
-    const cm = this.cultMul || NO_MUL;
     const bHp = fin(b.maxHp, 1) > 0 ? fin(b.maxHp, 1) : 1;
     // PRTS 游戏数据基础 属性基本公式 A_f = F_t[(A + D_p)(1 + D_t) + F_p]: `atkFinal` / `hpFinal` are the 最终加算 (FINAL_ADDITION) —
     // added after the percentages, inside the Πmul (阿戈尔's devoured base ATK, DESIGN §24.7, and base HP, §37.555)
-    const maxHp = Math.max(1, fin(((bHp + a('hpFlat')) * Math.max(0, 1 + a('hpPct')) + a('hpFinal')) * m('hpMul') * cm.hp, bHp));
-    const atk = Math.max(0, fin(((b.atk + a('atkFlat')) * Math.max(0, 1 + a('atkPct')) + a('atkFinal')) * m('atkMul') * cm.atk, fin(b.atk, 0)));
-    const def = Math.max(0, fin((b.def + a('defFlat')) * Math.max(0, 1 + a('defPct')) * m('defMul') * cm.def, fin(b.def, 0)));
+    const maxHp = Math.max(1, fin(((bHp + a('hpFlat')) * Math.max(0, 1 + a('hpPct')) + a('hpFinal')) * m('hpMul'), bHp));
+    const atk = Math.max(0, fin(((b.atk + a('atkFlat')) * Math.max(0, 1 + a('atkPct')) + a('atkFinal')) * m('atkMul'), fin(b.atk, 0)));
+    const def = Math.max(0, fin((b.def + a('defFlat')) * Math.max(0, 1 + a('defPct')) * m('defMul'), fin(b.def, 0)));
     const res = clamp(fin((b.res + a('resFlat')) * m('resMul'), fin(b.res, 0)), 0, 100);
     const aspd = clamp(fin((b.aspd + a('aspd')) * m('aspdMul'), 100), ASPD_MIN, ASPD_MAX);
     const bBat = fin(b.bat, 1) > 0 ? fin(b.bat, 1) : 1;

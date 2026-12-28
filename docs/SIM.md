@@ -765,8 +765,7 @@ ATK / DEF / max HP bonus of the 卫戍 systems — 盟约, 策略 (bands), 装�
 `content/support directMods({ atk, def, hp })` (constants.js `DIRECT_BONUS_STACKING` 'add'; 'multiply' = the v2.5
 per-source ×(1 + x), which compounded with layers: user report after playtest #6). `Πmul` is for 最终乘算 / "提升至X%"
 effects (炎佑 ×1.5 at 9 炎, 虚弱, 停顿 …), the char_attribute_mul 特质 ("攻击力和生命值+20%", a rune on the base
-attributes) and the unit's 练度 `cultMul` (自持有, the same char_attribute_mul key, 0.2.2: ATK / DEF / max HP of the owned
-operator's tier, §12). `atkFinal` is the **最终加算** (PRTS `A_f = F_t[(A + D_p)(1 + D_t) + F_p]`: added after the 直接乘算, inside
+attributes). For an owned operator the base already includes the 练度 bonus (§12). `atkFinal` is the **最终加算** (PRTS `A_f = F_t[(A + D_p)(1 + D_t) + F_p]`: added after the 直接乘算, inside
 the 最终乘算): 阿戈尔's devoured base ATK ("基础攻击力（最终加算）", DESIGN §24.7) — a skill's ATK +% does not scale it. `hpFinal` is the
 same for max HP (第一期's devoured HP, §37.555).
 Damage multipliers (`dmgDealtMul`, "伤害提升至X%"; `*TakenMul`, 脆弱 / "受到的伤害+X%") multiply each other
@@ -2085,10 +2084,19 @@ nothing else — no `potential` / `cultivate`: a stand-in has neither); the per-
 chess id to the stand-in.
 潜能 / 练度 in a PlayerBattleInput operator entry (0.2.2; the owner's decision of 2026-10-08 — the player's 干员调配 settings,
 PlayerState.battleInput states both for every owned operator, bots the defaults 6 / 3): `potential` (1–6) → the def of
-`getChess(chessId, { …, potential })`; `cultivate` (0–3) → `unit.cultivate` and `unit.cultMul` = `data.cultivateMul(n)`,
+`getChess(chessId, { …, potential })`; `cultivate` (0–3) → `unit.cultivate`; `data.cultivateMul(n)` reads
 the effects.json CHAR_MAP `aceffect_char_<n+1>` `char_attribute_mul` (×ATK / ×DEF / ×max HP: 1 / 1.05·1.05·1 / 1.1·1.05·1.05
-/ 1.1 each), a multiplier of its own in the Πmul of §2 (never summed with the 直接乘算 percentages: PRTS 盟约记录
-「…与自持有干员的属性加成独立」); a stand-in or a prototype 自选 def never takes it, summons neither [ASSUMED: the official
+/ 1.1 each). Apply it **once to the owned card's base** after potential and module, before the battle's flat,
+percentage and final bonuses. Write integer fields (single-precision product, nearest with ties to even,
+HP at least 1, ATK and DEF at least 0); initialize HP from that max HP. Example: 复奏 670 × 1.05 gives 703.49994 → 703.
+An in-game comparison ([#1157, item 4](https://github.com/sganggs/Stronghold-Protocol/issues/1157), 134820134820):
+摆渡人 has 258 base DEF and +5% from 练度. His base becomes 271, then 拜松's +45 gives 316. Applying the 5% last
+would give 318.15. 拜松 himself has no cultivation bonus in that sample and shows 474 + 45 = 519.
+Combat calculations retain fractions. [ASSUMED] All seven versions use the preprocessing order and rounding
+observed in 规程 V3_1_1. The pinned tables agree on the four CHAR_MAP multipliers. The first two seasons have
+no direct rounding measurement. At tier 0 their prepareStateDict says ATK ×1.05, but cultivateEffectList,
+the combat effect and its shop counterpart all give no bonus. Use the effect's ×1 in every version.
+A stand-in or a prototype 自选 def never takes it, summons neither [ASSUMED: the official
 buff names the operator]. spec.js keeps each only when well-formed (never on a stand-in or a summon); absent = full
 potential and no 练度 (a raw unit: tests, tools). `unitStatsEntry` counts the 练度 in the unit's own numbers (`base`), as
 the record cards do; UnitInfo carries `potential` (below 6) and `cultivate`.
