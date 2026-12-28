@@ -3198,7 +3198,9 @@ test('假想敌：铳 (隐秘核心): damage ×0.2 while springs live; 盲信之
   approx(dealt, before - h.b.sharedBoss.hp);
   const w = h.unit('t_wall');
   const t0 = w.stats.taken;
+  const gauge0 = w.elem[EROSION] ?? 0;
   h.run(2);
+  assert.ok((w.elem[EROSION] ?? 0) - gauge0 >= g.s.atk * tb('enemy_9017_achunt_2', '1.ep_damage_ratio') - 1e-6, 'the link adds erosion too');
   assert.ok(w.stats.taken - t0 >= skb('enemy_9017_achunt_2', '3').bb.value, 'standing on the link');
   assert.ok(h.eventsOf('fx').some((e) => e[1] === 'achuntHit' && e[4].id === g.id && e[4].target === w.id), 'the chain hit names the operator the tick already hurts');
   assert.ok(h.eventsOf('fx').some((e) => e[1] === 'link' && e[4].kind === 'faithLink'), 'the link beam stays');

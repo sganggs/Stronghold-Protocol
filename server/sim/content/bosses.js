@@ -735,6 +735,8 @@ function kitGun(ab, e, b) {
             // cosmetic fx (round 87): enemy_achunt_chain_hit on each operator this tick already hurts. Before hurt, so a killing tick still names a living target. No state and no RNG.
             b2.fx('achuntHit', { x: u.x, y: u.y, id: e2.id, target: u.id });
             hurt(b2, e2, u, s3.bb.value ?? 0, 'phys', { ignoreSelect: true, tags: ['faithLink'] });
+            // achunt_t_1: every hit of its own adds erosion
+            elem(b2, e2, u, 'erosion', e2.s.atk * (T(ab, '1.ep_damage_ratio') ?? 0), { ignoreSelect: true, tags: ['faithLink'] });
           }
         }
       },
