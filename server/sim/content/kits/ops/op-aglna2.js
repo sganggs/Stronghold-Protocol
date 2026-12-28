@@ -13,7 +13,7 @@
 // - Trait (巡空者) "起飞后能够阻挡2个飞行敌人" (aglna2_tr: block mode WALK in her default mode, FLY in every skill mode):
 //   melee physical, hits air units (分支特性信息 "攻击可对空"), blocks 2. On the ground she blocks ground enemies only (the
 //   profession's permanent blockFly is removed, as 蒂比's kit does); airborne (起飞, flags `liftoff` + `blockFly`: every
-//   skill below while it runs) she blocks flyers only and no ground enemy selects her (对地规避: aglna2_t_1[motion_target]
+//   skill below until its landing is over) she blocks flyers only and no ground enemy selects her (对地规避: aglna2_t_1[motion_target]
 //   MOTION_TARGET_FREE). Taking off releases the ground enemies she blocked, landing the flyers.
 // - T1 飘浮大地之上 "攻击额外造成相当于攻击力25%的法术伤害，攻击重量较轻（小于等于3）的敌人时则额外造成相当于攻击力35%的法术伤害；
 //   处于起飞状态时使攻击范围内的敌人失重" (full potential: 30% / 45%; bb atk_scale_lo / atk_scale_hi / mass_level): every damage
@@ -30,7 +30,7 @@
 // - S1 极速送达 (被动 ON_DEPLOY, 56 s): a timed deployment skill (activateOnDeploy, trigger NEVER): she takes off at each
 //   deployment for its duration — range 3-6, ATK +atk, attacks 2 targets (attack@max_target) — and lands when it ends
 //   (aglna2_s_1[switch_mode] → S1_Landing). After each of her skills the landing takes 1 s without attacks (S1/S2/S3_Landing:
-//   Skill_1/2/3_End, time mode "clip"); [ASSUMED] 起飞 itself ends with the skill.
+//   Skill_1/2/3_End, time mode "clip"), and she stays airborne until it is over.
 // - S2 重力自定义 (MANUAL, 22 s, data ACTIVE_RANGE on its 3-10): she takes off at once; for chant_duration (2.5) s she glides
 //   (吟唱: no attack, 无敌, the control statuses refused — 备注 "持有无敌、不可阻挡、晕眩/冻结/小睡/沉睡免疫，一减状态抵抗率×0")
 //   while a sweep released from her tile along her direction (备注 "宽3.0×厚1.3、飞行速度6.0的弹道…终点位于前方至多4.0格"; it
@@ -99,12 +99,18 @@ const skillOn = (unit, id) => !!(unit.skill && unit.skill.active && unit.skill.i
 const keyOf = (r, c) => `${r},${c}`;
 
 function takeOff(battle, unit) {
+  battle.removeBuff(unit, LANDING_KEY);
   battle.releaseBlocked(unit);   // 起飞 "不阻挡地面敌人": the ground enemies she held walk on
   battle.fx('takeoff', { x: unit.x, y: unit.y, id: unit.id });
 }
-function land(battle, unit) { battle.releaseBlocked(unit); unit.mem.aglnaLanding = true; }   // the flyers she held
-/** The clip she lands in as any of her skills ends (Skill_1/2/3_End, s): no attack until it is over. */
+/** The clip she lands in as any of her skills ends (Skill_1/2/3_End, s): airborne and without attacks until it is over. */
 const LANDING = 1;
+const LANDING_KEY = 'aglna2:landing';
+function land(battle, unit, reason) {
+  if (reason === 'death') { battle.releaseBlocked(unit); return; }
+  unit.mem.aglnaLanding = true;
+  battle.addBuff(unit, { key: LANDING_KEY, duration: LANDING, flags: LIFTOFF, onExpire() { battle.releaseBlocked(unit); } });   // the flyers she held
+}
 
 /** “一会儿见！”'s kit: 无敌, 孤立, not selectable by enemies, blocks nothing, no attack, no skill. */
 function markerKit() {
@@ -222,7 +228,7 @@ export default {
           mods: { atkPct: num(b1.atk) }, flags: LIFTOFF,
           targeting: { rangeGrid: r1?.rangeGrid ?? null, maxTargets: Math.max(1, Math.floor(num(b1['attack@max_target'], 1))) },
           onStart({ battle, unit }) { takeOff(battle, unit); },
-          onEnd({ battle, unit }) { land(battle, unit); },
+          onEnd({ battle, unit, reason }) { land(battle, unit, reason); },
         },
         [S2]: {
           kind: 'duration',
@@ -240,7 +246,7 @@ export default {
             return S2_YELLOW;
           },
           onStart({ battle, unit }) { battle.removeBuff(unit, S2_PRE_KEY); },   // the skill's own mods from here
-          onEnd({ battle, unit }) { battle.removeBuff(unit, CHANT_KEY); land(battle, unit); },
+          onEnd({ battle, unit, reason }) { battle.removeBuff(unit, CHANT_KEY); land(battle, unit, reason); },
         },
         [S3]: {
           kind: 'ammo',
@@ -267,7 +273,7 @@ export default {
             st = null;
             s3Targeting.rangeGrid = g39x4;
             battle.setExtraRange(unit, null);
-            land(battle, unit);
+            land(battle, unit, reason);
           },
         },
       },
