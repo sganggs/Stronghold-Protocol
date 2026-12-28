@@ -32,5 +32,5 @@ export const FORM_ATTACKS = Object.freeze({
   enemy_9011_acrefr: one('stopped', 1, 'B_Attack'),
 });
 
-/** Enemies whose form follows their 隐匿 instead of a setForm: the form while it is off. */
+/** Enemies drawn in this form whenever their 隐匿 is off, without an fx (the sim switches how they attack itself). */
 export const STEALTH_FORMS = Object.freeze({ enemy_9008_acbunn: 'revealed' });

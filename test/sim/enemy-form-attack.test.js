@@ -80,13 +80,26 @@ test('the wind-up follows the form: 扎罗 39 frames instead of 15, 杰斯顿 69
   assert.equal(ticks(st.wind + st.rest), 120 + 1, 'its clip slowed down to the whole interval');
 });
 
-test('假想敌：骨刺: Attack_A while hidden, Attack_B once revealed or blocked', () => {
-  const { h, e } = field('enemy_9008_acbunn', [9, 8]);
-  h.step();
-  assert.equal(wind(e), 17);
-  e.blockedBy = h.unit('t_wall');
-  assert.equal(wind(e), 23);
-  e.blockedBy = null;
+test('假想敌：骨刺: Attack_A while hidden, Attack_B once revealed or blocked; it looks every 0.3 s, and a change cuts the attack under way for the new form\'s own', () => {
+  const { h, e } = field('enemy_9008_acbunn', [9, 6]);
+  const reveal = (on) => (on ? h.b.addBuff(e, { key: 'test:reveal', persist: true, flags: { reveal: true } }) : h.b.removeBuff(e, 'test:reveal'));
+  for (const [on, form, from, to] of [[true, 'revealed', 17, 23], [false, null, 23, 17]]) {
+    assert.ok(h.runUntil(() => e.swing, 10));
+    assert.equal(e.swing.at - h.b.tickCount + 1, from);
+    const old = e.swing, made = e.stats.attacks;
+    reveal(on);
+    assert.ok(h.runUntil(() => e.form === form, 1));
+    assert.equal(e.swing, null);
+    assert.equal(e.stats.attacks, made, 'the old swing never strikes');
+    assert.ok(h.runUntil(() => e.swing, 3 * TICK), 'the next one starts at once');
+    assert.notEqual(e.swing, old);
+    assert.equal(e.swing.at - h.b.tickCount + 1, to);
+    assert.ok(h.runUntil(() => e.stats.attacks > made, 2));
+  }
+  reveal(true);
+  reveal(false);
+  h.run(0.4);
+  assert.equal(e.form, null, 'back before it looks: nothing changes');
 });
 
 test('咸鳞汁推荐者: the barrel blow on Attack, the later ones on B_Attack', () => {

@@ -43,11 +43,10 @@
 import { ATTACK_PAUSE, ALLY_COLLIDER_RADIUS, MOVE_SCALE, PROJECTILE_SPEEDS, PROJECTILE_SPEED, BOOMERANG_RETURN_SPEED, COLS, CHAIN_RADIUS, TICK } from './constants.js';
 import { attackDue, foeDue, leaveAttack, runClock, startClock, swingPlan, waitTicks } from './attackClock.js';
 export { attackCountdown, attackDue, clipScale, clipTicks, intervalOver, leaveAttack, reachTicks, startClock, strikeFrames, swingPlan, waitTicks } from './attackClock.js';
-import { sortEnemyTargets, sortAllyTargets, canTargetEnemy, canTargetAlly, tileKeyOf, birthLocalTargets, enemyStealthed } from './targeting.js';
+import { sortEnemyTargets, sortAllyTargets, canTargetEnemy, canTargetAlly, tileKeyOf, birthLocalTargets } from './targeting.js';
 import { straightClear } from './grid.js';
 import { moveFeared, endFear } from './fear.js';
 import { hypot, powi } from './detmath.js';
-import { STEALTH_FORMS } from '../../shared/enemyForms.js';
 import { PLUGIN_TIMES_MAX } from '../../shared/plugins/limits.js';
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -1164,8 +1163,7 @@ const STAND = { wind: 0, rest: 0 };
 function formAttack(e) {
   const a = e.def?.attackAnim;
   if (!a?.forms) return a;
-  const seen = STEALTH_FORMS[e.def.spine];
-  return a.forms[seen && !enemyStealthed(e) ? seen : e.form] ?? a;
+  return a.forms[e.form] ?? a;
 }
 
 /**
