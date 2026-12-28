@@ -1,7 +1,7 @@
 // Shared 载客 for 伊利昂的木驮兽 (enemy_10159_mntrjn) and “越长尘” (enemy_1302_ymtro_2).
 // PRTS 天赋&能力, checked 2026-10-14: both take non-leader, non-machine ground enemies inside radius 0.5
 // (载客半径; not a blackboard key). No faction, weight or elite restriction.
-// 木驮兽: cap bus.max_cnt (5), each passenger adds bus.move_speed (−0.2) to a single moveMul, then an absolute
+// 木驮兽: cap bus.max_cnt (5), each passenger adds bus.move_speed (−0.2) to a single movePct, then an absolute
 // 0.1 floor (移动速度存在 0.1 数值下限). Unload scatters inside a 0.4-side square (±0.2) and replaces the
 // passenger's route with the carrier's remaining route.
 // “越长尘”: cap Bus.max_cnt (4). Unload is the centre of the carrier's tile.
@@ -126,11 +126,11 @@ export function passengerBus(ab, camel = false) {
       }
       if (camel && a.seats !== a.passengers.length) {
         a.seats = a.passengers.length;
-        // One replaced buff, so the cuts add: mul = max(0, 1 + n·bus.move_speed), not 0.8^n.
+        // One replaced buff, so the cuts add: max(0, 1 + n·bus.move_speed), not 0.8^n.
         // At 0 passengers the factor is 1 (no slow). The 0.1 floor is mem.moveSpeedFloor, after every other mul.
         b.addBuff(e, {
           key: 'ab:busSpeed', persist: true,
-          mods: { moveMul: Math.max(0, 1 + speed * a.seats) },
+          mods: { movePct: speed * a.seats },
         });
       }
     },

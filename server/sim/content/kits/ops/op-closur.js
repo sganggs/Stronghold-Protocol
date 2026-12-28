@@ -64,14 +64,14 @@
 //   as the engine makes them (ally attacks have no wind-up here); 「在技能第13帧前下的干员在第13帧返费」 is not modelled.
 // - 迟钝 (ba.slowdown "移动速度、攻击速度…降低相应比例（同名效果取最高）"; PRTS "移动速度、攻击速度、迟钝乘数均降低相应数值（直接乘算）",
 //   "同名同源效果叠加并刷新时间（不超过上限）；不同名/不同源迟钝效果间取当前数值最高"): one 'slowdown' effect per enemy
-//   (Battle.applyStrongest) of value v: move speed ×(1 − v) and attack interval ×1 / (1 − v) (ASPD ×(1 − v); the engine has
-//   no ASPD Σpct bucket — exact while no other attack-interval change is on). Its effect on enemy ability cooldowns and on the
-//   time of resistible statuses is not modelled [ASSUMED].
+//   (Battle.applyStrongest) of value v: v off the percentages of move speed and attack speed, its clips and skill cooldowns
+//   ×(1 − v) (buffs.js slowdownMods). Its effect on the time of resistible statuses is not modelled [ASSUMED].
 
 import { num, talentBb, moduleBb, traitBb, skillRec, batMod, up } from '../shared/tier1.js';
 import { stepOf, STEP_PER_TICK } from '../../../../../shared/plugins/steps.js';
 import { tacticalPoint } from '../shared/tier3.js';
 import { COLS, FORCED_EXIT } from '../../../constants.js';
+import { SLOWDOWN, slowdownMods } from '../../../buffs.js';
 
 const S1 = 'skchr_closur_1';
 const S2 = 'skchr_closur_2';
@@ -90,15 +90,12 @@ export const SHIELD_KEY = 'closur:s1';
 export const S2_KEY = 'closur:s2';
 export const S3_KEY = 'closur:s3';
 export const RHODES_KEY = 'talent:closur:rhodes';
-export const SLOWDOWN = 'slowdown';
+export { SLOWDOWN };
 
 const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 const tileKey = (r, c) => r * COLS + c;
 /** First talent of a normalised token def holding `key` (token talents keep no index). */
 const tokTalent = (def, key) => (def?.talents ?? []).find((t) => t && t.bb && t.bb[key] != null) ?? null;
-
-/** 迟钝 v: move speed ×(1 − v), attack interval ×1 / (1 − v). */
-const slowMods = (v) => ({ moveMul: Math.max(0, 1 - v), batPct: v < 0.99 ? v / (1 - v) : 99 });
 
 /**
  * One 迟钝 stack of `unit` on enemy `e` (S3): the stacks of one source add up (≤ maxStacks, ≤ cap) and share one timer
@@ -110,7 +107,7 @@ export function slowdownStack(battle, unit, e, { step, maxStacks, cap, duration 
   const cur = e.mem[key];
   const n = Math.min(Math.max(1, Math.floor(maxStacks) || 1), (cur && cur.until > battle.time + 1e-9 ? cur.n : 0) + 1);
   e.mem[key] = { n, until: battle.time + duration };
-  battle.applyStrongest(e, SLOWDOWN, { duration, value: Math.min(cap > 0 ? cap : Infinity, step * n), source: unit, mods: slowMods });
+  battle.applyStrongest(e, SLOWDOWN, { duration, value: Math.min(cap > 0 ? cap : Infinity, step * n), source: unit, mods: slowdownMods });
 }
 
 /**

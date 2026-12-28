@@ -308,6 +308,7 @@ for (const rulesVersion of [version, 'act3autochess@V3_1_1']) {
             h.b.kill(parent, null);
           } else if (trigger === 'split') {
             h.b.dealDamage(null, parent, { amount: parent.s.maxHp * 0.6, type: 'true' });
+            h.run(1.9);   // it splits as its 1.833 s clip ends
           } else {
             assert.ok(h.runUntil(() => h.enemies().some(e => e !== parent), 6), key);
             h.b.leak(parent);
@@ -351,10 +352,10 @@ test('a giant rock spider can create more 联防 children than its deathrattle c
   const key = 'enemy_1133_harchn';
   const sourcePlayerId = 'p_1';
   const players = [{ playerId: 'p_0', seat: 0, side: 'L', colOffset: 0, units: [], bonds: {} }];
-  const spec = { kind: 'unite', round: 1, timeLimit: 30, spawns: [{ enemyKey: key, route: wait, sourcePlayerId }], players };
+  const spec = { kind: 'unite', round: 1, timeLimit: 40, spawns: [{ enemyKey: key, route: wait, sourcePlayerId }], players };
   const h = makeBattle({ kind: 'unite', content: 'generic', extraContent: [enemiesMod], defs: { enemies: data.enemies },
     enemies: [{ key, route: wait, sourcePlayerId }], players, timeLimit: spec.timeLimit, autoFinish: true });
-  h.run(26);
+  h.run(31);   // casts 6 s apart: 5 s of cooldown from the end of each 1 s clip
   const children = h.enemies().filter(e => e.defId !== key && e.alive);
   assert.equal(children.length, 5);
   for (const child of children) h.b.leak(child);

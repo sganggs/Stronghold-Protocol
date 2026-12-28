@@ -22,9 +22,9 @@ function resistPalsyDecay({ battle, unit }) {
 
 /** Additive mod keys (summed; × stacks). `atkFinal` / `hpFinal` = 最终加算: added after the percentages (units.js _recalc). */
 export const ADD_KEYS = Object.freeze([
-  'atkFlat', 'atkPct', 'atkFinal', 'defFlat', 'defPct', 'hpFlat', 'hpPct', 'hpFinal', 'resFlat', 'aspd', 'batPct', 'blockCnt',
+  'atkFlat', 'atkPct', 'atkFinal', 'defFlat', 'defPct', 'hpFlat', 'hpPct', 'hpFinal', 'resFlat', 'aspd', 'aspdPct', 'batPct', 'blockCnt',
   'rangeExtend', 'artsAttackAddition', 'defIgnoreFlat', 'defIgnorePct', 'resIgnoreFlat', 'resIgnorePct', 'dodgePhys', 'dodgeArts',
-  'spRecoveryFlat', 'maxTargets', 'taunt', 'hpRegen', 'hpRegenRatio', 'spCostFlat', 'moveFlat', 'massFlat',
+  'spRecoveryFlat', 'maxTargets', 'taunt', 'hpRegen', 'hpRegenRatio', 'spCostFlat', 'moveFlat', 'movePct', 'massFlat',
   // 阻挡半径倍率 (PRTS 数值范围 BLOCK_RADIUS_SCALE, default 1): the air-block radius 0.8944 × (1 + Σ) — Battle._checkBlock
   'blockRadiusScale',
 ]);
@@ -33,6 +33,8 @@ export const MUL_KEYS = Object.freeze([
   'atkMul', 'defMul', 'hpMul', 'resMul', 'aspdMul', 'moveMul', 'dmgDealtMul', 'dmgTakenMul', 'physTakenMul', 'artsTakenMul',
   'trueTakenMul', 'elemTakenMul', 'elementalTakenMul', 'healingDealtMul', 'healingTakenMul', 'spRecoveryMul', 'redeployMul',
   'atkScaleMul', 'physDealtMul', 'artsDealtMul', 'costMul',
+  // 迟钝 (slowdownMods): how fast an enemy's own clips play and its skills' cooldowns run (SLOW_DOWN)
+  'slowDownMul',
 ]);
 /**
  * Boolean flag keys (OR). `taunt` is also accepted as a numeric mod. `liftoff` = 起飞 of an ally (蒂比's skills): blocks
@@ -152,6 +154,15 @@ export const RESIST_STATUSES = Object.freeze(new Set(['stun', 'freeze', 'cold', 
 
 /** Statuses that should be reported to clients as `['status', id, key, on]`. */
 export const VISIBLE_STATUS = new Set(Object.keys(STATUS));
+
+/** 迟钝 (ba.slowdown), one effect per enemy: the strongest (Battle.applyStrongest with this key). */
+export const SLOWDOWN = 'slowdown';
+/**
+ * The mods of a 迟钝 of strength `v`: the client's `slow_down` template takes the same share off MOVE_SPEED, ATTACK_SPEED and SLOW_DOWN, the
+ * speed of the enemy's clips and of its skills' cooldowns (PRTS 术语释义 迟钝 「移动速度、攻击速度、迟钝乘数均降低相应数值（直接乘算）」):
+ * summed with the enemy's other percentages on the two speeds, not a factor of its own.
+ */
+export const slowdownMods = (v) => ({ movePct: -v, aspdPct: -v, slowDownMul: Math.max(0, 1 - v) });
 
 function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
 

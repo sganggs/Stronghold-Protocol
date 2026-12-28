@@ -12,8 +12,9 @@ import * as S from '../support/index.js';
 import { ursusTempExtra } from '../garrisons.js';
 import { lendItemEffects } from '../items.js';
 import { damageAttackType, isHpLoss } from '../../attack.js';
+import { SLOWDOWN, slowdownMods } from '../../buffs.js';
 import { bodyInKeys } from '../../body.js';
-import { COLS } from '../../constants.js';
+import { COLS, TICK } from '../../constants.js';
 import { tileKeyOf } from '../../targeting.js';
 import { msg } from '../../../../shared/i18n.js';
 import { bbCap } from '../../../../shared/plugins/officialBounds.js';
@@ -387,8 +388,11 @@ function installYan2(battle, pid, effectId, members) {
   });
 }
 
+/** Seconds one 迟钝 of the sand holds: every tick on the sand gives it again. */
+const SAND_HOLD = 1.5 * TICK;
+
 /**
- * Slow fraction on sand. The tile slow template clamps by slow_max, then, while the aura buff is present,
+ * 迟钝 fraction on sand. The tile slow template clamps by slow_max, then, while the aura buff is present,
  * adds that fraction to itself with an empty max (no second clamp).
  */
 function sargonSlow(tileBb, slowKey, layers, aura) {
@@ -427,23 +431,18 @@ function installSargon2(battle, pid, effectId, members) {
   const sand = new Set();
   const tracked = new Map();
   // [ASSUMED] skip a tile that is already sand; if every in-range walk tile is sand, the cast lays nothing.
-  // [ASSUMED] nearest is squared Euclidean from the operator tile, then the smaller row, then the smaller col.
-  // The operator's own tile is eligible. FindNearestTileInRangeToBB's metric is not in the tables.
+  // Nearest is by rows + columns from the operator tile, then the smaller row, then the smaller col. The operator's own tile
+  // is eligible.
   // [ASSUMED] non-WALK terrain and hard blocks are skipped; a crate stays eligible (grid.walkable).
   function nearestSandTile(unit) {
-    const keys = unit.rangeKeySet;
-    if (!keys || !keys.size || unit.tileR == null || unit.tileC == null) return null;
-    const ur = unit.tileR;
-    const uc = unit.tileC;
-    let best = null;
-    for (const k of keys) {
+    if (unit.tileR == null || unit.tileC == null) return null;
+    let best = null, bestD = Infinity;
+    for (const k of [...(unit.rangeKeys ?? [])].sort((p, q) => p - q)) {   // by row, then col
       const r = (k / COLS) | 0;
       const c = k - r * COLS;
       if (sand.has(k) || !battle.grid.walkable(r, c)) continue;
-      const dr = r - ur;
-      const dc = c - uc;
-      const d = dr * dr + dc * dc;
-      if (!best || d < best.d || (d === best.d && (r < best.r || (r === best.r && c < best.c)))) best = { r, c, k, d };
+      const d = Math.abs(r - unit.tileR) + Math.abs(c - unit.tileC);
+      if (d < bestD) { best = k; bestD = d; }
     }
     return best;
   }
@@ -463,16 +462,10 @@ function installSargon2(battle, pid, effectId, members) {
       source: null, target: e, amount, type: 'arts', attackType: 'BUFF', tags: ['bond:sargon', 'periodic'],
     });
   }
-  function applySlow(e, st) {
-    const aura = castingCovers(e);
-    const slow = sargonSlow(tile, slowKey, S.bondLayers(battle, pid, 'sargonShip'), aura);
-    if (st.aura === aura && st.slow === slow && e.findBuff && e.findBuff('bond:sargon:slow')) return;
-    st.aura = aura;
-    st.slow = slow;
-    battle.addBuff(e, {
-      key: 'bond:sargon:slow', duration: Infinity, refresh: 'replace',
-      mods: { moveMul: Math.max(0, 1 - slow) },
-    });
+  // The [slow] template creates the common `slow_down` (迟钝): with any other 迟钝 on the enemy, the strongest one applies.
+  function applySlow(e) {
+    const slow = sargonSlow(tile, slowKey, S.bondLayers(battle, pid, 'sargonShip'), castingCovers(e));
+    if (slow > 0) battle.applyStrongest(e, SLOWDOWN, { duration: SAND_HOLD, value: slow, mods: slowdownMods });
   }
   // Per enemy, from the moment it starts occupying any sand tile. mag_damage waits first_trigger_interval, then
   // interval. The bind is created before the damage filter and is not a derived buff, so leaving does not clear it.
@@ -500,11 +493,6 @@ function installSargon2(battle, pid, effectId, members) {
   }
   // [ASSUMED] a flyer or a hidden enemy on the tile counts; the listener templates do not filter motion or stealth.
   // A huge enemy counts when any covered tile is sand (bodyInKeys). Two players who sand the same tile each pulse.
-  function leave(e) {
-    if (!tracked.has(e)) return;
-    tracked.delete(e);
-    if (e.findBuff && e.findBuff('bond:sargon:slow')) battle.removeBuff(e, 'bond:sargon:slow');
-  }
   function scan() {
     if (!sand.size) return;
     const seen = new Set();
@@ -512,28 +500,24 @@ function installSargon2(battle, pid, effectId, members) {
       if (!e) continue;
       seen.add(e);
       if (!e.alive || !bodyInKeys(e, sand)) {
-        if (tracked.has(e)) leave(e);
+        tracked.delete(e);
         continue;
       }
       let st = tracked.get(e);
       if (!st) {
-        st = { aura: null, slow: null };
+        st = {};
         tracked.set(e, st);
-        applySlow(e, st);
         arm(e, st);
-      } else applySlow(e, st);
+      }
+      applySlow(e);
     }
-    for (const e of [...tracked.keys()]) if (!seen.has(e)) leave(e);
+    for (const e of [...tracked.keys()]) if (!seen.has(e)) tracked.delete(e);
   }
   battle.on('skillStart', ({ unit }) => {
     if (!set.has(unit) || !S.onField(unit)) return;
     const picked = nearestSandTile(unit);
-    if (picked) sand.add(picked.k);
+    if (picked != null) sand.add(picked);
     if (sand.size) scan();
-  });
-  battle.on('skillEnd', ({ unit }) => {
-    if (!set.has(unit) || !sand.size) return;
-    scan();
   });
   battle.on('tick', () => { if (sand.size) scan(); });
 }

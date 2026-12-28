@@ -710,7 +710,9 @@ test('械 洪流攻势: one 量变之械 on each walkable side of the highest-bl
     const h = fight({ units: [{ chessId: 't_wall', row: 9, col: 8 }] });
     put(h, key, [9, 12]);
     // Base form is an SP timer of 25 s. Hidden form's cooldown is ready immediately (icd 0).
-    h.run(key === MECH ? 25.1 : 0.2);
+    // The gears come on the 2 s frame of the cast, which takes an attack's turn.
+    h.runUntil(() => living(h, GEAR).length > 0, 32);
+    assert.ok(h.b.time > (key === MECH ? 27 : 2), key);
     const wall = h.allies()[0];
     const sides = [[1, 0], [0, 1], [-1, 0], [0, -1]]
       .map(([dr, dc]) => [wall.tileR + dr, wall.tileC + dc])
@@ -721,6 +723,57 @@ test('械 洪流攻势: one 量变之械 on each walkable side of the highest-bl
     const at = new Set(gears.map((g) => `${Math.round(g.y)},${Math.round(g.x)}`));
     for (const [r, c] of sides) assert.ok(at.has(`${r},${c}`), `${key}: a gear on ${r},${c}`);
     assert.equal(h.b.errors.length, 0, key);
+  }
+});
+
+test('械 洪流攻势: a 量变之械 walks to the operator it was made for and then takes its stage route, by the side of the boss it is on; one made for a high-ground operator takes that route at once', () => {
+  const GEAR = 'enemy_9028_acfncb';
+  const lane = (c) => ({ motion: 'WALK', start: [9, c], end: [12, c], checkpoints: [[9, c]] });
+  const GEAR_STAGE = {
+    routes: [], spawns: [], extraRoutes: [lane(3), lane(10)],
+    branches: { left_acfncb: [[{ key: GEAR, routeIndex: 0 }]], right_acfncb: [[{ key: GEAR, routeIndex: 1 }]] },
+  };
+  const legs = (g) => g.route.legs.map((l) => [l.r, l.c]);
+  const make = (row, col, chessId, { boss = [9, 10], ...o } = {}) => {
+    const h = fight({ ...o, setup: (b) => { b.opts.waveTemplate = GEAR_STAGE; }, units: [{ chessId, row, col }], hooks: ['blocked'], timeLimit: 60 });
+    put(h, MECH_2, boss);
+    h.runUntil(() => living(h, GEAR).length > 1, 32);
+    const gears = living(h, GEAR);
+    assert.ok(gears.length >= 2, 'gears');
+    return { h, gears, u: h.allies()[0] };
+  };
+  {
+    const { h, gears, u } = make(9, 8, 't_wall');
+    // the route is on the left (column 3): the gear on the operator's left turns back to it
+    const left = gears.find((g) => g.x < u.x - 0.5);
+    assert.ok(left, 'a gear on the left side');
+    assert.ok(h.runUntil(() => !!left.blockedBy, 10), 'it walks into the operator');
+    assert.equal(left.blockedBy, u);
+    for (const g of gears) assert.deepEqual(legs(g), [[9, 8], [9, 3], [12, 3]], 'left of the boss: the left route');
+    assert.equal(h.b.errors.length, 0);
+  }
+  {
+    const { h, gears } = make(9, 8, 't_wall', { boss: [9, 9] });
+    for (const g of gears) assert.deepEqual(legs(g).slice(-2), g.x < 8.5 ? [[9, 3], [12, 3]] : [[9, 10], [12, 10]], 'its column against the boss\'s');
+    assert.ok(gears.some((g) => g.x < 8.5) && gears.some((g) => Math.round(g.x) === 9), 'the boss\'s own column counts as right');
+    assert.equal(h.b.errors.length, 0);
+  }
+  {
+    // a gear of its attack
+    const h = fight({ setup: (b) => { b.opts.waveTemplate = GEAR_STAGE; }, units: [{ chessId: 't_wall', row: 9, col: 9 }] });
+    const e = put(h, MECH, [9, 9]);
+    h.step();
+    h.b.dealDamage(e, h.allies()[0], { amount: 1, type: 'phys', isAttack: true });
+    assert.deepEqual(living(h, GEAR).map(legs), [[[9, 10], [12, 10]]], 'its stage route too');
+    assert.equal(h.b.errors.length, 0);
+  }
+  {
+    // the same field with one high-ground tile, (10, 8)
+    const stage = flatStage({ rows: { 10: '##hrrrrrhrfrrrrrrrf##' } });
+    const { h, gears } = make(10, 8, 't_gun', { stage });
+    assert.ok(!h.b.grid.walkable(10, 8), 'the operator stands on high ground');
+    for (const g of gears) assert.deepEqual(legs(g), [[9, 3], [12, 3]], 'its stage route alone');
+    assert.equal(h.b.errors.length, 0);
   }
 });
 
@@ -1428,6 +1481,7 @@ test('诡核 / 异光体集养者: below half HP after a hit, one split of its o
     h.b.dealDamage(null, e, { amount: e.s.maxHp * 0.3, type: 'true' });
     assert.equal(h.enemies().length, 1, `${key}: still above half`);
     h.b.dealDamage(null, e, { amount: e.s.maxHp * 0.3, type: 'true' });
+    h.run(1.9);   // its 1.833 s clip
     const kids = h.enemies().filter((o) => o !== e);
     assert.equal(kids.length, 1, key);
     const k = kids[0];
@@ -1449,6 +1503,7 @@ test('诡核 / 异光体集养者: below half HP after a hit, one split of its o
   s.run(1.2);
   assert.equal(s.enemies().length, 1, 'no new modifier yet');
   s.b.dealDamage(null, e, { amount: 1, type: 'true' });
+  s.run(1.9);
   assert.equal(s.enemies().length, 2, 'the next hit after the silence splits it');
   assert.equal(s.b.errors.length, 0);
 });

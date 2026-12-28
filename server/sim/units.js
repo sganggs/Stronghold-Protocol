@@ -3,10 +3,10 @@
 // Aggregation (recomputed lazily whenever buffs change — `unit.markDirty()`):
 //   ATK/DEF/maxHp = (base + Σflat) × (1 + Σpct) × Πmul        (Πmul includes the unit's 练度 `cultMul`, 0.2.2)
 //   res           = clamp((base + Σflat) × Πmul, 0, 100)
-//   aspd          = clamp((base + Σaspd) × ΠaspdMul, 20, 600) (base is 100 for almost everyone; floor 20 = PRTS 数值范围)
+//   aspd          = clamp((base + Σaspd) × (1 + ΣaspdPct) × ΠaspdMul, 20, 600) (base is 100 for almost everyone; floor 20 = PRTS 数值范围)
 //   interval      = bat × (1 + ΣbatPct) × 100 / aspd      (ΣbatPct floored at −0.9), rounded to whole frames (1/30 s,
 //                   half up, at least one): 方舟测评#2 「需要对攻击间隔进行四舍五入的取整」 (§37.521)
-//   moveSpeed     = max(mem.moveSpeedFloor ?? 0, (base + ΣmoveFlat) × ΠmoveMul)   (tiles/s = moveSpeed × MOVE_SCALE)
+//   moveSpeed     = max(mem.moveSpeedFloor ?? 0, (base + ΣmoveFlat) × (1 + ΣmovePct) × ΠmoveMul)   (tiles/s = moveSpeed × MOVE_SCALE)
 //   massLevel     = max(0, base + ΣmassFlat)                (重量: displacement, 浮空 halving; 失重 = massFlat −1)
 // Changing maxHp keeps the HP ratio. The sim keeps floats; rounding happens only in snapshots.
 
@@ -181,7 +181,7 @@ export class Unit {
     const atk = Math.max(0, fin(((b.atk + a('atkFlat')) * Math.max(0, 1 + a('atkPct')) + a('atkFinal')) * m('atkMul') * cm.atk, fin(b.atk, 0)));
     const def = Math.max(0, fin((b.def + a('defFlat')) * Math.max(0, 1 + a('defPct')) * m('defMul') * cm.def, fin(b.def, 0)));
     const res = clamp(fin((b.res + a('resFlat')) * m('resMul'), fin(b.res, 0)), 0, 100);
-    const aspd = clamp(fin((b.aspd + a('aspd')) * m('aspdMul'), 100), ASPD_MIN, ASPD_MAX);
+    const aspd = clamp(fin((b.aspd + a('aspd')) * Math.max(0, 1 + a('aspdPct')) * m('aspdMul'), 100), ASPD_MIN, ASPD_MAX);
     const bBat = fin(b.bat, 1) > 0 ? fin(b.bat, 1) : 1;
     const bat = fin(bBat * Math.max(0.1, 1 + a('batPct')), bBat);
     const s = {
@@ -189,8 +189,9 @@ export class Unit {
       interval: frameInterval((bat * 100) / aspd),
       // the stat before the frame rounding (bat × 100 / aspd): the formula the kits' data gives; timing reads `interval`
       intervalExact: (bat * 100) / aspd,
+      slowDown: Math.max(0, m('slowDownMul')),   // 迟钝: the speed of its clips and skill cooldowns (attackClock.js slowedClip, enemies.js)
       blockCnt: Math.max(0, fin(Math.round(b.blockCnt + a('blockCnt')), 0)),
-      moveSpeed: Math.max(this.mem.moveSpeedFloor ?? 0, fin((b.moveSpeed + a('moveFlat')) * m('moveMul'), fin(b.moveSpeed, 0))),
+      moveSpeed: Math.max(this.mem.moveSpeedFloor ?? 0, fin((b.moveSpeed + a('moveFlat')) * Math.max(0, 1 + a('movePct')) * m('moveMul'), fin(b.moveSpeed, 0))),
       rangeExtend: Math.max(0, Math.round(a('rangeExtend'))),
       // 阻挡半径倍率 − 1 (PRTS 数值范围 BLOCK_RADIUS_SCALE "影响阻挡模式为飞行阻挡的单位的阻挡半径"): Battle._checkBlock
       blockRadiusScale: Math.max(0, fin(a('blockRadiusScale'), 0)),

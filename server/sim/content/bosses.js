@@ -70,15 +70,17 @@
 // fx kinds: 'beam' 'shell' 'explode' 'telegraph' 'charge' 'link' 'dash' 'column' 'tide' 'rockfall' 'tentacle' 'equip'
 //   'sword' 'vest' 'blink' 'summon' 'grow' 'phase' 'lpLoss' (x, y + extra {id, r, tiles, kind, tx, ty …}).
 
-import { MOVE_SCALE, MAX_ALIVE_ENEMIES } from '../constants.js';
+import { MOVE_SCALE, MAX_ALIVE_ENEMIES, TICK } from '../constants.js';
 import { aggroCmp, areaSelectable } from '../targeting.js';
-import { compileRoute } from '../ai.js';
+import { attackWindup, compileRoute } from '../ai.js';
+import { clipTicks, reachTicks, waitTicks } from '../attackClock.js';
 import { normalizeRoute } from '../simdata.js';
 import {
-  ensureInstalled, abOf, attach, T, elem, hurt, targetsNear, allTargets, byPriority, areaAllies, areaAlliesInTiles, fieldAllies,
+  ensureInstalled, abOf, attach, T, elem, hurt, targetsNear, allTargets, byPriority, areaAllies, areaAlliesInTiles, fieldAllies, targetAndArea,
   remainingRoute, stayRoute, stepToward, setHits, hitCount, lpLoss, blinkForward, canCast, unbalancedNow, nthOf,
   castSlot, attackTurnSkill,
 } from './enemies.js';
+import { branchRoute, clipSpeed } from './enemies/helpers.js';
 import { REGULATION_BOSS_KITS } from './regulation-bosses.js';
 import { hypot, powi } from '../detmath.js';
 import { damageAttackType, isHpLoss } from '../attack.js';
@@ -134,8 +136,15 @@ const ECHO_PULSE_RADIUS = 1.6;
 const ECHO_ENSEMBLE_RADIUS = Object.freeze({ gold: 0.8, dark: 1.6 });
 /** "只能被阻挡数大于等于2的单位阻挡". */
 const ECHO_BLOCK_WEIGHT = 2;
-/** 裂管之奏 strike spacing (s). */
-const PIPE_STRIKE_GAP = 0.4;
+/**
+ * 管 / 弦's shots (projectile_enemy_acduml / _acdumm): 10 tiles per s. 管 fires three (PRTS 「攻击为三连击」; MultiRangedAttack
+ * `_additionalTimes` 2) `PIPE_SHOT_GAP` s (`_triggerDelta`) apart, 弦 one; the first leaves on the clip's OnAttack: of the attack's clip
+ * (enemies.json `attackAnim.hit`), or `PIPE_SKILL_WIND` / `STRING_SKILL_WIND` s into the clip Skill of 裂管之奏 / 断弦之奏.
+ */
+const PIPE_SHOT_SPEED = 10, PIPE_SHOT_GAP = 0.25, PIPE_SKILL_WIND = 1.533, STRING_SKILL_WIND = 2.033;
+/** Radius around the hit 余音 or operator in which a shot of 管 / 弦's attack deals 100 % ATK arts damage to our units: the colliders of
+ *  projectile_enemy_acduml and projectile_enemy_acdumm. */
+const PIPE_SHOT_RADIUS = Object.freeze({ pipe: 1.8, string: 1.6 });
 /** 断裂生殖 tentacle: stun duration and reach around its device tile [ASSUMED]. */
 const TENTACLE_STUN = 5, TENTACLE_RADIUS = 1;
 /** 崩坍 delay (PRTS 1 s), targets per growth stage (PRTS 2/4/8) and 物种爆发 delay (PRTS 4 s). */
@@ -264,13 +273,6 @@ function toGoal(b, x, y, motion = 'WALK') {
   let best = ends[0] ?? [Math.round(y), Math.round(x)], bd = Infinity;
   for (const p of ends) { const d = hypot(p[0] - y, p[1] - x); if (d < bd) { bd = d; best = p; } }
   return { motion, start: [y, x], end: best, checkpoints: [] };
-}
-
-/** The extra route of a template branch's first spawn (or null). */
-function branchRoute(tpl, name) {
-  const br = tpl && tpl.branches && tpl.branches[name];
-  const s = Array.isArray(br) && Array.isArray(br[0]) ? br[0][0] : null;
-  return (s && tpl.extraRoutes && tpl.extraRoutes[s.routeIndex]) || null;
 }
 
 /** Spawn one phase of a template branch. Returns the spawned enemies. The loop stops at MAX_ALIVE_ENEMIES and does not allocate a refusal per extra count. */
@@ -939,13 +941,41 @@ function kitEcho(ab, e) {
   ];
 }
 
-/** 管 / 弦 core: summon loop, strikes on its own form of 余音, skill. */
-function pipeCore(ab, e, b, tpl, { form, prefix }) {
+/** The one of `list` with the shortest way left to its exit; within 0.1 tile, the first of them. */
+function nearestToExit(b, list) {
+  let best = null, left = Infinity;
+  for (const o of list) { const d = b.remainingDistance(o); if (d < left - 0.1) { best = o; left = d; } }
+  return best;
+}
+
+/** 管 / 弦's attack loop: `acc` s since the last summon, `atk` s since the last attack, no attack before `heldUntil`, `cut`: how often it was stopped. */
+const pipeState = () => ({ acc: 0, atk: Infinity, heldUntil: 0, cut: 0 });   // first strike as soon as it has a target (engine attack rule)
+
+/**
+ * `n` shots of `e` at each of `targets`, the first `wind` ticks from now, `PIPE_SHOT_GAP` s apart
+ * (longer under 迟钝, as the clip); as one arrives `burst(x, y, target)`, then `land(target)`;
+ * `first()` as the first goes out.
+ * What cuts an attack (canCast) loses the shots still to come; one in flight at an echo that goes does no more than its `burst`.
+ */
+function pipeShots(b, e, P, { targets, wind, n, land, burst = null, first = null }) {
+  const { cut } = P;
+  const gap = waitTicks(PIPE_SHOT_GAP / clipSpeed(e));
+  for (let k = 0; k < n; k++) b.after((wind + k * gap) * TICK, () => {
+    if (!e.alive || P.cut !== cut) return;
+    if (first && !k) first();
+    for (const t of targets) if (t.alive) {
+      b.addProjectile({ from: e, target: t, speed: PIPE_SHOT_SPEED, visual: 'enemy', source: e, onHit: (c) => { if (burst) burst(c.x, c.y, c.target); if (c.target) land(c.target); } });
+    }
+  }, { owner: e });
+}
+
+/** 管 / 弦 core: summon loop, `shots` strikes per attack on the 余音 of its own form nearest to its exit, each hitting the operators within `radius` of it too, skill.
+ *  With no 余音 of its form on the field the attack goes to one operator (blocker → taunt → latest deployed) in the same way. */
+function pipeCore(ab, e, b, tpl, P, { form, prefix, shots, radius }) {
   // ON_BUFF_TRIGGER filters HP GE literal 0 (prefix null), so the template's low_hp branch never runs.
   // Both interval keys and 1.hp_ratio still describe this switch; collapsing to always-40 would drop low_hp.
   const hi = T(ab, `1.${prefix}_t_1[high_hp].interval`) ?? 40, lo = T(ab, `1.${prefix}_t_1[low_hp].interval`) ?? hi, thr = T(ab, '1.hp_ratio') ?? 0;
   const key = ab.tS['1.enemy_key'] ?? ECHO_KEY;
-  const P = { acc: 0, atk: Infinity, heldUntil: 0 };   // first strike as soon as an echo of its form exists (engine attack rule)
   const summon = (b2, e2) => {
     const got = branchSpawn(b2, tpl, 'summon_enemy', 0, { mods: summonMods(b2), at: { x: e2.x, y: e2.y }, fallback: () => [b2.spawnEnemy(key, { pos: [e2.y, e2.x], route: toGoal(b2, e2.x, e2.y), mods: summonMods(b2) })].filter(Boolean) });
     for (const u of got) if (u.defId === ECHO_KEY && form === 'gold') setEchoForm(b2, u, 'gold');
@@ -956,24 +986,30 @@ function pipeCore(ab, e, b, tpl, { form, prefix }) {
     tick(b2, e2, a, dt) {
       P.acc += dt;
       if (P.acc >= (e2.hpRatio < thr ? lo : hi)) { P.acc = 0; summon(b2, e2); }
-      if (!canCast(e2, false, b2)) return;
+      if (!canCast(e2, false, b2)) { P.cut++; return; }
       P.atk += dt;
       // the attack interval is whole frames (units.js frameInterval, §37.521): within 1e-9 of it is it, as attackCountdown
       // (ai.js) — thirty additions of 1/30 fall a few ulps short of 1 s, and the strike came a frame late
       if (P.atk < e2.s.interval - 1e-9 || b2.time < P.heldUntil) return;
-      const t = b2.rng.pick(echoesOf(b2, form));                 // 优先攻击…形态余音
+      const echo = nearestToExit(b2, echoesOf(b2, form));        // 优先攻击…形态余音
+      const t = echo ?? byPriority(e2, allTargets(b2, e2))[0];
       if (!t) return;
       P.atk = 0;
       const cast = attackTurnSkill(b2, e2);                       // 裂管之奏 / 断弦之奏 take this attack's turn (DESIGN §35.29)
       if (cast) {
         // [ASSUMED] a longer clip holds this custom attack loop too (管: 4.167 s clip, 3 s interval; DESIGN §35.54).
-        P.heldUntil = b2.time + (cast.clip || 0);
+        P.heldUntil = b2.time + cast.castLeft;
         return;
       }
       e2.lastAttackAt = b2.time;
       e2.stats.attacks++;
-      b2.fx('beam', { x: e2.x, y: e2.y, from: e2.id, to: t.id, kind: `${prefix}Strike` });
-      echoHit(b2, t);
+      pipeShots(b2, e2, P, {
+        targets: [t], n: shots, wind: Math.round(attackWindup(e2) / TICK), land: (o) => { if (echo) echoHit(b2, o); },
+        burst(x, y, o) {
+          for (const u of targetAndArea(echo ? null : o, areaAllies(b2, e2, x, y, radius))) b2.dealDamage(e2, u, { amount: e2.s.atk, type: 'arts', isAttack: true });
+        },
+        first: () => b2.fx('beam', { x: e2.x, y: e2.y, from: e2.id, to: t.id, kind: `${prefix}Strike` }),
+      });
     },
   };
 }
@@ -986,8 +1022,9 @@ function kitPipe(ab, e, b, tpl) {
   // 假想敌：管 「自身生命值低于50%时，获得10%物理和法术闪避」. A dodge buff like boss:evade (true and element damage
   // are not dodged). 弦 (acdumm_t_1) has no Evade node.
   const EVADE_BELOW = 0.5, evadeProb = T(ab, '1.prob') ?? 0;
+  const P = pipeState();
   return [
-    pipeCore(ab, e, b, tpl, { form: 'dark', prefix: 'acduml' }),
+    pipeCore(ab, e, b, tpl, P, { form: 'dark', prefix: 'acduml', shots: 3, radius: PIPE_SHOT_RADIUS.pipe }),
     evadeProb > 0 && {
       tick(b2, e2) {
         if (e2.hpRatio < EVADE_BELOW) {
@@ -1004,31 +1041,30 @@ function kitPipe(ab, e, b, tpl) {
       cd: s.cd, icd: s.icd, sk: s, ...atkSkill(e, '1'), cond: (b2) => echoesOf(b2, 'dark').length > 0,
       fire(b2, e2) { // 【裂管之奏】 three strikes on every dark echo
         const r = s.bb.range_radius ?? 0, ep = s.bb.ep_damage_ratio ?? 0;
-        for (const echo of echoesOf(b2, 'dark')) for (let k = 0; k < 3; k++) b2.after(k * PIPE_STRIKE_GAP, () => {
-          if (!e2.alive || !echo.alive) return;
+        pipeShots(b2, e2, P, { targets: echoesOf(b2, 'dark'), wind: reachTicks(clipTicks(PIPE_SKILL_WIND) / clipSpeed(e2)), n: 3, land(echo) {
           b2.fx('explode', { x: echo.x, y: echo.y, r, kind: 'pipeStrike' });
           for (const u of areaAllies(b2, e2, echo.x, echo.y, r)) { hurt(b2, e2, u, e2.s.atk, 'arts'); elem(b2, e2, u, 'apoptosis', e2.s.atk * ep); }
           echoHit(b2, echo);
-        }, { owner: e2 });
+        } });
       },
     },
   ];
 }
 
 function kitString(ab, e, b, tpl) {
-  const s = ab.sk['1'];
+  const s = ab.sk['1'], P = pipeState();
   return [
-    pipeCore(ab, e, b, tpl, { form: 'gold', prefix: 'acdumm' }),
+    pipeCore(ab, e, b, tpl, P, { form: 'gold', prefix: 'acdumm', shots: 1, radius: PIPE_SHOT_RADIUS.string }),
     { spawn(b2, e2) { b2.addBuff(e2, { key: 'boss:eternal', persist: true, flags: { invulnerable: true, untargetable: true } }); } }, // 永久无敌
     s && {
       cd: s.cd, icd: s.icd, sk: s, ...atkSkill(e, '1'), cond: (b2) => echoesOf(b2, 'gold').length > 0,
       fire(b2, e2) { // 【断弦之奏】 AoE on every gold echo, which then turns dark
         const r = s.bb.range_radius ?? 0, ep = s.bb.ep_damage_ratio ?? 0;
-        for (const echo of echoesOf(b2, 'gold')) {
+        pipeShots(b2, e2, P, { targets: echoesOf(b2, 'gold'), wind: reachTicks(clipTicks(STRING_SKILL_WIND) / clipSpeed(e2)), n: 1, land(echo) {
           b2.fx('explode', { x: echo.x, y: echo.y, r, kind: 'stringStrike' });
           for (const u of areaAllies(b2, e2, echo.x, echo.y, r)) { hurt(b2, e2, u, e2.s.atk, 'arts'); elem(b2, e2, u, 'apoptosis', e2.s.atk * ep); }
           setEchoForm(b2, echo, 'dark');
-        }
+        } });
       },
     },
   ];
@@ -1070,10 +1106,20 @@ function kitQuintus(ab, e, b, tpl) {
     return a;
   };
   const list = [{
-    spawn(b2, e2) { P.t0 = b2.time; P.stageAt = b2.time; e2.profile.maxTargets = 2; },
-    before(c, b2, e2) { // 同时攻击防御最高的两个单位
-      const l = targetsNear(b2, e2, e2.base.rangeRadius || 99).sort((p, q) => q.s.def - p.s.def || aggroCmp(p, q));
-      if (l.length) c.targets = l.slice(0, 2);
+    spawn(b2, e2) {
+      P.t0 = b2.time; P.stageAt = b2.time;
+      // 同时攻击防御最高的两个单位, the highest 嘲讽 before that (`_sortByTauntAtLast` 1), chosen as the swing starts (`_selectTargetTiming` 0); its strike lays dslily_attack[damage] on them
+      e2.profile.maxTargets = 2;
+      e2.profile.pick = (found) => found.sort((p, q) => (q.s.taunt || 0) - (p.s.taunt || 0) || q.s.def - p.s.def || aggroCmp(p, q)).slice(0, 2);
+      e2.profile.deferHit = true; e2.profile.shot = 'enemy';
+    },
+    attack(c, b2, e2) {
+      for (const t of c.targets) {
+        const seq = c.targetDeployments.get(t);
+        b2.after(QUINTUS_HIT_DELAY, () => {
+          if (t.alive && t.deploySeq === seq) b2.dealDamage(e2, t, { amount: e2.s.atk, type: 'phys', isAttack: true, attackId: c.attackId });
+        }, { owner: e2 });
+      }
     },
     dealt(c, b2, e2) { elem(b2, e2, c.target, 'neural', e2.s.atk * atkRatio); },
     iv: 0.25,
@@ -1096,6 +1142,8 @@ function kitQuintus(ab, e, b, tpl) {
   return list;
 }
 
+/** 昆图斯's attack hits this long (s) after its strike: the buff dslily_attack[damage] waits its `triggerInterval`, then deals the damage once. */
+const QUINTUS_HIT_DELAY = 0.4;
 /** 昆图斯's skills whose trigger is the attack's (「触发索敌和普通攻击相同」: MeleeAttack); 断裂生殖 / 物种爆发 trigger on their own. */
 const QUINTUS_ATTACK_SKILLS = new Set(['Tidewater', 'Rockfall']);
 /**
@@ -1103,11 +1151,9 @@ const QUINTUS_ATTACK_SKILLS = new Set(['Tidewater', 'Rockfall']);
  * enemy_1521_dslily.skills: tidewater* Skill_02, rockfall* Skill_01, summontentac* Skill_03, doom Skill_04; not
  * looping, `_maxAnimScale` 1.0: never faster) → that clip's length in the model (data/assets.json
  * enemies.enemy_1521_dslily.spine.animations). The skill's cooldown counts from the clip's end (enemies.js castNow).
- * [ASSUMED] the length holds under an attack-speed cut too, as the engine's normal attack clip does (ai.js clipSpeed);
- * the skills' abilities share the timing fields of 昆图斯's own Attack (`_timeMode` 0, `_maxAnimScale` 1.0), but their
- * `_affectedBySlowDown` 1 allows a slower clip. So the third-form tide is ready 3.5 + 1.667 = 5.167 s after its cast
- * whatever the slow: an attack interval past that (寒冷's −30 gives 5.0 s; 寒冷 plus any further cut crosses it) makes
- * every turn a tide, with no normal attack (DESIGN §35.19, CHANGELOG 0.3.2).
+ * `_affectedBySlowDown` 1: 迟钝 stretches the clip (enemies.js castNow); a loss of attack speed alone does not, as with the normal attack's
+ * (attackClock.js slowedClip). So under 寒冷 the third-form tide is ready 3.5 + 1.667 = 5.167 s after its cast: an attack interval past that
+ * (寒冷's −30 gives 5.0 s; 寒冷 plus any further cut crosses it) makes every turn a tide, with no normal attack (DESIGN §35.19, CHANGELOG 0.3.2).
  */
 export const QUINTUS_CLIP = Object.freeze({ Tidewater: 1.667, Rockfall: 3, SummonTentac: 2, Doom: 4.467 });
 
@@ -1315,7 +1361,7 @@ function kitDeer(ab, e) {
         const cast = attackTurnSkill(b, e2);                        // 自然涌动 / Doom take this attack's turn (DESIGN §35.29)
         if (cast) {
           // [ASSUMED] no 冰凌 inside its skill clip even with a shortened interval (DESIGN §35.54).
-          P.heldUntil = b.time + (cast.clip || 0);
+          P.heldUntil = b.time + cast.castLeft;
           return;
         }
         const cols = [];

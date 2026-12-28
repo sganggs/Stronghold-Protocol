@@ -446,7 +446,17 @@ leaders' and normal enemies' attack-class skills, `enemies/helpers.js ENEMY_ATTA
 target, e.g. an unblocked melee enemy — the effect at once and the cooldown restarting as after a strike (`enemies.js`
 onTick, DESIGN §35.29 / §35.52). Since §35.54, both paths restart the attack interval (`ai.js startAttackClock`) at
 max(attack interval, skill clip), so the next strike cannot land inside a longer clip [ASSUMED: the clip occupies the
-unit]; 管 / 弦 and “萨米的意志”'s custom attack loops keep the same clip deadline. “自在”'s two 破桎而出 need a swing (no selector of their own). Since §35.55 昆图斯's 断裂生殖 / 物种爆发 also take
+unit]; 管 / 弦 and “萨米的意志”'s custom attack loops keep the same clip deadline. 管 / 弦's shots leave on the strike frame of the attack's or skill's
+clip and fly at 10 tiles/s: three from 管, 0.25 s apart, one from 弦 (`bosses.js pipeShots`);
+a shot of the attack also deals 100 % ATK arts damage to every operator within 1.8 (管) / 1.6 (弦) of the hit 余音.
+It picks the 余音 of its form with the shortest way left to its exit. With none on the field the attack goes to one operator, picked like any attack's target, and those around it. 盐风主教昆图斯's attack locks the two highest DEF
+of the targets its swing starts with (`profile.pick`) and hits 0.4 s after the strike. A skill whose kit gives its clip's strike
+frame too (`wind`, s: 变异巨岩蛛's SummonToken, 假想敌：鳍's Discharge, 假想敌：械's 洪流攻势, 自行炮's Cannon) is chosen as the attack would start, with a target or without
+(`enemies.js onEnemyTurn`): the enemy stands and does not attack for the clip, the effect comes on that frame
+(`helpers.js playClip`), and a stun / freeze / sleep / 浮空, 失衡 or 恐惧 before the frame cuts
+it without effect, the cooldown running from the cut; a silence keeps a skill from being cast and does not cut one under way (“复仇者”'s 冲锋, no attack-class skill, has such a clip as well; after its 重生
+no stun cuts it; 集养者's split comes as its clip ends, one cast a life); the attack interval runs from the cast, or from the clip's end
+(`resets`: the prefab's `_resetMainAbilityCdWhenCastEnd`). “自在”'s two 破桎而出 need a swing (no selector of their own). Since §35.55 昆图斯's 断裂生殖 / 物种爆发 also take
 the attack's turn, with `own` (`_allowNoTarget` 1), and compete with its other skills by priority. `attackTurnSkill`
 returns the cast ability, or null. `fear`/`disarm` stop attacks; `dmgType 'none'` enemies
 never attack — unless content arms them through `enemy.profile` (`noAttack: false`, `melee`, `dmgType`, `maxTargets`:
@@ -718,7 +728,7 @@ hpRegen, shield, flags{…}`.
 
 Aggregation: `ATK/DEF/maxHp = (base + Σflat) × (1 + Σpct) × Πmul`, for ATK and max HP with the 最终加算 `ΣatkFinal` / `ΣhpFinal`
 after the percentages: `ATK = ((base + ΣatkFlat) × (1 + ΣatkPct) + ΣatkFinal) × ΠatkMul`; `res = clamp((base + ΣresFlat) × ΠresMul, 0, 100)`;
-`aspd = clamp((base + Σaspd) × ΠaspdMul, 20, 600)` (floor 20: PRTS 数值范围 ATTACK_SPEED 默认下限; user playtest #6; `aspdMul` is a 直接乘算 such as 畸变恶性瘤's ×0.2, §37.514); `interval = bat × (1 + ΣbatPct) × 100 / aspd`, rounded to whole frames (below); `moveSpeed = (base + ΣmoveFlat) × ΠmoveMul`;
+`aspd = clamp((base + Σaspd) × (1 + ΣaspdPct) × ΠaspdMul, 20, 600)` (floor 20: PRTS 数值范围 ATTACK_SPEED 默认下限; user playtest #6; `aspdPct` is a 直接乘算 such as 迟钝, `aspdMul` a factor of its own such as 畸变恶性瘤's ×0.2, §37.514); `interval = bat × (1 + ΣbatPct) × 100 / aspd`, rounded to whole frames (below); `moveSpeed = (base + ΣmoveFlat) × (1 + ΣmovePct) × ΠmoveMul`;
 tiles/s = `moveSpeed × MOVE_SCALE (0.5)`. An enemy kit may set `unit.mem.moveSpeedFloor` on the aggregated
 moveSpeed, before `MOVE_SCALE` (伊利昂的木驮兽 absolute 0.1, §32.14.4). A maxHp change keeps the HP ratio. Elite stats (module included) come from data.
 
@@ -731,6 +741,11 @@ one of n and a half counts as n + 1.
 - The clip takes D = its length, sped up when the attacks come quicker, slowed down only as far as the client lets it (`max`: 1.1 … 2, −1 to fill
   the interval). The strike — damage, a projectile's launch, attack SP, an ammo bullet, the `attack` hook — comes on the first tick that reaches the
   clip's strike frame (`swingPlan`: 娜仁图亚 17, at ASPD 150 11), or `delay` s in, at the latest as D is over.
+- 迟钝 of strength v (可露希尔's S3; `Battle.applyStrongest` with `buffs.js SLOWDOWN`, `slowdownMods(v)`) takes the same share off an enemy's move speed,
+  its attack speed (直接乘算, added to its other percentages: a +200% rush under 迟钝 0.4 moves at 2.6 times its speed) and the speed of its clips (`s.slowDown`): the attack clip stretches with the interval, to at most `max` ÷ (1 − v) and 2.5 times its
+  length, the strike with it (`slowedClip`). The clips of “自在” and 聆风猎手 (`ai.js STEADY_ATTACK`) and the attacks without a clip of their own (`fill`) only wait
+  longer. An enemy skill's clip lasts 1 ÷ (1 − v) times as long and its cooldown runs at 1 − v; SP does not slow. 寒冷 and every other loss of attack
+  speed only lengthen the interval.
 - The next swing: an attack that fills its interval (D = T) is followed by the next one after T rounded to the nearest tick (1.05 s = 32, 艾丽妮's
   1.074 / 0.915 s = 32 / 27: 方舟测评#6); any other is ready ⌈T⌉ + 1 ticks after its start (「动画时间 < 攻击间隔 → 攻击间隔 + 1 帧」: 1 s with a
   0.8 s clip = 31). No clip known: as one that fills it, the strike as it starts.
@@ -819,14 +834,14 @@ damageReduction, reductionGroup, injury(event), observeInjury(event), injuryPrio
   events. Explicit removal calls `onRemove`, not `onExpire`; new same-key instances added by a callback wait for
   another call. [ASSUMED] Extension API traversal policy, not an official gameplay rule (DESIGN §35.5).
 
-**Mod keys** — additive: `atkFlat atkPct atkFinal defFlat defPct hpFlat hpPct hpFinal resFlat aspd batPct blockCnt rangeExtend
+**Mod keys** — additive: `atkFlat atkPct atkFinal defFlat defPct hpFlat hpPct hpFinal resFlat aspd aspdPct batPct blockCnt rangeExtend
 artsAttackAddition defIgnoreFlat defIgnorePct resIgnoreFlat resIgnorePct dodgePhys dodgeArts spRecoveryFlat maxTargets taunt hpRegen
-hpRegenRatio spCostFlat moveFlat massFlat blockRadiusScale` (重量 levels: 失重 = `massFlat: −1`; never edit `base.massLevel`;
+hpRegenRatio spCostFlat moveFlat movePct massFlat blockRadiusScale` (重量 levels: 失重 = `massFlat: −1`; never edit `base.massLevel`;
 `blockRadiusScale` = 阻挡半径倍率 − 1, the air-block radius of §1.2; `artsAttackAddition` = 法术攻击加算, added to an arts
 hit's attack at the target's calculation, design/engine.md §5.5);
 multiplicative: `atkMul defMul hpMul resMul moveMul dmgDealtMul dmgTakenMul physTakenMul artsTakenMul trueTakenMul
 elemTakenMul elementalTakenMul healingDealtMul healingTakenMul hpRegenMul spRecoveryMul redeployMul atkScaleMul physDealtMul artsDealtMul`
-(`hpRegenMul` scales the whole 生命回复速度 — flat, max-HP ratio and the base stat —, a 回复 cut such as 引星棘刺 S2's; DESIGN §37.505).
+(`slowDownMul`: 迟钝 on an enemy, how fast its clips play and its skills' cooldowns run, `buffs.js slowdownMods`; `hpRegenMul` scales the whole 生命回复速度 — flat, max-HP ratio and the base stat —, a 回复 cut such as 引星棘刺 S2's; DESIGN §37.505).
 A `rangeExtend` on a `persist` never-expiring buff is **permanent**: it also widens the initial range (§7.1). It widens
 a running skill's range too, unless that skill's range ignores 攻击距离 (`targeting.noRangeExtend`; PRTS 数值范围 "根据配置
 不同，任何范围都可以受/不受该属性影响" — 信仰搅拌机 S3 "此技能的攻击范围不受“攻击距离”属性影响").

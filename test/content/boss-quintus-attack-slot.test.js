@@ -187,11 +187,9 @@ test('昆图斯 third form at attack interval 2.0 (attack speed +75): a tide eve
 });
 
 test('昆图斯 third form under 寒冷 (interval 5.0): still alternating; 寒冷 plus any further attack-speed cut: a tide at every turn, no normal attack', () => {
-  // [ASSUMED] the tide's 1.667 s clip keeps its length when the attack speed is cut (as the engine's attack clip, ai.js
-  // clipSpeed: never slower), so the tide is ready 3.5 + 1.667 = 5.167 s after its cast whatever the slow: 寒冷's −30
-  // (interval 3.5 × 100 / 70 = 5.0) is 0.167 s short of that and keeps the alternation; 寒冷 with 引星棘刺's 视界 −5 (the
-  // repro's field, interval 5.385) makes every turn a tide. DESIGN §35.19 states it; if a slow is to stretch the clip
-  // (the abilities' `_affectedBySlowDown` 1), the second half of this test changes.
+  // A loss of attack speed alone does not stretch the tide's 1.667 s clip (迟钝 does: test/sim/slowdown.test.js), so the tide is ready
+  // 3.5 + 1.667 = 5.167 s after its cast: 寒冷's −30 (interval 3.5 × 100 / 70 = 5.0) is 0.167 s short of that and keeps the
+  // alternation; 寒冷 with 引星棘刺's 视界 −5 (the repro's field, interval 5.385) makes every turn a tide (DESIGN §35.19).
   const ready = sk('TidewaterG2').cooldown + QUINTUS_CLIP.Tidewater;
   const { h, e } = quintus(TWO());
   thirdForm(h);

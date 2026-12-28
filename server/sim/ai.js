@@ -41,7 +41,7 @@
 // point instead (moveAttracted); both re-plan the route when released (恐惧 outranks 诱导).
 
 import { ATTACK_PAUSE, ALLY_COLLIDER_RADIUS, MOVE_SCALE, PROJECTILE_SPEEDS, PROJECTILE_SPEED, BOOMERANG_RETURN_SPEED, COLS, CHAIN_RADIUS, TICK } from './constants.js';
-import { attackDue, foeDue, leaveAttack, runClock, startClock, swingPlan, waitTicks } from './attackClock.js';
+import { attackDue, foeDue, leaveAttack, runClock, slowedClip, startClock, swingPlan, waitTicks } from './attackClock.js';
 export { attackCountdown, attackDue, clipScale, clipTicks, intervalOver, leaveAttack, reachTicks, startClock, strikeFrames, swingPlan, waitTicks } from './attackClock.js';
 import { sortEnemyTargets, sortAllyTargets, canTargetEnemy, canTargetAlly, tileKeyOf, birthLocalTargets } from './targeting.js';
 import { straightClear } from './grid.js';
@@ -1082,7 +1082,7 @@ export function attackStand(e, out = { wind: 0, rest: 0 }) {
   if (e.profile?.attackMoves ?? e.def?.attackMoves) return out;
   const c = enemyClip(e);
   if (!c) { out.rest = ATTACK_PAUSE; return out; }
-  const plan = swingPlan(c, e.s.intervalExact ?? e.s.interval);
+  const plan = foePlan(e, c);
   out.wind = plan.wind * TICK;
   // the rest of the clip as it plays in this interval, after the strike, and the way back to walking
   out.rest = (plan.end - plan.wind + (e.atkOpen ?? !e.blockedBy ? 2 : 1)) * TICK;
@@ -1101,6 +1101,11 @@ function enemyClip(e) {
   return c.hit != null || c.delay != null ? c : { ...c, hit: a.hit ?? a.dur / 2 };
 }
 
+/** Enemies whose attack clip 迟钝 leaves as it is, their ability's `_affectedBySlowDown` 0: “自在” and 聆风猎手. */
+const STEADY_ATTACK = new Set(['enemy_1517_xi', 'enemy_2135_shkrbt']);
+/** The plan (attackClock.js swingPlan) of an attack of `e` with the clip `c` now: at its attack time, the clip stretched by 迟钝. */
+const foePlan = (e, c, first = false) => swingPlan(STEADY_ATTACK.has(e.defId) ? c : slowedClip(c, e.s.slowDown), e.s.intervalExact ?? e.s.interval, first);
+
 /**
  * The damage frame of an enemy's normal attack: seconds from the start of its swing to the strike — the first frame
  * after its attack clip's strike frame (data/enemies.json `attackAnim.hit`, half the clip when the manifest names none;
@@ -1110,7 +1115,7 @@ function enemyClip(e) {
  */
 export function attackWindup(e) {
   const c = enemyClip(e);
-  return c ? swingPlan(c, e.s.intervalExact ?? e.s.interval).wind * TICK : 0;
+  return c ? foePlan(e, c).wind * TICK : 0;
 }
 
 /**
@@ -1150,6 +1155,8 @@ function attackTargets(b, e, radius, reach, own) {
  */
 function enemyAttack(b, e, due) {
   const def = e.def;
+  // a ready skill played on its own clip is cast as the attack would start (`castsFirst`: enemies.js onEnemyTurn)
+  if (due && !e.swing && e.profile?.castsFirst && b.emit('enemyTurn', { enemy: e, cast: false }).cast) return false;
   if (e.profile && e.profile.noAttack) { leaveAttack(e); return false; }
   const dmgType = (e.profile && e.profile.dmgType) || def.dmgType;
   if (dmgType === 'none' || e.s.atk <= 0) { leaveAttack(e); return false; }
@@ -1170,9 +1177,10 @@ function enemyAttack(b, e, due) {
     if (!due) return false;   // the interval runs
     // A swing locks the allies it had when it started. Losing every current target does not cut it. (A clip that runs on by itself, `loop`,
     // begins with an enemy's attack: no phase.)
-    const found = attackTargets(b, e, radius, reach, own);
+    let found = attackTargets(b, e, radius, reach, own);
     if (!found.length) return false;
-    const c = enemyClip(e), T = e.s.intervalExact, plan = swingPlan(c, T, !(e.atkEnd >= 0 && b.tickCount <= e.atkEnd + 1));
+    if (e.profile?.pick) found = e.profile.pick(found);   // its own choice among them (昆图斯: the two highest DEF)
+    const c = enemyClip(e), T = e.s.intervalExact, plan = foePlan(e, c, !(e.atkEnd >= 0 && b.tickCount <= e.atkEnd + 1));
     startClock(e, b.tickCount, T, plan);
     e.atkOpen = !!c && !e.blockedBy;
     e.swing = { at: b.tickCount + (c ? plan.wind : 0), targets: found.slice(), seqs: seqsOf(found), clip: c };
@@ -1279,7 +1287,7 @@ function enemyAttack(b, e, due) {
 export function startAttackClock(b, e, least = 0) {
   const T = e.s.intervalExact, c = enemyClip(e);
   e.atkCd = 0;
-  startClock(e, b.tickCount, T, swingPlan(c, T));
+  startClock(e, b.tickCount, T, foePlan(e, c));
   e.atkOpen = !!c && !e.blockedBy;
   if (e.atkCd < least) e.atkCd = least;
 }

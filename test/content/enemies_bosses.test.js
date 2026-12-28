@@ -1360,7 +1360,7 @@ test(`${nm(DL)}: a layer of move speed +${tb(DL, 'rush.dlancer_t[trigger].move_s
   h.run(14);
   const max = tb(DL, 'rush.dlancer_t[trigger].trig_cnt');
   assert.equal(p.mem.ab.list[0].n, max);
-  approx(p.findBuff('ab:rush').mods.moveMul, dlMul(max), 1e-9, 'capped at 25 layers');
+  approx(1 + p.findBuff('ab:rush').mods.movePct, dlMul(max), 1e-9, 'capped at 25 layers');
 });
 
 test(`${nm(DL)}: a stun or a 束缚 ends the acceleration — its speed back to the base, building up again only afterwards; a slow, a freeze or a sleep does not`, () => {
@@ -1570,7 +1570,7 @@ test(`${nm('enemy_1062_rager_2')}: loses ${tb('enemy_1062_rager_2', 'periodic_da
   approx(e.s.maxHp - e.hp, 3 * tb('enemy_1062_rager_2', 'periodic_damage.damage'));
 });
 
-test(`${nm('enemy_1273_stmgun_2')}: Cannon locks the highest-max-HP unit in range, bombards the highest HP% of its 9 tiles every 0.5 s up to 10 times (arts ATK×${skb('enemy_1273_stmgun_2', 'Cannon').bb.atk_scale}), 失衡免疫 + control immunity meanwhile (PRTS)`, () => {
+test(`${nm('enemy_1273_stmgun_2')}: Cannon locks the highest-max-HP unit in range, bombards the highest HP% of its 9 tiles every 0.5 s up to 10 times (arts ATK×${skb('enemy_1273_stmgun_2', 'Cannon').bb.atk_scale}), 失衡免疫 + control immunity for the cast (PRTS)`, () => {
   const h = arena({ units: [{ chessId: 't_gun', row: 12, col: 3 }, { chessId: 't_wall', row: 11, col: 3 }], chess: { t_wall: WALL('t_wall', { stats: { maxHp: 2e7 } }) } });
   h.step();
   const far = arena({ units: [{ chessId: 't_gun', row: 12, col: 3 }] });
@@ -1587,8 +1587,10 @@ test(`${nm('enemy_1273_stmgun_2')}: Cannon locks the highest-max-HP unit in rang
   assert.ok(tel && tel[2] === 3 && tel[3] === 11, 'centred on the highest max-HP unit\'s tile');
   assert.ok(e.findBuff('ab:cannon')?.flags.noDisplace, '失衡免疫 during the bombardment');
   assert.equal(h.b.applyStatus(e, 'stun', { duration: 1 }), false, '晕眩免疫 during it');
-  h.run(5.5);
+  h.run(9.5);
   assert.equal(h.eventsOf('fx').filter((f) => f[1] === 'explode' && f[4].kind === 'cannon').length, 10, '10 shots');
+  assert.equal(h.b.applyStatus(e, 'stun', { duration: 1 }), false, 'to the end of the clip');
+  h.run(0.7);
   assert.ok(h.unit('t_wall').stats.taken + h.unit('t_gun').stats.taken > 0);
   assert.ok(!e.findBuff('ab:cannon') && h.b.applyStatus(e, 'stun', { duration: 1 }) !== false, 'over afterwards');
 });
@@ -2003,7 +2005,7 @@ test(`${nm('enemy_1539_reid')}: ATK up below half; first KO ⇒ ${tb('enemy_1539
     hh.step();
     if (status) for (const u of hh.allies()) hh.b.applyStatus(u, status, { duration: 99, source: u });
     const r = put(hh, 'enemy_1539_reid', [9, 8], { move: true });   // route 0 walks row 9 towards (9, 2)
-    hh.step(2);
+    hh.step(20);   // (the 17-frame clip before the speed)
     return r;
   };
   const r = charge([{ chessId: 't_wall', row: 9, col: 5 }]);      // on its path, 3 tiles ahead
@@ -3418,7 +3420,7 @@ test('假想敌：管: strikes dark 余音 (their pulse hurts operators); 裂管
   assert.ok(h.unit('t_wall').stats.taken > 0 && h.unit('t_wall').elem.apoptosis > 0);
   // 裂管之奏 takes a strike's turn (DESIGN §35.29): the first one on a dark echo after its initial cooldown
   assert.ok(h.runUntil(() => castsOf(e, '1') > 0, skb('enemy_9021_acduml', '1').initCooldown - h.b.time + e.s.interval + 0.2));
-  h.run(1.2);
+  h.run(3);   // the shots leave 1.533, 1.8 and 2.067 s into its clip and fly at 10 tiles per s
   const strikes = h.eventsOf('fx').filter((f) => f[1] === 'explode' && f[4].kind === 'pipeStrike').length;
   assert.ok(strikes >= 3 && strikes % 3 === 0, `three strikes per dark echo (${strikes})`);
   assert.ok(alive(h, 'enemy_9023_acdums').length >= 2, 'summoned');
