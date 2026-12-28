@@ -208,7 +208,7 @@ function kitDefDecay(ab) {
   return [{
     taken(c, b, e, a) {
       if (!(max > 0)) return;
-      // PRTS 弧光镜卫 备注: the layers count only from 2 on, so the first hit lowers nothing and the second applies two.
+      // the layers count only from 2 on: the first hit lowers nothing and the second applies two.
       a.hits = (a.hits ?? 0) + 1;
       if (a.hits < 2) return;
       b.addBuff(e, { key: 'ab:defDecay', refresh: 'stack', stacks: a.hits === 2 ? 2 : 1, maxStacks: max, persist: true, mods: { defFlat: def / max, resFlat: res / max } });
