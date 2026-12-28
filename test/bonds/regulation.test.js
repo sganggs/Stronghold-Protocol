@@ -2235,6 +2235,27 @@ describe('规程·序列Ⅰ bonds', { concurrency: 1 }, () => {
     assertLethaniaRuntime(h);
   });
 
+  test('莱塔尼亚: a chorus neither walks to a flyer nor attacks it', (t) => {
+    const h = fight(t, {
+      bonds: { lethaniaShip: bond(6, 700) },
+      pieces: [piece('reg_le_air_member', ['lethaniaShip'], { row: 12, col: 2, skill: null, rangeGrid: [[0, 0]], stats: { atk: 0 } })],
+    });
+    h.step();
+    h.b.kill(tank(h, [10, 8]), null);
+    const [chorus] = lethaniaSummons(h);
+    assert.equal(chorus.defId, CHORUS);
+    const fly = h.spawn('reg_fly', { pos: [10, 6], def: enemyRec({ key: 'reg_fly', hp: 1e7, atk: 0, def: 0, res: 0, speed: 0, motion: 'FLY' }) });
+    const hits = [];
+    h.b.on('hit', (c) => { if (c.source === chorus) hits.push(c.target); });
+    h.run(4);
+    assert.deepEqual([chorus.x, chorus.y], [8, 10], 'stands');
+    assert.deepEqual(hits, []);
+    const ground = tank(h, [10, 5]);
+    assert.ok(h.runUntil(() => hits.length > 0, 20));
+    assert.ok(chorus.x < 8 && hits.every((x) => x === ground) && fly.alive);
+    assertLethaniaRuntime(h);
+  });
+
   test('莱塔尼亚: a summon walks to the enemy with the shortest way left to its goal, chosen again every second', (t) => {
     // the enemies stand still on a route along row 9, whose goal is column 2
     const h = fight(t, {

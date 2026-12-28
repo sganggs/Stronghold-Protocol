@@ -27,8 +27,7 @@ export function lethaniaSummon(id, raw) {
     profession: ranged ? 'CASTER' : 'WARRIOR',
     attackKind: ranged ? 'ranged' : 'melee',
     dmgType: stats.dmgType ?? 'arts',
-    // Enemy data does not provide this selector field; the ranged record has no stated anti-air restriction.
-    canHitFly: ranged,
+    canHitFly: false, // both pick ground enemies only, for the walk and for the attack
     rangeGrid: [[0, 0]],
     // PRTS “一个小节” / “一个乐部”: both 莱塔尼亚 summons hold 禁疗 (HEAL_FREE) — cannot be targeted by
     // healing abilities and direct healing received becomes 0, while HP regeneration (生命回复速度) still works.
@@ -50,7 +49,7 @@ function summonKit({ ranged, radius, doubleAfter = 0 }) {
       attack: ranged ? 'ranged' : 'melee',
       dmgType: 'arts',
       projectile: ranged ? 'bolt' : 'none',
-      canHitFly: ranged,
+      canHitFly: false,
       attackRangeRadius: radius,
       ...(ranged ? { strictAttackRange: true } : {}),
       ...(doubleAfter > 0 ? {
@@ -236,8 +235,7 @@ function updateEmptyFieldTarget(battle, unit) {
 
 /**
  * The enemy a summon walks to: the highest taunt level, then the shortest way left to its goal, then the earliest on the
- * field. The prefab field `_postFilter` 4 (HATRED_DES) sorts by hatred; how an enemy's hatred follows the way left to its
- * goal is not in the prefab [ASSUMED].
+ * field (prefab `_postFilter` 4, HATRED_DES: by hatred).
  */
 function frontEnemy(battle, targets) {
   let best = null, bestTaunt = 0, bestLeft = 0;
