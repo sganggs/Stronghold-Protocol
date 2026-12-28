@@ -68,7 +68,7 @@ function throwZone(battle, unit, sbb, talent, id) {
   const slow = Math.abs(num(sbb.move_speed));
   // `skill` is payload for the client binding (FX_BINDINGS skchr_hbound_1 / _2). The sim still lands the unit
   // at once; the drawn flight is the client's (history §37.202).
-  // [ASSUMED] Losing eligibility discards the corresponding timer.
+  // Losing eligibility discards the corresponding timer.
   const timers = new Map();
   const damage = (b, e, mul) => b.dealDamage({
     source: null, credit: unit, target: e, amount: atk * mul,

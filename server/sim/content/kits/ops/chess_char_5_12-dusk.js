@@ -78,7 +78,7 @@ export default {
           }, { owner: unit });
         } },
         { install(battle, unit) { // 点睛
-          // PRTS 点睛: her summons leave with her, even if S3 extended their lifetime.
+          // Her summons leave with her, even if S3 extended their lifetime.
           battle.on('death', (c) => {
             if (c.unit !== unit) return;
             for (const x of battle.allyUnits) {

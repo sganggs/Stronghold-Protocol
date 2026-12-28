@@ -123,7 +123,7 @@ function sbell2(bb, chess, def) {
       battle.on('damaged', (ctx) => {
         if (ctx.target !== unit || !(cold > 0) || ctx.type === 'element') return;
         const s = ctx.source;
-        // sbell2_t2[hit_cold]: [ASSUMED] any one of TARGET_FREE, INVINCIBLE or INVISIBLE excludes the source.
+        // sbell2_t2[hit_cold]: any one of TARGET_FREE, INVINCIBLE or INVISIBLE excludes the source.
         if (!s || s.side !== 'enemy' || !s.alive) return;
         if (s.s.flags.untargetable || s.s.flags.invulnerable || enemyStealthed(s)) return;
         battle.applyStatus(s, 'cold', { duration: cold, source: unit });

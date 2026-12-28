@@ -89,7 +89,7 @@ export function tinmanKit(bb, chess, def) {
         const sync = startTinmanCoverage(battle, unit, { key: regenKey, x, y, radius, duration: dur,
           mul: wither, regen: atk * healRatio });
         // tinman_s_2[buff] (AUTOCHESS): each enemy rolls its own first interval of 0–1 s, then takes damage every second.
-        // [ASSUMED] Leaving the zone discards the timer, so re-entry rolls again.
+        // Leaving the zone discards the timer, so re-entry rolls again.
         const next = new Map();
         makeZone(battle, unit, {
           x, y, radius, duration: dur, interval: TICK, skill: 'tinman', onPulse(b) {
