@@ -135,7 +135,7 @@ test('a command refresh keeps a queued bond refresh and does not mark the row sp
   assert.equal(shopModelFromPrivate(last.ps.privateView()).isSpecialRecruit, false);
 });
 
-test('the next manual refresh and the next round-start roll still spend the charge', (t) => {
+test('the next manual refresh spends the charge; a round start leaves it, frozen or not', (t) => {
   const manual = setup(t, 'band_yan', 11);
   arm(manual.ps, { charges: 2, counter: 3 });
   assert.equal(manual.ps.useCommand('aceffect_band_79', {}).ok, true);
@@ -150,15 +150,25 @@ test('the next manual refresh and the next round-start roll still spend the char
   assert.equal(afterManual.isSpecialRecruit, true, 'the roll that spent the charge plays the special clip');
   assert.equal(afterManual.isSpecRefresh, true, '佩佩\'s charges and the remaining job keep the button special');
 
-  const round = setup(t, 'band_support', 12);
-  arm(round.ps, { charges: 0, counter: 0 });
-  assert.equal(round.ps.useCommand('aceffect_band_74', {}).ok, true);
-  assert.deepEqual(round.ps.shop.bondRefresh, copyQueue());
-  round.ps.startRound(2);
-  assert.deepEqual(round.ps.shop.bondRefresh, [{ bond: 'yanShip', count: 1 }], 'the round-start roll spends the first queued job');
-  assert.equal(round.ps.shop.specialRefresh, true);
-  assert.equal(round.ps.shop.specialRefreshCharges, 0);
-  assert.equal(shopModelFromPrivate(round.ps.privateView()).isSpecialRecruit, true);
+  for (const frozen of [false, true]) {
+    const { ps } = setup(t, 'band_support', 12);
+    const seq = arm(ps, { frozen });
+    const before = ps.shop.slots.map((s) => s && s.id);
+    ps.startRound(2);
+    assert.equal(ps.shop.refreshSeq, seq + 1);
+    if (frozen) assert.deepEqual(ps.shop.slots.map((s) => s && s.id), before, 'the frozen row is kept');
+    assert.deepEqual(ps.shop.bondRefresh, copyQueue(), 'the round start spends nothing');
+    assert.equal(ps.shop.specialRefresh, false);
+    const waiting = shopModelFromPrivate(ps.privateView());
+    assert.equal(waiting.isSpecialRecruit, false, 'the round start plays the ordinary clip');
+    assert.equal(waiting.isSpecRefresh, true, 'the button stays special');
+    ps.funds = 10;
+    assert.equal(ps.refresh().ok, true);
+    assert.deepEqual(ps.shop.bondRefresh, [{ bond: 'yanShip', count: 1 }], 'the first manual refresh of the new round spends it');
+    assert.equal(ps.shop.specialRefresh, true);
+    const kjerag = ps.shop.slots.filter((s) => s?.kind === 'chess' && data.chess[s.id].bonds.includes('kjeragShip'));
+    assert.ok(kjerag.length >= QUEUE[0].count, `kjerag slots ${kjerag.length}`);
+  }
 });
 
 test('an empty queue stays empty, and a frozen shop stays frozen', (t) => {

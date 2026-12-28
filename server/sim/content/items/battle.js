@@ -683,6 +683,8 @@ const BY_BUFF = {
     if (!(sp > 0)) return;
     S.on('death', (c) => {
       const v = c.unit;
+      // act3autochess_equip_acarm134_buff: FilterDeathReason HP_ZERO / HP_ZERO_WITH_NO_SOURCE ('killed') or FALLDOWN
+      if (c.reason !== 'killed' && c.reason !== 'falldown') return;
       if (!v || v === u || !onField(u) || !u.skill || !inAttackRange(u, v)) return;
       u.skill.gainSp(sp, 'item');
     });
@@ -1319,9 +1321,10 @@ const BY_EFFECT = {
   },
 };
 
-/** 浓缩嗅盐 "免疫晕眩、冻结等特殊状态" — research 04 §4 list (stun/freeze/sleep/levitate/palsy). 寒冷 is a debuff, not a
- * control state: it still applies, but the freeze of a second 寒冷 is itself a `freeze` status and is cancelled. */
-const CC = new Set(['stun', 'freeze', 'sleep', 'levitate', 'palsy']);
+/** 浓缩嗅盐 / 不退者之盾 / 不退者卫护系统 "免疫晕眩、冻结等特殊状态" — act1autochess_acarm059_buff's immune_common: FROZEN, SILENCED,
+ * STUNNED, LEVITATE and the SLEEPING combo; 麻痹 is not listed. 寒冷 is a debuff, not a control state: it still applies,
+ * but the freeze of a second 寒冷 is itself a `freeze` status and is cancelled. */
+const CC = new Set(['stun', 'freeze', 'sleep', 'levitate', 'silence']);
 const SHIELD_KEY = 'item:shield_drone';
 
 /**

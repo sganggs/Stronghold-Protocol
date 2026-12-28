@@ -398,7 +398,7 @@ test('坚守: all operators HP ×(1.25+0.012·L); tier 2 redirect 40% to members
   close(e.hp, e0, 'redirected damage never thorns');
   const thorn = bb.base_damage_value + bb.damage_value_per_stack * 10;
   h.b.dealDamage(e, d1, { amount: 100, type: 'true' });
-  close(e0 - e.hp, thorn, 'thorns');
+  close(e0 - e.hp, thorn * bb.damage_scale, 'the first thorn benefits from its own fragile');
   close(e.s.dmgTakenMul, bb.damage_scale, 'fragile');
   const e1 = e.hp;
   h.b.dealDamage(e, d1, { amount: 100, type: 'true' });
@@ -449,7 +449,7 @@ test('坚守 thorns: 无来源 (no attacker bonus, hooks see no source) but cred
   h.b.addBuff(d1, { key: 'test:rage', mods: { dmgDealtMul: 2 } });
   const p0 = pool.hp, dmg0 = d1.stats.dmg;
   h.b.dealDamage(e, d1, { amount: 100, type: 'true' });
-  const thorn = bb.base_damage_value + bb.damage_value_per_stack * 10;
+  const thorn = (bb.base_damage_value + bb.damage_value_per_stack * 10) * bb.damage_scale;
   close(p0 - pool.hp, thorn, 'thorns hit the pool, the member\'s ×2 does not apply');
   const ev = h.hooksOf('damaged').filter((c) => c.target === e);
   assert.equal(ev.length, 1);

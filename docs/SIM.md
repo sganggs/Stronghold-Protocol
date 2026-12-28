@@ -124,6 +124,8 @@ by the operator's own effect that plays its death animation: 史尔特尔's 余�
 切换<替身>与<本体>时": a hit redeploys it at once, free, where it lies; addon/battle.js); only the 突袭 retreat (`'raid'`,
 redeployed at once on its landing tile — no 不屈 roll) and permanent removals leave nothing.
 
+莱塔尼亚小鼓 grants SP on a knock-out or a fall only: a 撤退, a forced exit or an enemy reaching the exit gives none.
+
 ### 1.1 Coordinates (PlayerBattleInput units)
 
 `units[].row/col` are **board coordinates** (rows 9–12, cols 2–10) unless `abs: true` (or player

@@ -302,6 +302,21 @@ test('伊比利亚骨刺刀: extra arts on a hit, same seed twice', () => {
   assert.equal(drop(7), drop(7));
 });
 
+test('莱塔尼亚小鼓: a retreat or an enemy reaching the exit is no knockout', () => {
+  for (const id of quals(A('4_09'))) {
+    const h = fight({ ops: { t_op: op('t_op'), ally: op('ally') },
+      units: [{ chessId: 't_op', row: 10, col: 4, items: [id] }, { chessId: 'ally', row: 10, col: 5 }] });
+    h.step();
+    const u = unit(h), before = u.skill.sp;
+    h.b.retreat(unit(h, 'ally'));
+    close(u.skill.sp, before, 'retreat');
+    h.b._remove(h.spawn('enemy_dummy', { pos: [10, 5] }), 'leak');
+    close(u.skill.sp, before, 'leak');
+    h.b.kill(h.enemies()[0], u);
+    close(u.skill.sp - before, bb(id, 'act3autochess_equip_acarm134_ability').sp, 'knockout');
+  }
+});
+
 test('莱塔尼亚小鼓: a knockout in range restores SP', () => {
   const p = bb(A('4_09'), 'act3autochess_equip_acarm134_ability');
   const h = fight({ items: [A('4_09')], ehp: 8000, foes: [[10, 5]] });
@@ -386,6 +401,16 @@ test('驱逐者警棍 / 瓦斯: controlled targets take more, and control in ran
   const e3 = h3.enemies()[0];
   h3.b.applyStatus(e3, 'stun', { duration: 2 });
   close(e3.findBuff('stun').timeLeft, 2 * (1 + gas.one_minus_status_resistance) ** 2, 'two gas', 0.05);
+});
+
+test('不退者之盾 / 卫护系统: silence is cancelled, 麻痹 is not', () => {
+  for (const id of [A('3_16'), A('6_06')]) {
+    const h = fight({ items: [id], foes: [] });
+    h.step(1);
+    const u = unit(h);
+    for (const k of ['stun', 'freeze', 'sleep', 'levitate', 'silence']) assert.equal(h.b.applyStatus(u, k, { duration: 1 }), false, `${id} ${k}`);
+    assert.equal(h.b.applyStatus(u, 'palsy', { value: 1 }), true, `${id} palsy`);
+  }
 });
 
 test('不退者力场 / 之盾: block bonus, and stun is cancelled while alive', () => {

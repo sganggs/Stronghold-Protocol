@@ -88,7 +88,8 @@ bump; clients without these controls keep their existing messages.
           specialRefreshArmed, // a charge is waiting for its roll: 佩佩's 2/4/6 level-up arms or a queued garrison
                                // bondRefresh; boolean, true while at least one is pending — drives the refresh button's
                                // special state (isSpecRefresh), while specialRefresh only marks the row that spent one.
-                               // A 指挥 refresh leaves a queued bondRefresh armed.
+                               // A 指挥 refresh and the round start leave a queued bondRefresh armed: it waits for the
+                               // player's own refresh, whether or not the shop was frozen.
           layout: { chess, item }, // actual slot counts, including empty slots; old saved frames may omit this (§36.1)
           frozen, slots: [ { kind: 'chess'|'item', id, price, basePrice, sold, frozen } | null ],  // slot.frozen: the 冻结 toggle copies onto every unsold slot, and 梓兰's 猎头顾问 freezes ONE card of an active refresh with the toggle off — every card draws its own flag (GitHub #354)
           rewardOffer: null | { tier, source: 'merge'|'special', label, queued, slots: [ { kind: 'chess'|'item', id, price: 0, sold } ] } },  // §21.2
