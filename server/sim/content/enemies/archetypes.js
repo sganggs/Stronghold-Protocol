@@ -390,7 +390,7 @@ function reborn({ dur = 0, hpRatio = 1, invincible = 0, invincibleUntargetable =
   };
 }
 
-/** 正面减伤: phys/arts damage from allies in front of the enemy (`a.facing` side) × (1 − cut); `face` updates a.facing
+/** 正面减伤: phys/arts damage from allies in a column in front of the enemy's (`a.facing` side; none in its own) × (1 − cut); `face` updates a.facing
  *  every tick, or every `iv` s (the first time `iv` s after the spawn). */
 function frontGuard(cut, face, iv = undefined) {
   return {
@@ -400,7 +400,7 @@ function frontGuard(cut, face, iv = undefined) {
     hitIn(c, b, e, a) {
       const s = c.source, ty = c.dmg.type;
       if (!s || s.side !== 'ally' || (ty !== 'phys' && ty !== 'arts') || !(cut > 0)) return;
-      if ((s.x - e.x) * a.facing > 1e-6) c.dmg.mul *= Math.max(0, 1 - cut);
+      if ((Math.round(s.x) - Math.round(e.x)) * a.facing > 0) c.dmg.mul *= Math.max(0, 1 - cut);
     },
   };
 }
@@ -408,11 +408,12 @@ function frontGuard(cut, face, iv = undefined) {
 /** Faces its walking direction (horizontal component; keeps the last one while standing). */
 const faceMove = (b, e, a) => { const dx = e.x - a.px; if (Math.abs(dx) > 1e-6) a.facing = dx > 0 ? 1 : -1; a.px = e.x; };
 
-/** "始终面向我方干员数量较多的方向": the side with more deployed operators (ties keep the current facing; PRTS 圆仔 "无视其可选性":
+/** "始终面向我方干员数量较多的方向": the side with more deployed operators, by tile column, those in its own column on neither (ties keep the current facing; PRTS 圆仔 "无视其可选性":
  *  隐匿 operators count). */
 const faceCrowd = (b, e, a) => {
+  const at = Math.round(e.x);
   let l = 0, r = 0;
-  for (const u of b.allies()) { if (u.kind !== 'op') continue; if (u.x > e.x + 1e-6) r++; else if (u.x < e.x - 1e-6) l++; }
+  for (const u of b.allies()) { if (u.kind !== 'op') continue; const c = Math.round(u.x); if (c > at) r++; else if (c < at) l++; }
   if (r !== l) a.facing = r > l ? 1 : -1;
 };
 

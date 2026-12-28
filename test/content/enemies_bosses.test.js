@@ -2384,6 +2384,17 @@ test(`${nm('enemy_2085_skzjxd')}: looks which side has more operators every 0.3 
   assert.deepEqual(turns, [18], 'the turn waits for the next look');
 });
 
+test(`${nm('enemy_2085_skzjxd')}: the sides are tile columns — an operator in its own column is on neither, and its damage is not reduced`, () => {
+  const h = arena({ units: [{ chessId: 't_gun', row: 10, col: 6 }, { chessId: 't_mage', row: 12, col: 6 }, { chessId: 't_blade', row: 11, col: 9 }], kits: { t_gun: NOATK, t_mage: NOATK, t_blade: NOATK } });
+  h.step();
+  const y = put(h, 'enemy_2085_skzjxd', [9, 6.3]);   // off the centre of column 6: two operators in it, one on the right
+  h.run(0.5);
+  const hit = (id) => h.b.dealDamage(h.unit(id), y, { amount: 1000, type: 'arts' }), full = 1000 * (1 - y.s.res / 100);
+  approx(hit('t_blade'), full * (1 - tb('enemy_2085_skzjxd', 'Weakness.damage_resistance')), 1e-6, 'it faces right');
+  y.x = 5.7;
+  approx(hit('t_gun'), full, 1e-6, 'its own column');
+});
+
 for (const key of ['enemy_2085_skzjxd', 'enemy_2085_skzjxd_2']) {
   test(`${nm(key)}: 无法攻击/被阻挡 (PRTS 天赋) — walks through a blocker, never attacks`, () => {
     const h = arena({ units: [{ chessId: 't_wall', row: 10, col: 5 }], hooks: ['blocked'] });
