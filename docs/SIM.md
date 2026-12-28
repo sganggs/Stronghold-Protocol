@@ -947,7 +947,9 @@ the source's side):
 | `necrosis` (legacy spare gauge) | 12 s: 100 true/s, ATK −20 % | same |
 
 Tier-6 妮芙 with 心声 counts enemy `elementBurst` events for 凋亡. 窥心钥 grants `attack_speed` from
-`stack_cnt_check` stacks onward, while the ATK bonus continues up to `max_stack_cnt`.
+`stack_cnt_check` stacks onward, while the ATK bonus continues up to `max_stack_cnt`. An enemy counts once her aura has marked it
+(`keyAura`): as it comes into her range if it can be selected then, else as soon as it can be (looked at every 10 ticks), and until it
+leaves; with 心声 all that can be selected, looked at every 0.5 s.
 
 The per-second effects of an 凋亡 burst (both sides) come on the frame after the burst and then every second — fifteen in
 its 15 s (方舟测评#42 妮芙: the first 凋亡 damage the frame after the burst, then one each second; buff `firstTick`,
