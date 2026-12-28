@@ -24,7 +24,8 @@ function qiubai(bb, chess, def) {
   const crowdCnt = num(t0.cnt), crowdAs = num(t0.attack_speed);
   const skillGridQ = skillGridOf(def);
   const groundIn = (battle, unit) => enemiesIn(battle, unit).filter((e) => !e.isFlying);
-  const burstFeather = (battle, unit, target) => {
+  const burstFeather = (battle, unit, target, mark) => {
+    if (!unit.alive || unit.deploySeq !== mark.data.seq) return;
     const x = target.x, y = target.y; // (a fallen target keeps its last position)
     battle.fx('aoe', { x, y, id: unit.id });
     for (const e of battle.foesInRadius(x, y, FEATHER_RADIUS, true)) { // splash around the target: 中点判定
@@ -33,8 +34,8 @@ function qiubai(bb, chess, def) {
   };
   const skills = {
     // S1 留羽 (attack SP): the next attack binds its target `duration` s and marks it for as long (qiubai_s_1[aoe], a buff on
-    // the enemy); as the mark ends — its time up, or its holder knocked out — the target and the enemies within
-    // FEATHER_RADIUS take aoe_scale × ATK arts, with her on the field or not. An enemy the bind does not take gets no mark
+    // the enemy); as the mark ends — its time up, or its holder knocked out or at its goal — the target and the enemies
+    // within FEATHER_RADIUS take aoe_scale × ATK arts; nothing if she has left the field since. An enemy the bind does not take gets no mark
     skchr_qiubai_1: {
       kind: 'instant',
       attack: {
@@ -42,7 +43,8 @@ function qiubai(bb, chess, def) {
           if (!target || !target.alive) return;
           const dur = num(bb.duration, 2);
           if (!battle.applyStatus(target, 'bind', { duration: dur, source: unit })) return;
-          battle.addBuff(target, { key: FEATHER, duration: dur, source: unit, refresh: 'independent', maxStacks: 1e6, tags: ['skill'], onExpire: () => burstFeather(battle, unit, target) });
+          battle.addBuff(target, { key: FEATHER, duration: dur, source: unit, refresh: 'independent', maxStacks: 1e6, tags: ['skill'], data: { seq: unit.deploySeq },
+            onExpire: ({ buff }) => burstFeather(battle, unit, target, buff) });
         },
       },
     },
@@ -75,9 +77,9 @@ function qiubai(bb, chess, def) {
       });
     } }] : [],
     install(battle, unit) {
-      if (def?.skill?.id === 'skchr_qiubai_1') battle.on('death', (c) => { // 留羽: its holder knocked out
-        if (c.unit.side !== 'enemy' || c.reason !== 'killed') return;
-        for (const b of c.unit.buffs.filter((x) => x.key === FEATHER && x.source === unit)) { battle.removeBuff(c.unit, b); burstFeather(battle, unit, c.unit); }
+      if (def?.skill?.id === 'skchr_qiubai_1') battle.on('death', (c) => { // 留羽: its holder knocked out, or at its goal
+        if (c.unit.side !== 'enemy' || (c.reason !== 'killed' && c.reason !== 'leak')) return;
+        for (const b of c.unit.buffs.filter((x) => x.key === FEATHER && x.source === unit)) { battle.removeBuff(c.unit, b); burstFeather(battle, unit, c.unit, b); }
       }, { owner: unit });
       // [ASSUMED] Relative DEFAULT-priority acquisition follows talent registration before the module.
       battle.on('damageCalculate', c => {

@@ -977,7 +977,7 @@ test('6_15 仇白 S1 留羽: the next attack binds `duration` s; when it ends th
   }
 });
 
-test('6_15 仇白 S1 留羽: a marked enemy knocked out bursts at once, and the mark bursts with her off the field; radius 1.7', () => {
+test('6_15 仇白 S1 留羽: a marked enemy knocked out bursts at once, one at its goal too; nothing with her off the field; radius 1.7', () => {
   const id = 'chess_char_6_15_a', sid = 'skchr_qiubai_1', bb = bbOf(id, sid);
   const start = () => {
     const h = run({ defs: { enemies: { e: dummy('e'), n: dummy('n') } }, units: [U(id, sid, 10, 4, { carryState: READY })], enemies: [{ key: 'e', pos: [10, 5] }, { key: 'n', pos: [10, 6.65] }, { key: 'n', pos: [10, 6.75] }] });
@@ -1000,7 +1000,21 @@ test('6_15 仇白 S1 留羽: a marked enemy knocked out bursts at once, and the 
     const { h, u, e, aoe } = start();
     h.b.retreat(u);
     h.run(bb.duration + 0.1);
-    assert.deepEqual(aoe().map((c) => c.target), [e, enemyOf(h, 'n', 0)], 'her retreat does not take the mark along');
+    assert.equal(aoe().length, 0, 'she has left');
+    done(h);
+  }
+  {
+    const { h, u, e, aoe } = start();
+    h.b.retreat(u);
+    h.b.redeploy(u);
+    h.b.kill(e, null);
+    assert.equal(aoe().length, 0, 'a mark from before she left');
+    done(h);
+  }
+  {
+    const { h, e, aoe } = start();
+    h.b.leak(e);
+    assert.deepEqual(aoe().map((c) => c.target), [enemyOf(h, 'n', 0)], 'at its goal');
     done(h);
   }
 });
@@ -1586,20 +1600,6 @@ test('module 塑心 音乐家的旅程: each enemy\'s 元素伤害 runs on its o
   done(h);
 });
 
-test('module 缪尔赛思 落叶四季: copying a 莱茵生命 operator gives her 10 SP;援军 bonus ×1.65', () => {
-  const id = ELITE('chess_char_6_11'), M = 'uniequip_003_mlyss';
-  const sp = {};
-  for (const moduleId of [M, 'none']) {
-    const h = mlyssBattle(id, 'skchr_mlyss_3', { copyId: 'rh', chess: { rh: plain('rh', { charId: 'char_108_silent', profession: 'WARRIOR' }) }, unit: { moduleId, carryState: IDLE }, enemyAt: 60 });
-    const u = h.unit(id);
-    const tok = () => h.b.allyUnits.find((x) => x.defId === 'token_10030_mlyss_wtrman' && x.alive);
-    assert.ok(h.runUntil(() => tok()?.mem.mlyss, 10), 'copied');
-    sp[moduleId] = u.skill.sp;
-    if (moduleId === M) approx(u.profile.reinforceScale, 1.65);
-    done(h);
-  }
-  approx(sp[M] - sp.none, 10, '+10 SP', 0.02);
-});
 test('module 塑心 音乐家的旅程: S2 and S3 begin her 元素伤害 again as they start and as they end, at once and then every second, ×scale_delta_to_one in S3', () => {
   const id = ELITE('chess_char_6_09'), M = 'uniequip_003_cello';
   for (const sid of ['skchr_cello_2', 'skchr_cello_3']) {
@@ -1630,6 +1630,20 @@ test('module 塑心 音乐家的旅程: S2 and S3 begin her 元素伤害 again a
   }
 });
 
+test('module 缪尔赛思 落叶四季: copying a 莱茵生命 operator gives her 10 SP;援军 bonus ×1.65', () => {
+  const id = ELITE('chess_char_6_11'), M = 'uniequip_003_mlyss';
+  const sp = {};
+  for (const moduleId of [M, 'none']) {
+    const h = mlyssBattle(id, 'skchr_mlyss_3', { copyId: 'rh', chess: { rh: plain('rh', { charId: 'char_108_silent', profession: 'WARRIOR' }) }, unit: { moduleId, carryState: IDLE }, enemyAt: 60 });
+    const u = h.unit(id);
+    const tok = () => h.b.allyUnits.find((x) => x.defId === 'token_10030_mlyss_wtrman' && x.alive);
+    assert.ok(h.runUntil(() => tok()?.mem.mlyss, 10), 'copied');
+    sp[moduleId] = u.skill.sp;
+    if (moduleId === M) approx(u.profile.reinforceScale, 1.65);
+    done(h);
+  }
+  approx(sp[M] - sp.none, 10, '+10 SP', 0.02);
+});
 
 test('module 迷迭香 特限证章: two hits (one aftershock) instead of three', () => {
   const id = ELITE('chess_char_6_12');
