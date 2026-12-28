@@ -401,6 +401,19 @@ test('1_11 地灵 (hidden): ATK +atk; elite 地质勘探 lengthens the trait 停
   done(h2);
 });
 
+test('艾丝黛尔: 自愈能力 ignores healFree without removing it', () => {
+  const id = 'chess_char_1_12_a';
+  const h = run({ defs: { enemies: { e: dummy('e') } }, units: [{ chessId: id, row: 9, col: 5 }] });
+  h.step();
+  const u = h.unit(id);
+  u.hp = 100;
+  h.b.addBuff(u, { key: 'test:healFree', flags: { healFree: true } });
+  h.b.kill(h.spawn('e', { pos: [9, 6] }), null);
+  approx(u.hp - 100, u.s.maxHp * tal(id).hp_ratio);
+  assert.equal(h.b.heal(u, u, 100, { self: true }), 0, 'ordinary self-healing stays blocked');
+  done(h);
+});
+
 test('1_12 艾丝黛尔: 舍身突击 ATK +atk and no healing from others; 自愈能力 heals on nearby kills; elite phys −20 % above 50 %', () => {
   const id = 'chess_char_1_12_a', bb = bbOf(id), t = tal(id);
   const h = run({ defs: { enemies: { e: dummy('e') } }, units: [{ chessId: id, row: 9, col: 5, carryState: READY }], enemies: [{ key: 'e', pos: [9, 6] }] });
@@ -960,6 +973,42 @@ test('2_10 洛洛: 自负此轭 ASPD; 过载 half-way ATK +atk and funnel cap ×
   done(h);
 });
 
+/** The tile S2 puts 风丸's <替身> on: she stands on (9, 5), `foes` = [row, col, def?], `blocked` = tiles held by other operators. */
+function dollTileOf(foes, { taken = [], rng = null } = {}) {
+  const id = 'chess_char_2_11_a';
+  const h = run({
+    defs: { enemies: { e: dummy('e'), f: dummy('f', { motion: 'FLY' }), t: dummy('t', { taunt: 1 }) } },
+    units: [{ chessId: id, row: 9, col: 5, uid: 1 }, ...taken.map(([row, col], i) => ({ chessId: 'chess_char_1_01_a', row, col, uid: 2 + i }))],
+    enemies: foes.map(([row, col, key = 'e']) => ({ key, pos: [row, col] })),
+  });
+  h.step();
+  const u = h.unit(id);
+  if (rng) h.b.rng.pick = rng;
+  assert.ok(u.skill.activate('test', { free: true }));
+  const at = [u.mem.doll.tileR, u.mem.doll.tileC];
+  done(h);
+  return at;
+}
+
+test('2_11 风丸 S2: the <替身> takes the tile of an enemy around her, ground or air, the highest aggro first', () => {
+  assert.deepEqual(dollTileOf([[10, 5]]), [10, 5], 'over the empty tile in front');
+  assert.deepEqual(dollTileOf([[10, 5, 'f']]), [10, 5], 'a flyer counts');
+  assert.deepEqual(dollTileOf([[9, 6], [9, 4, 't']]), [9, 4], 'the taunting enemy');
+  assert.deepEqual(dollTileOf([[9, 5], [10, 5]]), [10, 5], 'an enemy on a free tile before one on her own');
+});
+
+test('2_11 风丸 S2: with the enemies around her on taken tiles the <替身> takes the free tile nearest to them', () => {
+  assert.deepEqual(dollTileOf([[9, 4.7]]), [9, 4], 'an enemy on her own tile');
+  assert.deepEqual(dollTileOf([[9.1, 4]], { taken: [[9, 4]] }), [10, 4], 'an enemy on another operator\'s tile');
+});
+
+test('2_11 风丸 S2: with no enemy around her the <替身> takes a random free tile', () => {
+  let from = null;
+  assert.deepEqual(dollTileOf([[9, 9]], { taken: [[9, 6]], rng: (tiles) => { from = tiles; return tiles.at(-1); } }), from.at(-1));
+  assert.ok(from.length > 1 && from.every(([r, c]) => Math.max(Math.abs(r - 9), Math.abs(c - 5)) === 1));
+  assert.ok(!from.some(([r, c]) => r === 9 && c === 6), 'the taken tile is out');
+});
+
 test('2_11 风丸: 纸艺·双影 −50 % HP, ATK +atk, summons the <替身> whose entrance deals damage_scale × its ATK; substitution too', () => {
   const id = 'chess_char_2_11_a', bb = bbOf(id), t = tal(id);
   const h = run({ defs: { enemies: { e: dummy('e') } }, units: [{ chessId: id, row: 9, col: 5, carryState: READY }], enemies: [{ key: 'e', pos: [9, 6] }, { key: 'e', pos: [9, 9] }] });
@@ -1197,6 +1246,20 @@ test('2_16 拉普兰德: 狼魂 arts on one extra target without the ranged ×0.
   done(h2);
 });
 
+test('折桠: 简易包扎 ignores healFree without removing it', () => {
+  const id = 'chess_char_2_17_a';
+  const h = run({ units: [{ chessId: id, row: 9, col: 5 }] });
+  h.step();
+  const u = h.unit(id);
+  u.hp = 100;
+  h.b.addBuff(u, { key: 'test:healFree', flags: { healFree: true } });
+  assert.ok(u.skill.activate('test', { free: true }));
+  assert.ok(h.runUntil(() => !u.skill.active, 20));
+  approx(u.hp - 100, u.s.maxHp * tal(id).hp_ratio);
+  assert.equal(h.b.heal(u, u, 100, { self: true }), 0, 'ordinary self-healing stays blocked');
+  done(h);
+});
+
 test('2_17 折桠: 生存决心 trembles ground enemies around, ATK/DEF up, hits all blocked; 简易包扎 heal at the end; elite −15 %', () => {
   const id = 'chess_char_2_17_a', bb = bbOf(id), t = tal(id);
   // the blocked enemy and the ranged one next to her can attack (atk > 0), so 战栗 is observable
@@ -1315,6 +1378,29 @@ test('1_10 古米: 平底锅专精 stuns only when the proc hit lands (a dodged 
   h.run(60);
   assert.ok(h.eventsOf('fx').some((f) => f[1] === 'crit' && f[4]?.id === u.id), 'procs rolled');
   assert.equal(statuses(h, 'stun', (c) => c.source === u).length, 0, 'no stun from dodged hits');
+  done(h);
+});
+
+test('锡人 S2: each enemy rolls its own first damage interval as it enters', () => {
+  const id = 'chess_char_2_19_a';
+  const h = run({ defs: { enemies: { e: dummy('e') } }, units: [{ chessId: id, row: 10, col: 4 }],
+    enemies: [{ key: 'e', pos: [10, 5] }] });
+  h.step();
+  const u = h.unit(id), a = h.enemies()[0];
+  u.atkCd = 999;
+  h.b.rng = Object.assign(() => 0.5, h.b.rng);
+  assert.ok(u.skill.activate('test', { free: true }));
+  assert.ok(h.runUntil(() => u.mem.tinZoneSeq > 0, 3), 'the unit lands on the strike frame of the throw');
+  const count = (e) => h.hooksOf('damaged').filter((c) => c.target === e && c.dmg.tags.includes('zone')).length;
+  assert.equal(count(a), 0);
+  h.run(0.3);
+  const b = h.spawn('e', { pos: [10, 5] });
+  h.run(0.3);
+  assert.deepEqual([count(a), count(b)], [1, 0]);
+  h.run(0.3);
+  assert.deepEqual([count(a), count(b)], [1, 1]);
+  h.run(1);
+  assert.deepEqual([count(a), count(b)], [2, 2]);
   done(h);
 });
 

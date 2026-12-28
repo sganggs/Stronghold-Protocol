@@ -85,7 +85,7 @@ export default {
         }
       }
       const c = unit.mem.clemntCabin = { x: col, y: r, ox: col, oy: r, dr, dc, distance, moved: 0,
-        mass: num(b2['attack@max_passenger_mass'], 8), load: new Map(), passengers: [], stopped: false, tick: 0 };
+        mass: num(b2['attack@max_passenger_mass'], 8), boarded: 0, passengers: [], stopped: false, tick: 0 };
       battle.addBuff(unit, { key: CAST, duration: 10, flags: { disarm: true }, tags: ['skill'] });
       battle.fx('anchor', { x: col + dc * distance, y: r + dr * distance, fromX: col, fromY: r, id: unit.id, dur: distance / SPEED });
       if (distance <= 1e-9) finishCabin(battle, unit, c);
@@ -96,29 +96,25 @@ export default {
       if (!c.stopped) {
         c.moved = Math.min(c.distance, c.moved + SPEED * dt);
         c.x = c.ox + c.dc * c.moved; c.y = c.oy + c.dr * c.moved;
-        // Release before either boarding limit is checked: an invalid rider occupies neither a slot nor load. PRTS: the
-        // 放逐 ends at once when the rider's path to the cabin's tile breaks. [ASSUMED] (PRTS only says each boarding
-        // lowers the load by the rider's weight): a released rider gives back the load it took — never its current
-        // weight, so a 失重 that ends mid-ride cannot raise the load above its launch value.
+        // PRTS: a broken path ends exile. clemnt_s2[sync_passenger_info] counts all boardings,
+        // so releasing a rider does not refund its weight or slot.
         for (let i = c.passengers.length - 1; i >= 0; i--) {
           const e = c.passengers[i], [er, ec] = tile(e);
           if (!e.alive || e.hidden || cannotCarry(e)
             || !battle.grid.findPath(er, ec, Math.round(c.y), Math.round(c.x))) {
             battle.removeBuff(e, CARRY + unit.id);
             c.passengers.splice(i, 1);
-            c.mass += c.load.get(e) ?? 0;
-            c.load.delete(e);
           }
         }
         const cap = num(b2['attack@max_passenger_cnt'], 15);
         for (const e of battle.enemies) {
-          if (c.passengers.length >= cap) break;
+          if (c.boarded >= cap) break;
           if (!e.alive || !e.deployed || e.hidden || e.isFlying || cannotCarry(e) || c.passengers.includes(e)
             || e.weight > c.mass + 1e-9 || !touches(e, c.x, c.y)) continue;
           const [er, ec] = tile(e);
           if (!battle.grid.findPath(er, ec, Math.round(c.y), Math.round(c.x))) continue;
           c.mass -= e.weight;
-          c.load.set(e, e.weight);
+          c.boarded++;
           c.passengers.push(e);
           battle._unblock(e);
           // 放逐 = 无法行动 + 无敌 + 不可阻挡 (PRTS 异常效果 ISOLATE): `exile` stops walking, attacks and skills (units.js derives

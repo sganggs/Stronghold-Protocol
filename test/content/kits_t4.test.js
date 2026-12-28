@@ -446,14 +446,15 @@ test('凯瑟琳: 2 placed support devices shield allies (20 % of her HP), 6 %/s 
   assert.equal(noisy(h, 'attack').filter((c) => c.attacker === u).length, a0, 'no attacks during S2');
 });
 
-test('歌蕾蒂娅 S3: binds the farthest target, tornado pulses 85 % ATK arts every 1.5 s + pull, slows −50 %, final pull; 弱肉强食 ×1.3', () => {
+test('歌蕾蒂娅 S3: binds the farthest target, tornado pulses 85 % ATK arts every 1.5 s + pull, slows −50 %, final pull; 弱肉强食 ×1.3 on attacks and pulses', () => {
   const id = 'chess_char_4_12_a', bb = D(id).skill.bb, t1 = D(id).talents[1].bb;
-  const h = makeBattle({ defs: { enemies: { enemy_dummy: dummy() } }, units: [{ chessId: id, row: 10, col: 3 }], timeLimit: 200,
+  const h = makeBattle({ defs: { enemies: { enemy_dummy: dummy(), enemy_heavy: dummy({ key: 'enemy_heavy', mass: 4 }) } }, units: [{ chessId: id, row: 10, col: 3 }], timeLimit: 200,
     hooks: ['damaged', 'statusApplied'], captureNoisy: true });
   h.step();
   const u = h.unit(id);
   h.spawn('enemy_dummy', { pos: [10, 4] });
   const far = h.spawn('enemy_dummy', { pos: [10, 6] });
+  const heavy = h.spawn('enemy_heavy', { pos: [11, 6] });
   h.runUntil(() => dmgBy(h, u, (c) => c.dmg.isAttack).length >= 1, 10);
   approx(dmgBy(h, u, (c) => c.dmg.isAttack)[0].amount, u.s.atk * t1.atk_scale, 1e-6, 'weight ≤ 3 ×1.3');
   assert.ok(u.skill.activate('test', { free: true }));
@@ -464,7 +465,9 @@ test('歌蕾蒂娅 S3: binds the farthest target, tornado pulses 85 % ATK arts e
   h.runUntil(() => !u.skill.active, 20);
   const pulses = dmgBy(h, u, (c) => c.dmg?.tags?.includes('tornado') && c.target === far);
   assert.equal(pulses.length, Math.floor(D(id).skill.duration / bb.interval + 1e-9), 'one pulse every 1.5 s');
-  approx(pulses[0].amount, u.s.atk * bb.atk_scale, 1e-6);
+  approx(pulses[0].amount, u.s.atk * bb.atk_scale * t1.atk_scale, 1e-6, 'weight ≤ 3 ×1.3');
+  const onHeavy = dmgBy(h, u, (c) => c.dmg?.tags?.includes('tornado') && c.target === heavy);
+  approx(onHeavy[0].amount, u.s.atk * bb.atk_scale, 1e-6, 'weight 4: no bonus');
   assert.ok(far.x < x0 - 0.3, 'pulled towards her at the end');
   checkInvariants(h.b);
 });

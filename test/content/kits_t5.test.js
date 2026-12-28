@@ -1528,3 +1528,18 @@ test('soak: random tier-5 lineups (normal + elite) on real stages/waves — norm
   }
   assert.ok(casts >= N, `skills were cast (${casts})`);
 });
+
+test('Dusk leaving the field removes her active summon', () => {
+  const h = makeBattle({
+    defs: { enemies: { enemy_dummy: dummy() } },
+    units: [{ chessId: 'chess_char_5_12_a', row: 10, col: 4 }],
+    enemies: [{ key: 'enemy_dummy', pos: [10, 6] }],
+  });
+  h.step();
+  const u = h.unit('chess_char_5_12_a');
+  const mine = () => h.b.allyUnits.find((x) => x.kind === 'token' && x.ownerUnit === u && x.alive);
+  assert.ok(h.runUntil(mine, 5));
+  const t = mine();
+  h.b.retreat(u);
+  assert.equal(t.alive, false);
+});

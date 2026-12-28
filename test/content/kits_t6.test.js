@@ -202,6 +202,20 @@ test('蕾缪安: elite enemies in a Laterano range get wanted (×1.15) and she c
   assert.ok(near(hit.amount, expect, 1e-3), `×1.15 wanted bonus (${hit.amount} vs ${expect})`);
 });
 
+test('圣聆初雪: 圣山的祝福 checks the damage source before applying cold', () => {
+  for (const [flags, cold] of [[{}, true], [{ stealth: true }, false], [{ invulnerable: true }, false],
+    [{ untargetable: true }, false], [{ stealth: true, reveal: true }, true]]) {
+    const id = 'chess_char_6_02_b';
+    const h = battle({ units: [{ chessId: id, row: 10, col: 4 }] });
+    h.step();
+    const u = h.unit(id), e = h.spawn('enemy_dummy', { pos: [10, 6] });
+    h.b.addBuff(e, { key: 'test:source', flags });
+    assert.ok(h.b.dealDamage(e, u, { amount: 200, type: 'phys', isAttack: true }) > 0);
+    assert.equal(!!e.s.flags.cold, cold, JSON.stringify(flags));
+    checkInvariants(h.b);
+  }
+});
+
 test('圣聆初雪: snow damages walking enemies (75 % ATK) and slows them; S3 lures enemies next to her', () => {
   const h = battle({
     units: [{ chessId: 'chess_char_6_02_a', row: 10, col: 5 }],

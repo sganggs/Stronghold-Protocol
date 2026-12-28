@@ -32,6 +32,11 @@ export const S2_FIRST_LOCK = 2 / 30, S2_RECOVER = 35 / 30;
 const wantedAlly = (lem, ally) => hasBond(ally, 'lateranoShip')
   || (lem.mem.wantedSelfAdd > 0 && ally.def?.raw?.nationId === 'laterano');
 
+/** Operators of 龙门 whose second faction is 拉特兰 (character_table subPower): 能天使, 新约能天使. */
+const LATERANO_SECOND = new Set(['char_103_angel', 'char_1041_angel2']);
+/** A 拉特兰 operator for 逃犯引渡手续: by covenant, by nation or by second faction. */
+const isLaterano = (u) => hasBond(u, 'lateranoShip') || u.def?.raw?.nationId === 'laterano' || LATERANO_SECOND.has(u.def?.charId);
+
 function ensureWanted(battle) {
   const S = bstate(battle);
   if (S.wanted) return S.wanted;
@@ -294,7 +299,7 @@ function lemuen(bb, chess, def) {
         battle.on('skillStart', ({ unit: u, skill }) => {
           if (!ready() || !skill || skill.kind !== 'ammo') return;
           if (u === unit) { if (add > 0) skill.addAmmo(add); }
-          else if (exAdd > 0 && u.side === 'ally' && u.kind === 'op' && hasBond(u, 'lateranoShip')) skill.addAmmo(exAdd);
+          else if (exAdd > 0 && u.side === 'ally' && u.kind === 'op' && isLaterano(u)) skill.addAmmo(exAdd);
         }, { owner: unit });
       } },
     ],

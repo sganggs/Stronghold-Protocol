@@ -34,8 +34,8 @@ export function kjeraRelease(bb) {
 }
 
 export default {
-  // ---- 3_20 耶拉 · 驭械术师 — S2 心随意动: two drones on her target, ATK +, cold procs; 低眉: ATK + (more with ≥cnt ground
-  //      tiles in range). S1 攻击力强化·γ型: ATK + only (one unreleased drone, the trait ramp).
+  // ---- 3_20 耶拉 · 驭械术师 — S2 心随意动: two drones on her target, ATK +, cold procs; 低眉: ATK + (more with
+  //      over cnt LOWLAND tiles in range: kjera_t_1, GT). S1 攻击力强化·γ型: ATK + only (one unreleased drone, the trait ramp).
   chess_char_3_20_a: (bb, chess, def) => {
     const d = defOf(chess, def);
     const t0 = talentBb(d, 0);
@@ -52,7 +52,7 @@ export default {
             const r = (k / COLS) | 0, c = k % COLS;
             if (battle.grid.inRect(r, c) && battle.grid.isLow(r, c)) low++;
           }
-          const atk = low >= num(t0.cnt, 2) ? num(t0['kjera_t_1[high].atk'], num(t0.atk)) : num(t0.atk);
+          const atk = low > num(t0.cnt, 2) ? num(t0['kjera_t_1[high].atk'], num(t0.atk)) : num(t0.atk);
           battle.addBuff(unit, { key: 'talent:kjera_brow', mods: { atkPct: atk } });
         }, { owner: unit });
       } }],

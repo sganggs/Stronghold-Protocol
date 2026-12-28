@@ -136,7 +136,7 @@ test('风暴潮 caps passengers at fifteen and cleans them on early skill end', 
 });
 
 for (const reason of ['death', 'hidden', 'self-bound', 'teleport-immune', 'no-path']) {
-  test(`风暴潮 releases ${reason} passengers before admitting a replacement in the same tick`, () => {
+  test(`风暴潮 releases ${reason} passengers and keeps their load spent`, () => {
     const { h, u } = field({ skill: 1 });
     const victim = h.spawn('light', { pos: [10, 4] });
     const survivor = h.spawn('light', { pos: [10, 4] });
@@ -154,37 +154,36 @@ for (const reason of ['death', 'hidden', 'self-bound', 'teleport-immune', 'no-pa
       for (const [r, col] of [[11, 6], [11, 7], [11, 8], [12, 6], [12, 8]]) h.b.grid.setObstacle(r, col, true);
       assert.equal(h.b.grid.findPath(12, 7, Math.round(c.y), Math.round(c.x)), null);
     }
-    const replacement = h.spawn('light', { pos: [c.y, c.x] });
+    const late = h.spawn('light', { pos: [c.y, c.x] });
     h.step();
-    assert.deepEqual(c.passengers.map((e) => e.id), [survivor.id, replacement.id]);
+    assert.deepEqual(c.passengers.map((e) => e.id), [survivor.id], 'weight 3 does not fit the 2 left');
     assert.equal(c.mass, 2);
     assert.ok(!victim.findBuff(carry));
-    assert.ok(replacement.findBuff(carry));
-    approx(replacement.x, c.x); approx(survivor.x, c.x);
-    h.step(); assert.equal(c.mass, 2, 'released weight is returned only once');
+    assert.ok(!late.findBuff(carry));
+    approx(survivor.x, c.x);
     done(h);
   });
 }
 
-for (const [kind, count] of [['zero', 15], ['mid', 1]]) {
-  test(`风暴潮 frees the ${kind === 'zero' ? 'fifteenth slot' : 'four-weight budget'} after a passenger dies`, () => {
+for (const [kind, count] of [['zero', 15], ['five', 1]]) {
+  test(`风暴潮 keeps the ${kind === 'zero' ? 'fifteenth slot' : 'five-weight load'} spent after a passenger dies`, () => {
     const { h, u } = field({ skill: 1 });
     const riders = Array.from({ length: count }, () => h.spawn(kind, { pos: [10, 4] }));
     start(u); h.run(0.7);
     const c = u.mem.clemntCabin;
     assert.equal(c.passengers.length, count);
     h.b.kill(riders[0], null);
-    const replacement = h.spawn(kind, { pos: [c.y, c.x] });
+    const late = h.spawn(kind, { pos: [c.y, c.x] });
     h.step();
-    assert.equal(c.passengers.length, count);
+    assert.equal(c.passengers.length, count - 1);
     assert.ok(!c.passengers.includes(riders[0]));
-    assert.ok(c.passengers.includes(replacement));
-    assert.equal(c.mass, kind === 'zero' ? 8 : 4);
+    assert.ok(!c.passengers.includes(late));
+    assert.equal(c.mass, kind === 'zero' ? 8 : 3);
     done(h);
   });
 }
 
-test('风暴潮 gives a released rider’s boarding load back, never its current weight', () => {
+test('风暴潮 takes a rider’s weight at boarding and keeps it spent after the release', () => {
   const { h, u } = field({ skill: 1 });
   const victim = h.spawn('light', { pos: [10, 4] });
   start(u); h.run(0.7);
@@ -194,11 +193,11 @@ test('风暴潮 gives a released rider’s boarding load back, never its current
   assert.equal(victim.weight, 2);
   h.step();
   assert.equal(c.passengers.length, 0);
-  assert.equal(c.mass, 8, 'the 3 it took at boarding, not its current 2');
+  assert.equal(c.mass, 5);
   done(h);
 });
 
-test('风暴潮: a 失重 that ends mid-ride never raises the load above eight', () => {
+test('风暴潮: a 失重 that ends mid-ride leaves the load at the boarding weight', () => {
   const { h, u } = field({ skill: 1 });
   const rider = h.spawn('light', { pos: [10, 4] }); weightless(h, rider);
   start(u); h.run(0.7);
@@ -206,7 +205,7 @@ test('风暴潮: a 失重 that ends mid-ride never raises the load above eight',
   assert.equal(c.mass, 6, 'boarded at weight 2');
   h.b.removeBuff(rider, 'test:weightless'); assert.equal(rider.weight, 3);
   h.b.kill(rider, null); h.step();
-  assert.equal(c.mass, 8, 'gives back the 2 it took');
+  assert.equal(c.mass, 6);
   done(h);
 });
 

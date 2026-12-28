@@ -94,7 +94,7 @@ for (const elite of [false, true]) for (const skillIndex of [0, 1]) {
 
 for (const shield of [false, true]) test(`Tinman ordinary arts ticks ${shield ? 'spend an earlier shield before a later dodge' : 'permit a normal dodge'}`, () => {
   const f = arena({ beforeCast({ b, e }) {
-    if (shield) b.addBuff(e, { key: 'shield', shieldHits: 3 });
+    if (shield) b.addBuff(e, { key: 'shield', shieldHits: 2 });
     b.addBuff(e, { key: 'dodge', mods: { dodgeArts: 1 } });
   } });
   const { h, b, e } = f;
