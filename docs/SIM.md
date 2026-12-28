@@ -419,7 +419,7 @@ splash-type damage, 中点判定 / 格子判定 effects and auras ignore it (ba.
 with none of these hit it [ASSUMED] (DESIGN §22.12). A target the ability locked beforehand (an attack's target, 死亡之眼's
 channel, a C4, an 爆炸箭) is a direct pick — a 隐匿 it gained meanwhile does not save it (PRTS 异常效果 "'直接选中'的能力
 …不受这些仅在选择时生效的异常效果制约"); only the units around it are an area selection (`targetAndArea`). An enemy's
-buff aura (深池伙友卫队's field, 扎罗's 远古威慑) takes the allies `targeting.js auraSelectable` accepts — 隐匿 kept out, the blocker included,
+buff aura (深池伙友卫队's 1.1-tile field, enabled by a 影刃 within 1.4 tiles, 扎罗's 远古威慑) takes the allies `targeting.js auraSelectable` accepts — 隐匿 kept out, the blocker included,
 (PRTS 作战机制 §隐匿与Buff的关系 "隐匿状态下的单位一般无法被敌方的索敌机制和Buff选择器选中为目标"), an airborne 起飞 ally
 not [ASSUMED, §21.22]. Until 0.1.2 they took every ally in the area (GitHub issue #32 item 6; DESIGN §22.12). Still on
 every ally there: the "无视无法选择 / 无视可选性" abilities above (and 远眺's death 暴露, 圆仔's facing count), 寒霜's aura
@@ -487,7 +487,7 @@ a crowd of dying 萨卡兹枯朽战士 totals 50 / s, not 50 × n. It is "可对
 (`ignoreSelect`), at the low-ground rate on a low tile. The other zones are no exception to 对地规避: a ground enemy's
 燃烧区域 (集团军重型火炮, PRTS "碰撞不受迷彩制约，不可对空" — 迷彩 only) skips an airborne 起飞 ally and a 隐匿
 one; the sourceless 毒雾 of 假想敌：蚀裂 skips a 隐匿 one but still reaches an airborne one (PRTS 作战机制's "可以受到无来源的
-毒雾伤害" is the stage hazard; until 0.1.2 the cloud took everyone inside). An activated 孽罪奇美拉's aura (`kitChimera`, PRTS "自身半径1.2
+毒雾伤害" is the stage hazard; until 0.1.2 the cloud took everyone inside), and its ticks grant no hit SP. An activated 孽罪奇美拉's aura (`kitChimera`, PRTS "自身半径1.2
 范围内的所有单位持续视为受到源石污染区影响，技力自然回复速度倍率-80%，每0.5秒受到50真实持续伤害（同类效果取最高）") is the same
 kind of damage — 无来源 true (like the terrain it stands for [ASSUMED]), the chimera credited — not a 流失 (player report
 D1 audit): radius 1.2, a tick every 0.5 s, one tick per unit per 0.5 s however many chimeras reach it (`mem.chimeraAt`).
@@ -793,6 +793,7 @@ damageReduction, reductionGroup, injury(event), observeInjury(event), injuryPrio
   `shieldType` ('phys' | 'arts' | 'true' | 'elemental') = a 屏障 that absorbs that damage type only (夜莺 S2 法术护盾 "能吸收…
   法术伤害"), or a list of them = those types only (机械师's 屏障 `['phys', 'arts']`: BlockDamage PHYSICAL_AND_MAGICAL — true
   damage passes); none = every type (PRTS 术语释义 屏障 "若无特殊说明，屏障可吸收全种类伤害"). Shields are spent oldest first.
+  异质裂兽·α's M0 barrier only takes hits from 矿工游击队. Against operators M0 reduces physical and arts damage without absorbing hits or reducing true damage.
 - The injury fields (伤判效果, `attack/effects.js injuryEffects`; DESIGN §35.32, design/engine.md §5.5) run on the
   target after 限伤, in `injuryPriority` order (higher first, default 0; 斥罪's barrier −1000), then acquisition order:
   - `damageReduction` = `{ phys, arts, true, elemental }`: a fixed amount subtracted from that HP type (PRTS 伤害减免).
@@ -946,6 +947,8 @@ the source's side):
 | `apoptosis` 凋亡 | 15 s: 阻回 (`noSp`: no SP gain of any kind, skills.js) + 静默 (no skill activation), −1 技力/s — of `spTotal`, stored charges included (PRTS 技能 可充能 "当持有者的技力流失时，充能次数也会实时降低"; `setSpTotal`, a running timed skill untouched; PR #262), 100 arts/s | 15 s: 50 % weaken recovering over the burst, 800 元素伤害/s |
 | `erosion` 侵蚀 | permanent DEF −100 (stacking `erosionDown`) then 800 phys, 10 s lock | permanent DEF −120 then 5000 元素伤害, 8 s lock |
 | `necrosis` (legacy spare gauge) | 12 s: 100 true/s, ATK −20 % | same |
+
+假想敌：铳 applies erosion at 40% of its ATK with every hit: its attack, 最终之罚 (once per target) and each tick of a 盲信之誓 link, also when the hit is dodged or stopped by a shield.
 
 Tier-6 妮芙 with 心声 counts enemy `elementBurst` events for 凋亡. 窥心钥 grants `attack_speed` from
 `stack_cnt_check` stacks onward, while the ATK bonus continues up to `max_stack_cnt`.
@@ -1390,6 +1393,7 @@ flag alters movement or 失衡.
   end bursts use the skill's stats and range), then they are removed (kept when onEnd re-activated the skill), then
   `skillEnd` fires. `onAttack` ctx carries `noAmmo` (set it to true: this attack spends no bullet, no `ammoUsed` — 流明's
   free heals).
+  “萨科塔之眼” can steal active ammo skill rounds only. Trait ammo does not cancel its physical hit.
 - Runtime helpers on `unit.skill`: `activate(reason, {free})`, `end(reason)`, `stop()`, `addAmmo(n)`, `extend(s)`,
   `addCharge(n)`, `gainSp(n, reason)`, `addTriggerRange(fn, { attackOnly?: boolean })`, `setTrigger(rule, grid)` (a kit's own rule change mid-battle —
   薇薇安娜 S3's ACTIVE_RANGE on 3-2 after its first cast; 0.2.0); fields `sp, spCost (= floor(base×spCostMul + spCostFlat)), spCostMul, charges,
@@ -2193,6 +2197,10 @@ field. The flag lasts only until that one-shot callback fires (or is cancelled);
 open normally. Ordinary cosmetic callbacks do not receive this flag. Regulation's `replaceLater` snapshots the
 remaining route and position at death, uses this flag for positive delays and spawns zero-delay replacements
 immediately. See [the source record](research/sarkaz-death-spawns-20261113.md).
+
+The 器物 creators (磨砻, 俗心, 身观, 沉沙, 清明, 烹泉 and their stronger versions) scatter their children (`scatterChildren`): each one
+comes out after its own random delay of up to 0.7 s, at its own random spot within a one-tile square around the death, or where the
+parent died when that spot cannot be walked on.
 
 ### Salt cannon passenger projectiles
 

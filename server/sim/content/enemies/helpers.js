@@ -209,6 +209,9 @@ const num = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 /** First finite talent value among keys. */
 export function T(ab, ...keys) { for (const k of keys) { const v = ab.t[k]; if (typeof v === 'number' && Number.isFinite(v)) return v; } return undefined; }
 
+/** How many times its length a skill clip of enemy `e` takes now: 1 ÷ `e.s.slowDown` (迟钝), 1 without such a stat. */
+export const clipStretch = (e) => 1 / (e.s.slowDown || 1);
+
 export function silenced(e) { return !!e.s.flags.silence; }
 
 /**
@@ -236,9 +239,9 @@ export function elem(b, src, tgt, el, amount, { ignoreSelect = false, tags = [] 
  * (abilities that "无视无法选择", direct picks, a flying unit's blast credited to a ground leader): it also reaches an
  * airborne 起飞 ally, which a ground enemy's damage otherwise skips (attack/helpers.js liftoffEvades, targeting.js evadesGround).
  */
-export function hurt(b, src, tgt, amount, type = 'phys', { canDodge = false, tags = [], isSkill = true, ignoreSelect = false } = {}) {
+export function hurt(b, src, tgt, amount, type = 'phys', { canDodge = false, tags = [], isSkill = true, ignoreSelect = false, noSp = false } = {}) {
   if (!tgt || !tgt.alive || !(amount > 0)) return 0;
-  return b.dealDamage(src, tgt, { amount, type, canDodge, isSkill, ignoreSelect, tags: ['enemyAbility', ...tags] });
+  return b.dealDamage(src, tgt, { amount, type, canDodge, isSkill, ignoreSelect, noSp, tags: ['enemyAbility', ...tags] });
 }
 
 /** Allies whose tile is within `n` of (r, c): 'plus' = Manhattan (周围四格), 'box' = Chebyshev (周围8格). */
@@ -390,6 +393,24 @@ export function spawnChildren(b, parent, key, n, opts = {}) {
   }
   if (out.length) b.fx('summon', { x: parent.x, y: parent.y, id: parent.id, key, n: out.length });
   return out;
+}
+
+/** The children of enemy_dead_spawn[sfji]: each comes out by itself within SCATTER_DELAY s, up to SCATTER_OFFSET tiles off in x and in y. */
+const SCATTER_DELAY = 0.7, SCATTER_OFFSET = 0.5;
+
+/**
+ * Death spawn of the 器物 creators: `n` children, each after its own random delay and then at its own random offset from the
+ * spot (both uniform), on the spot itself when the ground there cannot be walked on. The battle waits for the last one.
+ */
+export function scatterChildren(b, parent, key, n) {
+  const route = remainingRoute(parent), { x, y } = parent;
+  for (let i = 0; i < n; i++) {
+    b.after(b.rng() * SCATTER_DELAY, () => {
+      const dx = (b.rng() * 2 - 1) * SCATTER_OFFSET, dy = (b.rng() * 2 - 1) * SCATTER_OFFSET;
+      const pos = b.grid.groundPassable(Math.round(y + dy), Math.round(x + dx)) ? [y + dy, x + dx] : [y, x];
+      spawnChildren(b, parent, key, 1, { pos, route });
+    }, { holdsBattle: true });
+  }
 }
 
 /** Move a unit straight toward (tx, ty) by `dist` tiles. Returns true on arrival. */

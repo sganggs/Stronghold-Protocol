@@ -7,7 +7,7 @@ import { MOVE_SCALE, COLS, STEALTH_RESTORE } from '../../constants.js';
 import {
   HUSK_REBIRTH, BOOM_RADIUS, POLLUTION_INTERVAL, STEALTH_RESTORE_BY_KEY, DUCK_STEALTH_RESTORE, nthOf, stOf, safe, num, T, elem, hurt,
   areaAllies, areaAlliesInTiles, zone, spawnChildren, stepToward, setHits, hitCount, setForm, auraBuff,
-  unbalancedNow, castSlot,
+  unbalancedNow, castSlot, scatterChildren,
 } from './helpers.js';
 import { hypot } from '../../detmath.js';
 import { resetClock } from '../../attackClock.js';
@@ -605,12 +605,13 @@ function pollution(b, src, x, y, r, life, low, high) {
  * enemy — PRTS 集团军重型火炮 【燃烧区域】 "碰撞不受迷彩制约，不可对空": 迷彩 only). A sourceless zone (`src` null: 假想敌：蚀裂's
  * 毒雾, an enemy's 死亡爆炸 with no 无视可选性 note on PRTS) selects as an effect with no selecting enemy: 隐匿 kept out, an
  * airborne 起飞 ally reached (§21.22; until 0.1.2 it took everyone inside). `noAir`: "不可对空" — a flying ally (the 炎佑
- * dragon) is skipped too (集团军重型火炮's 【燃烧区域】, since 0.1.3).
+ * dragon) is skipped too (集团军重型火炮's 【燃烧区域】, since 0.1.3). `noSp`: its
+ * ticks give no hit SP.
  */
-function dmgZone(b, src, x, y, r, life, iv, amount, type = 'arts', kind = 'zone', el = null, elAmount = 0, { noAir = false } = {}) {
+function dmgZone(b, src, x, y, r, life, iv, amount, type = 'arts', kind = 'zone', el = null, elAmount = 0, { noAir = false, noSp = false } = {}) {
   zone(b, { x, y, r, life, iv, kind, pick: (zx, zy, zr) => areaAllies(b, src, zx, zy, zr).filter((u) => !(noAir && u.isFlying)), tick(units) {
     for (const u of units) {
-      hurt(b, src, u, amount, type, { tags: [kind] });
+      hurt(b, src, u, amount, type, { tags: [kind], noSp });
       if (el && elAmount > 0) elem(b, src, u, el, elAmount, { tags: [kind] });
     }
   } });
@@ -663,7 +664,11 @@ const kitRefraction = (ab) => [refraction(T(ab, 'refracting.magic_resistance', '
 
 const kitPrisoner = (freeAll = false) => (ab) => [prisoner(ab, { freeAll })];
 
-const kitDeathSpawn = (extra = []) => (ab) => [deathSpawn(ab.tS['DeadSpawn.enemy_key'], T(ab, 'DeadSpawn.cnt') ?? 0), ...extra];
+/** 磨砻 / 俗心 / 身观 / 清明 / 烹泉 and their stronger versions: DeadSpawn.cnt children, scattered (scatterChildren). */
+const kitDeathSpawn = (extra = []) => (ab) => {
+  const key = ab.tS['DeadSpawn.enemy_key'], cnt = T(ab, 'DeadSpawn.cnt') ?? 0;
+  return [{ death(c, b, e) { if (c.reason === 'killed' && key) scatterChildren(b, e, key, cnt); } }, ...extra];
+};
 
 const kitStun3 = (ab) => [nthAttackStatus(nthOf(ab.sk.stuncombat), 'stun', (ab.sk.stuncombat && ab.sk.stuncombat.bb.stun) || 0, true, ab.sk.stuncombat)];
 

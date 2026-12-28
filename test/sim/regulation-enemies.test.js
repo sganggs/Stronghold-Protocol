@@ -567,6 +567,17 @@ test('each new kit can spawn for a short step without a handler error', () => {
   }
 });
 
+test('“萨科塔之眼” does not steal trait ammo in place of physical damage', () => {
+  const h = fight({ units: [{ chessId: 't_gun', row: 9, col: 6 }] });
+  h.step();
+  const u = h.unit('t_gun');
+  u.trait.ammo = 3;
+  const e = put(h, 'enemy_10084_hlegle', [9, 5], 'FLY');
+  assert.ok(h.runUntil(() => u.trait.ammo < 3 || u.hp < u.s.maxHp, 5));
+  assert.equal(u.trait.ammo, 3);
+  assert.equal(u.s.maxHp - u.hp, e.s.atk);
+});
+
 test('刺胄之弹 / 余音 hits leave out the 补给线 share where the season excludes them (规程), keep it on 下半', () => {
   const D = getData();
   const mods = { hpMul: 2, atkMul: 1, speedMul: 1, supplyHpMul: 1.6 };
@@ -1170,6 +1181,56 @@ test('速射轻弩手 / 劲弩手 直击: three 100 % ATK physical bolts at the 
     assert.equal(bySource(h, e).length, 6, `${key}: the second volley`);
     assert.equal(h.b.errors.length, 0, key);
   }
+});
+
+test('W places up to three C4 charges below half HP', () => {
+  for (const [ratio, count] of [[1, 1], [0.51, 1], [0.5, 3], [0.49, 3]]) {
+    const h = fight({ units: [[9, 3], [9, 7], [11, 5]].map(([row, col], uid) => ({ uid, row, col, chessId: 't_wall' })) });
+    h.step();
+    const e = put(h, 'enemy_1504_cqbw', [9, 5]);
+    e.hp = e.s.maxHp * ratio;
+    h.run(14);
+    const marks = h.eventsOf('fx').filter(ev => ev[1] === 'telegraph' && ev[4].kind === 'c4');
+    assert.equal(marks.length, count);
+  }
+});
+
+test('W: the C4 cooldown of the form she is not in stands still, under 迟钝 too', () => {
+  for (const slow of [1, 0.6]) {
+    const h = fight();
+    h.step();
+    const e = put(h, 'enemy_1504_cqbw', [9, 5]), max = e.s.maxHp;
+    h.b.addBuff(e, { key: 'test:slow', persist: true, mods: { slowDownMul: slow } });
+    const [high, low] = e.mem.ab.list.filter((a) => a.sk?.prefabKey === 'C4' || a.sk === e.mem.ab.sk.C4);
+    h.run(5);
+    assert.ok(near(low.left, 0, 0.05), `${low.left}`);
+    e.hp = max * 0.5;
+    h.run(0.1);
+    const left = high.left;
+    assert.ok(left > 3);
+    h.run(5);
+    assert.ok(near(high.left, left, 0.05), `${high.left}, not ${left}`);
+    assert.equal(h.b.errors.length, 0);
+  }
+});
+
+test('W keeps one C4 cooldown per form: the low-HP one is ready at once, and the other one waits', () => {
+  const h = fight({ units: [[9, 3], [9, 7], [11, 5]].map(([row, col], uid) => ({ uid, row, col, chessId: 't_wall' })) });
+  h.step();
+  const e = put(h, 'enemy_1504_cqbw', [9, 5]), max = e.s.maxHp;
+  const marks = () => h.eventsOf('fx').filter(ev => ev[1] === 'telegraph' && ev[4].kind === 'c4').length;
+  h.run(5);
+  assert.equal(marks(), 0);
+  e.hp = max * 0.5;
+  h.run(4.5);
+  assert.equal(marks(), 3, 'on her next attack');
+  h.run(1);
+  e.hp = max;
+  h.run(2);
+  assert.equal(marks(), 3, 'the first form still has some 4 s to wait');
+  h.run(7);
+  assert.equal(marks(), 4);
+  assert.equal(h.b.errors.length, 0);
 });
 
 test('无畏掷弹兵: once, the first damage while not silenced and not blocked throws four 200 % ATK bombs (1.1 blast), then speed +0.7 and weight −2 (PRTS)', () => {

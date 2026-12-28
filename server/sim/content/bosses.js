@@ -669,16 +669,23 @@ function kitGun(ab, e, b) {
   const setAspd = (b2) => aspdFloor(b2, e, step * P.n);
   const s1 = ab.sk['1'], s2 = ab.sk['2'], s3 = ab.sk['3'];
   const groundTargets = (b2) => allTargets(b2, e).filter((u) => u.ground);
+  // achunt_t_1: every hit of its own (attack, charge, link) adds erosion, also one that was dodged or blocked
+  const erode = (b2, u, o) => elem(b2, e, u, 'erosion', e.s.atk * (T(ab, '1.ep_damage_ratio') ?? 0), o);
   const list = [
     {
-      spawn(b2, e2) { b2.addBuff(e2, { key: 'boss:unblockable', persist: true, flags: { unblockable: true } }); setAspd(b2); },
+      spawn(b2, e2) {
+        b2.addBuff(e2, { key: 'boss:unblockable', persist: true, flags: { unblockable: true } });
+        setAspd(b2);
+        // (a blocked attack still reaches `dealt`, a dodged one does not)
+        b2.on('dodge', (c) => { if (c.cancelled && c.source === e2 && c.dmg.isAttack) erode(b2, c.target); }, { owner: e2 });
+      },
       before(c, b2, e2) { const l = targetsNear(b2, e2, range()); if (l.length) c.targets = [l.sort((p, q) => q.s.def - p.s.def || aggroCmp(p, q))[0]]; }, // 优先攻击防御力最高的单位
       attack(c, b2) {
         const t = c.targets[0];
         if (t === P.last) P.n = Math.min(maxN, P.n + 1); else { P.last = t; P.n = 0; }
         setAspd(b2);
       },
-      dealt(c, b2, e2) { elem(b2, e2, c.target, 'erosion', e2.s.atk * (T(ab, '1.ep_damage_ratio') ?? 0)); }, // 攻击时附带侵蚀损伤
+      dealt(c, b2) { erode(b2, c.target); }, // 攻击时附带侵蚀损伤
       tick(b2, e2, a, dt) {
         const ch = P.charge;
         if (!ch || unbalancedNow(b2, e2)) return;                              // (失衡: no scripted move meanwhile)
@@ -688,7 +695,11 @@ function kitGun(ab, e, b) {
         const arrived = stepToward(e2, t.x, t.y, sp);
         if (!b2.grid.groundPassable(Math.round(e2.y), Math.round(e2.x))) { e2.x = nx; e2.y = ny; }
         // "对进入自身0.35半径范围内的我方单位（包括飞行单位）造成一次…": an area selection (areaAllies)
-        for (const u of areaAllies(b2, e2, e2.x, e2.y, CHARGE_RADIUS)) if (!ch.hit.has(u)) { ch.hit.add(u); hurt(b2, e2, u, e2.s.atk * (T(ab, '3.atk_scale') ?? 1), 'phys'); }
+        for (const u of areaAllies(b2, e2, e2.x, e2.y, CHARGE_RADIUS)) if (!ch.hit.has(u)) {
+          ch.hit.add(u);
+          hurt(b2, e2, u, e2.s.atk * (T(ab, '3.atk_scale') ?? 1), 'phys');
+          erode(b2, u);
+        }
         if (arrived || b2.time >= ch.until || (e2.x === nx && e2.y === ny)) {
           P.charge = null;
           b2.removeBuff(e2, 'boss:charge');
@@ -729,6 +740,7 @@ function kitGun(ab, e, b) {
             // cosmetic fx (round 87): enemy_achunt_chain_hit on each operator this tick already hurts. Before hurt, so a killing tick still names a living target. No state and no RNG.
             b2.fx('achuntHit', { x: u.x, y: u.y, id: e2.id, target: u.id });
             hurt(b2, e2, u, s3.bb.value ?? 0, 'phys', { ignoreSelect: true, tags: ['faithLink'] });
+            erode(b2, u, { ignoreSelect: true, tags: ['faithLink'] });
           }
         }
       },

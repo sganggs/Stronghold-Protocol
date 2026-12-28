@@ -20,12 +20,14 @@ function kitPhalanx(ab, e) {
   }];
 }
 
-function kitHolyGuard(ab) {
+function kitHolyGuard(ab, e0) {
+  const scan = e0.def.raw?.stats?.rawRangeRadius || 1.4;
   const r = T(ab, 'traitAbility.range_radius') ?? 1.1, aspd = T(ab, 'traitAbility.attack_speed') ?? 0;
   return [...kitRefraction(ab), {
     iv: 0.5,
     tick(b, e) {
-      const on = b.enemiesInRadius(e.x, e.y, r).some((o) => /enemy_1175_dushdo/.test(o.defId));
+      // the partner is looked for within the attack range (1.4), the aura reaches `range_radius`
+      const on = b.enemiesInRadius(e.x, e.y, scan).some((o) => /enemy_1175_dushdo/.test(o.defId));
       if (!on) return;
       // a buff aura (auraAllies): no 隐匿 operator, the blocker included (PRTS 作战机制 §隐匿与Buff的关系 — no 无视 note on
       // its page), but an airborne 起飞 one still [ASSUMED, as §21.22's ground-enemy auras]
