@@ -359,6 +359,8 @@ test('迷迭香 感知稳定: a caster picked by two copies holds both ATK bonus
   close(sum(h.unit(3)), 2 * atk, 'the only caster');
   close(sum(h.unit(1)), atk, 'herself');
   close(sum(h.unit(2)), atk, 'herself');
+  h.b.retreat(h.unit(1));
+  close(sum(h.unit(3)), atk, 'the first copy takes hers with her');
   done(h);
 });
 

@@ -85,15 +85,19 @@ function rosmon(bb, chess, def) {
       } },
       { install(battle, unit) { // 感知稳定
         const atk = num(t1.atk);
+        // rosmon_t_2: `independentCharacterSource`, each 迷迭香's own; an aura, gone when she leaves the field
+        const key = `rosmon:stable:${unit.id}`;
+        const drop = () => { for (const a of battle.allyUnits) battle.removeBuff(a, key); };
+        battle.on('death', ({ unit: u }) => { if (u === unit) drop(); }, { owner: unit });
         battle.on('deploy', ({ unit: u }) => {
           if (u !== unit || !atk) return;
           battle.after(0, () => {
             if (!live(unit)) return;
+            drop();
             const casters = opsOf(battle, unit.ownerId).filter((a) => a.def?.profession === 'CASTER');
             const pick = battle.rng.pick(casters);
             if (!pick) return;
-            // rosmon_t_2: `independentCharacterSource`, each 迷迭香's own
-            for (const a of [unit, pick]) battle.addBuff(a, { key: `rosmon:stable:${unit.id}`, mods: { atkPct: atk } });
+            for (const a of [unit, pick]) battle.addBuff(a, { key, mods: { atkPct: atk } });
             battle.fx('link', { x: pick.x, y: pick.y, id: pick.id, src: unit.id });
           }, { owner: unit });
         }, { owner: unit });
