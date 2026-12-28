@@ -952,6 +952,13 @@ function kitEcho(ab, e) {
   ];
 }
 
+/** The one of `list` with the shortest way left to its exit; within 0.1 tile, the first of them. */
+function nearestToExit(b, list) {
+  let best = null, left = Infinity;
+  for (const o of list) { const d = b.remainingDistance(o); if (d < left - 0.1) { best = o; left = d; } }
+  return best;
+}
+
 /** 管 / 弦's attack loop: `acc` s since the last summon, `atk` s since the last attack, no attack before `heldUntil`, `cut`: how often it was stopped. */
 const pipeState = () => ({ acc: 0, atk: Infinity, heldUntil: 0, cut: 0 });   // first strike as soon as it has a target (engine attack rule)
 
@@ -971,7 +978,7 @@ function pipeShots(b, e, P, { targets, wind, n, land, burst = null, first = null
   }, { owner: e });
 }
 
-/** 管 / 弦 core: summon loop, `shots` strikes per attack on its own form of 余音, each hitting the operators within `radius` of it too, skill.
+/** 管 / 弦 core: summon loop, `shots` strikes per attack on the 余音 of its own form nearest to its exit, each hitting the operators within `radius` of it too, skill.
  *  With no 余音 of its form on the field the attack goes to one operator (blocker → taunt → latest deployed) in the same way. */
 function pipeCore(ab, e, b, tpl, P, { form, prefix, shots, radius }) {
   // ON_BUFF_TRIGGER filters HP GE literal 0 (prefix null), so the template's low_hp branch never runs.
@@ -993,7 +1000,7 @@ function pipeCore(ab, e, b, tpl, P, { form, prefix, shots, radius }) {
       // the attack interval is whole frames (units.js frameInterval, §37.521): within 1e-9 of it is it, as attackCountdown
       // (ai.js) — thirty additions of 1/30 fall a few ulps short of 1 s, and the strike came a frame late
       if (P.atk < e2.s.interval - 1e-9 || b2.time < P.heldUntil) return;
-      const echo = b2.rng.pick(echoesOf(b2, form));              // 优先攻击…形态余音
+      const echo = nearestToExit(b2, echoesOf(b2, form));        // 优先攻击…形态余音
       const t = echo ?? byPriority(e2, allTargets(b2, e2))[0];
       if (!t) return;
       P.atk = 0;

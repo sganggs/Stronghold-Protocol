@@ -315,6 +315,20 @@ test('假想敌：管 / 弦: with no 余音 of its form the attack goes to the l
   }
 });
 
+test('假想敌：管 / 弦: of several 余音 of its form the attack goes to the one nearest to its exit', () => {
+  for (const [key, form] of [['enemy_9021_acduml', 'dark'], ['enemy_9022_acdumm', 'gold']]) {
+    const h = field();
+    const walk = (x) => h.spawn('enemy_9023_acdums', { pos: [9, x], route: { motion: 'WALK', start: [9, x], end: [9, 2] }, mods: { speedMul: 0 } });
+    const echoes = [walk(8), walk(4), walk(6)], e = put(h, key, [9, 11]), hit = [];
+    for (const o of echoes) bossesMod.setEchoForm(h.b, o, form);
+    const fx = h.b.fx.bind(h.b);
+    h.b.fx = (kind, o) => { if (kind === 'beam' && o.from === e.id) hit.push(o.to); return fx(kind, o); };
+    ticks(h, () => hit.length === 1);
+    assert.equal(hit[0], echoes[1].id, key);
+    assert.equal(h.b.errors.length, 0);
+  }
+});
+
 test('盐风主教昆图斯: the two highest-DEF operators as the swing starts are hit, 0.4 s after the strike, by the attack of that moment', () => {
   const h = field({ units: [{ chessId: 't_wall', row: 9, col: 3 }, { chessId: 't_def', row: 9, col: 5 }, { chessId: 't_def2', row: 11, col: 5 }] });
   const e = put(h, 'enemy_1521_dslily', [9, 10]), [low, a, b] = h.allies(), hits = [];
