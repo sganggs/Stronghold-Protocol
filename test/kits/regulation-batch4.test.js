@@ -163,7 +163,7 @@ test('烈夏: S1 attack speed, S2 opens a ready student and the aura', (t) => {
   const a = s1.unit(1);
   assert.equal(a.skill.activate('manual'), true);
   near(a.s.atk, 548 * 1.27);
-  assert.equal(a.s.aspd, 125);
+  assert.equal(a.s.aspd, 125 + 13, 'the skill and her own talent, from its first tick');
 
   const h = fight('char_194_leto', {
     skill: 1, col: 4, enemies: false,
@@ -179,7 +179,7 @@ test('烈夏: S1 attack speed, S2 opens a ready student and the aura', (t) => {
   assert.equal(leto.profile.rangedScale, 1);
   assert.equal(leto.skill.spec.targeting.maxTargets, 2);
   h.run(0.4);
-  const key = `leto:rush:${leto.id}`;
+  const key = 'leto:rush';
   assert.equal(leto.findBuff(key).mods.aspd, 13);
   assert.equal(glass.findBuff(key).mods.aspd, 13);
 });

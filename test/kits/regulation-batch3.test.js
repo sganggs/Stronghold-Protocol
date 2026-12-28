@@ -142,7 +142,7 @@ test('慕斯: double hit, S1 atk debuff, S2 atk/def, elite ASPD only while block
     const u = h.unit(1);
     assert.ok(h.runUntil(() => u.stats.attacks >= 1, 3));
     const e = h.enemy('enemy_b3');
-    const deb = e.findBuff('frncat:s1');
+    const deb = e.buffs.find((b) => b.key.startsWith('frncat:s1:'));
     assert.ok(deb, 'S1 debuff');
     close(deb.mods.atkPct, num(s1['frncat_s_1[debuff].atk']));
     assert.equal(e.blockedBy, null);

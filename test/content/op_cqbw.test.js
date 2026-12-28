@@ -344,7 +344,7 @@ test('T1 设伏: 10 s after each deployment 60 % physical and arts dodge, taunt 
   done(h);
 });
 
-test('T2 落井下石: a stunned enemy in her range takes ×1.21 physical damage from anyone (×1.27 with ART-X stage 3); not arts, not unstunned, not frozen, not outside her range; two W keep the strongest', () => {
+test('T2 落井下石: a stunned enemy in her range takes ×1.21 physical damage from anyone (×1.27 with ART-X stage 3); not arts, not unstunned, not frozen, not outside her range; two W multiply', () => {
   for (const f of FORMS_ALL) {
     const [tier, elite, mod] = f;
     const x3 = elite && mod === X && tier === 6;
@@ -372,7 +372,7 @@ test('T2 落井下石: a stunned enemy in her range takes ×1.21 physical damage
   h.step();
   const e = h.spawn('enemy_dummy', { pos: [10, 7] });
   h.b.applyStatus(e, 'stun', { duration: 5 });
-  approx(h.b.dealDamage(null, e, { amount: 1000, type: 'phys', canDodge: false }), 1270, 'two W: ×1.27, not ×1.21 × 1.27');
+  approx(h.b.dealDamage(null, e, { amount: 1000, type: 'phys', canDodge: false }), 1000 * 1.21 * 1.27, 'two W: ×1.21 × 1.27');
   checkInvariants(h.b);
 });
 

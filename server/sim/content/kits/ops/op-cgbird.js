@@ -33,6 +33,7 @@
 //   屏障 of atk_scale × her ATK for duration s that absorbs arts damage only (buff shieldType 'arts', attack/effects.js
 //   injuryEffects) and RES +magic_resistance (flat) while one of her barriers lasts (op-shining.js grantBarrier: each
 //   barrier its own timer, older ones first, the RES bonus not stacking) [ASSUMED: the bonus goes with the last barrier].
+//   Two 夜莺 each give their own bonus (cgbird_s_2: `independentCharacterSource`).
 // - S3 圣域 (MANUAL, 60 s, data ACTIVE_RANGE on its y-4 — the owner's rule: an injured ally inside it): range y-4 while it
 //   runs, ATK +atk; every ally in that range RES +magic_resistance (×(1 + v): "法术抗性+105%") and dodgeArts prob
 //   ("获得20%的法术闪避"), refreshed every 0.2 s.
@@ -96,7 +97,7 @@ export default {
           onHit({ battle, unit, target }) {
             if (!target || target.side !== 'ally') return;
             grantBarrier(battle, unit, target, {
-              key: 'cgbird:barrier', statKey: 'cgbird:barrierRes', shield: unit.s.atk * num(b2.atk_scale),
+              key: `cgbird:barrier:${unit.id}`, statKey: `cgbird:barrierRes:${unit.id}`, shield: unit.s.atk * num(b2.atk_scale),
               duration: num(b2.duration), mods: { resFlat: num(b2.magic_resistance) }, shieldType: 'arts',
             });
           },

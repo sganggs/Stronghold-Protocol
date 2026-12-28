@@ -1,8 +1,9 @@
 // server/sim/content/kits/ops/chess_char_6_06-pepe.js — 佩佩 (char_4058_pepe) kit, tier 6.
 // Conventions of the tier-6 kits: ../shared/tier6.js; kit contract and rules: ../README.md.
 
+import { installHeldAura } from '../shared/heldAura.js';
 import {
-  num, tbb, live, selectedSkill, batOf, skillGridOf, hasAbnormal, cleanseAbnormal, aura,
+  num, tbb, live, selectedSkill, batOf, skillGridOf, hasAbnormal, cleanseAbnormal,
 } from '../shared/tier6.js';
 
 // ------------------------------------------------------------------------------------------------------------------
@@ -94,10 +95,11 @@ function pepe(bb, chess, def) {
           if (killer === unit && victim.side === 'enemy' && unit.skill?.active) unit.mem.pepeKills = (unit.mem.pepeKills || 0) + 1;
         }, { owner: unit });
       } },
-      { install(battle, unit) { // 弥漫莲香: every 近卫 op ATK +16 %
+      { install(battle, unit) { // 弥漫莲香: every 近卫 op ATK +16 % while she is on the field; the highest of two 佩佩
         const atk = num(t1.atk);
-        if (atk) aura(battle, unit, 0.5, () => {
-          for (const a of battle.allyUnits) if (live(a) && a.kind === 'op' && a.def?.profession === 'WARRIOR') battle.addBuff(a, { key: 'pepe:lotus', mods: { atkPct: atk }, duration: 0.75, refresh: 'replace' });
+        if (atk) installHeldAura(battle, unit, {
+          key: 'pepe:lotus', effect: { mods: { atkPct: atk } }, rank: atk,
+          covers: (a) => live(unit) && live(a) && a.kind === 'op' && a.def?.profession === 'WARRIOR',
         });
       } },
       { install(battle, unit) { // elite module: ≥ cnt enemies in the splash area ⇒ this attack's ATK × atk_scale_e, before DEF

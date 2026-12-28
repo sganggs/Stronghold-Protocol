@@ -117,14 +117,14 @@ test('精准投放 without a placed piece: the 指挥中心 comes on the tactica
   assert.ok(r.h.b.isReservedTile(10, 6), 'its tile kept');
   r.u.skill.gainSp(999);
   r.h.run(0.5);
-  assert.equal(r.h.unit(3).findBuff(`${S2_KEY}:${r.u.id}`), null, 'no 援军 while it is down (角峰 in its range unmarked)');
+  assert.equal(r.h.unit(3).findBuff(S2_KEY), null, 'no 援军 while it is down (角峰 in its range unmarked)');
   r.h.run(refresh - 0.6);
   assert.ok(!r.t.alive, 'still down before 15 s');
   r.h.run(0.3);
   assert.ok(r.t.alive && r.t.tileR === 10 && r.t.tileC === 6, 'back on its tile after 15 s');
   approx(r.t.hp, r.t.s.maxHp, 'at full HP');
   r.h.run(0.2);
-  assert.ok(r.h.unit(3).findBuff(`${S2_KEY}:${r.u.id}`), '角峰 marked again (S2 runs)');
+  assert.ok(r.h.unit(3).findBuff(S2_KEY), '角峰 marked again (S2 runs)');
   // her leaving: withdrawn for good; her redeploy: a new one on the board tile
   r.h.b.kill(r.u, null);
   assert.ok(!r.t.alive && r.t.removed, 'withdrawn with her (no 战术点形态)');
@@ -215,7 +215,7 @@ test('S2 模型扩展: +cost DP at once and 15 one per 2 s; ATK +atk, 2 targets;
     h.run(0.2);
     assert.deepEqual([t.s.blockCnt, yak.s.blockCnt], [3, yakBlock + 1], `${label(f)}: 援军 block +1`);
     approx(yak.s.def - yakDef, yak.base.def * sk.bb.def, `${label(f)}: 援军 DEF +${sk.bb.def * 100} %`, 1e-3);
-    assert.equal(texas.findBuff(`${S2_KEY}:${u.id}`), null, `${label(f)}: not outside the x-4`);
+    assert.equal(texas.findBuff(S2_KEY), null, `${label(f)}: not outside the x-4`);
     // an enemy blocked by 角峰 outside her 3-3? (11,7) is inside it; one blocked by the 指挥中心 and two more in range: 2 targets
     const es = [h.spawn('enemy_dummy', { pos: [10, 6] }), h.spawn('enemy_dummy', { pos: [9, 5] }), h.spawn('enemy_dummy', { pos: [11, 5] })];
     const n0 = h.hooksOf('attack').length;
@@ -228,6 +228,7 @@ test('S2 模型扩展: +cost DP at once and 15 one per 2 s; ATK +atk, 2 targets;
     const d0 = dpOf(h);
     h.b.kill(yak, null);
     h.b.redeploy(yak, { free: true });
+    h.step();
     approx(dpOf(h) - d0, Math.ceil(yak.base.cost * 0.4), `${label(f)}: ceil(40 % × ${yak.base.cost})`);
     const d1 = dpOf(h);
     h.b.kill(podego, null);
@@ -240,7 +241,7 @@ test('S2 模型扩展: +cost DP at once and 15 one per 2 s; ATK +atk, 2 targets;
     const periodic = log.filter(([tt]) => tt > t0 + 0.5 && tt <= t0 + 30.05).filter(([, d]) => d === 1);
     assert.equal(periodic.length, 15, `${label(f)}: 15 DP over the skill`);
     approx(periodic[0][0] - t0, 2, `${label(f)}: one per 2 s`, 0.06);
-    assert.equal(t.findBuff(`${S2_KEY}:${u.id}`), null, `${label(f)}: the 援军 buff ends with it`);
+    assert.equal(t.findBuff(S2_KEY), null, `${label(f)}: the 援军 buff ends with it`);
     assert.equal(u.extraRangeKeys, null, `${label(f)}: no extra range after`);
     done(h);
   }

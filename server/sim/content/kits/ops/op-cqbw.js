@@ -26,7 +26,8 @@
 //   shield absorbs is one [ASSUMED]).
 // - T2 落井下石 "攻击范围内的敌人在被晕眩时受到的物理伤害+18%" (full potential: +21%; cqbw_t_2 on the enemies of her range:
 //   ON_TAKE_DAMAGE, STUNNED, DamageScale PHYSICAL): any physical damage, whoever deals it, on an enemy standing in her
-//   attack range while it is 晕眩 (the catalogue stun — not 冻结 / 浮空) ×damage_scale; two W keep the strongest (同名 buff).
+//   attack range while it is 晕眩 (the catalogue stun — not 冻结 / 浮空) ×damage_scale, once per W whose range it
+//   stands in (`independentCharacterSource`).
 //   ART-X stage 2+ (+27 % at stage 3, full potential) adds "击倒敌人时获得1点技力" — PRTS 修正 "被自身的远程攻击击倒时" and
 //   备注 "当受天赋影响的单位被W的弹道（包括D12的炸弹）击倒，W将恢复1点技力（无视阻回）…当此面向敌击倒敌人时，不论该敌人是否受天赋效果
 //   影响，也会令W获得1点技力（无视阻回）": +sp SP (forced) when her projectile — a normal attack, 红桃K, a D12 bomb — knocks out an
@@ -90,8 +91,6 @@ const MINE_TAG = 'cqbw:mine';
 const D12_TAG = 'cqbw:d12';
 const GROUND = Object.freeze({ canHitFly: false });
 const AIR = Object.freeze({ canHitFly: true });
-/** 落井下石's factor already applied to a damage instance (two W on one field keep the strongest). */
-const STUN_SCALED = new WeakMap();
 
 const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 /** Talent of data index `i` of the composed record (ART-Y's hidden talent 2 has no name). */
@@ -296,10 +295,7 @@ export default {
             battle.on('hit', (ctx) => {
               const e = ctx.target, d = ctx.dmg;
               if (!e || e.side !== 'enemy' || d.type !== 'phys' || !up(unit) || !stunned(e) || !bodyInRange(e, unit.rangeKeySet)) return;
-              const prev = STUN_SCALED.get(d) ?? 1;
-              if (!(scale > prev)) return;
-              d.mul *= scale / prev;
-              STUN_SCALED.set(d, scale);
+              d.mul *= scale;
             }, { owner: unit });
           }
           if (sp > 0) {

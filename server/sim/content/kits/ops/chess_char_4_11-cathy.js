@@ -2,7 +2,9 @@
 // Conventions of the tier-4 kits: ../shared/tier4.js; kit contract and rules: ../README.md.
 
 import { CAT_SHIELD_KEY } from '../../tokens.js';
-import { AURA, num, whileDeployed, pulse, alt, withDefaults } from '../shared/tier4.js';
+import { installHeldAura } from '../shared/heldAura.js';
+import { up } from '../shared/tier1.js';
+import { num, alt, withDefaults } from '../shared/tier4.js';
 
 export default withDefaults({
   // ===== 凯瑟琳 (craftsman) S2 战火淬炼 — stops attacking, HP/DEF up, devices give 6 %/s shields; talent 定向支援信号
@@ -18,12 +20,13 @@ export default withDefaults({
         kind: 'passive',
         mods: { atkPct: num(bb.s1_atk), defPct: num(bb.s1_def) },
         onStart({ battle, unit }) {
-          unit.mem.forgeAura?.cancel();
-          unit.mem.forgeAura = whileDeployed(battle, unit, AURA, () => {
-            for (const a of battle.allies(unit.ownerId)) {
-              if (a === unit || a.kind !== 'op' || !a.findBuff(CAT_SHIELD_KEY)) continue;
-              pulse(battle, a, `cathy:forge:${unit.id}`, { atkPct: num(bb.s1_atk), defPct: num(bb.s1_def) });
-            }
+          if (unit.mem.forgeAura) return;
+          unit.mem.forgeAura = true;
+          // cathy_s_1[attr], `overrideType` UNIQUE: one per operator for every 凯瑟琳, the first one's until it ends; the
+          // other's comes once the operator gets a device shield anew. A 凯瑟琳 with this skill always holds her own (`mods`)
+          installHeldAura(battle, unit, {
+            key: 'cathy:forge', unique: true, effect: { mods: { atkPct: num(bb.s1_atk), defPct: num(bb.s1_def) } },
+            covers: (a) => up(unit) && !a.mem.forgeAura && a.kind === 'op' && a.ownerId === unit.ownerId && up(a) && !!a.findBuff(CAT_SHIELD_KEY),
           });
         },
       }),

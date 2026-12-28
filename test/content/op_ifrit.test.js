@@ -131,8 +131,8 @@ test('S2 炎爆 (AUTO, 2 / 3 charges, data DEFAULT): the next attack hits her wh
     for (const c of hits) assert.equal(c.dmg.isSkill, true);
     approx(hits.find((c) => c.target === b).amount, u.s.atk * sk.bb.atk_scale, `T${tier}: ${sk.bb.atk_scale * 100} % on the flyer`);
     approx(a.s.def, 300 + sk.bb.def < 0 ? 0 : 300 + sk.bb.def, `T${tier}: DEF cut`);
-    assert.equal(off.findBuff('ifrit:pyroDef'), null, `T${tier}: off the line`);
-    assert.ok(a.findBuff('ifrit:pyroBurn') && b.findBuff('ifrit:pyroBurn'), `T${tier}: both burn`);
+    assert.equal(off.findBuff(`ifrit:pyroDef:${u.id}`), null, `T${tier}: off the line`);
+    assert.ok(a.findBuff(`ifrit:pyroBurn:${u.id}`) && b.findBuff(`ifrit:pyroBurn:${u.id}`), `T${tier}: both burn`);
     // the burn: 3 ticks of 33 % of her current ATK; she leaves the field after the first one
     h.runUntil(() => tagged(h, u, 'ifrit:burn').filter((c) => c.target === b).length >= 1, 2);
     const atkNow = u.s.atk;
@@ -142,7 +142,7 @@ test('S2 炎爆 (AUTO, 2 / 3 charges, data DEFAULT): the next attack hits her wh
     assert.equal(burns.length, 3, `T${tier}: 3 ticks`);
     approx(burns[0].amount, atkNow * 0.33, `T${tier}: 33 % ATK arts`);
     for (const c of burns) { assert.deepEqual([c.type, c.dmg.canDodge], ['arts', false]); assert.ok(c.t - t0 <= 3.05, `T${tier}: within 3 s`); }
-    assert.equal(a.findBuff('ifrit:pyroDef'), null, `T${tier}: DEF cut over after 3 s`);
+    assert.equal(a.findBuff(`ifrit:pyroDef:${u.id}`), null, `T${tier}: DEF cut over after 3 s`);
     done(h);
   }
 });

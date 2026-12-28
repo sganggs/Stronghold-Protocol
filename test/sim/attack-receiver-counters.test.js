@@ -188,7 +188,7 @@ function markFixture() {
   enemy.y = 10;
   assert.ok(source.skill.activate('test', { free: true }));
   f.h.begun(source);
-  assert.ok(enemy.findBuff(`mlynar:mark:${source.id}`));
+  assert.ok(enemy.findBuff('mlynar:mark'));
   return f;
 }
 
@@ -224,7 +224,7 @@ for (const attackType of ['NORMAL', 'SPLASH', 'NONE', 'BUFF', 'ADDITION']) {
 for (const defence of ['dodge', 'block', 'barrier']) {
   test(`Mlynar S3 observes earlier ${defence} and preserves acquired aura lifetime`, () => {
     const { b, source, receiver, enemy } = markFixture();
-    const key = `mlynar:mark:${source.id}`, held = enemy.findBuff(key);
+    const key = 'mlynar:mark', held = enemy.findBuff(key);
     b.emit('tick', { dt: 0 });
     assert.equal(enemy.findBuff(key), held);
     b.addBuff(enemy, { key: 'earlier', injuryPriority: 3000,

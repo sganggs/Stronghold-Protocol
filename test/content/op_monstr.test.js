@@ -211,8 +211,8 @@ test('T2 战术协同: each heal of hers gives its target and her ASPD +22 for 1
     setHp(yak, 0.3);
     const n0 = log.length;
     assert.ok(h.runUntil(() => healsOf(log, u, n0).length > 0, 4), label(f));
-    assert.deepEqual([yak.findBuff('talent:monstr:aspd')?.mods, u.findBuff('talent:monstr:aspd')?.mods], [{ aspd: 22 }, { aspd: 22 }], `${label(f)}: target and herself`);
-    approx(yak.findBuff('talent:monstr:aspd').timeLeft, 10, `${label(f)}: 10 s`, 0.05);
+    assert.deepEqual([yak.findBuff(`talent:monstr:aspd:${u.id}`)?.mods, u.findBuff(`talent:monstr:aspd:${u.id}`)?.mods], [{ aspd: 22 }, { aspd: 22 }], `${label(f)}: target and herself`);
+    approx(yak.findBuff(`talent:monstr:aspd:${u.id}`).timeLeft, 10, `${label(f)}: 10 s`, 0.05);
     assert.equal(yak.s.aspd, yak.base.aspd + 22, label(f));
     // S2 (an enemy in her y-2): ×talent_scale
     h.spawn('enemy_dummy', { pos: [11, 6] });
@@ -221,8 +221,8 @@ test('T2 战术协同: each heal of hers gives its target and her ASPD +22 for 1
     setHp(yak, 0.3);
     const n1 = log.length;
     assert.ok(h.runUntil(() => healsOf(log, u, n1).some((c) => c.target === yak), 6), label(f));
-    approx(yak.findBuff('talent:monstr:aspd').mods.aspd, 22 * s2.bb.talent_scale, `${label(f)}: ×${s2.bb.talent_scale}`);
-    approx(u.findBuff('talent:monstr:aspd').mods.aspd, 22 * s2.bb.talent_scale, `${label(f)}: herself too`);
+    approx(yak.findBuff(`talent:monstr:aspd:${u.id}`).mods.aspd, 22 * s2.bb.talent_scale, `${label(f)}: ×${s2.bb.talent_scale}`);
+    approx(u.findBuff(`talent:monstr:aspd:${u.id}`).mods.aspd, 22 * s2.bb.talent_scale, `${label(f)}: herself too`);
     done(h);
   }
 });

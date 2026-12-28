@@ -3,6 +3,7 @@
 // traitMods. Neither is repeated. The student list is the same set as op-poca.js (character_table teamId student).
 
 import { num, talentBb, up } from '../shared/tier1.js';
+import { installHeldAura } from '../shared/heldAura.js';
 import { kitSkills, posDur } from '../shared/version.js';
 
 const S1 = 'skcom_quickattack[3]';
@@ -45,15 +46,11 @@ function leto(_bb, chess, def) {
     skills, skill,
     install(battle, unit) {
       if (!(aspd > 0)) return;
-      const key = `leto:rush:${unit.id}`;
-      battle.every(0.25, () => {
-        const on = up(unit) && !!(unit.skill && unit.skill.active && unit.skill.isTimed);
-        for (const a of battle.allyUnits) {
-          if (!isStudent(a) || !up(a)) continue;
-          if (on) battle.addBuff(a, { key, mods: { aspd }, duration: 0.45, refresh: 'replace', source: unit, tags: ['talent'] });
-          else if (a.findBuff(key)) battle.removeBuff(a, key);
-        }
-      }, { owner: unit });
+      // one per student for every 烈夏 (leto_t_1), the highest; it goes with her or her skill
+      installHeldAura(battle, unit, {
+        key: 'leto:rush', effect: { mods: { aspd }, tags: ['talent'] }, rank: aspd,
+        covers: (a) => up(unit) && !!(unit.skill && unit.skill.active && unit.skill.isTimed) && isStudent(a) && up(a),
+      });
     },
   };
 }

@@ -317,10 +317,10 @@ test('烛煌 S1 炙手之援: the highest-max-HP op in range carries a fire aura
     h.step();
     cast(h, u);
     h.castHits(u);
-    const aura = big.findBuff(`blaze2:aid:${u.id}`);
+    const aura = big.findBuff('blaze2:aid');
     assert.ok(aura, 'on the highest max HP op');
     approx(aura.timeLeft, bb.max_duration, 'duration', 0.02);
-    assert.ok(!small.findBuff(`blaze2:aid:${u.id}`));
+    assert.ok(!small.findBuff('blaze2:aid'));
     const e = h.b.enemies[0];
     assert.ok(h.runUntil(() => tagged(h, u, 'blazeAid', e).length >= 4, 5));
     const arts = tagged(h, u, 'blazeAid', e).filter((c) => c.type === 'arts');
@@ -329,9 +329,30 @@ test('烛煌 S1 炙手之援: the highest-max-HP op in range carries a fire aura
     approx(burn[0].amount, arts[0].amount * bb.element_multiplier, '灼燃损伤');
     mute(h, u);
     h.run(bb.max_duration);
-    assert.equal(big.findBuff(`blaze2:aid:${u.id}`), null, 'ends');
+    assert.equal(big.findBuff('blaze2:aid'), null, 'ends');
     done(h);
   }
+});
+
+test('烛煌 S1 炙手之援: the aura burns for the ATK she had when it went on, whatever her ATK is later', () => {
+  const id = 'chess_char_5_03_a';
+  const h = run({
+    defs: { enemies: { enemy_dummy: dummy('enemy_dummy') }, chess: { t_big: ally('t_big', { stats: { maxHp: 30000 } }) } },
+    units: [entry(id, 'skchr_blaze2_1', { row: 10, col: 3 }), { chessId: 't_big', row: 10, col: 5 }],
+    enemies: [{ key: 'enemy_dummy', pos: [10, 6] }],
+  });
+  const u = sel(h, id, 'skchr_blaze2_1'), big = h.unit('t_big');
+  h.step();
+  cast(h, u);
+  h.castHits(u);
+  assert.ok(big.findBuff('blaze2:aid'));
+  const atk = u.s.atk;
+  h.b.addBuff(u, { key: 'test:atk', mods: { atkPct: 1 } });
+  assert.ok(u.s.atk > atk * 1.5, 'her ATK is higher now');
+  const n = tagged(h, u, 'blazeAid').length;
+  assert.ok(h.runUntil(() => tagged(h, u, 'blazeAid').length > n, 3));
+  approx(tagged(h, u, 'blazeAid')[n].amount, atk * bbOf(u).atk_scale, 'the ATK of the cast');
+  done(h);
 });
 
 test('烛煌 S2 沸血燎原: BAT +0.9 s, ATK +, 3 targets, −5 % max HP per attack, burning tiles slow −50 % and burn per second', () => {
@@ -354,7 +375,7 @@ test('烛煌 S2 沸血燎原: BAT +0.9 s, ATK +, 3 targets, −5 % max HP per at
     approx(u.hp, u.s.maxHp * (1 - attacks(h, u, (c) => c.isSkill).length * bb['attack@hp_ratio']), 'HP loss per attack', 1e-3);
     const e = a.targets[0];
     h.run(1.3);
-    const g = e.findBuff(`blaze2:ground:${u.id}`);
+    const g = e.findBuff('blaze2:ground');
     assert.ok(g, 'standing on a burning tile');
     approx(g.mods.moveMul, 1 + bb.move_speed);
     const ground = tagged(h, u, 'blazeGround', e);
@@ -363,9 +384,41 @@ test('烛煌 S2 沸血燎原: BAT +0.9 s, ATK +, 3 targets, −5 % max HP per at
     approx(burn.amount, arts.amount * bb.element_damage_scale, 'ground 灼燃');
     assert.ok(h.runUntil(() => !u.skill.active, 60));
     h.run(0.6);
-    assert.equal(e.findBuff(`blaze2:ground:${u.id}`), null, 'the tiles go out with the skill');
+    assert.equal(e.findBuff('blaze2:ground'), null, 'the tiles go out with the skill');
     done(h);
   }
+});
+
+test('烛煌 S2 沸血燎原: the burning ground hits an enemy as it steps on, then every second of its own; stepping off ends it', () => {
+  const id = 'chess_char_5_03_a';
+  const h = run({
+    defs: { enemies: { enemy_dummy: dummy('enemy_dummy') } },
+    units: [entry(id, 'skchr_blaze2_2', { row: 10, col: 4 })],
+    enemies: [{ key: 'enemy_dummy', pos: [10, 5] }],
+  });
+  const u = sel(h, id, 'skchr_blaze2_2'), a = h.b.enemies[0];
+  h.step();
+  cast(h, u);
+  const arts = (e) => tagged(h, u, 'blazeGround', e).filter((c) => c.type === 'arts').map((c) => c.t);
+  assert.ok(h.runUntil(() => arts(a).length > 0, 8));
+  h.b.addBuff(u, { key: 'test:disarm', flags: { disarm: true } });   // no further tiles
+  h.run(0.4);
+  const b = h.spawn('enemy_dummy', { pos: [10, 8] });
+  h.run(0.3);
+  assert.equal(arts(b).length, 0, 'off the fire');
+  const on = (e, col) => { e.x = col; return h.b.time; };
+  const t0 = on(b, 5);
+  h.run(2.1);
+  const near = (got, want) => { assert.equal(got.length, want.length, `${got}`); got.forEach((t, i) => assert.ok(Math.abs(t - want[i]) < 0.05, `${t} vs ${want[i]}`)); };
+  near(arts(b), [t0, t0 + 1, t0 + 2]);
+  near(arts(a), [0, 1, 2, 3].map((k) => arts(a)[0] + k).filter((t) => t <= h.b.time + 1e-9));
+  on(b, 8);
+  h.run(1.3);
+  assert.equal(arts(b).length, 3, 'off it: no hit');
+  const t1 = on(b, 5);
+  h.run(0.2);
+  near(arts(b).slice(3), [t1]);
+  done(h);
 });
 
 test('烛煌 / 妮芙 module PRI-Y: SP +0.2/s while an enemy in range is in an element burst, and no ×1.1 burst damage', () => {

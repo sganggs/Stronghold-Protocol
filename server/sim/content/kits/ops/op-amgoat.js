@@ -31,7 +31,8 @@
 //   `duration` s first, then an explosion of radius 1.5 around it (a 中点判定 splash) dealing atk_scale × ATK arts to
 //   every enemy in it, the main target included, each of the others then getting the same RES cut, and last
 //   atk_scale_2 × ATK arts to the main target again (the PRTS 备注's order; it names the main target's cut only as
-//   coming first, so the others' cut follows their hit [ASSUMED]; the cut is "同名效果取最高" through applyStrongest).
+//   coming first, so the others' cut follows their hit [ASSUMED]; amgoat_s_2 is `independentCharacterSource`: the cuts of two
+//   艾雅法拉 multiply).
 //   The explosion reaches air units and skips enemies an area effect cannot select (foesInRadius); like the engine's
 //   profession splash it can be dodged.
 // - S3 火山 (MANUAL, 15 s): ATK +atk, attack interval base_attack_time (−1.1 s flat on her 1.6 s), the attack range x-3
@@ -90,7 +91,7 @@ export default {
     const s2 = skillRec(chess, S2), s3 = skillRec(chess, S3);
     const mr = num(b2.magic_resistance), resDur = num(b2.duration);
     const resCut = (battle, unit, e) => {
-      if (e && e.alive && mr) battle.applyStrongest(e, 'amgoat:ignite', { duration: resDur, value: mr, mods: (v) => ({ resMul: Math.max(0, 1 + v) }), source: unit });
+      if (e && e.alive && mr) battle.applyStrongest(e, `amgoat:ignite:${unit.id}`, { duration: resDur, value: mr, mods: (v) => ({ resMul: Math.max(0, 1 + v) }), source: unit });
     };
     const maxLava = Math.max(1, Math.floor(num(b3['attack@max_target'], 1)));
     return {

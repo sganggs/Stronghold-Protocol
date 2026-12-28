@@ -19,8 +19,9 @@ function frncat(_bb, chess, def) {
           const deb = num(sbb['frncat_s_1[debuff].atk']);
           const dur = num(sbb['frncat_s_1[debuff].duration']);
           if (!target?.alive || !deb || !(dur > 0)) return;
+          // frncat_s_1[debuff]: `independentCharacterSource`
           battle.addBuff(target, {
-            key: 'frncat:s1', duration: dur, mods: { atkPct: deb }, refresh: 'replace', source: unit, tags: ['skill'],
+            key: `frncat:s1:${unit.id}`, duration: dur, mods: { atkPct: deb }, refresh: 'replace', source: unit, tags: ['skill'],
           });
         },
       },

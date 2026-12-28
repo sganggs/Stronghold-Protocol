@@ -1,9 +1,9 @@
 // server/sim/content/kits/ops/ver-sidero.js — 铸铁 (char_333_sidero), 规程·序列Ⅰ.
 // Arts-fighter damage type stays with the profession. [ASSUMED] the kill count is per deployment: a new
-// deployment starts it over and drops the ASPD already earned. The module's arts fragile is refreshed on
-// enemies she is blocking. S2's recovery is 生命回复速度, not a heal.
+// deployment starts it over and drops the ASPD already earned. The module's arts fragile is held on
+// the enemies she is blocking: renewed every tick, gone in the next one. S2's recovery is 生命回复速度, not a heal.
 
-import { num, talentBb, traitBb, up } from '../shared/tier1.js';
+import { num, talentBb, traitBb, up, PROTECT_TICK_HOLD } from '../shared/tier1.js';
 import { gridOf, kitSkills, posDur, resistValue } from '../shared/version.js';
 
 const S1 = 'skcom_heal_self[3]';
@@ -58,11 +58,11 @@ function sidero(_bb, chess) {
       if (tb.damage_scale != null) {
         const fragile = num(tb.damage_scale, 1) - 1;
         if (fragile > 0) {
-          battle.every(0.25, () => {
+          battle.on('tick', () => {
             if (!up(unit) || !unit.blocking?.length) return;
             for (const e of unit.blocking) {
               if (e.blockedBy === unit && e.alive) {
-                battle.applyStatus(e, 'artsFragile', { value: fragile, duration: 0.4, source: unit });
+                battle.applyStatus(e, 'artsFragile', { value: fragile, duration: PROTECT_TICK_HOLD, source: unit });
               }
             }
           }, { owner: unit });

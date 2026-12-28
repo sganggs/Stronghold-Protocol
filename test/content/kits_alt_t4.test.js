@@ -204,7 +204,7 @@ test('莫斯提马 S1 攻击力强化·γ型: ATK +45 %/+60 %; talent 2 slow is 
     assert.ok(u.skill.activate('test', { free: true }));
     h.run(0.5);
     approx(u.s.atk, u.base.atk * (1 + bb.atk), 1e-6, `${id} ATK`);
-    approx(e.findBuff(`mostma:slow:${u.id}`).mods.moveMul, 1 + t1.move_speed, 1e-9, 'plain talent slow');
+    approx(e.findBuff('mostma:slow').mods.moveMul, 1 + t1.move_speed, 1e-9, 'plain talent slow');
     approx(u.skill.timeLeft, D(id, 0).skill.duration - 0.5, 0.05);
   }
 });
@@ -553,11 +553,11 @@ test('凯瑟琳 S1 岁月锻打: passive ATK/DEF up for her and every operator h
     approx(u.s.atk, u.base.atk * (1 + bb.s1_atk), 1e-6, `${id} own ATK`);
     approx(u.s.def, u.base.def * (1 + bb.s1_def), 1e-6, 'own DEF');
     for (const a of [hs, ins]) {
-      const f = a.findBuff(`cathy:forge:${u.id}`);
+      const f = a.findBuff('cathy:forge');
       assert.equal(!!f, !!a.findBuff('cathy:shield'), `${a.name}: forge buff iff device shield`);
       if (f) approx(f.mods.atkPct, bb.s1_atk, 1e-9);
     }
-    assert.ok(hs.findBuff(`cathy:forge:${u.id}`), 'the shielded blocker gets it');
+    assert.ok(hs.findBuff('cathy:forge'), 'the shielded blocker gets it');
   }
   // the module changes how many devices she carries (none 3, CRA-X 4); the hand gets the deploy limit (2) either way
   // (PRTS 卫戍协议/帮助 "根据召唤物部署数量上限（非初始持有量），发送等量召唤物至手牌区")
@@ -739,7 +739,7 @@ test('缄默德克萨斯 S1 细雨无声: passive ATK up for its duration; hits 
   }
 });
 
-test('缄默德克萨斯 S2: two copies cut the RES of an enemy around both once (同名效果取最高, DESIGN §20.10)', () => {
+test('缄默德克萨斯 S2: two copies each cut the RES of an enemy around both (texas_2[debuff]: independentCharacterSource)', () => {
   const id = 'chess_char_4_16_a', bb = D(id, 1).skill.bb;
   const h = battle([U(id, 10, 4, 1), U(id, 11, 4, 1)], { enemies: { enemy_res: dummy({ key: 'enemy_res', res: 50 }) } });
   h.step();
@@ -748,8 +748,8 @@ test('缄默德克萨斯 S2: two copies cut the RES of an enemy around both once
   const e = h.spawn('enemy_res', { pos: [10, 5] });
   for (const u of two) { h.b.retreat(u); assert.ok(h.b.redeploy(u)); }
   assert.equal(dmgBy(h, two[0], tagged('burst')).length + dmgBy(h, two[1], tagged('burst')).length, 2, 'both bursts hit it');
-  assert.equal(e.buffs.filter((b) => String(b.key).startsWith('texas2:resDown')).length, 1, 'one RES cut');
-  approx(e.s.res, 50 * (1 + bb.magic_resistance), 1e-6, 'once, not twice');
+  assert.equal(e.buffs.filter((b) => String(b.key).startsWith('texas2:resDown')).length, 2, 'one RES cut each');
+  approx(e.s.res, 50 * (1 + bb.magic_resistance) ** 2, 1e-6, 'both count');
 });
 
 test('缄默德克萨斯 S2 阵雨连绵: deploy burst atk_scale arts + RES down around her; ATK up; attacks become arts double hits', () => {

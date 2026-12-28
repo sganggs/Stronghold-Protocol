@@ -69,7 +69,7 @@ function done(h) {
   assert.equal(h.b.errors.length, 0, JSON.stringify(h.b.errors[0]));
 }
 const eff = (kind, u) => `tocka:${kind}:${u.id}`;
-const BARRIER = 'tocka:s1:barrier';
+const BARRIER = 'tocka:s1:barrier:';
 /** Fill her SP, let her cast again (the kit casts the AUTO skills from its tick hook) and run to the clip's hit frame. */
 function castNow(h, u, n) {
   u.skill.gainSp(999, 'init');
@@ -198,24 +198,24 @@ test('S1 effect: a hit on its holder (any damage but 元素伤害) fires it once
     h.b.addBuff(u, { key: 'test:atk', mods: { atkPct: 0.5 } }); // "根据触发时（而非施加时）冻河的攻击力计算"
     h.b.dealDamage(e, a, { amount: 50, type: 'elemental' });
     h.b.dealDamage(e, a, { amount: 50, type: 'element', element: 'burn' });
-    assert.ok(a.findBuff(eff('s1', u)) && !a.findBuff(BARRIER), `${label(f)}: 元素伤害 and an element fill do not fire it`);
+    assert.ok(a.findBuff(eff('s1', u)) && !a.findBuff(BARRIER + u.id), `${label(f)}: 元素伤害 and an element fill do not fire it`);
     const hp0 = a.hp;
     h.b.dealDamage(e, a, { amount: 100, type: 'phys' });
     const total = u.s.atk * bb.shield_atk_scale;
     assert.ok(!a.findBuff(eff('s1', u)), `${label(f)}: one-time`);
-    approx(a.findBuff(BARRIER).shield, total, `${label(f)}: ${bb.shield_atk_scale * 100} % of her ATK when it fired`);
+    approx(a.findBuff(BARRIER + u.id).shield, total, `${label(f)}: ${bb.shield_atk_scale * 100} % of her ATK when it fired`);
     approx(a.hp, hp0 - 100, `${label(f)}: the hit that fires it is not absorbed`);
     assert.equal(stunsOn(h, e).length, 1);
     approx(stunsOn(h, e)[0].duration, bb.stun, `${label(f)}: stun ${bb.stun} s`);
     assert.equal(stunsOn(h, e)[0].source, u);
     h.b.dealDamage(e, a, { amount: 100, type: 'true' });
     approx(a.hp, hp0 - 100, `${label(f)}: the barrier takes the next hit`);
-    approx(a.findBuff(BARRIER).shield, total - 100, `${label(f)}: barrier spent`);
+    approx(a.findBuff(BARRIER + u.id).shield, total - 100, `${label(f)}: barrier spent`);
     assert.equal(stunsOn(h, e).length, 1, `${label(f)}: no second firing`);
     h.run(1);
-    approx(a.findBuff(BARRIER).shield, total - 100 - total / bb.shield_time, `${label(f)}: −1/${bb.shield_time} a second`);
+    approx(a.findBuff(BARRIER + u.id).shield, total - 100 - total / bb.shield_time, `${label(f)}: −1/${bb.shield_time} a second`);
     h.run(bb.shield_time - 1 + 0.05);
-    assert.equal(a.findBuff(BARRIER), null, `${label(f)}: gone after ${bb.shield_time} s`);
+    assert.equal(a.findBuff(BARRIER + u.id), null, `${label(f)}: gone after ${bb.shield_time} s`);
     done(h);
   }
 });
@@ -233,7 +233,7 @@ test('S1 effect: any source fires it — sourceless and ally hits give the barri
   h.b.kill(d, null);
   h.b.dealDamage(d, b, { amount: 10, type: 'true' });
   h.b.dealDamage(a, u, { amount: 10, type: 'true' });
-  for (const x of [a, b, u]) assert.ok(!x.findBuff(eff('s1', u)) && x.findBuff(BARRIER)?.shield > 0, `uid ${x.uid}: fired, barrier`);
+  for (const x of [a, b, u]) assert.ok(!x.findBuff(eff('s1', u)) && x.findBuff(BARRIER + u.id)?.shield > 0, `uid ${x.uid}: fired, barrier`);
   assert.equal(h.hooksOf('statusApplied').filter((c) => c.status === 'stun').length, 0, 'no stun: no source, a dead one, an ally');
   assert.ok(!a.s.flags.stun);
   done(h);
@@ -248,27 +248,27 @@ test('S1 barrier fired again: the old one is cleared and the new one is max(what
   castNow(h, u, 1);
   h.b.dealDamage(e, a, { amount: 1, type: 'true' });
   const x1 = u.s.atk * bb.shield_atk_scale;
-  approx(a.findBuff(BARRIER).shield, x1, 'first');
+  approx(a.findBuff(BARRIER + u.id).shield, x1, 'first');
   h.run(3);
-  approx(a.findBuff(BARRIER).shield, x1 * 0.7, 'three steps later');
+  approx(a.findBuff(BARRIER + u.id).shield, x1 * 0.7, 'three steps later');
   // a weaker one: what is left stays (less the 1 the old barrier absorbs of the hit that fires it)
   h.b.addBuff(u, { key: 'test:weak', mods: { atkMul: 0.3 } });
   castNow(h, u, 2);
   assert.ok(a.findBuff(eff('s1', u)), 'on uid 2 again');
-  const left = a.findBuff(BARRIER).shield;
+  const left = a.findBuff(BARRIER + u.id).shield;
   h.b.dealDamage(e, a, { amount: 1, type: 'true' });
   assert.ok(u.s.atk * bb.shield_atk_scale < left - 1);
-  assert.equal(a.buffs.filter((x) => x.key === BARRIER).length, 1, 'one S1 barrier');
-  const kept = a.findBuff(BARRIER).shield;
+  assert.equal(a.buffs.filter((x) => x.key === BARRIER + u.id).length, 1, 'one S1 barrier');
+  const kept = a.findBuff(BARRIER + u.id).shield;
   approx(kept, left - 1, 'max(left, new) = left');
   h.run(1);
-  approx(a.findBuff(BARRIER).shield, kept * 0.9, 'its own initial / 10 per second');
+  approx(a.findBuff(BARRIER + u.id).shield, kept * 0.9, 'its own initial / 10 per second');
   // a stronger one replaces it
   h.b.removeBuff(u, 'test:weak');
   h.b.addBuff(u, { key: 'test:atk', mods: { atkPct: 1 } });
   castNow(h, u, 3);
   h.b.dealDamage(e, a, { amount: 1, type: 'true' });
-  approx(a.findBuff(BARRIER).shield, u.s.atk * bb.shield_atk_scale, 'max(left, new) = new');
+  approx(a.findBuff(BARRIER + u.id).shield, u.s.atk * bb.shield_atk_scale, 'max(left, new) = new');
   done(h);
 });
 
@@ -287,7 +287,7 @@ test('trigger effects and leaving the field: a holder takes its effect along; sh
   const e = h.spawn('dummy', { pos: [10, 9] });
   const heals = h.hooksOf('heal').length;
   h.b.dealDamage(e, b, { amount: 1, type: 'true' });
-  approx(b.findBuff(BARRIER).shield, u.s.atk * bb.shield_atk_scale, 'the barrier from her ATK');
+  approx(b.findBuff(BARRIER + u.id).shield, u.s.atk * bb.shield_atk_scale, 'the barrier from her ATK');
   assert.equal(stunsOn(h, e).length, 1, 'the stun');
   assert.equal(h.hooksOf('heal').length, heals, 'no 夜的哑然 heal while she is away');
   done(h);

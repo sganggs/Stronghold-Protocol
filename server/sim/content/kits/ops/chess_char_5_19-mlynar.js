@@ -5,6 +5,7 @@ import {
   num, on, inRange, talent, skillGrid, batPct, mods, inFaction, isOp, selectedId, lazySkills, skillRange, leaderOf,
   whileOn, permBuff,
 } from '../shared/tier5.js';
+import { installHeldAura } from '../shared/heldAura.js';
 import { installInjuryAura } from '../shared/injury.js';
 import { damageAttackType, isHpLoss } from '../../../attack.js';
 
@@ -131,8 +132,9 @@ export default {
         });
         const extra = num(bb.atk_scale);
         if (!(extra > 0)) return;
-        installInjuryAura(battle, unit, {
-          key: `mlynar:mark:${unit.id}`, targets: () => battle.enemies,
+        // mlynar_s_3[aura]: one mark per enemy, the higher atk_scale (`priorityBBKeys`), of equal ones the first 玛恩纳's
+        installHeldAura(battle, unit, {
+          key: 'mlynar:mark', rank: extra, targets: () => battle.enemies,
           covers: target => on(unit) && unit.skill?.active && target.side === 'enemy' && on(target) && inRange(unit, target),
           effect: { observeInjury(c) {
             const src = c.source, e = c.target;
