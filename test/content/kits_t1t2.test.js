@@ -1390,7 +1390,7 @@ test('锡人 S2: each enemy rolls its own first damage interval as it enters', (
   u.atkCd = 999;
   h.b.rng = Object.assign(() => 0.5, h.b.rng);
   assert.ok(u.skill.activate('test', { free: true }));
-  assert.ok(h.runUntil(() => u.mem.tinZones > 0, 3), 'the unit lands on the strike frame of the throw');
+  assert.ok(h.runUntil(() => u.mem.tinZoneSeq > 0, 3), 'the unit lands on the strike frame of the throw');
   const count = (e) => h.hooksOf('damaged').filter((c) => c.target === e && c.dmg.tags.includes('zone')).length;
   assert.equal(count(a), 0);
   h.run(0.3);
