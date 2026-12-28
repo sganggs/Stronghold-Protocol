@@ -1947,13 +1947,14 @@ export async function createFieldView(host, options = {}) {
         const tgt = views.get(e[2]) || battleView(e[2]);
         // chain / chainHeal bounces: the "source" is the previous target of the bounce, not an attacker
         // (wound up: its clip and an operator's facing started already; area: an operator does not turn, DESIGN §37.329)
-        if (src && !CHAIN_KINDS.has(e[3])) src.onAttack?.(tgt, now, e[3], woundUp.has(e), areaAtk.has(e));
+        // (e[5]: a later shot of an attack of several hits — no attack of its own)
+        if (src && !CHAIN_KINDS.has(e[3]) && !e[5]) src.onAttack?.(tgt, now, e[3], woundUp.has(e), areaAtk.has(e));
         if (e[3] === 'none' || !e[3]) { if (tgt && src) meleePending.set(tgt.id, { src, t: now }); }
         // the unit's official attack (casts, projectile, melee hits — render/vfx/wiring.js) or a chain's bounce (the line of
         // the official shot that opened the chain: wiring.chain), else the procedural one
         const flight = Number.isFinite(e[4]) ? e[4] : null;   // battle s until its hit (0: at once; a record from before §37.558 has none)
         const custom = !CHAIN_KINDS.has(e[3]) && pluginFx.attack(src, tgt, e[3], flight);
-        const drew = custom || !!src && (CHAIN_KINDS.has(e[3]) ? wiring.chain(src, tgt, e[3], now) : wiring.attack(src, tgt, e[3], now, woundUp.has(e), flight));
+        const drew = custom || !!src && (CHAIN_KINDS.has(e[3]) ? wiring.chain(src, tgt, e[3], now) : wiring.attack(src, tgt, e[3], now, !!e[5] || woundUp.has(e), flight));
         if (!drew) fx.attack(src, tgt, e[3], flight);
         break;
       }

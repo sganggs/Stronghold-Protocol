@@ -65,6 +65,7 @@ export default {
         kind: maxCharges(chess, def) > 1 ? 'charges' : 'instant',
         attack: {
           atkScale: num(bb.atk_scale, 1),
+          stopWithSource: true,   // projectile_chr_nymph_s2 `_stopWhenSourceInvalid`
           onHit({ battle, unit, target, x, y }) {   // fear and the main hit at the impact, the radius SPLASH_DELAY later
             if (target && target.alive) battle.applyStatus(target, 'fear', { duration: num(bb.fear), source: unit });
             delayedSplash(battle, unit, target, x, y, num(bb.projectile_range, 1.5), unit.s.atk * num(bb.atk_scale, 1));

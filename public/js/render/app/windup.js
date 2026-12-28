@@ -42,7 +42,7 @@ export function createWindUpLookahead({ views, woundUp, castStart, areaAtk = new
       return;
     }
     if (e[0] === 'swing') { upSwing.set(e[1], t + (Number(e[4]) || 0)); return; }
-    if (e[0] !== 'atk' || woundUp.has(e) || CHAIN_KINDS.has(e[3])) return;
+    if (e[0] !== 'atk' || e[5] || woundUp.has(e) || CHAIN_KINDS.has(e[3])) return;
     const v = views.get(e[1]);
     if (!v || !v.windUp) return;
     // a skill turns on between now and that attack: its swing starts with the skill (server/sim/ai.js checks the skill,

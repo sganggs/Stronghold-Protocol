@@ -18,10 +18,10 @@ const GAP = 61 * TICK;   // … one tick more: it is longer than the 1 s clip (a
 const near = (a, b, msg, ticks = 2) => assert.ok(Math.abs(a - b) <= ticks * TICK + 1e-9, `${msg}: ${a.toFixed(3)} vs ${b.toFixed(3)}`);
 
 /** A wall operator and one enemy (melee on the wall's tile — blocked at once —, or ranged 3 tiles away). */
-function field({ ranged = false, clip = true } = {}) {
+function field({ ranged = false, clip = true, blocked = null } = {}) {
   const rec = {
     ...enemyRec({ key: 'enemy_sw', hp: 1e9, atk: 100, bat: BAT, speed: 0, ...(ranged ? { range: 3 } : null) }),
-    ...(clip ? { attackAnim: { clip: 'Attack', dur: 1, hit: HIT } } : null),
+    ...(clip ? { attackAnim: { clip: 'Attack', dur: 1, hit: HIT, ...(blocked ? { blocked } : null) } } : null),
   };
   const h = makeBattle({
     defs: { chess: { t_wall: chessRec({ id: 't_wall', stats: { maxHp: 1e9, atk: 0, def: 0 }, skill: null }) }, enemies: { enemy_sw: rec } },
@@ -119,5 +119,34 @@ test('no attack clip known: no wind-up — it strikes as its swing starts; one t
   h.b.applyStatus(e, 'stun', { duration: 0.1 });
   h.run(0.5);
   near(strikes(h, e)[1], t1 + BAT, 'the interval ran on under the stun', 2);
+  done(h);
+});
+
+// two attacks: the client's `_attack` with nobody blocking the enemy, `_combat` at its blocker, each with its clip and its interval
+const COMBAT = { clip: 'Combat', dur: 1.5, hit: 1 };
+const framesOf = (h, e) => strikes(h, e).map((t) => Math.round(t / TICK));
+
+test('an enemy with another blow at its blocker strikes it on that clip\'s frame; free, on its own attack\'s', () => {
+  const near1 = field({ blocked: COMBAT }), t0 = near1.h.b.tickCount;
+  near1.h.run(6);
+  const s = framesOf(near1.h, near1.e);
+  assert.ok(Math.abs(s[0] - t0 - 31) <= 1, `blocked: frame 30, the next tick (${s[0] - t0})`);
+  assert.deepEqual([s[1] - s[0], s[2] - s[1]], [61, 61]);
+  done(near1.h);
+  const far = field({ ranged: true, blocked: COMBAT }), t1 = far.h.b.tickCount;
+  far.h.run(6);
+  assert.ok(Math.abs(framesOf(far.h, far.e)[0] - t1 - 13) <= 1, 'free: frame 12, the next tick');
+  done(far.h);
+});
+
+test('blocked or let go in the middle: the attack under way is played out on its clip, then the other one follows, in an interval of its own', () => {
+  const { h, e, wall } = field({ ranged: true, blocked: COMBAT });
+  const hold = (n, on) => { for (let i = 0; i < n; i++) { e.blockedBy = on ? wall : null; h.step(); } };
+  assert.ok(h.runUntil(() => e.swing, 1));
+  const start = h.b.tickCount - 1;   // (the hook's time is that of the tick's start)
+  hold(3, false);
+  hold(40, true);     // blocked 3 frames into its shot (1 s long): the blow starts 32 frames after it did (back in MOVE first), long before the shot is ready again
+  hold(140, false);   // let go 11 frames into the blow, 45 frames long
+  assert.deepEqual(framesOf(h, e).slice(0, 4).map((t) => t - start), [13, 32 + 31, 32 + 45 + 13, 32 + 45 + 61 + 13]);
   done(h);
 });

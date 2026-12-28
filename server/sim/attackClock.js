@@ -42,24 +42,29 @@ export const clipScale = (dur, T, max = 1) => Math.max(0.1, max < 0 ? T / dur : 
  * attack time `T` s → `wind` ticks to its strike (0: no clip known, it strikes as it starts), `end` ticks until it is over, `full`: it
  * lasts the whole interval, and the half tick counts (not for a `group` of abilities).
  *   - `fill`: an ability without a clip of its own always lasts the whole interval; `lead` s of a begin clip come before the first attack
- *     after a pause (`first`: 德克萨斯, 黑, 莱伊 …), `then` is the clip of the others where that is another one;
+ *     after a pause (`first`: 德克萨斯, 黑, 莱伊 …): both clips share that interval, so both play in the scale of their whole length, and the
+ *     begin clip is waited for in whole ticks; `then` is the clip of the others where that is another one;
  *   - `loop`: its clip runs on by itself at its own speed (the ability has none to speed up), `phase` ticks into it now: it strikes on the
  *     next strike frame to come, or as the time is up;
  *   - a clip without a strike frame, of an attack the client's data covers: it waits for one in vain and strikes as the time is up.
+ * An attack of several hits (`more` [s, …], the clip's later strike frames, or `gap` s) → `later`: the ticks from the strike to each of
+ * the other hits, or from one hit to the next; absent: they all come with the strike.
  */
 export function swingPlan(c, T, first = false, phase = 0) {
   if (!c || !(c.dur > 0)) return { wind: 0, end: waitTicks(T), full: true };
-  const clip = !first && c.then ? c.then : c;
-  const scale = clipScale(clip.dur, T, c.max);
-  const D = c.fill ? T : clip.dur * scale, all = waitTicks(D);
-  let wind = c.shot != null || c.life != null ? all : 0;
+  const clip = !first && c.then ? c.then : c, lead = first && c.lead ? clipTicks(c.lead) : 0;
+  const dur = (lead + clipTicks(clip.dur)) * TICK, scale = clipScale(dur, T, c.max);
+  const D = c.fill ? T : dur * scale, all = waitTicks(D);
+  let wind = c.shot != null || c.life != null ? all : 0, later;
   if (c.delay != null) wind = Math.min(all, waitTicks(c.fill ? c.delay : c.delay * scale));
   else if (clip.hit != null) {
-    const hit = clipTicks(clip.hit), long = clipTicks(clip.dur);
-    const at = c.loop ? (((hit - phase) % long) + long) % long : (hit + (first && c.lead ? clipTicks(c.lead) : 0)) * scale;
-    wind = Math.min(all, reachTicks(at));
+    const hit = clipTicks(clip.hit), long = clipTicks(clip.dur), from = lead ? waitTicks(lead * TICK * scale) : 0;
+    const at = c.loop ? (((hit - phase) % long) + long) % long : hit * scale;
+    wind = Math.min(all, from + reachTicks(at));
+    if (clip.more) later = clip.more.map((s) => Math.max(0, Math.min(all, from + reachTicks(c.loop ? at + clipTicks(s) - hit : clipTicks(s) * scale)) - wind));
   }
-  return { wind, end: Math.max(all, wind + 1), full: !c.group && Math.abs(D - T) < EPS };
+  if (c.gap > 0) later = waitTicks(c.gap * (c.fill ? 1 : scale));
+  return { wind, end: Math.max(all, wind + 1), full: !c.group && Math.abs(D - T) < EPS, ...(later ? { later } : null) };
 }
 
 /** Ticks from the start of a swing to its strike (攻击前摇): `hit` s into a clip `dur` s long, the attacks `interval` s apart. */
@@ -121,11 +126,13 @@ export function resetClock(u, tick = 0) {
   u.fights = false;
 }
 
-/** The unit left its attack: nothing of it is played out any more. The timer runs on. */
+/** The unit left its attack: nothing of it is played out any more, nor are the hits it had still to make (ai.js volley). The timer runs on. */
 export function leaveAttack(u) {
-  u.swing = null;
+  const v = u.volley;
+  u.swing = u.volley = null;
   u.atkEnd = -1;
   u.atkHeld = false;
+  if (v) v.over();
 }
 
 /** The unit's attack time changed from `from` to `to` s: the timers keep their progress. */

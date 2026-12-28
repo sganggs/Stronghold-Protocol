@@ -8,7 +8,7 @@
 // S1 无公差切割 is the next attack: every blocked enemy, atk_scale physical, plus ep_damage_ratio × ATK anger.
 // Module: while she blocks, outgoing element fills × trait.bb.ep_damage_scale (菲莱 / 珊比).
 // 工匠的素养: during an element burst, hp_ratio_1 of max HP per second; a 狂躁 (anger) burst uses hp_ratio_2.
-// Talent max_hp 0 is not a stat. S2 stays TAKE_DAMAGE from the record (PLAYING.md: 重装 manuals auto on damage).
+// Talent max_hp 0 is not a stat. S2 takes its trigger from the record (the 规程 重装 row: an enemy in range, or a hit).
 
 import { num, talentBb, traitBb, up } from '../shared/tier1.js';
 import { kitSkills, posDur } from '../shared/version.js';

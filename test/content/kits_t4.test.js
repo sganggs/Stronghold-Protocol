@@ -43,6 +43,21 @@ test('tier4: all 52 kits (normal + elite) fight a mixed wave without content err
 
 // ---------------------------------------------------------------------------------------------------------------
 
+test('信仰搅拌机: the begin clip plays before the first attack after a pause, so that strike comes later in its interval', () => {
+  const h = makeBattle({
+    defs: { enemies: { enemy_far: dummy({ key: 'enemy_far', atk: 0 }) } },
+    units: [{ chessId: 'chess_char_4_01_a', row: 9, col: 5 }], timeLimit: 60, hooks: ['damaged'], captureNoisy: true,
+  });
+  const u = h.unit('chess_char_4_01_a');
+  h.step();
+  h.spawn('enemy_far', { pos: [9, 6] });
+  const hits = () => h.hooksOf('damaged').filter((c) => c.source === u).map((c) => Math.round(c.t * 30));
+  assert.ok(h.runUntil(() => hits().length >= 3, 10));
+  const [a, b, c] = hits();
+  assert.ok(b - a <= c - b - 10, `${b - a} ticks from the first, whose strike waited for the begin clip, then ${c - b}`);
+  assert.equal(h.b.errorCount, 0);
+});
+
 test('信仰搅拌机 S3: stops attacking, counters only when hit, 30 ammo; +HP/ATK/DEF; idle shield; DEF stacks', () => {
   const id = 'chess_char_4_01_a', bb = D(id).skill.bb, t0 = D(id).talents[0].bb, t1 = D(id).talents[1].bb;
   const h = makeBattle({
@@ -246,7 +261,7 @@ test('寒芒克洛丝 S2: 2-shot, 4-shot after 40 hits; 中的 crits ×1.5 + 0.2
   h.runUntil(() => !u.skill.active, 40);
   const hits = dmgBy(h, u).slice(n0);
   const groups = new Map();
-  for (const c of hits) groups.set(c.t, (groups.get(c.t) ?? 0) + 1);
+  for (const c of hits) groups.set(c.dmg.attackId, (groups.get(c.dmg.attackId) ?? 0) + 1);
   const sizes = [...groups.values()];
   assert.equal(sizes[0], 2, 'double shot');
   assert.ok(sizes.includes(4), 'quad shot after 40 hits');
@@ -268,18 +283,24 @@ test('风笛 S2: next attack 145 % twice; 精密填弹 extra target ×1.3; 军�
   const u = h.unit(id), fl = h.unit('chess_char_4_19_a');
   approx(fl.skill.sp, D('chess_char_4_19_a').skill.initSp + t1.sp, 0.1, '焰尾 initial SP +6');
   assert.equal(u.skill.activations, 1, '风笛 starts with a charge (0 + 6 SP) and uses it on her first attack');
-  h.run(30);
+  h.run(90);
   const atk = u.s.atk;
   const byAttack = new Map();
-  for (const c of dmgBy(h, u)) (byAttack.get(c.t) ?? byAttack.set(c.t, []).get(c.t)).push(c);
+  for (const c of dmgBy(h, u)) (byAttack.get(c.dmg.attackId) ?? byAttack.set(c.dmg.attackId, []).get(c.dmg.attackId)).push(c);
   const sk = [...byAttack.values()].filter((l) => l.some((c) => c.dmg.isSkill));
   assert.ok(sk.length >= 2, 'skill attacks');
+  const extra = (c) => c.dmg.tags.includes('bpipe:extra');
+  let mixed = 0;
   for (const l of sk) {
-    const perTarget = l.length / new Set(l.map((c) => c.target.id)).size;
-    assert.equal(perTarget, 2, 'hits twice');
-    const boosted = new Set(l.map((c) => c.target.id)).size === 2;
-    approx(l[0].amount, atk * bb.atk_scale * (boosted ? t0.atk_scale : 1), 1e-6);
+    const main = l.filter((c) => !extra(c)), others = l.filter(extra);
+    assert.equal(main.length, 2, 'hits twice');
+    const crit = main.map((c) => Math.abs(c.amount - atk * bb.atk_scale * t0.atk_scale) < 1e-6);
+    main.forEach((c, i) => approx(c.amount, atk * bb.atk_scale * (crit[i] ? t0.atk_scale : 1), 1e-6));
+    assert.equal(others.length, crit.filter(Boolean).length, 'one strike on another enemy with each boosted hit');
+    for (const c of others) { assert.notEqual(c.target, main[0].target); approx(c.amount, atk * t0.atk_scale, 1e-6, 'without the skill\'s multiplier'); }
+    if (crit[0] !== crit[1]) mixed++;
   }
+  assert.ok(mixed > 0, 'each hit rolls for itself');
   const normal = [...byAttack.values()].filter((l) => !l.some((c) => c.dmg.isSkill));
   const boosted = normal.filter((l) => new Set(l.map((c) => c.target.id)).size === 2);
   assert.ok(boosted.length > 0, '25 % extra-target attacks happen');

@@ -12,7 +12,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { installFakePixi, fakeViewCtx } from './fakepixi.js';
 import {
-  ATTACK_VARIETY, attackVarietyOf,
+  ATTACK_VARIETY, ENEMY_ATTACK_VARIETY, attackVarietyOf,
   ATTACK_DOWN_MODES, attackDownModesOf,
   FIRST_ATTACK_BEGIN_MODES, firstAttackBeginModesOf,
 } from '../../public/js/render/attackVariety.js';
@@ -143,6 +143,26 @@ test('拉普兰德: Attack while she blocks nobody, Combat while she blocks (mod
   assert.equal(a.current, 'Combat');
   run(a, 1.4);
   assert.equal(swing(a, 1.4), 'Attack');
+});
+
+test('enemies: 碎骨 throws on Attack while free and strikes with Combat_NoPre while blocked; every rule names clips of the enemy\'s model', () => {
+  for (const [id, modes] of Object.entries(ENEMY_ATTACK_VARIETY)) {
+    const sp = assets.enemies[id]?.spine ?? assets.enemies[id]?.spineLocal;
+    const [[from, rule], ...more] = Object.entries(modes.Default);
+    assert.equal(more.length, 0, id);
+    assert.equal(from, sp.anims.attack.loop, id);
+    assert.ok(sp.anims.timing.Default.attack && sp.anims.timing.Default.blocked, `${id}: two abilities`);
+    for (const pick of [rule.free ?? from, rule.blocked]) for (const clip of pick.clips ?? [pick]) assert.ok(clip in sp.animations && sp.hits[clip], `${id} ${clip}`);
+  }
+  const entry = assets.enemies.enemy_1500_skulsr.spine;
+  const a = new SpineActor(dataOf(entry), entry);
+  a.setVariety(attackVarietyOf('enemy_1500_skulsr'), 7);
+  a.clipPerAttack = true;
+  let blocked = false;
+  a.blockedNow = () => blocked;
+  assert.equal(swing(a, 3), 'Attack');
+  blocked = true;
+  assert.equal(swing(a, 3), 'Combat_NoPre');
 });
 
 test('芳汀 and 号角: our role was the blocked clip — unblocked they play Attack_01 / Attack_B, blocking Combat / Attack_A', () => {

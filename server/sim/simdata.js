@@ -143,7 +143,8 @@ export function normalizeSkill(rec) {
     maxCharges: Math.max(1, num(s.maxChargeTime ?? s.maxCharges ?? s.charges, 1)),
     rangeGrid: toArrayOfPairs(s.rangeGrid),
     // `allies` (data: an ally row, tools/build-data.mjs TRIGGER_ALLY_RULES — 黍 S3) — skills.js `trigger.allies`
-    trigger: typeof trig === 'object' && trig.allies === true ? { rule, grid: trigGrid, allies: true } : { rule, grid: trigGrid },
+    // `onHit` (data: a 规程 list with ON_TAKE_DAMAGE): a hit casts it too — skills.js `triggerOnHit`
+    trigger: { rule, grid: trigGrid, ...(trig.allies === true ? { allies: true } : null), ...(trig.onHit === true ? { onHit: true } : null) },
     kind: s.kind ?? null,
     bb,
     description: s.description ?? s.desc ?? '',
@@ -261,11 +262,12 @@ export function immuneSet(v, extra = null) {
 /** The numbers of an attack clip's timing (data: tools/assets/attack-timing.mjs) and what each may be. */
 const SWING_TIMING = Object.freeze({ max: (v) => v === -1 || v >= 0.1, group: (v) => v === 1, delay: (v) => v >= 0, empty: (v) => v === 1,
   late: (v) => v === 1 || v === 2, shot: (v) => v >= 0, life: (v) => v >= 0, same: (v) => v === 1, fill: (v) => v === 1,
-  lead: (v) => v > 0, loop: (v) => v === 1 });
+  lead: (v) => v > 0, loop: (v) => v === 1, gap: (v) => v > 0 });
 
 /**
  * data `attackAnim` → { dur, hit } (hit null = none: half the clip, enemies) with the client's timing of that attack (SWING_TIMING), or
- * null when malformed / absent; an operator's with the clip it strikes with while it blocks (`blocked`, §37.545).
+ * null when malformed / absent; an operator's with the clip it strikes with while it blocks (`blocked`, §37.545), an enemy's with the
+ * attacks of its other forms (`forms`).
  */
 function normAttackAnim(a) {
   const dur = Number(a?.dur);
@@ -275,8 +277,12 @@ function normAttackAnim(a) {
   for (const [k, ok] of Object.entries(SWING_TIMING)) if (Number.isFinite(a[k]) && ok(a[k])) c[k] = a[k];
   const then = a.then && !a.then.then && !a.then.blocked ? normAttackAnim(a.then) : null;
   if (then) c.then = then;
+  const more = Array.isArray(a.more) ? a.more.map(Number).filter((h) => h >= c.hit && h <= dur) : [];
+  if (c.hit != null && more.length) c.more = more;
   const blow = a.blocked && !a.blocked.blocked ? normAttackAnim(a.blocked) : null;
-  return blow ? { ...c, blocked: blow } : c;
+  if (blow) c.blocked = blow;
+  if (a.forms) c.forms = Object.fromEntries(Object.entries(a.forms).map(([form, f]) => [form, normAttackAnim(f)]).filter(([, f]) => f));
+  return c;
 }
 
 /**
@@ -306,8 +312,8 @@ function normSkillCasts(m) {
     const dur = Number(c?.dur);
     if (!(Number.isFinite(dur) && dur > 0)) continue;
     const hits = (Array.isArray(c.hits) ? c.hits : []).map(Number).filter((h) => Number.isFinite(h) && h >= 0);
-    (out ??= {})[k] = { dur, hits, own: !!c.own, opens: !!c.opens, by: c.by === 'clip' ? 'clip' : 'interval', fit: c.fit === 'stretch' ? c.fit : null, ...(c.time > 0 ? { time: Number(c.time) } : null),
-      ...(c.shot >= 0 ? { shot: Number(c.shot) } : c.life >= 0 ? { life: Number(c.life) } : null), aim: c.aim === 'hit' || c.aim === 'each' ? c.aim : 'cast' };
+    (out ??= {})[k] = { dur, hits, own: !!c.own, opens: !!c.opens, by: c.by === 'clip' ? 'clip' : 'interval', fit: c.fit === 'stretch' ? c.fit : null, ...(c.max > 0 ? { max: Number(c.max) } : null), ...(c.time > 0 ? { time: Number(c.time) } : null), ...(c.delay > 0 ? { delay: Number(c.delay) } : null),
+      ...(c.shot >= 0 ? { shot: Number(c.shot) } : c.life >= 0 ? { life: Number(c.life) } : null), aim: ['each', 'lost', 'hit'].includes(c.aim) ? c.aim : 'cast' };
   }
   return out;
 }

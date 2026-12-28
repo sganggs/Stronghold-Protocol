@@ -52,7 +52,8 @@ test('all normal/elite funnel casters and eight Goldenglow forms: a body hit plu
       assert.ok(!drone.dmg.isAttack && drone.dmg.tags.includes('addition') && drone.dmg.tags.includes('funnel'));
       const crit = u.def.charId === 'char_4054_malist' ? u.def.talents[0].bb.atk_scale : 1;
       assert.ok([u.s.atk, u.s.atk * crit].some((n) => Math.abs(body.amount - n) < 1e-6));
-      near(drone.amount / body.amount, u.profile.funnel.init + i * u.profile.funnel.delta, 'independent drone ramp');
+      const ramp = u.profile.funnel.init + i * u.profile.funnel.delta;
+      assert.ok([1, crit].some((n) => Math.abs(drone.amount / u.s.atk - ramp * n) < 1e-6), 'independent drone ramp');
     }
     near(1e8 - e.hp, mine(h, u).reduce((sum, c) => sum + c.amount, 0), 'actual HP agrees with all damage events');
     done(h);
@@ -141,21 +142,30 @@ test('Whitw2 S1 passive and head-wolf stage 3: only the drone count grows', () =
   }
 });
 
-test('Minimalist charged S2: two body hits and two drone additions share one talent roll and one attack action', () => {
+test('Minimalist charged S2: two body hits and two drone additions of one attack action, each with its own talent roll, the ramp a step further at the second', () => {
   for (const id of ['chess_char_3_13_a', 'chess_char_3_13_b']) {
-    const { h, u } = field({ chessId: id });
+    const { h, u } = field({ chessId: id }), { init, delta, max } = u.profile.funnel, crit = u.def.talents[0].bb.atk_scale;
+    const rolled = new Set();
     u.skill.gainSp(999);
-    h.run(2);
+    h.run(9);
+    assert.ok(h.runUntil(() => !u.volley, 1));
+    h.run(0.2);   // (the last one's second shot lands)
     const vs = volleys(h, u).filter((v) => v[0].dmg.isSkill);
     assert.ok(vs.length > 0);
     for (const v of vs) {
       assert.equal(v.length, 4);
       const body = v.filter((c) => c.dmg.isAttack), drone = v.filter((c) => c.dmg.tags.includes('funnel'));
       assert.equal(body.length, 2); assert.equal(drone.length, 2);
-      near(body[0].amount, body[1].amount, 'same talent roll on both body hits');
-      near(drone[0].amount, drone[1].amount, 'same ramp and talent roll on both drone hits');
-      assert.ok(drone[0].amount / body[0].amount <= u.profile.funnel.max + 1e-6);
+      const full = u.s.atk * u.skill.bb.atk_scale, one = (x, n) => { const k = [1, crit].find((c) => Math.abs(x / n - c) < 1e-6); assert.ok(k, `${x} of ${n}`); return k; };
+      const b = body.map((c) => one(c.amount, full));
+      // the ramp the first shot found, and a step more for the second
+      const steps = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((n) => Math.min(max, init + n * delta));
+      const at = steps.findIndex((s, n) => [1, crit].some((c) => Math.abs(drone[0].amount / full - s * c) < 1e-6)
+        && [1, crit].some((c) => Math.abs(drone[1].amount / full - steps[Math.min(8, n + 1)] * c) < 1e-6));
+      assert.ok(at >= 0, `ramp ${drone.map((c) => c.amount / full)}`);
+      rolled.add(b.join());
     }
+    assert.ok(rolled.size > 1, `the hits roll apart: ${[...rolled]}`);
     done(h);
   }
 });
@@ -310,21 +320,21 @@ test('a target killed during projectile flight receives neither the body nor dro
   done(h);
 });
 
-test('Minimalist S2: one charge and one talent roll for all four arts instances', () => {
+test('Minimalist S2: one charge and four arts instances, each with its own talent roll', () => {
   for (const id of ['chess_char_3_13_a', 'chess_char_3_13_b']) {
     const { h, u } = field({ chessId: id });
     const original = h.b.rng.chance;
     let talentRolls = 0;
     h.b.rng.chance = (p) => { talentRolls++; return original(p); };
     u.skill.gainSp(999);
-    h.run(0.7);
-    const hits = mine(h, u);
+    h.run(1);
+    const hits = mine(h, u).filter((c) => c.dmg.isSkill);
     assert.equal(hits.length, 4);
     assert.ok(hits.every((c) => c.type === 'arts' && c.dmg.isSkill));
     assert.equal(new Set(hits.map((c) => c.dmg.attackId)).size, 1);
     assert.equal(u.skill.activations, 1);
     assert.equal(u.skill.charges, u.skill.maxCharges - 1);
-    assert.equal(talentRolls, 1);
+    assert.equal(talentRolls, 4);
     assert.equal(h.hooksOf('attack').length, 1);
     done(h);
   }

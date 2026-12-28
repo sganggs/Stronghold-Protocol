@@ -44,8 +44,12 @@ prefab found, the name rules stay):
     "time": s           as long as this: 2, its `_cooldown`; 3, the skill's own number of the name `_cooldownKey` (塔露拉 S2),
     "fit": "stretch"    the clip is slowed down when the interval is longer than it, to its length (`_maxAnimScale` -1; a three-part
                         clip without `_fixAnimWhenCooldownSlow`; absent: never slowed down). Every one is sped up when it is shorter,
-    "aim": "hit"        `_selectTargetTiming` 1: the targets are picked on the strike frame (absent: as the clip starts)
-         | "each"       … 2: anew for every hit (陈 S3),
+    "max": n            … or at most n times its length (瑕光 S1, 梅 S1),
+    "aim": "each"       `_selectTargetTiming` 1 (BEFORE_SPELL_START): the targets are picked on every strike frame (absent: as the clip starts)
+         | "lost"       … 2 (RESELECT_IF_TARGET_DEAD): as the clip starts, and anew before a hit whose first target is gone (陈 S3, 雪猎 S2)
+         | "hit"        … 3 (BEFORE_FIRST_SPELL_START): on the first strike frame, for all of them,
+    "delay": s          (a ReplacementSkill) it strikes this long after its start (`_preDelay`), whatever its clip has (伊芙利特 S2),
+    "empty": 1          (a ReplacementSkill) it strikes with no target left too, as an attack with `_allowNoTarget` (夕 S1),
     "events": 1         `_waitAttackEventForAllAttacks`: a hit on every strike frame of the clip (absent: on the first one only),
     "more": [n, s]      `_additionalTimes` without it: n more hits, s seconds (`_triggerDelta`) apart,
     "shot": v | "life": s   its projectile's speed in tiles / s (0: it has none), or the time it takes whatever the distance }
@@ -205,8 +209,8 @@ def character_modes(ab_root, char_id, load):
     return []
 
 
-def skin_tables(ab_root, char_id, load):
-    """(key → clip, {(source clip, target clip): clip between}) of the character's DefaultSkin."""
+def skin_bodies(ab_root, char_id, load):
+    """The behaviours of the character's DefaultSkin with a key → clip table."""
     for bundle in bundle_paths.glob_bundles(ab_root / 'chararts', f'{char_id}.*'):
         for obj in load(bundle).objects:
             if obj.type.name != 'MonoBehaviour':
@@ -215,12 +219,22 @@ def skin_tables(ab_root, char_id, load):
                 body = obj.read_typetree()
             except Exception:  # an object UnityPy cannot read is not ours
                 continue
-            if '_animations' not in body:
-                continue
-            keys = {a['animKey']: a['animName'] for a in body['_animations']}
-            named = lambda k: keys.get(k, k)  # noqa: E731
-            between = {(named(m['sourceAnimName']), named(m['targetAnimName'])): named(m['mixAnimName']) for m in body.get('_mixSettings') or []}
-            return keys, between
+            if '_animations' in body:
+                yield body
+
+
+def skin_animations(ab_root, char_id, load):
+    """The `_animations` tables of the DefaultSkin (the first one is what skin_tables reads)."""
+    return [body['_animations'] for body in skin_bodies(ab_root, char_id, load)][:1]
+
+
+def skin_tables(ab_root, char_id, load):
+    """(key → clip, {(source clip, target clip): clip between}) of the character's DefaultSkin."""
+    for body in skin_bodies(ab_root, char_id, load):
+        keys = {a['animKey']: a['animName'] for a in body['_animations']}
+        named = lambda k: keys.get(k, k)  # noqa: E731
+        between = {(named(m['sourceAnimName']), named(m['targetAnimName'])): named(m['mixAnimName']) for m in body.get('_mixSettings') or []}
+        return keys, between
     return {}, {}
 
 
@@ -473,7 +487,9 @@ def cast_row(comps, keys, shots, numbers):
     if own is None:
         return None
     for path, _, f in comps:
-        if not f.get('_waitForAttackEvent') or not ('_cooldownKey' in f):
+        # (or, in an attack's place, one that strikes a time of its own after it starts: 伊芙利特 S2)
+        delay = 0 if own or f.get('_waitForAttackEvent') else round(f.get('_preDelay') or 0, 3)
+        if not (f.get('_waitForAttackEvent') or delay) or not ('_cooldownKey' in f):
             continue
         parts = next((g for p, _, g in comps if p == path and clip(g.get('_oneshotAnim'))), {})
         shown = clip(f.get('_animKey')) or clip(parts.get('_oneshotAnim'))
@@ -485,7 +501,12 @@ def cast_row(comps, keys, shots, numbers):
             row['time'] = round((numbers.get(f['_cooldownKey']) if mode == 3 else None) or f.get('_cooldown') or 0, 3)
         if (not row['by'] or row.get('time')) and f.get('_maxAnimScale') == -1.0 and not parts.get('_fixAnimWhenCooldownSlow'):
             row['fit'] = 'stretch'
-        row['aim'] = {1: 'hit', 2: 'each'}.get(f.get('_selectTargetTiming'))
+        elif not row['by'] and f.get('_maxAnimScale', 1) not in (1, -1):
+            row['max'] = round(f['_maxAnimScale'], 3)
+        row['aim'] = {1: 'each', 2: 'lost', 3: 'hit'}.get(f.get('_selectTargetTiming'))
+        row['delay'] = delay
+        if not own and f.get('_allowNoTarget'):
+            row['empty'] = 1
         if f.get('_waitAttackEventForAllAttacks'):
             row['events'] = 1
         elif f.get('_additionalTimes'):

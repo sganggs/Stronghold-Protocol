@@ -23,7 +23,7 @@ export default {
     return {
       skill: {
         kind: charges > 1 ? 'charges' : 'instant',
-        cast: 'client',   // two shots 0.18 s apart from the clip's strike frame on, each at whoever is first then (§37.548)
+        cast: 'client',   // two shots 0.18 s apart from the clip's strike frame on, both at the first enemy, the second at the next one when that is gone (§37.548)
         aim: ({ battle, unit }) => enemiesOn(battle, unit, unit.rangeKeys, 1, unit.profile),
         onStart({ battle, unit }) { unit.mem.snTarget = enemiesOn(battle, unit, unit.rangeKeys, 1, unit.profile)[0] ?? null; },
         onCast({ battle, unit, hit, hits, targets: [t] }) {

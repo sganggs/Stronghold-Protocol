@@ -6,11 +6,12 @@ tools/assets/attack-timing.mjs puts on the models of data/assets.json.
 One entry per prefab: { mode: { "attack"?: row, "blocked"?: row } } — mode "Default", an operator's "S1" … "S3" (the mode that skill
 switches to; "S2~": the one he is in as long as it is carried), a summon's other modes by their own names, an enemy's "1", "2" … (the
 order of its `_modes`); "blocked": its blow at an enemy it blocks (an enemy: at its blocker), an ability of its own with an interval
-of its own (`_combat`). A row:
+of its own (`_combat`); beside the modes "speed": { clip: n }, the clips its animator plays n times as fast as they were made
+(`_animations[].speed`: 铃兰's Skill2 1.3). A row:
   "max": n     `_maxAnimScale`: the clip is slowed down to at most n times its length as the attack interval gets longer (-1: always as
                long as the interval; absent: 1, never slowed down). It is always sped up as the interval gets shorter
   "fill": 1    the ability has no clip of its own (`_animKey`): it lasts the whole interval, whatever plays meanwhile — begin / shot / end
-               clips (`ThreePartOneshotAnimation`: "first": the begin clip, before the first attack after a pause only; "begin": before every one),
+               clips (`ThreePartOneshotAnimation`: "first": the begin clip, before the first attack after a pause only, also beside a clip of the ability's own; "begin": before every one),
                a clip without its start for every attack but the first ("then": 萨卡兹大剑手),
                or, with "loop", a clip that runs on by itself: it strikes on the next strike frame that passes
   "group": 1   the attack is a group of abilities: its interval has no half-frame allowance (`_resetCdStrategy`)
@@ -19,6 +20,9 @@ of its own (`_combat`). A row:
   "late": 1    its targets are picked as it strikes (`_selectTargetTiming` 1, 3; 2: only when the one it had is gone), not as it starts
   "shot": v    its projectile flies v tiles per second; 0: it has none, the hit comes with the strike
   "life": s    … it does not fly: the hit comes s seconds after the strike, whatever the distance
+  "next": 1    an attack of several hits (`_additionalTimes`): each further one waits for the clip's next strike frame (`_waitAttackEventForAllAttacks`);
+               a clip: for that one's, which the skill plays once it makes more of them (its mode S<n>_Sub: 寒芒克洛丝 S2, four shots)
+  "gap": s     … or comes s seconds after the one before (`_triggerDelta`; absent for 0: they come together)
   "same": 1    (of "blocked") the same ability picks between the two: one interval for both
 (nothing for an attack that is none: an aura, an ability without a clip)
 
@@ -37,7 +41,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bundle_paths  # noqa: E402
 from bundles import client_bundles  # noqa: E402
 from extract import ROOT, locate_client  # noqa: E402
-from skill_clips import abilities, character_modes, operator_skills, game_table, projectiles, roots, skill_row, skin_tables, tree  # noqa: E402
+from skill_clips import abilities, character_modes, operator_skills, game_table, projectiles, roots, skill_row, skin_animations, skin_tables, tree  # noqa: E402
 
 
 def leaf_row(leaf, parts, grouped, shots, clip):
@@ -55,6 +59,10 @@ def leaf_row(leaf, parts, grouped, shots, clip):
         elif leaf.get('_waitForAttackEvent'):
             row['loop'] = 1
             scale = 1
+    else:   # (a begin clip beside the ability's own: 信仰搅拌机)
+        begin = next((f['_beginAnim'] for f in parts if f.get('_oneshotAnim') and f.get('_beginAnim') and f.get('_onlyPlayBeginAnimWhenFirstAttack')), None)
+        if begin:
+            row['first'] = clip(begin)
     if scale != 1:
         row['max'] = -1 if scale < 0 else round(scale, 3)
     if grouped:
@@ -69,6 +77,22 @@ def leaf_row(leaf, parts, grouped, shots, clip):
     key = leaf.get('_projectileKey')
     row.update(shots.get(str(key).lower(), {}) if key else {'shot': 0})
     return row
+
+
+def further_hits(leaf):
+    """When the hits after the first come (see the header), of an ability that has any."""
+    if not leaf.get('_additionalTimes'):
+        return {}
+    if leaf.get('_waitAttackEventForAllAttacks'):
+        return {'next': 1}
+    return {'gap': round(leaf['_triggerDelta'], 3)} if leaf.get('_triggerDelta') else {}
+
+
+def longer_clip(mode, clip):
+    """The clip of an attack ability that waits for a strike frame with each of its several hits, or None."""
+    _, attack, _, rows = mode
+    leaf = next((f for _, pid, f in rows if pid == attack), {})
+    return clip(leaf['_animKey']) if further_hits(leaf).get('next') and leaf.get('_animKey') else None
 
 
 def attack_rows(ref, rows, shots, clip):
@@ -88,7 +112,8 @@ def attack_rows(ref, rows, shots, clip):
         return {'attack': row(free), 'blocked': {**row(blow), 'same': 1}}
     # (one with a clip before a helper without: 桑特拉's group first tells the operator whom it is linked to)
     first = row(next((p for p in leaves if fields[p].get('_animKey')), leaves[0])) if leaves else None
-    return {'attack': first} if first is not None else {}
+    # (of a group too, whose usual attack hits once: 仇白's second blow, 罗小黑's double one)
+    return {'attack': {**first, **next((m for m in map(further_hits, (fields[p] for p in leaves)) if m), {})}} if first is not None else {}
 
 
 def modes_of(objects, node):
@@ -106,12 +131,26 @@ def modes_of(objects, node):
     return out
 
 
+def pose_row(ref, rows):
+    """The row of an attack that only plays its clip, its damage dealt by something else (EmptyAnimatedAbility: 耀骑士临光 S3): how far the
+    clip is slowed down is still its own."""
+    f = next((f for _, pid, f in rows if pid == ref), {})
+    scale = f.get('_maxAnimScale', 1)
+    return {'attack': {'max': -1 if scale < 0 else round(scale, 3)}} if '#empty' in f and f.get('_animKey') and scale != 1 else {}
+
+
 def mode_row(mode, shots, clip=lambda key: key):
     _, attack, blocked, rows = mode
-    out = attack_rows(attack, rows, shots, clip) if attack else {}
+    out = (attack_rows(attack, rows, shots, clip) or pose_row(attack, rows)) if attack else {}
     if blocked and blocked != attack:
         out['blocked'] = attack_rows(blocked, rows, shots, clip).get('attack')
     return {k: v for k, v in out.items() if v is not None}
+
+
+def clip_speeds(tables):
+    """{clip: n} of the clips an animator (`_animations` of a skin or an enemy's prefab) plays n times as fast as they were made, once (a
+    looped one is a walk or a pose)."""
+    return {a['animName']: round(a['speed'], 3) for t in tables for a in t if not a.get('loop') and abs(a.get('speed', 1) - 1) > 1e-3}
 
 
 def main():
@@ -159,6 +198,11 @@ def main():
                     for key, at in ((f'S{slot + 1}', evidence.get('main')), (f'S{slot + 1}~', evidence.get('held'))):
                         if at:   # (0: the default mode)
                             rows[key] = mode_row(modes[at], shots, named(at))
+                    sub = next((i for i, m in enumerate(modes) if m and m[0] == f'S{slot + 1}_Sub'), None)
+                    if sub and rows.get(f'S{slot + 1}', {}).get('attack', {}).get('next') and (more := longer_clip(modes[sub], named(sub))):
+                        rows[f'S{slot + 1}']['attack']['next'] = more
+                if speed := clip_speeds(skin_animations(root, char_id, load)):
+                    rows['speed'] = speed
                 out[char_id] = rows
         packs = [(args.part in (None, 'enemies'), 'battle', 'enm_pfb_*', set(models['enemies'])),
                  (args.part in (None, 'summons'), 'pkgrps', 'btl_pfb_tokens_*', set(models['tokens']))]
@@ -172,6 +216,8 @@ def main():
                         continue
                     modes = modes_of(objects, node)
                     rows = {('Default' if i == 0 else str(i) if folder == 'battle' else m[0]): mode_row(m, shots) for i, m in enumerate(modes) if m}
+                    if speed := clip_speeds(f['_animations'] for _, _, f in tree(objects, node) if '_animations' in f):
+                        rows['speed'] = speed
                     out[name] = {k: v for k, v in rows.items() if v}
             missing += sorted(names - set(out))
     out = {k: v for k, v in sorted(out.items()) if v}

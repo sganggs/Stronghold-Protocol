@@ -199,6 +199,7 @@ test('S1 胜利的连击 (AUTO, attack SP 3, data DEFAULT): the next attack stri
     assert.deepEqual([u.skill.rule, u.skill.spType, u.skill.spCost, sk.initSp, sk.skillType, sk.bb.atk_scale], ['DEFAULT', 'attack', 3, 0, 'AUTO', elite ? 1.45 : 1.25], `T${tier}`);
     h.spawn('enemy_dummy', { pos: [10, 7] });
     assert.ok(h.runUntil(() => u.skill.activations === 1 && atkHits(h, u).some((c) => c.dmg.isSkill), 20), `T${tier}: cast on her 4th attack`);
+    h.run(0.2);   // (the second strike)
     const sk1 = atkHits(h, u).filter((c) => c.dmg.isSkill);
     const id = sk1[0].dmg.attackId;
     const strikes = sk1.filter((c) => c.dmg.attackId === id);

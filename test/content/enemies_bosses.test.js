@@ -1032,6 +1032,7 @@ for (const key of ['enemy_1172_dugago', 'enemy_1172_dugago_2']) {
     assert.ok(!e.blockedBy);
     assert.equal(e.hp, hp, 'no second refill when it takes off');
     assert.ok(h.runUntil(() => e.stats.attacks > 0, 10), '飞行模式 attacks at range');
+    h.run(0.5);   // (its bolt flies)
     assert.ok(h.unit('t_gun').stats.taken + h.unit('t_wall').stats.taken > 0, 'an operator in its radius');
     assert.ok(h.hooksOf('damaged').filter((c) => c.source === e && c.dmg.isAttack).every((c) => c.dmg.type === 'arts'), 'arts damage');
     killed(h, e, null);
@@ -1658,7 +1659,7 @@ test(`${nm('enemy_10044_wintun')}: fast with its barrel; first hit ×${skb('enem
   h.step();
   const e = put(h, 'enemy_10044_wintun', [9, 5]);
   assert.ok(e.findBuff('ab:barrel'));
-  h.runUntil(() => e.stats.attacks >= 1, 10);
+  h.runUntil(() => h.hooksOf('damaged').some((c) => c.source === e), 10);
   approx(h.hooksOf('damaged').find((c) => c.source === e).amount, e.s.atk * skb('enemy_10044_wintun', 'BlockedBoom').bb.blockee_atk_scale);
   assert.ok(!e.findBuff('ab:barrel'));
   h.run(0.6);
@@ -2141,14 +2142,14 @@ test(`${nm('enemy_1275_dwlock_2')}: a stun ends 死亡之眼 early, and it walks
   assert.equal(casts(e, 'DeathEye'), 1, 'no re-cast');
 });
 
-test(`${nm('enemy_10044_wintun')}: its first attack (SILENCE-flagged) is plain while silenced — the barrel is kept for later`, () => {
+test(`${nm('enemy_10044_wintun')}: silenced, its first block still takes the barrel's speed off it, and its attacks are plain; it pours the barrel out afterwards`, () => {
   const h = arena({ units: [{ chessId: 't_wall', row: 9, col: 5 }], captureNoisy: true, hooks: ['damaged'] });
   h.step();
   const e = put(h, 'enemy_10044_wintun', [9, 5]);
   h.b.applyStatus(e, 'silence', { duration: 4 });
   h.runUntil(() => e.stats.attacks >= 1, 10);
   approx(h.hooksOf('damaged').find((c) => c.source === e).amount, e.s.atk);
-  assert.ok(e.findBuff('ab:barrel'));
+  assert.equal(e.findBuff('ab:barrel'), null);
   h.run(4);
   h.runUntil(() => e.stats.attacks >= 3, 20);
   const hits = h.hooksOf('damaged').filter((c) => c.source === e).map((c) => c.amount);

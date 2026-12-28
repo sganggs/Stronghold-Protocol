@@ -81,6 +81,16 @@ test('a ReplacementSkill takes an attack\'s place: its interval starts at the ca
   assert.equal(attacks()[0].f, t0 + 31 + 10, 'the next swing one interval after the cast, not at the clip\'s end');
 });
 
+test('a cast that fills the interval it takes (the clip\'s own, or slowed down to it) is over with it: the next attack starts right then, however its hit gets there', () => {
+  for (const cast of [{ by: 'clip' }, { fit: 'stretch' }]) for (const way of [{}, { shot: 0 }, { life: 0.2 }]) {
+    const { h, u } = field((L) => ({ cast: 'client', attack: { atkScale: 3 } }), { dur: 0.8, hits: [0.4], ...cast, ...way });
+    h.runUntil(() => u.skill.activations === 1, 2);
+    const t0 = F(h.hooksOf('skillStart')[0].t), T = cast.by ? 24 : 30;
+    h.runUntil(() => u.swing, 3);
+    assert.equal(F(h.b.time) - t0, T + 1, JSON.stringify({ ...cast, ...way }));
+  }
+});
+
 test('opened in the middle of a swing: that attack is not made, its interval runs on under a CastSkill; a ReplacementSkill sets its own', () => {
   for (const own of [1, undefined]) {
     const { h, u, attacks } = field(() => ({ cast: 'client', trigger: 'NEVER' }), { ...OWN, own });
@@ -98,7 +108,7 @@ test('opened in the middle of a swing: that attack is not made, its interval run
   }
 });
 
-test('aim: whom it hits is picked as the clip starts, on its first strike frame or anew on every one', () => {
+test('aim: whom it hits is picked as the clip starts, on its first strike frame, anew on every one or when the first of them is gone', () => {
   const run = (aim, hits = [0.4]) => {
     const got = [];
     const { h, u } = field(() => ({ cast: 'client', aim: ({ battle, unit }) => battle.enemiesInKeys(unit.rangeKeys, unit, unit.profile),
@@ -119,6 +129,7 @@ test('aim: whom it hits is picked as the clip starts, on its first strike frame 
   assert.deepEqual(run('hit'), [[0, ['e', 'late']]]);
   assert.deepEqual(run('hit', [0.4, 0.7]), [[0, ['e', 'late']], [1, ['e', 'late']]], 'on the first strike frame, for all of them');
   assert.deepEqual(run('each', [0.4, 0.7]), [[0, ['e', 'late']], [1, ['late']]]);
+  assert.deepEqual(run('lost', [0.4, 0.7]), [[0, ['e', 'e']], [1, ['e', 'e']]], 'its first target lives: the same ones all along');
 });
 
 test('with an attack of its own: made on the strike frame at the skill\'s numbers; onCast before it; the skill ends with its clip', () => {

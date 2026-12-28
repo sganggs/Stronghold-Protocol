@@ -1,4 +1,4 @@
-// render/attackVariety.js — the operators whose official swing is not one fixed clip (DESIGN §37.495).
+// render/attackVariety.js — the operators and enemies whose official swing is not one fixed clip (DESIGN §37.495).
 //
 // Source: the local client's charpack/<charId>.ab, Modes/<mode>/Body/Attack and the mode's `_combat` ability, with every
 // animation key run through chararts/<charId>.ab DefaultSkin._animations (key → clip). Read with UnityPy (tools/local-extract)
@@ -133,10 +133,36 @@ export const ATTACK_VARIETY = Object.freeze({
 });
 
 /**
- * The swing rules of one operator model, or null (render/units.js hands them to its SpineActor).
- * @param {string|null|undefined} charId
+ * The same for enemies, by model id: those whose battle prefab plays another clip in its `_combat` ability — the blow at the operator
+ * that blocks them — than in its `_attack`, every animation key run through the skeleton's `_animations`. The data build writes them into
+ * data/enemies.json `attackAnim.blocked` (tools/build-data.mjs enemyAttackAnim), which the sim strikes by.
+ * @type {Readonly<Record<string, Readonly<Record<string, Readonly<Record<string, SwingRule>>>>>>}
  */
-export const attackVarietyOf = (charId) => (charId && Object.hasOwn(ATTACK_VARIETY, charId) ? ATTACK_VARIETY[charId] : null);
+export const ENEMY_ATTACK_VARIETY = Object.freeze({
+  enemy_10027_vtsk: freeze({ Default: { Attack_A: { free: 'Attack_B', blocked: 'Attack_A' } } }),            // “帝国的甲胄”
+  enemy_10123_uareap: freeze({ Default: { F_Attack: { blocked: 'F_Combat' } } }),                            // 破城者
+  enemy_10124_uashld_2: freeze({ Default: { Attack_A: { free: 'Attack_B', blocked: 'Attack_A' } } }),        // 集团军中坚盾卫
+  enemy_1111_ucommd_2: freeze({ Default: { Attack: { blocked: 'Combat' } } }),                               // 乌萨斯突击者队长
+  enemy_1213_mtrsnp: freeze({ Default: { Attack: { blocked: 'Attack_2' } } }),                               // 寻路者狙击手
+  enemy_1272_nhtank: freeze({ Default: { Attack: { blocked: 'Attack2' } } }),                                // 萨卡兹枯朽战车
+  enemy_1272_nhtank_2: freeze({ Default: { Attack: { blocked: 'Attack2' } } }),                              // 尖端萨卡兹枯朽战车
+  enemy_1360_dfello: freeze({ Default: { Attack: { blocked: 'Combat' } } }),                                 // 新生血裔
+  enemy_1364_spnaxe_2: freeze({ Default: { Attack: { free: 'Attack_2', blocked: 'Attack' } } }),            // 萨卡兹骸骨拷打者
+  enemy_1500_skulsr: freeze({ Default: { Attack: { blocked: 'Combat_NoPre' } } }),                           // 碎骨 (key Combat → Combat_NoPre)
+  enemy_1512_mcmstr: freeze({ Default: { Attack_1: { free: 'Attack_2', blocked: 'Attack_1' } } }),           // “巨大的丑东西”
+  enemy_2005_axetro: freeze({ Default: { Attack_1: { blocked: 'Attack_2' } } }),                             // “遗弃者”
+  enemy_2008_flking: freeze({ Default: { Attack_1: { blocked: random('Attack_3', 'Attack_2') } } }),         // “墓碑”
+  enemy_2048_smgrd: freeze({ Default: { Attack: { blocked: 'Combat' } } }),                                  // “邪魔的利刃”
+});
+
+/**
+ * The swing rules of one operator or enemy model, or null (render/units.js hands them to its SpineActor).
+ * @param {string|null|undefined} id
+ */
+export const attackVarietyOf = (id) => {
+  for (const table of [ATTACK_VARIETY, ENEMY_ATTACK_VARIETY]) if (id && Object.hasOwn(table, id)) return table[id];
+  return null;
+};
 
 const DEFAULT_ONLY = Object.freeze(['Default']);
 const modes = (...list) => Object.freeze(list);

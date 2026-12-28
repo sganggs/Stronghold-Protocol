@@ -58,12 +58,14 @@ import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { DEPLOY_REFUSED_TILES } from '../server/sim/grid.js';
 import { validateReferences } from '../shared/plugins/validate.js';
+import { attackVarietyOf } from '../public/js/render/attackVariety.js';
+import { FORM_ATTACKS } from '../shared/enemyForms.js';
 import { computeGroundPaths } from '../server/sim/groundPaths.js';
 import { bandBondIds } from '../shared/bandBonds.js';
 import { statusKey, composeUnitRecord } from '../shared/standIn.js';
 import { FULL_RANK, atRank, stripPotential } from '../shared/potential.js';
 import { createOfficialUnitBuilders } from '../server/plugins/officialUnitBuilder.js';
-import { attackClipsOf, castClipsOf } from '../server/plugins/officialUnitBuilder.js';
+import { attackClipsOf, castClipsOf, clipTime } from '../server/plugins/officialUnitBuilder.js';
 import { SUMMON_MODES } from '../public/js/render/summonModes.js';
 import { DEFAULT_VERSION, VERSIONS } from '../shared/versions.js';
 import { itemTextForbidsDiy } from '../shared/itemRules.js';
@@ -2044,25 +2046,37 @@ const MIRRORED_PREFABS = new Set(['enemy_1196_msfyin']);
  * frame (`hits`: the clip's OnAttack event; absent when it has none — the sim then takes half the clip). Read from the
  * committed data/assets.json (written by tools/fetch-assets.mjs from the Spine skeletons; docs/ASSETS.md), so the sim
  * never reads client files; an enemy whose model the manifest lacks gets none (the sim falls back to ATTACK_PAUSE).
+ * `blocked`: its blow at its blocker where that is an ability of its own (the client's `_combat`), with an interval of its own and
+ * the clip it plays (render/attackVariety.js ENEMY_ATTACK_VARIETY, the table the page plays by; of a pool of clips the first counts).
+ * `forms` { form: clip }: its attack in its other model forms (shared/enemyForms.js FORM_ATTACKS), where that is timed otherwise.
  */
 function enemyAttackAnim(manifest, spineId) {
   const model = manifest?.enemies?.[spineId];
   // 规程's new models come from the local client. Their committed clip metadata is available without art installed.
   // Keep the four 盟约 builds' existing timing contract; only regulation admits the local-only model fallback.
-  const sp = model?.spine || (VERSION.family === 'regulation' ? model?.spineLocal : null);
+  // One drawn on the web with another enemy's model (`spineAliasOf`: 灼热 / 炽焰源石虫) attacks on its own model's clip.
+  const sp = (model?.spineAliasOf && model.spineLocal) || model?.spine || (VERSION.family === 'regulation' ? model?.spineLocal : null);
   const a = sp?.anims?.attack;
   if (!a || typeof a.loop !== 'string' || a.via === 'idle') return null;
-  const dur = sp.animations?.[a.loop];
-  if (!(typeof dur === 'number' && dur > 0)) return null;
-  const h = sp.hits?.[a.loop];
-  const hit = Array.isArray(h) && Number.isFinite(h[0]) ? Math.min(dur, Math.max(0, h[0])) : null;
   // the client's timing of its attack, and of its blow at its blocker where that is an ability of its own (§37.557)
-  const clip = (name) => (sp.animations?.[name] > 0 ? { clip: name, dur: sp.animations[name], ...(sp.hits?.[name]?.length ? { hit: sp.hits[name][0] } : null) } : null);
+  const clip = (name) => (sp.animations?.[name] > 0 ? { clip: name, dur: clipTime(sp, name, sp.animations[name]), ...(sp.hits?.[name]?.length ? { hit: clipTime(sp, name, sp.hits[name][0]) } : null) } : null);
   const timed = ({ first, then, ...how }) => ({ ...how, ...(clip(first) ? { lead: clip(first).dur } : null), ...(clip(then) ? { then: clip(then) } : null) });
   const { attack, blocked } = sp.anims.timing?.Default ?? {};
-  const free = { clip: a.loop, dur, ...(hit != null ? { hit } : null) };
-  const own = blocked && attack && JSON.stringify(blocked) !== JSON.stringify(attack) ? { blocked: { ...free, ...timed(blocked) } } : null;
-  return { ...free, ...(attack || blocked ? timed(attack ?? blocked) : null), ...own };
+  const rule = attackVarietyOf(spineId)?.Default?.[a.loop];
+  const first = (pick) => clip(typeof pick === 'string' ? pick : pick?.clips[0]);
+  const free = first(rule?.free) ?? clip(a.loop);
+  if (!free) return null;
+  const own = blocked && attack ? { blocked: { ...(first(rule?.blocked) ?? free), ...timed(blocked) } } : null;
+  const base = { ...free, ...(attack || blocked ? timed(attack ?? blocked) : null), ...own };
+  const forms = {};
+  const times = (c) => JSON.stringify(c, (k, v) => (k === 'clip' ? undefined : v));
+  for (const [form, f] of Object.entries(FORM_ATTACKS[spineId] ?? {})) {
+    const how = sp.anims.timing?.[f.mode] ?? {}, swing = clip(f.clip);
+    if (!swing) continue;
+    const c = { ...swing, ...timed(how.attack ?? how.blocked ?? {}), ...(how.attack && how.blocked ? { blocked: { ...swing, ...timed(how.blocked) } } : null) };
+    if (times(c) !== times(base)) forms[form] = c;
+  }
+  return { ...base, ...(Object.keys(forms).length ? { forms } : null) };
 }
 
 /** The handbook's 「不停止移动」 attack (“十字路口”量产型's 四向攻击) → enemies.json `attackMoves`: it never stops to attack. */
@@ -3847,7 +3861,7 @@ function validateAll(f) {
   for (const c of Object.values(chess)) {
     for (const s of c.skills || []) {
       if (s.trigger?.rule !== 'ACTIVE_RANGE') continue;
-      const over = (s.trigger.rawRule === 'TAKE_DAMAGE' && TRIGGER_DEVIATIONS[c.charId]?.[s.skillId]) || s.trigger.rawRule;
+      const over = (s.trigger.rawRule === 'TAKE_DAMAGE' && (TRIGGER_DEVIATIONS[c.charId]?.[s.skillId] || (s.trigger.onHit && 'SEARCH'))) || s.trigger.rawRule;
       if (s.skillType !== 'MANUAL' || !ACTIVE_RANGE_OVER.has(over) || !c.rangeGrid?.length || !strictlyContains(s.trigger.customRangeGrid || [], c.rangeGrid)) {
         err(`chess ${c.chessId} ${s.skillId}: ACTIVE_RANGE needs a MANUAL basic-strategy or SEARCH skill whose customRangeGrid strictly contains the record's range`);
       }

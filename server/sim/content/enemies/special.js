@@ -6,17 +6,18 @@ import { canTargetAlly, areaSelectable } from '../../targeting.js';
 import { periodicDamage } from '../../attack.js';
 import {
   BOOM_RADIUS, nthOf, stOf, T, elem, hurt, targetsNear, allTargets, areaAllies, areaAlliesInTiles, byPriority,
-  stayRoute, spawnChildren, expose, auraBuff, watchDeaths, onTerrain, castSlot, grantHitShield, attackSkillOf,
+  stayRoute, spawnChildren, expose, auraBuff, watchDeaths, onTerrain, castSlot, grantHitShield, attackSkillOf, setForm, canCast,
 } from './helpers.js';
 import {
   unblockable, runWhenHit, blockWeight, taunt, maxTargets, ep, nthAttackPower, lowHpBuff, deathBoom, setFloat, float,
   reborn, frontGuard, unbalanced, skill, kitEp, kitPrisoner, kitStun3,
 } from './archetypes.js';
 import { hypot } from '../../detmath.js';
+import { startClock, swingPlan } from '../../attackClock.js';
 import { passengerBus } from './passengers.js';
 import { boundedCount, PLUGIN_TIMES_MAX } from '../../../../shared/plugins/limits.js';
 import { bbCap } from '../../../../shared/plugins/officialBounds.js';
-import { stepOf, STEP_PER_TICK } from '../../../../shared/plugins/steps.js';
+import { stepOf, STEP_PER_TICK, STEP_TICK } from '../../../../shared/plugins/steps.js';
 
 // ---------------------------------------------------------------------------------------------------------------
 // constants (numbers that exist nowhere in the data)
@@ -441,26 +442,53 @@ export const SPECIAL_KITS = Object.freeze({
       },
     } : null];
   },
-  enemy_10044_wintun: (ab) => {                                      // 咸鳞汁推荐者 · fast with the barrel; first attack (SILENCE): big hit + buff zone for enemies
+  enemy_10044_wintun: (ab) => {                                      // 咸鳞汁推荐者 · fast with the barrel until its first block; then pours it out once: big hit + buff zone for enemies
     const s = ab.sk.BlockedBoom ? ab.sk.BlockedBoom.bb : {};
+    const pour = (b, e) => {
+      const x = e.x, y = e.y, life = s.fixed_duration ?? 0;
+      castSlot(b, e, ab.sk.BlockedBoom, e.def.attackAnim?.dur ?? 0);
+      if (e.blockedBy) hurt(b, e, e.blockedBy, e.s.atk * (s.blockee_atk_scale ?? 1), 'phys');
+      b.fx('zone', { x, y, r: BARREL_RADIUS, dur: life, kind: 'barrel' });
+      let left = life;
+      const h = b.every(0.5, () => {
+        for (const o of b.enemiesInRadius(x, y, BARREL_RADIUS)) auraBuff(b, o, 'ab:barrelZone', 0.5, { aspd: s.attack_speed ?? 0, dodgePhys: s.prob ?? 0 });
+        left -= 0.5;
+        if (left <= 0) h.cancel();
+      });
+    };
     return [{
-      sil: true,                                                     // silenced: the barrel is kept (and its speed) until an unsilenced attack
+      silAware: true,
       spawn(b, e) { b.addBuff(e, { key: 'ab:barrel', persist: true, mods: { moveMul: T(ab, '1.move_speed') ?? 1 } }); },
-      // the barrel blow is its BlockedBoom: the skill slot for the client (castSlot, display only)
-      before(c, b, e, a) { if (!a.done) castSlot(b, e, ab.sk.BlockedBoom); },
-      hitOut(c, b, e, a) { if (!a.done && c.dmg.isAttack) c.dmg.amount *= s.blockee_atk_scale ?? 1; },
-      attack(c, b, e, a) {
-        if (a.done) return;
-        a.done = true;
+      blocked(c, b, e) {
+        if (e.form === 'poured') return;
         b.removeBuff(e, 'ab:barrel');
-        const x = e.x, y = e.y, life = s.fixed_duration ?? 0;
-        b.fx('zone', { x, y, r: BARREL_RADIUS, dur: life, kind: 'barrel' });
-        let left = life;
-        const h = b.every(0.5, () => {
-          for (const o of b.enemiesInRadius(x, y, BARREL_RADIUS)) auraBuff(b, o, 'ab:barrelZone', 0.5, { aspd: s.attack_speed ?? 0, dodgePhys: s.prob ?? 0 });
-          left -= 0.5;
-          if (left <= 0) h.cancel();
-        });
+        setForm(b, e, 'poured');
+      },
+      // BlockedBoom, once it was blocked: the next thing it does while neither silenced nor disarmed, whether or not it is still blocked. A
+      // skill (`_castLikeAttack` 0), made once: 晕眩 / 冻结 / 沉睡 / 浮空 / 失衡 before its strike frame cost it, 麻痹 (no stack spent), 缴械,
+      // 恐惧, 战栗 and 沉默 do not.
+      tick(b, e, a) {
+        if (a.at) {
+          if (!canCast(e, false, b)) { b.removeBuff(e, 'ab:channel'); a.at = 0; return; }
+          if (b.tickCount < a.at) return;
+          a.at = 0;
+          pour(b, e);
+          e.atkStandUntil = b.time + a.rest;
+          return;
+        }
+        const f = e.s.flags;
+        if (a.done || e.form !== 'poured' || f.silence) return;
+        // (it goes before a blow: none starts on the tick that frees it)
+        if (!canCast(e, true, b) || f.disarm || f.fear) { e.atkCd = Math.max(e.atkCd, 2 * STEP_TICK); return; }
+        if (e.swing || b.tickCount < e.atkEnd) return;
+        a.done = true;
+        const at = b.tickCount + 1, plan = swingPlan(e.def.attackAnim, e.s.intervalExact);
+        e.atkCd = 0;
+        startClock(e, at, e.s.intervalExact, plan);
+        e.atkOpen = !e.blockedBy;
+        a.at = at + plan.wind;
+        a.rest = (plan.end - plan.wind + 1) * STEP_TICK;
+        b.addBuff(e, { key: 'ab:channel', duration: (plan.wind + 1) * STEP_TICK });
       },
     }];
   },

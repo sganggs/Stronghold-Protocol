@@ -1,12 +1,12 @@
 // tools/assets/attack-timing.mjs — how the official client times the ordinary attacks (DESIGN §37.557, §37.558).
 //
 // attack-timing.json is written by tools/local-extract/attack_timing.py from a local client (numbers and clip names only; the fields are
-// described there): prefab id → mode → { attack?, blocked? }. fetch-assets.mjs puts it on the models of data/assets.json as `anims.timing`; the
+// described there): prefab id → mode → { attack?, blocked? }, and `speed` { clip: n } where the skin plays a clip at another speed. fetch-assets.mjs puts it on the models of data/assets.json as `anims.timing`; the
 // data build turns it into the records' attack clips (server/plugins/officialUnitBuilder.js attackClipsOf) and the page plays by it.
 import { readFileSync } from 'node:fs';
 
-/** @typedef {{ max?: number, group?: 1, fill?: 1, first?: string, begin?: string, then?: string, loop?: 1, delay?: number, empty?: 1, late?: 1 | 2, shot?: number, life?: number, same?: 1 }} AttackTiming */
-/** @type {Readonly<Record<string, Record<string, { attack?: AttackTiming, blocked?: AttackTiming }>>>} */
+/** @typedef {{ max?: number, group?: 1, fill?: 1, first?: string, begin?: string, then?: string, loop?: 1, delay?: number, empty?: 1, late?: 1 | 2, shot?: number, life?: number, next?: 1 | string, gap?: number, same?: 1 }} AttackTiming */
+/** @type {Readonly<Record<string, Record<string, { attack?: AttackTiming, blocked?: AttackTiming }> & { speed?: Record<string, number> }>>} */
 export const ATTACK_TIMING = Object.freeze(JSON.parse(readFileSync(new URL('./attack-timing.json', import.meta.url), 'utf8')));
 
 /**

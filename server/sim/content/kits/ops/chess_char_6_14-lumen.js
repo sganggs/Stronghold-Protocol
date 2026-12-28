@@ -6,6 +6,7 @@ import { attackUnused, restartAttackCycle } from '../../../ai.js';
 import {
   num, bv, tbb, live, onDefaultSkill, instantKind, ABNORMAL, hasAbnormal, cleanseAbnormal,
 } from '../shared/tier6.js';
+import { sourceGone } from '../../../projectiles.js';
 
 // ------------------------------------------------------------------------------------------------------------------
 // 流明 chess_char_6_14 (疗养师) — S3 灯火不灭; 凡人之愿; 应急处理; module 纯铜单筒望远镜
@@ -28,11 +29,16 @@ function lumen(bb, chess, def) {
         const sc = bv(bb, 'heal_scale'), life = bv(bb, 'projectile_life_time', 4), iv = Math.max(0.2, bv(bb, 'interval', 1));
         if (!(sc > 0) || !(life > 0)) return;
         battle.fx('healField', { x: target.x, y: target.y, id: unit.id });
+        const seq = unit.deploySeq;
         for (const a of battle.alliesInRadius(target.x, target.y, 1.5, target.ownerId)) {
           if (a.kind === 'device' || a.s.flags.noHeal || a.profile?.noHeal) continue; // a heal: never on 禁疗 / 孤立
           battle.addBuff(a, {
             key: `lumen:rain:${unit.id}`, duration: life, interval: iv, refresh: 'replace', visible: true, source: unit,
-            onTick: ({ unit: x }) => { if (x.hp < x.s.maxHp) battle.heal(unit, x, unit.s.atk * sc, { hot: true }); },
+            onTick: ({ unit: x, buff }) => {
+              // the rain stops once he has left the field (projectile_chr_lumen_s1 `_stopWhenSourceInvalid`)
+              if (sourceGone(unit, seq)) { battle.removeBuff(x, buff); return; }
+              if (x.hp < x.s.maxHp) battle.heal(unit, x, unit.s.atk * sc, { hot: true });
+            },
           });
         }
       },

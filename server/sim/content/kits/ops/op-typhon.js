@@ -92,7 +92,7 @@ export default {
       };
       arrow();
       const rainHits = Math.max(1, Math.floor(boundedCount(num(b3['attack@s3_max_hit_num'], 4), bbCap('attack@s3_max_hit_num'), 4)));
-      for (let k = 1; k < rainHits; k++) battle.after(RAIN_GAP * k, arrow, { owner: unit }); // loop-cap: bbCap attack@s3_max_hit_num
+      for (let k = 1; k < rainHits; k++) battle.after(RAIN_GAP * k, arrow, { owner: unit, stopWithSource: true }); // projectile_chr_typhon_s3 `_stopWhenSourceInvalid`; loop-cap: bbCap attack@s3_max_hit_num
     };
 
     return {

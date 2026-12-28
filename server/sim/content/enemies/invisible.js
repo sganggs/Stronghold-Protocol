@@ -2,6 +2,7 @@
 // content/enemies.js).
 
 import { enemyStealthed } from '../../targeting.js';
+import { resetClock } from '../../attackClock.js';
 import { ALLY_COLLIDER_RADIUS } from '../../constants.js';
 import { T, elem, hurt, targetsNear, byPriority, auraBuff, castSlot, attackSkillOf, directShotPick } from './helpers.js';
 import { stealth, onHitStatus, skill, kitStealth } from './archetypes.js';
@@ -13,6 +14,8 @@ import { hypot } from '../../detmath.js';
 /** 假想敌：骨刺's targets at once while its 隐匿 holds: 3 — the level's own description 「隐匿；隐匿状态下同时攻击3个目标。」
  *  (enemy_database; the handbook line says 「数个目标」) and PRTS 天赋 「隐匿期间可同时攻击3个目标」 (GitHub #365). */
 const ACBUNN_TARGETS = 3;
+/** … and how often (s) it looks whether its 隐匿 still holds. */
+const ACBUNN_LOOKS = 0.3;
 
 /** 重弩突袭者 直击: the skill's length and its charge before the bolt (PRTS 直击 "蓄力1.4s后向目标方向发射1支弩箭…※技能持续2.5s");
  *  the bolt's speed — projectile_enemy_msnip FarthestPointMovement `speed` 5, `distance` 0 (no reach of its own). */
@@ -133,8 +136,10 @@ function kitShadowBlade(ab) {
  * 假想敌：骨刺 — PRTS 天赋 (级别0): 「自身普通攻击索敌不受阻挡影响」 — profile `blockFree` (as 自制投石机): blocked, and so out of its
  * 隐匿, it still picks by priority among the allies in reach, not its blocker first, and a 隐匿 / 迷彩 blocker is no target
  * (targeting.js canTargetAlly); 「不会攻击飞行单位」 — profile `canTarget`; 「隐匿（解除阻挡0秒后恢复）」 — stealth(); 「隐匿期间
- * 可同时攻击3个目标」: while its 隐匿 holds, the first ACBUNN_TARGETS by priority among the allies its normal attack could hit
- * (ai.js attackTargets: the same reach — rangeRadius + the ally collider — and the same rules); one otherwise. Until
+ * 可同时攻击3个目标」: in its hidden form, the first ACBUNN_TARGETS by priority among the allies its normal attack could hit
+ * (ai.js attackTargets: the same reach — rangeRadius + the ally collider — and the same rules); one otherwise.
+ * Its two forms (`e.form` null / `revealed`) follow the 隐匿 every ACBUNN_LOOKS s; a change cuts the attack under way, and the new
+ * form's own is ready at once. Until
  * 0.2.2 (PR #365 by @Sukvii, the PRTS lines checked for this port): blocker first, flyers hit, the 3 picked within the bare
  * rangeRadius.
  */
@@ -145,9 +150,19 @@ function kitBoneSpike() {
       e.profile.canTarget = (u) => !u.isFlying;
     },
     before(c, b, e) {
-      if (!enemyStealthed(e)) return;
+      if (e.form) return;
       const l = byPriority(e, targetsNear(b, e, e.base.rangeRadius + ALLY_COLLIDER_RADIUS).filter(e.profile.canTarget));
       if (l.length) c.targets = l.slice(0, ACBUNN_TARGETS);
+    },
+  }, {
+    iv: ACBUNN_LOOKS,
+    tick(b, e) {
+      const form = enemyStealthed(e) ? null : 'revealed';
+      if (form === (e.form ?? null)) return;
+      e.form = form;
+      resetClock(e, b.tickCount);
+      b._cutAttackStand(e);
+      e.atkStandUntil = -Infinity;
     },
   }];
 }

@@ -14,16 +14,25 @@ export function cleanNum(v) {
 }
 
 /**
+ * `s` seconds into a clip of a manifest model, in battle time: the client's skin plays some clips faster than they were made (the model's
+ * `anims.timing.speed`: 铃兰's Skill2, 史尔特尔's Skill_3_Loop 1.3 times). The data has three decimals of what are whole frames in the clip.
+ */
+export function clipTime(model, clip, s) {
+  const speed = model?.anims?.timing?.speed?.[clip];
+  return speed > 0 ? cleanNum(Math.round(s * 30) / 30 / speed) : s;
+}
+
+/**
  * One clip of a manifest model → { clip, dur, hit } (s, its first OnAttack event); { clip, dur } when it has no strike
  * frame and `bare` allows it; null when the model has no such clip.
  */
 function strikeClip(model, clip, bare = false) {
   if (typeof clip !== 'string' || !clip) return null;
-  const dur = model.animations?.[clip];
+  const dur = clipTime(model, clip, model.animations?.[clip]);
   if (!(typeof dur === 'number' && dur > 0)) return null;
   const h = model.hits?.[clip];
   if (!Array.isArray(h) || !Number.isFinite(h[0])) return bare ? { clip, dur } : null;
-  return { clip, dur, hit: Math.min(dur, Math.max(0, h[0])) };
+  return { clip, dur, hit: Math.min(dur, Math.max(0, clipTime(model, clip, h[0]))) };
 }
 
 /**
@@ -32,20 +41,21 @@ function strikeClip(model, clip, bare = false) {
  * .front, a summon's tokens[id].spine or spineLocal). `attackAnim` { clip, dur, hit } — the clip the client plays for its
  * normal attacks (`anims.attack.loop`), its length and first strike frame (s, the clip's OnAttack event) — and
  * `skillAnims` { [skill index]: { clip, dur, hit } } for each skill that plays a clip of its own while it runs
- * (`anims.skills[i].loop`; not `via: 'attack'`, nor the client's `kind` "plain": an ordinary attack, §37.543) — `hit`
+ * (`anims.skills[i].loop`; not `via: 'attack'`, nor the client's `kind` "plain": an ordinary attack, §37.543 — unless the skill's own
+ * ability makes that attack, in a time of its own: 能天使 S1, 银灰 S1) — `hit`
  * absent when that clip has no strike frame (a channelled beam, a stance: 逻各斯 S2, 伊芙利特 S2), `cast` when it is the
  * skill's own cast, played once (its begin clip counted: 莱伊 S1): its blow, not the attacks after it; `carried` when it is
  * the clip of all its ordinary attacks while that skill is the one carried (引星棘刺 S3, 望 S2, 傀影 S2), or that clip where those
  * of the running skill are others. `attackAnim` is absent when the attack clip has no strike frame and the client's timing is not known.
  * Each clip has the client's timing beside it where it is known (the model's `anims.timing`: tools/assets/attack-timing.mjs — `max`,
- * `group`, `fill`, `lead`, `loop`, `then`, `delay`, `empty`, `late`, `shot`, `life`; §37.557, §37.558).
+ * `group`, `fill`, `lead`, `loop`, `then`, `delay`, `empty`, `late`, `shot`, `life`; §37.557, §37.558),
+ * with the hits after the first of an attack that makes several: `more` [s, …] on the clip's later strike frames, or `gap` s apart.
  * An operator that strikes with another clip while it blocks an enemy (its mode's `_combat` ability: 银灰's Combat beside his
  * Attack; render/attackVariety.js, the same table the client plays by) has it as `blocked` { clip, dur, hit, … } (§37.545), an
  * ability of its own with an interval of its own, or with `same` one that shares the interval (号角); of a pool of clips the first counts.
  * Without a strike frame the sim strikes as the swing starts (server/sim/ai.js allyWindup, §37.522). The Back skeleton and
- * the Attack_Down clips are not read (3 of 272 operators differ from the Front one); a clip's later OnAttack events
- * neither (the sim resolves one attack at once).
- * @typedef {{ max?: number, group?: 1, fill?: 1, lead?: number, loop?: 1, then?: { clip: string, dur: number, hit?: number }, delay?: number, empty?: 1, late?: 1 | 2, shot?: number, life?: number }} SwingTiming
+ * the Attack_Down clips are not read (3 of 272 operators differ from the Front one).
+ * @typedef {{ max?: number, group?: 1, fill?: 1, lead?: number, loop?: 1, then?: { clip: string, dur: number, hit?: number }, delay?: number, empty?: 1, late?: 1 | 2, shot?: number, life?: number, more?: number[], gap?: number }} SwingTiming
  * @typedef {{ clip: string, dur: number, hit?: number, cast?: true, carried?: true | SwingClip, blocked?: { clip: string, dur: number, hit?: number, same?: 1 } & SwingTiming } & SwingTiming} SwingClip
  * @param {any} model
  * @param {string|null} [charId] an operator's: its swing rules
@@ -58,10 +68,14 @@ export function attackClipsOf(model, charId = null, modes = null) {
   const variety = attackVarietyOf(charId);
   const first = (pick) => (typeof pick === 'string' ? pick : pick?.clips?.[0]);
   const timing = model.anims?.timing;
+  /** The strike frames of a clip after its first, `begin` s after the start of the attack. */
+  const later = (clip, begin = 0) => { const h = model.hits?.[clip]; return h?.length > 1 ? { more: h.slice(1).map((s) => cleanNum(begin + clipTime(model, clip, s))) } : null; };
+  /** … and those of a skill's one attack on it, `begin` s after its start (the role's `timing`: castClipsOf). */
+  const castLater = (t, begin = 0) => (!t || t.own ? null : t.events ? later(t.clip, begin) : t.more?.[1] > 0 ? { gap: t.more[1] } : null);
   /** A timing row beside its clip: the clips it names become their lengths. */
-  const timed = ({ first: lead, then, ...how } = {}) => {
-    const s = lead ? model.animations?.[lead] : 0, next = then ? strikeClip(model, then, true) : null;
-    return { ...how, ...(s > 0 ? { lead: s } : null), ...(next ? { then: next } : null) };
+  const timed = ({ first: lead, then, next: each, ...how } = {}, clip = null) => {
+    const s = lead ? clipTime(model, lead, model.animations?.[lead]) : 0, next = then ? strikeClip(model, then, true) : null;
+    return { ...how, ...(s > 0 ? { lead: s } : null), ...(next ? { then: next } : null), ...(each ? later(typeof each === 'string' ? each : clip) : null) };
   };
   /** The clip of a swing in `mode` whose role plays `loop`: free, and while it blocks. */
   const swing = (mode, loop, bare = false) => {
@@ -72,10 +86,15 @@ export function attackClipsOf(model, charId = null, modes = null) {
     const c = strikeClip(model, first(rule?.free) ?? loop, any) ?? strikeClip(model, loop, any);
     if (!c) return null;
     const b = rule?.blocked ? strikeClip(model, first(rule.blocked), !!how.blocked) : null;
-    if (how.blocked) return { ...c, ...timed(how.attack), blocked: { ...(b ?? c), ...timed(how.blocked) } };
-    const free = { ...c, ...timed(how.attack) };
-    return b && (b.dur !== c.dur || b.hit !== c.hit) ? { ...free, blocked: { ...b, ...timed(how.attack), same: 1 } } : free;
+    if (how.blocked) return { ...c, ...timed(how.attack, c.clip), blocked: { ...(b ?? c), ...timed(how.blocked, (b ?? c).clip) } };
+    const free = { ...c, ...timed(how.attack, c.clip) };
+    return b && (b.dur !== c.dur || b.hit !== c.hit) ? { ...free, blocked: { ...b, ...timed(how.attack, b.clip), same: 1 } } : free;
   };
+  /** The timing of a cast's row (OPERATOR_CASTS) as a swing has it. */
+  const castTiming = (t) => ({ ...(t.fit === 'stretch' ? { max: -1 } : t.max ? { max: t.max } : null), ...(t.delay ? { delay: t.delay } : null), ...(t.empty ? { empty: 1 } : null), ...(t.aim ? { late: t.aim === 'lost' ? 2 : 1 } : null),
+    ...(t.shot != null ? { shot: t.shot } : t.life != null ? { life: t.life } : null) });
+  /** The swing of a cast that takes an attack's place on the attack's own clip. */
+  const castSwing = (t) => { const c = strikeClip(model, t.clip, true); return c && { ...c, ...castLater(t), ...castTiming(t) }; };
   const a = model.anims?.attack;
   const own = a && a.via !== 'idle';
   const base = own ? swing('Default', a.loop) : null;
@@ -84,8 +103,10 @@ export function attackClipsOf(model, charId = null, modes = null) {
   for (const [i, s] of Object.entries(model.anims?.skills ?? {})) {
     const mode = s?.stay ? 'Default' : `S${Number(i) + 1}`;
     if (own && base && s?.kind === 'plain') {   // ordinary attacks, but in a mode of its own: no other blow there (断崖 …)
-      const c = swing(mode, a.loop);
-      if (JSON.stringify(c) !== JSON.stringify(base)) skills[i] = c;
+      // … or one attack that an ability of the skill's own makes on the same clip (ReplacementSkill: 能天使 S1), in that ability's time
+      const instead = s.timing && !s.timing.own ? castSwing(s.timing) : null;
+      const c = instead ?? swing(mode, a.loop);
+      if (JSON.stringify(c) !== JSON.stringify(base)) skills[i] = instead ? { ...c, cast: true } : c;
     }
     if (own && s?.carried?.attack) {   // a stance that is there as long as the skill is carried (引星棘刺 S3, 望 S2, 傀影 S2): its attacks, the skill on or not
       const c = swing(timing?.[`S${Number(i) + 1}~`] ? `S${Number(i) + 1}~` : `S${Number(i) + 1}`, s.carried.attack);
@@ -102,8 +123,7 @@ export function attackClipsOf(model, charId = null, modes = null) {
       c.dur = cleanNum(begin + c.dur);
       if (c.hit != null) c.hit = cleanNum(begin + c.hit);
       c.cast = true;
-      const t = s.timing;
-      if (t) Object.assign(c, t.fit === 'stretch' ? { max: -1 } : null, t.aim === 'hit' ? { late: 1 } : null, t.shot != null ? { shot: t.shot } : t.life != null ? { life: t.life } : null);
+      Object.assign(c, castLater(s.timing, begin), s.timing ? castTiming(s.timing) : null);
     }
     skills[i] = c;
   }
@@ -128,15 +148,15 @@ export function attackClipsOf(model, charId = null, modes = null) {
  * `skillRestarts` { [skill index]: n }: when the ordinary attack begins anew (its role's `restart`: 1 as the skill starts, 2 as it
  * ends, 4 as its cast ends; §37.556). `{}`: known, and none does; absent: not known.
  * @param {any} model
- * @returns {{ skillCasts?: Record<string, { dur: number, hits: number[], own?: 1, by?: 'clip', fit?: 'stretch', aim?: 'hit' | 'each', opens?: 1 }>, skillLeads?: Record<string, number>, skillHolds?: Record<string, number>, skillRestarts?: Record<string, number> }}
+ * @returns {{ skillCasts?: Record<string, { dur: number, hits: number[], own?: 1, by?: 'clip', fit?: 'stretch', aim?: 'each' | 'lost' | 'hit', delay?: number, opens?: 1 }>, skillLeads?: Record<string, number>, skillHolds?: Record<string, number>, skillRestarts?: Record<string, number> }}
  */
 export function castClipsOf(model) {
   const out = {}, leads = {}, holds = {};
   let restarts = null;
   for (const [i, s] of Object.entries(model?.anims?.skills ?? {})) {
     if (s?.restart != null) { restarts ??= {}; if (s.restart) restarts[i] = s.restart; }
-    if (s?.lead && model.animations?.[s.begin] > 0) leads[i] = model.animations[s.begin];
-    if (s?.stage && model.animations?.[s.begin] > 0) holds[i] = model.animations[s.begin];
+    if (s?.lead && model.animations?.[s.begin] > 0) leads[i] = clipTime(model, s.begin, model.animations[s.begin]);
+    if (s?.stage && model.animations?.[s.begin] > 0) holds[i] = clipTime(model, s.begin, model.animations[s.begin]);
     const t = s?.timing;
     const clip = t ? model.animations?.[t.clip] : null;
     if (!(clip > 0)) continue;
@@ -394,6 +414,8 @@ const TRIGGER_RENAME = { ALWAYS: 'SP_FULL', CUSTOM_RANGE_SEARCH_ENEMY: 'CUSTOM_R
  * GLOBAL_RANGE_ENEMY; 黍 S3 TRY_SEARCH_ALLY_SKILL ↔ SKILL_RANGE_ALLY + ON_TAKE_DAMAGE …). null = the list states the
  * default strategy — an enemy (the healers' row: an ally) in the attack or skill range, the rows 规程 adds for the 狙击 /
  * 术师 / 医疗 classes — and reads as no row at all. The lists no 盟约 row matches are [ASSUMED].
+ * Any one condition of a list casts the skill: a list with ON_TAKE_DAMAGE keeps the
+ * strategy of its other condition and also casts on a hit (`onHit`, resolveTrigger).
  */
 const REGULATION_TRIGGER_TYPES = Object.freeze({
   ALWAYS: 'ALWAYS',
@@ -409,7 +431,7 @@ const REGULATION_TRIGGER_TYPES = Object.freeze({
   'ATTACK_RANGE_ALLY+SKILL_RANGE_ALLY': null,
   'SKILL_RANGE_ALLY+SKILL_RANGE_ENEMY': 'SEARCH',                         // 凯尔希·思衡托 S1 [ASSUMED]
   'ATTACK_RANGE_ENEMY+INVALID_IN_SKILL+SKILL_RANGE_ENEMY': null,         // 结城理 S2 [ASSUMED]
-  'CUSTOM_RANGE_ENEMY+ON_TAKE_DAMAGE': 'CUSTOM_RANGE_SEARCH_ENEMY',      // 史尔特尔 S1 / S2 [ASSUMED]
+  'CUSTOM_RANGE_ENEMY+ON_TAKE_DAMAGE': 'CUSTOM_RANGE_SEARCH_ENEMY',      // 史尔特尔 S2 / S3
 });
 
 /**
@@ -529,6 +551,10 @@ const ACTIVE_RANGE_OVER = new Set(['DEFAULT', 'SEARCH']);
  *   soon as an enemy — a heal skill: an injured ally — is inside that larger range: ACTIVE_RANGE, `customRangeGrid` = the
  *   running range, `rawRule` the official row. Other rows keep their rule (TAKE_DAMAGE waits for a hit, CUSTOM_RANGE /
  *   SKILL_RANGE / SP_FULL / … have their own range or none).
+ * A 规程 list with ON_TAKE_DAMAGE sets `onHit: true` beside the rule of its other condition: 史尔特尔 S2 / S3 CUSTOM_RANGE,
+ * 黍 S3 SKILL_RANGE on an ally, and the 重装 row's enemy in the skill range — SKILL_RANGE on the skill's own 技能范围, else
+ * SEARCH (ACTIVE_RANGE over it as for the other SEARCH rows), but for the table entries of TRIGGER_DEVIATIONS and
+ * STANDIN_TRIGGER_DEVIATIONS, which keep their rule. `rawRule` stays TAKE_DAMAGE there.
  * @param {object} skill record from buildSkill (skillId, skillType, desc, rangeGrid, bb)
  * @param {{operator?: boolean, chessId?: string, unitCharId?: string, baseGrid?: number[][]|null}} opts operator = a
  *   chess (the 技能范围 strategy is written for 干员; summons keep DEFAULT); chessId = the chess's NORMAL id, set for a
@@ -545,10 +571,10 @@ function triggerRowOf(row) {
     return null;
   }
   const type = REGULATION_TRIGGER_TYPES[key];
-  return type === null ? null : { ...row, skillTriggerType: type };
+  return type === null ? null : { ...row, skillTriggerType: type, onHit: row.skillTriggerTypes.includes('ON_TAKE_DAMAGE') };
 }
 
-function resolveTrigger(ctx, char, charId, skillIdx, skill, { operator = false, chessId = null, unitCharId = null, baseGrid = null } = {}) {
+function resolveTrigger(ctx, char, charId, skillIdx, skill, opts = {}) {
   const rows = Object.values(ctx.ac.skillTriggerDataList || {}).map(triggerRowOf).filter(Boolean);
   const manual = skill.skillType === 'MANUAL';
   const pick =
@@ -556,6 +582,12 @@ function resolveTrigger(ctx, char, charId, skillIdx, skill, { operator = false, 
     (manual && rows.find((r) => !r.charId && r.subProfessionId && r.subProfessionId === char.subProfessionId)) ||
     (manual && rows.find((r) => !r.charId && !r.subProfessionId && r.profession === char.profession)) ||
     null;
+  const trigger = resolveRule(ctx, char, charId, skill, pick, manual, opts);
+  return pick?.onHit ? { ...trigger, onHit: true } : trigger;
+}
+
+/** The trigger record of a skill on the official row `pick` (null: none) — resolveTrigger without `onHit`. */
+function resolveRule(ctx, char, charId, skill, pick, manual, { operator = false, chessId = null, unitCharId = null, baseGrid = null }) {
   if (!pick && operator && manual && skill.rangeGrid && !ATTACK_RANGE_CHANGE.test(skill.desc || '')) {
     return { rule: 'SKILL_RANGE', rawRule: 'DEFAULT', customRangeGrid: skill.rangeGrid.map((p) => p.slice()) };
   }
@@ -568,10 +600,11 @@ function resolveTrigger(ctx, char, charId, skillIdx, skill, { operator = false, 
   // skill meets the class row's TAKE_DAMAGE casts with an enemy in range — the owner's decision of 2026-10-05, as for
   // the stand-ins)
   const overTakeDamage = rawRule === 'TAKE_DAMAGE';
+  const orInRange = overTakeDamage && pick.onHit;   // the 规程 list: a hit, or an enemy in the skill range
   const deviation = !overTakeDamage ? null
     : chessId ? TRIGGER_DEVIATIONS[charId]?.[skill.skillId]
       : unitCharId ? STANDIN_TRIGGER_DEVIATIONS[unitCharId]?.[skill.skillId]
-        ?? (char.profession === 'TANK' && manual ? 'DEFAULT' : null) : null;
+        ?? (char.profession === 'TANK' && manual && !orInRange ? 'DEFAULT' : null) : null;
   if (deviation === 'SKILL_RANGE') {
     if (!skill.rangeGrid) warn(`trigger deviation ${charId} ${skill.skillId}: SKILL_RANGE without a 技能范围`);
     return { rule: deviation, rawRule, customRangeGrid: skill.rangeGrid ? skill.rangeGrid.map((p) => p.slice()) : null };
@@ -580,12 +613,15 @@ function resolveTrigger(ctx, char, charId, skillIdx, skill, { operator = false, 
     if (!skill.rangeGrid) warn(`skill ${skill.skillId}: ${rawRule} without a 技能范围`);
     return { rule: TRIGGER_ALLY_RULES[rawRule], rawRule, customRangeGrid: skill.rangeGrid ? skill.rangeGrid.map((p) => p.slice()) : null, allies: true };
   }
-  const rule = deviation || TRIGGER_RENAME[rawRule] || rawRule;
+  const rule = deviation || (orInRange ? 'SEARCH' : TRIGGER_RENAME[rawRule] || rawRule);
   if (ACTIVE_RANGE_OVER.has(rule) && operator && manual && baseGrid?.length) {
     const active = activeAttackGrid(skill, baseGrid);
     if (active && strictlyContains(active, baseGrid)) return { rule: 'ACTIVE_RANGE', rawRule, customRangeGrid: active };
   }
   if (deviation) return { rule: deviation, rawRule, customRangeGrid: null };
+  if (orInRange && skill.rangeGrid && !ATTACK_RANGE_CHANGE.test(skill.desc || '')) {
+    return { rule: 'SKILL_RANGE', rawRule, customRangeGrid: skill.rangeGrid.map((p) => p.slice()) };
+  }
   let customRangeGrid = null;
   if (rawRule === 'CUSTOM_RANGE_SEARCH_ENEMY') {
     const rid = ctx.ac.skillRangeDict?.[skill.skillId];

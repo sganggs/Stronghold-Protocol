@@ -778,21 +778,22 @@ export class SpineActor {
 
   /**
    * How the client times the attack of the present mode (the model's `anims.timing`, tools/assets/attack-timing.mjs; DESIGN §37.557): a
-   * carried stance has rows of its own (`S<n>~`), a blow at a blocked (an enemy: at its blocker) one too. {} when it is not known.
+   * carried stance has rows of its own (`S<n>~`), a blow at a blocked (an enemy: at its blocker) one too, an enemy's form the row
+   * of its prefab's mode (`timingMode`: units.js FORMS). {} when it is not known.
    */
   _how() {
-    const all = this.roles.timing, mode = this._varietyMode();
+    const all = this.roles.timing, mode = this.roles.timingMode ?? this._varietyMode();
     const rows = all && ((!this.skillOn && all[`${mode}~`]) || all[mode] || all.Default);
     return (this.blockedNow?.() && rows?.blocked) || rows?.attack || {};
   }
 
   /**
-   * How much longer than its own a `loopDur` s long attack clip takes in attacks `iv` s apart: the client's rule, by which the sim
-   * times its strike (server/sim/attackClock.js clipScale).
+   * How much longer than its own the `loopDur` s long attack clip `clip` takes in attacks `iv` s apart: the client's rule, by which the
+   * sim times its strike (server/sim/attackClock.js clipScale), and the speed its skin plays the clip at (`timing.speed`).
    */
-  _clipScale(loopDur, iv) {
-    const max = this._how().max ?? 1, q = iv / Math.max(0.01, loopDur);
-    return Math.max(0.1, max < 0 ? q : Math.min(max, q));
+  _clipScale(clip, loopDur, iv) {
+    const max = this._how().max ?? 1, speed = this.roles.timing?.speed?.[clip] || 1, q = iv * speed / Math.max(0.01, loopDur);
+    return Math.max(0.1, max < 0 ? q : Math.min(max, q)) / speed;
   }
 
   /** The clip a swing of `base` already in flight plays (its committed pick), else the role's own. */
@@ -1033,7 +1034,7 @@ export class SpineActor {
     // a one-off cast plays at the clip's own speed (one loop per clip length), whatever the attack rhythm
     const iv = once ? loopDur : clampN(Number.isFinite(interval) && interval > 0 ? interval : this.interval, 0.08, 8);
     const hit = now && how.delay != null ? how.delay : this._hitTime(clip.loop, loopDur);
-    const plan = windUpPlan(loopDur, hit, once ? iv : loopDur * this._clipScale(loopDur, iv), lead, now);
+    const plan = windUpPlan(loopDur, hit, once ? iv : loopDur * this._clipScale(clip.loop, loopDur, iv), lead, now);
     // First-attack begin clip (_beginAnim with _onlyPlayBeginAnimWhenFirstAttack: the timing's `first`, FIRST_ATTACK_BEGIN_MODES): played
     // once when entering an attack volley from idle (mode === 'base'), handing over to clip.loop at _beginUntil so the
     // strike lands on time. Enemies (clipPerAttack) and unverified operators never play it.
@@ -1046,7 +1047,9 @@ export class SpineActor {
         : (base === this.roles.attackDown && this.has(this.roles.attack?.begin) ? this.roles.attack.begin : this.has(how.first) ? how.first : null);
     const beginDur = begin ? this.dur(begin) : 0;
     const resumeLeft = this._resumeBeginLeft;
-    const playBegin = beginDur > 0 && lead > (hit + (now ? beginDur / 2 : 0)) / plan.ts + 1e-6
+    // (`now`: nearer the first swing's strike — both clips in one interval, attackClock.js swingPlan — than that of the others)
+    const least = now ? (hit / plan.ts + (beginDur + hit) * this._clipScale(clip.loop, beginDur + loopDur, iv)) / 2 : hit / plan.ts;
+    const playBegin = beginDur > 0 && lead > least + 1e-6
       && (resumeLeft != null ? resumeLeft > 1e-6 : now || lead <= (beginDur + hit) / plan.ts + 1e-6);
     if (!playBegin && !now && (!(hit > 0) || lead * plan.ts > hit + 1e-6)) return false;
     this._resumeBeginLeft = null;
@@ -1106,7 +1109,7 @@ export class SpineActor {
     const clip = (wasAttacking || wasBegin) ? wound : this._commitSwing(base, this._swingPlan(base));
     const loopDur = this.dur(clip.loop);
     const per = this.clipPerAttack && !once;
-    const ts = once ? 1 : clampN(1 / this._clipScale(loopDur, this.interval), 0.1, 4);
+    const ts = once ? 1 : clampN(1 / this._clipScale(clip.loop, loopDur, this.interval), 0.1, 4);
     const hit = this._hitTime(clip.loop, loopDur);
     this.skillOpening = null;
     this.mode = 'attack';

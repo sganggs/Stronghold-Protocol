@@ -108,6 +108,8 @@ export class Unit {
     // the swing under way: an operator's / summon's { at: strike tick, wind, T, clip, targets, seq, melee, prof } (ai.js updateAlly,
     // §37.522), an enemy's { at, targets, clip } (enemyAttack)
     this.swing = null;
+    // the hits still to come of an attack that makes several (ai.js volleyTick): { tick, later, next, count, shots, hit(shot, k), over() }
+    this.volley = null;
     this.attackAnew = null;   // a kit's: () => s of what a restarted attack begins with (ai.js restartAttack: 莱伊's reload)
     this.lastAttackAt = -Infinity;
     this.lastHitAt = -Infinity;

@@ -4,13 +4,17 @@
 // with ctx = { battle, projectile, target (null if it died / point shot), x, y }. When a homing target dies
 // mid-flight the projectile fizzles, unless `hitDead: true` (then it lands at the last known position). `life` (s) instead of `speed`:
 // it lands that long after it was made, whatever the distance (the client's projectiles that do not fly: 银灰's blades, §37.558).
-// It first moves in the tick after the one it was made in, as the client's do.
+// It first moves in the tick after the one it was made in, as the client's do. It flies on when its source has left the field, unless
+// `stopWithSource: true` (the projectile config's `_stopWhenSourceInvalid`).
 
 import { PROJECTILE_SPEED } from './constants.js';
 import { hypot } from './detmath.js';
 
 let seq = 0;
 const fin = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
+
+/** Has the unit a projectile came from left the field since (knocked out, withdrawn), or been deployed again? */
+export const sourceGone = (u, deploySeq) => !!u && (!u.alive || u.deployed === false || u.deploySeq !== deploySeq);
 
 export class ProjectileSystem {
   constructor(battle) {
@@ -45,10 +49,13 @@ export class ProjectileSystem {
       removable: p.removable ?? speedChangeable,
       source: p.source ?? (p.from && p.from.id != null ? p.from : null),
       hitDead: !!p.hitDead,
+      stopWithSource: !!p.stopWithSource,
+      sseq: 0,   // the source's deployment it was fired in (set below)
       data: p.data ?? null,
       age: 0,
       maxAge: p.maxAge > 0 ? p.maxAge : 10,
     };
+    proj.sseq = proj.source ? proj.source.deploySeq : 0;
     this.list.push(proj);
     return proj;
   }
@@ -60,6 +67,7 @@ export class ProjectileSystem {
     const moving = this.list;
     this.list = []; // flight hooks may spawn projectiles; those start moving on the next update.
     for (const p of moving) {
+      if (p.stopWithSource && sourceGone(p.source, p.sseq)) continue;
       if (p.made === this.battle.tickCount) { keep.push(p); continue; }
       p.age += dt;
       if (p.target) {

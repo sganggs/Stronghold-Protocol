@@ -2,11 +2,11 @@
 // multi-form ones (reborn second forms, 转译基底·α, 乌顶巨角卢鲁) — and their part of KITS (split from content/enemies.js).
 
 import { TICK, ROWS, COLS } from '../../constants.js';
-import { aggroCmp, areaSelectable } from '../../targeting.js';
+import { aggroCmp, areaSelectable, canTargetAlly } from '../../targeting.js';
 import { periodicDamage } from '../../attack.js';
 import {
   nthOf, T, hurt, alliesInTiles, targetsNear, allTargets, areaAllies, areaAlliesInTiles, auraAllies, targetAndArea,
-  byPriority, setForm, auraBuff, watchDeaths, unbalancedNow, castSlot, attackSkillOf,
+  byPriority, setForm, auraBuff, watchDeaths, unbalancedNow, castSlot, attackSkillOf, canCast,
 } from './helpers.js';
 import {
   unblockable, maxTargets, onHitStatus, splashAttack, pathKeysAhead, noAirTargets, resist, nthAttackStatus, lowHpBuff,
@@ -14,7 +14,7 @@ import {
 } from './archetypes.js';
 import { hypot, powi } from '../../detmath.js';
 import { startAttackClock } from '../../ai.js';
-import { resetClock } from '../../attackClock.js';
+import { clipScale, clipTicks, reachTicks, resetClock } from '../../attackClock.js';
 import { bbCap } from '../../../../shared/plugins/officialBounds.js';
 import { burstLimit, stepOf, STEP_PER_TICK } from '../../../../shared/plugins/steps.js';
 
@@ -398,11 +398,37 @@ function segDist(px, py, ax, ay, bx, by) {
   return hypot(px - (ax + t * dx), py - (ay + t * dy));
 }
 
-/** A second normal hit on the same target ("二连击"): same damage type, no further on-hit procs. */
+/** 扎罗's second form (B_Attack) strikes on two frames of its clip, the second this many s in (`_additionalTimes` 1 with
+ *  `_waitAttackEventForAllAttacks` 1). */
+const SECOND_HIT_AT = Object.freeze({ enemy_1535_wlfmster: 0.933 });
+
+/**
+ * A second normal hit on the same target ("二连击"): same damage type, no further on-hit procs. On the strike itself, or on the later
+ * frame SECOND_HIT_AT: as long after the first as the clip, at the speed it is played at, takes between the two. That one goes to
+ * the operators the swing had locked, and 晕眩, 冻结, 浮空, 失衡, or 战栗 while it is blocked, before then takes it away; 缴械 and 恐惧 do not.
+ */
 const doubleHit = (on = () => true, extra = null) => ({
   dealt(c, b, e, a) {
-    if (!on(b, e, a) || !c.target.alive) return;
+    if (SECOND_HIT_AT[e.defId] != null || !on(b, e, a) || !c.target.alive) return;
     b.dealDamage(e, c.target, { amount: e.s.atk, type: c.dmg.type, canDodge: true, tags: ['enemyAbility', 'secondHit'], ...(extra ? extra(c, b, e) : {}) });
+  },
+  attack(c, b, e, a) {
+    const at = SECOND_HIT_AT[e.defId], clip = e.def.attackAnim?.forms?.[e.form];
+    a.due = null;
+    if (at == null || !clip || !on(b, e, a)) return;
+    const k = clipScale(clip.dur, e.s.intervalExact ?? e.s.interval, clip.max);
+    a.due = b.tickCount + reachTicks(clipTicks(at) * k) - reachTicks(clipTicks(clip.hit) * k);
+    a.targets = c.targets.map((t) => [t, c.targetDeployments.get(t)]);
+  },
+  tick(b, e, a) {
+    if (a.due == null) return;
+    if (!canCast(e, false, b) || (e.s.flags.tremble && e.blockedBy)) { a.due = null; return; }
+    if (b.tickCount < a.due) return;
+    a.due = null;
+    for (const [t, seq] of a.targets) {
+      if (!t.alive || !t.deployed || t.deploySeq !== seq || (t !== e.blockedBy && !canTargetAlly(e, t, true))) continue;
+      b.dealDamage(e, t, { amount: e.s.atk, type: e.def.dmgType, canDodge: true, tags: ['enemyAbility', 'secondHit'] });
+    }
   },
 });
 

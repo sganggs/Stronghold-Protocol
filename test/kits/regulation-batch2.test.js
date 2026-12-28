@@ -147,6 +147,7 @@ test('varkis S1 hits three times', () => {
   });
   h.step();
   struck(h, () => e.hp < 10000);
+  struck(h, () => !h.unit(1).skill.active);   // (the later hits)
   approx(lost(10000, e), 544 * 1.09 * 1.1 * 3, 1e-4, 'S1');
 });
 
@@ -807,6 +808,7 @@ test('fang2 S1 strikes twice and a kill during it refunds both DP grants', () =>
   });
   hits.step();
   struck(hits, () => e.hp < 20000);
+  struck(hits, () => !hits.unit(1).skill.active);   // (the second hit)
   approx(lost(20000, e), 503 * 1.35 * 2, 1e-4, 'two hits');
 
   const kill = battle([op(1, ID.fang2, 5, 0)]);

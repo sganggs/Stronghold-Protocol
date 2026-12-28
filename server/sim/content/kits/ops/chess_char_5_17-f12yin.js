@@ -36,9 +36,9 @@ export default {
           targeting: skillRange(chess, def, { maxTargets: Math.max(1, num(bb['attack@max_target'], 3)) }),
           attack: {
             hits: 2,
-            onEachHit({ battle, unit, target, kind }) {
-              if (kind !== 'main' || !target || !target.alive || target.side !== 'enemy') return;
-              // "中等力度地推动" (PRTS 备注: on the 2nd hit of each attack — onEachHit runs after both): a radial push by
+            onEachHit({ battle, unit, target, kind, last }) {
+              if (kind !== 'main' || !last || !target || !target.alive || target.side !== 'enemy') return;
+              // "中等力度地推动" (PRTS 备注: on the 2nd hit of each attack): a radial push by
               // the official 力度 − 重量 distance (Battle.push)
               battle.push(target, num(bb['attack@force'], 1), { from: unit });
             },

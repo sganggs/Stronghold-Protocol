@@ -35,7 +35,8 @@
 //   is lost — no SP during a skill). BLA-X stage 2+ "有30%概率额外回复5点技力" (ifrit_e_002[dice_sp] prob / interval / sp):
 //   one roll per its own interval.
 // - S1 狂热 (MANUAL, data DEFAULT, 20 s): ATK +atk, ASPD +attack_speed.
-// - S2 炎爆 (AUTO, 可充能 2 / 3 次, data DEFAULT — the "next attack" waits for her attack): the next attack hits her whole line
+// - S2 炎爆 (AUTO, 可充能 2 / 3 次, data DEFAULT — the "next attack" waits for her attack): the next attack lasts her Attack clip
+//   at its own speed (1.3 s, `_timeMode` 1) and, `_preDelay` 1.25 s after its start, hits her whole line
 //   (ground and air: its selector's targetMotion ALL) for atk_scale × ATK; every enemy it hits gets the buff ifrit_s_2
 //   (template burn): DEF +def (−100 / −200, "同名效果取最高") for `duration` (3.01) s and the 灼伤 — burn.atk_scale (33 %) × her
 //   CURRENT ATK arts every second of it (triggerInterval 1, the first a second in: 3 ticks), a 持续伤害 (no dodge) that keeps
@@ -120,6 +121,7 @@ export default {
         [S1]: { kind: 'duration', mods: { atkPct: num(b1.atk), aspd: num(b1.attack_speed) } },
         [S2]: {
           kind: num(s2?.maxChargeTime, 1) > 1 ? 'charges' : 'instant',
+          cast: 'client',   // in an attack's place: the line is hit 1.25 s after its start, whatever her ASPD
           attack: {
             atkScale: num(b2.atk_scale, 1),
             onEachHit({ battle, unit, target }) { pyroclasm(battle, unit, target, b2); },

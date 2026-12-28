@@ -189,6 +189,8 @@ export const PREFAB_SPINE_ROLES = Object.freeze({
   token_10019_nearl2_sword: { die: 'End' },
   enemy_1116_liprr: PRISONER_GREY_3,
   enemy_1116_liprr_2: PRISONER_GREY_3,
+  // 大鲍勃: the client's Attack key plays its Attack2 clip
+  enemy_1001_bigbo: { attack: clipOf('Attack2'), skill: { ...clipOf('Attack2', 'attack'), index: 0, idle: null } },
   enemy_9013_acstmk: { skills: HELM_SKILLS },
   enemy_1521_dslily: { skill: QUINTUS_SKILLS[0], skills: QUINTUS_SKILLS },
   enemy_9032_aclionk: { skills: LION_SKILLS },

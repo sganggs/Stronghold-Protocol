@@ -5,6 +5,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { makeBattle, chessRec, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
 import { attackDue, clipScale, foeDue, intervalOver, leaveAttack, reachTicks, rescaleClock, resetClock, runClock, startClock, swingPlan, waitTicks } from '../../server/sim/attackClock.js';
 import { channelStrikes } from '../../server/sim/content/kits/shared/channel.js';
@@ -40,13 +41,47 @@ test('swingPlan: the strike, the end and whether the attack fills its interval',
   assert.deepEqual(plan({ delay: 0.2 }, 2), [6, 30, false], 'a strike of its own time');
   assert.deepEqual(plan({ delay: 0.2, max: -1 }, 2), [12, 60, true], '… in the clip\'s time');
   assert.deepEqual(plan({ delay: 0.2, fill: 1, max: -1 }, 2), [6, 60, true], '… or not');
-  assert.deepEqual(plan({ lead: 0.2 }, 2, true), [22, 30, false], 'a begin clip comes before the first attack after a pause');
-  assert.deepEqual(plan({ lead: 0.2 }, 2), [16, 30, false], '… only');
+  assert.deepEqual(plan({ fill: 1, lead: 0.2 }, 2, true), [22, 60, true], 'a begin clip comes before the first attack after a pause');
+  assert.deepEqual(plan({ fill: 1, lead: 0.2 }, 2), [16, 60, true], '… only');
+  assert.deepEqual(plan({ fill: 1, max: -1, lead: 0.25 }, 1, true), [19, 30, true], '… and shares the interval with it: 7.5 frames × 0.8, then 15 × 0.8');
+  assert.deepEqual(plan({ fill: 1, max: -1, lead: 0.25 }, 2, true), [37, 60, true], '… slowed down with it too');
   assert.deepEqual(plan({ then: { dur: 0.8, hit: 0.3 } }, 2, true), [16, 30, false], 'one clip for the first …');
   assert.deepEqual(plan({ then: { dur: 0.8, hit: 0.3 } }, 2), [10, 24, false], '… and another for those that follow at once');
   assert.deepEqual(plan({ loop: 1 }, 1, false, 20), [26, 30, true], 'a clip that runs on by itself, 20 ticks in: its next strike frame');
   assert.deepEqual(plan({ hit: undefined, shot: 0 }, 2), [30, 30 + 1, false], 'no strike frame: waited for in vain, it strikes as the time is up');
+  assert.deepEqual(plan({ dur: 2.667, hit: 0.533 }, 2.5), [16, 75, true], 'the data has three decimals of 80 and 16 frames: hurried to 75, it strikes on the 15th (早露 at attack speed 96)');
+  assert.deepEqual(plan({ dur: 1.167, hit: 0.5, max: -1 }, 1.4), [19, 42, true], '… as in a clip slowed down: 35 and 15 frames, on the 18th');
   assert.deepEqual(swingPlan(null, 2), { wind: 0, end: 60, full: true }, 'no clip known: it strikes as it starts');
+});
+
+/** Each operator with a begin clip before its first attack: its attack time (s), the ticks to its first strike after a pause and to the others'. */
+const BEGINS = {
+  char_498_inside: [1, 5, 1], char_102_texas: [1.05, 21, 15], char_107_liskam: [1.2, 9, 2], char_263_skadi: [1.5, 29, 27], char_4036_forcer: [1.2, 13, 11],
+  char_4211_snhunt: [1.6, 7, 3], char_427_vigil: [1, 9, 9], char_222_bpipe: [1, 14, 10], char_1045_svash2: [1.2, 18, 16], char_4193_lemuen: [2.7, 12, 6],
+  char_1041_angel2: [1.3, 12, 8], char_010_chen: [1.3, 20, 12], char_340_shwaz: [1.6, 7, 2], char_362_saga: [1.05, 8, 5], char_1052_kalts2: [2.85, 25, 18],
+  char_2014_nian: [1.5, 14, 4], char_4055_bgsnow: [1.6, 15, 5], char_4117_ray: [1.6, 15, 12], char_4121_zuole: [1.2, 18, 15], char_4228_closur: [1, 16, 13],
+  char_4244_tocka: [2.1, 6, 2], char_367_swllow: [1, 6, 3], char_133_mm: [1, 9, 2], 'char_279_excu S2': [2.3, 20, 4], 'char_188_helage S3': [1.2, 14, 10],
+  'char_2014_nian S2': [1.5, 45, 45], 'char_133_mm S2': [1, 6, 1], char_4194_rmixer: [1.2, 14, 1],
+};
+
+test('a begin clip and the attack after it play in one interval: the first strike of every operator that has one', () => {
+  const clips = new Map();
+  const walk = (o) => {
+    if (!o || typeof o !== 'object') return;
+    if (o.charId) {
+      if (o.attackAnim?.lead) clips.set(o.charId, o.attackAnim);
+      for (const [i, c] of Object.entries(o.skillAnims ?? {})) if (c?.lead) clips.set(`${o.charId} S${Number(i) + 1}`, c);
+    }
+    Object.values(o).forEach(walk);
+  };
+  for (const dir of ['', 'versions/act1autochess/', 'versions/act3autochess-v3_1_2/']) for (const f of ['chess', 'backups']) {
+    walk(JSON.parse(readFileSync(new URL(`../../data/${dir}${f}.json`, import.meta.url), 'utf8')));
+  }
+  assert.deepEqual([...clips.keys()].sort(), Object.keys(BEGINS).sort());
+  for (const [id, [T, first, then]] of Object.entries(BEGINS)) {
+    const c = clips.get(id);
+    assert.deepEqual([swingPlan(c, T, true).wind, swingPlan(c, T).wind], [first, then], id);
+  }
 });
 
 /** The clock of one unit alone: the ticks its attacks start in, `T` s apart with the clip `c`, as ai.js updateAlly / updateEnemy run it. */
@@ -152,6 +187,16 @@ test('a change of the attack speed in the middle of a swing leaves its strike an
   assert.equal(quick.at('ally')[0], plain.at('ally')[0], 'the same strike');
   every(quick.at('ally').slice(2).map((t, i, l) => t - (i ? l[i - 1] : quick.at('ally')[1])), 15, 'then twice as fast');
   done(quick.h);
+});
+
+test('… in a battle: the begin clip before the first attack moves its strike, not the interval', () => {
+  const { h, u, at } = duel({ op: { attackAnim: { clip: 'Attack', dur: 1.5, hit: 0.433, fill: 1, max: -1, lead: 0.6 }, stats: { bat: 1.3 } } });   // (陈's)
+  h.runUntil(() => !!u.swing, 5);
+  const from = h.b.tickCount - 1;   // (the hooks' time is that at the tick's start)
+  h.run(6);
+  const strikes = at('ally').map((t) => t - from);
+  assert.deepEqual(strikes.slice(0, 4), [20, 39 + 12, 78 + 12, 117 + 12]);
+  done(h);
 });
 
 test('a target that fell and took the field again during the wind-up is another one: the swing misses (空A)', () => {

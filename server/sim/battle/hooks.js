@@ -5,6 +5,7 @@
 // Installed on Battle.prototype by server/sim/Battle.js (a method container: never instantiated; `this` is the battle).
 
 import { TICK, MAX_INTERNAL_ERRORS, MAX_HOOK_DEPTH } from '../constants.js';
+import { sourceGone } from '../projectiles.js';
 
 let hookSeq = 0;
 
@@ -115,8 +116,10 @@ export class BattleHooks {
   // =============================================================================================================
   // scheduling
 
+  /** `stopWithSource`: a projectile that ends with its source — not run once `owner` has left the field since (SIM.md §6). */
   after(seconds, fn, opts = {}) {
     const s = { due: this.time + Math.max(0, Number(seconds) || 0), fn, owner: opts.owner ?? null, interval: 0, seq: ++schedSeq, cancelled: false, holdsBattle: !!opts.holdsBattle };
+    if (opts.stopWithSource && s.owner) s.ownerSeq = s.owner.deploySeq;
     s.cancel = () => { s.cancelled = true; };
     this._sched.push(s);
     return s;
@@ -145,6 +148,7 @@ export class BattleHooks {
       let cancelled = 0;
       for (let i = 0; i < all.length; i++) {
         const s = all[i];
+        if (!s.cancelled && s.ownerSeq !== undefined && sourceGone(s.owner, s.ownerSeq)) s.cancelled = true;
         if (s.cancelled) { cancelled++; continue; }
         if (s.due <= now) due.push(s);
       }
@@ -155,7 +159,7 @@ export class BattleHooks {
       due.sort((a, b) => a.due - b.due || a.seq - b.seq);
       for (let i = 0; i < due.length; i++) {
         const s = due[i];
-        if (s.cancelled) continue;
+        if (s.cancelled || s.ownerSeq !== undefined && sourceGone(s.owner, s.ownerSeq)) { s.cancelled = true; continue; }
         if (s.interval > 0) {
           let n = 0;
           while (s.due <= now && !s.cancelled && n++ < 8) { // loop-cap: battle.every at most 8 per tick
