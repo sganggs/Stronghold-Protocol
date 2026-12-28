@@ -881,6 +881,20 @@ test('2_06 莎草 博览古卷: a smaller barrier keeps the amount left of the l
   done(h);
 });
 
+test('2_06 莎草 博览古卷: a smaller barrier keeps the larger one another 莎草 gave', () => {
+  const id = 'chess_char_2_06_a', bb = bbOf(id), t = tal(id);
+  const h = run({ units: [{ chessId: id, row: 10, col: 4, uid: 1 }, { chessId: id, row: 11, col: 4, uid: 2 }, { chessId: 'chess_char_1_02_a', row: 10, col: 5 }] });
+  const a = h.unit(1), b = h.unit(2), yak = h.unit('chess_char_1_02_a');
+  h.step();
+  h.b.heal(a, yak, 10, { attack: { isSkill: true } });
+  h.run(1);
+  h.b.heal(b, yak, 10);
+  const held = yak.findBuff('papyrs:shield');
+  approx(held.shield, a.s.atk * t['attack@scale'] * bb.shield_scale_skill);
+  approx(held.timeLeft, t['attack@shield_duration'], 'its time starts again');
+  done(h);
+});
+
 test('2_07 幽灵鲨: 肉斩骨断 HP ≥ 1 while active, stun `stun` s afterwards; HP talent; elite regen and ×1.1 vs blocked', () => {
   const id = 'chess_char_2_07_a', bb = bbOf(id), t = tal(id);
   const h = run({ defs: { enemies: { e: dummy('e', { atk: 3000, bat: 0.5 }) } }, units: [{ chessId: id, row: 9, col: 5, carryState: READY }], enemies: [{ key: 'e', pos: [9, 5] }] });

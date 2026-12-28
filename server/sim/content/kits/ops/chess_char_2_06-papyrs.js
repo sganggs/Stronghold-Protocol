@@ -8,7 +8,7 @@ export default {
   // ---------------------------------------------------------------------------------------------------------------
   // 2_06 莎草 巧思乍现 (AUTO, 2 charges): the next heal is heal_scale × ATK (chain jumps included) and the talent
   // barrier is shield_scale_skill × stronger. 博览古卷: every heal gives the target a barrier of attack@scale × ATK for
-  // attack@shield_duration s; a heal worth less than what is left of her barrier keeps the amount and renews the time. (Chain falloff incl. the elite module comes from the chainhealer profile.)
+  // attack@shield_duration s; a heal worth less than what is left of the barrier there, hers or another 莎草's, keeps the amount and renews the time. (Chain falloff incl. the elite module comes from the chainhealer profile.)
   // S2 临考发挥 (alt): on start lock the ally in range (not herself, no 禁疗; any profession, summons included) with the
   // highest max HP; while it runs that ally is the only main heal target, base attack time +base_attack_time s (−1.1
   // on 2.85), ATK +atk, chain jumps +attack@chain.extra_value. PRTS: "无法可选单位时无法开启技能" — with no lockable
@@ -78,7 +78,7 @@ export default {
           if (ctx.source !== unit || ctx.target === unit && ctx.opts?.regen || !(ctx.amount > 0)) return;
           const bySkill = !!ctx.opts?.attack?.isSkill;   // (S1's heal, in flight or not)
           const held = ctx.target.findBuff('papyrs:shield');
-          const left = held?.source === unit ? held.shield : 0;
+          const left = held ? held.shield : 0;
           battle.addBuff(ctx.target, { key: 'papyrs:shield', shield: Math.max(unit.s.atk * sc * (bySkill ? boost : 1), left), duration: sd, source: unit, visible: true, tags: ['talent'] });
         }, { owner: unit, priority: -10 });
       } }],
