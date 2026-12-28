@@ -364,6 +364,16 @@ test('1_09 跃跃 回环射手: each attack is a boomerang (out 15, back 3.75 ti
   const wind2 = allyWindup(h2.b, u2) * h2.TICK;
   for (let i = 1; i < thrown.length; i++) assert.ok(thrown[i] - thrown[i - 1] >= Math.max(u2.s.interval, 0.1 + flight(3) + wind2) - 2 * h2.TICK, `attack ${i} waits for both`);
   done(h2);
+  // ASPD +100: the clip takes half as long, and so does the time between the two (1.5 frames: 2)
+  const h3 = run({ defs: { enemies: { e: dummy('e') }, chess: noGarrison(id) }, units: [{ chessId: id, row: 10, col: 4, carryState: READY }], enemies: [{ key: 'e', pos: [10, 7] }] });
+  const u3 = h3.unit(id);
+  h3.step();
+  h3.b.addBuff(u3, { key: 'test:aspd', mods: { aspd: 100 } });
+  h3.run(3);
+  const quick = dealt(h3, u3, (x) => x.dmg.isSkill).map((c) => Math.round(c.t * 30));
+  assert.ok(quick.length >= 2 * bb.cnt);
+  assert.equal(quick[1] - quick[0], 2);
+  done(h3);
 });
 
 test('1_10 古米: 备用军粮 (自动触发: an injured ally of the skill range) heals the most injured nearby ally for heal_scale × ATK; elite low-HP bonus; pan stun', () => {

@@ -1819,7 +1819,7 @@ rank enemy or a leader first: 薇薇安娜 S3), `blockFly`, `noHeal`, `skipEnemy
 selects — its attacks, the enemies it blocks and its skill-trigger targets: targeting.js canTargetEnemy; 嵯峨 "不攻击重伤
 单位"), `healThrough(healer, ally)` (a healer that selects and heals that ally through its 禁疗 — §4; 凯尔希's Mon3tr), `boomerang` (the projectile stays
 `'boomerang'` whatever the data's generic ranged projectile says), `boomerangs` / `boomerangGap` (an attack throws that many,
-so many seconds apart: 跃跃 S2), `boomerangOnward(ctx)` (a boomerang's flight after its
+so many seconds apart, quickened with the attack's clip: 跃跃 S2), `boomerangOnward(ctx)` (a boomerang's flight after its
 first hit belongs to content: ctx `hit(target, x, y)` / `comeBack(x, y)` — 娜仁图亚 S1's bounces, S2's dash; the loopshooter
 row), `rangeAoe` (applied after every override: sets `allInRange` and, on a ranged profile, the instant `'beam'`) (see the
 header of professions.js).

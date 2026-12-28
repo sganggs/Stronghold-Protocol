@@ -3,7 +3,7 @@
 
 import { num, talentBb, traitBb, cheb, onHitBy, skillBbOf } from '../shared/tier1.js';
 
-/** S2's boomerangs leave this long (s) apart: `_triggerDelta` of her S2 attack. */
+/** S2's boomerangs leave this long (s) apart: `_triggerDelta` of her S2 attack, in the time of its clip. */
 export const S2_GAP = 0.1;
 
 export default {
