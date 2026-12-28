@@ -128,3 +128,21 @@ test('DEA-Y supplies a Laterano ammo user without a Laterano bond after 15 s', (
     assert.equal(u.skill.ammoLeft, mod === DEA_Y ? 6 : 5);
   }
 });
+
+test('DEA-Y supplies 新约能天使, whose second faction is 拉特兰', () => {
+  for (const mod of [DEA_X, DEA_Y]) for (const skillIndex of [0, 1, 2]) {
+    const h = battle([lemuen(1, 3, 0, mod), { uid: 2, row: 9, col: 5, diy: { slot: 6, charId: 'char_1041_angel2', skillIndex } }]);
+    h.step();
+    h.run(16);
+    const u = h.unit(2);
+    foe(h.b, 9, 6, { hp: 1e6 });
+    h.step();
+    const grants = [];
+    const addAmmo = u.skill.addAmmo.bind(u.skill);
+    u.skill.addAmmo = (n) => { grants.push(n); return addAmmo(n); };
+    u.skill.gainSp(9999, 'test');
+    if (!u.skill.active) u.skill.activate('test', { free: true });
+    assert.ok(h.runUntil(() => u.skill.active, 3));
+    assert.deepEqual(grants, mod === DEA_Y ? [1] : []);
+  }
+});
