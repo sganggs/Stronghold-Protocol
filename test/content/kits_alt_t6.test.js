@@ -919,6 +919,39 @@ test('6_14 流明 S2 沛霖: 2 charges; heals 2 allies for heal_scale × ATK; wi
 });
 
 // =================================================================================================================
+test('6_14 流明 S2 / S3: an abnormal ally at full HP is neither healed nor cleansed; injured, it is', () => {
+  for (const sid of ['skchr_lumen_2', 'skchr_lumen_3']) {
+    const id = 'chess_char_6_14_a';
+    const h = run({
+      defs: { chess: { a1: plain('a1', { stats: { maxHp: 1e5 } }), a2: plain('a2', { stats: { maxHp: 1e5 } }) } },
+      units: [U(id, sid, 10, 3, { carryState: READY }), { chessId: 'a1', row: 10, col: 5 }, { chessId: 'a2', row: 11, col: 5 }],
+    });
+    const u = h.unit(id), a1 = h.unit('a1'), a2 = h.unit('a2');
+    assert.equal(u.skill.id, sid);
+    h.step();
+    a2.hp = a2.s.maxHp * 0.5;
+    h.b.applyStatus(a1, 'stun', { duration: 60, force: true });
+    const n = heals(h, u, (c) => c.target === a1).length;   // (应急处理)
+    assert.ok(h.runUntil(() => started(h, u).length > 0, 10), sid);
+    h.run(5);
+    assert.equal(heals(h, u, (c) => c.target === a1).length, n, `${sid}: not at full HP`);
+    assert.ok(a1.findBuff('stun'), `${sid}: not cleansed`);
+    assert.ok(heals(h, u, (c) => c.target === a2).length > 0, `${sid}: the injured one is`);
+    if (sid === 'skchr_lumen_3') {
+      a2.hp = a2.s.maxHp;
+      h.run(1);   // (a heal already on its way)
+      const all = heals(h, u).length;
+      h.run(4);
+      assert.equal(heals(h, u).length, all, 'nobody injured: he holds');
+      assert.equal(h.hooksOf('ammoUsed').filter((c) => c.unit === u).length, 0, 'no bullet');
+    }
+    a1.hp = a1.s.maxHp * 0.4;
+    if (sid === 'skchr_lumen_2') u.skill.addCharge(2);   // every charge full
+    assert.ok(h.runUntil(() => !a1.findBuff('stun'), 6), `${sid}: injured and abnormal ⇒ cleansed`);
+    done(h);
+  }
+});
+
 // 6_15 仇白
 
 test('6_15 仇白 S1 留羽: the next attack binds `duration` s; when it ends the target and its neighbours take aoe_scale × ATK arts', () => {
@@ -940,6 +973,48 @@ test('6_15 仇白 S1 留羽: the next attack binds `duration` s; when it ends th
     approx(aoe[0].t - tb0, bb.duration, 'when the bind ends', 0.02);
     void a;
     for (const x of aoe) approx(x.amount, u.s.atk * bb.aoe_scale, 'aoe_scale × ATK');
+    done(h);
+  }
+});
+
+test('6_15 仇白 S1 留羽: a marked enemy knocked out bursts at once, one at its goal too; nothing with her off the field; radius 1.7', () => {
+  const id = 'chess_char_6_15_a', sid = 'skchr_qiubai_1', bb = bbOf(id, sid);
+  const start = () => {
+    const h = run({ defs: { enemies: { e: dummy('e'), n: dummy('n') } }, units: [U(id, sid, 10, 4, { carryState: READY })], enemies: [{ key: 'e', pos: [10, 5] }, { key: 'n', pos: [10, 6.65] }, { key: 'n', pos: [10, 6.75] }] });
+    const u = h.unit(id), e = enemyOf(h, 'e');
+    assert.ok(h.runUntil(() => enemyOf(h, 'e')?.findBuff('qiubai:feather'), 8));
+    return { h, u, e: e ?? enemyOf(h, 'e'), aoe: () => dealt(h, u, (c) => c.dmg.isSkill && !c.dmg.isAttack && c.type === 'arts') };
+  };
+  {
+    const { h, u, e, aoe } = start();
+    h.run(0.5);
+    assert.equal(aoe().length, 0);
+    h.b.kill(e, null);
+    assert.deepEqual(aoe().map((c) => c.target), [enemyOf(h, 'n', 0)], 'at once, on the one within 1.7');
+    approx(aoe()[0].amount, u.s.atk * bb.aoe_scale);
+    h.run(bb.duration);
+    assert.equal(aoe().length, 1, 'once');
+    done(h);
+  }
+  {
+    const { h, u, e, aoe } = start();
+    h.b.retreat(u);
+    h.run(bb.duration + 0.1);
+    assert.equal(aoe().length, 0, 'she has left');
+    done(h);
+  }
+  {
+    const { h, u, e, aoe } = start();
+    h.b.retreat(u);
+    h.b.redeploy(u);
+    h.b.kill(e, null);
+    assert.equal(aoe().length, 0, 'a mark from before she left');
+    done(h);
+  }
+  {
+    const { h, e, aoe } = start();
+    h.b.leak(e);
+    assert.deepEqual(aoe().map((c) => c.target), [enemyOf(h, 'n', 0)], 'at its goal');
     done(h);
   }
 });
@@ -1485,10 +1560,72 @@ test('module 塑心 音乐家的旅程: 精神逆构 field-wide ×1.2 and 150 �
       assert.ok(far.findBuff('apoptosisBurst'));
       const t0 = h.b.time;
       h.run(2.05);
-      const dot = dealt(h, u, (c) => c.target === far && c.type === 'elemental' && c.t > t0);
-      assert.equal(dot.length, 2, 'every second');
+      const dot = dealt(h, u, (c) => c.target === far && c.type === 'elemental' && c.t >= t0);
+      assert.equal(dot.length, 3, 'as it starts, then every second');
       approx(dot[0].amount, tal(id, MOD(M), 1).damage_value, '150 per second');
     }
+    done(h);
+  }
+});
+
+test('module 塑心 音乐家的旅程: each enemy\'s 元素伤害 runs on its own clock from its burst, 15 hits a burst; it stops as she leaves and starts as she comes back', () => {
+  const id = ELITE('chess_char_6_09'), M = 'uniequip_003_cello';
+  const h = run({ defs: { enemies: { far: dummy('far'), near: dummy('near') } }, units: [{ chessId: id, row: 10, col: 4, moduleId: M, carryState: IDLE }], enemies: [{ key: 'far', pos: [12, 16] }, { key: 'near', pos: [12, 14] }] });
+  const u = h.unit(id);
+  h.run(0.5);
+  const a = enemyOf(h, 'far'), b = enemyOf(h, 'near');
+  const dots = (e) => dealt(h, u, (c) => c.target === e && c.type === 'elemental' && tagged('elementDmg')(c)).map((c) => c.t);
+  const burst = (e) => { h.b.dealDamage(null, e, { type: 'element', element: 'apoptosis', amount: 5000 }); assert.ok(e.findBuff('apoptosisBurst')); return h.b.time; };
+  const near = (got, t0, n) => { assert.equal(got.length, n, `${got} from ${t0}`); got.forEach((t, i) => assert.ok(Math.abs(t - t0 - i) < 0.05, `${t} vs ${t0 + i}`)); };
+  const ta = burst(a);
+  h.run(0.4);
+  const tb = burst(b);
+  h.run(2.2);
+  near(dots(a), ta, 3);
+  near(dots(b), tb, 3);
+  h.run(14);
+  assert.equal(a.findBuff('apoptosisBurst'), null);
+  near(dots(a), ta, 15);
+  const n = dots(a).length;
+  burst(a);
+  h.run(1.5);
+  assert.equal(dots(a).length, n + 2);
+  h.b.retreat(u);
+  h.run(3);
+  assert.equal(dots(a).length, n + 2, 'she is gone');
+  h.b.redeploy(u);
+  const tr = h.b.time;
+  h.run(1.2);
+  near(dots(a).slice(n + 2), tr, 2);
+  done(h);
+});
+
+test('module 塑心 音乐家的旅程: S2 and S3 begin her 元素伤害 again as they start and as they end, at once and then every second, ×scale_delta_to_one in S3', () => {
+  const id = ELITE('chess_char_6_09'), M = 'uniequip_003_cello';
+  for (const sid of ['skchr_cello_2', 'skchr_cello_3']) {
+    const h = run({ defs: { enemies: { far: dummy('far') } }, units: [U(id, sid, 10, 4, { moduleId: M, carryState: IDLE })], enemies: [{ key: 'far', pos: [12, 16] }] });
+    const u = h.unit(id), e = enemyOf(h, 'far') ?? (h.run(0.5), enemyOf(h, 'far'));
+    const dots = () => dealt(h, u, (c) => c.target === e && c.type === 'elemental' && tagged('elementDmg')(c));
+    h.b.dealDamage(null, e, { type: 'element', element: 'apoptosis', amount: 5000 });
+    assert.ok(e.findBuff('apoptosisBurst'));
+    h.run(1.5);
+    const base = dots()[0].amount;
+    assert.equal(dots().length, 2);
+    assert.ok(u.skill.activate('test', { free: true }));
+    assert.ok(h.runUntil(() => u.skill.active && !u.skill.cast?.windup, 2));
+    const t0 = h.b.time, n = dots().filter((c) => c.t < t0 - 1e-6).length;
+    h.run(1.4);
+    const on = dots().slice(n);
+    assert.equal(on.length, 2, `${sid}: at once and after a second`);
+    on.forEach((c, i) => assert.ok(Math.abs(c.t - t0 - i) < 0.07, `${c.t - t0}`));
+    for (const c of on) approx(c.amount, base * (sid === 'skchr_cello_3' ? bbOf(id, sid).scale_delta_to_one : 1), 'worth', 1e-3);
+    u.skill.end('test');
+    const t1 = h.b.time, m = dots().length;
+    h.run(1.4);
+    const off = dots().slice(m);
+    assert.equal(off.length, 2, `${sid}: and as it ends`);
+    off.forEach((c, i) => assert.ok(Math.abs(c.t - t1 - i) < 0.07, `${c.t - t1}`));
+    for (const c of off) approx(c.amount, base, 'back to the ordinary amount', 1e-3);
     done(h);
   }
 });

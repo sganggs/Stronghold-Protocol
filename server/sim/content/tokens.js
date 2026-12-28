@@ -1181,7 +1181,9 @@ function goldenOath(bb, raw, def) {
  * 爬行号·防护单元 (凯瑟琳 talent 定向支援信号; a hand piece the player places and turns, user playtest #6): "使一名干员
  * 获得相当于凯瑟琳生命上限20%的屏障（若目标最近5秒内未受攻击，则每秒补充…不超过初始上限），装置效果不叠加" — the operator
  * on its range (1-1: its tile + the tile it faces) gets the full shield when the device takes it (deploy, or a new /
- * redeployed operator there), then the refill; untargetable ("不会受到攻击") and invulnerable (enemy AoE sweeping every
+ * redeployed operator there), then the refill: every hit it takes starts the 5 s over (catsld_t_1[timer]), and once they are up
+ * the refills come 1 s apart, the first a full second later (catsld_t_1[timer][interval]); while 凯瑟琳's S2 runs its own refill
+ * replaces them, at once and then every second, hit or not (cathy_s_2[aura]); untargetable ("不会受到攻击") and invulnerable (enemy AoE sweeping every
  * ally in a radius would otherwise destroy the 100-HP device). The buff key is 凯瑟琳 S1 岁月锻打's test.
  */
 function catShield(bb, raw, def) {
@@ -1210,6 +1212,8 @@ function catShield(bb, raw, def) {
         }
         if (unit.mem.target && st.catTargets.get(unit.mem.target.id) === unit) st.catTargets.delete(unit.mem.target.id);
         unit.mem.target = best;
+        unit.mem.since = battle.time;
+        unit.mem.refills = 0;
         if (best) st.catTargets.set(best.id, unit);
         return best;
       };
@@ -1236,12 +1240,25 @@ function catShield(bb, raw, def) {
           const b = a.findBuff(CAT_SHIELD_KEY);
           if (b && b.source === unit) battle.removeBuff(a, b);
           connect();
+        }
+      }, { owner: unit });
+      battle.on('tick', () => { // the refills (header)
+        const a = unit.mem.target;
+        if (!unit.alive || !unit.deployed || !valid(a) || !inRange(a)) return;
+        const now = battle.time;
+        if (a.lastHitAt > unit.mem.since) { unit.mem.since = a.lastHitAt; unit.mem.refills = 0; }
+        const due = now >= unit.mem.since + idle + every * (unit.mem.refills + 1) - 1e-9;
+        if (due) unit.mem.refills++;
+        const o = ownerOf(unit);
+        if (o && o.alive && o.skill && o.skill.active && o.skill.isTimed) {
+          const next = unit.mem.boostAt ?? now;
+          if (now < next - 1e-9) { unit.mem.boostAt = next; return; }
+          unit.mem.boostAt = next + every;
+          give(a, ownerHp() * num(o.skill.bb?.overwrite_ratio, refill) * every);
           return;
         }
-        const o = ownerOf(unit);
-        const skillOn = !!(o && o.alive && o.skill && o.skill.active && o.skill.isTimed);
-        const rate = skillOn ? num(o.skill.bb?.overwrite_ratio, refill) : refill;
-        if (skillOn || battle.time - a.lastHitAt >= idle - 1e-9) give(a, ownerHp() * rate * every);
+        unit.mem.boostAt = null;
+        if (due) give(a, ownerHp() * refill * every);
       }, { owner: unit });
       battle.on('death', (ctx) => {
         if (ctx.unit === unit && unit.mem.target && st.catTargets.get(unit.mem.target.id) === unit) st.catTargets.delete(unit.mem.target.id);

@@ -258,9 +258,24 @@ function boardNeedsBench(ps) {
   return false;
 }
 
-/** Hand chess the switch garrisons and bonds may summon. Same loadout fields as a board unit. Rightmost is the highest index. */
+/** Operators whose talent counts from the 整备区 too (「编入队伍时」: kit.squad, sim/content/index.js installBenchSquads): 安哲拉. */
+const SQUAD_TALENT_CHARS = new Set(['char_218_cuttle']);
+
+function handHasSquadTalent(ps) {
+  return ps.hand.some((piece) => {
+    if (piece?.kind !== 'chess') return false;
+    const pick = ps.diyPickOf(piece.id);
+    if (!pick && ps.fieldsStandIn(piece.id)) return false;
+    return SQUAD_TALENT_CHARS.has(pick ? pick.charId : ps.gd.chess(piece.id)?.charId);
+  });
+}
+
+/**
+ * The hand's chess, when the switch garrisons and bonds may summon one or one of them acts from the 整备区. Same loadout fields as
+ * a board unit. Rightmost is the highest index.
+ */
 function regulationBench(ps) {
-  if (!boardNeedsBench(ps)) return null;
+  if (!boardNeedsBench(ps) && !handHasSquadTalent(ps)) return null;
   const bench = [];
   for (let i = 0; i < ps.hand.length; i++) {
     const piece = ps.hand[i];

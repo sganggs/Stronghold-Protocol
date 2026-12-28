@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadData } from '../../server/data.js';
 import { DataSource } from '../../server/sim/simdata.js';
-import { setGameData } from '../../server/sim/content/support/index.js';
+import { fieldBenchEntry, setGameData } from '../../server/sim/content/support/index.js';
 import { moduleBb, num, skillBbOf, skillRec, talentBb, traitBb } from '../../server/sim/content/kits/shared/tier1.js';
 import { descOf } from '../../server/sim/content/kits/shared/version.js';
 import { textCount } from '../../shared/plugins/textNumber.js';
@@ -328,6 +328,119 @@ test('奥斯塔: S1 stats, S2 bind on blocked and unblocked, bleed ignores the f
     close(shot[0].amount, u.s.atk * u.profile.frontScale);
     noErrors(h);
   }
+});
+
+test('奥斯塔: the bleed keeps the ATK of the hit and goes on after he leaves the field', (t) => {
+  const id = 'char_346_aosta', talent = talentBb(chess(id), 0);
+  const { h, outs } = fight(t, {
+    units: [op(1, id, R, C, { sp: 0 })],
+    enemies: [foe('enemy_b3b', R, C + 1)],
+    timeLimit: 12,
+  });
+  h.step();
+  const u = h.unit(1), front = h.enemy('enemy_b3b');
+  const key = 'aosta:bleed';
+  assert.ok(h.runUntil(() => front.findBuff(key), 5));
+  const atk = u.s.atk;
+  h.b.addBuff(u, { key: 'test:atk', mods: { atkPct: 1 } });
+  h.b.retreat(u);
+  const n = of(outs, u, (o) => o.tags.includes('aosta:bleed')).length;
+  h.run(num(talent.duration) + 1);
+  const bleed = of(outs, u, (o) => o.tags.includes('aosta:bleed'));
+  assert.equal(bleed.length - n, 3, 'a tick a second for the 3 s');
+  for (const o of bleed) close(o.amount, atk * num(talent.atk_scale));
+  assert.equal(front.findBuff(key), null);
+  noErrors(h);
+});
+
+test('奥斯塔: a blocked enemy takes no bleed damage, but the bleed is applied and renewed', (t) => {
+  const { h, outs } = fight(t, { units: [op(1, 'char_346_aosta', R, C, { sp: 0 })], enemies: [foe('enemy_b3', R, C)], timeLimit: 12 });
+  h.step();
+  const u = h.unit(1), e = h.enemy('enemy_b3');
+  const bleed = () => of(outs, u, (o) => o.tags.includes('aosta:bleed'));
+  assert.ok(h.runUntil(() => e.findBuff('aosta:bleed'), 5));
+  assert.equal(e.blockedBy, u);
+  h.run(1.5);
+  assert.equal(bleed().length, 0);
+  h.b.retreat(u);
+  h.run(1);
+  assert.equal(e.blockedBy, null);
+  assert.equal(bleed().length, 1, 'a tick once nobody blocks it');
+  noErrors(h);
+});
+
+test('奥斯塔: two of him share one bleed per enemy, worth the ATK of the one it began with', (t) => {
+  const id = 'char_346_aosta', talent = talentBb(chess(id), 0);
+  const { h, outs } = fight(t, { units: [op(1, id, R, C, { sp: 0 }), op(2, id, R, C - 1, { sp: 0 })], enemies: [foe('enemy_b3b', R, C + 1)], timeLimit: 12 });
+  h.step();
+  const a = h.unit(1), b = h.unit(2), e = h.enemy('enemy_b3b');
+  a.atkCd = b.atkCd = 1e9;
+  const strike = (u) => {
+    const n = of(outs, u, (o) => o.isAttack).length;
+    u.atkCd = 0;
+    assert.ok(h.runUntil(() => of(outs, u, (o) => o.isAttack).length > n, 5));
+    u.atkCd = 1e9;
+  };
+  strike(a);
+  h.b.addBuff(b, { key: 'test:atk', mods: { atkPct: 1 } });
+  strike(b);
+  const held = e.buffs.filter((x) => x.key === 'aosta:bleed');
+  assert.deepEqual(held.map((x) => x.source), [a]);
+  close(held[0].timeLeft, num(talent.duration));
+  h.run(5);
+  const ticks = outs.filter((o) => o.tags.includes('aosta:bleed'));
+  assert.ok(ticks.length >= 3);
+  for (const o of ticks) { assert.equal(o.source, a); close(o.amount, a.s.atk * num(talent.atk_scale)); }
+  noErrors(h);
+});
+
+test('安哲拉: the squad\'s 【深海猎人】 ASPD holds with her off the field, through their redeployment, and adds up over two of her', (t) => {
+  const id = 'char_218_cuttle', ghost = 'char_143_ghost';
+  const v = num(talentBb(chess(id), 0).attack_speed);
+  assert.ok(v > 0);
+  const gain = (h, u) => u.buffs.filter((b) => b.key.startsWith('cuttle:abyss')).reduce((n, b) => n + b.mods.aspd, 0);
+  const { h } = fight(t, { units: [op(1, id, R, C, { sp: 0 }), op(2, ghost, R + 1, C, { sp: 0 })], enemies: [foe('enemy_b3b', R, C + 4)] });
+  h.step();
+  const her = h.unit(1), shark = h.unit(2);
+  close(gain(h, shark), v);
+  h.b.retreat(her);
+  h.run(2);
+  close(gain(h, shark), v);
+  h.b.retreat(shark);
+  h.b.redeploy(shark);
+  h.step();
+  close(gain(h, shark), v);
+  noErrors(h);
+  const two = fight(t, { units: [op(1, id, R, C, { sp: 0 }), op(2, ghost, R + 1, C, { sp: 0 }), op(3, id, R, C - 1, { sp: 0 })], enemies: [foe('enemy_b3b', R, C + 4)] }).h;
+  two.run(1);
+  close(gain(two, two.unit(2)), 2 * v);
+  noErrors(two);
+});
+
+test('安哲拉: in the 整备区 she gives the ASPD too, on the operators of every player, and once when she comes in from there', (t) => {
+  const id = 'char_218_cuttle', ghost = 'char_143_ghost';
+  const v = num(talentBb(chess(id), 0).attack_speed);
+  const gain = (u) => u.buffs.filter((b) => b.key.startsWith('cuttle:abyss')).reduce((n, b) => n + b.mods.aspd, 0);
+  use(t);
+  const piece = { uid: 9, kind: 'chess', chessId: chessId(id), idx: 0, dir: 'RIGHT', items: [], bonds: [] };
+  const h = makeBattle({
+    data: DATA, seed: 1, timeLimit: 20, autoFinish: false, enemies: [foe('enemy_b3b', R, C + 4)],
+    players: [
+      { playerId: 'p1', seat: 0, units: [op(1, id, R, C), op(2, ghost, R + 1, C)], bench: [piece] },
+      { playerId: 'p2', seat: 1, units: [op(3, ghost, R + 2, C)] },
+    ],
+  });
+  h.step();
+  close(gain(h.unit(2)), 2 * v);
+  close(gain(h.unit(3)), 2 * v);
+  const her = h.unit(1);
+  h.b.retreat(her, { permanent: true });
+  const u = fieldBenchEntry(h.b, her, piece);
+  assert.ok(u);
+  h.step();
+  close(gain(h.unit(2)), 2 * v);
+  close(gain(u), 2 * v);
+  noErrors(h);
 });
 
 test('Miss.Christine: feast on a burst, spirit pulses, and a knock-out stops the spirit', (t) => {

@@ -214,9 +214,10 @@ by a `battleStart` handler covers it like a later knock-out (机变 征召 −50
 
 ### Regulation bench input
 
-`PlayerBattleInput.bench` (规程 only) = the operators of the 整备区, sent while one of them may be called in for a knocked-out operator: a board
+`PlayerBattleInput.bench` = the operators of the 整备区. 规程 sends it while one of them may be called in for a knocked-out operator: a board
 piece with 耀骑士临光's or 历阵锐枪芬's 特质, 卡西米尔 6 (`bondeffect_kazimierz_2`), 阿戈尔 6 with `bondeffect_egir_2`
-(`player/round.js regulationBench`). An entry has the fields of a board unit — loadout, potential, 练度, items, skin, `diy`, `standIn` — plus
+(`player/round.js regulationBench`). In every version it is also sent while 安哲拉 is in the 整备区, whose talent (编入队伍时) works from
+there: `installContent` runs `kit.squad` of its operators. An entry has the fields of a board unit — loadout, potential, 练度, items, skin, `diy`, `standIn` — plus
 `idx` (hand slot, rightmost = highest) and `bonds`. `content/support/bench.js fieldBenchEntry` fields one in the place of the operator that
 leaves, on its tile and facing as it did; `Battle.onArrival` gives it the bonds, strategies, cards, 特质 and equipment (§37.555). Without `bench`
 (tests, the Studio) a bond switch fields the bare chess of `contentInfo.handPieces`.
@@ -1438,6 +1439,8 @@ Kit = {
   talents: [{ install(battle, unit) {} }],   // hooks with { owner: unit }; check unit.alive in handlers
   trait: { ...profile overrides },           // e.g. { priority: 'lowDef', maxTargets: 2, splashRadius: 1.2 }
   install(battle, unit) {},                  // optional extra per-unit setup (runs under EVERY selected skill)
+  squad(battle, piece) {},                   // optional: a talent worded 编入队伍, for an operator on the board or in the 整备区 (安哲拉);
+                                             // `piece` names the piece, the same one when it comes in from the 整备区 later
 }
 ```
 Keys: the data `baseId` (`chess_char_1_01_a`, also used for the elite `_b`), the exact chess id, or the suffix-less id of the

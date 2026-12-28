@@ -49,7 +49,7 @@
 //  6_12 迷迭香   "溅射范围扩大": S2 radius 1.5 (PRTS 溅射半径一览; ×1.3 [ASSUMED] until 0.1.1); 感知稳定 picks among the
 //                owner's deployed casters (none ⇒ no buff).
 //  6_13 新约能天使 bombardment radius 1 tile (not in data).
-//  6_14 流明     S3 heals an abnormal ally even at full HP (forced heal); 抵抗 = the engine `resist` status.
+//  6_14 流明     S2 / S3 heal injured allies only, an abnormal one at full HP is left alone; 抵抗 = the engine `resist` status.
 //  6_15 仇白     入隙 reads the target's sluggish/bind statuses; module adds 10 % ATK arts per hit.
 //  6_16 溯光星源 link transfers the pre-mitigation arts amount × share to the other locked target(s); 能源解析 = the
 //                脆弱 status (同名效果取最高).
@@ -96,7 +96,7 @@
 //       (at the latest when S3 starts); delivered = the knocked-out non-ranged operator of hers with the latest
 //       respawnAt; the bombardment radius is AIRSTRIKE_RADIUS.
 //  6_14 S1 the HoT covers the allies within 1.5 tiles of the healed target; S2 "蓄力" = cast with every charge full.
-//  6_15 S1 the bind-end explosion radius is 1.2 tiles [ASSUMED].
+//  6_15 S1 the bind-end explosion radius is 1.7 tiles (qiubai_s_1[aoe] `_radius`).
 //  6_16 S1 bounces are full hits within attack@projectile_range, never on the same enemy twice in a row.
 //  6_18 S1 "非移动敌人" = blocked / not walking / immobilised enemies; S2 every drone ramps on its own target.
 //  6_20 S2 the barrier is one pool over her range at the cast, absorbing gauge fills (before 元素抗性).

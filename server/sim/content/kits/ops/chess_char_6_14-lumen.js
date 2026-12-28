@@ -2,7 +2,6 @@
 // Conventions of the tier-6 kits: ../shared/tier6.js; kit contract and rules: ../README.md.
 
 import { COLS } from '../../../constants.js';
-import { attackUnused, restartAttackCycle } from '../../../ai.js';
 import {
   num, bv, tbb, live, onDefaultSkill, instantKind, ABNORMAL, hasAbnormal, cleanseAbnormal,
 } from '../shared/tier6.js';
@@ -14,7 +13,8 @@ function lumen(bb, chess, def) {
   const t0 = tbb(def, 0), t1 = tbb(def, 1), tb = def?.traitBb || {};
   const isDef = onDefaultSkill(chess);
   const hs = num(bb.heal_scale, 1);
-  const abnormalAllies = (battle, unit) => battle.alliesInGrid(unit).filter((a) => hasAbnormal(a)).sort((a, b) => a.hpRatio - b.hpRatio || a.deploySeq - b.deploySeq);
+  /** The injured allies of his range in an 异常状态, lowest HP first (S2 and S3 select below full HP only). */
+  const abnormalAllies = (battle, unit) => battle.injuredAlliesInKeys(unit.rangeKeys, unit).filter((a) => hasAbnormal(a));
   const cleanse = (battle, t) => { cleanseAbnormal(battle, t); };
   const skills = {
     // S1 沐雨: the next heal also gives its target and the allies around it (8 tiles) aura.heal_scale × ATK healing
@@ -37,7 +37,7 @@ function lumen(bb, chess, def) {
         }
       },
     },
-    // S2 沛霖 (2 charges): heal up to max_target allies of her range for heal_scale × ATK; cast with full charges ⇒
+    // S2 沛霖 (2 charges): heal up to max_target injured allies of his range for heal_scale × ATK; cast with full charges ⇒
     // also cleanse their 异常状态 (蓄力额外效果)
     skchr_lumen_2: {
       kind: instantKind(def),
@@ -45,9 +45,7 @@ function lumen(bb, chess, def) {
       cast: 'client',   // the heal on the clip's strike frame, on the allies picked as it starts (§37.548)
       onStart({ unit, skill }) { unit.mem.lumenFull = skill.maxCharges > 1 && skill.charges >= skill.maxCharges - 1; }, // (this cast already spent one)
       aim({ battle, unit }) {
-        const inj = battle.injuredAlliesInKeys(unit.rangeKeys, unit);
-        const abn = unit.mem.lumenFull ? abnormalAllies(battle, unit).filter((a) => !inj.includes(a)) : [];
-        return inj.concat(abn).slice(0, Math.max(1, Math.floor(num(bb.max_target, 2))));
+        return battle.injuredAlliesInKeys(unit.rangeKeys, unit).slice(0, Math.max(1, Math.floor(num(bb.max_target, 2))));
       },
       onCast({ battle, unit, targets: tgts }) {
         const full = unit.mem.lumenFull;
@@ -82,15 +80,6 @@ function lumen(bb, chess, def) {
           unit.mem.lumenAbn = abn.length > 0;
           if (abn.length) ctx.targets = [abn[0]];
           if (ctx.profile && ctx.profile !== unit.profile) { ctx.profile.healScale = abn.length ? hs : 1; ctx.profile.cleanses = abn.length > 0; }   // (this attack's own copy)
-        }, { owner: unit });
-        battle.on('tick', () => { // abnormal allies at full HP are healed too
-          const sk = unit.skill;
-          if (!sk?.active || !unit.canAct || !attackUnused(battle, unit) || unit.s.flags.disarm) return;
-          if (battle.injuredAlliesInKeys(unit.rangeKeys, unit).length) return;
-          const abn = abnormalAllies(battle, unit);
-          if (!abn.length) return;
-          battle.forceAttack(unit, [abn[0]]);
-          restartAttackCycle(battle, unit);
         }, { owner: unit });
       } },
       { install(battle, unit) { // 凡人之愿: healed targets gain 抵抗

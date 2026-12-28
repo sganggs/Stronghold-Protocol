@@ -27,7 +27,8 @@
 // - T2 坚硬脚板: her HP damage marks the enemy (【脚板标记】, kept through a 重生, cleared when she leaves the field); a marked
 //   enemy's 侵蚀 burst — whoever filled it — gives her one stack of DEF +def (PRP-X stage 3: and ATK +atk; flat, at most
 //   max_stack_cnt, until she leaves the field [ASSUMED]) and shield_value 屏障 (one barrier buff: a further trigger adds to
-//   it), at most scale × her max HP.
+//   it; the trigger that puts it up gives two shares, one from creating the buff and one from setting it off at once), at most
+//   scale × her max HP.
 // - S1 “还不走？” (MANUAL; data DEFAULT — the owner's 重装 cast-in-range exception, rawRule TAKE_DAMAGE): `duration` s of
 //   ATK / DEF +; she strikes every enemy she blocks at once and pushes each one she strikes with 小力 (attack@force 0) —
 //   radially from her (PRTS 备注), Battle.push's official 力度 − 重量 distance.
@@ -272,7 +273,7 @@ export default {
               const max = capHp * unit.s.maxHp;
               const cur = unit.findBuff(BARRIER);
               if (cur) { cur.shield = Math.min(max, (cur.shield || 0) + shield); unit.markDirty(); }
-              else battle.addBuff(unit, { key: BARRIER, shield: Math.min(max, shield), visible: true, tags: ['talent'] });
+              else battle.addBuff(unit, { key: BARRIER, shield: Math.min(max, 2 * shield), visible: true, tags: ['talent'] });
             }
             battle.fx('shield', { x: unit.x, y: unit.y, id: unit.id, talent: 'thumpy:sole' });
           }, { owner: unit });

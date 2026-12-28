@@ -68,7 +68,9 @@
 //   heal + upgrade one frame later (chart: 伤害 42 / 90 / 138, 升级 73 / 121 / 169) — the first strike on frame 42 of the cast, the next one her attack
 //   interval later (48 frames at 100 ASPD), each strike's devour 30 frames after its damage and the heal + upgrade one frame
 //   after that; a strike's devour and upgrade still come when the skill has ended with its last strike [ASSUMED: the end
-//   stays at the last strike]. 「被吞噬的小兵需要十帧才能完全消失，期间会占着一个召唤物数量」 is not modelled (withdrawn at once).
+//   stays at the last strike]. An attack she is knocked out of (晕眩 / 冻结 …) ends there and then: the devour comes at once
+//   (necras_s_3[after_attack] hangs on the attack's ON_CAST_END), it counts among the two, and a strike not yet made is lost;
+//   her next attack still comes her attack interval after the start of the one cut short. 「被吞噬的小兵需要十帧才能完全消失，期间会占着一个召唤物数量」 is not modelled (withdrawn at once).
 // [ASSUMED] the earliest-made normal summon is the one consumed (PRTS: 实体栈 order, unpredictable); the special form's 攻击距离
 // widens its x-5 too (the attribute ABILITY_RANGE_FORWARD_EXTEND); the S3 strikes are skill damage (no normal-attack procs).
 
@@ -340,34 +342,48 @@ export default {
           attack: { noAttack: true },
           onStart({ battle, unit }) {
             const seq = unit.skill.activations;
-            const strike = (k) => {
-              if (!unit.skill.active || unit.skill.activations !== seq || !up(unit)) return;
+            const running = () => unit.skill.active && unit.skill.activations === seq && up(unit);
+            const reps = Math.max(1, Math.floor(num(b3['attack@necras_s_3[attack_cnt].max_stack_cnt'], 2)));
+            const swing = (k) => {
+              if (!running()) return;
               // a normal attack of the S3 mode: none while she cannot act (晕眩 / 冻结 …) — it waits
-              if (!unit.canAct) { battle.after(0.1, () => strike(k), { owner: unit }); return; }
+              if (!unit.canAct) { battle.after(0.1, () => swing(k), { owner: unit }); return; }
+              const sw = { over: false, end: () => { // its end — on time, or cut short (the tick watch in `install`)
+                if (sw.over) return;
+                sw.over = true;
+                unit.mem.necrasSwings.delete(sw);
+                devour();
+                if (k + 1 >= reps && running()) unit.skill.end('done');
+              } };
+              (unit.mem.necrasSwings ??= new Set()).add(sw);
+              battle.after(S3_FIRST, () => { if (!sw.over) strike(k, sw); }, { owner: unit });
+              if (k + 1 < reps) battle.after(unit.s.interval, () => swing(k + 1), { owner: unit });
+            };
+            const strike = (k, sw) => {
+              if (!running()) { sw.over = true; unit.mem.necrasSwings.delete(sw); return; }
               const scale = num(b3['attack@atk_scale']);
               for (const e of battle.enemiesInKeys(unit.rangeKeys, unit, unit.profile)) {
                 battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'arts', isSkill: true, tags: ['skill', 'necras:s3'] });
               }
               battle.fx('aoe', { x: unit.x, y: unit.y, radius: 3, id: unit.id, skill: 'necras:s3' });
-              // 消耗一个悲叹的仆役使特殊仆役升级 (twice for an upgraded one): the devour S3_DEVOUR after the damage, the upgrade
-              // one frame later (header)
-              battle.after(S3_DEVOUR, () => {
-                if (!up(unit)) return;
-                const prey = skelsUp(unit).filter((s) => !s.mem.necrasDragon).sort((a, b) => a.deploySeq - b.deploySeq)[0] ?? null;
-                if (!prey) return;
-                const twice = !!prey.findBuff(UPGRADE_KEY);
-                battle.retreat(prey, { reason: 'expired', permanent: true });
-                battle.after(S3_UPGRADE - S3_DEVOUR, () => {
-                  if (!up(unit)) return;
-                  upgradeDragon(battle, unit);
-                  if (twice) battle.after(DELAY_UPGRADE, () => upgradeDragon(battle, unit), { owner: unit });
-                }, { owner: unit });
-              }, { owner: unit });
-              const reps = Math.max(1, Math.floor(num(b3['attack@necras_s_3[attack_cnt].max_stack_cnt'], 2)));
-              if (k + 1 >= reps) { unit.skill.end('done'); return; }
-              battle.after(unit.s.interval, () => strike(k + 1), { owner: unit });
+              battle.after(S3_DEVOUR, sw.end, { owner: unit });
+              if (k + 1 >= reps) unit.skill.end('done');
             };
-            battle.after(S3_FIRST, () => strike(0), { owner: unit });
+            // 消耗一个悲叹的仆役使特殊仆役升级 (twice for an upgraded one): the devour S3_DEVOUR after the damage (or as the attack is
+            // cut short), the upgrade one frame later (header)
+            const devour = () => {
+              if (!up(unit)) return;
+              const prey = skelsUp(unit).filter((s) => !s.mem.necrasDragon).sort((a, b) => a.deploySeq - b.deploySeq)[0] ?? null;
+              if (!prey) return;
+              const twice = !!prey.findBuff(UPGRADE_KEY);
+              battle.retreat(prey, { reason: 'expired', permanent: true });
+              battle.after(S3_UPGRADE - S3_DEVOUR, () => {
+                if (!up(unit)) return;
+                upgradeDragon(battle, unit);
+                if (twice) battle.after(DELAY_UPGRADE, () => upgradeDragon(battle, unit), { owner: unit });
+              }, { owner: unit });
+            };
+            swing(0);
           },
         },
       },
@@ -422,6 +438,7 @@ export default {
         }
         // trait: the enemies her summons block are her targets too
         battle.on('tick', () => {
+          if (unit.mem.necrasSwings?.size && !unit.canAct) for (const sw of [...unit.mem.necrasSwings]) sw.end();   // S3: her attack is cut short
           if (!up(unit)) return;
           const uniq = blockedKeys();
           const cur = unit.extraRangeKeys ?? [];
