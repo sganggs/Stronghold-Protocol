@@ -4,7 +4,7 @@
 import { TICK, PROJECTILE_SPEEDS, ALLY_COLLIDER_RADIUS } from '../../constants.js';
 import {
   num, T, hurt, targetsNear, allTargets, areaAllies, areaAlliesInTiles, fieldAllies, byPriority, spawnChildren, remainingRoute,
-  setForm, expose, unbalancedNow, attackSkillOf,
+  setForm, expose, unbalancedNow, attackSkillOf, clipStretch,
 } from './helpers.js';
 import { enemyAura, allyAura, selfFear, skill, kitSelfFear } from './archetypes.js';
 import { hypot } from '../../detmath.js';
@@ -41,7 +41,7 @@ const SHELL_FLIGHT = 3, SHELL_RADIUS = 1.2, SHELL_REACH = SHELL_RADIUS + ALLY_CO
  *  "短暂延迟后" the 延迟吞噬 lands (delay [ASSUMED] 0.5 s); its SP (= 全弹发射 hits) caps at the data's spData.maxSp. */
 const GRAB_RADIUS_SCALE = 2.5, GRAB_MAX_PREY = 3, GRAB_DELAY = 0.5;
 
-/** The length of 枯朽萃聚使徒's cast, s. */
+/** The length of 枯朽萃聚使徒's cast, s (clipStretch). */
 const WDARFT_CLIP = 0.833;
 
 /** 枯朽之种's self-destruct attack projectile speed (PRTS 枯朽之种). */
@@ -263,7 +263,7 @@ export const FLY_KITS = Object.freeze({
     // It stands for the cast. enemy_wdarft[skill]: three summons 0.7 s later across the row where it cast, which outlive it
     // (_stopSummonIfHostDead 0) and hold the wave (_dontBlockWave 0). The cooldown runs from the end of the cast.
     const { x, y } = e, route = remainingRoute(e);
-    b.addBuff(e, { key: 'ab:channel', duration: WDARFT_CLIP, flags: { noMove: true } });
+    b.addBuff(e, { key: 'ab:channel', duration: WDARFT_CLIP * clipStretch(e), flags: { disarm: true } });
     b.after(0.7, () => {
       for (const dx of [1, 0, -1]) spawnChildren(b, e, 'enemy_1269_nhfly', 1, { pos: [y, x + dx], route });
     }, { holdsBattle: true });

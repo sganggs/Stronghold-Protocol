@@ -1359,6 +1359,21 @@ test(`${nm('enemy_1321_wdarft')} + ${nm('enemy_1269_nhfly')}: the apostle spawns
   assert.ok(h.unit('t_wall').stats.taken > 0);
 });
 
+test(`${nm('enemy_1321_wdarft')}: 迟钝 stretches its cast, not the 0.7 s before the seeds`, () => {
+  const h = arena();
+  h.step();
+  const w = put(h, 'enemy_1321_wdarft', [9, 8], { route: 2, move: true });
+  let out = null;
+  h.b.on('enemySpawn', () => { out ??= h.b.time; });
+  h.b.addBuff(w, { key: 't:slow', persist: true, mods: { slowDownMul: 0.6 } });
+  assert.ok(h.runUntil(() => w.findBuff('ab:channel'), 20));
+  const from = h.b.time;
+  assert.ok(h.runUntil(() => !w.findBuff('ab:channel'), 3));
+  approx(h.b.time - from, 0.833 / (w.s.slowDown ?? 1), 0.1);
+  h.run(0.2);
+  approx(out - from, 0.7, 0.1);
+});
+
 test(`${nm('enemy_1269_nhfly')}: entering its 2-tile self-destruct range turns it into a 10-tile/s untargetable projectile`, () => {
   const h = arena({ units: [{ chessId: 't_wall', row: 9, col: 4 }, { chessId: 't_gun', row: 10, col: 4 }] });
   h.step();
