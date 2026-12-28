@@ -956,13 +956,15 @@ function nearestToExit(b, list) {
 const pipeState = () => ({ acc: 0, atk: Infinity, heldUntil: 0, cut: 0 });   // first strike as soon as it has a target (engine attack rule)
 
 /**
- * `n` shots of `e` at each of `targets`, the first `wind` ticks from now; as one arrives `burst(x, y, target)`, then `land(target)`;
+ * `n` shots of `e` at each of `targets`, the first `wind` ticks from now, `PIPE_SHOT_GAP` s apart
+ * (longer under 迟钝, as the clip); as one arrives `burst(x, y, target)`, then `land(target)`;
  * `first()` as the first goes out.
  * What cuts an attack (canCast) loses the shots still to come; one in flight at an echo that goes does no more than its `burst`.
  */
 function pipeShots(b, e, P, { targets, wind, n, land, burst = null, first = null }) {
   const { cut } = P;
-  for (let k = 0; k < n; k++) b.after((wind + k * waitTicks(PIPE_SHOT_GAP)) * TICK, () => {
+  const gap = waitTicks(PIPE_SHOT_GAP / clipSpeed(e));
+  for (let k = 0; k < n; k++) b.after((wind + k * gap) * TICK, () => {
     if (!e.alive || P.cut !== cut) return;
     if (first && !k) first();
     for (const t of targets) if (t.alive) {

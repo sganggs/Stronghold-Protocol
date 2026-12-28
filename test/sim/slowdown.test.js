@@ -106,6 +106,18 @@ test('an enemy skill under 迟钝: its cooldown runs slower, its clip takes long
   assert.ok(Math.abs(xi.clip - 1.333) < 0.05, `${xi.clip}`);
 });
 
+test('the gap between the three shots of 假想敌：管 grows under 迟钝', () => {
+  for (const [v, gap] of [[0, 8], [0.4, 13]]) {
+    const { h, e } = field('enemy_9021_acduml');
+    const echo = h.spawn('enemy_9023_acdums', { pos: [e.y, e.x - 3], mods: { speedMul: 0 } }), at = [], fx = h.b.fx.bind(h.b);
+    if (v) slow(h, e, v);
+    h.b.fx = (kind, o) => { if (o?.kind === 'echoPulse' && o.x === echo.x) at.push(h.b.tickCount); return fx(kind, o); };
+    assert.ok(h.runUntil(() => at.length === 3, 20));
+    assert.deepEqual([at[1] - at[0], at[2] - at[1]], [gap, gap], `${v}`);
+    done(h);
+  }
+});
+
 test('SP of an enemy skill does not slow (扎罗\'s FearCage)', () => {
   const { h, e } = field('enemy_1535_wlfmster');
   const a = e.mem.ab.list.find((x) => x?.sk && x.sk === e.mem.ab.sk.FearCage);
