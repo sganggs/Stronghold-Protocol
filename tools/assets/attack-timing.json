@@ -9,7 +9,7 @@
 "char_1016_agoat2": {"Default": {"attack": {"shot": 7.0}}, "S1": {"attack": {"late": 1, "shot": 7.0}}, "S3": {"attack": {"empty": 1, "late": 1, "shot": 0, "gap": 0.2}}},
 "char_1019_siege2": {"Default": {"attack": {"shot": 0}}, "S2": {"attack": {"shot": 0}}, "S3": {"attack": {"late": 1, "shot": 0}}},
 "char_1020_reed2": {"Default": {"attack": {"shot": 10.0}}, "S3": {"attack": {"shot": 10.0}}},
-"char_1021_kroos2": {"Default": {"attack": {"max": -1, "shot": 18.0}}, "S1": {"attack": {"max": -1, "shot": 18.0, "next": 1}}, "S2": {"attack": {"max": -1, "shot": 18.0, "next": 1}}},
+"char_1021_kroos2": {"Default": {"attack": {"max": -1, "shot": 18.0}}, "S1": {"attack": {"max": -1, "shot": 18.0, "next": 1}}, "S2": {"attack": {"max": -1, "shot": 18.0, "next": "Skill_Loop_2"}}},
 "char_1023_ghost2": {"Default": {"attack": {"max": -1, "shot": 0}}, "S1": {}, "S2": {"attack": {"max": -1, "shot": 0}}, "S3": {"attack": {"max": -1, "shot": 0}}},
 "char_1026_gvial2": {"Default": {"attack": {"max": -1, "shot": 0}}, "S1": {"attack": {"max": -1, "shot": 0}}, "S2": {"attack": {"max": -1, "shot": 0}}, "S3": {"attack": {"max": -1, "shot": 0}}},
 "char_1027_greyy2": {"Default": {"attack": {"empty": 1, "late": 1, "shot": 10.0}}},

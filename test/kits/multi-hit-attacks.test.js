@@ -115,6 +115,16 @@ for (const [key, want] of Object.entries(ORDINARY)) {
   });
 }
 
+test('寒芒克洛丝 S2: two shots 2 frames apart, then four on the strike frames of its longer clip', () => {
+  const { h, u } = field('寒芒克洛丝 S2');
+  assert.ok(h.runUntil(() => h.hooksOf('skillEnd').length > 0, 60));
+  const made = attacks(h, u, true).map(fromFirst), four = made.findIndex((x) => x.length > 2);
+  assert.equal(four, u.def.skill.bb['attack@max_stack_count'] / 2);
+  for (const hits of made.slice(0, four)) assert.deepEqual(hits, [0, 2]);
+  assert.ok(made.length > four + 2);
+  for (const hits of made.slice(four, -1)) assert.deepEqual(hits, [0, 2, 4, 7]);
+});
+
 test('a stun between two hits loses the second, the skill is spent; so does 缴械; a target that dies ends the attack; the next one waits for the interval', () => {
   for (const status of ['stun', 'disarm']) {
     const cut = field('风笛 S2');

@@ -20,7 +20,8 @@ of its own (`_combat`); beside the modes "speed": { clip: n }, the clips its ani
   "late": 1    its targets are picked as it strikes (`_selectTargetTiming` 1, 3; 2: only when the one it had is gone), not as it starts
   "shot": v    its projectile flies v tiles per second; 0: it has none, the hit comes with the strike
   "life": s    … it does not fly: the hit comes s seconds after the strike, whatever the distance
-  "next": 1    an attack of several hits (`_additionalTimes`): each further one waits for the clip's next strike frame (`_waitAttackEventForAllAttacks`)
+  "next": 1    an attack of several hits (`_additionalTimes`): each further one waits for the clip's next strike frame (`_waitAttackEventForAllAttacks`);
+               a clip: for that one's, which the skill plays once it makes more of them (its mode S<n>_Sub: 寒芒克洛丝 S2, four shots)
   "gap": s     … or comes s seconds after the one before (`_triggerDelta`; absent for 0: they come together)
   "same": 1    (of "blocked") the same ability picks between the two: one interval for both
 (nothing for an attack that is none: an aura, an ability without a clip)
@@ -85,6 +86,13 @@ def further_hits(leaf):
     if leaf.get('_waitAttackEventForAllAttacks'):
         return {'next': 1}
     return {'gap': round(leaf['_triggerDelta'], 3)} if leaf.get('_triggerDelta') else {}
+
+
+def longer_clip(mode, clip):
+    """The clip of an attack ability that waits for a strike frame with each of its several hits, or None."""
+    _, attack, _, rows = mode
+    leaf = next((f for _, pid, f in rows if pid == attack), {})
+    return clip(leaf['_animKey']) if further_hits(leaf).get('next') and leaf.get('_animKey') else None
 
 
 def attack_rows(ref, rows, shots, clip):
@@ -190,6 +198,9 @@ def main():
                     for key, at in ((f'S{slot + 1}', evidence.get('main')), (f'S{slot + 1}~', evidence.get('held'))):
                         if at:   # (0: the default mode)
                             rows[key] = mode_row(modes[at], shots, named(at))
+                    sub = next((i for i, m in enumerate(modes) if m and m[0] == f'S{slot + 1}_Sub'), None)
+                    if sub and rows.get(f'S{slot + 1}', {}).get('attack', {}).get('next') and (more := longer_clip(modes[sub], named(sub))):
+                        rows[f'S{slot + 1}']['attack']['next'] = more
                 if speed := clip_speeds(skin_animations(root, char_id, load)):
                     rows['speed'] = speed
                 out[char_id] = rows

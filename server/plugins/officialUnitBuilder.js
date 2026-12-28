@@ -75,7 +75,7 @@ export function attackClipsOf(model, charId = null, modes = null) {
   /** A timing row beside its clip: the clips it names become their lengths. */
   const timed = ({ first: lead, then, next: each, ...how } = {}, clip = null) => {
     const s = lead ? clipTime(model, lead, model.animations?.[lead]) : 0, next = then ? strikeClip(model, then, true) : null;
-    return { ...how, ...(s > 0 ? { lead: s } : null), ...(next ? { then: next } : null), ...(each ? later(clip) : null) };
+    return { ...how, ...(s > 0 ? { lead: s } : null), ...(next ? { then: next } : null), ...(each ? later(typeof each === 'string' ? each : clip) : null) };
   };
   /** The clip of a swing in `mode` whose role plays `loop`: free, and while it blocks. */
   const swing = (mode, loop, bare = false) => {

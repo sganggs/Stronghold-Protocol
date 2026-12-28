@@ -236,7 +236,7 @@ function volleyTick(b, u) {
   return true;
 }
 
-/** Ticks from the first hit of an attack to its hit `k`; hits beyond the clip's strike frames come with the last of them [ASSUMED]. */
+/** Ticks from the first hit of an attack to its hit `k`; hits beyond the clip's strike frames come with the last of them. */
 const laterTicks = (later, k) => (typeof later === 'number' ? later * k : later[Math.min(k, later.length) - 1]);
 /** Is the target of one of those hits still the one the attack started on? */
 const stands = (s) => s.target.alive && s.target.deploySeq === s.seq && !s.target.s.flags.untargetable;
