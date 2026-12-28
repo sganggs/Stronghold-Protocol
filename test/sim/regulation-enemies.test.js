@@ -1186,6 +1186,23 @@ test('破城者 spreads its first three missiles across three separate targets',
   assert.equal(h.b.errors.length, 0);
 });
 
+test('破城者: 迟钝 stretches its clip and the gaps between its missiles', () => {
+  const units = [[9, 5], [9, 7], [11, 5]].map(([row, col], uid) => ({ uid: uid + 1, chessId: 't_wall', row, col }));
+  const h = fight({ units, defs: { enemies: V11.enemies, chess: CHESS } });
+  h.step();
+  const e = put(h, 'enemy_10123_uareap', [10, 6]), at = [];
+  e.profile.noAttack = true;
+  h.b.addBuff(e, { key: 'test:slow', persist: true, mods: { slowDownMul: 0.6 } });
+  h.b.on('damaged', (c) => { if (c.source === e) at.push(h.b.time); });
+  assert.ok(h.runUntil(() => e.findBuff('reg:uareapSkill'), 12));
+  const k = 1 / (e.s.slowDown ?? 1), from = h.b.time;
+  assert.ok(h.runUntil(() => !e.findBuff('reg:uareapSkill'), 6));
+  assert.ok(near(h.b.time - from, 2.233 * k, 0.1), `${h.b.time - from}`);
+  assert.equal(at.length, 3);
+  for (const i of [1, 2]) assert.ok(near(at[i] - at[0], 0.2 * k * i, 0.07), `${at[i] - at[0]}`);
+  assert.equal(h.b.errors.length, 0);
+});
+
 test('破城者: its missiles go by 仇恨, not to its blocker first, hit with the ATK of the moment and can be dodged', () => {
   const units = [[10, 6], [11, 7]].map(([row, col], uid) => ({ uid: uid + 1, chessId: 't_wall', row, col }));
   const volley = ({ boost = false, dodge = false } = {}) => {

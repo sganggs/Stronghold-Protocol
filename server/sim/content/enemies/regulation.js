@@ -7,14 +7,15 @@
 
 import { hypot, sin, cos } from '../../detmath.js';
 import { ALLY_COLLIDER_RADIUS, PROJECTILE_SPEEDS, MOVE_SCALE } from '../../constants.js';
-import { aggroCmp } from '../../targeting.js';
 import { canTargetAlly, areaSelectable } from '../../targeting.js';
 import { isHpLoss } from '../../attack.js';
 import { attackWindup } from '../../ai.js';
+import { aggroCmp } from '../../targeting.js';
 import {
   hurt, elem, areaAllies, areaAlliesInTiles, fieldAllies, targetsNear, auraAllies, remainingRoute, stayRoute, spawnChildren, nthOf, canCast, BOOM_RADIUS, auraBuff, watchDeaths,
   unbalancedNow, castSlot, stepToward, setForm, directShotPick,
 } from './helpers.js';
+import { clipStretch } from './helpers.js';
 import { skill, stealth, ep, refraction, reborn, deathBoom, blockWeight, noAirTargets } from './archetypes.js';
 
 const num = (v, d) => {
@@ -1078,7 +1079,7 @@ function kitGunsho(ab) {
  * `_delayToStart` 0.6), then hits every ground unit within 1.1 with the ATK of that moment (`_useCachedAtkOnly` 0; a gone
  * shooter's: the ATK at launch). An attack-class skill: it takes the attack's turn (as
  * kitGunsho). [ASSUMED] The first missile leaves at the cast; with every unit in range already shot at, the rest go to the
- * first in that order; a stun or its death cancels the missiles not yet launched.
+ * first in that order; a stun or its death cancels the missiles not yet launched. 迟钝 stretches the clip and the gaps (clipStretch).
  */
 const UAREAP_SHOTS = 3, UAREAP_GAP = 0.2, UAREAP_CLIP = 2.233, UAREAP_FLIGHT = 0.6, UAREAP_RADIUS = 1.1;
 
@@ -1087,8 +1088,8 @@ function kitUareap(ab) {
   const scale = bb(sk, 'atk_scale', 0.7);
   const targets = (b, e) => targetsNear(b, e, e.base.rangeRadius).filter((u) => !u.isFlying).sort(aggroCmp);
   return [skill(sk, (b, e) => {
-    const shot = new Set();
-    b.addBuff(e, { key: 'reg:uareapSkill', duration: UAREAP_CLIP, flags: { noMove: true } });
+    const shot = new Set(), k = clipStretch(e);
+    b.addBuff(e, { key: 'reg:uareapSkill', duration: UAREAP_CLIP * k, flags: { noMove: true } });
     const shoot = () => {
       if (!e.alive || e.hidden || e.s.flags.stun) return;
       const list = targets(b, e);
@@ -1105,7 +1106,7 @@ function kitUareap(ab) {
       });
     };
     shoot();
-    for (let i = 1; i < UAREAP_SHOTS; i++) b.after(UAREAP_GAP * i, shoot, { owner: e });
+    for (let i = 1; i < UAREAP_SHOTS; i++) b.after(UAREAP_GAP * k * i, shoot, { owner: e });
   }, { cond: (b, e) => targets(b, e).length > 0, turn: { atk: true, clip: UAREAP_CLIP, own: true } })];
 }
 
