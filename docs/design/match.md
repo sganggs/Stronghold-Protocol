@@ -497,6 +497,12 @@ stock and ban gates; exact-tier draws and the paging module do not inherit the e
 communicator at shop II produces a new normal Ironhide while retaining the carrier. [ASSUMED] Advanced / elite carrier
 cases follow the same handler, and mixed-candidate weights reuse the existing copy model; the recording does not establish those.
 
+A first-bond communicator whose draws find no candidate (other operators first, then the carrier under the same gates)
+grants the carrier's own normal form instead, above the shop level and beyond the stock; an advanced one decides this
+for each copy. The match's bans still apply. Sources: the official-game screenshots in GitHub #1161 and the PRTS note
+(no eligible operator: the same operator). [ASSUMED] The copy occupies the shared pool as an overdraw, like 拟态物质's.
+The 盟约 communicator keeps its level cap with no fallback (§25.21.10).
+
 ### Stainless upgraded-equipment return
 
 `SERVER_UPGRADE_SELF_EQUIP` upgrades carried normal equipment at prep start and returns only successfully

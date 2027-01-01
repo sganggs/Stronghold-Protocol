@@ -371,6 +371,8 @@ const ITEM_HANDLERS = {
   // 远见 for 渡桥, never the carrier itself, while the sim drew the carrier 2 times in 3): the carrier's own operator only
   // when no other one can be had — 录像 BV1FVWN6VEAr (§37.214): on 第三期上半 shop II 暴躁铁皮's emptyShip had nobody
   // else at tier ≤ 2, and it recruited 铁皮 again.
+  // A copy for which both draws are empty is the carrier's own normal form, above the shop level and beyond the stock
+  // (#1161: official-game screenshots; PRTS 备注). [ASSUMED] it still occupies the pool (an overdraw), like 拟态物质's.
   equip_destory_first_bond_char: {
     onEquip(ctx, ev) {
       const n = Math.max(1, int(paramsOf(ctx, ev.item).count, 1));
@@ -381,7 +383,7 @@ const ITEM_HANDLERS = {
         const opts = { bond: first, maxTier: ctx.shopLevel(), tierExemptChess: [ctx.gd.baseIdOf(ev.target.id)] };
         for (let k = 0; k < n; k++) {
           const id = (own && ctx.rollChess({ ...opts, filter: (cid) => ctx.gd.chess(cid)?.charId !== own })) || ctx.rollChess(opts);
-          if (id && ctx.grantChess(id)) got++;
+          if (id ? ctx.grantChess(id) : ctx.grantChess(ctx.gd.baseIdOf(ev.target.id), { requirePool: false })) got++;
         }
       }
       if (!got) toastNothing(ctx, ev);
